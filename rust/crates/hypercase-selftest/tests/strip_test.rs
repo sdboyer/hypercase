@@ -126,9 +126,9 @@ fn test_strip_regenerates() {
 /// the case it still marks, whose test still fails, is frozen again, with
 /// files that match.
 #[test]
-fn test_strip_frozen() {
-    run("TestStripFrozen", || {
-        let mut s = sandbox("TestStripFrozen", "strip");
+fn test_strip_gaps() {
+    run("TestStripGaps", || {
+        let mut s = sandbox("TestStripGaps", "strip");
         s.edit(
             PRICES,
             "a known gap marks list's case, whose test fails on prices, and only on prices",

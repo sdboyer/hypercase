@@ -5,7 +5,7 @@ A1 is twice B1, and D1 refers to Z9, a cell the sheet doesn't have.
 3
 -- in/sheet/D1 --
 =Z9
--- properties --
+-- flaws --
 dangling
 -- gaps --
 calc A reference to a missing cell prints as #REF!. Waits on sheets#9.
@@ -15,7 +15,7 @@ D1: Z9 doesn't exist
 D1: Z9 doesn't exist
 -- variant/cycle/about --
 B1 refers back to A1, C1 refers to B1, and D1 is gone, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
@@ -27,7 +27,7 @@ sheet/D1
 A1 -> B1 -> A1: cycle
 -- variant/missing/about --
 B1 is gone too, so A1 refers to a cell that doesn't exist.
--- variant/missing/properties --
+-- variant/missing/flaws --
 dangling
 -- variant/missing/delete --
 sheet/B1

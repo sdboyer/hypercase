@@ -1,36 +1,36 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-render
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/quoted-other: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/quoted-other: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/quoted-other: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
-    script/quoted: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/quoted: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/quoted: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/quoted-other: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/quoted-other: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/quoted-other: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    script/quoted: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/quoted: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/quoted: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
     script/render-nonl: parse errs on the script, and RenderError leaves off the final newline.
-        calc: Does what the case's calc/ tree says.
+        calc: Does what the input's calc/ tree says.
         The project's RenderError returned "rendered: D1: not a number" for calc's error, which doesn't end with a newline.
-        Its output must end with a newline: fix RenderError. An update writes nothing for this cell.
-    script/render-nonl: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/render-nonl: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+        Its output must end with a newline: fix RenderError. An update writes nothing for this case.
+    script/render-nonl: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/render-nonl: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
     script/render-nonl: parse errs on the script, and RenderError leaves off the final newline.
         parse: Parses the script, as its parse/ tree says.
         The project's RenderError returned "rendered: A1: not a number" for parse's error, which doesn't end with a newline.
-        Its output must end with a newline: fix RenderError. An update writes nothing for this cell.
-    script/render-nonl: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+        Its output must end with a newline: fix RenderError. An update writes nothing for this case.
+    script/render-nonl: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
     script/render-panic: parse errs on the script, and RenderError panics on it.
-        calc: Does what the case's calc/ tree says.
+        calc: Does what the input's calc/ tree says.
         The project's RenderError panicked on calc's error: render: boom
-        Fix RenderError. An update writes nothing for this cell.
-    script/render-panic: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/render-panic: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+        Fix RenderError. An update writes nothing for this case.
+    script/render-panic: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/render-panic: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
     script/render-panic: parse errs on the script, and RenderError panics on it.
         parse: Parses the script, as its parse/ tree says.
         The project's RenderError panicked on parse's error: render: boom
-        Fix RenderError. An update writes nothing for this cell.
-    script/render-panic: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
-    script/suite-error: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.
-    script/suite-error: lifting stopped at parse, on format's path, where the lift panicked on the case.
-    script/suite-error: lifting stopped at parse, on resolve's path, where the lift panicked on the case.
+        Fix RenderError. An update writes nothing for this case.
+    script/render-panic: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    script/suite-error: lifting stopped at parse, on evaluate's path, where the lift panicked on the input.
+    script/suite-error: lifting stopped at parse, on format's path, where the lift panicked on the input.
+    script/suite-error: lifting stopped at parse, on resolve's path, where the lift panicked on the input.
     what ran, in order:
         calc ran on quoted-other
         parse ran on quoted-other
@@ -77,37 +77,37 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-render
 FAIL
 [exit 1]
 $ go test  # ladder-render
-    script/quoted-other: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/quoted-other.txtar, out/parse/error.txt, records the error.
-    script/quoted-other: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/quoted-other.txtar, out/parse/error.txt, records the error.
-    script/quoted-other: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/quoted-other.txtar, out/parse/error.txt, records the error.
-    script/quoted: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/quoted.txtar, out/parse/error.txt, records the error.
-    script/quoted: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/quoted.txtar, out/parse/error.txt, records the error.
-    script/quoted: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/quoted.txtar, out/parse/error.txt, records the error.
+    script/quoted-other: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/quoted-other.txtar, out/parse/error.txt, records the error.
+    script/quoted-other: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/quoted-other.txtar, out/parse/error.txt, records the error.
+    script/quoted-other: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/quoted-other.txtar, out/parse/error.txt, records the error.
+    script/quoted: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/quoted.txtar, out/parse/error.txt, records the error.
+    script/quoted: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/quoted.txtar, out/parse/error.txt, records the error.
+    script/quoted: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/quoted.txtar, out/parse/error.txt, records the error.
     script/render-nonl: parse errs on the script, and RenderError leaves off the final newline.
-        calc: Does what the case's calc/ tree says.
+        calc: Does what the input's calc/ tree says.
         The project's RenderError returned "rendered: D1: not a number" for calc's error, which doesn't end with a newline.
-        Its output must end with a newline: fix RenderError. An update writes nothing for this cell.
-    script/render-nonl: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/render-nonl: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+        Its output must end with a newline: fix RenderError. An update writes nothing for this case.
+    script/render-nonl: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/render-nonl: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
     script/render-nonl: parse errs on the script, and RenderError leaves off the final newline.
         parse: Parses the script, as its parse/ tree says.
         The project's RenderError returned "rendered: A1: not a number" for parse's error, which doesn't end with a newline.
-        Its output must end with a newline: fix RenderError. An update writes nothing for this cell.
-    script/render-nonl: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+        Its output must end with a newline: fix RenderError. An update writes nothing for this case.
+    script/render-nonl: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
     script/render-panic: parse errs on the script, and RenderError panics on it.
-        calc: Does what the case's calc/ tree says.
+        calc: Does what the input's calc/ tree says.
         The project's RenderError panicked on calc's error: render: boom
-        Fix RenderError. An update writes nothing for this cell.
-    script/render-panic: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/render-panic: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
+        Fix RenderError. An update writes nothing for this case.
+    script/render-panic: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/render-panic: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
     script/render-panic: parse errs on the script, and RenderError panics on it.
         parse: Parses the script, as its parse/ tree says.
         The project's RenderError panicked on parse's error: render: boom
-        Fix RenderError. An update writes nothing for this cell.
-    script/render-panic: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
-    script/suite-error: lifting stopped at parse, on evaluate's path, where the lift panicked on the case.
-    script/suite-error: lifting stopped at parse, on format's path, where the lift panicked on the case.
-    script/suite-error: lifting stopped at parse, on resolve's path, where the lift panicked on the case.
+        Fix RenderError. An update writes nothing for this case.
+    script/render-panic: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    script/suite-error: lifting stopped at parse, on evaluate's path, where the lift panicked on the input.
+    script/suite-error: lifting stopped at parse, on format's path, where the lift panicked on the input.
+    script/suite-error: lifting stopped at parse, on resolve's path, where the lift panicked on the input.
     what ran, in order:
         calc ran on quoted-other
         parse ran on quoted-other

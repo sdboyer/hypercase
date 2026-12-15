@@ -11,8 +11,8 @@
 //!   sandbox's root when there is none, with the named registration. What
 //!   follows is the child's output, as harness_test.go's normalize leaves
 //!   it, then `[exit <code>]` when the child's exit code isn't 0.
-//! - `$ hypercase strip [<arg> ...]`: a run of the hypercase command, its
-//!   output, and `[exit <code>]` likewise.
+//! - `$ hypercase strip [<arg> ...]` and `$ git <arg> ...`: a run of the
+//!   hypercase command or of git, its output, and `[exit <code>]` likewise.
 //! - `$ edit <path>  # <why>` and `$ rm <path>  # <why>`: a person's edit
 //!   of a file of the sandbox, and its removal.
 //! - `$ cat <path>`: a file of the sandbox, whose text follows.
@@ -55,8 +55,8 @@ pub struct Transcript {
 pub enum Step {
     /// A run of the test child, and what it left.
     Run(GoRun),
-    /// A run of the hypercase command: its command line less `$ `, its
-    /// output, and its exit code.
+    /// A run of the hypercase command or of git: its command line less
+    /// `$ `, its output, and its exit code.
     Command {
         line: String,
         output: String,
@@ -199,7 +199,7 @@ fn step(at: usize, head: &str, body: &[&str]) -> Result<Step, ParseError> {
             text,
         });
     }
-    if line.starts_with("hypercase ") {
+    if line.starts_with("hypercase ") || line.starts_with("git ") {
         let (body, exit) = exit_line(at, body)?;
         return Ok(Step::Command {
             line: line.to_string(),
@@ -577,7 +577,7 @@ mod tests {
     }
 
     /// A transcript's other steps: edits, removals, files, notes with
-    /// lines of their own, and runs of the hypercase command.
+    /// lines of their own, and runs of the hypercase command and of git.
     #[test]
     fn other_steps() {
         let t = parse(concat!(
@@ -596,6 +596,9 @@ mod tests {
             "hypercase strip: testdata/ holds no symbolic links: testdata/export is one. Nothing was removed.\n",
             "[exit 1]\n",
             "$ hypercase strip\n",
+            "$ git add -A\n",
+            "$ git diff HEAD~1 HEAD -- testdata/checks\n",
+            "+polarity cells/twice: P\n",
         ))
         .unwrap();
         assert_eq!(
@@ -631,6 +634,16 @@ mod tests {
                 Step::Command {
                     line: "hypercase strip".into(),
                     output: "".into(),
+                    exit: 0,
+                },
+                Step::Command {
+                    line: "git add -A".into(),
+                    output: "".into(),
+                    exit: 0,
+                },
+                Step::Command {
+                    line: "git diff HEAD~1 HEAD -- testdata/checks".into(),
+                    output: "+polarity cells/twice: P\n".into(),
                     exit: 0,
                 },
             ]

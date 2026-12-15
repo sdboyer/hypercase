@@ -74,7 +74,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestRegistrationRefusals.txt",
-        from: "$ go test  # unknown\npanic: hypercase: Register was given a int, which is nothing hypercase registers. Pass a decl.Project, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check or an option, such as hypercase.Own or hypercase.Root.\n[stack]\n[exit 2]\n$ go test -run=^$  # unknown\npanic: hypercase: Register was given a int, which is nothing hypercase registers. Pass a decl.Project, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check or an option, such as hypercase.Own or hypercase.Root.\n[stack]\n[exit 2]\n",
+        from: "$ go test  # unknown\npanic: hypercase: Register was given a int, which is nothing hypercase registers. Pass a decl.Project, a decl.Flaw, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check, a hypercase.Hypothesis, a hypercase.CrossCheck or an option, such as hypercase.Own or hypercase.Root.\n[stack]\n[exit 2]\n$ go test -run=^$  # unknown\npanic: hypercase: Register was given a int, which is nothing hypercase registers. Pass a decl.Project, a decl.Flaw, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check, a hypercase.Hypothesis, a hypercase.CrossCheck or an option, such as hypercase.Own or hypercase.Root.\n[stack]\n[exit 2]\n",
         to: "",
         why: "Registration::register takes Items, and nothing but what hypercase registers converts into one, as the compile_fail doctest of hypercase's Registration shows",
         fires: 1,
@@ -86,10 +86,10 @@ pub const RULES: &[Rule] = &[
         why: "main builds the registration before any test runs, so nothing registers once one started",
         fires: 1,
     },
-    // TestPropertyRefusals.
+    // TestFlawRefusals.
     Rule {
-        scope: "testdata/transcripts/TestPropertyRefusals.txt",
-        from: "hypercase: the property name \"Circular\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the property.",
+        scope: "testdata/transcripts/TestFlawRefusals.txt",
+        from: "hypercase: the flaw name \"Circular\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the flaw.",
         to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
         why: NAME_NEW,
         fires: 1,
@@ -134,14 +134,14 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestTMisuse.txt",
-        from: "    script/nil-error: A test that misuses T: nil-error.\n        echo: Does what the case's do/ tree says.\n        The test called WriteError with a nil error.\n        Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this cell.\n",
+        from: "    script/nil-error: A test that misuses T: nil-error.\n        echo: Does what the input's do/ tree says.\n        The test called WriteError with a nil error.\n        Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case.\n",
         to: "",
         why: T_NIL_ERROR,
         fires: 2,
     },
     Rule {
         scope: "testdata/transcripts/TestTMisuse.txt",
-        from: "    script/parallel: A test that misuses T: parallel.\n        echo: Does what the case's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each case's tests itself.\n        Fix the test. An update writes nothing for this cell.\n    script/subtest-marked: A test that misuses T: subtest-marked.\n        echo: Does what the case's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this cell.\n    script/subtest: A test that misuses T: subtest.\n        echo: Does what the case's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this cell.\n",
+        from: "    script/parallel: A test that misuses T: parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest-marked: A test that misuses T: subtest-marked.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest: A test that misuses T: subtest.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n",
         to: "",
         why: T_RUN_PARALLEL,
         fires: 2,
@@ -184,7 +184,28 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestTCleanup.txt",
-        from: "    A cleanup of echo's run panicked: boom\n    stack of the panic: [stack]\n",
+        from: "$ edit testdata/script/misusepanic.txtar  # a case whose test has cleanups\n$ edit testdata/script/misusexit.txtar  # a case whose test has cleanups\n",
+        to: "",
+        why: T_RUN_PARALLEL,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "$ edit testdata/script/tbleak.txtar  # a case whose test has cleanups\n$ edit testdata/script/tbskip.txtar  # a case whose test has cleanups\n$ edit testdata/script/tbskipped.txtar  # a case whose test has cleanups\n$ edit testdata/script/tbpanic.txtar  # a case whose test has cleanups\n",
+        to: "",
+        why: T_TB,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "    script/misusepanic: A test whose cleanup panics after the test called T.Parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: bang\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n    script/misusexit: A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: crash\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n",
+        to: "",
+        why: T_RUN_PARALLEL,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "    A cleanup of echo's run panicked: boom\n    stack of the panic: [stack]\n    A cleanup of echo's run panicked: boom\n    stack of the panic: [stack]\n    echo failed:\n        stale handle\n    A cleanup of echo's run panicked: run broke\n    stack of the panic: [stack]\n    echo failed:\n        skipped too late\n",
         to: "",
         why: T_TB,
         fires: 1,
@@ -198,7 +219,14 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestTCleanup.txt",
-        from: "        --- FAIL: TestCorpus/script/tbexit\n            --- FAIL: TestCorpus/script/tbexit/echo\n",
+        from: "        --- FAIL: TestCorpus/script/misusepanic\n            --- FAIL: TestCorpus/script/misusepanic/echo\n        --- FAIL: TestCorpus/script/misusexit\n            --- FAIL: TestCorpus/script/misusexit/echo\n",
+        to: "",
+        why: T_RUN_PARALLEL,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "        --- FAIL: TestCorpus/script/tbexit\n            --- FAIL: TestCorpus/script/tbexit/echo\n        --- FAIL: TestCorpus/script/tbleak\n            --- FAIL: TestCorpus/script/tbleak/echo\n        --- FAIL: TestCorpus/script/tbpanic\n            --- FAIL: TestCorpus/script/tbpanic/echo\n        --- FAIL: TestCorpus/script/tbskip\n            --- FAIL: TestCorpus/script/tbskip/echo\n        --- PASS: TestCorpus/script/tbskipped\n            --- SKIP: TestCorpus/script/tbskipped/echo\n",
         to: "",
         why: T_TB,
         fires: 1,
@@ -212,7 +240,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestTCleanup.txt",
-        from: "$ edit testdata/script/exits.txtar  # a case whose test's cleanup calls runtime.Goexit\n$ go test -run=TestCorpus/script/exits/  # echo\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exits\n            --- FAIL: TestCorpus/script/exits/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitfatal.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended\n$ go test -run=TestCorpus/script/exitfatal/  # echo\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitfatal\n            --- FAIL: TestCorpus/script/exitfatal/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitskip.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended\n$ go test -run=TestCorpus/script/exitskip/  # echo\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitskip\n            --- FAIL: TestCorpus/script/exitskip/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n",
+        from: "$ edit testdata/script/exits.txtar  # a case whose test's cleanup calls runtime.Goexit\n$ go test -run=TestCorpus/script/exits/  # echo\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exits\n            --- FAIL: TestCorpus/script/exits/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitfailed.txtar  # a case whose test fails, and whose cleanup calls runtime.Goexit\n$ go test -run=TestCorpus/script/exitfailed/  # echo\n    echo failed:\n        wrong value\n    echo misused T: The test called WriteError with a nil error.\n        Fix the test: write the error the code under test returned, when it returned one.\n    echo wrote to stderr:\n        a diagnostic\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitfailed\n            --- FAIL: TestCorpus/script/exitfailed/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/tbfailed.txtar  # a case whose test fails through the testing.TB, and whose cleanups call runtime.Goexit and panic\n$ go test -run=TestCorpus/script/tbfailed/  # echo\n    failed around T\n    A cleanup of echo's run panicked: boom\n    stack of the panic: [stack]\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/tbfailed\n            --- FAIL: TestCorpus/script/tbfailed/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitfail.txtar  # a case whose test fails with no message, and whose cleanup calls runtime.Goexit\n$ go test -run=TestCorpus/script/exitfail/  # echo\n    echo failed, with no message.\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitfail\n            --- FAIL: TestCorpus/script/exitfail/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitfatal.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended\n$ go test -run=TestCorpus/script/exitfatal/  # echo\n    echo failed:\n        ended\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitfatal\n            --- FAIL: TestCorpus/script/exitfatal/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitskip.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended\n$ go test -run=TestCorpus/script/exitskip/  # echo\n    echo misused T: The test skipped its case: ended.\n        A test can't skip a case: a probe decides which inputs are for a suite.\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitskip\n            --- FAIL: TestCorpus/script/exitskip/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n",
         to: "",
         why: T_GOEXIT,
         fires: 1,
@@ -278,7 +306,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestLiftRefusals.txt",
-        from: "$ go test  # own-other\npanic: hypercase: hypercase.Own was given a decl.Property. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks it owns, hypercase.Check values.\n[stack]\n[exit 2]\n",
+        from: "$ go test  # own-other\npanic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values.\n[stack]\n[exit 2]\n",
         to: "",
         why: "own takes tests, perturbations and checks, and nothing else converts into an Owned, as a compile_fail doctest of hypercase's shapes shows",
         fires: 1,
@@ -286,7 +314,7 @@ pub const RULES: &[Rule] = &[
     // TestLiftFatal.
     Rule {
         scope: "testdata/transcripts/TestLiftFatal.txt",
-        from: "$ edit testdata/script/fine.txtar  # parse calls runtime.Goexit\n$ go test  # ladder\n    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/fine: A script every column reads, on which no lift errs.\n        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.\n        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.\n        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.\n        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every column reads, on which no lift errs.\n        format: Does what the case's format/ tree says, from the stage it consumes.\n        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.\n        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.\n        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the case.\n        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every column reads, on which no lift errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\n        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this cell.\n    script/fine: A script every column reads, on which no lift errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the case.\n        If the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.\n    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n",
+        from: "$ edit testdata/script/fine.txtar  # parse calls runtime.Goexit\n$ go test  # ladder\n    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/fine: A script every test reads, on which no lift errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\n        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no lift errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.\n    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n$ edit testdata/script/fine.txtar  # parse fails with no message, then calls runtime.Goexit\n$ go test  # ladder\n    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/fine: A script every test reads, on which no lift errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\n        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no lift errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.\n    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n",
         to: "",
         why: "hypercase's T models no Go testing package, so no code ends a lift's run through an unwind T didn't make, as Go's runtime.Goexit does",
         fires: 1,
@@ -338,7 +366,7 @@ pub const RULES: &[Rule] = &[
     },
     Rule {
         scope: "testdata/transcripts/TestClassifierRefusals.txt",
-        from: "$ go test  # cl-no-classify\npanic: hypercase: the suite echo's classifier steered has no Classify. Give it the function that gives a cell's detail.\n[stack]\n[exit 2]\n",
+        from: "$ go test  # cl-no-classify\npanic: hypercase: the suite echo's classifier steered has no Classify. Give it the function that gives a case's detail.\n[stack]\n[exit 2]\n",
         to: "",
         why: "a classifier's classify is a field of Classifier, which a classifier can't leave out, as the compile_fail doctest of hypercase's Classifier shows",
         fires: 1,
@@ -346,14 +374,14 @@ pub const RULES: &[Rule] = &[
     // TestCheckRefusals.
     Rule {
         scope: "testdata/transcripts/TestCheckRefusals.txt",
-        from: "hypercase: the corpus check name \"Cells\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the check.",
+        from: "hypercase: the corpus check name \"Cases\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the check.",
         to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
         why: NAME_NEW,
         fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/TestCheckRefusals.txt",
-        from: "$ go test  # check-no-run\npanic: hypercase: the corpus check idle has no Run. Give it the function that reads the cells and gives its findings.\n[stack]\n[exit 2]\n",
+        from: "$ go test  # check-no-run\npanic: hypercase: the corpus check idle has no Run. Give it the function that reads the cases and gives its findings.\n[stack]\n[exit 2]\n",
         to: "",
         why: "a corpus check's run is a field of Check, which a check can't leave out, as a compile_fail doctest of hypercase's shapes shows",
         fires: 1,
@@ -422,25 +450,25 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1500,
+        1788,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        503,
+        594,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        97,
+        119,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_POSSESSIVE,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        24,
+        37,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -473,7 +501,7 @@ pub const RULES: &[Rule] = &[
         from: "io/fs.FS",
         to: hypercase::internal::registry::RAW_INPUT,
         why: RAW_INPUT_NAME,
-        fires: 1,
+        fires: 3,
     },
     // The fixtures' corpus types, as a registry names them, by Go's
     // goTypeName, and as a message does, by reflect.Type's String.
@@ -482,7 +510,7 @@ pub const RULES: &[Rule] = &[
         from: "github.com/sdboyer/hypercase_test.Script",
         to: fixtures::SCRIPT_TYPE,
         why: TYPE_NAME,
-        fires: 136,
+        fires: 144,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -732,21 +760,21 @@ pub const RULES: &[Rule] = &[
     // before the rule for its abbreviation, which the full hash holds.
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "64700e27f9d082fa52b1626a18b40bfded8a58e7",
+        from: "d5f6dc9bbc736a8dda60917571d3b526e1e8495a",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "64700e27f9d0",
+        from: "d5f6dc9bbc73",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "b0365f2b7487",
+        from: "c10530ce1d2f",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -790,7 +818,7 @@ const T_CONTEXT: &str = "hypercase's T has no context, which hypercase models no
 const T_GOEXIT: &str = "Rust has no runtime.Goexit, and T's fail_now unwinds with a payload of its own, so no cleanup ends its thread but through T, and a case whose cleanup calls a runtime.Goexit T didn't make has no counterpart";
 
 /// Why a rule drops a case whose test calls the testing.TB Go's T embeds.
-const T_TB: &str = "hypercase's T embeds no testing.TB, which hypercase models no Go testing package's, so no test calls the TB's FailNow, and a case whose test does has no counterpart";
+const T_TB: &str = "hypercase's T embeds no testing.TB, which hypercase models no Go testing package's, so no test calls the TB's FailNow or SkipNow, and a case whose test does has no counterpart";
 
 /// Why a rule names a type as Rust does.
 const TYPE_NAME: &str = "a type is named as std::any::type_name names it, by its module path, where Go's registry names it by its package's import path and Go's messages by its package's name";

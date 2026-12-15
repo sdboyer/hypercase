@@ -1,5 +1,5 @@
 import makes a script with a cycle, on which resolve errs, and the export states.
--- properties --
+-- flaws --
 circular
 -- in/import/out/resolve/error --
 A1 -> A1: cycle

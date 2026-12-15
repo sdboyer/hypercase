@@ -2,7 +2,7 @@ A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no 
 -- in/do/out/values.txt --
 A1 0
 B1 0
--- properties --
+-- flaws --
 circular
 -- gaps --
 echo A cycle is an error. Waits on sheets#4.

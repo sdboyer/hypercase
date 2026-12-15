@@ -2,7 +2,7 @@ A1 is a cell file with nothing in it.
 -- in/sheet/A1 --
 -- in/sheet/B1 --
 2
--- properties --
+-- flaws --
 malformed
 -- out/calc/error.txt --
 A1: not a number or a formula: ""

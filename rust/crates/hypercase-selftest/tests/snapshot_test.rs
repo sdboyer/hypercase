@@ -118,10 +118,10 @@ fn shown(s: &Sandbox, err: &jenny::Error) -> String {
 /// for it. Once a person adds a properties section stating circular, the
 /// update writes the case, and it passes.
 #[test]
-fn test_snapshot_properties() {
-    run("TestSnapshotProperties", || {
+fn test_snapshot_flaws() {
+    run("TestSnapshotFlaws", || {
         update_var_unset();
-        let mut s = sandbox("TestSnapshotProperties", "");
+        let mut s = sandbox("TestSnapshotFlaws", "");
         registers(&mut s, "ladder");
         let resolve = tree(&[("error", "A1 -> B1 -> A1: cycle\n")]);
         let rel = create(&mut s, "cycle", &[("resolve", &resolve)]);

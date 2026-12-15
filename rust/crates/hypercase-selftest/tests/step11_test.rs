@@ -149,52 +149,54 @@ fn test_inputs_required_kept() {
 /// Go: TestInputsRequired, its subtest lift.
 #[test]
 fn test_inputs_required_lift() {
-    let mut s = sandbox("TestInputsRequired/lift", "shared-ladder");
-    let want = [
-        "the lift parse declares the output error.txt with no Inputs.\nState where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.",
-        "the lift parse declares the output stderr.txt with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.",
-    ];
-    let (x, noisy) = ("testdata/script/x.txtar", "testdata/script/noisy.txtar");
-    s.write(
-        noisy,
-        b"parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n",
-        "a case whose parse cell has a file of a declaration that states nothing",
-    );
-    let r = s.update("inputs-none-lift-a", &[]);
-    s.fails(&r, &want);
-    s.has_sections(
-        noisy,
-        &[
-            ("out/parse/stderr.txt", "parse: a warning\n"),
-            ("out/evaluate/values.txt", "evaluate 2\n"),
-            ("out/evaluate/inputs", "values.txt\n"),
-        ],
-        &["out/parse/inputs"],
-    );
-    s.has_sections(
-        x,
-        &[
-            ("out/parse/inputs", ""),
-            ("out/evaluate/values.txt", "evaluate 1\n"),
-            ("out/evaluate/inputs", "values.txt\n"),
-        ],
-        &[],
-    );
-    let r = s.run("b", "inputs-none-lift-b", true, &[]);
-    s.fails(&r, &want);
-    s.has_sections(
-        x,
-        &[
-            ("out/outline/values.txt", "outline 1\n"),
-            ("out/outline/inputs", "values.txt\n"),
-        ],
-        &[],
-    );
-    let r = s.normal("inputs-none-lift-a", &[]);
-    s.fails(&r, &want);
-    let r = s.run("b", "inputs-none-lift-b", false, &[]);
-    s.fails(&r, &want);
-    s.done();
+    run("TestInputsRequired/lift", || {
+        let mut s = sandbox("TestInputsRequired/lift", "shared-ladder");
+        let want = [
+            "the lift parse declares the output error.txt with no Inputs.\nState where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.",
+            "the lift parse declares the output stderr.txt with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.",
+        ];
+        let (x, noisy) = ("testdata/script/x.txtar", "testdata/script/noisy.txtar");
+        s.write(
+            noisy,
+            b"parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n",
+            "a case whose parse cell has a file of a declaration that states nothing",
+        );
+        let r = s.update("inputs-none-lift-a", &[]);
+        s.fails(&r, &want);
+        s.has_sections(
+            noisy,
+            &[
+                ("out/parse/stderr.txt", "parse: a warning\n"),
+                ("out/evaluate/values.txt", "evaluate 2\n"),
+                ("out/evaluate/inputs", "values.txt\n"),
+            ],
+            &["out/parse/inputs"],
+        );
+        s.has_sections(
+            x,
+            &[
+                ("out/parse/inputs", ""),
+                ("out/evaluate/values.txt", "evaluate 1\n"),
+                ("out/evaluate/inputs", "values.txt\n"),
+            ],
+            &[],
+        );
+        let r = s.run("b", "inputs-none-lift-b", true, &[]);
+        s.fails(&r, &want);
+        s.has_sections(
+            x,
+            &[
+                ("out/outline/values.txt", "outline 1\n"),
+                ("out/outline/inputs", "values.txt\n"),
+            ],
+            &[],
+        );
+        let r = s.normal("inputs-none-lift-a", &[]);
+        s.fails(&r, &want);
+        let r = s.run("b", "inputs-none-lift-b", false, &[]);
+        s.fails(&r, &want);
+        s.done();
+    });
 }
 
 /// Go: TestInputsRequired, its subtest product.
@@ -235,27 +237,29 @@ fn test_inputs_required_product() {
 /// Go: TestInputsRequired, its subtest no-positions.
 #[test]
 fn test_inputs_required_no_positions() {
-    let mut s = sandbox("TestInputsRequired/no-positions", "ladder");
-    let want = "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the suite format's error.txt, the lift parse's error.txt and the lift resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.";
-    let (fine, both) = ("testdata/script/fine.txtar", "testdata/script/both.txtar");
-    let r = s.update("inputs-no-positions", &[]);
-    s.fails(&r, &[want]);
-    s.has_sections(
-        fine,
-        &[
-            ("out/calc/values.txt", "calc 1\n"),
-            ("out/calc/inputs", "values.txt\n"),
-        ],
-        &[],
-    );
-    s.has_sections(
-        both,
-        &[("out/parse/error.txt", "D1: not a number\n")],
-        &["out/parse/inputs"],
-    );
-    let r = s.normal("inputs-no-positions", &[]);
-    s.fails(&r, &[want]);
-    s.done();
+    run("TestInputsRequired/no-positions", || {
+        let mut s = sandbox("TestInputsRequired/no-positions", "ladder");
+        let want = "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the suite format's error.txt, the lift parse's error.txt and the lift resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.";
+        let (fine, both) = ("testdata/script/fine.txtar", "testdata/script/both.txtar");
+        let r = s.update("inputs-no-positions", &[]);
+        s.fails(&r, &[want]);
+        s.has_sections(
+            fine,
+            &[
+                ("out/calc/values.txt", "calc 1\n"),
+                ("out/calc/inputs", "values.txt\n"),
+            ],
+            &[],
+        );
+        s.has_sections(
+            both,
+            &[("out/parse/error.txt", "D1: not a number\n")],
+            &["out/parse/inputs"],
+        );
+        let r = s.normal("inputs-no-positions", &[]);
+        s.fails(&r, &[want]);
+        s.done();
+    });
 }
 
 // TestInputsFaults: a range that names no lines of the view the case ran
@@ -268,119 +272,125 @@ fn test_inputs_required_no_positions() {
 /// Go: TestInputsFaults, its subtest suite.
 #[test]
 fn test_inputs_faults_suite() {
-    let mut s = sandbox("TestInputsFaults/suite", "basic");
-    s.edit(
-        TWICE,
-        "echo's outputs, for the update to write",
-        drop_sections("out/echo/"),
-    );
-    let faults = [
-        (
-            "range",
-            "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
-            "The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this cell.",
-        ),
-        (
-            "failing",
-            "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
-            "The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this cell.",
-        ),
-        (
-            "panicking",
-            "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
-            "The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this cell.",
-        ),
-        (
-            "finder",
-            "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- properties --\ncircular\n",
-            "The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.",
-        ),
-        (
-            "pointing",
-            "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- properties --\ncircular\n",
-            "The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this cell.",
-        ),
-    ];
-    let mut want = Vec::new();
-    for (name, archive, w) in faults {
-        s.write(
-            &format!("testdata/script/{name}.txtar"),
-            archive.as_bytes(),
-            "a case whose echo cell has a fault in its inputs",
+    run("TestInputsFaults/suite", || {
+        let mut s = sandbox("TestInputsFaults/suite", "basic");
+        s.edit(
+            TWICE,
+            "echo's outputs, for the update to write",
+            drop_sections("out/echo/"),
         );
-        want.push(w);
-    }
-    let r = s.update("judged", &[]);
-    s.fails(&r, &want);
-    for (name, archive, _) in faults {
-        s.same(&format!("testdata/script/{name}.txtar"), archive.as_bytes());
-    }
-    s.has_sections(
-        TWICE,
-        &[
-            ("out/echo/outcome", "passed\n"),
-            ("out/echo/inputs", "values.txt\n  in/do/out/values.txt\n"),
-        ],
-        &[],
-    );
-    let r = s.normal("judged", &[]);
-    s.fails(&r, &want);
-    s.done();
+        let faults = [
+            (
+                "range",
+                "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
+                "The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this cell.",
+            ),
+            (
+                "failing",
+                "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
+                "The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this cell.",
+            ),
+            (
+                "panicking",
+                "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
+                "The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this cell.",
+            ),
+            (
+                "finder",
+                "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- properties --\ncircular\n",
+                "The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.",
+            ),
+            (
+                "pointing",
+                "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- properties --\ncircular\n",
+                "The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this cell.",
+            ),
+        ];
+        let mut want = Vec::new();
+        for (name, archive, w) in faults {
+            s.write(
+                &format!("testdata/script/{name}.txtar"),
+                archive.as_bytes(),
+                "a case whose echo cell has a fault in its inputs",
+            );
+            want.push(w);
+        }
+        let r = s.update("judged", &[]);
+        s.fails(&r, &want);
+        for (name, archive, _) in faults {
+            s.same(&format!("testdata/script/{name}.txtar"), archive.as_bytes());
+        }
+        s.has_sections(
+            TWICE,
+            &[
+                ("out/echo/outcome", "passed\n"),
+                ("out/echo/inputs", "values.txt\n  in/do/out/values.txt\n"),
+            ],
+            &[],
+        );
+        let r = s.normal("judged", &[]);
+        s.fails(&r, &want);
+        s.done();
+    });
 }
 
 /// Go: TestInputsFaults, its subtest lift.
 #[test]
 fn test_inputs_faults_lift() {
-    let mut s = sandbox("TestInputsFaults/lift", "ladder");
-    let finder = "testdata/script/finder.txtar";
-    s.write(
-        finder,
-        b"A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- properties --\nmalformed\n",
-        "a case whose parse cell's Positions panics",
-    );
-    let want = "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.";
-    let r = s.update("ladder", &[]);
-    s.fails(&r, &[want]);
-    s.has_sections(
-        finder,
-        &[
-            ("out/calc/outcome", "passed\nreads malformed\n"),
-            ("out/resolve/outcome", "stopped parse\n"),
-        ],
-        &[],
-    );
-    if holds(&s.read(finder), "-- out/parse/") {
-        s.error("the update wrote parse's cell, whose Positions panicked");
-    }
-    let r = s.normal("ladder", &[]);
-    s.fails(&r, &[want]);
-    s.done();
+    run("TestInputsFaults/lift", || {
+        let mut s = sandbox("TestInputsFaults/lift", "ladder");
+        let finder = "testdata/script/finder.txtar";
+        s.write(
+            finder,
+            b"A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- properties --\nmalformed\n",
+            "a case whose parse cell's Positions panics",
+        );
+        let want = "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.";
+        let r = s.update("ladder", &[]);
+        s.fails(&r, &[want]);
+        s.has_sections(
+            finder,
+            &[
+                ("out/calc/outcome", "passed\nreads malformed\n"),
+                ("out/resolve/outcome", "stopped parse\n"),
+            ],
+            &[],
+        );
+        if holds(&s.read(finder), "-- out/parse/") {
+            s.error("the update wrote parse's cell, whose Positions panicked");
+        }
+        let r = s.normal("ladder", &[]);
+        s.fails(&r, &[want]);
+        s.done();
+    });
 }
 
 /// Go: TestInputsFaults, its subtest product.
 #[test]
 fn test_inputs_faults_product() {
-    let mut s = sandbox("TestInputsFaults/product", "chain");
-    let r = s.update("chain", &[]);
-    s.passes(&r);
-    let prices = "testdata/export/prices.txtar";
-    s.edit(
-        prices,
-        "import's map of quote/A1 gives a range past its last line",
-        insert(
-            "in/import/ranges/quote/A1",
-            "1 5 import/out/quote/A1\n",
-            "in/import/out/quote/",
-        ),
-    );
-    let before = s.read(prices);
-    let want = "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this cell.";
-    let r = s.update("chain", &[]);
-    s.fails(&r, &[want]);
-    s.same(prices, &before);
-    let r = s.normal("chain", &[]);
-    s.fails(&r, &[want]);
-    s.done();
+    run("TestInputsFaults/product", || {
+        let mut s = sandbox("TestInputsFaults/product", "chain");
+        let r = s.update("chain", &[]);
+        s.passes(&r);
+        let prices = "testdata/export/prices.txtar";
+        s.edit(
+            prices,
+            "import's map of quote/A1 gives a range past its last line",
+            insert(
+                "in/import/ranges/quote/A1",
+                "1 5 import/out/quote/A1\n",
+                "in/import/out/quote/",
+            ),
+        );
+        let before = s.read(prices);
+        let want = "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this cell.";
+        let r = s.update("chain", &[]);
+        s.fails(&r, &[want]);
+        s.same(prices, &before);
+        let r = s.normal("chain", &[]);
+        s.fails(&r, &[want]);
+        s.done();
+    });
 }
 
 /// A frozen cell that ran and lacks its inputs file, as a cell frozen
@@ -392,80 +402,82 @@ fn test_inputs_faults_product() {
 /// lines it maps, fails as a frozen cell whose files differ does, and gains
 /// nothing, until a person deletes its files.
 #[test]
-fn test_frozen_inputs() {
-    let mut s = sandbox("TestFrozenInputs", "gaps");
-    let r#loop = "testdata/script/missed-loop.txtar";
-    let head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A cycle is an error. Waits on sheets#4.\"\n    ";
-    let before = s.read(r#loop);
+fn test_known_gap_inputs() {
+    run("TestKnownGapInputs", || {
+        let mut s = sandbox("TestKnownGapInputs", "gaps");
+        let r#loop = "testdata/script/missed-loop.txtar";
+        let head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A cycle is an error. Waits on sheets#4.\"\n    ";
+        let before = s.read(r#loop);
 
-    s.edit(
-        r#loop,
-        "drop the frozen cell's inputs, as before inputs files were written",
-        drop_sections("out/echo/inputs"),
-    );
-    let r = s.normal("judged", &[]);
-    s.fails(
-        &r,
-        &[&format!("{head}Its committed files match the run, and it has no out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
-    );
-    let r = s.update("judged", &[]);
-    s.passes(&r);
-    s.same(r#loop, &before);
+        s.edit(
+            r#loop,
+            "drop the frozen cell's inputs, as before inputs files were written",
+            drop_sections("out/echo/inputs"),
+        );
+        let r = s.normal("judged", &[]);
+        s.fails(
+            &r,
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
+        );
+        let r = s.update("judged", &[]);
+        s.passes(&r);
+        s.same(r#loop, &before);
 
-    s.edit(
-        r#loop,
-        "drop the frozen cell's outcome and inputs, as before outcomes were written",
-        |a| {
-            drop_sections("out/echo/inputs")(a);
-            drop_sections("out/echo/outcome")(a);
-        },
-    );
-    let r = s.normal("judged", &[]);
-    s.fails(
-        &r,
-        &[&format!("{head}Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
-    );
-    let r = s.update("judged", &[]);
-    s.passes(&r);
-    s.same(r#loop, &before);
+        s.edit(
+            r#loop,
+            "drop the frozen cell's outcome and inputs, as before outcomes were written",
+            |a| {
+                drop_sections("out/echo/inputs")(a);
+                drop_sections("out/echo/outcome")(a);
+            },
+        );
+        let r = s.normal("judged", &[]);
+        s.fails(
+            &r,
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
+        );
+        let r = s.update("judged", &[]);
+        s.passes(&r);
+        s.same(r#loop, &before);
 
-    s.edit(
-        r#loop,
-        "the code now maps values.txt to its first line alone",
-        insert(
-            "in/do/ranges/values.txt",
-            "1 1 do/out/values.txt\n",
-            "properties",
-        ),
-    );
-    let edited = s.read(r#loop);
-    let want = format!(
-        "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files."
-    );
-    let r = s.normal("judged", &[]);
-    s.fails(&r, &[&want]);
-    let r = s.update("judged", &[]);
-    s.fails(&r, &[&want]);
-    s.same(r#loop, &edited);
-    s.edit(
-        r#loop,
-        "delete the frozen cell's files",
-        drop_sections("out/echo/"),
-    );
-    let r = s.update("judged", &[]);
-    s.passes(&r);
-    s.has_sections(
-        r#loop,
-        &[
-            (
-                "out/echo/inputs",
-                "values.txt\n  in/do/out/values.txt:1-1\n",
+        s.edit(
+            r#loop,
+            "the code now maps values.txt to its first line alone",
+            insert(
+                "in/do/ranges/values.txt",
+                "1 1 do/out/values.txt\n",
+                "properties",
             ),
-            ("out/echo/outcome", "failed\nreads circular dangling\n"),
-        ],
-        &[],
-    );
-    s.done();
+        );
+        let edited = s.read(r#loop);
+        let want = format!(
+            "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files."
+        );
+        let r = s.normal("judged", &[]);
+        s.fails(&r, &[&want]);
+        let r = s.update("judged", &[]);
+        s.fails(&r, &[&want]);
+        s.same(r#loop, &edited);
+        s.edit(
+            r#loop,
+            "delete the frozen cell's files",
+            drop_sections("out/echo/"),
+        );
+        let r = s.update("judged", &[]);
+        s.passes(&r);
+        s.has_sections(
+            r#loop,
+            &[
+                (
+                    "out/echo/inputs",
+                    "values.txt\n  in/do/out/values.txt:1-1\n",
+                ),
+                ("out/echo/outcome", "failed\nreads circular dangling\n"),
+            ],
+            &[],
+        );
+        s.done();
+    });
 }
 
 /// Each package's update writes the inputs files of its own columns' cells
@@ -473,33 +485,35 @@ fn test_frozen_inputs() {
 /// fails on its own cells' missing inputs alone.
 #[test]
 fn test_inputs_two_packages() {
-    let mut s = sandbox("TestInputsTwoPackages", "shared");
-    let before = s.read(TWICE);
-    s.edit(TWICE, "drop both cells' inputs", |a| {
-        drop_sections("out/echo/inputs")(a);
-        drop_sections("out/shout/inputs")(a);
+    run("TestInputsTwoPackages", || {
+        let mut s = sandbox("TestInputsTwoPackages", "shared");
+        let before = s.read(TWICE);
+        s.edit(TWICE, "drop both cells' inputs", |a| {
+            drop_sections("out/echo/inputs")(a);
+            drop_sections("out/shout/inputs")(a);
+        });
+        let r = s.normal("pkg-a", &[]);
+        s.fails(&r, &["out/echo/inputs has no golden."]);
+        s.lacks(&r, &["out/shout/inputs"]);
+        let r = s.run("b", "pkg-b", false, &[]);
+        s.fails(&r, &["out/shout/inputs has no golden."]);
+        s.lacks(&r, &["out/echo/inputs"]);
+        let r = s.update("pkg-a", &[]);
+        s.passes(&r);
+        s.has_sections(
+            TWICE,
+            &[("out/echo/inputs", "values.txt\n  in/do/out/values.txt\n")],
+            &["out/shout/inputs"],
+        );
+        let r = s.run("b", "pkg-b", true, &[]);
+        s.passes(&r);
+        s.same(TWICE, &before);
+        let r = s.normal("pkg-a", &[]);
+        s.passes(&r);
+        let r = s.run("b", "pkg-b", false, &[]);
+        s.passes(&r);
+        s.done();
     });
-    let r = s.normal("pkg-a", &[]);
-    s.fails(&r, &["out/echo/inputs has no golden."]);
-    s.lacks(&r, &["out/shout/inputs"]);
-    let r = s.run("b", "pkg-b", false, &[]);
-    s.fails(&r, &["out/shout/inputs has no golden."]);
-    s.lacks(&r, &["out/echo/inputs"]);
-    let r = s.update("pkg-a", &[]);
-    s.passes(&r);
-    s.has_sections(
-        TWICE,
-        &[("out/echo/inputs", "values.txt\n  in/do/out/values.txt\n")],
-        &["out/shout/inputs"],
-    );
-    let r = s.run("b", "pkg-b", true, &[]);
-    s.passes(&r);
-    s.same(TWICE, &before);
-    let r = s.normal("pkg-a", &[]);
-    s.passes(&r);
-    let r = s.run("b", "pkg-b", false, &[]);
-    s.passes(&r);
-    s.done();
 }
 
 /// One output declaration, of a lift and of a suite, maps each one's files
@@ -507,37 +521,39 @@ fn test_inputs_two_packages() {
 /// own in/ where it replaces the file.
 #[test]
 fn test_inputs_shared() {
-    let mut s = sandbox("TestInputsShared", "ladder");
-    for a in ["both", "fine", "loop", "noisy", "stray"] {
-        s.remove(&format!("testdata/script/{a}.txtar"), "");
-    }
-    let shared = "testdata/script/shared.txtar";
-    s.write(
-        shared,
-        b"parse and chatty each write parse/stderr to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- variant/quiet/about --\nAnother warning.\n-- variant/quiet/in/parse/stderr --\nparse: another warning\n",
-        "a case whose parse/ tree writes to stderr, and a variant with another warning",
-    );
-    let r = s.update("inputs-shared", &[]);
-    s.passes(&r);
-    s.has_sections(
-        shared,
-        &[
-            ("out/parse/inputs", "stderr.txt\n  in/parse/stderr\n"),
-            ("out/chatty/inputs", "stderr.txt\n  in/parse/stderr\n"),
-            (
-                "variant/quiet/out/parse/inputs",
-                "stderr.txt\n  variant/quiet/in/parse/stderr\n",
-            ),
-            (
-                "variant/quiet/out/chatty/inputs",
-                "stderr.txt\n  variant/quiet/in/parse/stderr\n",
-            ),
-        ],
-        &[],
-    );
-    let r = s.normal("inputs-shared", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestInputsShared", || {
+        let mut s = sandbox("TestInputsShared", "ladder");
+        for a in ["both", "fine", "loop", "noisy", "stray"] {
+            s.remove(&format!("testdata/script/{a}.txtar"), "");
+        }
+        let shared = "testdata/script/shared.txtar";
+        s.write(
+            shared,
+            b"parse and chatty each write parse/stderr to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- variant/quiet/about --\nAnother warning.\n-- variant/quiet/in/parse/stderr --\nparse: another warning\n",
+            "a case whose parse/ tree writes to stderr, and a variant with another warning",
+        );
+        let r = s.update("inputs-shared", &[]);
+        s.passes(&r);
+        s.has_sections(
+            shared,
+            &[
+                ("out/parse/inputs", "stderr.txt\n  in/parse/stderr\n"),
+                ("out/chatty/inputs", "stderr.txt\n  in/parse/stderr\n"),
+                (
+                    "variant/quiet/out/parse/inputs",
+                    "stderr.txt\n  variant/quiet/in/parse/stderr\n",
+                ),
+                (
+                    "variant/quiet/out/chatty/inputs",
+                    "stderr.txt\n  variant/quiet/in/parse/stderr\n",
+                ),
+            ],
+            &[],
+        );
+        let r = s.normal("inputs-shared", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 /// A package that uses a file lift holds the cells past it back on what
@@ -549,54 +565,56 @@ fn test_inputs_shared() {
 /// panics.
 #[test]
 fn test_inputs_positions_of_another_package() {
-    let mut s = sandbox("TestInputsPositionsOfAnotherPackage", "chain-shared");
-    let prices = "testdata/export/prices.txtar";
-    for r in s.parallel(&[
-        ChildRun {
-            pkg: "",
-            registration: "chain-a",
-            update: true,
-        },
-        ChildRun {
-            pkg: "b",
-            registration: "chain-b",
-            update: true,
-        },
-    ]) {
-        s.passes(&r);
-    }
-    s.edit(
-        prices,
-        "import now rejects prices, with an error whose positions panic",
-        |a| {
-            insert("properties", "unterminated\n", "in/")(a);
-            insert(
-                "in/import/error",
-                "line 1: unclosed quote\nat panic the finder panicked\n",
-                "in/import/out/",
-            )(a);
-        },
-    );
-    let r = s.update("chain-a", &[]);
-    s.fails(
-        &r,
-        &["The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell."],
-    );
-    let r = s.run("b", "chain-b", true, &[]);
-    s.fails(
-        &r,
-        &["out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the case."],
-    );
-    s.has_sections(
-        prices,
-        &[
-            ("out/import/outcome", "passed\n"),
-            ("out/evaluate/outcome", "stopped import\n"),
-            ("out/list/outcome", "stopped import\n"),
-        ],
-        &[],
-    );
-    s.done();
+    run("TestInputsPositionsOfAnotherPackage", || {
+        let mut s = sandbox("TestInputsPositionsOfAnotherPackage", "chain-shared");
+        let prices = "testdata/export/prices.txtar";
+        for r in s.parallel(&[
+            ChildRun {
+                pkg: "",
+                registration: "chain-a",
+                update: true,
+            },
+            ChildRun {
+                pkg: "b",
+                registration: "chain-b",
+                update: true,
+            },
+        ]) {
+            s.passes(&r);
+        }
+        s.edit(
+            prices,
+            "import now rejects prices, with an error whose positions panic",
+            |a| {
+                insert("properties", "unterminated\n", "in/")(a);
+                insert(
+                    "in/import/error",
+                    "line 1: unclosed quote\nat panic the finder panicked\n",
+                    "in/import/out/",
+                )(a);
+            },
+        );
+        let r = s.update("chain-a", &[]);
+        s.fails(
+            &r,
+            &["The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell."],
+        );
+        let r = s.run("b", "chain-b", true, &[]);
+        s.fails(
+            &r,
+            &["out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the case."],
+        );
+        s.has_sections(
+            prices,
+            &[
+                ("out/import/outcome", "passed\n"),
+                ("out/evaluate/outcome", "stopped import\n"),
+                ("out/list/outcome", "stopped import\n"),
+            ],
+            &[],
+        );
+        s.done();
+    });
 }
 
 /// Positions receives the cell's input view, and can read it to turn where
@@ -648,70 +666,72 @@ fn test_inputs_positions_read_the_view() {
 /// no transcript, as Go's, whose runs record nothing, have none.
 #[test]
 fn test_inputs_positions_view() {
-    let mut checked: BTreeMap<&str, bool> = BTreeMap::new();
-    let mut errors = Vec::new();
-    for fixture in ["chain", "variants", "perturbations"] {
-        let s = sandbox(
-            &format!("TestInputsPositionsView/fixtures/{fixture}"),
-            fixture,
-        );
-        let dir = s.temp_dir();
-        for run in ["update", "normal"] {
-            let hooks = dir.join(format!("{run}-hooks.jsonl"));
-            let observed = dir.join(format!("{run}-observed.jsonl"));
-            let mut env = vec![
-                format!("{HOOKS_ENV}={}", hooks.display()),
-                format!("{OBSERVE_ENV}={}", observed.display()),
-            ];
-            if run == "update" {
-                env.push(format!("{FIXTURE_UPDATE}=1"));
-            }
-            let env: Vec<&str> = env.iter().map(String::as_str).collect();
-            let r = s.exec("", fixture, &env, &[]);
-            assert!(
-                r.ok(),
-                "{fixture}: the {run} run failed:\n{}{}",
-                r.text(),
-                r.output
+    run("TestInputsPositionsView", || {
+        let mut checked: BTreeMap<&str, bool> = BTreeMap::new();
+        let mut errors = Vec::new();
+        for fixture in ["chain", "variants", "perturbations"] {
+            let s = sandbox(
+                &format!("TestInputsPositionsView/fixtures/{fixture}"),
+                fixture,
             );
-            let cells: Vec<Observed> = read_observed(&observed)
-                .into_iter()
-                .filter(|o| o.record == "cell" && positioned(o))
-                .collect();
-            let (uncalled, unclaimed) = unmatched(&read_view_records(&hooks), &cells);
-            for o in uncalled {
-                errors.push(format!(
-                    "{fixture}: in the {run} run, {}: no call of Positions received the cell's error.txt and input view",
-                    cell_name(&o)
-                ));
-            }
-            for rec in unclaimed {
-                errors.push(format!(
-                    "{fixture}: the {run} run called Positions on the error {}, on the view {}, which no cell checked has with that error.txt",
-                    quote(&rec.error),
-                    rec.positions.chars().take(12).collect::<String>()
-                ));
-            }
-            for o in &cells {
-                for k in view_kinds(o) {
-                    checked.insert(k, true);
+            let dir = s.temp_dir();
+            for run in ["update", "normal"] {
+                let hooks = dir.join(format!("{run}-hooks.jsonl"));
+                let observed = dir.join(format!("{run}-observed.jsonl"));
+                let mut env = vec![
+                    format!("{HOOKS_ENV}={}", hooks.display()),
+                    format!("{OBSERVE_ENV}={}", observed.display()),
+                ];
+                if run == "update" {
+                    env.push(format!("{FIXTURE_UPDATE}=1"));
+                }
+                let env: Vec<&str> = env.iter().map(String::as_str).collect();
+                let r = s.exec("", fixture, &env, &[]);
+                assert!(
+                    r.ok(),
+                    "{fixture}: the {run} run failed:\n{}{}",
+                    r.text(),
+                    r.output
+                );
+                let cells: Vec<Observed> = read_observed(&observed)
+                    .into_iter()
+                    .filter(|o| o.record == "cell" && positioned(o))
+                    .collect();
+                let (uncalled, unclaimed) = unmatched(&read_view_records(&hooks), &cells);
+                for o in uncalled {
+                    errors.push(format!(
+                        "{fixture}: in the {run} run, {}: no call of Positions received the cell's error.txt and input view",
+                        cell_name(&o)
+                    ));
+                }
+                for rec in unclaimed {
+                    errors.push(format!(
+                        "{fixture}: the {run} run called Positions on the error {}, on the view {}, which no cell checked has with that error.txt",
+                        quote(&rec.error),
+                        rec.positions.chars().take(12).collect::<String>()
+                    ));
+                }
+                for o in &cells {
+                    for k in view_kinds(o) {
+                        checked.insert(k, true);
+                    }
                 }
             }
+            s.finish();
         }
-        s.finish();
-    }
-    for k in [
-        "a base's",
-        "a hand-written variant's",
-        "a perturbation's variant's",
-        "one past a file lift",
-        "a file lift's own",
-    ] {
-        if !checked.get(k).copied().unwrap_or(false) {
-            errors.push(format!("no cell checked is {k}"));
+        for k in [
+            "a base's",
+            "a hand-written variant's",
+            "a perturbation's variant's",
+            "one past a file lift",
+            "a file lift's own",
+        ] {
+            if !checked.get(k).copied().unwrap_or(false) {
+                errors.push(format!("no cell checked is {k}"));
+            }
         }
-    }
-    assert!(errors.is_empty(), "{}", errors.join("\n"));
+        assert!(errors.is_empty(), "{}", errors.join("\n"));
+    });
 }
 
 /// Matches the calls of Positions the records give to the cells, each to
@@ -938,18 +958,20 @@ fn read_observed(path: &Path) -> Vec<Observed> {
 /// (TestOutcomeClash).
 #[test]
 fn test_inputs_clash() {
-    let mut s = sandbox("TestInputsClash", "file-dir");
-    let clash = "testdata/script/clash.txtar";
-    s.write(
-        clash,
-        b"echo writes a file under inputs/.\n-- in/do/out/inputs/x --\nx\n",
-        "a case whose output is inputs/x",
-    );
-    let r = s.update("nested", &[]);
-    s.fails(
-        &r,
-        &["script/clash: echo writes a file under inputs/.\n    echo: Does what the case's do/ tree says.\n    out/echo/inputs can't be held in an archive: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this cell."],
-    );
-    s.has_sections(clash, &[], &["out/"]);
-    s.done();
+    run("TestInputsClash", || {
+        let mut s = sandbox("TestInputsClash", "file-dir");
+        let clash = "testdata/script/clash.txtar";
+        s.write(
+            clash,
+            b"echo writes a file under inputs/.\n-- in/do/out/inputs/x --\nx\n",
+            "a case whose output is inputs/x",
+        );
+        let r = s.update("nested", &[]);
+        s.fails(
+            &r,
+            &["script/clash: echo writes a file under inputs/.\n    echo: Does what the case's do/ tree says.\n    out/echo/inputs can't be held in an archive: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this cell."],
+        );
+        s.has_sections(clash, &[], &["out/"]);
+        s.done();
+    });
 }

@@ -300,63 +300,65 @@ fn topology_paths(tp: &dyn PathTopology) -> Vec<String> {
 /// other than the owner's states.
 #[test]
 fn test_topology_used_path_left() {
-    let tp = Topology {
-        starts: [2, 1],
-        third: 1,
-        ..Topology::new("BN", "baa")
-    };
-    let want = vec![UsedRefusal {
-        user: "./c".to_owned(),
-        owner: ".".to_owned(),
-        corpus: "top0".to_owned(),
-        lift: "l2".to_owned(),
-        mine: "testdata/top0/ → l1 → l2".to_owned(),
-        theirs: String::new(),
-    }];
-    let got = tp.refusals();
-    if got != want {
-        panic!(
-            "refusals gives\n{}\nwhere the test expects\n{}",
-            refusal_lines(&got),
-            refusal_lines(&want)
-        );
-    }
-    let (mut s, _) = PathTopology::sandbox(&tp, CHILD, "TestTopologyUsedPathLeft");
-    let r = s.normal(&tp.registration(b'a'), &[]);
-    s.fails(&r, &["the lift l2 is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cells of that corpus's cases, which ./c's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."]);
-    let n = messages(&r).matches(" is used by ").count();
-    if n != 1 {
-        s.error(format!(
-            "the root-package check fails {n} times on used lifts, and should fail once"
-        ));
-    }
+    run("TestTopologyUsedPathLeft", || {
+        let tp = Topology {
+            starts: [2, 1],
+            third: 1,
+            ..Topology::new("BN", "baa")
+        };
+        let want = vec![UsedRefusal {
+            user: "./c".to_owned(),
+            owner: ".".to_owned(),
+            corpus: "top0".to_owned(),
+            lift: "l2".to_owned(),
+            mine: "testdata/top0/ → l1 → l2".to_owned(),
+            theirs: String::new(),
+        }];
+        let got = tp.refusals();
+        if got != want {
+            panic!(
+                "refusals gives\n{}\nwhere the test expects\n{}",
+                refusal_lines(&got),
+                refusal_lines(&want)
+            );
+        }
+        let (mut s, _) = PathTopology::sandbox(&tp, CHILD, "TestTopologyUsedPathLeft");
+        let r = s.normal(&tp.registration(b'a'), &[]);
+        s.fails(&r, &["the lift l2 is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cells of that corpus's cases, which ./c's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."]);
+        let n = messages(&r).matches(" is used by ").count();
+        if n != 1 {
+            s.error(format!(
+                "the root-package check fails {n} times on used lifts, and should fail once"
+            ));
+        }
 
-    let mut left = tp.clone();
-    left.third = 2;
-    s.edit(
-        "testdata/top0/base.txtar",
-        "delete ./c's cells of top0's base, which no package writes now",
-        drop_sections("out/listc/"),
-    );
-    let r = s.run("c", &left.registration(b'c'), true, &[]);
-    s.passes(&r);
-    let r = s.normal(&left.registration(b'a'), &[]);
-    s.passes(&r);
-    let r = s.run("b", &left.registration(b'b'), false, &[]);
-    s.passes(&r);
-    let r = s.run("c", &left.registration(b'c'), false, &[]);
-    s.passes(&r);
-    let got = left.refusals();
-    if !got.is_empty() {
-        s.error(format!(
-            "refusals gives\n{}\nwhere ./c starts from Top1B",
-            refusal_lines(&got)
-        ));
-    }
-    for e in left.check_paths(&|p| s.read(p)) {
-        s.error(e);
-    }
-    s.done();
+        let mut left = tp.clone();
+        left.third = 2;
+        s.edit(
+            "testdata/top0/base.txtar",
+            "delete ./c's cells of top0's base, which no package writes now",
+            drop_sections("out/listc/"),
+        );
+        let r = s.run("c", &left.registration(b'c'), true, &[]);
+        s.passes(&r);
+        let r = s.normal(&left.registration(b'a'), &[]);
+        s.passes(&r);
+        let r = s.run("b", &left.registration(b'b'), false, &[]);
+        s.passes(&r);
+        let r = s.run("c", &left.registration(b'c'), false, &[]);
+        s.passes(&r);
+        let got = left.refusals();
+        if !got.is_empty() {
+            s.error(format!(
+                "refusals gives\n{}\nwhere ./c starts from Top1B",
+                refusal_lines(&got)
+            ));
+        }
+        for e in left.check_paths(&|p| s.read(p)) {
+            s.error(e);
+        }
+        s.done();
+    });
 }
 
 /// TestUsedPathWayClosesCycle: over the cycle's registrations, . doesn't
@@ -368,48 +370,50 @@ fn test_topology_used_path_left() {
 /// its cells, which no package writes then, makes every run pass.
 #[test]
 fn test_used_path_way_closes_cycle() {
-    let mut s = sandbox("TestUsedPathWayClosesCycle", "");
-    s.write_package_tests("b", "./b is a package with tests");
-    s.write(
-        "testdata/top0/base.txtar",
-        b"A case for l2, l3 and l1.\n-- in/l1/out/data/A1 --\n1\n",
-        "a base at Top0",
-    );
-    s.write(
-        "testdata/top1/base.txtar",
-        b"A case for l2b.\n-- in/data/A1 --\n1\n",
-        "a base at Top1B",
-    );
-    let r = s.run("b", "cycle-b", true, &[]);
-    s.passes(&r);
-    let r = s.update("cycle-a", &[]);
-    s.passes(&r);
-    let r = s.normal("cycle-a", &[]);
-    s.fails(&r, &["the lift l3 is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cells of that corpus's cases, which ./b's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."]);
-    let n = messages(&r).matches(" is used by ").count();
-    if n != 1 {
-        s.error(format!(
-            "the root-package check fails {n} times on used lifts, and should fail once"
-        ));
-    }
-    let r = s.update("cycle-a-l2b", &[]);
-    s.fails(
-        &r,
-        &["which the lift l1 consumes, is reached through the cycle l3, l1, l2b, so by more than one path"],
-    );
-    s.edit(
-        "testdata/top0/base.txtar",
-        "delete l1's cells, which no package writes now",
-        |a| {
-            drop_sections("out/l1/")(a);
-            drop_sections("via/l1/")(a);
-        },
-    );
-    let r = s.update("cycle-a-l2b-no-l1", &[]);
-    s.passes(&r);
-    let r = s.normal("cycle-a-l2b-no-l1", &[]);
-    s.passes(&r);
-    let r = s.run("b", "cycle-b", false, &[]);
-    s.passes(&r);
-    s.done();
+    run("TestUsedPathWayClosesCycle", || {
+        let mut s = sandbox("TestUsedPathWayClosesCycle", "");
+        s.write_package_tests("b", "./b is a package with tests");
+        s.write(
+            "testdata/top0/base.txtar",
+            b"A case for l2, l3 and l1.\n-- in/l1/out/data/A1 --\n1\n",
+            "a base at Top0",
+        );
+        s.write(
+            "testdata/top1/base.txtar",
+            b"A case for l2b.\n-- in/data/A1 --\n1\n",
+            "a base at Top1B",
+        );
+        let r = s.run("b", "cycle-b", true, &[]);
+        s.passes(&r);
+        let r = s.update("cycle-a", &[]);
+        s.passes(&r);
+        let r = s.normal("cycle-a", &[]);
+        s.fails(&r, &["the lift l3 is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cells of that corpus's cases, which ./b's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."]);
+        let n = messages(&r).matches(" is used by ").count();
+        if n != 1 {
+            s.error(format!(
+                "the root-package check fails {n} times on used lifts, and should fail once"
+            ));
+        }
+        let r = s.update("cycle-a-l2b", &[]);
+        s.fails(
+            &r,
+            &["which the lift l1 consumes, is reached through the cycle l3, l1, l2b, so by more than one path"],
+        );
+        s.edit(
+            "testdata/top0/base.txtar",
+            "delete l1's cells, which no package writes now",
+            |a| {
+                drop_sections("out/l1/")(a);
+                drop_sections("via/l1/")(a);
+            },
+        );
+        let r = s.update("cycle-a-l2b-no-l1", &[]);
+        s.passes(&r);
+        let r = s.normal("cycle-a-l2b-no-l1", &[]);
+        s.passes(&r);
+        let r = s.run("b", "cycle-b", false, &[]);
+        s.passes(&r);
+        s.done();
+    });
 }

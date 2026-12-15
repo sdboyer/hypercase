@@ -1,7 +1,7 @@
 A1 refers to B1048576, on the sheet's last row, which the sheet lacks.
 -- in/sheet/A1 --
 =B1048576
--- properties --
+-- flaws --
 dangling
 -- out/calc/error.txt --
 A1: B1048576 doesn't exist

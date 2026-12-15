@@ -1,12 +1,12 @@
 {
-  "format": 12,
+  "format": 15,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
   "codes": false,
   "positions": true,
   "issueLinks": [],
-  "properties": [
+  "flaws": [
     {
       "name": "circular",
       "description": "Some cell's formula refers back to itself, directly or through other cells."
@@ -24,6 +24,7 @@
       "description": "The export holds a quoted field it never closes."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "export",
@@ -44,7 +45,7 @@
     },
     {
       "dir": "script",
-      "description": "Trees of instructions, under in/<tree>/, that the fixtures' columns follow.",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
       "goType": "github.com/sdboyer/hypercase_test.Script",
       "perturbations": []
     }
@@ -86,7 +87,7 @@
         },
         {
           "pattern": "inputs/*",
-          "description": "A tree named as a cell's inputs file is.",
+          "description": "A tree named as a case's inputs file is.",
           "inputs": "func"
         },
         {
@@ -96,7 +97,7 @@
         },
         {
           "pattern": "names/*",
-          "description": "Files named as a cell's own files are.",
+          "description": "Files named as a case's own files are.",
           "inputs": "func"
         },
         {
@@ -142,7 +143,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the case.",
+          "description": "Why the lift has no product for the input.",
           "inputs": "positions"
         },
         {
@@ -182,7 +183,7 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the case.",
+          "description": "Why the lift has no product for the input.",
           "inputs": "positions"
         },
         {

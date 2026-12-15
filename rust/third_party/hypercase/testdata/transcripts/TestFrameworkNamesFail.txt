@@ -1,16 +1,16 @@
 $ go test  # echo
     script/names: The run returns an output at each name the framework owns.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test wrote a file at error.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
         The test wrote a file at inputs, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
         The test wrote a file at stderr.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
         The test wrote a file at stdout.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/names
@@ -20,17 +20,17 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/names: The run returns an output at each name the framework owns.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         The test wrote a file at error.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
         The test wrote a file at inputs, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
         The test wrote a file at outcome, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
         The test wrote a file at stderr.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
         The test wrote a file at stdout.txt, a name the framework owns under out/echo/.
-        Rename the file. An update writes nothing for this cell.
+        Rename the file. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/names

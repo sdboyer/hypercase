@@ -1,8 +1,8 @@
 $ go test  # echo
-    script/skip: The run skips its own cell.
-        echo: Does what the case's do/ tree says.
+    script/skip: The run skips its own case.
+        echo: Does what the input's do/ tree says.
         The test skipped its case: not today.
-        A test can't skip a case: a probe decides which cases are for a suite. An update writes nothing for this cell.
+        A test can't skip a case: a probe decides which inputs are for a suite. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/skip

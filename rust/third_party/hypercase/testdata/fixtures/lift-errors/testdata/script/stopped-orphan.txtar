@@ -1,7 +1,7 @@
 resolve now errs on the script, so evaluate's committed values are orphans.
 -- in/resolve/error --
 A1 -> A1: cycle
--- properties --
+-- flaws --
 circular
 -- out/calc/inputs --
 -- out/calc/outcome --

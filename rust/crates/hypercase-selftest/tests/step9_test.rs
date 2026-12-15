@@ -11,21 +11,23 @@ use common::*;
 /// report can read them, and a change to them changes the registry.
 #[test]
 fn test_issue_links() {
-    let mut s = sandbox("TestIssueLinks", "basic");
-    let r = s.update("echo-links", &[]);
-    s.passes(&r);
-    s.cat("testdata/hypercase.json");
-    let r = s.normal("echo-links", &[]);
-    s.passes(&r);
-    let r = s.normal("echo", &[]);
-    s.fails(
-        &r,
-        &[
-            "testdata/hypercase.json differs from what the package registers (-committed +registered):",
-            r#"-       "pattern": "recipes#(\\d+)","#,
-        ],
-    );
-    s.done();
+    run("TestIssueLinks", || {
+        let mut s = sandbox("TestIssueLinks", "basic");
+        let r = s.update("echo-links", &[]);
+        s.passes(&r);
+        s.cat("testdata/hypercase.json");
+        let r = s.normal("echo-links", &[]);
+        s.passes(&r);
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &[
+                "testdata/hypercase.json differs from what the package registers (-committed +registered):",
+                r#"-       "pattern": "recipes#(\\d+)","#,
+            ],
+        );
+        s.done();
+    });
 }
 
 /// A link whose pattern doesn't compile, or that has no URL, is refused at

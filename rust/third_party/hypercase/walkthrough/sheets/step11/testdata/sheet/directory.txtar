@@ -5,7 +5,7 @@ the first price
 1
 -- in/sheet/B1 --
 =A1*2
--- properties --
+-- flaws --
 malformed
 -- out/calc/error.txt --
 A1: a directory, not a cell

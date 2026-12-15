@@ -19,6 +19,6 @@ panic: hypercase: the suite echo names the Corpus script, and the corpus type hy
 [stack]
 [exit 2]
 $ go test  # raw-two-names
-panic: hypercase: two columns are named echo: the suite echo, over the raw input views of testdata/script/, and the suite echo, over the raw input views of testdata/script/. Column names are unique; rename one.
+panic: hypercase: two tests are named echo: the suite echo, over the raw input views of testdata/script/, and the suite echo, over the raw input views of testdata/script/. Test names are unique; rename one.
 [stack]
 [exit 2]

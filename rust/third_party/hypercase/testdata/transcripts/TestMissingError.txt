@@ -1,9 +1,9 @@
 $ go test  # judged
     script/loop: A1 and B1 refer to each other, and the code no longer notices.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo failed:
           no error, and the input states one of circular, dangling
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/loop
@@ -13,10 +13,10 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/loop: A1 and B1 refer to each other, and the code no longer notices.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo failed:
           no error, and the input states one of circular, dangling
-        Fix the code or the test. An update writes nothing for this cell.
+        Fix the code or the test. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
         --- FAIL: TestCorpus/script/loop

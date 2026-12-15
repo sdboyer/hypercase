@@ -15,7 +15,7 @@ failed
 reads circular dangling
 -- variant/dangling/about --
 A1 refers to B1, which isn't defined.
--- variant/dangling/properties --
+-- variant/dangling/flaws --
 dangling
 -- variant/dangling/in/do/error --
 A1: B1 is not defined

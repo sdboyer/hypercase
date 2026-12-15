@@ -20,8 +20,8 @@ and reports.
   error type and quoting that hypercase shares with them.
 - `crates/hypercase/walkthrough/sheets`: the sheets toy and the
   walkthrough's steps, in Rust, as a workspace of their own.
-- `third_party/hypercase`: the Go implementation's goldens at `38d7609`,
-  which the tests compare with. Its [README](third_party/hypercase/README.md)
+- `third_party/hypercase`: the Go implementation's goldens at `95db1046`,
+  on main, which the tests compare with. Its [README](third_party/hypercase/README.md)
   says what is there and how it is checked.
 
 ## Running the tests
@@ -48,6 +48,21 @@ run takes a while.
 reason `form` marks a Go case that Rust's types make impossible to write,
 or that they write differently. The self-tests expect a listed test to
 fail, and fail it when it passes, so that its line is removed.
+
+The goldens are newer than the port, so some tests wait on the part of
+catching up that makes them pass. A line of `pending.txt` gives that part
+as its reason, and a test outside the self-tests is ignored with the
+reason `catch-up: <part>`. The parts are:
+
+- `C1a`: registry formats 13 to 15, the archive's sections for flaws,
+  properties and the gaps a base's variants share, and cases in place of
+  cells.
+- `C1b`: the words: case, test and input in place of cell, column and
+  case, flaw for what a test reads with `has`, the words for a known gap,
+  and the command's two-dash flags where a message names them.
+- `C5`: the report.
+- `C7`: the command's flags and help.
+- `C9a`: the toy's steps.
 
 ## Matching Go's output
 

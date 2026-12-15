@@ -1,8 +1,8 @@
 $ go test  # echo
     script/boom: The code panics on this sheet.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo panicked: index out of range
-        Fix the code. An update writes nothing for this cell.
+        Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -15,9 +15,9 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/boom: The code panics on this sheet.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         echo panicked: index out of range
-        Fix the code. An update writes nothing for this cell.
+        Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

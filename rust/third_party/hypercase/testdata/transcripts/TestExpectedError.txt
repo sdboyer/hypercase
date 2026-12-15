@@ -1,6 +1,6 @@
 $ go test  # judged
     script/reworded: A1 refers to itself, and the error is now worded differently.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/error.txt differs (-golden +got):
         - A1 -> A1: cycle
         + cycle: A1 -> A1

@@ -1,17 +1,18 @@
 {
-  "format": 12,
+  "format": 15,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step04",
   "rootPackage": true,
   "codes": false,
   "positions": true,
   "issueLinks": [],
-  "properties": [
+  "flaws": [
     {
       "name": "circular",
       "description": "Some cell's formula refers back to itself, directly or through other cells."
     }
   ],
+  "properties": [],
   "types": [],
   "lifts": [],
   "suites": [

@@ -1,13 +1,13 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -99,22 +99,22 @@ PASS
 $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and import now makes evaluate/probe
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it: the script says evaluate is not for it
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
         It writes the outcome "skipped the script says evaluate is not for it", not this one.
         out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it: the script says evaluate is not for it
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         out/evaluate/values.txt is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it: the script says evaluate is not for it
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         out/import/inputs differs (-golden +got):
@@ -138,7 +138,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
@@ -149,7 +149,7 @@ $ go test  # chain
         - passed
         - reads malformed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and lifting stopped at import, on parse's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -158,7 +158,7 @@ $ go test  # chain
         - passed
         - reads circular dangling
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and lifting stopped at import, on resolve's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -282,31 +282,31 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/inputs is recorded, and evaluate's probe says the case isn't for it: the script says evaluate is not for it
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it: the script says evaluate is not for it
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        out/evaluate/inputs is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        variant/doubled/out/evaluate/inputs is recorded, and evaluate's probe says the case isn't for it: the script says evaluate is not for it
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it: the script says evaluate is not for it
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        variant/doubled/out/evaluate/inputs is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        variant/doubled/out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        perturbation/louder/out/evaluate/inputs is recorded, and evaluate's probe says the case isn't for it: the script says evaluate is not for it
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/louder/out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it: the script says evaluate is not for it
-        If the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        perturbation/louder/out/evaluate/inputs is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+        perturbation/louder/out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it
+        If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         import ran
         parse ran on empty
@@ -397,15 +397,15 @@ $ edit testdata/export/prices.txtar  # restore it
 $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and import now makes evaluate/probe-panic
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe panics: the probe gives up. Fix the probe. It writes nothing for the cell.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe panics: the probe gives up. Fix the probe. It writes nothing for the case.
         out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe panics: the probe gives up. Fix the probe.
         out/evaluate/values.txt is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
@@ -433,7 +433,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
@@ -444,7 +444,7 @@ $ go test  # chain
         - passed
         - reads malformed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and lifting stopped at import, on parse's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -453,7 +453,7 @@ $ go test  # chain
         - passed
         - reads circular dangling
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and lifting stopped at import, on resolve's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -577,31 +577,31 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate's probe panicked: the probe gives up
-        Fix the probe. An update writes nothing for this cell.
+        Fix the probe. An update writes nothing for this case.
         out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     stack of the panic: [stack]
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate's probe panicked: the probe gives up
-        Fix the probe. An update writes nothing for this cell.
+        Fix the probe. An update writes nothing for this case.
         variant/doubled/out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     stack of the panic: [stack]
     export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         evaluate's probe panicked: the probe gives up
-        Fix the probe. An update writes nothing for this cell.
+        Fix the probe. An update writes nothing for this case.
         perturbation/louder/out/evaluate/values.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     stack of the panic: [stack]
@@ -695,19 +695,19 @@ $ edit testdata/export/prices.txtar  # restore it
 $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and import now makes an evaluate/probe that gives no reason
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it, and gives no reason. Fix the probe. It writes nothing for the cell.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it, and gives no reason. Fix the probe. It writes nothing for the case.
         out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it, and gives no reason. Fix the probe.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it, and gives no reason. Fix the probe.
         out/evaluate/values.txt is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it, and gives no reason. Fix the probe.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it, and gives no reason. Fix the probe.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         out/import/inputs differs (-golden +got):
@@ -731,7 +731,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
@@ -742,7 +742,7 @@ $ go test  # chain
         - passed
         - reads malformed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and lifting stopped at import, on parse's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -751,7 +751,7 @@ $ go test  # chain
         - passed
         - reads circular dangling
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and lifting stopped at import, on resolve's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -875,24 +875,24 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        evaluate's probe said the case isn't for it, and gave no reason.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        evaluate's probe said the input isn't for it, and gave no reason.
         Fix the probe: when it says no, it says why.
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        evaluate's probe said the case isn't for it, and gave no reason.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        evaluate's probe said the input isn't for it, and gave no reason.
         Fix the probe: when it says no, it says why.
     export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        evaluate's probe said the case isn't for it, and gave no reason.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        evaluate's probe said the input isn't for it, and gave no reason.
         Fix the probe: when it says no, it says why.
     what ran, in order:
         import ran
@@ -984,19 +984,19 @@ $ edit testdata/export/prices.txtar  # restore it
 $ edit testdata/export/prices.txtar  # import's committed outcome is stale, and import now makes an evaluate/probe that gives a reason an outcome can't hold
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end. Fix the probe. It writes nothing for the cell.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end. Fix the probe. It writes nothing for the case.
         out/evaluate/inputs is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end. Fix the probe.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end. Fix the probe.
         out/evaluate/values.txt is recorded, and lifting stopped at import, on evaluate's path, where the lift has the committed outcome "panicked", in out/import/outcome.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end. Fix the probe.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end. Fix the probe.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         out/import/inputs differs (-golden +got):
@@ -1020,7 +1020,7 @@ $ go test  # chain
         out/list/outcome differs (-golden +got):
         - passed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
         out/list/inputs is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome "panicked", in out/import/outcome.
@@ -1031,7 +1031,7 @@ $ go test  # chain
         - passed
         - reads malformed
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and lifting stopped at import, on parse's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
@@ -1040,7 +1040,7 @@ $ go test  # chain
         - passed
         - reads circular dangling
         + stopped import
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and lifting stopped at import, on resolve's path, where the lift has the committed outcome "panicked", in out/import/outcome.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
@@ -1164,25 +1164,25 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        evaluate's probe said the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
-        Fix the probe. An update writes nothing for this cell.
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        evaluate's probe said the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
+        Fix the probe. An update writes nothing for this case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        evaluate's probe said the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
-        Fix the probe. An update writes nothing for this cell.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        evaluate's probe said the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
+        Fix the probe. An update writes nothing for this case.
     export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        evaluate's probe said the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
-        Fix the probe. An update writes nothing for this cell.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        evaluate's probe said the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
+        Fix the probe. An update writes nothing for this case.
     what ran, in order:
         import ran
         parse ran on empty
@@ -1273,16 +1273,16 @@ $ edit testdata/export/prices.txtar  # restore it
 $ edit testdata/export/prices.txtar  # import's committed product holds an evaluate/probe, which import doesn't make, with a reason an outcome can't hold
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        evaluate's probe said the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
-        out/evaluate/inputs is recorded, and evaluate's probe says the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        evaluate's probe said the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
+        out/evaluate/inputs is recorded, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-        out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
+        out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
@@ -1403,13 +1403,13 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -1498,17 +1498,17 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/parse
             --- PASS: TestCorpus/script/plain/resolve
 PASS
-$ edit testdata/export/prices.txtar  # import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's cell has no values.txt
+$ edit testdata/export/prices.txtar  # import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        evaluate's probe said the case isn't for it, and gave no reason.
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
-        out/evaluate/inputs is recorded, and evaluate's probe says the case isn't for it, and gives no reason.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        evaluate's probe said the input isn't for it, and gave no reason.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
+        out/evaluate/inputs is recorded, and evaluate's probe says the input isn't for it, and gives no reason.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
@@ -1629,13 +1629,13 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -1727,13 +1727,13 @@ PASS
 $ edit testdata/export/prices.txtar  # import makes the evaluate/probe its committed product holds, with a reason an outcome can't hold
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
-        evaluate's probe said the case isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
-        Fix the probe. An update writes nothing for this cell.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        evaluate's probe said the input isn't for it, with a reason an outcome can't hold: "one\ntwo" can't be held in an outcome: it is one line, not empty, with no space at either end.
+        Fix the probe. An update writes nothing for this case.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         out/import/inputs differs (-golden +got):
@@ -1887,18 +1887,18 @@ $ edit testdata/export/prices.txtar  # restore it
 $ edit testdata/export/prices.txtar  # import's committed product holds an evaluate/probe import doesn't make
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - passed
         + skipped a stale reason
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the cell, if anything, is its run's.
-        out/evaluate/inputs is recorded, and evaluate's probe says the case isn't for it: a stale reason
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
+        out/evaluate/inputs is recorded, and evaluate's probe says the input isn't for it: a stale reason
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-        out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it: a stale reason
+        out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
@@ -2019,13 +2019,13 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -2114,20 +2114,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/script/plain/parse
             --- PASS: TestCorpus/script/plain/resolve
 PASS
-$ edit testdata/export/prices.txtar  # import now makes evaluate/probe, and evaluate's cells have no values.txt or inputs
+$ edit testdata/export/prices.txtar  # import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices: evaluate's probe says the case isn't for it: the new reason
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/doubled: evaluate's probe says the case isn't for it: the new reason
-    export/prices/perturbation/louder: evaluate's probe says the case isn't for it: the new reason
+    export/prices: evaluate's probe says the input isn't for it: the new reason
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/doubled: evaluate's probe says the input isn't for it: the new reason
+    export/prices/perturbation/louder: evaluate's probe says the input isn't for it: the new reason
     what ran, in order:
         import ran
         parse ran on empty
@@ -2216,15 +2216,15 @@ PASS
 $ edit testdata/export/prices.txtar  # import's committed product gives evaluate/probe another reason
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
-        evaluate: Does what the case's evaluate/ tree says, from the stage it consumes.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         out/evaluate/outcome differs (-golden +got):
         - skipped the new reason
         + skipped a stale reason
-        FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the case isn't for it: the new reason
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: it reruns import, whose outcome and product a normal run reads from the archive, and evaluate's probe says the input isn't for it: the new reason
         It writes the outcome "skipped the new reason", not this one.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
@@ -2246,8 +2246,8 @@ $ go test  # chain
     export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
     export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/doubled: evaluate's probe says the case isn't for it: the new reason
-    export/prices/perturbation/louder: evaluate's probe says the case isn't for it: the new reason
+    export/prices/variant/doubled: evaluate's probe says the input isn't for it: the new reason
+    export/prices/perturbation/louder: evaluate's probe says the input isn't for it: the new reason
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -2340,16 +2340,16 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
+    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices: evaluate's probe says the case isn't for it: the new reason
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the case.
-    export/prices/variant/doubled: evaluate's probe says the case isn't for it: the new reason
-    export/prices/perturbation/louder: evaluate's probe says the case isn't for it: the new reason
+    export/prices: evaluate's probe says the input isn't for it: the new reason
+    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/doubled: evaluate's probe says the input isn't for it: the new reason
+    export/prices/perturbation/louder: evaluate's probe says the input isn't for it: the new reason
     what ran, in order:
         import ran
         parse ran on empty

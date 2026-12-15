@@ -5,7 +5,7 @@ A1: not a number
 yes
 -- in/calc/error --
 D1: not a number
--- properties --
+-- flaws --
 malformed
 -- out/evaluate/outcome --
 stopped parse

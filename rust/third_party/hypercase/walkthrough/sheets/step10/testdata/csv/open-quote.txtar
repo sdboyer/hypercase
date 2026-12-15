@@ -1,7 +1,7 @@
 A quoted field that never closes.
 -- in/csv/open-quote.csv --
 4,"six,=A1+B1
--- properties --
+-- flaws --
 unterminated
 -- out/calc/outcome --
 stopped import

@@ -1,7 +1,7 @@
 resolve errs on the script, and a gaps line names evaluate, before which lifting stops at resolve.
 -- in/resolve/error --
 A1 -> A1: cycle
--- properties --
+-- flaws --
 circular
 -- gaps --
 evaluate prints A1 wrongly. Waits on sheets#4.

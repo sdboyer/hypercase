@@ -1,6 +1,6 @@
 $ go test  # echo
     script/twice: A1 is twice B1, with no golden yet.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         out/echo/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
         out/echo/outcome has no golden.

@@ -1,7 +1,7 @@
 A quote inside an unquoted field, exported as CSV.
 -- in/csv/stray-quote.csv --
 4,6",=A1+B1
--- properties --
+-- flaws --
 stray-quote
 -- out/calc/outcome --
 stopped import

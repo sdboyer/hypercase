@@ -2,8 +2,8 @@ $ go test  # two-paths
     from the corpus type hypercase_test.Script, of testdata/script/, *hypercase_test.Graph, which the suite evaluate consumes, is reached by 2 paths:
           hypercase_test.Script → direct → *hypercase_test.Graph
           hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph
-        There must be exactly one path to each type a column consumes. Remove a lift, or give the paths distinct product types.
-    No case runs until each type a column consumes is reached by one path.
+        There must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.
+    No case runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
@@ -11,14 +11,14 @@ $ go test  # split
     from the corpus type hypercase_test.Script, of testdata/script/, *hypercase_test.Graph, which the suite evaluate consumes, is reached by 2 paths:
           hypercase_test.Script → direct → *hypercase_test.Graph
           hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph
-        There must be exactly one path to each type a column consumes. Remove a lift, or give the paths distinct product types.
-    No case runs until each type a column consumes is reached by one path.
+        There must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.
+    No case runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # split-second
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/stray: evaluate's probe says the case isn't for it: evaluate's probe says no, if it is called.
+    script/stray: evaluate's probe says the input isn't for it: evaluate's probe says no, if it is called.
     what ran, in order:
         direct ran on both
         evaluate's probe ran
@@ -52,17 +52,17 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # split-second
             --- PASS: TestCorpus/script/stray/direct
             --- SKIP: TestCorpus/script/stray/evaluate
 PASS
-$ edit testdata/script/both.txtar  # delete the inputs of evaluate's cell, before which lifting stops under ladder
-$ edit testdata/script/loop.txtar  # delete the inputs of evaluate's cell, before which lifting stops under ladder
+$ edit testdata/script/both.txtar  # delete the inputs of evaluate's case, before which lifting stops under ladder
+$ edit testdata/script/loop.txtar  # delete the inputs of evaluate's case, before which lifting stops under ladder
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
-    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the case.
-    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
+    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on both
         parse ran on both
@@ -123,25 +123,25 @@ PASS
 $ go test  # cycle
     from the corpus type hypercase_test.Script, of testdata/script/, *hypercase_test.Graph, which the lift back and the suite evaluate consume, is reached through the cycle resolve, back, so by more than one path:
           hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph
-        There must be exactly one path to each type a column consumes. Remove a lift, or give the paths distinct product types.
+        There must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.
     from the corpus type hypercase_test.Script, of testdata/script/, *hypercase_test.Parsed, which the lift resolve consumes, is reached through the cycle resolve, back, so by more than one path:
           hypercase_test.Script → parse → *hypercase_test.Parsed
-        There must be exactly one path to each type a column consumes. Remove a lift, or give the paths distinct product types.
-    No case runs until each type a column consumes is reached by one path.
+        There must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.
+    No case runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # unreached
     the suite evaluate consumes *hypercase_test.Graph, which no registered corpus type reaches.
         Register the lift that produces it, or the corpus type.
-    No case runs until each type a column consumes is reached by one path.
+    No case runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
 $ go test  # fs-lift
     the lift parse-raw consumes fs.FS, which no corpus type is. A lift consumes a corpus type, for the raw trees, or a stage another lift reaches; only a suite runs over the raw input view, by naming a Corpus.
         Declare a decl.Type for the archives' directory, and consume it.
-    No case runs until each type a column consumes is reached by one path.
+    No case runs until each type a test consumes is reached by one path.
 --- FAIL: TestCorpus
 FAIL
 [exit 1]

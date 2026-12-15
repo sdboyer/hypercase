@@ -1,12 +1,12 @@
-# the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has a case yet
+# the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has an input yet
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the suite calc applies to no case: its corpus, testdata/script/, holds no archive whose cells run.
-        A suite that applies to no case checks nothing. Add a case it applies to.
-    the suite evaluate applies to no case: its corpus, testdata/script/, holds no archive whose cells run.
-        A suite that applies to no case checks nothing. Add a case it applies to.
-    the suite format applies to no case: its corpus, testdata/script/, holds no archive whose cells run.
-        A suite that applies to no case checks nothing. Add a case it applies to.
+    the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
+    the suite evaluate applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
+    the suite format applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
 FAIL
@@ -64,7 +64,7 @@ passed
 reads circular dangling
 $ go test  # ladder
     testdata/script/six.txtar: the archive has no description: its comment, the text before the first section, is empty
-        Write the case's description, in prose, as the archive's comment, the text before its first section.
+        Write the input's description, in prose, as the archive's comment, the text before its first section.
     what ran, in order:
         calc ran on six
         parse ran on six

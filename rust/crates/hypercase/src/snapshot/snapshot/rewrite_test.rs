@@ -40,6 +40,7 @@ fn replaced(name: &str, old: &str, new: &str) -> Vec<u8> {
 /// the other inputs, the variants, the perturbation's sections and the
 /// outputs, each in its place. Go: TestRewriteBase.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_base() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
@@ -52,6 +53,7 @@ fn test_rewrite_base() {
 /// in/sheet/B1, and the base's in/sheet/B1 is as it was. Go:
 /// TestRewriteVariant.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_variant() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
@@ -79,6 +81,7 @@ fn test_rewrite_variant() {
 /// directory whose name breaks the naming rule: each fails, naming it, and
 /// the archive is byte-identical. Go: TestRewriteRefuses.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_refuses() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
@@ -271,6 +274,7 @@ fn test_rewrite_refuses() {
 /// final newline, is refused, since the rewrite would change its other
 /// bytes too, and it is byte-identical. Go: TestRewriteRefusesUnplaced.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_refuses_unplaced() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
@@ -320,6 +324,7 @@ fn take_lock(lock: &str) -> std::io::Result<std::fs::File> {
 /// test_rewrite_rereads_under_the_lock shows the re-read is what it writes
 /// from. Go: TestRewriteLocks.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_locks() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
@@ -371,6 +376,7 @@ fn test_rewrite_locks() {
 /// rewrite_inputs replaces sections of the archive it re-reads. Go:
 /// TestRewriteRereads.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_rereads() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
@@ -418,6 +424,7 @@ fn rewritten_and_updated() -> Vec<u8> {
 /// rewrite_inputs writes from what it reads under the lock, never from a
 /// read before it. Go: TestRewriteRereadsUnderTheLock.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_rereads_under_the_lock() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
@@ -448,6 +455,7 @@ fn test_rewrite_rereads_under_the_lock() {
 /// lock is refused, though a writer that takes no lock puts the update's
 /// form back before the judging. Go: TestRewriteJudgesWhatItRead.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_judges_what_it_read() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);
@@ -480,6 +488,7 @@ const MODULE_VAR: &str = "HYPERCASE_SNAPSHOT_MODULE";
 /// TestRewriteDuringUpdate, which also refuses a project with no
 /// UpdateVar, which no UpdateVar is.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_during_update() {
     if is_child() {
         let module = std::env::var(MODULE_VAR).expect("the corpus's workspace root");
@@ -525,6 +534,7 @@ fn test_rewrite_during_update() {
 /// that has none, as before a project's first update. Go:
 /// TestRewriteNoRegistry.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_no_registry() {
     let t = Temps::default();
     let module = new_bare_module(&t);
@@ -545,6 +555,7 @@ fn test_rewrite_no_registry() {
 /// leaves the archive as it was, with no temp file left over, and releases
 /// the lock, so the next rewrite completes. Go: TestRewriteFailedWrite.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_rewrite_failed_write() {
     let t = Temps::default();
     let (corp, path) = corpus(&t);

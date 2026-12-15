@@ -1,5 +1,5 @@
 Codes panics on echo's error.
 -- in/do/error --
 codes-panic
--- properties --
+-- flaws --
 circular

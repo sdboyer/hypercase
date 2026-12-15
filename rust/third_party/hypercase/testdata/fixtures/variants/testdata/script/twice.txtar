@@ -3,7 +3,7 @@ A1 is twice B1, which echo prints in words.
 a1 six
 -- variant/cycle/about --
 The do/ tree errs, as on a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/do/error --
 A1 -> B1 -> A1: cycle

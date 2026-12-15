@@ -452,6 +452,7 @@ fn replace1(s: &str, old: &str, new: &str) -> String {
 /// broken by one of them, and an edited registry, given at each format, is
 /// refused with the check's error.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_parse_any() {
     let now = Registry {
         corpus_root: ".".to_owned(),
@@ -670,6 +671,7 @@ const FROZEN_KEYS: &[(i64, &str)] = &[(
 /// here are Go's, vendored, which nothing writes: today's format's keys
 /// must be those the registry's encoding writes.
 #[test]
+#[ignore = "catch-up: C1a"]
 fn test_format_keys() {
     let now = key_paths::<Registry>().join("\n") + "\n";
     let frozen: BTreeMap<i64, &str> = FROZEN_KEYS.iter().copied().collect();

@@ -9,7 +9,7 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use common::CHILD;
+use common::{CHILD, run};
 use hypercase::testkit::Claims;
 use hypercase_selftest::claim_checks::CLAIM_CHECKS;
 use hypercase_selftest::closings::topology::topology_grids;
@@ -81,162 +81,164 @@ use hypercase_selftest::closings::{
 /// path, where the closing names no file lift.
 #[test]
 fn test_closings() {
-    let (pairs, mut errors) = closing_pairs();
-    let fields: Vec<&str> = claim_fields(&Claims::default())
-        .iter()
-        .map(|(f, _)| *f)
-        .collect();
-    let mut grids = closing_grids();
-    grids.extend(topology_grids());
-    let grids: Vec<Arc<_>> = grids.into_iter().map(Arc::new).collect();
-    let total: usize = grids.iter().map(|g| g.scenarios.len()).sum();
-
-    // Each grid's clean fixture, then each scenario, or each packed grid's
-    // scenarios at once, all in parallel, as Go's subtests run.
-    let cleans = run_parallel(
-        grids
+    run("TestClosings", || {
+        let (pairs, mut errors) = closing_pairs();
+        let fields: Vec<&str> = claim_fields(&Claims::default())
             .iter()
-            .map(|g| -> Job<'_, BTreeMap<String, Vec<u8>>> {
-                let g = g.clone();
-                Box::new(move || g.clean(CHILD))
-            })
-            .collect(),
-    );
-    type Got = (Vec<(String, Reach)>, Vec<String>);
-    let mut jobs: Vec<Job<'_, Got>> = Vec::new();
-    for (g, clean) in grids.iter().zip(cleans) {
-        let clean = match clean {
-            Ok(clean) => Arc::new(clean),
-            Err(msg) => {
-                errors.push(format!("grid/{}: {msg}", g.name));
-                continue;
-            }
-        };
-        if g.packed {
-            let (g, clean) = (g.clone(), clean.clone());
-            jobs.push(Box::new(move || {
-                let (got, errs) = g.run_packed(CHILD, &clean);
-                let got = got
-                    .into_iter()
-                    .map(|(name, r)| (format!("{}/{name}", g.name), r))
-                    .collect();
-                let errs = errs
-                    .into_iter()
-                    .map(|e| format!("grid/{}/{e}", g.name))
-                    .collect();
-                (got, errs)
-            }));
-            continue;
-        }
-        for i in 0..g.scenarios.len() {
-            let (g, clean) = (g.clone(), clean.clone());
-            jobs.push(Box::new(move || {
-                let sc = &g.scenarios[i];
-                let name = format!("{}/{}", g.name, sc.name);
-                let (got, errs) = g.run(CHILD, &clean, sc);
-                let errs = errs
-                    .into_iter()
-                    .map(|e| format!("grid/{name}: {e}"))
-                    .collect();
-                (vec![(name, got)], errs)
-            }));
-        }
-    }
+            .map(|(f, _)| *f)
+            .collect();
+        let mut grids = closing_grids();
+        grids.extend(topology_grids());
+        let grids: Vec<Arc<_>> = grids.into_iter().map(Arc::new).collect();
+        let total: usize = grids.iter().map(|g| g.scenarios.len()).sum();
 
-    // Each pair, and the scenario first by name that reached it, and how
-    // many notes give each.
-    let mut reached: BTreeMap<ClosingPair, String> = BTreeMap::new();
-    let mut count: BTreeMap<ClosingPair, usize> = BTreeMap::new();
-    let (mut set, mut unset): (BTreeMap<&str, String>, BTreeMap<&str, String>) =
-        (BTreeMap::new(), BTreeMap::new());
-    // The scenario first by name whose notes reach restaged.
-    let mut restaged = String::new();
-    let mut ran = 0;
-    let first = |m: &mut BTreeMap<&'static str, String>, k: &'static str, name: &str| {
-        if m.get(k).is_none_or(|was| name < was.as_str()) {
-            m.insert(k, name.to_owned());
-        }
-    };
-    for r in run_parallel(jobs) {
-        let (got, errs) = match r {
-            Ok(got) => got,
-            Err(msg) => {
-                errors.push(msg);
+        // Each grid's clean fixture, then each scenario, or each packed grid's
+        // scenarios at once, all in parallel, as Go's subtests run.
+        let cleans = run_parallel(
+            grids
+                .iter()
+                .map(|g| -> Job<'_, BTreeMap<String, Vec<u8>>> {
+                    let g = g.clone();
+                    Box::new(move || g.clean(CHILD))
+                })
+                .collect(),
+        );
+        type Got = (Vec<(String, Reach)>, Vec<String>);
+        let mut jobs: Vec<Job<'_, Got>> = Vec::new();
+        for (g, clean) in grids.iter().zip(cleans) {
+            let clean = match clean {
+                Ok(clean) => Arc::new(clean),
+                Err(msg) => {
+                    errors.push(format!("grid/{}: {msg}", g.name));
+                    continue;
+                }
+            };
+            if g.packed {
+                let (g, clean) = (g.clone(), clean.clone());
+                jobs.push(Box::new(move || {
+                    let (got, errs) = g.run_packed(CHILD, &clean);
+                    let got = got
+                        .into_iter()
+                        .map(|(name, r)| (format!("{}/{name}", g.name), r))
+                        .collect();
+                    let errs = errs
+                        .into_iter()
+                        .map(|e| format!("grid/{}/{e}", g.name))
+                        .collect();
+                    (got, errs)
+                }));
                 continue;
             }
+            for i in 0..g.scenarios.len() {
+                let (g, clean) = (g.clone(), clean.clone());
+                jobs.push(Box::new(move || {
+                    let sc = &g.scenarios[i];
+                    let name = format!("{}/{}", g.name, sc.name);
+                    let (got, errs) = g.run(CHILD, &clean, sc);
+                    let errs = errs
+                        .into_iter()
+                        .map(|e| format!("grid/{name}: {e}"))
+                        .collect();
+                    (vec![(name, got)], errs)
+                }));
+            }
+        }
+
+        // Each pair, and the scenario first by name that reached it, and how
+        // many notes give each.
+        let mut reached: BTreeMap<ClosingPair, String> = BTreeMap::new();
+        let mut count: BTreeMap<ClosingPair, usize> = BTreeMap::new();
+        let (mut set, mut unset): (BTreeMap<&str, String>, BTreeMap<&str, String>) =
+            (BTreeMap::new(), BTreeMap::new());
+        // The scenario first by name whose notes reach restaged.
+        let mut restaged = String::new();
+        let mut ran = 0;
+        let first = |m: &mut BTreeMap<&'static str, String>, k: &'static str, name: &str| {
+            if m.get(k).is_none_or(|was| name < was.as_str()) {
+                m.insert(k, name.to_owned());
+            }
         };
-        errors.extend(errs);
-        for (name, got) in got {
-            ran += 1;
-            for p in got.pairs {
-                *count.entry(p.clone()).or_default() += 1;
-                if reached.get(&p).is_none_or(|f| name < *f) {
-                    reached.insert(p, name.clone());
+        for r in run_parallel(jobs) {
+            let (got, errs) = match r {
+                Ok(got) => got,
+                Err(msg) => {
+                    errors.push(msg);
+                    continue;
+                }
+            };
+            errors.extend(errs);
+            for (name, got) in got {
+                ran += 1;
+                for p in got.pairs {
+                    *count.entry(p.clone()).or_default() += 1;
+                    if reached.get(&p).is_none_or(|f| name < *f) {
+                        reached.insert(p, name.clone());
+                    }
+                }
+                for f in got.set {
+                    first(&mut set, f, &name);
+                }
+                for f in got.unset {
+                    first(&mut unset, f, &name);
+                }
+                if got.restaged && (restaged.is_empty() || name < restaged) {
+                    restaged = name.clone();
                 }
             }
-            for f in got.set {
-                first(&mut set, f, &name);
-            }
-            for f in got.unset {
-                first(&mut unset, f, &name);
-            }
-            if got.restaged && (restaged.is_empty() || name < restaged) {
-                restaged = name.clone();
-            }
         }
-    }
-    let mut b = String::new();
-    for (p, n) in &count {
-        b.push_str(&format!(
-            "\n{} {}: {n}, first in {}",
-            p.kind, p.form, reached[p]
-        ));
-    }
-    println!("the notes the {ran} scenarios give, by kind and closing:{b}");
-    let mut b = String::new();
-    for f in &fields {
-        b.push_str(&format!(
-            "\n{f}: first set in {}",
-            set.get(f).map_or("", String::as_str)
-        ));
-    }
-    println!("the fields of the claims their closings make:{b}");
-    if ran < total {
-        println!(
-            "{ran} of the grids' {total} scenarios ran, so the pairs and the claims they reach aren't checked."
-        );
-        report(errors);
-        return;
-    }
-    for p in &pairs {
-        if !reached.contains_key(p) {
-            errors.push(format!("no scenario gives a note of kind {} a closing of the form {}.\nAdd a scenario that does to a grid in closing_grids, or, if no note can, exclude the pair in closing_pairs, saying why.", p.kind, p.form));
-        }
-    }
-    for (p, name) in &reached {
-        if !pairs.contains(p) {
-            errors.push(format!(
-                "{name} gives a note of kind {} a closing of the form {}, which closing_pairs says no note can.",
-                p.kind, p.form
+        let mut b = String::new();
+        for (p, n) in &count {
+            b.push_str(&format!(
+                "\n{} {}: {n}, first in {}",
+                p.kind, p.form, reached[p]
             ));
         }
-    }
-    for f in &fields {
-        if !set.contains_key(f) {
-            errors.push(format!("no scenario gives a note whose closing claims {f}, so no check of it runs.\nAdd a scenario that does to a grid in closing_grids."));
+        println!("the notes the {ran} scenarios give, by kind and closing:{b}");
+        let mut b = String::new();
+        for f in &fields {
+            b.push_str(&format!(
+                "\n{f}: first set in {}",
+                set.get(f).map_or("", String::as_str)
+            ));
         }
-        if !unset.contains_key(f) {
-            errors.push(format!("every note the scenarios give claims {f}, so none shows a closing without it.\nAdd a scenario whose note doesn't to a grid in closing_grids."));
+        println!("the fields of the claims their closings make:{b}");
+        if ran < total {
+            println!(
+                "{ran} of the grids' {total} scenarios ran, so the pairs and the claims they reach aren't checked."
+            );
+            report(errors);
+            return;
         }
-    }
-    if restaged.is_empty() {
-        errors.push("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every file lift on the cell's path.\nAdd a scenario that does to the perturbation grid.".to_owned());
-    } else {
-        println!(
-            "the update stages a perturbation's variant, and lifting stops at a lift before every file lift on a cell's path, first in {restaged}"
-        );
-    }
-    report(errors);
+        for p in &pairs {
+            if !reached.contains_key(p) {
+                errors.push(format!("no scenario gives a note of kind {} a closing of the form {}.\nAdd a scenario that does to a grid in closing_grids, or, if no note can, exclude the pair in closing_pairs, saying why.", p.kind, p.form));
+            }
+        }
+        for (p, name) in &reached {
+            if !pairs.contains(p) {
+                errors.push(format!(
+                    "{name} gives a note of kind {} a closing of the form {}, which closing_pairs says no note can.",
+                    p.kind, p.form
+                ));
+            }
+        }
+        for f in &fields {
+            if !set.contains_key(f) {
+                errors.push(format!("no scenario gives a note whose closing claims {f}, so no check of it runs.\nAdd a scenario that does to a grid in closing_grids."));
+            }
+            if !unset.contains_key(f) {
+                errors.push(format!("every note the scenarios give claims {f}, so none shows a closing without it.\nAdd a scenario whose note doesn't to a grid in closing_grids."));
+            }
+        }
+        if restaged.is_empty() {
+            errors.push("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every file lift on the cell's path.\nAdd a scenario that does to the perturbation grid.".to_owned());
+        } else {
+            println!(
+                "the update stages a perturbation's variant, and lifting stops at a lift before every file lift on a cell's path, first in {restaged}"
+            );
+        }
+        report(errors);
+    });
 }
 
 /// Fails the test with every error, if there is one.

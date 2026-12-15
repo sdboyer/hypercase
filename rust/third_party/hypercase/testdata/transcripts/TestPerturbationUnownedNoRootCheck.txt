@@ -67,7 +67,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-unowned-noroot
                 --- PASS: TestCorpus/script/twice/perturbation/upper/echo
 PASS
 $ go test  # tr-unowned-noroot
-    no registry records a root-package check for the module-root corpus, so nothing reports what no column there owns.
+    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
     script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -93,19 +93,19 @@ FAIL
 [exit 1]
 $ edit testdata/script/twice.txtar  # edit upper's input by hand
 $ go test ./b  # tr-b
-    no registry records a root-package check for the module-root corpus, so nothing reports what no column there owns.
+    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
     script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        copy: Does what the case's do/ tree says.
+        copy: Does what the input's do/ tree says.
         perturbation/upper/out/copy/values.txt differs (-golden +got):
         - A1 SIX
         + A1 SEVEN
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs copy on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
+        A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
         perturbation/upper/in/do/out/values.txt differs (-committed +made):
         - A1 SEVEN
         + A1 SIX
@@ -205,13 +205,13 @@ $ go test  # tr-unowned
     script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        echo: Does what the case's do/ tree says.
+        echo: Does what the input's do/ tree says.
         perturbation/upper/out/echo/values.txt differs (-golden +got):
         - A1 SIX
         + A1 SEVEN
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs echo on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
     script/twice/perturbation/upper: Uppercases every file under do/out/.
-        A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
+        A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:
         perturbation/upper/in/do/out/values.txt differs (-committed +made):
         - A1 SEVEN
         + A1 SIX

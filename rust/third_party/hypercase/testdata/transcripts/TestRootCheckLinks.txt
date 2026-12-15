@@ -37,7 +37,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     what ran, in order:
@@ -125,7 +125,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -170,7 +170,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 # testdata/export/prices.txtar moves to shared/, and a symbolic link to ../../shared/prices.txtar.d takes its place
 $ go test  # strip-a
@@ -212,7 +212,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -257,7 +257,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 # testdata/checks moves to shared/, and a symbolic link to ../shared/checks.d takes its place
 $ go test  # strip-a
@@ -299,7 +299,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -344,13 +344,13 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 # testdata/script moves to shared/, and a symbolic link to ../shared/missing takes its place
 $ go test  # strip-a
     testdata/ holds no symbolic links: testdata/script is one.
         Remove it, or replace it with a copy of what it names, if it names anything.
-    testdata/checks/cells.txt, the corpus check cells's findings, differs (-golden +got):
+    testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           export/prices/variant/doubled list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
           export/prices/variant/doubled parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
           export/prices/variant/doubled resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
@@ -389,7 +389,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cells
+        --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -434,14 +434,14 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 # testdata/script moves to shared/, and a symbolic link to script takes its place
 $ go test  # strip-a
     testdata/ holds no symbolic links: testdata/script is one.
         Remove it, or replace it with a copy of what it names, if it names anything.
     reading testdata/script: open $SANDBOX/testdata/script: too many levels of symbolic links
-    the corpus check cells can't read its cells: open $SANDBOX/testdata/script: too many levels of symbolic links
+    the corpus check cases can't read its cases: open $SANDBOX/testdata/script: too many levels of symbolic links
         Fix what the message names. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
@@ -469,7 +469,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cells
+        --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -514,7 +514,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 # testdata moves to shared/, and a symbolic link to shared/testdata.d takes its place
 $ go test  # strip-a
@@ -556,7 +556,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -601,13 +601,13 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 # testdata moves to shared/, and a symbolic link to shared/missing takes its place
 $ go test  # strip-a
     testdata/hypercase.json is missing. It records what the package registers, for tools and for the root-package check.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    no registry records a root-package check for the module-root corpus, so nothing reports what no column there owns.
+    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
     the lift import is used by ./b, and no package owns it, so its error is recorded nowhere.
         Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use.
@@ -617,13 +617,13 @@ $ go test  # strip-a
         Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use.
     testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.
         Remove it, or replace it with a copy of what it names, if it names anything.
-    testdata/checks/cells.txt, the corpus check cells's findings, has no golden.
+    testdata/checks/cases.txt, the corpus check cases's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/export
     --- PASS: TestCorpus/script
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cells
+        --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -668,26 +668,26 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 # testdata moves to shared/, and a symbolic link to testdata takes its place
 $ go test  # strip-a
     reading testdata: open $SANDBOX/testdata: too many levels of symbolic links
     reading testdata/hypercase.json: open $SANDBOX/testdata/hypercase.json: too many levels of symbolic links
     finding the module's registries: stat testdata/hypercase.json: too many levels of symbolic links
-    no registry records a root-package check for the module-root corpus, so nothing reports what no column there owns.
+    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
     testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.
         Remove it, or replace it with a copy of what it names, if it names anything.
     reading testdata/export: open $SANDBOX/testdata/export: too many levels of symbolic links
     reading testdata/script: open $SANDBOX/testdata/script: too many levels of symbolic links
     reading testdata/checks: open $SANDBOX/testdata/checks: too many levels of symbolic links
-    reading testdata/checks/cells.txt: open $SANDBOX/testdata/checks/cells.txt: too many levels of symbolic links
+    reading testdata/checks/cases.txt: open $SANDBOX/testdata/checks/cases.txt: too many levels of symbolic links
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/export
     --- PASS: TestCorpus/script
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cells
+        --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -732,26 +732,26 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 # testdata moves to shared/, and a symbolic link to shared/testdata.d/hypercase.json takes its place
 $ go test  # strip-a
     reading testdata: open $SANDBOX/testdata: not a directory
     reading testdata/hypercase.json: open $SANDBOX/testdata/hypercase.json: not a directory
     finding the module's registries: stat testdata/hypercase.json: not a directory
-    no registry records a root-package check for the module-root corpus, so nothing reports what no column there owns.
+    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
     testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.
         Remove it, or replace it with a copy of what it names, if it names anything.
     reading testdata/export: open $SANDBOX/testdata/export: not a directory
     reading testdata/script: open $SANDBOX/testdata/script: not a directory
     reading testdata/checks: open $SANDBOX/testdata/checks: not a directory
-    reading testdata/checks/cells.txt: open $SANDBOX/testdata/checks/cells.txt: not a directory
+    reading testdata/checks/cases.txt: open $SANDBOX/testdata/checks/cases.txt: not a directory
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/export
     --- PASS: TestCorpus/script
     --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/cells
+        --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -796,7 +796,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS
 # testdata/export moves to shared/, and a symbolic link to ../shared/export.d takes its place
 # testdata/script moves to shared/, and a symbolic link to ../shared/script.d takes its place
@@ -839,7 +839,7 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 FAIL
 [exit 1]
 $ hypercase strip
@@ -885,5 +885,5 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/script/plain/variant/more/parse
                 --- PASS: TestCorpus/script/plain/variant/more/resolve
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/cells
+        --- PASS: TestCorpus/checks/cases
 PASS

@@ -16,87 +16,95 @@ use hypercase_selftest::sandbox::{insert, set};
 
 #[test]
 fn test_matching_golden_passes() {
-    let mut s = sandbox("TestMatchingGoldenPasses", "basic");
-    let r = s.normal("echo", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestMatchingGoldenPasses", || {
+        let mut s = sandbox("TestMatchingGoldenPasses", "basic");
+        let r = s.normal("echo", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 #[test]
 fn test_newline_and_line_ending_differ() {
-    let mut s = sandbox("TestNewlineAndLineEndingDiffer", "newline");
-    let r = s.normal("echo", &[]);
-    s.fails(&r, &[r#"+ "A1 6\r""#]);
-    s.result(&r, "script/extra-newline/echo", Status::Fail);
-    s.result(&r, "script/line-ending/echo", Status::Fail);
-    s.done();
+    run("TestNewlineAndLineEndingDiffer", || {
+        let mut s = sandbox("TestNewlineAndLineEndingDiffer", "newline");
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &[r#"+ "A1 6\r""#]);
+        s.result(&r, "script/extra-newline/echo", Status::Fail);
+        s.result(&r, "script/line-ending/echo", Status::Fail);
+        s.done();
+    });
 }
 
 #[test]
 fn test_missing_golden() {
-    let mut s = sandbox("TestMissingGolden", "missing-golden");
-    let before = s.read("testdata/script/twice.txtar");
-    let r = s.normal("echo", &[]);
-    s.fails(
-        &r,
-        &[
-            "out/echo/values.txt has no golden.",
-            "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it",
-        ],
-    );
-    s.same("testdata/script/twice.txtar", &before);
-    let r = s.update("echo", &[]);
-    s.passes(&r);
-    s.cat("testdata/script/twice.txtar");
-    let r = s.normal("echo", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestMissingGolden", || {
+        let mut s = sandbox("TestMissingGolden", "missing-golden");
+        let before = s.read("testdata/script/twice.txtar");
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &[
+                "out/echo/values.txt has no golden.",
+                "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it",
+            ],
+        );
+        s.same("testdata/script/twice.txtar", &before);
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        s.cat("testdata/script/twice.txtar");
+        let r = s.normal("echo", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 #[test]
 fn test_changed_output() {
-    let mut s = sandbox("TestChangedOutput", "changed");
-    let before = s.read("testdata/script/twice.txtar");
-    let r = s.normal("echo", &[]);
-    s.fails(
-        &r,
-        &[
-            "out/echo/values.txt differs (-golden +got):",
-            "- B1 3\n",
-            "+ B1 3.0\n",
-            "If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing.",
-        ],
-    );
-    // The message names the case and the column, with both descriptions.
-    s.contains(
-        &r,
-        &[
-            "script/twice: A1 is twice B1, and the code now prints B1 as a decimal.\n",
-            "echo: Does what the case's do/ tree says.\n",
-        ],
-    );
-    // The message reads the same in another process.
-    let again = s.normal("echo", &[]);
-    if again.records != r.records {
-        s.error(format!(
-            "a second process gave other records:\n{:#?}\nthen:\n{:#?}",
-            r.records, again.records
-        ));
-    }
-    let u = s.update("echo", &[]);
-    s.passes(&u);
-    let after = s.read("testdata/script/twice.txtar");
-    let at = find(&before, b"-- out/").expect("the archive's outputs");
-    if !after.starts_with(&before[..at]) {
-        s.error(format!(
-            "the update changed the comment or the inputs:\n{}",
-            String::from_utf8_lossy(&after)
-        ));
-    }
-    s.cat("testdata/script/twice.txtar");
-    let r = s.normal("echo", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestChangedOutput", || {
+        let mut s = sandbox("TestChangedOutput", "changed");
+        let before = s.read("testdata/script/twice.txtar");
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &[
+                "out/echo/values.txt differs (-golden +got):",
+                "- B1 3\n",
+                "+ B1 3.0\n",
+                "If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing.",
+            ],
+        );
+        // The message names the case and the column, with both descriptions.
+        s.contains(
+            &r,
+            &[
+                "script/twice: A1 is twice B1, and the code now prints B1 as a decimal.\n",
+                "echo: Does what the case's do/ tree says.\n",
+            ],
+        );
+        // The message reads the same in another process.
+        let again = s.normal("echo", &[]);
+        if again.records != r.records {
+            s.error(format!(
+                "a second process gave other records:\n{:#?}\nthen:\n{:#?}",
+                r.records, again.records
+            ));
+        }
+        let u = s.update("echo", &[]);
+        s.passes(&u);
+        let after = s.read("testdata/script/twice.txtar");
+        let at = find(&before, b"-- out/").expect("the archive's outputs");
+        if !after.starts_with(&before[..at]) {
+            s.error(format!(
+                "the update changed the comment or the inputs:\n{}",
+                String::from_utf8_lossy(&after)
+            ));
+        }
+        s.cat("testdata/script/twice.txtar");
+        let r = s.normal("echo", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 /// The error a test writes is its case's error.txt, which an update writes
@@ -104,101 +112,109 @@ fn test_changed_output() {
 /// test's to decide.
 #[test]
 fn test_error_is_written() {
-    let mut s = sandbox("TestErrorIsWritten", "error");
-    let r = s.normal("echo", &[]);
-    s.fails(
-        &r,
-        &[
-            "out/echo/values.txt differs",
-            "out/echo/error.txt has no golden.",
-        ],
-    );
-    let r = s.update("echo", &[]);
-    s.passes(&r);
-    s.cat("testdata/script/negative.txtar");
-    if !holds(
-        &s.read("testdata/script/negative.txtar"),
-        "-- out/echo/error.txt --\nA1: unexpected \"-\"\n",
-    ) {
-        s.error("the update didn't write error.txt with the error's text and a final newline");
-    }
-    let r = s.normal("echo", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestErrorIsWritten", || {
+        let mut s = sandbox("TestErrorIsWritten", "error");
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &[
+                "out/echo/values.txt differs",
+                "out/echo/error.txt has no golden.",
+            ],
+        );
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        s.cat("testdata/script/negative.txtar");
+        if !holds(
+            &s.read("testdata/script/negative.txtar"),
+            "-- out/echo/error.txt --\nA1: unexpected \"-\"\n",
+        ) {
+            s.error("the update didn't write error.txt with the error's text and a final newline");
+        }
+        let r = s.normal("echo", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 #[test]
 fn test_panic_fails_its_case() {
-    let mut s = sandbox("TestPanicFailsItsCase", "panic");
-    let r = s.normal("echo", &[]);
-    s.fails(&r, &["echo panicked: index out of range"]);
-    s.result(&r, "script/boom/echo", Status::Fail);
-    s.result(&r, "script/calm/echo", Status::Pass);
-    let boom = s.read("testdata/script/boom.txtar");
-    let r = s.update("echo", &[]);
-    s.fails(
-        &r,
-        &["echo panicked: index out of range\nFix the code. An update writes nothing for this cell."],
-    );
-    s.same("testdata/script/boom.txtar", &boom);
-    // Marked as a known gap, the case is written: its error.txt is the
-    // panic's value, with no stack, the same from any process.
-    let mut marked = boom;
-    marked.extend_from_slice(b"-- gaps --\necho Panics on a panic tree. Waits on sheets#9.\n");
-    s.write(
-        "testdata/script/boom.txtar",
-        &marked,
-        "mark the case as a known gap",
-    );
-    let r = s.update("echo", &[]);
-    s.passes(&r);
-    s.cat("testdata/script/boom.txtar");
-    let got = s.read("testdata/script/boom.txtar");
-    // The stack hypercase captures is a std::backtrace::Backtrace's, whose
-    // frames name it, as a Go stack names a goroutine.
-    if !holds(&got, "-- out/echo/error.txt --\nindex out of range\n") || holds(&got, "backtrace") {
-        s.error("error.txt should hold the panic value and no stack");
-    }
-    let mut again = sandbox("TestPanicFailsItsCase", "panic");
-    again.write(
-        "testdata/script/boom.txtar",
-        &marked,
-        "mark the case as a known gap",
-    );
-    again.update("echo", &[]);
-    let b = again.read("testdata/script/boom.txtar");
-    if got != b {
-        s.error(format!(
-            "two processes wrote different archives:\n{}\nand:\n{}",
-            String::from_utf8_lossy(&got),
-            String::from_utf8_lossy(&b)
-        ));
-    }
-    again.finish();
-    let r = s.normal("echo", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestPanicFailsItsCase", || {
+        let mut s = sandbox("TestPanicFailsItsCase", "panic");
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &["echo panicked: index out of range"]);
+        s.result(&r, "script/boom/echo", Status::Fail);
+        s.result(&r, "script/calm/echo", Status::Pass);
+        let boom = s.read("testdata/script/boom.txtar");
+        let r = s.update("echo", &[]);
+        s.fails(
+            &r,
+            &["echo panicked: index out of range\nFix the code. An update writes nothing for this cell."],
+        );
+        s.same("testdata/script/boom.txtar", &boom);
+        // Marked as a known gap, the case is written: its error.txt is the
+        // panic's value, with no stack, the same from any process.
+        let mut marked = boom;
+        marked.extend_from_slice(b"-- gaps --\necho Panics on a panic tree. Waits on sheets#9.\n");
+        s.write(
+            "testdata/script/boom.txtar",
+            &marked,
+            "mark the case as a known gap",
+        );
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        s.cat("testdata/script/boom.txtar");
+        let got = s.read("testdata/script/boom.txtar");
+        // The stack hypercase captures is a std::backtrace::Backtrace's, whose
+        // frames name it, as a Go stack names a goroutine.
+        if !holds(&got, "-- out/echo/error.txt --\nindex out of range\n")
+            || holds(&got, "backtrace")
+        {
+            s.error("error.txt should hold the panic value and no stack");
+        }
+        let mut again = sandbox("TestPanicFailsItsCase", "panic");
+        again.write(
+            "testdata/script/boom.txtar",
+            &marked,
+            "mark the case as a known gap",
+        );
+        again.update("echo", &[]);
+        let b = again.read("testdata/script/boom.txtar");
+        if got != b {
+            s.error(format!(
+                "two processes wrote different archives:\n{}\nand:\n{}",
+                String::from_utf8_lossy(&got),
+                String::from_utf8_lossy(&b)
+            ));
+        }
+        again.finish();
+        let r = s.normal("echo", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 #[test]
 fn test_framework_names_fail() {
-    let mut s = sandbox("TestFrameworkNamesFail", "framework-names");
-    let before = s.read("testdata/script/names.txtar");
-    let r = s.normal("echo", &[]);
-    for name in ["error.txt", "inputs", "outcome", "stderr.txt", "stdout.txt"] {
-        s.contains(
-            &r,
-            &[&format!(
-                "The test wrote a file at {name}, a name the framework owns under out/echo/."
-            )],
-        );
-    }
-    // No update writes the cell, so no file of it is one to write.
-    s.lacks(&r, &["has no golden"]);
-    let r = s.update("echo", &[]);
-    s.fails(&r, &[]);
-    s.same("testdata/script/names.txtar", &before);
-    s.done();
+    run("TestFrameworkNamesFail", || {
+        let mut s = sandbox("TestFrameworkNamesFail", "framework-names");
+        let before = s.read("testdata/script/names.txtar");
+        let r = s.normal("echo", &[]);
+        for name in ["error.txt", "inputs", "outcome", "stderr.txt", "stdout.txt"] {
+            s.contains(
+                &r,
+                &[&format!(
+                    "The test wrote a file at {name}, a name the framework owns under out/echo/."
+                )],
+            );
+        }
+        // No update writes the cell, so no file of it is one to write.
+        s.lacks(&r, &["has no golden"]);
+        let r = s.update("echo", &[]);
+        s.fails(&r, &[]);
+        s.same("testdata/script/names.txtar", &before);
+        s.done();
+    });
 }
 
 /// A cell whose outputs an update won't write, for any of the reasons the
@@ -207,9 +223,9 @@ fn test_framework_names_fail() {
 /// problems above first, and that an update writes nothing for the cell.
 /// An orphan is reported as in any other cell.
 #[test]
-fn test_unwritable_cell() {
-    run("TestUnwritableCell", || {
-        let mut s = sandbox("TestUnwritableCell", "basic");
+fn test_unwritable_case() {
+    run("TestUnwritableCase", || {
+        let mut s = sandbox("TestUnwritableCase", "basic");
         s.remove(
             "testdata/script/twice.txtar",
             "leave only the unwritable cells",
@@ -355,17 +371,19 @@ fn test_unwritable_cell() {
 
 #[test]
 fn test_failed_test_writes_nothing() {
-    let mut s = sandbox("TestFailedTestWritesNothing", "fatal");
-    let before = s.read("testdata/script/fatal.txtar");
-    let r = s.normal("echo", &[]);
-    s.fails(&r, &["the fixture's database won't start"]);
-    let r = s.update("echo", &[]);
-    s.fails(
-        &r,
-        &["echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this cell."],
-    );
-    s.same("testdata/script/fatal.txtar", &before);
-    s.done();
+    run("TestFailedTestWritesNothing", || {
+        let mut s = sandbox("TestFailedTestWritesNothing", "fatal");
+        let before = s.read("testdata/script/fatal.txtar");
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &["the fixture's database won't start"]);
+        let r = s.update("echo", &[]);
+        s.fails(
+            &r,
+            &["echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this cell."],
+        );
+        s.same("testdata/script/fatal.txtar", &before);
+        s.done();
+    });
 }
 
 #[test]
@@ -383,69 +401,73 @@ fn test_nothing_scrubs_output() {
 
 #[test]
 fn test_orphans() {
-    let mut s = sandbox("TestOrphans", "orphans");
-    let gone = s.read("testdata/script/gone.txtar");
-    let quiet = s.read("testdata/script/quiet.txtar");
-    let want = [
-        "out/echo/old.txt is an output the run no longer produces.",
-        "out/echo/error.txt records an error, but the run has none.",
-        "out/echo/stdout.txt records output, but the run wrote nothing to stdout.",
-        "out/echo/stderr.txt records output, but the run wrote nothing to stderr.",
-        "If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
-    ];
-    // A section under a column nothing registers is the root-package
-    // check's to report, in a normal run.
-    let unclaimed = "testdata/script/gone.txtar: no registry claims out/other/values.txt: no column named other runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root . -column other at the workspace root.";
-    let r = s.normal("echo", &[]);
-    let mut all = want.to_vec();
-    all.push(unclaimed);
-    s.fails(&r, &all);
-    let r = s.update("echo", &[]);
-    s.fails(&r, &want);
-    s.same("testdata/script/gone.txtar", &gone);
-    s.same("testdata/script/quiet.txtar", &quiet);
-    s.done();
+    run("TestOrphans", || {
+        let mut s = sandbox("TestOrphans", "orphans");
+        let gone = s.read("testdata/script/gone.txtar");
+        let quiet = s.read("testdata/script/quiet.txtar");
+        let want = [
+            "out/echo/old.txt is an output the run no longer produces.",
+            "out/echo/error.txt records an error, but the run has none.",
+            "out/echo/stdout.txt records output, but the run wrote nothing to stdout.",
+            "out/echo/stderr.txt records output, but the run wrote nothing to stderr.",
+            "If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
+        ];
+        // A section under a column nothing registers is the root-package
+        // check's to report, in a normal run.
+        let unclaimed = "testdata/script/gone.txtar: no registry claims out/other/values.txt: no column named other runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root . -column other at the workspace root.";
+        let r = s.normal("echo", &[]);
+        let mut all = want.to_vec();
+        all.push(unclaimed);
+        s.fails(&r, &all);
+        let r = s.update("echo", &[]);
+        s.fails(&r, &want);
+        s.same("testdata/script/gone.txtar", &gone);
+        s.same("testdata/script/quiet.txtar", &quiet);
+        s.done();
+    });
 }
 
 #[test]
 fn test_section_order() {
-    let mut s = sandbox("TestSectionOrder", "order");
-    let inputs = |s: &Sandbox, rel: &str| -> Vec<String> {
-        String::from_utf8_lossy(&s.read(rel))
-            .split('\n')
-            .filter(|l| l.starts_with("-- in/"))
-            .map(str::to_owned)
-            .collect()
-    };
-    let between_in = inputs(&s, "testdata/script/between.txtar");
-    let r = s.normal("echo", &[]);
-    s.fails(
-        &r,
-        &[
-            "testdata/script/unsorted.txtar has update-written sections out of their place.\n",
-            "testdata/script/between.txtar has update-written sections out of their place.\n",
-            "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to put them in place.",
-        ],
-    );
-    let r = s.update("echo", &[]);
-    s.passes(&r);
-    s.cat("testdata/script/unsorted.txtar");
-    s.cat("testdata/script/between.txtar");
-    let got = inputs(&s, "testdata/script/between.txtar");
-    if got != between_in {
-        s.error(format!(
-            "the update moved inputs: {between_in:?}, then {got:?}"
-        ));
-    }
-    let unsorted = s.read("testdata/script/unsorted.txtar");
-    let between = s.read("testdata/script/between.txtar");
-    let r = s.update("echo", &[]);
-    s.passes(&r);
-    s.same("testdata/script/unsorted.txtar", &unsorted);
-    s.same("testdata/script/between.txtar", &between);
-    let r = s.normal("echo", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestSectionOrder", || {
+        let mut s = sandbox("TestSectionOrder", "order");
+        let inputs = |s: &Sandbox, rel: &str| -> Vec<String> {
+            String::from_utf8_lossy(&s.read(rel))
+                .split('\n')
+                .filter(|l| l.starts_with("-- in/"))
+                .map(str::to_owned)
+                .collect()
+        };
+        let between_in = inputs(&s, "testdata/script/between.txtar");
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &[
+                "testdata/script/unsorted.txtar has update-written sections out of their place.\n",
+                "testdata/script/between.txtar has update-written sections out of their place.\n",
+                "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to put them in place.",
+            ],
+        );
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        s.cat("testdata/script/unsorted.txtar");
+        s.cat("testdata/script/between.txtar");
+        let got = inputs(&s, "testdata/script/between.txtar");
+        if got != between_in {
+            s.error(format!(
+                "the update moved inputs: {between_in:?}, then {got:?}"
+            ));
+        }
+        let unsorted = s.read("testdata/script/unsorted.txtar");
+        let between = s.read("testdata/script/between.txtar");
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        s.same("testdata/script/unsorted.txtar", &unsorted);
+        s.same("testdata/script/between.txtar", &between);
+        let r = s.normal("echo", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 #[test]
@@ -468,29 +490,31 @@ fn test_regeneration() {
 
 #[test]
 fn test_descriptions() {
-    let mut s = sandbox("TestDescriptions", "descriptions");
-    let r = s.normal("echo", &[]);
-    s.fails(
-        &r,
-        &[
-            "testdata/script/empty.txtar: the archive has no description",
-            "testdata/script/blank.txtar: the archive has no description",
-            r#"testdata/script/key-value.txtar: line 2 of the comment is a key: value line, and the comment is prose: "cells: 1""#,
-        ],
-    );
-    // An update writes the cells, and the root-package check, which
-    // reports the descriptions, runs in the normal run after it.
-    let r = s.update("echo", &[]);
-    s.passes(&r);
-    for name in ["empty", "blank", "key-value"] {
-        if !holds(
-            &s.read(&format!("testdata/script/{name}.txtar")),
-            "-- out/echo/values.txt --\nA1 6\n",
-        ) {
-            s.error(format!("the update didn't write {name}'s outputs"));
+    run("TestDescriptions", || {
+        let mut s = sandbox("TestDescriptions", "descriptions");
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &[
+                "testdata/script/empty.txtar: the archive has no description",
+                "testdata/script/blank.txtar: the archive has no description",
+                r#"testdata/script/key-value.txtar: line 2 of the comment is a key: value line, and the comment is prose: "cells: 1""#,
+            ],
+        );
+        // An update writes the cells, and the root-package check, which
+        // reports the descriptions, runs in the normal run after it.
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        for name in ["empty", "blank", "key-value"] {
+            if !holds(
+                &s.read(&format!("testdata/script/{name}.txtar")),
+                "-- out/echo/values.txt --\nA1 6\n",
+            ) {
+                s.error(format!("the update didn't write {name}'s outputs"));
+            }
         }
-    }
-    s.done();
+        s.done();
+    });
 }
 
 #[test]
@@ -506,83 +530,89 @@ fn test_suite_without_description() {
 
 #[test]
 fn test_problems_of_form() {
-    let mut s = sandbox("TestProblemsOfForm", "form");
-    let names = ["duplicate", "paths", "products", "shape", "typo"];
-    let before: Vec<Vec<u8>> = names
-        .iter()
-        .map(|n| s.read(&format!("testdata/script/{n}.txtar")))
-        .collect();
-    let want = [
-        "testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it:\n",
-        "ni/do/out/values.txt: ni is not one of the framework's top-level names",
-        "via/A1: a product belongs under its lift, as via/<lift>/<tree>/<file>",
-        "via/import/A1: a product's file belongs in a tree, as via/import/<tree>/<file>",
-        "via/import/params/x: the tree name params is reserved in every input view, a product's included",
-        "in/do/out/values.txt: the section appears twice",
-        "in/../x: the name is not a valid slash path",
-        "in//x: the name is not a valid slash path",
-        "in/A1: an input belongs in a tree",
-        "out/values.txt: an output belongs under its column",
-        "in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x",
-    ];
-    let r = s.normal("echo", &[]);
-    s.fails(&r, &want);
-    s.no_result(&r, "script/typo/echo");
-    s.lacks(&r, &["script/typo/echo"]);
-    // The package runs no cell of an archive with a problem of form, and
-    // leaves the report to the root-package check.
-    let u = s.update("echo", &[]);
-    s.passes(&u);
-    s.contains(
-        &u,
-        &["testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them."],
-    );
-    for (n, data) in names.iter().zip(&before) {
-        s.same(&format!("testdata/script/{n}.txtar"), data);
-    }
-    s.done();
+    run("TestProblemsOfForm", || {
+        let mut s = sandbox("TestProblemsOfForm", "form");
+        let names = ["duplicate", "paths", "products", "shape", "typo"];
+        let before: Vec<Vec<u8>> = names
+            .iter()
+            .map(|n| s.read(&format!("testdata/script/{n}.txtar")))
+            .collect();
+        let want = [
+            "testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it:\n",
+            "ni/do/out/values.txt: ni is not one of the framework's top-level names",
+            "via/A1: a product belongs under its lift, as via/<lift>/<tree>/<file>",
+            "via/import/A1: a product's file belongs in a tree, as via/import/<tree>/<file>",
+            "via/import/params/x: the tree name params is reserved in every input view, a product's included",
+            "in/do/out/values.txt: the section appears twice",
+            "in/../x: the name is not a valid slash path",
+            "in//x: the name is not a valid slash path",
+            "in/A1: an input belongs in a tree",
+            "out/values.txt: an output belongs under its column",
+            "in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x",
+        ];
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &want);
+        s.no_result(&r, "script/typo/echo");
+        s.lacks(&r, &["script/typo/echo"]);
+        // The package runs no cell of an archive with a problem of form, and
+        // leaves the report to the root-package check.
+        let u = s.update("echo", &[]);
+        s.passes(&u);
+        s.contains(
+            &u,
+            &["testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them."],
+        );
+        for (n, data) in names.iter().zip(&before) {
+            s.same(&format!("testdata/script/{n}.txtar"), data);
+        }
+        s.done();
+    });
 }
 
 #[test]
 fn test_outputs_an_archive_cant_hold() {
-    let mut s = sandbox("TestOutputsAnArchiveCantHold", "cant-hold");
-    let no_newline = s.read("testdata/script/no-newline.txtar");
-    let marker = s.read("testdata/script/marker.txtar");
-    let want = [
-        "out/echo/values.txt can't be held in an archive: it has no final newline, which an archive adds.",
-        "out/echo/values.txt can't be held in an archive: its line 2 is shaped like a section marker",
-    ];
-    let r = s.normal("echo", &[]);
-    s.fails(&r, &want);
-    s.lacks(&r, &["has no golden"]);
-    let r = s.update("echo", &[]);
-    s.fails(&r, &want);
-    s.same("testdata/script/no-newline.txtar", &no_newline);
-    s.same("testdata/script/marker.txtar", &marker);
-    s.done();
+    run("TestOutputsAnArchiveCantHold", || {
+        let mut s = sandbox("TestOutputsAnArchiveCantHold", "cant-hold");
+        let no_newline = s.read("testdata/script/no-newline.txtar");
+        let marker = s.read("testdata/script/marker.txtar");
+        let want = [
+            "out/echo/values.txt can't be held in an archive: it has no final newline, which an archive adds.",
+            "out/echo/values.txt can't be held in an archive: its line 2 is shaped like a section marker",
+        ];
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &want);
+        s.lacks(&r, &["has no golden"]);
+        let r = s.update("echo", &[]);
+        s.fails(&r, &want);
+        s.same("testdata/script/no-newline.txtar", &no_newline);
+        s.same("testdata/script/marker.txtar", &marker);
+        s.done();
+    });
 }
 
 /// A cell's files, the framework's included, can't hold a file that is
 /// also the directory of another, which no archive can hold.
 #[test]
 fn test_outputs_file_and_directory() {
-    let mut s = sandbox("TestOutputsFileAndDirectory", "file-dir");
-    let stream = s.read("testdata/script/stream.txtar");
-    let outputs = s.read("testdata/script/outputs.txtar");
-    let want = [
-        "out/echo/stdout.txt can't be held in an archive: the section is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this cell.",
-        "out/echo/a.txt can't be held in an archive: the section is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this cell.",
-    ];
-    let r = s.normal("nested", &[]);
-    s.fails(&r, &want);
-    s.lacks(&r, &["has no golden"]);
-    let r = s.update("nested", &[]);
-    s.fails(&r, &want);
-    s.same("testdata/script/stream.txtar", &stream);
-    s.same("testdata/script/outputs.txtar", &outputs);
-    let r = s.normal("nested", &[]);
-    s.fails(&r, &want);
-    s.done();
+    run("TestOutputsFileAndDirectory", || {
+        let mut s = sandbox("TestOutputsFileAndDirectory", "file-dir");
+        let stream = s.read("testdata/script/stream.txtar");
+        let outputs = s.read("testdata/script/outputs.txtar");
+        let want = [
+            "out/echo/stdout.txt can't be held in an archive: the section is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this cell.",
+            "out/echo/a.txt can't be held in an archive: the section is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this cell.",
+        ];
+        let r = s.normal("nested", &[]);
+        s.fails(&r, &want);
+        s.lacks(&r, &["has no golden"]);
+        let r = s.update("nested", &[]);
+        s.fails(&r, &want);
+        s.same("testdata/script/stream.txtar", &stream);
+        s.same("testdata/script/outputs.txtar", &outputs);
+        let r = s.normal("nested", &[]);
+        s.fails(&r, &want);
+        s.done();
+    });
 }
 
 /// A test that writes two errors, or asks Has of no property, misuses T, a
@@ -597,60 +627,62 @@ fn test_outputs_file_and_directory() {
 /// hypercase's T show: the rewrite table drops their cases.
 #[test]
 fn test_t_misuse() {
-    let mut s = sandbox("TestTMisuse", "basic");
-    let misuses: &[(&str, &str, &str)] = &[
-        (
-            "error-twice",
-            "-- in/do/error-twice --\nA1: unexpected \"-\"\n",
-            "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this cell.",
-        ),
-        (
-            "has-none",
-            "-- in/do/has-none --\nyes\n",
-            "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.",
-        ),
-        (
-            "fail",
-            "-- in/do/fail --\nyes\n",
-            "echo failed, with no message.\nFix the code or the test. An update writes nothing for this cell.",
-        ),
-        (
-            "fail-and-misuse",
-            "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n",
-            "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this cell.",
-        ),
-        (
-            "fail-only-and-misuse",
-            "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n",
-            "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this cell.",
-        ),
-    ];
-    let mut want = Vec::new();
-    for (name, instruction, w) in misuses {
-        s.write(
-            &format!("testdata/script/{name}.txtar"),
-            format!("{}{instruction}", misuse_about(name)).as_bytes(),
-            "a case whose test misuses T, or fails with no message",
-        );
-        want.push(*w);
-    }
-    let r = s.update("echo", &[]);
-    s.fails(&r, &want);
-    for (name, ..) in misuses {
-        s.result(&r, &format!("script/{name}/echo"), Status::Fail);
-    }
-    for (name, instruction, _) in misuses {
-        s.same(
-            &format!("testdata/script/{name}.txtar"),
-            format!("{}{instruction}", misuse_about(name)).as_bytes(),
-        );
-    }
-    let r = s.normal("echo", &[]);
-    s.fails(&r, &want);
-    for (name, ..) in misuses {
-        s.result(&r, &format!("script/{name}/echo"), Status::Fail);
-    }
-    s.done();
+    run("TestTMisuse", || {
+        let mut s = sandbox("TestTMisuse", "basic");
+        let misuses: &[(&str, &str, &str)] = &[
+            (
+                "error-twice",
+                "-- in/do/error-twice --\nA1: unexpected \"-\"\n",
+                "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this cell.",
+            ),
+            (
+                "has-none",
+                "-- in/do/has-none --\nyes\n",
+                "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.",
+            ),
+            (
+                "fail",
+                "-- in/do/fail --\nyes\n",
+                "echo failed, with no message.\nFix the code or the test. An update writes nothing for this cell.",
+            ),
+            (
+                "fail-and-misuse",
+                "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n",
+                "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this cell.",
+            ),
+            (
+                "fail-only-and-misuse",
+                "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n",
+                "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this cell.",
+            ),
+        ];
+        let mut want = Vec::new();
+        for (name, instruction, w) in misuses {
+            s.write(
+                &format!("testdata/script/{name}.txtar"),
+                format!("{}{instruction}", misuse_about(name)).as_bytes(),
+                "a case whose test misuses T, or fails with no message",
+            );
+            want.push(*w);
+        }
+        let r = s.update("echo", &[]);
+        s.fails(&r, &want);
+        for (name, ..) in misuses {
+            s.result(&r, &format!("script/{name}/echo"), Status::Fail);
+        }
+        for (name, instruction, _) in misuses {
+            s.same(
+                &format!("testdata/script/{name}.txtar"),
+                format!("{}{instruction}", misuse_about(name)).as_bytes(),
+            );
+        }
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &want);
+        for (name, ..) in misuses {
+            s.result(&r, &format!("script/{name}/echo"), Status::Fail);
+        }
+        s.done();
+    });
 }
 
 /// The description of test_t_misuse's case of an instruction.
@@ -669,27 +701,29 @@ fn misuse_about(name: &str) -> String {
 /// and its stderr.txt every write.
 #[test]
 fn test_t_concurrent() {
-    let mut s = sandbox("TestTConcurrent", "expected");
-    let fanout = "testdata/script/fanout.txtar";
-    s.write(
-        fanout,
-        b"A test that fans out to goroutines.\n-- gaps --\necho Fails from goroutines of its own, as it should.\n-- in/do/concurrent --\nraced\n",
-        "a case whose test fails from goroutines",
-    );
-    let r = s.update("judged", &[]);
-    s.passes(&r);
-    s.has_sections(
-        fanout,
-        &[
-            ("out/echo/failure", &"raced\n".repeat(1024)),
-            ("out/echo/stderr.txt", &".\n".repeat(1024)),
-            ("out/echo/outcome", "failed\nreads circular dangling\n"),
-        ],
-        &[],
-    );
-    let r = s.normal("judged", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestTConcurrent", || {
+        let mut s = sandbox("TestTConcurrent", "expected");
+        let fanout = "testdata/script/fanout.txtar";
+        s.write(
+            fanout,
+            b"A test that fans out to goroutines.\n-- gaps --\necho Fails from goroutines of its own, as it should.\n-- in/do/concurrent --\nraced\n",
+            "a case whose test fails from goroutines",
+        );
+        let r = s.update("judged", &[]);
+        s.passes(&r);
+        s.has_sections(
+            fanout,
+            &[
+                ("out/echo/failure", &"raced\n".repeat(1024)),
+                ("out/echo/stderr.txt", &".\n".repeat(1024)),
+                ("out/echo/outcome", "failed\nreads circular dangling\n"),
+            ],
+            &[],
+        );
+        let r = s.normal("judged", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 /// A test's cleanups run once its run has ended, however it ended, last
@@ -705,128 +739,136 @@ fn test_t_concurrent() {
 /// rewrite table drops their cases.
 #[test]
 fn test_t_cleanup() {
-    let mut s = sandbox("TestTCleanup", "basic");
-    let cases = [
-        (
-            "leaky",
-            "A test whose cleanup finds a leak.",
-            "-- in/do/cleanup --\nleaked\n",
-        ),
-        (
-            "ordered",
-            "A test with three cleanups.",
-            "-- in/do/cleanup-order --\nyes\n",
-        ),
-        (
-            "fatal",
-            "A test that calls Fatal after it registers a cleanup.\n-- gaps --\necho Fails, as it should.",
-            "-- in/do/cleanup-fatal --\nbroke\n",
-        ),
-        (
-            "panicky",
-            "A test that panics after it registers a cleanup.\n-- gaps --\necho Panics, as it should.",
-            "-- in/do/cleanup-panic --\nboom\n",
-        ),
-        (
-            "stopper",
-            "A test whose cleanup calls Fatal, before another cleanup.\n-- gaps --\necho Fails, as it should.",
-            "-- in/do/cleanup-failnow --\nbroke in cleanup\n",
-        ),
-        (
-            "twopanics",
-            "A test whose cleanup panics after the test panicked.",
-            "-- in/do/cleanup-panics --\nboom\n",
-        ),
-    ];
-    for (name, desc, body) in cases {
-        s.write(
-            &format!("testdata/script/{name}.txtar"),
-            format!("{desc}\n{body}").as_bytes(),
-            "a case whose test has cleanups",
+    run("TestTCleanup", || {
+        let mut s = sandbox("TestTCleanup", "basic");
+        let cases = [
+            (
+                "leaky",
+                "A test whose cleanup finds a leak.",
+                "-- in/do/cleanup --\nleaked\n",
+            ),
+            (
+                "ordered",
+                "A test with three cleanups.",
+                "-- in/do/cleanup-order --\nyes\n",
+            ),
+            (
+                "fatal",
+                "A test that calls Fatal after it registers a cleanup.\n-- gaps --\necho Fails, as it should.",
+                "-- in/do/cleanup-fatal --\nbroke\n",
+            ),
+            (
+                "panicky",
+                "A test that panics after it registers a cleanup.\n-- gaps --\necho Panics, as it should.",
+                "-- in/do/cleanup-panic --\nboom\n",
+            ),
+            (
+                "stopper",
+                "A test whose cleanup calls Fatal, before another cleanup.\n-- gaps --\necho Fails, as it should.",
+                "-- in/do/cleanup-failnow --\nbroke in cleanup\n",
+            ),
+            (
+                "twopanics",
+                "A test whose cleanup panics after the test panicked.",
+                "-- in/do/cleanup-panics --\nboom\n",
+            ),
+        ];
+        for (name, desc, body) in cases {
+            s.write(
+                &format!("testdata/script/{name}.txtar"),
+                format!("{desc}\n{body}").as_bytes(),
+                "a case whose test has cleanups",
+            );
+        }
+        let r = s.update("echo", &[]);
+        s.fails(
+            &r,
+            &[
+                "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this cell.",
+                "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this cell.",
+                "echo panicked too: boom\nFix the code.",
+            ],
         );
-    }
-    let r = s.update("echo", &[]);
-    s.fails(
-        &r,
-        &[
-            "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this cell.",
-            "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this cell.",
-            "echo panicked too: boom\nFix the code.",
-        ],
-    );
-    s.result(&r, "script/leaky/echo", Status::Fail);
-    s.result(&r, "script/twopanics/echo", Status::Fail);
-    s.has_sections(
-        "testdata/script/ordered.txtar",
-        &[
-            ("out/echo/stderr.txt", "cleanup 3\ncleanup 2\ncleanup 1\n"),
-            ("out/echo/outcome", "passed\n"),
-        ],
-        &[],
-    );
-    s.has_sections(
-        "testdata/script/fatal.txtar",
-        &[
-            ("out/echo/stderr.txt", "cleaned up\n"),
-            ("out/echo/failure", "broke\n"),
-            ("out/echo/outcome", "failed\n"),
-        ],
-        &[],
-    );
-    s.has_sections(
-        "testdata/script/panicky.txtar",
-        &[
-            ("out/echo/stderr.txt", "cleaned up\n"),
-            ("out/echo/error.txt", "boom\n"),
-            ("out/echo/outcome", "panicked\n"),
-        ],
-        &[],
-    );
-    s.has_sections(
-        "testdata/script/stopper.txtar",
-        &[
-            ("out/echo/stderr.txt", "the next cleanup ran\n"),
-            ("out/echo/failure", "broke in cleanup\n"),
-            ("out/echo/outcome", "failed\n"),
-        ],
-        &[],
-    );
-    s.done();
+        s.result(&r, "script/leaky/echo", Status::Fail);
+        s.result(&r, "script/twopanics/echo", Status::Fail);
+        s.has_sections(
+            "testdata/script/ordered.txtar",
+            &[
+                ("out/echo/stderr.txt", "cleanup 3\ncleanup 2\ncleanup 1\n"),
+                ("out/echo/outcome", "passed\n"),
+            ],
+            &[],
+        );
+        s.has_sections(
+            "testdata/script/fatal.txtar",
+            &[
+                ("out/echo/stderr.txt", "cleaned up\n"),
+                ("out/echo/failure", "broke\n"),
+                ("out/echo/outcome", "failed\n"),
+            ],
+            &[],
+        );
+        s.has_sections(
+            "testdata/script/panicky.txtar",
+            &[
+                ("out/echo/stderr.txt", "cleaned up\n"),
+                ("out/echo/error.txt", "boom\n"),
+                ("out/echo/outcome", "panicked\n"),
+            ],
+            &[],
+        );
+        s.has_sections(
+            "testdata/script/stopper.txtar",
+            &[
+                ("out/echo/stderr.txt", "the next cleanup ran\n"),
+                ("out/echo/failure", "broke in cleanup\n"),
+                ("out/echo/outcome", "failed\n"),
+            ],
+            &[],
+        );
+        s.done();
+    });
 }
 
 #[test]
 fn test_leftover_temp_file() {
-    let mut s = sandbox("TestLeftoverTempFile", "temp-left");
-    let want = "testdata/script/.hypercase-tmp-twice.txtar-1234 is a temp file left by a write that was cut short.\n";
-    let r = s.normal("echo", &[]);
-    s.fails(&r, &[want]);
-    s.result(&r, "script/twice/echo", Status::Pass);
-    // Other packages' writes are in flight during an update, so only a
-    // normal run's root-package check reports a temp file beside an
-    // archive.
-    let r = s.update("echo", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestLeftoverTempFile", || {
+        let mut s = sandbox("TestLeftoverTempFile", "temp-left");
+        let want = "testdata/script/.hypercase-tmp-twice.txtar-1234 is a temp file left by a write that was cut short.\n";
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &[want]);
+        s.result(&r, "script/twice/echo", Status::Pass);
+        // Other packages' writes are in flight during an update, so only a
+        // normal run's root-package check reports a temp file beside an
+        // archive.
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 #[test]
 fn test_archive_name_rule() {
-    let mut s = sandbox("TestArchiveNameRule", "bad-archive-name");
-    let r = s.normal("echo", &[]);
-    s.fails(
-        &r,
-        &[r#"testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule"#],
-    );
-    s.done();
+    run("TestArchiveNameRule", || {
+        let mut s = sandbox("TestArchiveNameRule", "bad-archive-name");
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &[r#"testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule"#],
+        );
+        s.done();
+    });
 }
 
 #[test]
-fn test_run_selects_one_cell() {
-    let mut s = sandbox("TestRunSelectsOneCell", "panic");
-    let r = s.normal("echo", &["script/calm/echo"]);
-    s.passes(&r);
-    s.lacks(&r, &["boom"]);
-    s.done();
+fn test_run_selects_one_case() {
+    run("TestRunSelectsOneCase", || {
+        let mut s = sandbox("TestRunSelectsOneCase", "panic");
+        let r = s.normal("echo", &["script/calm/echo"]);
+        s.passes(&r);
+        s.lacks(&r, &["boom"]);
+        s.done();
+    });
 }
 
 #[test]
@@ -851,31 +893,33 @@ fn test_update_var_value() {
 /// name.
 #[test]
 fn test_registration_refusals() {
-    let mut s = sandbox("TestRegistrationRefusals", "basic");
-    for (reg, want) in [
-        (
-            "bad-name",
-            "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
-        ),
-        (
-            "two-names",
-            "hypercase: two columns are named echo: the suite echo, over hypercase_selftest::fixtures::Script, and the suite echo, over hypercase_selftest::fixtures::Script. Column names are unique; rename one.",
-        ),
-        (
-            "two-projects",
-            "hypercase: Register was given a decl.Project a second time.",
-        ),
-    ] {
-        let r = s.normal(reg, &[]);
-        s.fails(&r, &[want]);
-        s.no_results(&r);
-        // The refusal doesn't depend on the harness's filter.
-        let r = s.normal(reg, &["--exact", ""]);
-        s.fails(&r, &[want]);
-    }
-    let r = s.normal("no-project", &[]);
-    s.fails(&r, &["the package registered no decl.Project."]);
-    s.done();
+    run("TestRegistrationRefusals", || {
+        let mut s = sandbox("TestRegistrationRefusals", "basic");
+        for (reg, want) in [
+            (
+                "bad-name",
+                "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+            ),
+            (
+                "two-names",
+                "hypercase: two columns are named echo: the suite echo, over hypercase_selftest::fixtures::Script, and the suite echo, over hypercase_selftest::fixtures::Script. Column names are unique; rename one.",
+            ),
+            (
+                "two-projects",
+                "hypercase: Register was given a decl.Project a second time.",
+            ),
+        ] {
+            let r = s.normal(reg, &[]);
+            s.fails(&r, &[want]);
+            s.no_results(&r);
+            // The refusal doesn't depend on the harness's filter.
+            let r = s.normal(reg, &["--exact", ""]);
+            s.fails(&r, &[want]);
+        }
+        let r = s.normal("no-project", &[]);
+        s.fails(&r, &["the package registered no decl.Project."]);
+        s.done();
+    });
 }
 
 #[test]

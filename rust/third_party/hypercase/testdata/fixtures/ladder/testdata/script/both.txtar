@@ -1,11 +1,11 @@
-The script is malformed and circular. parse errs on it, so lifting stops before resolve's cell, and resolve's test never runs on it.
+The script is malformed and circular. parse errs on it, so lifting stops before resolve's case, and resolve's test never runs on it.
 -- in/parse/error --
 D1: not a number
 -- in/resolve/error --
 A1 -> A1: cycle
 -- in/calc/error --
 D1: not a number
--- properties --
+-- flaws --
 malformed
 circular
 -- out/evaluate/outcome --

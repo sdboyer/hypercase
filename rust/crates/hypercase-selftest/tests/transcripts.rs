@@ -51,7 +51,7 @@ fn runs(t: &Transcript) -> impl Iterator<Item = &GoRun> {
 #[test]
 fn every_transcript_parses() {
     let ts = transcripts();
-    assert_eq!(ts.len(), 239, "the vendored transcripts");
+    assert_eq!(ts.len(), 261, "the vendored transcripts");
     // What the transcripts hold, counted from their text: a step that
     // parsed into another kind would change a count.
     let (mut runs_n, mut commands, mut edits, mut removes, mut cats, mut notes) =
@@ -76,12 +76,12 @@ fn every_transcript_parses() {
     }
     assert_eq!(
         (runs_n, commands, edits, removes, cats, notes),
-        (1243, 35, 484, 58, 78, 110),
+        (1417, 53, 552, 62, 93, 111),
         "runs, commands, edits, removals, files and notes"
     );
     assert_eq!(
         (messages, results, refusals),
-        (4632, 19490, 62),
+        (5546, 23317, 89),
         "the runs' messages, results and refusals"
     );
 }

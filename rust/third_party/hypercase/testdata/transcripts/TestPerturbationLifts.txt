@@ -3,7 +3,7 @@ $ rm testdata/script/garbled.txtar  #
 $ edit testdata/script/twice.txtar  # a hand-written variant parse errs on
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case.
+    script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
     what ran, in order:
         parse ran on twice
         resolve ran on twice
@@ -28,7 +28,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder
                 --- PASS: TestCorpus/script/twice/perturbation/upper/resolve
 PASS
 $ go test  # tr-ladder
-    script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records the error.
+    script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records the error.
     what ran, in order:
         parse ran on twice
         resolve ran on twice

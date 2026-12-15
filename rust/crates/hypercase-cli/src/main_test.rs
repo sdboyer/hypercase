@@ -309,6 +309,7 @@ pub(crate) fn golden(name: &str, got: &str) {
 /// Go: TestText. The plain-text report of the sheets fixture, whose change
 /// is the walkthrough's, with one change of each rank.
 #[test]
+#[ignore = "catch-up: C5"]
 fn test_text() {
     let (g, a, b) = sheets();
     golden(

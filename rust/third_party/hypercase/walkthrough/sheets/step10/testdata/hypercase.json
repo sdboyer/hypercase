@@ -1,5 +1,5 @@
 {
-  "format": 12,
+  "format": 15,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step10",
   "rootPackage": true,
@@ -11,7 +11,7 @@
       "url": "https://example.com/sheets/issues/$1"
     }
   ],
-  "properties": [
+  "flaws": [
     {
       "name": "circular",
       "description": "Some cell's formula refers back to itself, directly or through other cells."
@@ -37,6 +37,7 @@
       "description": "Some quoted field is never closed."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "csv",
@@ -216,7 +217,9 @@
   "checks": [
     {
       "name": "codes",
-      "description": "Every code the formula evaluator and the CSV importer define is the code of some case's error."
+      "description": "Every code the formula evaluator and the CSV importer define is the code of some case's error.",
+      "hypothesis": null,
+      "crossCheck": null
     }
   ]
 }
