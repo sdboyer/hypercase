@@ -1084,7 +1084,10 @@ func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map
 			case inLink:
 				b.WriteString("<code>" + html.EscapeString(code) + "</code>")
 			case f != nil:
-				fmt.Fprintf(b, `<button class="ref" data-file="%s"%s><code>%s</code></button>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(code))
+				// A span, not a button: a button is laid out as one box,
+				// so a path too long for the rest of its line leaves the
+				// sentence, where a span wraps with the text around it.
+				fmt.Fprintf(b, `<span class="ref" role="button" tabindex="0" data-file="%s"%s><code>%s</code></span>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(code))
 			case names[code]:
 				fmt.Fprintf(b, `<button class="handle" data-name="%s"><code>%s</code></button>`, html.EscapeString(code), html.EscapeString(code))
 			default:

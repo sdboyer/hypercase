@@ -438,7 +438,7 @@ func TestCommandContinuation(t *testing.T) {
 // link's text, it is code alone, since a link holds no button.
 func TestInlineCodeSpans(t *testing.T) {
 	files := []*file{stepFile("evaluate_test.go")}
-	ref := `<button class="ref" data-file="evaluate_test.go"><code>evaluate_test.go</code></button>`
+	ref := `<span class="ref" role="button" tabindex="0" data-file="evaluate_test.go"><code>evaluate_test.go</code></span>`
 	for _, c := range []struct{ in, want string }{
 		{"[`sheet.Eval`](https://pkg.go.dev/x)", `<a href="https://pkg.go.dev/x"><code>sheet.Eval</code></a>`},
 		{"[the `Eval` func](https://pkg.go.dev/x)", `<a href="https://pkg.go.dev/x">the <code>Eval</code> func</a>`},
@@ -607,7 +607,7 @@ func TestHandleSpans(t *testing.T) {
 	handle := func(name string) string {
 		return `<button class="handle" data-name="` + name + `"><code>` + name + `</code></button>`
 	}
-	ref := `<button class="ref" data-file="evaluate_test.go"><code>evaluate_test.go</code></button>`
+	ref := `<span class="ref" role="button" tabindex="0" data-file="evaluate_test.go"><code>evaluate_test.go</code></span>`
 	for _, c := range []struct{ body, want string }{
 		{"The test `evaluate` runs on the corpus `sheet`.\n",
 			"<p>The test " + handle("evaluate") + " runs on the corpus " + handle("sheet") + ".</p>\n"},
