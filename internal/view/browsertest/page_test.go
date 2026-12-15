@@ -1670,10 +1670,11 @@ func TestMatrixLayout(t *testing.T) {
 // claims, the second claim's entries and headers have a dashed line.
 // The claim's name opens a popover that lists the inputs that differ,
 // with the files, and those that are unpaired, with the test that has no
-// case. A case's panel has a line for each claim of its test that covers
-// its input, where each other test of the claim opens its own case of
-// the input. The legend names the signs. A page with no claim has none
-// of these.
+// case. A case's panel has one section, claims, whether its test is of
+// one claim or of several, with a line for each claim of its test that
+// covers its input, where each other test of the claim opens its own
+// case of the input. The legend names the signs. A page with no claim
+// has none of these.
 func TestClaimSigns(t *testing.T) {
 	t.Parallel()
 	_, m := serve(t, toy(t), "")
@@ -1866,17 +1867,18 @@ func TestClaimSigns(t *testing.T) {
 	}
 	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
 
-	// The base's case under calc has a line for each claim, and evaluate's
-	// name in the first opens evaluate's case of the base.
+	// The base's case under calc has one section of claims, with a line
+	// for each, and evaluate's name in the first opens evaluate's case of
+	// the base, whose section has its one claim.
 	claimLines := func() []string {
-		return eval[[]string](t, ctx, `[...document.querySelectorAll('#case .chead .dim')].filter(x => x.querySelector('.lab').textContent === 'claim').map(x => x.querySelector('.val').textContent)`)
+		return eval[[]string](t, ctx, `[...document.querySelectorAll('#case .chead .dim')].filter(x => /^claims?$/.test(x.querySelector('.lab').textContent)).flatMap(x => ['section ' + x.querySelector('.lab').textContent, ...[...x.querySelectorAll('.val .cl')].map(c => c.textContent)])`)
 	}
 	eval[bool](t, ctx, `(`+entry(divide, 1, "calc")+`.click(), true)`)
-	if got, want := claimLines(), []string{"= same the same files as evaluate", "≠ also values.txt differs among this test and format, resolve"}; !slices.Equal(got, want) {
+	if got, want := claimLines(), []string{"section claims", "= same the same files as evaluate", "≠ also values.txt differs among this test and format, resolve"}; !slices.Equal(got, want) {
 		t.Errorf("the panel of calc's case of the base has the claim lines %q, want %q", got, want)
 	}
 	do(t, ctx, chromedp.Click(`#case .chead .dim .val button.link[data-open]`))
-	if got, want := claimLines(), []string{"= same the same files as calc"}; !slices.Equal(got, want) {
+	if got, want := claimLines(), []string{"section claims", "= same the same files as calc"}; !slices.Equal(got, want) {
 		t.Errorf("after a click on evaluate in the claim's line, the panel has the claim lines %q, want those of evaluate's case, %q", got, want)
 	}
 }

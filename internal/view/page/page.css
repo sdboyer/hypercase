@@ -328,6 +328,9 @@ code.dl-add, code.dl-del, code.dl-chg { padding: 0 3px; border-radius: 3px; }
 #case .dims { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; align-items: baseline; }
 #case .dim { display: contents; }
 #case .dim .lab { justify-self: end; }
+/* A case's claims are one section, a line for each. */
+#case .dim .val .cl { display: block; }
+#case .dim .val .cl + .cl { margin-top: 4px; }
 #case .dim.d-input .val code { font-size: 15px; font-weight: 600; }
 #case .dim.d-problem .lab .fw { color: var(--bad); border-color: currentColor; }
 

@@ -1782,7 +1782,7 @@
       inputLine(inputLabel(f.input), v),
       ['test', nm(test)],
       ['outcome', outcomeWords(kase, ran, test)],
-      ...claimLines(archive, row.input, test),
+      claimLines(archive, row.input, test),
       kase.gap && (kase.misplaced
         ? ['misplaced gaps line', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gaps line belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
         : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
@@ -1791,22 +1791,24 @@
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);
   }
-  // claimLines is a case's claims: each claim that names its test and
-  // covers its input, with the claim's standing for the input and the
-  // claim's other tests. Each of those that has a case of the input
-  // opens it.
+  // claimLines is the section of a case's claims, one section whether
+  // it has one claim or several: a line for each claim that names the
+  // case's test and covers its input, with the claim's standing for the
+  // input and the claim's other tests. Each of those that has a case of
+  // the input opens it. It is null for a case of no claim.
   function claimLines(archive, input, test) {
-    return (claimsOf.get(test) || []).map(ci => {
+    const lines = (claimsOf.get(test) || []).map(ci => {
       const cl = M.claims[ci], x = claimAt[ci].get(input);
-      if (!x) return null;
+      if (!x) return '';
       const link = t => caseOf(input, t) ? `<button class="link" ${data('open', [archive, input, t])}>${esc(t)}</button>` : nm(t);
       const others = cl.tests.filter(t => t !== test);
       const has = others.filter(t => !x.detail.includes(t));
       const says = x.standing === 'agrees' ? `${fw('the same files as')} ${others.map(link).join(', ')}`
         : x.standing === 'differs' ? `${x.detail.map(nm).join(', ')} ${fw(others.length === 1 ? 'differs from' : 'differs among this test and')} ${others.map(link).join(', ')}`
         : `${fw('no case under')} ${x.detail.map(nm).join(', ')}` + (has.length ? ` ${fw('a case under')} ${has.map(link).join(', ')}` : '');
-      return ['claim', `${linkMark(x.standing, LINK_WORDS[x.standing], ci)} <button class="name" ${data('pop', ['claim', ci])}>${esc(cl.name)}</button> ${says}`];
-    });
+      return `<span class="cl">${linkMark(x.standing, LINK_WORDS[x.standing], ci)} <button class="name" ${data('pop', ['claim', ci])}>${esc(cl.name)}</button> ${says}</span>`;
+    }).filter(Boolean);
+    return lines.length ? ['claims', lines.join('')] : null;
   }
   // compassHTML is the four nearest cases the view opens, each a button,
   // which the arrow keys press too.
