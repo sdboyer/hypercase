@@ -1,4 +1,4 @@
-package step12
+package step11
 
 import (
 	"testing"
@@ -9,9 +9,9 @@ import (
 
 // step describes this step's corpus root to reporttest.
 var step = reporttest.Step{
-	Dir:       "tutorial/step12",
+	Dir:       "tutorial/step11",
 	UpdateVar: tutorial.Project.UpdateVar,
-	Packages:  "./tutorial/step12",
+	Packages:  "./tutorial/step11",
 }
 
 // TestDiffers shows what happens when the two evaluators disagree. It

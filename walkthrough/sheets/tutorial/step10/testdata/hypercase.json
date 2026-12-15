@@ -143,5 +143,18 @@
       "classifier": null
     }
   ],
-  "checks": []
+  "checks": [
+    {
+      "name": "evaluators-agree",
+      "description": "evaluate and evaluate-iterative commit the same files for every input.",
+      "hypothesis": null,
+      "crossCheck": {
+        "tests": [
+          "evaluate",
+          "evaluate-iterative"
+        ],
+        "files": []
+      }
+    }
+  ]
 }

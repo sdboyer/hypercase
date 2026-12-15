@@ -1,6 +1,6 @@
 # Tutorial
 
-This tutorial takes one Go test from a table test to hypercase in twelve
+This tutorial takes one Go test from a table test to hypercase in eleven
 steps. Part 1 builds the test matrix. Part 2 inspects changes, as a developer
 might when reviewing a PR. Part 3 adds a second implementation of the code
 under test and checks that both implementations give the same results.
@@ -758,109 +758,32 @@ change interactively—including the closed gap under `parse`.
 
 Testing two implementations of the same behavior.
 
-## 10. A second implementation
+## 10. Cross-checks
 
 > [!NOTE]
 > New names to remember:
 >
 > - `evaluate-iterative`, a test
+> - `evaluators-agree`, a cross-check
 
 Code often ends up with two implementations of the same behavior: a faster
 rewrite next to the original, one library swapped for another, or a port to
-another language. In this step we give a second implementation its own test.
+another language.
 
-The `sheet` package has a second evaluator, `sheet.EvalCellsIterativeFS`. The
-original evaluator sorts the cells first, so that it evaluates each formula
-after the cells that formula refers to. The second evaluator does not sort.
-It goes over the cells repeatedly, and stops after a pass that evaluates no
-new cell.
+`sheet.EvalCellsFS` sorts the cells first, so that it evaluates each formula
+after the cells that formula refers to. There is now a second evaluator,
+`sheet.EvalCellsIterativeFS`, which does not sort. It goes over the cells
+repeatedly, and stops after a pass that evaluates no new cell. It has a test
+of its own, `evaluate-iterative`.
 
-In `evaluate_test.go`, we move the body of `evaluate` into a helper function,
-`evaluateWith`, which takes the evaluator to call. We then add a second test,
-`evaluate-iterative`, which uses the same helper with the second evaluator.
-
-<!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#suites -->
-```go
-var evaluate = hypercase.Suite[Cells]{
-	Name:        "evaluate",
-	Description: "Evaluates every cell of the sheet.",
-	Outputs: []decl.Output{
-		{Pattern: "table.txt", Description: "The evaluated sheet as a fixed-width ASCII table.", Inputs: decl.AllInputs},
-		{Pattern: "error.txt", Description: "Why the sheet can't be evaluated.", Inputs: decl.AllInputs},
-	},
-	Run: evaluateWith(sheet.EvalCellsFS),
-}
-
-var evaluateIterative = hypercase.Suite[Cells]{
-	Name:        "evaluate-iterative",
-	Description: "Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.",
-	Outputs:     evaluate.Outputs,
-	Run:         evaluateWith(sheet.EvalCellsIterativeFS),
-}
-
-// evaluateWith returns the test body that evaluate and evaluate-iterative
-// share. The body calls the given evaluator on the input.
-func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cells) {
-	return func(t *hypercase.T, in Cells) {
-		out, err := eval(in)
-		if err != nil {
-			if !t.Has(circular) {
-				t.Errorf("can't evaluate the sheet: %v", err)
-			}
-			t.WriteError(err)
-			return
-		}
-		if t.Has(circular) {
-			t.Error("evaluated a circular sheet")
-		}
-		t.WriteFile("table.txt", out)
-	}
-}
-```
-
-hypercase runs both tests on every input, and each test writes its own
-outputs. In `loop.txtar`, the outputs of `evaluate-iterative` are under
-`out/evaluate-iterative/`, next to the outputs of `evaluate`.
-
-<!-- sections: walkthrough/sheets/tutorial/step10/testdata/sheet/loop.txtar out/evaluate/ out/evaluate-iterative/ -->
-```
--- out/evaluate-iterative/error.txt --
-A1 -> B1 -> A1: cycle
--- out/evaluate-iterative/inputs --
-error.txt
-  all inputs
--- out/evaluate-iterative/outcome --
-passed
-reads circular
--- out/evaluate/error.txt --
-A1 -> B1 -> A1: cycle
--- out/evaluate/inputs --
-error.txt
-  all inputs
--- out/evaluate/outcome --
-passed
-reads circular
-```
-
-The two tests are independent. Nothing tells hypercase that their outputs
-should match.
-
-## 11. Cross-checks
-
-> [!NOTE]
-> New names to remember:
->
-> - `evaluators-agree`, a cross-check
-
-Two implementations of the same behavior should give the same outputs. A
-**cross-check** (`hypercase.CrossCheck`) lets you say so. It names two or more
-tests, and hypercase checks that those tests commit the same files for every
-input.
+The two evaluators should give the same outputs. A **cross-check**
+(`hypercase.CrossCheck`) lets you say so. It names two or more tests, and
+hypercase checks that those tests commit the same files for every input.
 
 In `evaluate_test.go`, we add the cross-check `evaluators-agree`, and `init`
 registers it.
 
-<!-- source: walkthrough/sheets/tutorial/step11/evaluate_test.go#cross-check -->
+<!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#cross-check -->
 ```go
 var evaluatorsAgree = hypercase.CrossCheck{
 	Name:        "evaluators-agree",
@@ -873,7 +796,7 @@ hypercase checks a cross-check after the cases have run. For each input, it
 compares the files that the cross-check's tests committed. It records the
 inputs where the tests agree in `testdata/checks/evaluators-agree.txt`.
 
-<!-- source: walkthrough/sheets/tutorial/step11/testdata/checks/evaluators-agree.txt -->
+<!-- source: walkthrough/sheets/tutorial/step10/testdata/checks/evaluators-agree.txt -->
 ```
 sheet/loop
 sheet/loop/perturbation/looped
@@ -890,7 +813,7 @@ In the matrix, `evaluate` and `evaluate-iterative` each show the cross-check's
 name under their own name. Where the two tests committed the same files for an
 input, each test's result for that input ends with an `=`.
 
-## 12. When the implementations disagree
+## 11. When the implementations disagree
 
 A cross-check fails when its tests commit different files for some input. To
 show this, `differs_test.go` copies the toy into a temporary directory and
@@ -900,7 +823,7 @@ cell it could not evaluate, instead of only the cells on the cycle.
 A normal run in the copy fails two `evaluate-iterative` cases, because the
 error each one gets no longer matches its committed `error.txt`.
 
-<!-- source: walkthrough/sheets/tutorial/step12/testdata/differs-run.txt -->
+<!-- source: walkthrough/sheets/tutorial/step11/testdata/differs-run.txt -->
 ```
 sheet/loop/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
     evaluate-iterative: Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.
@@ -921,9 +844,9 @@ cross-check then fails the update, and its message shows each file that
 differs between the two tests. (The first line is a note that hypercase prints
 during every update.)
 
-<!-- source: walkthrough/sheets/tutorial/step12/testdata/differs-update.txt -->
+<!-- source: walkthrough/sheets/tutorial/step11/testdata/differs-update.txt -->
 ```
-The root-package check for the corpus root tutorial/step12 runs in normal runs, so it runs after the update: go test ./...
+The root-package check for the corpus root tutorial/step11 runs in normal runs, so it runs after the update: go test ./...
 the cross-check evaluators-agree fails: evaluate and evaluate-iterative don't give the same files for 2 of the 9 inputs they have cases of.
     sheet/loop/perturbation/looped: error.txt differs (-evaluate +evaluate-iterative):
     - A1 -> A1: cycle

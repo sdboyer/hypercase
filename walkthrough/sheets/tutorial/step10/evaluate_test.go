@@ -26,10 +26,10 @@ func init() {
 		hypercase.Own(parse, looped),
 		evaluate,
 		evaluateIterative,
+		evaluatorsAgree,
 	)
 }
 
-// doc:begin suites
 var evaluate = hypercase.Suite[Cells]{
 	Name:        "evaluate",
 	Description: "Evaluates every cell of the sheet.",
@@ -66,6 +66,13 @@ func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cell
 	}
 }
 
-// doc:end suites
+// doc:begin cross-check
+var evaluatorsAgree = hypercase.CrossCheck{
+	Name:        "evaluators-agree",
+	Description: "evaluate and evaluate-iterative commit the same files for every input.",
+	Tests:       []string{"evaluate", "evaluate-iterative"},
+}
+
+// doc:end cross-check
 
 func TestCorpus(t *testing.T) { hypercase.Test(t) }

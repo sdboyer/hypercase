@@ -30,7 +30,6 @@ func init() {
 	)
 }
 
-// doc:begin suites
 var evaluate = hypercase.Suite[Cells]{
 	Name:        "evaluate",
 	Description: "Evaluates every cell of the sheet.",
@@ -66,8 +65,6 @@ func evaluateWith(eval func(fs.FS) ([]byte, error)) func(t *hypercase.T, in Cell
 		t.WriteFile("table.txt", out)
 	}
 }
-
-// doc:end suites
 
 // doc:begin cross-check
 var evaluatorsAgree = hypercase.CrossCheck{
