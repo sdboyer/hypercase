@@ -777,36 +777,43 @@ repeatedly, and stops after a pass that evaluates no new cell. It has a test
 of its own, `evaluate-iterative`.
 
 The two evaluators should give the same outputs. A **cross-check**
-(`hypercase.CrossCheck`) lets you say so. It names two or more tests, and
-hypercase checks that those tests commit the same files for every input.
+(`hypercase.CrossCheck`) lets you say so: hypercase checks that the tests it
+pairs commit the same files for every input.
+
+A cross-check gives its tests by name, or by pattern, so that one cross-check
+covers every pair of tests named the same way. In a pattern, `*` stands for
+one or more words of a test's name. The first pattern picks the tests, and
+pairs each with the test the other pattern names with the same words.
 
 In `evaluate_test.go`, we add the cross-check `evaluators-agree`, and `init`
-registers it.
+registers it. Its patterns pair `evaluate-iterative` with `evaluate`, and would
+pair any other test whose name ends in `-iterative` with its twin.
 
 <!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#cross-check -->
 ```go
 var evaluatorsAgree = hypercase.CrossCheck{
 	Name:        "evaluators-agree",
-	Description: "evaluate and evaluate-iterative commit the same files for every input.",
-	Tests:       []string{"evaluate", "evaluate-iterative"},
+	Description: "Each test whose name ends in -iterative commits the same files as the test without it, for every input.",
+	Tests:       []string{"*-iterative", "*"},
 }
 ```
 
 hypercase checks a cross-check after the cases have run. For each input, it
-compares the files that the cross-check's tests committed. It records the
-inputs where the tests agree in `testdata/checks/evaluators-agree.txt`.
+compares the files that the paired tests committed. It records each case of
+`evaluate-iterative` that agrees with its twin in
+`testdata/checks/evaluators-agree.txt`.
 
 <!-- source: walkthrough/sheets/tutorial/step10/testdata/checks/evaluators-agree.txt -->
 ```
-sheet/loop
-sheet/loop/perturbation/looped
-sheet/negative
-sheet/negative/perturbation/looped
-sheet/prices
-sheet/prices/perturbation/looped
-sheet/twice
-sheet/twice/perturbation/looped
-sheet/twice/variant/cycle
+sheet/loop#evaluate-iterative
+sheet/loop/perturbation/looped#evaluate-iterative
+sheet/negative#evaluate-iterative
+sheet/negative/perturbation/looped#evaluate-iterative
+sheet/prices#evaluate-iterative
+sheet/prices/perturbation/looped#evaluate-iterative
+sheet/twice#evaluate-iterative
+sheet/twice/perturbation/looped#evaluate-iterative
+sheet/twice/variant/cycle#evaluate-iterative
 ```
 
 In the matrix, `evaluate` and `evaluate-iterative` each show the cross-check's
@@ -847,13 +854,13 @@ during every update.)
 <!-- source: walkthrough/sheets/tutorial/step11/testdata/differs-update.txt -->
 ```
 The root-package check for the corpus root tutorial/step11 runs in normal runs, so it runs after the update: go test ./...
-the cross-check evaluators-agree fails: evaluate and evaluate-iterative don't give the same files for 2 of the 9 inputs they have cases of.
-    sheet/loop/perturbation/looped: error.txt differs (-evaluate +evaluate-iterative):
-    - A1 -> A1: cycle
-    + A1 -> B1 -> A1: cycle
-    sheet/prices/perturbation/looped: error.txt differs (-evaluate +evaluate-iterative):
-    - A1 -> A1: cycle
-    + A1 -> A2 -> A1: cycle
+the cross-check evaluators-agree fails: evaluate-iterative and evaluate don't give the same files for 2 of the 9 inputs they have cases of.
+    sheet/loop/perturbation/looped: error.txt differs (-evaluate-iterative +evaluate):
+    - A1 -> B1 -> A1: cycle
+    + A1 -> A1: cycle
+    sheet/prices/perturbation/looped: error.txt differs (-evaluate-iterative +evaluate):
+    - A1 -> A2 -> A1: cycle
+    + A1 -> A1: cycle
     Fix the code so that the tests agree, or change the cross-check.
     An update writes no findings.
 ```

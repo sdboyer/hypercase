@@ -146,12 +146,12 @@
   "checks": [
     {
       "name": "evaluators-agree",
-      "description": "evaluate and evaluate-iterative commit the same files for every input.",
+      "description": "Each test whose name ends in -iterative commits the same files as the test without it, for every input.",
       "hypothesis": null,
       "crossCheck": {
         "tests": [
-          "evaluate",
-          "evaluate-iterative"
+          "*-iterative",
+          "*"
         ],
         "files": []
       }

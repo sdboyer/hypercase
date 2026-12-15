@@ -30,8 +30,8 @@ const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "root
 // names it; and what is no registry is refused as none. Marshal sorts a
 // test's paths by corpus, and keeps each path's lifts in their order,
 // the nearest to the test first, writing none as [], sorts the corpus
-// checks by name, keeps a cross-check's tests in their order and sorts its
-// files, and records whether each suite has a probe. A registry
+// checks by name, keeps a cross-check's tests, by name or by pattern, in
+// their order and sorts its files, and records whether each suite has a probe. A registry
 // the update couldn't have written is refused: one whose paths it
 // couldn't have planned, that records an Inputs registration refuses,
 // that lists a corpus check twice, or that doesn't say whether a suite
@@ -60,6 +60,12 @@ func TestParse(t *testing.T) {
 	// files it compares. No other check has a cross-check.
 	if c := got.Checks[3].CrossCheck; c == nil || !slices.Equal(c.Tests, []string{"evaluate", "calc"}) || !slices.Equal(c.Files, []string{"error.txt", "values.txt"}) || got.Checks[0].CrossCheck != nil || got.Checks[1].CrossCheck != nil {
 		t.Errorf("the cross-check same is written as %+v, and the checks as %+v", c, got.Checks)
+	}
+	// A cross-check that gives its tests by pattern reads back as written.
+	patterned := parseNow()
+	patterned.Checks[3].CrossCheck.Tests = []string{"*-iterative", "*", "go-*"}
+	if p, err := Parse(patterned.Marshal()); err != nil || !slices.Equal(p.Checks[3].CrossCheck.Tests, []string{"*-iterative", "*", "go-*"}) {
+		t.Errorf("a cross-check by pattern reads back as %+v, %v; want its patterns in their order", p, err)
 	}
 	// Marshal sorts a hypothesis's predictions by test, and its
 	// predicate's corpora and paths by corpus.
@@ -227,8 +233,11 @@ var byHand = []struct {
 	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths[1].Lifts = []string{"parse", "parse"} }, "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each lift before it once"},
 	{func(r *Registry) { r.Checks[0].CrossCheck = r.Checks[3].CrossCheck }, "the check circular is both a hypothesis and a cross-check, where a check is one or the other, or neither"},
 	{func(r *Registry) { r.Checks[3].CrossCheck.Tests = r.Checks[3].CrossCheck.Tests[:1] }, "the cross-check same names fewer than two tests, where a cross-check relates two tests or more"},
-	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "" }, "the cross-check same names a test with no name, where each of a cross-check's tests has a name"},
-	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "evaluate" }, "the cross-check same names the test evaluate twice, where a cross-check names each of its tests once"},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "" }, `the cross-check same gives the test "", which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other`},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "ca*" }, `the cross-check same gives the test "ca*", which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other`},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "evaluate" }, "the cross-check same gives the test evaluate twice, where a cross-check gives each of its tests once"},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "*-iterative" }, "the cross-check same gives evaluate and *-iterative, a name and a pattern, where a cross-check gives every test by name or every test by pattern"},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests = []string{"*", "*-iterative"} }, "the cross-check same gives * first, where the first pattern picks the tests the cross-check pairs and * would pick every test"},
 	{func(r *Registry) { r.Checks[3].CrossCheck.Files[1] = "" }, "the cross-check same lists a file with no name, where each file a cross-check compares has a path"},
 	{func(r *Registry) { r.Checks[3].CrossCheck.Files[1] = "error.txt" }, "the cross-check same lists the file error.txt twice, where a cross-check lists each file it compares once"},
 }

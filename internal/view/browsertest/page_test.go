@@ -1857,6 +1857,96 @@ func TestRowGroups(t *testing.T) {
 	}
 }
 
+// TestCrossCheckGroups: a cross-check by pattern pairs its tests in groups,
+// and the page draws each group as it draws a cross-check of the group's
+// tests. Each test's header has the cross-check with its own group's
+// counts, each entry of a group's test carries the group's sign for its
+// row, the pointer on an entry outlines its own group's tests and entries
+// alone, and the cross-check's popover from either group lists its
+// patterns and that group's tests. The model gives the groups: which tests
+// a pattern pairs is crosscheck.Pairs's to say, in TestPairs, and the toy's
+// tests have no names a pattern pairs, so these groups are of its tests,
+// under patterns of the form a project would give.
+func TestCrossCheckGroups(t *testing.T) {
+	t.Parallel()
+	_, m := serve(t, toy(t), "")
+	const (
+		divide = "step11/testdata/sheet/divide.txtar"
+		prices = "step11/testdata/sheet/prices.txtar"
+	)
+	tests := slices.Clone(m.Matrix.Tests)
+	if want := []string{"import", "calc", "parse", "format", "resolve", "evaluate"}; !slices.Equal(tests, want) {
+		t.Fatalf("the matrix's tests are %q, want %q", tests, want)
+	}
+	m.CrossChecks = []view.CrossCheck{{
+		Name: "twins", Description: view.Text{{Text: "Each test commits its twin's files."}}, Package: "step11",
+		Tests: []string{"*-twin", "*"}, Files: []string{},
+		Groups: []view.CrossCheckGroup{
+			{Tests: []string{"calc", "parse"}, Inputs: []view.CrossCheckInput{
+				{Input: "sheet/divide", Standing: "differs", Detail: []string{"values.txt"}},
+				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
+			}},
+			{Tests: []string{"format", "resolve"}, Inputs: []view.CrossCheckInput{
+				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
+			}},
+		},
+	}}
+	ctx := tab(t)
+	do(t, ctx, load(servePage(t, m)))
+
+	lines := eval[map[string][]string](t, ctx, `Object.fromEntries([...document.querySelectorAll('#matrix th.test')].map(th => [th.querySelector('button.name').textContent, [...th.querySelectorAll('.crosscheck')].map(x => x.textContent)]))`)
+	const first, second = "cross-check twins = 1 ≠ 1", "cross-check twins = 1"
+	for test, want := range map[string][]string{"import": {}, "calc": {first}, "parse": {first}, "format": {second}, "resolve": {second}, "evaluate": {}} {
+		if got := lines[test]; !slices.Equal(got, want) {
+			t.Errorf("under %s's name, the cross-checks are %q, want %q", test, got, want)
+		}
+	}
+	rowJS := func(archive string) string {
+		pop, _ := json.Marshal([]string{"input", archive})
+		return `document.querySelector(` + jsString(`#matrix tr:has(th.rh button.name[data-pop='`+string(pop)+`'])`) + `)`
+	}
+	const under = `((tr, j) => [...tr.querySelectorAll('td.c')].find(td => { const c = Number(td.dataset.rc.split(',')[1]); return c <= j && j < c + td.colSpan; }))`
+	entry := func(archive, test string) string {
+		return under + `(` + rowJS(archive) + `, ` + strconv.Itoa(slices.Index(tests, test)) + `)`
+	}
+	signs := func(archive string) string {
+		return eval[string](t, ctx, `(() => {
+			const names = `+jsString(strings.Join(tests, " "))+`.split(' '), tr = `+rowJS(archive)+`;
+			return [...tr.querySelectorAll('td.c')].filter(td => td.dataset.rc.split(',')[1] !== '0').map(td => {
+				const c = Number(td.dataset.rc.split(',')[1]);
+				return names.slice(c, c + td.colSpan).join('+') + ':' + [...td.querySelectorAll('.lks > .lk')].map(x => x.textContent).join('');
+			}).join(' ');
+		})()`)
+	}
+	for archive, want := range map[string]string{prices: "calc:= parse:= format:= resolve:= evaluate:", divide: "calc:≠ parse:≠ format: resolve: evaluate:"} {
+		if got := signs(archive); got != want {
+			t.Errorf("in %s's row, the signs are %q, want %q", archive, got, want)
+		}
+	}
+	outlined := func(js string) []string {
+		eval[bool](t, ctx, `(`+js+`).dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))`)
+		return eval[[]string](t, ctx, `(() => {
+			const names = `+jsString(strings.Join(tests, " "))+`.split(' ');
+			return [...document.querySelectorAll('#matrix .lk-on')].map(x => x.tagName === 'TH' ? 'test ' + x.querySelector('button.name').textContent : names[Number(x.dataset.rc.split(',')[1])]);
+		})()`)
+	}
+	if got, want := outlined(entry(prices, "calc")), []string{"test calc", "test parse", "calc", "parse"}; !slices.Equal(got, want) {
+		t.Errorf("with the pointer over calc's entry of prices, the page outlines %q, want calc's group alone, %q", got, want)
+	}
+	if got, want := outlined(entry(prices, "resolve")), []string{"test format", "test resolve", "format", "resolve"}; !slices.Equal(got, want) {
+		t.Errorf("with the pointer over resolve's entry of prices, the page outlines %q, want resolve's group alone, %q", got, want)
+	}
+	for _, test := range []string{"calc", "format"} {
+		do(t, ctx, chromedp.Click(`#matrix th.test:has(button.name[data-pop='["test","`+test+`"]']) .crosscheck button.name`))
+		got := eval[map[string]string](t, ctx, `Object.fromEntries([...document.querySelectorAll('#pop dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent]))`)
+		want := map[string]string{"patterns": "*-twin, *", "tests": map[string]string{"calc": "calc, parse", "format": "format, resolve"}[test]}
+		if got["patterns"] != want["patterns"] || got["tests"] != want["tests"] {
+			t.Errorf("the popover of the cross-check under %s's name says %q, want the patterns %q and the tests %q", test, got, want["patterns"], want["tests"])
+		}
+		eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
+	}
+}
+
 // TestCrossCheckSigns: a cross-check moves no test of the matrix. Each test a cross-check
 // names has the cross-check under its name, with how many inputs have each
 // standing, and a test two cross-checks name has both. In an input's row, the
@@ -1914,20 +2004,20 @@ func TestCrossCheckSigns(t *testing.T) {
 		{
 			Name: "same", Description: view.Text{{Text: "calc and evaluate commit the same files."}}, Package: "step11",
 			Tests: []string{"evaluate", "calc"}, Files: []string{},
-			Inputs: []view.CrossCheckInput{
+			Groups: []view.CrossCheckGroup{{Tests: []string{"evaluate", "calc"}, Inputs: []view.CrossCheckInput{
 				{Input: "sheet/blank", Standing: "agrees", Detail: []string{}},
 				{Input: "sheet/divide", Standing: "agrees", Detail: []string{}},
 				{Input: "sheet/divide/perturbation/looped", Standing: "differs", Detail: []string{"values.txt"}},
 				{Input: "sheet/loop", Standing: "unpaired", Detail: []string{"evaluate"}},
-			},
+			}}},
 		},
 		{
 			Name: "also", Description: view.Text{{Text: "calc, format and resolve print the same values."}}, Package: "step11",
 			Tests: []string{"calc", "format", "resolve"}, Files: []string{"values.txt"},
-			Inputs: []view.CrossCheckInput{
+			Groups: []view.CrossCheckGroup{{Tests: []string{"calc", "format", "resolve"}, Inputs: []view.CrossCheckInput{
 				{Input: "sheet/divide", Standing: "differs", Detail: []string{"values.txt"}},
 				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
-			},
+			}}},
 		},
 	}
 	m.Matrix = view.NewMatrix(m)

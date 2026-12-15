@@ -2,6 +2,7 @@ package hypercase
 
 import (
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -15,21 +16,29 @@ import (
 // addresses that differ only in the test, and the cross-check says that
 // those cases commit the same files.
 //
+// It gives its tests by name, or by pattern, where it pairs many tests at
+// once. A pattern is a test's name in which one word is *, which stands
+// for one or more words. The first pattern picks the tests: each test its
+// pattern matches is paired with the test each other pattern names when its
+// * stands for the same words. So *-iterative and * pair
+// evaluate-iterative with evaluate, and every other test whose name ends in
+// -iterative with its twin.
+//
 // The package that registers it, with [Register] or [Own], owns it, and
 // [Test] checks it as the subtest checks/<Name>, once the package's cases
 // have run, as it runs a corpus check. The cross-check reads the cases'
 // committed files and runs no test, so its tests may be of any package
 // under the corpus root.
 //
-// The cross-check covers each input that at least one of its tests has a
-// case of, which is a case with committed files. It fails where the cases
-// of such an input differ, and where some of its tests have a case of the
-// input and others have none. A failing cross-check fails every run,
-// updates included.
+// For each group of tests it pairs, the cross-check covers each input that
+// at least one of the group's tests has a case of, which is a case with
+// committed files. It fails where the cases of such an input differ, and
+// where some of the group's tests have a case of the input and others have
+// none. A failing cross-check fails every run, updates included.
 //
 // Its findings are a golden, testdata/checks/<Name>.txt in the package's
-// directory, as a corpus check's are: the address of each input the tests
-// agree on, one per line.
+// directory, as a corpus check's are: for each group, the address of the
+// first test's case of each input the group agrees on, one per line.
 type CrossCheck struct {
 	// Name names the cross-check, and its findings' file, under the naming
 	// rule. It is unique among the package's corpus checks, hypotheses and
@@ -37,8 +46,8 @@ type CrossCheck struct {
 	Name string
 	// Description says what the tests have in common. It is required.
 	Description string
-	// Tests names the tests the cross-check relates, two or more, each
-	// once.
+	// Tests gives the tests the cross-check relates, two or more, each
+	// once: all by name, or all by pattern.
 	Tests []string
 	// Files lists the files the cross-check compares, by their paths under
 	// out/<test>/, such as values.txt, each once. When it is empty, the
@@ -48,7 +57,7 @@ type CrossCheck struct {
 }
 
 // A crossCheck is a registered CrossCheck: its tests in the order
-// declared, and the files it compares, sorted.
+// declared, by name or by pattern, and the files it compares, sorted.
 type crossCheck struct {
 	tests, files []string
 }
@@ -64,11 +73,16 @@ func (r *registrations) addCrossCheck(c CrossCheck) {
 	}
 	for i, t := range c.Tests {
 		switch {
-		case !validName(t):
-			refuse(fmt.Sprintf("the cross-check %s names the test %q, which is no test's name, which is %s. Name the test.", c.Name, t, nameRule))
+		case !validName(t) && !crosscheck.IsPattern(t):
+			refuse(fmt.Sprintf("the cross-check %s gives the test %q, which is neither a test's name, which is %s, nor a pattern, which is a test's name in which one word is *. Give the test's name, or a pattern.", c.Name, t, nameRule))
 		case slices.Contains(c.Tests[:i], t):
-			refuse(fmt.Sprintf("the cross-check %s names the test %s twice. Name each test once.", c.Name, t))
+			refuse(fmt.Sprintf("the cross-check %s gives the test %s twice. Give each test once.", c.Name, t))
+		case crosscheck.IsPattern(t) != crosscheck.IsPattern(c.Tests[0]):
+			refuse(fmt.Sprintf("the cross-check %s gives %s and %s, one a test's name and the other a pattern. Give every test by name, or every test by pattern.", c.Name, c.Tests[0], t))
 		}
+	}
+	if c.Tests[0] == crosscheck.Star {
+		refuse(fmt.Sprintf("the cross-check %s gives * first. The first pattern picks the tests the cross-check pairs, and * picks every test, the tests the other patterns name among them, which have no partner. Give a pattern first that picks fewer tests.", c.Name))
 	}
 	for i, f := range c.Files {
 		switch {
@@ -82,17 +96,19 @@ func (r *registrations) addCrossCheck(c CrossCheck) {
 	r.checks = append(r.checks, Check{Name: c.Name, Description: c.Description, crossCheck: &crossCheck{tests: slices.Clone(c.Tests), files: slices.Sorted(slices.Values(c.Files))}})
 }
 
-// evaluateCrossCheck gives a cross-check's findings, the address of each input its
-// tests agree on, or an error that lists each input they don't: one whose
+// evaluateCrossCheck gives a cross-check's findings, for each group of tests
+// it pairs, the address of the first test's case of each input the group
+// agrees on, or an error that lists each input a group doesn't: one whose
 // cases differ, with each file that differs, and one that only some of the
-// tests have a case of. A test of the cross-check that has no case of any input,
-// where another has one, is an error of its own.
+// group's tests have a case of. A test the cross-check pairs that has no
+// case of any input, where another has one, is an error of its own, and so
+// is a first pattern that matches no test.
 func evaluateCrossCheck(cl *crossCheck, cases []Case) ([]string, error) {
 	files := map[string]map[string]map[string][]byte{} // input → test → the case's files
 	var inputs []string                                // in the cases' order
-	known := map[string]bool{}                         // the cross-check's tests that have a case
+	known := map[string]bool{}                         // the tests that have a case
 	for _, c := range cases {
-		if !slices.Contains(cl.tests, c.Test) || len(c.Files) == 0 {
+		if len(c.Files) == 0 {
 			continue
 		}
 		in := path.Join(c.Type, c.Archive, c.Input)
@@ -103,48 +119,70 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case) ([]string, error) {
 		files[in][c.Test] = c.Files
 		known[c.Test] = true
 	}
-	if len(inputs) == 0 {
-		return nil, nil
+	groups := crosscheck.Pairs(cl.tests, slices.Sorted(maps.Keys(known)))
+	if len(groups) == 0 {
+		return nil, fmt.Errorf("no test whose name %s matches has a case of an input under the corpus root.\nGive a pattern that matches a test a package under the corpus root registers.", cl.tests[0])
 	}
-	for _, t := range cl.tests {
-		if !known[t] {
-			return nil, fmt.Errorf("it names the test %s, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.", t)
-		}
-	}
-	var findings, problems []string
-	for _, in := range inputs {
-		standing, detail := crosscheck.Compare(cl.tests, files[in], cl.files)
-		switch standing {
-		case crosscheck.Agrees:
-			findings = append(findings, in)
-		case crosscheck.Unpaired:
-			var have []string
-			for _, t := range cl.tests {
-				if !slices.Contains(detail, t) {
-					have = append(have, t)
-				}
+	var findings, blocks []string
+	for _, g := range groups {
+		var ins []string // the inputs that some test of the group has a case of
+		for _, in := range inputs {
+			if slices.ContainsFunc(g, func(t string) bool { _, ok := files[in][t]; return ok }) {
+				ins = append(ins, in)
 			}
-			problems = append(problems, fmt.Sprintf("%s: %s %s a case, and %s %s none.", in, andList(have), hasHave(have), andList(detail), hasHave(detail)))
-		case crosscheck.Differs:
-			first := cl.tests[0]
-			for _, f := range detail {
-				a, aok := files[in][first][f]
-				for _, t := range cl.tests[1:] {
-					b, bok := files[in][t][f]
-					switch {
-					case aok && !bok:
-						problems = append(problems, fmt.Sprintf("%s: %s has %s, and %s has none.", in, first, f, t))
-					case !aok && bok:
-						problems = append(problems, fmt.Sprintf("%s: %s has %s, and %s has none.", in, t, f, first))
-					case aok && bok && string(a) != string(b):
-						problems = append(problems, fmt.Sprintf("%s: %s differs (-%s +%s):\n%s", in, f, first, t, strings.TrimSuffix(diff.Lines(a, b), "\n")))
+		}
+		if len(ins) == 0 {
+			continue
+		}
+		for _, t := range g {
+			switch {
+			case known[t]:
+			case crosscheck.IsPattern(cl.tests[0]):
+				return nil, fmt.Errorf("it pairs %s with %s, and no test of that name has a case of an input under the corpus root.\nGive patterns that name tests a package under the corpus root registers.", g[0], t)
+			default:
+				return nil, fmt.Errorf("it names the test %s, and no test of that name has a case of an input under the corpus root.\nName a test that a package under the corpus root registers.", t)
+			}
+		}
+		var problems []string
+		agree := 0
+		for _, in := range ins {
+			standing, detail := crosscheck.Compare(g, files[in], cl.files)
+			switch standing {
+			case crosscheck.Agrees:
+				agree++
+				findings = append(findings, in+"#"+g[0])
+			case crosscheck.Unpaired:
+				var have []string
+				for _, t := range g {
+					if !slices.Contains(detail, t) {
+						have = append(have, t)
+					}
+				}
+				problems = append(problems, fmt.Sprintf("%s: %s %s a case, and %s %s none.", in, andList(have), hasHave(have), andList(detail), hasHave(detail)))
+			case crosscheck.Differs:
+				first := g[0]
+				for _, f := range detail {
+					a, aok := files[in][first][f]
+					for _, t := range g[1:] {
+						b, bok := files[in][t][f]
+						switch {
+						case aok && !bok:
+							problems = append(problems, fmt.Sprintf("%s: %s has %s, and %s has none.", in, first, f, t))
+						case !aok && bok:
+							problems = append(problems, fmt.Sprintf("%s: %s has %s, and %s has none.", in, t, f, first))
+						case aok && bok && string(a) != string(b):
+							problems = append(problems, fmt.Sprintf("%s: %s differs (-%s +%s):\n%s", in, f, first, t, strings.TrimSuffix(diff.Lines(a, b), "\n")))
+						}
 					}
 				}
 			}
 		}
+		if len(problems) > 0 {
+			blocks = append(blocks, fmt.Sprintf("%s don't give the same files for %d of the %d inputs they have cases of.\n%s", andList(g), len(ins)-agree, len(ins), strings.Join(problems, "\n")))
+		}
 	}
-	if len(problems) > 0 {
-		return nil, fmt.Errorf("%s don't give the same files for %d of the %d inputs they have cases of.\n%s\nFix the code so that the tests agree, or change the cross-check.", andList(cl.tests), len(inputs)-len(findings), len(inputs), strings.Join(problems, "\n"))
+	if len(blocks) > 0 {
+		return nil, fmt.Errorf("%s\nFix the code so that the tests agree, or change the cross-check.", strings.Join(blocks, "\n"))
 	}
 	return findings, nil
 }

@@ -7,11 +7,23 @@ panic: hypercase: the cross-check same-values names fewer than two tests, so it 
 [stack]
 [exit 2]
 $ go test  # cross-check-bad-test
-panic: hypercase: the cross-check same-values names the test "Shout", which is no test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Name the test.
+panic: hypercase: the cross-check same-values gives the test "Shout", which is neither a test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, nor a pattern, which is a test's name in which one word is *. Give the test's name, or a pattern.
+[stack]
+[exit 2]
+$ go test  # cross-check-bad-pattern
+panic: hypercase: the cross-check same-values gives the test "ech*", which is neither a test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, nor a pattern, which is a test's name in which one word is *. Give the test's name, or a pattern.
+[stack]
+[exit 2]
+$ go test  # cross-check-name-and-pattern
+panic: hypercase: the cross-check same-values gives *-again and echo, one a test's name and the other a pattern. Give every test by name, or every test by pattern.
+[stack]
+[exit 2]
+$ go test  # cross-check-star-first
+panic: hypercase: the cross-check same-values gives * first. The first pattern picks the tests the cross-check pairs, and * picks every test, the tests the other patterns name among them, which have no partner. Give a pattern first that picks fewer tests.
 [stack]
 [exit 2]
 $ go test  # cross-check-test-twice
-panic: hypercase: the cross-check same-values names the test echo twice. Name each test once.
+panic: hypercase: the cross-check same-values gives the test echo twice. Give each test once.
 [stack]
 [exit 2]
 $ go test  # cross-check-empty-file

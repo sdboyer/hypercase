@@ -46,3 +46,43 @@ func TestCompare(t *testing.T) {
 		}
 	}
 }
+
+// TestIsPattern: a pattern is a test's name with * for one of its words,
+// first, last, in between, or alone; * inside a word, two of them, or
+// words that break the naming rule make no pattern, and nor does a name.
+func TestIsPattern(t *testing.T) {
+	for s, want := range map[string]bool{
+		"*": true, "*-iterative": true, "rs-*": true, "go-*-test": true,
+		"evaluate": false, "": false, "ev*": false, "*ate": false, "*-*": false, "**": false,
+		"-*": false, "*-": false, "Rs-*": false, "rs--*": false, "*-2x": true, "2x-*": false,
+	} {
+		if got := IsPattern(s); got != want {
+			t.Errorf("IsPattern(%q) = %v, want %v", s, got, want)
+		}
+	}
+}
+
+// TestPairs: names make one group, as given. With patterns, each test the
+// first matches makes a group, with the names the others make of the same
+// words, whether or not a test has that name; the * stands for whole
+// words, one or more, so *-iterative matches no test named iterative and
+// nothing in which iterative is part of a word; the groups follow the order
+// of the tests; and a first pattern that matches no test makes no group.
+func TestPairs(t *testing.T) {
+	tests := []string{"a-iterative", "b-c-iterative", "evaluate", "evaluate-iterative", "iterative", "lone-iterative", "noniterative"}
+	for _, tt := range []struct {
+		name  string
+		given []string
+		want  [][]string
+	}{
+		{"names", []string{"evaluate", "evaluate-iterative"}, [][]string{{"evaluate", "evaluate-iterative"}}},
+		{"names, in the order given", []string{"evaluate-iterative", "evaluate"}, [][]string{{"evaluate-iterative", "evaluate"}}},
+		{"a suffix pattern", []string{"*-iterative", "*"}, [][]string{{"a-iterative", "a"}, {"b-c-iterative", "b-c"}, {"evaluate-iterative", "evaluate"}, {"lone-iterative", "lone"}}},
+		{"three patterns", []string{"*-iterative", "*", "go-*"}, [][]string{{"a-iterative", "a", "go-a"}, {"b-c-iterative", "b-c", "go-b-c"}, {"evaluate-iterative", "evaluate", "go-evaluate"}, {"lone-iterative", "lone", "go-lone"}}},
+		{"a prefix pattern", []string{"rs-*", "*"}, nil},
+	} {
+		if got := Pairs(tt.given, tests); !slices.EqualFunc(got, tt.want, slices.Equal) {
+			t.Errorf("%s: Pairs(%q) = %q, want %q", tt.name, tt.given, got, tt.want)
+		}
+	}
+}

@@ -25,6 +25,21 @@ func crossChecked(c hypercase.CrossCheck) {
 	hypercase.Register(project, rootPkg, scriptType, own(echo, shout, again, sameFiles), c)
 }
 
+// The tests a cross-check by pattern pairs. echoAgain follows the
+// input's do/ tree, as echo does, and shoutAgain its shout/ tree, as shout
+// does, so each commits its twin's files; shoutAgainDo follows do/, so it
+// differs from shout where echo does. loneAgain has no twin.
+var (
+	echoAgain    = steered[Script]("echo-again", "do")
+	shoutAgain   = steered[Script]("shout-again", "shout")
+	shoutAgainDo = steered[Script]("shout-again", "do")
+	loneAgain    = steered[Script]("lone-again", "do")
+)
+
+// twins pairs each test whose name ends in -again with its twin, over one
+// file.
+var twins = hypercase.CrossCheck{Name: "twins", Description: "Each test whose name ends in -again prints its twin's values.", Tests: []string{"*-again", "*"}, Files: []string{"values.txt"}}
+
 // changed returns sameValues after fn changes it.
 func changed(fn func(c *hypercase.CrossCheck)) hypercase.CrossCheck {
 	c := sameValues
@@ -40,10 +55,33 @@ var crossCheckRegistrations = map[string]func(){
 	// same-values over a test no package registers.
 	"cross-check-unknown-test": func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"echo", "nosuch"} })) },
 
+	// twins, over echo-again and echo, and shout-again and shout; again
+	// is no test *-again matches.
+	"cross-check-patterns": func() {
+		hypercase.Register(project, rootPkg, scriptType, own(echo, shout, again, echoAgain, shoutAgain), twins)
+	},
+	// twins, where shout-again prints echo's values.
+	"cross-check-patterns-differ": func() {
+		hypercase.Register(project, rootPkg, scriptType, own(echo, shout, echoAgain, shoutAgainDo), twins)
+	},
+	// twins, where lone-again has no twin.
+	"cross-check-pattern-no-partner": func() {
+		hypercase.Register(project, rootPkg, scriptType, own(echo, echoAgain, loneAgain), twins)
+	},
+	// A first pattern that matches no test.
+	"cross-check-pattern-no-match": func() {
+		c := twins
+		c.Tests = []string{"*-twice", "*"}
+		hypercase.Register(project, rootPkg, scriptType, own(echo, shout), c)
+	},
+
 	// CrossChecks that break a rule.
-	"cross-check-bad-name": func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Name = "Same" })) },
-	"cross-check-one-test": func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"echo"} })) },
-	"cross-check-bad-test": func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"echo", "Shout"} })) },
+	"cross-check-bad-name":         func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Name = "Same" })) },
+	"cross-check-one-test":         func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"echo"} })) },
+	"cross-check-bad-test":         func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"echo", "Shout"} })) },
+	"cross-check-bad-pattern":      func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"ech*", "*"} })) },
+	"cross-check-name-and-pattern": func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"*-again", "echo"} })) },
+	"cross-check-star-first":       func() { crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"*", "*-again"} })) },
 	"cross-check-test-twice": func() {
 		crossChecked(changed(func(c *hypercase.CrossCheck) { c.Tests = []string{"echo", "shout", "echo"} }))
 	},

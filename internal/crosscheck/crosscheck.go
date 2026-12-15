@@ -1,15 +1,74 @@
 // Package crosscheck compares the committed files of the cases that a cross-check
-// relates. A cross-check names two or more tests and says that, for every input,
-// the tests' cases commit the same files. The framework's run and
-// hypercase view both compare through this package, so they agree on what
-// a cross-check means.
+// relates. A cross-check gives two or more tests, by name or by pattern, and
+// says that, for every input, the cases of the tests it pairs commit the
+// same files. The framework's run and hypercase view both pair tests and
+// compare through this package, so they agree on what a cross-check means.
 package crosscheck
 
 import (
 	"bytes"
 	"maps"
 	"slices"
+	"strings"
+
+	"github.com/sdboyer/hypercase/archive"
 )
+
+// Star is the word of a pattern that stands for one or more words of a
+// test's name.
+const Star = "*"
+
+// IsPattern reports whether s is a pattern: a test's name in which one word
+// is [Star], as in *-iterative. A test's name has no *, so a pattern names
+// no test.
+func IsPattern(s string) bool {
+	pre, post, ok := strings.Cut(s, Star)
+	return ok && (pre == "" || strings.HasSuffix(pre, "-")) && (post == "" || strings.HasPrefix(post, "-")) &&
+		archive.ValidName(pre+"x"+post)
+}
+
+// match gives the words that a pattern's * stands for in a test's name,
+// where the pattern matches the name. Each word of the pattern but its *
+// is that word of the name, in order, and the * is one word of the name
+// or more.
+func match(pattern, name string) (string, bool) {
+	pre, post, _ := strings.Cut(pattern, Star)
+	if len(name) <= len(pre)+len(post) || !strings.HasPrefix(name, pre) || !strings.HasSuffix(name, post) {
+		return "", false
+	}
+	words := name[len(pre) : len(name)-len(post)]
+	return words, !strings.HasPrefix(words, "-") && !strings.HasSuffix(words, "-")
+}
+
+// Pairs gives the groups of tests a cross-check pairs, from its tests as it
+// gives them, each a test's name or a pattern, and the tests there are. The
+// cases of each group's tests of an input commit the same files.
+//
+// Where the tests given are names, they are one group, in the order given.
+// Where they are patterns, the first picks the tests: each test of tests
+// its pattern matches makes a group, with the test each other pattern
+// names when its * stands for the same words, in the order given. So
+// *-iterative and * pair evaluate-iterative with evaluate. A test the
+// other patterns name is in its group whether or not tests has it. The
+// groups are in the order of tests.
+func Pairs(given, tests []string) [][]string {
+	if !IsPattern(given[0]) {
+		return [][]string{slices.Clone(given)}
+	}
+	var out [][]string
+	for _, t := range tests {
+		words, ok := match(given[0], t)
+		if !ok {
+			continue
+		}
+		g := []string{t}
+		for _, p := range given[1:] {
+			g = append(g, strings.Replace(p, Star, words, 1))
+		}
+		out = append(out, g)
+	}
+	return out
+}
 
 // The standings of a cross-check for one input.
 const (

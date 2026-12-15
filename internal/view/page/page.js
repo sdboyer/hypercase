@@ -115,14 +115,19 @@
   const caseOf = (c, test) => { const r = rows.get(c); return r ? r.cases.find(x => x.test === test) : undefined; };
   const hkey = (archive, test) => archive + '\u0000' + test;
   // ---- cross-checks ----
-  // A cross-check says its tests' cases of each input commit the same files.
-  // So it states one relation for each input it covers, between the
-  // hypercases of its tests, with a standing. crossCheckAt is the list of
-  // those relations, each cross-check's by the input, and crossChecksOf the cross-checks
-  // that name a test, by the test.
-  const crossCheckAt = M.crossChecks.map(cl => new Map(cl.inputs.map(x => [x.input, x])));
+  // A cross-check says that the cases of each group of tests it pairs, of
+  // each input, commit the same files. So it states one relation for each
+  // group and each input the group covers, between the hypercases of the
+  // group's tests, with a standing. CROSS has a cross-check's groups each
+  // as a cross-check of its own, with the group's tests and inputs, and the
+  // tests as the cross-check gives them, by name or by pattern, as given;
+  // the page draws and counts a group as it would a cross-check of those
+  // tests. crossCheckAt is the list of the relations, each group's by the
+  // input, and crossChecksOf the groups that have a test, by the test.
+  const CROSS = M.crossChecks.flatMap(cl => cl.groups.map(g => ({ ...cl, given: cl.tests, tests: g.tests, inputs: g.inputs })));
+  const crossCheckAt = CROSS.map(cl => new Map(cl.inputs.map(x => [x.input, x])));
   const crossChecksOf = new Map();
-  M.crossChecks.forEach((cl, ci) => cl.tests.forEach(t => crossChecksOf.set(t, [...(crossChecksOf.get(t) || []), ci])));
+  CROSS.forEach((cl, ci) => cl.tests.forEach(t => crossChecksOf.set(t, [...(crossChecksOf.get(t) || []), ci])));
   // LINK is the sign of a cross-check's standing. The matrix draws it in the
   // entry of each of the cross-check's tests, wherever the test stands.
   const LINK = { agrees: '=', differs: '≠', unpaired: '?' };
@@ -136,7 +141,7 @@
   // differs, and otherwise agrees. It is null where the cross-check covers
   // none of them.
   function crossCheckStanding(rs, ci) {
-    const at = crossCheckAt[ci], cl = M.crossChecks[ci];
+    const at = crossCheckAt[ci], cl = CROSS[ci];
     const ins = new Set(rs.flatMap(r => r.kind === 'variant' ? [r.input.variants[r.v].input] : r.kind === 'input' ? r.input.variants.map(v => v.input) : []));
     const got = [...ins].map(i => at.get(i)).filter(Boolean);
     if (!got.length) return null;
@@ -1011,7 +1016,7 @@
       // inputs have each standing. The cross-check's name opens the cross-check.
       const cis = crossChecksOf.get(t.name) || [];
       const lines = cis.map(ci => {
-        const cl = M.crossChecks[ci];
+        const cl = CROSS[ci];
         const n = st => cl.inputs.filter(x => x.standing === st).length;
         const counts = ['agrees', 'differs', 'unpaired'].filter(st => n(st)).map(st => `${linkMark(st, LINK_WORDS[st])} ${n(st)}`).join(' ');
         return `<div class="crosscheck" data-ci="${ci}" title="${esc(`cross-check ${cl.name}: ${andList(cl.tests)} commit the same files for each input`)}">${fw('cross-check')} <button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button> <span class="lkn">${counts}</span></div>`;
@@ -1189,7 +1194,7 @@
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
     ]);
     // The signs of a cross-check show where the revision has one.
-    const links = M.crossChecks.length ? group('in the entries of a cross-check’s tests', [
+    const links = CROSS.length ? group('in the entries of a cross-check’s tests', [
       ...['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, LINK_WORDS[st] + ' for the input')),
       item('<span class="lk-key"></span>', 'outlined', 'with the pointer on an entry, the entries the cross-check relates to it, in the sign’s color'),
     ]) : '';
@@ -1459,7 +1464,7 @@
   // with the files that differ or the tests that have no case. A test's
   // name beside an input that differs opens its case.
   function crossCheckPop(i) {
-    const cl = M.crossChecks[i];
+    const cl = CROSS[i];
     if (!cl) return '';
     const of = st => cl.inputs.filter(x => x.standing === st);
     const counts = ['agrees', 'differs', 'unpaired'].map(st => `${linkMark(st)} ${of(st).length} ${fw(st, '', LINK_WORDS[st])}`).join(' · ');
@@ -1468,6 +1473,7 @@
       (plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
       dl([
         ['owner', nm(cl.package)],
+        ...(cl.given[0].includes('*') ? [['patterns', cl.given.map(nm).join(', ')]] : []),
         ['tests', cl.tests.map(nm).join(', ')],
         ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', 'each file a case commits, its outcome and its inputs file among them')],
         ['inputs', counts],
@@ -1782,7 +1788,7 @@
   // the input opens it. It is null for a case of no cross-check.
   function crossCheckLines(archive, input, test) {
     const lines = (crossChecksOf.get(test) || []).map(ci => {
-      const cl = M.crossChecks[ci], x = crossCheckAt[ci].get(input);
+      const cl = CROSS[ci], x = crossCheckAt[ci].get(input);
       if (!x) return '';
       const link = t => caseOf(input, t) ? `<button class="link" ${data('open', [archive, input, t])}>${esc(t)}</button>` : nm(t);
       const others = cl.tests.filter(t => t !== test);

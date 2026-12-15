@@ -19,6 +19,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/crosscheck"
 )
 
 // Format is the version of what a registry holds. It changes on any change
@@ -205,11 +208,12 @@ type Check struct {
 	CrossCheck *CrossCheck `json:"crossCheck"`
 }
 
-// A CrossCheck is what a registered cross-check declares: that its tests' cases
-// commit the same files for every input.
+// A CrossCheck is what a registered cross-check declares: that the cases of
+// the tests it pairs commit the same files for every input.
 type CrossCheck struct {
-	// Tests names the tests the cross-check relates, two or more, in the order
-	// the cross-check gives them.
+	// Tests gives the tests the cross-check relates, two or more, in the
+	// order the cross-check gives them: all by name, or all by pattern, as
+	// crosscheck.Pairs reads them.
 	Tests []string `json:"tests"`
 	// Files lists the files the cross-check compares, by path under
 	// out/<test>/, sorted. When it is empty, the cross-check compares every
@@ -768,9 +772,10 @@ func decode(data []byte) (*Registry, error) {
 }
 
 // checkCrossChecks reports the first cross-check the update couldn't have written:
-// one that is also a hypothesis, one that names fewer than two tests, an
-// empty test name or a test twice, and one that lists an empty file name or
-// a file twice.
+// one that is also a hypothesis, one that gives fewer than two tests, a
+// test that is neither a name nor a pattern, a test twice, names and
+// patterns together or * first, and one that lists an empty file name or a
+// file twice.
 func (r *Registry) checkCrossChecks() error {
 	for _, c := range r.Checks {
 		cl := c.CrossCheck
@@ -785,11 +790,16 @@ func (r *Registry) checkCrossChecks() error {
 		}
 		for i, t := range cl.Tests {
 			switch {
-			case t == "":
-				return fmt.Errorf("the cross-check %s names a test with no name, where each of a cross-check's tests has a name", c.Name)
+			case !archive.ValidName(t) && !crosscheck.IsPattern(t):
+				return fmt.Errorf("the cross-check %s gives the test %q, which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other", c.Name, t)
 			case slices.Contains(cl.Tests[:i], t):
-				return fmt.Errorf("the cross-check %s names the test %s twice, where a cross-check names each of its tests once", c.Name, t)
+				return fmt.Errorf("the cross-check %s gives the test %s twice, where a cross-check gives each of its tests once", c.Name, t)
+			case crosscheck.IsPattern(t) != crosscheck.IsPattern(cl.Tests[0]):
+				return fmt.Errorf("the cross-check %s gives %s and %s, a name and a pattern, where a cross-check gives every test by name or every test by pattern", c.Name, cl.Tests[0], t)
 			}
+		}
+		if cl.Tests[0] == crosscheck.Star {
+			return fmt.Errorf("the cross-check %s gives * first, where the first pattern picks the tests the cross-check pairs and * would pick every test", c.Name)
 		}
 		for i, f := range cl.Files {
 			switch {

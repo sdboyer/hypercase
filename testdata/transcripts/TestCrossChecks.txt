@@ -27,9 +27,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
 FAIL
 [exit 1]
 $ cat testdata/checks/same-files.txt
-script/agrees
-script/differs
-script/lacks
+script/agrees#echo
+script/differs#echo
+script/lacks#echo
 $ go test  # cross-checks
     the cross-check same-values fails: echo and shout don't give the same files for 2 of the 3 inputs they have cases of.
         script/differs: values.txt differs (-echo +shout):
@@ -123,9 +123,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-checks
         --- PASS: TestCorpus/checks/same-values
 PASS
 $ cat testdata/checks/same-values.txt
-script/agrees
-script/differs
-script/lacks
+script/agrees#echo
+script/differs#echo
+script/lacks#echo
 $ go test  # cross-checks
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script

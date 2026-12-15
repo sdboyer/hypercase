@@ -1,0 +1,99 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-patterns
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/echo-again
+            --- PASS: TestCorpus/script/agrees/shout
+            --- PASS: TestCorpus/script/agrees/shout-again
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/echo-again
+            --- PASS: TestCorpus/script/differs/shout
+            --- PASS: TestCorpus/script/differs/shout-again
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/echo-again
+            --- PASS: TestCorpus/script/lacks/shout
+            --- PASS: TestCorpus/script/lacks/shout-again
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/twins
+PASS
+$ cat testdata/checks/twins.txt
+script/agrees#echo-again
+script/agrees#shout-again
+script/differs#echo-again
+script/differs#shout-again
+script/lacks#echo-again
+script/lacks#shout-again
+$ go test  # cross-check-patterns
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/again
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/echo-again
+            --- PASS: TestCorpus/script/agrees/shout
+            --- PASS: TestCorpus/script/agrees/shout-again
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/again
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/echo-again
+            --- PASS: TestCorpus/script/differs/shout
+            --- PASS: TestCorpus/script/differs/shout-again
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/again
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/echo-again
+            --- PASS: TestCorpus/script/lacks/shout
+            --- PASS: TestCorpus/script/lacks/shout-again
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/twins
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-pattern-no-partner
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the cross-check twins fails: it pairs lone-again with lone, and no test of that name has a case of an input under the corpus root.
+        Give patterns that name tests a package under the corpus root registers.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/echo-again
+            --- PASS: TestCorpus/script/agrees/lone-again
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/echo-again
+            --- PASS: TestCorpus/script/differs/lone-again
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/echo-again
+            --- PASS: TestCorpus/script/lacks/lone-again
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/twins
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-pattern-no-match
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the cross-check twins fails: no test whose name *-twice matches has a case of an input under the corpus root.
+        Give a pattern that matches a test a package under the corpus root registers.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/shout
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/shout
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/shout
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/twins
+FAIL
+[exit 1]

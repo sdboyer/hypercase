@@ -117,21 +117,31 @@ type Check struct {
 	Read        bool     `json:"read"`
 }
 
-// A CrossCheck is a cross-check a registry lists: two or more tests whose cases of
-// each input commit the same files. Its inputs' standings are computed
-// from the committed files, as the run computes them, and not read from
-// the cross-check's findings.
+// A CrossCheck is a cross-check a registry lists: two or more tests, by
+// name or by pattern, whose cases of each input commit the same files. Its
+// groups' standings are computed from the committed files, as the run
+// computes them, and not read from the cross-check's findings.
 type CrossCheck struct {
 	Name        string `json:"name"`
 	Description Text   `json:"description"`
 	// Package is the directory of the package that owns it.
 	Package string `json:"package"`
-	// Tests are the tests it relates, in the order it declares them.
+	// Tests are its tests as it gives them, by name or by pattern, in the
+	// order it declares them.
 	Tests []string `json:"tests"`
 	// Files are the files it compares, by path under out/<test>/, sorted.
 	// It compares every file of a case where it lists none.
 	Files []string `json:"files"`
-	// Inputs are the inputs that some test of the cross-check has a case of, in
+	// Groups are the groups of tests it pairs, as crosscheck.Pairs gives
+	// them, each with the standings of its inputs.
+	Groups []CrossCheckGroup `json:"groups"`
+}
+
+// A CrossCheckGroup is one group of tests a cross-check pairs.
+type CrossCheckGroup struct {
+	// Tests are the group's tests, in the order of the cross-check's.
+	Tests []string `json:"tests"`
+	// Inputs are the inputs that some test of the group has a case of, in
 	// the order of the corpora's rows, each with its standing.
 	Inputs []CrossCheckInput `json:"inputs"`
 }
@@ -140,7 +150,7 @@ type CrossCheck struct {
 type CrossCheckInput struct {
 	// Input is the input's name, as Row.Input gives it.
 	Input string `json:"input"`
-	// Standing is "agrees", where every test of the cross-check has a case of
+	// Standing is "agrees", where every test of the group has a case of
 	// the input and the cases commit the same files; "differs", where
 	// every test has a case and some file is not the same in all of them;
 	// or "unpaired", where some tests have a case and others have none.
