@@ -51,7 +51,7 @@ panic: hypercase: two hypotheses are named circular-stated. Hypothesis names are
 [stack]
 [exit 2]
 $ go test  # hyp-check-and-hypothesis
-panic: hypercase: a corpus check and a hypothesis are named circular-stated. Their findings share testdata/checks/, so a name is unique among a package's checks and hypotheses; rename one.
+panic: hypercase: a corpus check and a hypothesis are named circular-stated. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.
 [stack]
 [exit 2]
 $ go test  # hyp-two-predicates

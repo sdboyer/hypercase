@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/crosscheck"
 	"github.com/sdboyer/hypercase/internal/gitfs"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
@@ -176,6 +177,7 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 		m.Problems = append(m.Problems, view.Problem{Where: p.Where, Msg: p.Msg})
 	}
 	m.Packages = viewPackages(s, regs, text)
+	m.CrossChecks = viewCrossChecks(s, regs, text)
 	m.Flaws = viewFlaws(s, regs, text)
 	tests, codes := viewTests(s, regs, text)
 	types := viewTypes(s, regs, tests, text)
@@ -274,6 +276,59 @@ func viewPackages(s *snapshot, regs []found, text func(string) view.Text) []view
 		out = append(out, p)
 	}
 	slices.SortFunc(out, func(a, b view.Package) int { return cmp.Compare(a.Dir, b.Dir) })
+	return out
+}
+
+// viewCrossChecks returns each cross-check the registries list, by package, then by
+// name, with the groups of tests it pairs among the tests that have cases,
+// and the standing of each input that some test of a group has a case of.
+// A case's files are those it commits under out/<test>/, its outcome and
+// its inputs file among them, as the run compares them.
+func viewCrossChecks(s *snapshot, regs []found, text func(string) view.Text) []view.CrossCheck {
+	out := []view.CrossCheck{}
+	byInput := map[inputKey]map[string]map[string][]byte{} // input → test → the case's files
+	for k, kase := range s.cases {
+		files := maps.Clone(kase.files)
+		if files == nil {
+			files = map[string][]byte{}
+		}
+		files[archive.OutcomeFile] = []byte(kase.line)
+		if kase.inputs != nil {
+			files[revmap.Name] = kase.inputs.data
+		}
+		if byInput[k.c] == nil {
+			byInput[k.c] = map[string]map[string][]byte{}
+		}
+		byInput[k.c][k.test] = files
+	}
+	tests := map[string]bool{}
+	for k := range s.cases {
+		tests[k.test] = true
+	}
+	ins := slices.SortedFunc(maps.Keys(byInput), inputKey.compare)
+	for _, f := range regs {
+		for _, c := range f.reg.Checks {
+			if c.CrossCheck == nil {
+				continue
+			}
+			cl := view.CrossCheck{Name: c.Name, Description: text(c.Description), Package: pkgOf(f), Tests: list(slices.Clone(c.CrossCheck.Tests)), Files: list(slices.Clone(c.CrossCheck.Files)), Groups: []view.CrossCheckGroup{}}
+			for _, g := range crosscheck.Pairs(c.CrossCheck.Tests, slices.Sorted(maps.Keys(tests))) {
+				grp := view.CrossCheckGroup{Tests: g, Inputs: []view.CrossCheckInput{}}
+				for _, in := range ins {
+					if !slices.ContainsFunc(g, func(t string) bool { _, ok := byInput[in][t]; return ok }) {
+						continue
+					}
+					standing, detail := crosscheck.Compare(g, byInput[in], cl.Files)
+					grp.Inputs = append(grp.Inputs, view.CrossCheckInput{Input: in.String(), Standing: standing, Detail: list(detail)})
+				}
+				cl.Groups = append(cl.Groups, grp)
+			}
+			out = append(out, cl)
+		}
+	}
+	slices.SortFunc(out, func(a, b view.CrossCheck) int {
+		return cmp.Or(cmp.Compare(a.Package, b.Package), cmp.Compare(a.Name, b.Name))
+	})
 	return out
 }
 

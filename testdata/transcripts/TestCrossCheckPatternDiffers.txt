@@ -1,0 +1,30 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # cross-check-patterns-differ
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the cross-check twins fails: shout-again and shout don't give the same files for 2 of the 3 inputs they have cases of.
+        script/differs: values.txt differs (-shout-again +shout):
+        - A1 6
+        + A1 7
+        script/lacks: shout-again has values.txt, and shout has none.
+        Fix the code so that the tests agree, or change the cross-check.
+        An update writes no findings.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/agrees
+            --- PASS: TestCorpus/script/agrees/echo
+            --- PASS: TestCorpus/script/agrees/echo-again
+            --- PASS: TestCorpus/script/agrees/shout
+            --- PASS: TestCorpus/script/agrees/shout-again
+        --- PASS: TestCorpus/script/differs
+            --- PASS: TestCorpus/script/differs/echo
+            --- PASS: TestCorpus/script/differs/echo-again
+            --- PASS: TestCorpus/script/differs/shout
+            --- PASS: TestCorpus/script/differs/shout-again
+        --- PASS: TestCorpus/script/lacks
+            --- PASS: TestCorpus/script/lacks/echo
+            --- PASS: TestCorpus/script/lacks/echo-again
+            --- PASS: TestCorpus/script/lacks/shout
+            --- PASS: TestCorpus/script/lacks/shout-again
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/twins
+FAIL
+[exit 1]

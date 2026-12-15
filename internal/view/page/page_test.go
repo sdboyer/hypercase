@@ -815,8 +815,9 @@ func TestFiles(t *testing.T) {
 // color; and each handle's color 4.5:1 on the panel. The rules draw them
 // with those colors, chips in capitals, an open or picked control with a
 // heavier line and no fill; no rule draws in the act color what a click
-// doesn't act on; and a dimmed matrix entry fades its body alone, so no opacity
-// fades its outline.
+// doesn't act on; a matrix entry a click acts on outlines in the act color
+// under the pointer, and has no mark of it at rest; and a dimmed matrix
+// entry fades its body alone, so no opacity fades its outline.
 func TestStyleContrast(t *testing.T) {
 	tokens := func(block string) map[string]string {
 		out := map[string]string{}
@@ -858,7 +859,7 @@ func TestStyleContrast(t *testing.T) {
 		{"table.hx td.flash {", "var(--flash)", ""},
 		{".fw {", "text-transform: uppercase", ""},
 		{".fw.gap {", "color: var(--gap)", "background"},
-		{"table.hx td.act::after {", "var(--act)", ""},
+		{"table.hx td.act:hover {", "box-shadow: inset 0 0 0 1px var(--act)", "background"},
 		{"table.hx td.dim > .cb {", "opacity: .4", ""},
 	} {
 		i := strings.Index(style, "\n"+rule.sel)
@@ -870,6 +871,9 @@ func TestStyleContrast(t *testing.T) {
 		if rule.want != "" && !strings.Contains(body, rule.want) || rule.not != "" && strings.Contains(body, rule.not) {
 			t.Errorf("%s}: want %q in it and no %q", body, rule.want, rule.not)
 		}
+	}
+	if m := regexp.MustCompile(`td\.act::?(before|after)[^{}]*\{[^}]*\}`).FindString(style); m != "" {
+		t.Errorf("%s: a matrix entry a click acts on has a mark at rest, want none", m)
 	}
 	if m := regexp.MustCompile(`td\.dim[^>{}]*\{[^}]*opacity[^}]*\}`).FindString(style); m != "" {
 		t.Errorf("%s: an opacity on a dimmed matrix entry fades its outline too", m)

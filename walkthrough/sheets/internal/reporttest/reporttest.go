@@ -1,6 +1,7 @@
 // Package reporttest runs hypercase report over a change to a corpus root of
 // the sheets toy, as a person does on a branch, for the steps whose report
-// tests show the report's goldens.
+// tests show the report's goldens. It also runs a corpus root's tests on a
+// change they fail on, for the steps that show what a failing run reports.
 package reporttest
 
 import (
@@ -13,6 +14,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -111,6 +113,86 @@ func (s Step) Report(t *testing.T) {
 	dir := filepath.Join(repo, filepath.FromSlash(s.Dir))
 	s.golden(t, update, "testdata/report.txt", report(t, hypercase, dir, "--format", "text", base, "HEAD"))
 	s.golden(t, update, "testdata/report.html", report(t, hypercase, dir, base, "HEAD"))
+}
+
+// Fails records what the corpus root's tests report when a change makes
+// them fail. It copies the toy into a scratch directory and brings the
+// copy's outputs up to date with s.Updates updates. It then applies the
+// change and runs s.Packages twice: first as a normal run, then as an
+// update. Both runs must fail. The messages each run logs, as notes
+// returns them, are compared with a golden file: run for the normal run,
+// and update for the update, both by path from the corpus root. The
+// module's own update rewrites both goldens.
+func (s Step) Fails(t *testing.T, run, update string, change []Edit) {
+	updating := s.updating(t)
+	repo := t.TempDir()
+	modfile := s.scratch(t, repo)
+	s.runUpdate(t, repo, modfile)
+	for _, e := range change {
+		e.apply(t, repo)
+	}
+	for _, r := range []struct{ what, name, updateVar string }{
+		{"the normal run", run, ""},
+		{"the update", update, s.UpdateVar + "=1"},
+	} {
+		cmd := exec.Command("go", "test", "-modfile="+modfile, "-trimpath", "-count=1", "-run=^TestCorpus$", s.Packages)
+		cmd.Dir = repo
+		cmd.Env = s.goEnv(r.updateVar)
+		out, err := cmd.CombinedOutput()
+		got := notes(out)
+		if err == nil || len(got) == 0 {
+			t.Fatalf("%s on the change: %v, and it reports %d bytes of notes; want one that fails, and reports why\n%s", r.what, err, len(got), out)
+		}
+		if updating {
+			if err := os.WriteFile(r.name, got, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		want, err := os.ReadFile(r.name)
+		if err != nil {
+			t.Fatalf("%v\nRun %s=1 go test -count=1 ./... in walkthrough/sheets to write it, and read it.", err, s.UpdateVar)
+		}
+		if !bytes.Equal(got, want) {
+			n, g, w := firstDiff(got, want)
+			t.Errorf("%s differs from what %s reports, first at line %d:\n\trun: %s\n\tgolden: %s\nIf the change is intended, run %s=1 go test -count=1 ./... in walkthrough/sheets and read the diff.", r.name, r.what, n, g, w, s.UpdateVar)
+		}
+	}
+}
+
+// logged matches the first line of a message a test logged, as go test
+// prints it: indented under its test, after the file and line that logged
+// it.
+var logged = regexp.MustCompile(`^( *)[^ :]+\.go:[0-9]+: (.*)$`)
+
+// notes returns the messages the tests of a go test run logged, from what
+// the run printed: each message's first line, without its indent and the
+// file and line that logged it, then its further lines, which go test
+// indents four spaces under the first, indented four spaces, but for an
+// empty one, which go test prints as the indent alone and notes as an
+// empty line. It leaves out the rest: each test's result line, which has
+// its duration, and the package's.
+func notes(out []byte) []byte {
+	var b bytes.Buffer
+	under := -1 // the indent of a message's further lines, or -1 outside a message
+	for line := range strings.Lines(string(out)) {
+		line = strings.TrimSuffix(line, "\n")
+		if m := logged.FindStringSubmatch(line); m != nil {
+			under = len(m[1]) + 4
+			b.WriteString(m[2] + "\n")
+			continue
+		}
+		switch {
+		case under >= 0 && len(line) == under && strings.TrimSpace(line) == "":
+			b.WriteString("\n")
+			continue
+		case under >= 0 && len(line) > under && strings.TrimSpace(line[:under]) == "":
+			b.WriteString("    " + line[under:] + "\n")
+			continue
+		}
+		under = -1
+	}
+	return b.Bytes()
 }
 
 // scratchRepo returns the directory Report makes its scratch repository in:

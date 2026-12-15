@@ -1,5 +1,5 @@
 {
-  "format": 14,
+  "format": 15,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -111,7 +111,8 @@
     {
       "name": "located",
       "description": "Every case's error starts with the cell it is about, but a known gap's.",
-      "hypothesis": null
+      "hypothesis": null,
+      "crossCheck": null
     }
   ]
 }
