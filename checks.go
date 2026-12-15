@@ -163,7 +163,7 @@ func (r *registrations) checkCheckName(name, kind string) {
 		case was == kind:
 			refuse(fmt.Sprintf("two cross-checks are named %s. Cross-check names are unique per package; rename one.", name))
 		case was != "cross-check" && kind != "cross-check":
-			refuse(fmt.Sprintf("a corpus check and a hypothesis are named %s. Their findings share testdata/checks/, so a name is unique among a package's checks and hypotheses; rename one.", name))
+			refuse(fmt.Sprintf("a corpus check and a hypothesis are named %s. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one.", name))
 		default:
 			other := was
 			if was == "cross-check" {

@@ -60,8 +60,9 @@ type Registry struct {
 	Types      []Type     `json:"types"`
 	Lifts      []Lift     `json:"lifts"`
 	Suites     []Suite    `json:"suites"`
-	// Checks are the corpus checks and hypotheses the package registers,
-	// sorted by name: an empty list for a package that registers none.
+	// Checks are the corpus checks, hypotheses and cross-checks the package
+	// registers, sorted by name: an empty list for a package that registers
+	// none.
 	Checks []Check `json:"checks"`
 }
 

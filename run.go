@@ -128,7 +128,7 @@ type runner struct {
 	stats       map[string]*testStats
 	owned       map[*perturbation]bool // the types' perturbations the package owns
 	products    map[*lift]*corpusType  // each file lift's product's corpus type
-	checks      []Check                // corpus checks and hypotheses, sorted by name
+	checks      []Check                // corpus checks, hypotheses and cross-checks, sorted by name
 	// predicateCorpora and predicatePaths are each hypothesis's
 	// predicate's corpus directories, sorted, and its path from each, by
 	// the hypothesis's name. classified is what each predicate said of each
