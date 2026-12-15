@@ -1097,20 +1097,25 @@ pub fn r#move<'a>(name: &'a str, before: &'a str) -> impl FnOnce(&mut Archive) +
 
 /// The hypercase command's binary, built once per test process from the
 /// workspace's hypercase-cli crate, in the target directory and the
-/// profile this test's binary was built in: `<target>/<profile>/hypercase`,
-/// beside the deps/ this test's binary is in. Go: strip_test.go's
-/// hypercaseBinary, which builds ./cmd/hypercase once.
+/// profile this test's binary was built in: `<target>/<profile>/hypercase`.
+/// The target directory is the one of the test binary's directories that
+/// cargo marks with CACHEDIR.TAG, and the profile's directory is in it.
+/// Go: strip_test.go's hypercaseBinary, which builds ./cmd/hypercase once.
 fn hypercase_bin() -> &'static Path {
     static BIN: OnceLock<Result<PathBuf, String>> = OnceLock::new();
     let bin = BIN.get_or_init(|| {
         let exe = std::env::current_exe().map_err(|e| format!("the test's binary: {e}"))?;
-        let dir = exe
-            .parent()
-            .and_then(Path::parent)
-            .ok_or("the test's binary is in no target directory's deps/")?;
-        let target = dir
-            .parent()
-            .ok_or("the profile's directory is in no target directory")?;
+        let (dir, target) = exe
+            .ancestors()
+            .skip(1)
+            .filter_map(|d| Some((d, d.parent()?)))
+            .find(|(_, t)| t.join("CACHEDIR.TAG").is_file())
+            .ok_or_else(|| {
+                format!(
+                    "{} is in no target directory: none of its directories holds CACHEDIR.TAG",
+                    exe.display()
+                )
+            })?;
         let profile = match dir.file_name().and_then(|n| n.to_str()) {
             Some("debug") => "dev",
             Some(p) => p,
