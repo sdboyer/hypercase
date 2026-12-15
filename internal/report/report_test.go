@@ -1,7 +1,9 @@
 package report
 
 import (
+	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -102,6 +104,55 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 		t.Fatalf("at %s: %v", name, s.problems)
 	}
 	return s
+}
+
+// TestDescribeOutputsOfOnePattern: a test's output declarations come by
+// pattern, and those of one pattern as their registry lists them, since
+// the registry's parser takes a test that declares one pattern more than
+// once. Here B's registry lists its declarations by pattern, as an update
+// writes them, and A's of a pattern B lacks come after them, so the
+// declarations reach the sort out of order, and each pattern's keep their
+// registry's order.
+func TestDescribeOutputsOfOnePattern(t *testing.T) {
+	at := func(name string, patterns ...string) (*snapshot, []string) {
+		t.Helper()
+		var outputs []registry.Output
+		var described []string
+		for _, p := range patterns {
+			for i := range 5 {
+				d := fmt.Sprintf("Declaration %d of %s at %s.", i+1, p, name)
+				outputs = append(outputs, registry.Output{Pattern: p, Description: d, Inputs: registry.InputsAll})
+				described = append(described, p+": "+d)
+			}
+		}
+		reg, err := registry.Parse(registry.Registry{
+			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+			Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
+		}.Marshal())
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := load(command, true, Rev{Name: name}, fstest.MapFS{}, ".", []found{{path: "testdata/hypercase.json", reg: reg}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s, described
+	}
+	a, onlyA := at("a", "y.txt")
+	b, atB := at("b", "x.txt", "z.txt")
+	links, bad := newLinker(nil)
+	if bad != nil {
+		t.Fatal(bad)
+	}
+	corpora, _ := describe(a, b, links)
+	var got []string
+	for _, o := range corpora[0].Tests[0].Outputs {
+		got = append(got, o.Name+": "+plain(o.Description))
+	}
+	want := slices.Concat(atB[:5], onlyA, atB[5:])
+	if !slices.Equal(got, want) {
+		t.Errorf("the output declarations are\n\t%q\nwant\n\t%q", got, want)
+	}
 }
 
 // TestChangeGapClosed: a changed case whose test passes at B under a gaps
