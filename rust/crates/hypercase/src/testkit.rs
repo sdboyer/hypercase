@@ -22,7 +22,7 @@ use std::rc::Rc;
 use jenny::fs::Fs;
 use serde::{Deserialize, Serialize};
 
-use crate::archive::{self, View};
+use crate::archive::View;
 use crate::closing::{self, OBSERVE, fate_words};
 use crate::internal::{json, osfs, utf8};
 use crate::run::REVERSE_CELLS;

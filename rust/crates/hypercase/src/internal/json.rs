@@ -302,8 +302,10 @@ mod tests {
         assert_eq!(marshal(&[f64::NAN, f64::INFINITY]).unwrap(), b"[null,null]");
     }
 
-    // Go writes [2161636471855163.2,1125899906842624.2].
+    // Go writes [2161636471855163.2,1125899906842624.2]. Each literal is
+    // its float's exact value, halfway between the two shortest forms.
     #[test]
+    #[allow(clippy::excessive_precision)]
     fn ties_take_the_higher_form() {
         assert_eq!(
             marshal(&[2161636471855163.25f64, 1125899906842624.25]).unwrap(),

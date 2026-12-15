@@ -390,7 +390,9 @@ mod tests {
 
     #[test]
     fn unquotes_as_go_does() {
-        let ok: &[(&[u8], u8, (u32, bool, &[u8]))] = &[
+        // The character's value, whether it needs UTF-8, and the rest.
+        type Want<'a> = (u32, bool, &'a [u8]);
+        let ok: &[(&[u8], u8, Want)] = &[
             (b"a rest", b'"', (u32::from(b'a'), false, b" rest")),
             (b"\\n", b'"', (u32::from(b'\n'), false, b"")),
             (b"\\x41z", b'"', (0x41, false, b"z")),
