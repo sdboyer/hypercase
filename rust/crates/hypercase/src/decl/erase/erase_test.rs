@@ -12,7 +12,7 @@ use jenny::fs::Fs;
 use jenny::{Files, Jenny, r#for, new_file};
 
 use crate::archive::{Name, View};
-use crate::decl::{CorpusType, CorpusView, Perturbation, Property, Type};
+use crate::decl::{CorpusType, CorpusView, Flaw, Perturbation, Type};
 
 struct Sheet(CorpusView);
 
@@ -35,8 +35,8 @@ fn view(files: &[(&str, &str)]) -> View {
     )
 }
 
-fn property(name: &'static str) -> Property {
-    Property {
+fn property(name: &'static str) -> Flaw {
+    Flaw {
         name: Name::new(name),
         description: "A fact.".to_owned(),
     }

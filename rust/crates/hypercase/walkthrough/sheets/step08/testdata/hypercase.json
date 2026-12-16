@@ -1,12 +1,12 @@
 {
-  "format": 12,
+  "format": 15,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step08",
   "rootPackage": true,
   "codes": true,
   "positions": true,
   "issueLinks": [],
-  "properties": [
+  "flaws": [
     {
       "name": "circular",
       "description": "Some cell's formula refers back to itself, directly or through other cells."
@@ -20,6 +20,7 @@
       "description": "Some cell holds neither a number nor a formula."
     }
   ],
+  "properties": [],
   "types": [
     {
       "dir": "sheet",
@@ -138,7 +139,9 @@
   "checks": [
     {
       "name": "codes",
-      "description": "Every code the formula evaluator defines is the code of some case's error."
+      "description": "Every code the formula evaluator defines is the code of some case's error.",
+      "hypothesis": null,
+      "crossCheck": null
     }
   ]
 }

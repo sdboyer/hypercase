@@ -4,7 +4,7 @@
 use jenny::fs::FileMode;
 
 use crate::archive;
-use crate::decl::{Output, Property};
+use crate::decl::{Flaw, Output};
 use crate::harness::NodeRun;
 use crate::inputs::{Statement, stated};
 use crate::internal::{diff, osfs, registry};
@@ -31,7 +31,7 @@ impl Runner {
             });
         }
         for p in &self.properties {
-            g.properties.push(registry::Property {
+            g.flaws.push(registry::Flaw {
                 name: p.name.as_str().to_owned(),
                 description: p.description.clone(),
             });
@@ -97,6 +97,8 @@ impl Runner {
             .map(|c| registry::Check {
                 name: c.name.as_str().to_owned(),
                 description: c.description.clone(),
+                hypothesis: None,
+                cross_check: None,
             })
             .collect();
         // Go: a nil slice when the package registers none.
@@ -130,7 +132,7 @@ fn recorded_inputs(s: Statement) -> &'static str {
 }
 
 /// The names of properties, in order. Go: propertyNames.
-pub(crate) fn property_names(ps: &[Property]) -> Vec<String> {
+pub(crate) fn property_names(ps: &[Flaw]) -> Vec<String> {
     ps.iter().map(|p| p.name.as_str().to_owned()).collect()
 }
 

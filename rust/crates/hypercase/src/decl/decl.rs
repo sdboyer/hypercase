@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/decl/decl.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/decl/decl.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::rc::Rc;
@@ -312,19 +312,19 @@ pub struct Perturbation<T: CorpusType> {
     /// What the perturbation changes. It is required, and it is the
     /// description of each variant the perturbation makes.
     pub description: String,
-    /// The properties every variant has. A variant's properties are
-    /// `gives`, and each property of `keeps` its base states.
-    pub gives: Vec<Property>,
-    /// The properties a variant has when its base states them. A base that
-    /// states a property the perturbation neither gives nor keeps is
-    /// declined, with that as the reason.
-    pub keeps: Vec<Property>,
+    /// The flaws every variant has. A variant's flaws are `gives`, and each
+    /// flaw of `keeps` its base states.
+    pub gives: Vec<Flaw>,
+    /// The flaws a variant has when its base states them. A base that
+    /// states a flaw the perturbation neither gives nor keeps is declined,
+    /// with that as the reason.
+    pub keeps: Vec<Flaw>,
     /// Decides from the base's input view alone whether the perturbation
     /// makes a variant of it. When it says no, it gives the reason: one
     /// line, not empty, with no space at either end, and not shaped like an
     /// archive's section marker, such as "-- x --". A perturbation with no
     /// probe makes a variant of every base it doesn't decline for its
-    /// properties.
+    /// flaws.
     pub probe: Option<ProbeFn<T>>,
     /// Makes the variant's input view from the base's: the files it
     /// generates are the variant's whole input view, by their paths in it,
@@ -339,13 +339,15 @@ pub struct Perturbation<T: CorpusType> {
 /// T) (why string, ok bool)`.
 pub type ProbeFn<T> = Rc<dyn Fn(&T) -> Result<(), String>>;
 
-/// A named fact about an input, such as circular: a sheet in which some
-/// formula refers back to itself. An input states the properties it has in
-/// its archive's properties section, and a test reads them with
+/// A named fact about an input that the code under test should refuse it
+/// for, such as circular: a sheet in which some formula refers back to
+/// itself. An input states the flaws it has in its archive's flaws section,
+/// or, for a case whose right behavior is undecided, the flaw its pending
+/// decision would most likely need, and a test reads them with
 /// [`T::has`](crate::T::has).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Property {
-    /// The property's name, as an input's properties section states it.
+pub struct Flaw {
+    /// The flaw's name, as an input's flaws section states it.
     pub name: Name,
     /// What the fact is. It is required.
     pub description: String,

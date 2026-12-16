@@ -15,7 +15,7 @@ use jenny::{Files, Jenny, r#for};
 
 use crate::archive::{Name, View};
 use crate::decl::{
-    CorpusType, CorpusView, Inputs, Output, Perturbation, Project, Property, Type, UpdateVar,
+    CorpusType, CorpusView, Flaw, Inputs, Output, Perturbation, Project, Type, UpdateVar,
 };
 use crate::{
     Check, FileLift, Item, Lift, Registration, Suite, own, root, root_package, r#use,
@@ -55,8 +55,8 @@ fn project() -> Project {
     }
 }
 
-fn property(name: &'static str) -> Property {
-    Property {
+fn property(name: &'static str) -> Flaw {
+    Flaw {
         name: Name::new(name),
         description: "A fact.".to_owned(),
     }

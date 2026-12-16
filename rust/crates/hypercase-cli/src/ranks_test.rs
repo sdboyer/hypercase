@@ -200,7 +200,7 @@ fn test_ranks() {
             b: vec![(
                 "x",
                 concat!(
-                    "Another description.\n-- in/sheet/A1 --\n2\n-- properties --\ncircular\n",
+                    "Another description.\n-- in/sheet/A1 --\n2\n-- flaws --\ncircular\n",
                     "-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\npassed\n"
                 )
                 .to_owned(),

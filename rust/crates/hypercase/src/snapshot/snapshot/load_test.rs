@@ -76,7 +76,6 @@ fn test_load() {
 /// testdata/sheet/twice.txtar under a directory in no workspace, which no
 /// registry records and no package's tests read. Go: TestLoadAnyDirectory.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_load_any_directory() {
     let t = Temps::default();
     let path = join(&t.dir(), "testdata/sheet/twice.txtar");
@@ -92,7 +91,6 @@ fn test_load_any_directory() {
 /// working directory, so it runs in a process of its own. Go:
 /// TestRelativePath.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_relative_path() {
     if !is_child() {
         rerun(module_path!(), "test_relative_path", &[]);
@@ -130,7 +128,6 @@ fn test_relative_path() {
 /// relative ones. It changes the working directory, so it runs in a
 /// process of its own. Go: TestTestdataCorpus.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_testdata_corpus() {
     if !is_child() {
         rerun(module_path!(), "test_testdata_corpus", &[]);
@@ -284,7 +281,6 @@ fn test_load_refuses() {
 /// extract of the base writes exactly the files and bytes load's tree
 /// holds, under <dir>/<tree>/. Go: TestExtractBase.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_extract_base() {
     let t = Temps::default();
     let (_, path) = corpus(&t);
@@ -308,7 +304,6 @@ fn test_extract_base() {
 /// deletions applied: the replaced B1 holds the overlay's bytes, the added
 /// C1 is there, and the deleted D1 isn't. Go: TestExtractVariant.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_extract_variant() {
     let t = Temps::default();
     let (_, path) = corpus(&t);
@@ -335,7 +330,6 @@ fn test_extract_variant() {
 /// as such, and of an archive in testdata/checks/ or in a directory whose
 /// name breaks the naming rule. Go: TestExtractRefuses.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_extract_refuses() {
     let t = Temps::default();
     let (_, path) = corpus(&t);
@@ -460,7 +454,6 @@ fn test_extract_undefined_variant() {
 
 /// A write made to fail part-way leaves no dir. Go: TestExtractFailsPartWay.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_extract_fails_part_way() {
     let t = Temps::default();
     let (_, path) = corpus(&t);
@@ -500,7 +493,6 @@ impl Drop for Writable {
 /// because the hook made dir's parent read-only, fails naming both
 /// failures, and says to remove the directory. Go: TestExtractRemoveFails.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_extract_remove_fails() {
     let t = Temps::default();
     if is_root(&t) {
@@ -533,7 +525,6 @@ fn test_extract_remove_fails() {
 /// Files that don't read back as the view, as on a filesystem that folds
 /// names, fail extract, and leave no dir. Go: TestExtractReadsBack.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_extract_reads_back() {
     let t = Temps::default();
     let (_, path) = corpus(&t);

@@ -7,7 +7,7 @@ use jenny::fs::valid_path;
 use jenny::quote::quote;
 
 use crate::archive::{CHECKS_DIR, PARAMS_TREE, PERTURBATION, VARIANT};
-use crate::decl::{CorpusType, Output, Perturbation, Project, Property, Type};
+use crate::decl::{CorpusType, Flaw, Output, Perturbation, Project, Type};
 use crate::inputs::{check_inputs, check_product_inputs};
 use crate::internal::erase;
 use crate::perturbations::{self, check_perturbations};
@@ -64,7 +64,7 @@ impl Registration {
         for item in items {
             match item.0 {
                 ItemKind::Project(p) => self.reg.add_project(p),
-                ItemKind::Property(p) => self.reg.add_property(p),
+                ItemKind::Flaw(p) => self.reg.add_property(p),
                 ItemKind::Option(o) => (o.apply)(&mut self.reg),
                 ItemKind::Suite(c) => self.reg.add_column(c),
                 ItemKind::Check(c) => self.reg.add_check(c),
@@ -80,14 +80,14 @@ impl Registration {
     }
 }
 
-/// One thing a [`Registration`] takes: a [`Project`], a [`Property`], a
+/// One thing a [`Registration`] takes: a [`Project`], a [`Flaw`], a
 /// corpus [`Type`], a [`Suite`] or [`RawSuite`], a [`Check`], or an option,
 /// [`RegisterOption`].
 pub struct Item(ItemKind);
 
 enum ItemKind {
     Project(Project),
-    Property(Property),
+    Flaw(Flaw),
     Type(erase::Type),
     Suite(Column),
     Check(Check),
@@ -100,9 +100,9 @@ impl From<Project> for Item {
     }
 }
 
-impl From<Property> for Item {
-    fn from(p: Property) -> Item {
-        Item(ItemKind::Property(p))
+impl From<Flaw> for Item {
+    fn from(p: Flaw) -> Item {
+        Item(ItemKind::Flaw(p))
     }
 }
 
@@ -338,7 +338,7 @@ pub fn root_package() -> RegisterOption {
 /// mutex and no "started" flag.
 pub(crate) struct Registrations {
     pub(crate) project: Option<Project>,
-    pub(crate) properties: Vec<Property>,
+    pub(crate) properties: Vec<Flaw>,
     pub(crate) types: Vec<Rc<RegisteredType>>,
     /// The lifts, owned and used.
     pub(crate) lifts: Vec<Rc<RegisteredLift>>,
@@ -383,7 +383,7 @@ impl Registrations {
     }
 
     /// Go: addProperty, whose check of the name is Name's.
-    fn add_property(&mut self, p: Property) {
+    fn add_property(&mut self, p: Flaw) {
         for o in &self.properties {
             if o.name == p.name {
                 refuse(&format!(
@@ -572,7 +572,7 @@ fn refuse_value_of_type(l: &RegisteredLift) -> ! {
     ))
 }
 
-pub(crate) fn check_listed(what: &str, field: &str, ps: &[Property]) {
+pub(crate) fn check_listed(what: &str, field: &str, ps: &[Flaw]) {
     for (i, p) in ps.iter().enumerate() {
         for q in &ps[..i] {
             if p.name == q.name {

@@ -6,7 +6,7 @@
 use std::rc::Rc;
 
 use hypercase::archive::Name;
-use hypercase::decl::{Project, Property, UpdateVar};
+use hypercase::decl::{Flaw, Project, UpdateVar};
 
 use crate::inputs::positions;
 
@@ -21,8 +21,8 @@ pub fn project() -> Project {
 }
 
 // doc:begin properties
-pub fn circular() -> Property {
-    Property {
+pub fn circular() -> Flaw {
+    Flaw {
         name: Name::new("circular"),
         description: "Some cell's formula refers back to itself, directly or through other cells."
             .to_owned(),

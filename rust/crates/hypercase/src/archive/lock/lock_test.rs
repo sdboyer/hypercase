@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/lock_test.go (368a072).
+// Ported from github.com/sdboyer/hypercase/archive/lock_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cell::Cell;
@@ -266,7 +266,7 @@ fn test_create_file() {
     let dir = TempDir::new();
     let lock = dir.join(LOCK_FILE);
     let name = dir.join("new.txtar");
-    create_file(&lock, &name, b"A case.\n").expect("create_file");
+    create_file(&lock, &name, b"An input.\n").expect("create_file");
     let mode = std::fs::metadata(&name)
         .expect("stat the file")
         .permissions()
@@ -280,10 +280,10 @@ fn test_create_file() {
         w.set(true);
         Ok(())
     })));
-    let over_file = create_file(&lock, &name, b"Another case.\n");
+    let over_file = create_file(&lock, &name, b"Another input.\n");
     let dangling = dir.join("dangling.txtar");
     std::os::unix::fs::symlink("missing", &dangling).expect("make a symbolic link");
-    let over_link = create_file(&lock, &dangling, b"A case.\n");
+    let over_link = create_file(&lock, &dangling, b"An input.\n");
     hooks::AFTER_TEMP.set(None);
     assert!(
         over_file.as_ref().is_err_and(|err| err.is_exist()),
@@ -291,7 +291,7 @@ fn test_create_file() {
     );
     assert_eq!(
         read(&name),
-        b"A case.\n",
+        b"An input.\n",
         "a refused create_file changed the file"
     );
     assert!(
@@ -405,7 +405,7 @@ fn test_create_file_holds_the_lock() {
         let _ = b_locked.recv_timeout(Duration::from_millis(50));
         Ok(())
     })));
-    let err = create_file(&lock, &name, b"A case.\n");
+    let err = create_file(&lock, &name, b"An input.\n");
     hooks::MODIFY.set(None);
     hooks::AFTER_TEMP.set(None);
     err.expect("create_file");
@@ -441,7 +441,9 @@ fn test_create_file_cut_short() {
     hooks::AFTER_TEMP.set(Some(Rc::new(|_: &str| -> Result<(), jenny::Error> {
         panic!("the process dies")
     })));
-    let r = catch_unwind(AssertUnwindSafe(|| create_file(&lock, &name, b"A case.\n")));
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        create_file(&lock, &name, b"An input.\n")
+    }));
     hooks::AFTER_TEMP.set(None);
     assert!(r.is_err(), "the hook's panic didn't cut create_file short");
     absent_file(&name);
@@ -460,8 +462,8 @@ fn test_create_file_cut_short() {
         left.len() == 1 && is_temp(&left[0]),
         "a cut-short create_file left {left:?}, not one temp file"
     );
-    create_file(&lock, &name, b"A case.\n").expect("the next create_file");
-    assert_eq!(read(&name), b"A case.\n", "the next create_file wrote");
+    create_file(&lock, &name, b"An input.\n").expect("the next create_file");
+    assert_eq!(read(&name), b"An input.\n", "the next create_file wrote");
 }
 
 /// The lock orders create_file only with what takes it. A file that a
@@ -475,15 +477,15 @@ fn test_create_file_outside_writer() {
     let name = dir.join("new.txtar");
     let n = name.clone();
     hooks::AFTER_TEMP.set(Some(Rc::new(move |_: &str| {
-        std::fs::write(&n, "A person's case.\n").expect("write the file");
+        std::fs::write(&n, "A person's input.\n").expect("write the file");
         Ok(())
     })));
-    let err = create_file(&lock, &name, b"A case.\n");
+    let err = create_file(&lock, &name, b"An input.\n");
     hooks::AFTER_TEMP.set(None);
     err.expect("create_file");
     assert_eq!(
         read(&name),
-        b"A case.\n",
+        b"An input.\n",
         "the file holds other than what create_file wrote"
     );
     no_temps(dir.path());

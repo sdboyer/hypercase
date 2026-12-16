@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/variants.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/archive/variants.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -9,9 +9,9 @@ use jenny::quote::{quote, quote_bytes};
 use super::archive::{blank, check_in, check_out, check_via_name, cut, line_strings, problem};
 use super::outcome::one_line;
 use super::{
-    Archive, CheckedArchive, GAPS, Gap, IN, NAME_RULE, OUT, PERTURBATION, PROPERTIES, Problem,
-    Section, VARIANT, VIA, View, check_description, hand_written, holds, parse_gaps_in,
-    parse_properties_in, valid_name,
+    Archive, CheckedArchive, FLAWS, GAPS, Gap, IN, NAME_RULE, OUT, PERTURBATION, PROPERTIES,
+    Problem, Section, Statement, VARIANT, VIA, View, check_description, hand_written, holds,
+    parse_flaws_in, parse_gaps_in, parse_properties_in, valid_name,
 };
 
 /// The sections of a variant below its name, beside in/ and out/: about
@@ -25,20 +25,20 @@ pub const DECLINED: &str = "declined";
 /// The kind of an input an archive has beside its base. Go: the strings
 /// archive.Variant and archive.Perturbation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum CaseKind {
+pub enum InputKind {
     /// A hand-written variant, under `variant/<name>/`.
     Variant,
     /// A perturbation's variant, under `perturbation/<name>/`.
     Perturbation,
 }
 
-impl CaseKind {
+impl InputKind {
     /// The kind's top-level name: [`VARIANT`](super::VARIANT) or
     /// [`PERTURBATION`](super::PERTURBATION).
     pub fn as_str(self) -> &'static str {
         match self {
-            CaseKind::Variant => super::VARIANT,
-            CaseKind::Perturbation => super::PERTURBATION,
+            InputKind::Variant => super::VARIANT,
+            InputKind::Perturbation => super::PERTURBATION,
         }
     }
 }
@@ -46,8 +46,8 @@ impl CaseKind {
 /// An input an archive has beside its base: a hand-written variant, under
 /// `variant/<name>/`, or a perturbation's, under `perturbation/<name>/`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VariantCase {
-    pub kind: CaseKind,
+pub struct VariantInput {
+    pub kind: InputKind,
     pub name: String,
     /// The variant's in/ files, by their paths in the input view.
     pub overlay: BTreeMap<String, Vec<u8>>,
@@ -57,25 +57,26 @@ pub struct VariantCase {
     /// names no path.
     pub delete: Vec<String>,
     /// That [`CheckedArchive::variants`] read a delete section that lists
-    /// no path. A VariantCase made otherwise has none.
+    /// no path. A VariantInput made otherwise has none.
     pub(crate) empty_delete: bool,
     /// That the archive holds the variant's in/ or delete. A perturbation's
     /// variant without them is one its perturbation doesn't make: the archive
     /// holds its declined section, which records why, or the outputs it
     /// left, or both.
     pub inputs: bool,
-    /// A hand-written variant's own about, properties and gaps. A
+    /// A hand-written variant's own about, flaws, properties and gaps. A
     /// perturbation's variant has none of them.
     pub about: Vec<u8>,
-    pub properties: Vec<String>,
+    pub flaws: Vec<String>,
+    pub properties: Vec<Statement>,
     pub gaps: Vec<Gap>,
 }
 
-impl VariantCase {
+impl VariantInput {
     /// A variant of the given kind and name with nothing in it. Go: the
-    /// VariantCase literal of Variants.
-    fn new(kind: CaseKind, name: &str) -> VariantCase {
-        VariantCase {
+    /// VariantInput literal of Variants.
+    fn new(kind: InputKind, name: &str) -> VariantInput {
+        VariantInput {
             kind,
             name: name.to_owned(),
             overlay: BTreeMap::new(),
@@ -83,32 +84,33 @@ impl VariantCase {
             empty_delete: false,
             inputs: false,
             about: Vec::new(),
+            flaws: Vec::new(),
             properties: Vec::new(),
             gaps: Vec::new(),
         }
     }
 
-    /// The variant's name as the cases and the report give it, after its
-    /// archive's name: `variant/<name>` or `perturbation/<name>`.
-    pub fn case(&self) -> String {
+    /// The variant's name as the subtests and the report give it, after
+    /// its archive's name: `variant/<name>` or `perturbation/<name>`.
+    pub fn input(&self) -> String {
         format!("{}/{}", self.kind.as_str(), self.name)
     }
 
     /// The prefix of the variant's sections: `variant/<name>/` or
     /// `perturbation/<name>/`.
     pub fn prefix(&self) -> String {
-        format!("{}/", self.case())
+        format!("{}/", self.input())
     }
 }
 
 /// Splits a section's name into the input it belongs to, its kind and
 /// name, and its name within the input's sections. For the base's
 /// sections, the input is `None`.
-pub fn split_case(section: &str) -> (Option<(CaseKind, &str)>, &str) {
+pub fn split_input(section: &str) -> (Option<(InputKind, &str)>, &str) {
     let (top, r) = cut(section, "/");
     let kind = match top {
-        VARIANT => CaseKind::Variant,
-        PERTURBATION => CaseKind::Perturbation,
+        VARIANT => InputKind::Variant,
+        PERTURBATION => InputKind::Perturbation,
         _ => return (None, section),
     };
     let (name, rest) = cut(r, "/");
@@ -119,7 +121,7 @@ pub fn split_case(section: &str) -> (Option<(CaseKind, &str)>, &str) {
 fn base_files(a: &Archive) -> BTreeMap<String, Vec<u8>> {
     let mut files = BTreeMap::new();
     for s in &a.sections {
-        if let (None, rest) = split_case(&s.name)
+        if let (None, rest) = split_input(&s.name)
             && let Some(p) = rest.strip_prefix("in/")
         {
             files.insert(p.to_owned(), s.data.clone());
@@ -130,21 +132,21 @@ fn base_files(a: &Archive) -> BTreeMap<String, Vec<u8>> {
 
 /// The archive's variants: the hand-written ones in the order written,
 /// then the perturbations' by name. Go: Archive.Variants.
-fn variants(a: &Archive) -> Vec<VariantCase> {
-    let mut by_case: HashMap<(CaseKind, &str), VariantCase> = HashMap::new();
+fn variants(a: &Archive) -> Vec<VariantInput> {
+    let mut by_input: HashMap<(InputKind, &str), VariantInput> = HashMap::new();
     let mut order = Vec::new();
-    for kind in [CaseKind::Variant, CaseKind::Perturbation] {
+    for kind in [InputKind::Variant, InputKind::Perturbation] {
         let mut names = Vec::new();
         for s in &a.sections {
-            if let (Some((k, name)), _) = split_case(&s.name)
+            if let (Some((k, name)), _) = split_input(&s.name)
                 && k == kind
-                && !by_case.contains_key(&(kind, name))
+                && !by_input.contains_key(&(kind, name))
             {
-                by_case.insert((kind, name), VariantCase::new(kind, name));
+                by_input.insert((kind, name), VariantInput::new(kind, name));
                 names.push(name.to_owned());
             }
         }
-        if kind == CaseKind::Perturbation {
+        if kind == InputKind::Perturbation {
             names.sort();
         } else {
             names = variant_order(a);
@@ -154,10 +156,10 @@ fn variants(a: &Archive) -> Vec<VariantCase> {
         }
     }
     for s in &a.sections {
-        let (Some(case), rest) = split_case(&s.name) else {
+        let (Some(input), rest) = split_input(&s.name) else {
             continue;
         };
-        let Some(v) = by_case.get_mut(&case) else {
+        let Some(v) = by_input.get_mut(&input) else {
             continue;
         };
         let (top, _) = cut(rest, "/");
@@ -171,6 +173,8 @@ fn variants(a: &Archive) -> Vec<VariantCase> {
             v.inputs = true;
         } else if rest == ABOUT {
             v.about = s.data.clone();
+        } else if rest == FLAWS {
+            v.flaws = parse_flaws_in(&s.name, &s.data).0;
         } else if rest == PROPERTIES {
             v.properties = parse_properties_in(&s.name, &s.data).0;
         } else if rest == GAPS {
@@ -180,7 +184,7 @@ fn variants(a: &Archive) -> Vec<VariantCase> {
     order
         .iter()
         .map(|(kind, name)| {
-            by_case
+            by_input
                 .remove(&(*kind, name.as_str()))
                 .expect("a variant of each name the archive holds")
         })
@@ -191,7 +195,7 @@ impl CheckedArchive {
     /// The archive's variants: the hand-written ones in the order written,
     /// then the perturbations' by name. Go: Archive.Variants, meant for an
     /// archive Check passes.
-    pub fn variants(&self) -> Vec<VariantCase> {
+    pub fn variants(&self) -> Vec<VariantInput> {
         variants(self.archive())
     }
 }
@@ -203,7 +207,7 @@ pub(super) fn variant_order(a: &Archive) -> Vec<String> {
     let mut names = Vec::new();
     let mut seen = HashSet::new();
     for s in &a.sections {
-        if let (Some((CaseKind::Variant, name)), _) = split_case(&s.name)
+        if let (Some((InputKind::Variant, name)), _) = split_input(&s.name)
             && hand_written(&s.name)
             && seen.insert(name)
         {
@@ -212,7 +216,7 @@ pub(super) fn variant_order(a: &Archive) -> Vec<String> {
     }
     let mut rest = Vec::new();
     for s in &a.sections {
-        if let (Some((CaseKind::Variant, name)), _) = split_case(&s.name)
+        if let (Some((InputKind::Variant, name)), _) = split_input(&s.name)
             && seen.insert(name)
         {
             rest.push(name.to_owned());
@@ -247,7 +251,7 @@ impl Base {
 
     /// A variant's input view: the base's, with the overlay laid over it
     /// path by path and the deleted paths removed.
-    pub fn variant_view(&self, v: &VariantCase) -> View {
+    pub fn variant_view(&self, v: &VariantInput) -> View {
         View::new(variant_files(&self.files, v))
     }
 
@@ -257,7 +261,7 @@ impl Base {
     /// the base's paths the view lacks. Equal views give no sections.
     pub fn variant_sections(
         &self,
-        kind: CaseKind,
+        kind: InputKind,
         name: &str,
         view: &BTreeMap<String, Vec<u8>>,
     ) -> Vec<Section> {
@@ -294,7 +298,7 @@ impl Base {
     /// delete line naming a path the base lacks, or one the inputs lay
     /// over, still leaves a view, which the package that owns the perturbation
     /// judges against what the perturbation makes.
-    pub fn input_view(&self, v: &VariantCase) -> (Option<View>, Vec<Problem>) {
+    pub fn input_view(&self, v: &VariantInput) -> (Option<View>, Vec<Problem>) {
         let ps = check_delete(v, &self.files);
         if !ps.is_empty() {
             return (None, ps);
@@ -310,7 +314,7 @@ impl Base {
 
 /// The base's files with the variant's laid over them and its deleted
 /// paths removed. Go: variantFiles.
-fn variant_files(base: &BTreeMap<String, Vec<u8>>, v: &VariantCase) -> BTreeMap<String, Vec<u8>> {
+fn variant_files(base: &BTreeMap<String, Vec<u8>>, v: &VariantInput) -> BTreeMap<String, Vec<u8>> {
     let mut files = base.clone();
     for (p, data) in &v.overlay {
         files.insert(p.clone(), data.clone());
@@ -346,7 +350,7 @@ pub fn check_declined(reason: impl AsRef<[u8]>) -> Result<(), jenny::Error> {
 
 /// The problems of one section of a variant: `rest` is its name below
 /// `variant/<name>/` or `perturbation/<name>/`. Go: checkVariant.
-pub(super) fn check_variant(s: &Section, kind: CaseKind, name: &str, rest: &str) -> Vec<Problem> {
+pub(super) fn check_variant(s: &Section, kind: InputKind, name: &str, rest: &str) -> Vec<Problem> {
     if !valid_name(name) {
         return vec![problem(
             &s.name,
@@ -357,7 +361,7 @@ pub(super) fn check_variant(s: &Section, kind: CaseKind, name: &str, rest: &str)
         )];
     }
     let (top, below) = cut(rest, "/");
-    let variant = kind == CaseKind::Variant;
+    let variant = kind == InputKind::Variant;
     if rest.is_empty() {
         return vec![problem(
             &s.name,
@@ -376,16 +380,17 @@ pub(super) fn check_variant(s: &Section, kind: CaseKind, name: &str, rest: &str)
         // Compared with what the perturbation says, as an outcome is.
         _ if !variant && rest == DECLINED => Vec::new(),
         _ if variant && rest == ABOUT => Vec::new(),
+        _ if variant && rest == FLAWS => parse_flaws_in(&s.name, &s.data).1,
         _ if variant && rest == PROPERTIES => parse_properties_in(&s.name, &s.data).1,
         _ if variant && rest == GAPS => parse_gaps_in(&s.name, &s.data).1,
-        _ if variant && matches!(top, ABOUT | PROPERTIES | GAPS | DELETE) => vec![problem(
+        _ if variant && matches!(top, ABOUT | FLAWS | PROPERTIES | GAPS | DELETE) => vec![problem(
             &s.name,
             format!("{top} is one section, with nothing below it"),
         )],
         _ if variant => vec![problem(
             &s.name,
             format!(
-                "{top} is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out"
+                "{top} is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out"
             ),
         )],
         _ if matches!(top, DELETE | DECLINED) => vec![problem(
@@ -405,7 +410,7 @@ impl Archive {
     /// The problems of the variants as wholes: a hand-written variant's
     /// delete line the base can't satisfy, and its view equal to the base's
     /// or one no file tree holds; and hand-written sections that don't sit
-    /// with their case's. A perturbation's in/ and delete are update-written:
+    /// with their input's. A perturbation's in/ and delete are update-written:
     /// how they differ from what the base now gives, and whether they make
     /// an input view at all, is for the runs to judge and the update of the
     /// module that owns the perturbation to rewrite, never a problem of form,
@@ -415,7 +420,7 @@ impl Archive {
         let mut ps = Vec::new();
         let base = base_files(self);
         for v in variants(self) {
-            if !valid_name(&v.name) || v.kind == CaseKind::Perturbation {
+            if !valid_name(&v.name) || v.kind == InputKind::Perturbation {
                 continue;
             }
             let dps = check_delete(&v, &base);
@@ -427,14 +432,14 @@ impl Archive {
             let view = variant_files(&base, &v);
             if view == base {
                 ps.push(problem(
-                    &v.case(),
+                    &v.input(),
                     "the variant's input view equals the base's; a variant changes a file or two of the base".to_owned(),
                 ));
             }
             ps.extend(check_nested(&v, &view));
         }
 
-        // Each case's hand-written sections sit together, the base's first,
+        // Each input's hand-written sections sit together, the base's first,
         // so an update never moves one.
         let mut seen = HashSet::new();
         let mut last = String::new();
@@ -442,7 +447,7 @@ impl Archive {
             if !hand_written(&s.name) {
                 continue;
             }
-            let c = match split_case(&s.name).0 {
+            let c = match split_input(&s.name).0 {
                 Some((kind, name)) => format!("{}/{name}", kind.as_str()),
                 None => String::new(),
             };
@@ -456,7 +461,7 @@ impl Archive {
                 ps.push(problem(
                     &s.name,
                     format!(
-                        "the section sits apart from {c}'s other hand-written sections; each case's hand-written sections sit together"
+                        "the section sits apart from {c}'s other hand-written sections; each input's hand-written sections sit together"
                     ),
                 ));
             }
@@ -472,7 +477,7 @@ impl Archive {
 /// repeats one. For a hand-written variant, also each line the base can't
 /// satisfy: a path the base lacks, or one the variant lays over it. Go:
 /// checkDelete.
-fn check_delete(v: &VariantCase, base: &BTreeMap<String, Vec<u8>>) -> Vec<Problem> {
+fn check_delete(v: &VariantInput, base: &BTreeMap<String, Vec<u8>>) -> Vec<Problem> {
     let mut ps = Vec::new();
     let section = format!("{}{DELETE}", v.prefix());
     let mut seen: HashMap<&str, usize> = HashMap::new();
@@ -482,7 +487,7 @@ fn check_delete(v: &VariantCase, base: &BTreeMap<String, Vec<u8>>) -> Vec<Proble
             "the section is empty; a variant that removes nothing has no delete section".to_owned(),
         ));
     }
-    let variant = v.kind == CaseKind::Variant;
+    let variant = v.kind == InputKind::Variant;
     for (i, p) in v.delete.iter().enumerate() {
         let n = i + 1;
         let overlaid = v.overlay.contains_key(p);
@@ -514,10 +519,10 @@ fn check_delete(v: &VariantCase, base: &BTreeMap<String, Vec<u8>>) -> Vec<Proble
 
 /// Each path of a variant's input view that is the directory of another.
 /// Go: checkNested.
-fn check_nested(v: &VariantCase, view: &BTreeMap<String, Vec<u8>>) -> Vec<Problem> {
+fn check_nested(v: &VariantInput, view: &BTreeMap<String, Vec<u8>>) -> Vec<Problem> {
     nested(view)
         .into_iter()
-        .map(|n| problem(&v.case(), format!("the variant's input view holds {n}")))
+        .map(|n| problem(&v.input(), format!("the variant's input view holds {n}")))
         .collect()
 }
 
@@ -545,7 +550,7 @@ impl Archive {
     pub fn variant_descriptions(&self) -> Vec<Problem> {
         let mut ps = Vec::new();
         for v in variants(self) {
-            if v.kind != CaseKind::Variant {
+            if v.kind != InputKind::Variant {
                 continue;
             }
             let section = format!("{}{ABOUT}", v.prefix());

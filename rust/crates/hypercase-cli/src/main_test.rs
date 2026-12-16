@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use hypercase::archive::{self, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
 use hypercase::internal::gittest::{self, Repo};
-use hypercase::internal::registry::{IssueLink, Path, Property, RAW_INPUT, Registry, Suite};
+use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite};
 use hypercase::internal::{diff, osfs, revmap};
 use hypercase::toolchain::MANIFEST;
 use jenny::fs;
@@ -129,7 +129,7 @@ pub(crate) fn mapped(data: &str) -> String {
         cells.entry(dir).or_default()
     }
     for s in archive::parse(data.as_bytes()).sections {
-        let (case, rest) = archive::split_case(&s.name);
+        let (case, rest) = archive::split_input(&s.name);
         let prefix = match case {
             Some((_, "")) => continue, // a section no case holds
             Some((kind, name)) => format!("{}/{name}/", kind.as_str()),
@@ -200,7 +200,7 @@ pub(crate) fn module_registry() -> Registry {
             pattern: r"sheets#(\d+)".to_owned(),
             url: SHEETS_LINK.to_owned(),
         }],
-        properties: vec![Property {
+        flaws: vec![Flaw {
             name: "circular".to_owned(),
             description: "A loop.".to_owned(),
         }],

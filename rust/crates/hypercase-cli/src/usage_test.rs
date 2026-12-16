@@ -150,7 +150,7 @@ fn test_missing_blob() {
 /// section it can't place is a problem instead (test_problems).
 #[test]
 fn test_archive_form() {
-    const HEAD: &str = "A case.\n-- in/sheet/A1 --\n1\n";
+    const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
     let table: &[(&str, &str, &str)] = &[
         (
             "empty",
@@ -208,9 +208,9 @@ fn test_archive_form() {
             "out/calc/outcome: the section appears twice",
         ),
         (
-            "a blank properties line",
-            "-- properties --\ncircular\n\n",
-            "properties, line 2: the line is blank",
+            "a blank flaws line",
+            "-- flaws --\ncircular\n\n",
+            "flaws, line 2: the line is blank",
         ),
         (
             "a gaps line with no text",
@@ -218,24 +218,24 @@ fn test_archive_form() {
             "gaps, line 2: the line names evaluate and has no text",
         ),
         (
-            "two gaps lines for one cell",
+            "two gaps lines for one case",
             "-- gaps --\ncalc Waits on sheets#1.\ncalc Waits on sheets#2.\n",
-            "gaps, line 2: lines 1 and 2 both mark the cell of calc",
+            "gaps, line 2: lines 1 and 2 both mark the case of calc",
         ),
         (
-            "a perturbation's gaps line with no column",
+            "a perturbation's gaps line with no test",
             "-- gaps --\nperturbation/t Waits.\n",
-            r#"gaps, line 1: the line names perturbation/t, then "Waits.", which is not a column's name"#,
+            r#"gaps, line 1: the line names perturbation/t, then "Waits.", which is not a test's name"#,
         ),
         (
             "a perturbation's line in a variant's gaps",
             "-- variant/v/gaps --\nperturbation/t calc Waits.\n",
-            "variant/v/gaps, line 1: the line starts with perturbation/t, and a hand-written variant's gaps mark its own cells",
+            "variant/v/gaps, line 1: the line starts with perturbation/t, and a hand-written variant's gaps mark its own cases",
         ),
         (
-            "a blank line in a variant's properties",
-            "-- variant/v/properties --\ncircular\n\n",
-            "variant/v/properties, line 2: the line is blank",
+            "a blank line in a variant's flaws",
+            "-- variant/v/flaws --\ncircular\n\n",
+            "variant/v/flaws, line 2: the line is blank",
         ),
     ];
     cases(table.iter().map(|&(name, body, want)| {

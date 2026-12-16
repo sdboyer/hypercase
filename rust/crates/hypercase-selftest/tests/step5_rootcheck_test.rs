@@ -322,7 +322,7 @@ fn test_root_check_stale_entries() {
             ),
             (
                 "the property circular's description",
-                |g| g.properties[0].description = "A loop.".to_owned(),
+                |g| g.flaws[0].description = "A loop.".to_owned(),
                 format!(
                     "the property circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the property once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
                 ),
@@ -356,7 +356,7 @@ fn test_statements_of_another_package() {
         let mut s = sandbox("TestStatementsOfAnotherPackage", "shared");
         s.write(
             "testdata/script/loop.txtar",
-            b"A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- properties --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n",
+            b"A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n",
             "a case that states a property only b registers",
         );
         s.write(
@@ -394,7 +394,7 @@ fn test_root_check_archives() {
         );
         s.write(
             "testdata/script/loopy.txtar",
-            b"A case that states a property nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- properties --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n",
+            b"A case that states a property nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n",
             "a case with a property and a gaps line nothing declares",
         );
         s.write(

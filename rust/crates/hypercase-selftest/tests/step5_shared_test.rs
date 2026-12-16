@@ -145,13 +145,13 @@ fn test_update_rereads() {
         for edit in [
             "in/note/text",
             "comment",
-            "properties",
+            "flaws",
             "gaps\nformat A1 prints as =6. Waits on sheets#8.",
         ] {
             let section = edit.split_once('\n').map_or(edit, |(a, _)| a);
             let archive = format!("{bare}-- in/do/edit --\n{edit}\n").replacen(
                 "-- in/do/out/",
-                "-- in/note/text --\nA note.\n-- properties --\ncircular\n-- gaps --\nshout A1 is SIX. Waits on sheets#14.\n-- in/do/out/",
+                "-- in/note/text --\nA note.\n-- flaws --\ncircular\n-- gaps --\nshout A1 is SIX. Waits on sheets#14.\n-- in/do/out/",
                 1,
             );
             s.write(

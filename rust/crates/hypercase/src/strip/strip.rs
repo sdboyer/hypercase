@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use jenny::quote::quote;
 
 use crate::archive::{
-    Archive, CaseKind, CheckedArchive, LOCK_FILE, NAME_RULE, hand_written, modify, split_case,
+    Archive, CheckedArchive, InputKind, LOCK_FILE, NAME_RULE, hand_written, modify, split_input,
     valid_name,
 };
-use crate::internal::cells::{self, Cell};
+use crate::internal::cases::{self, Case};
 use crate::internal::walk;
 
 /// Which update-written sections [`archive`] removes. The default Selection
@@ -99,19 +99,19 @@ pub struct Frozen {
 /// writes nothing. It takes an archive whose form passed the check, the one
 /// kind `archive` strips.
 pub fn plan(a: &CheckedArchive, sel: &Selection) -> StripResult {
-    let marked = cells::marks(a);
+    let marked = cases::marks(a);
     let no_lifts = BTreeMap::new();
     let lifts = sel.file_lifts.as_ref().unwrap_or(&no_lifts);
     let mut r = StripResult::default();
     // Each frozen case's index in r.frozen.
-    let mut frozen: HashMap<Cell, usize> = HashMap::new();
+    let mut frozen: HashMap<Case, usize> = HashMap::new();
     for s in &a.archive().sections {
         if !selected(&s.name, sel) {
             continue;
         }
-        if let Some(c) = cells::of(&s.name)
+        if let Some(c) = cases::of(&s.name)
             && !sel.frozen
-            && cells::part(&s.name, lifts)
+            && cases::part(&s.name, lifts)
             && let Some(m) = marked.get(&c)
         {
             let i = match frozen.get(&c) {
@@ -119,8 +119,8 @@ pub fn plan(a: &CheckedArchive, sel: &Selection) -> StripResult {
                 None => {
                     let i = r.frozen.len();
                     r.frozen.push(Frozen {
-                        case: m.case.clone(),
-                        column: c.column.clone(),
+                        case: m.input.clone(),
+                        column: c.test.clone(),
                         gaps: m.gaps.clone(),
                         line: m.line,
                         sections: Vec::new(),
@@ -143,13 +143,13 @@ fn selected(name: &str, sel: &Selection) -> bool {
     if hand_written(name) {
         return false;
     }
-    let (case, _) = split_case(name);
+    let (case, _) = split_input(name);
     if !sel.perturbation.is_empty()
-        && !matches!(case, Some((CaseKind::Perturbation, cs)) if cs == sel.perturbation)
+        && !matches!(case, Some((InputKind::Perturbation, cs)) if cs == sel.perturbation)
     {
         return false;
     }
-    if !sel.column.is_empty() && !cells::of(name).is_some_and(|c| c.column == sel.column) {
+    if !sel.column.is_empty() && !cases::of(name).is_some_and(|c| c.test == sel.column) {
         return false;
     }
     true

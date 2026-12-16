@@ -8,10 +8,11 @@ use std::rc::Rc;
 use jenny::fs::Fs;
 
 use crate::archive::{
-    self, Archive, CaseKind, CheckedArchive, DECLINED, DELETE, GAPS, Gap, IN, Section, VariantCase,
+    self, Archive, CheckedArchive, DECLINED, DELETE, GAPS, Gap, IN, InputKind, Section,
+    VariantInput,
 };
 use crate::closing::{Claims, Closing, NoteKind, Notes, report};
-use crate::decl::Property;
+use crate::decl::Flaw;
 use crate::harness::{NodeRun, Plan};
 use crate::inputs::{made_origin, overlay_origin};
 use crate::internal::{diff, erase, registry};
@@ -29,8 +30,8 @@ use crate::suite::{RegisteredType, Ty};
 pub(crate) struct Perturbation {
     pub(crate) name: String,
     pub(crate) description: String,
-    pub(crate) gives: Vec<Property>,
-    pub(crate) keeps: Vec<Property>,
+    pub(crate) gives: Vec<Flaw>,
+    pub(crate) keeps: Vec<Flaw>,
     /// The corpus type it is of.
     pub(crate) go_type: Ty,
     pub(crate) probe: Option<erase::ProbeFn>,
@@ -196,16 +197,16 @@ impl Runner {
 /// perturbation's is made when its archive is planned, so a perturbation runs
 /// once per base, outside the cells. Go: plannedVariant.
 pub(crate) struct PlannedVariant {
-    pub(crate) kind: CaseKind,
+    pub(crate) kind: InputKind,
     pub(crate) name: String,
     pub(crate) about: Vec<u8>,
     /// The section that holds the variant's gaps lines.
     pub(crate) gaps_at: String,
     pub(crate) properties: Vec<String>,
     pub(crate) gaps: Vec<Gap>,
-    /// What the archive holds of the variant. Go: the zero VariantCase for
+    /// What the archive holds of the variant. Go: the zero VariantInput for
     /// a perturbation's variant the archive holds nothing of.
-    pub(crate) committed: Option<VariantCase>,
+    pub(crate) committed: Option<VariantInput>,
 
     /// A perturbation's variant's perturbation.
     pub(crate) tr: Option<Rc<Perturbation>>,
@@ -290,18 +291,18 @@ impl Runner {
         base: &archive::Base,
     ) -> Vec<PlannedVariant> {
         let mut vs = Vec::new();
-        let mut committed: BTreeMap<String, VariantCase> = BTreeMap::new();
+        let mut committed: BTreeMap<String, VariantInput> = BTreeMap::new();
         for v in a.variants() {
-            if v.kind == CaseKind::Perturbation {
+            if v.kind == InputKind::Perturbation {
                 committed.insert(v.name.clone(), v);
                 continue;
             }
             vs.push(PlannedVariant {
-                kind: CaseKind::Variant,
+                kind: InputKind::Variant,
                 name: v.name.clone(),
                 about: v.about.clone(),
                 gaps_at: format!("{}{GAPS}", v.prefix()),
-                properties: v.properties.clone(),
+                properties: v.flaws.clone(),
                 gaps: v.gaps.clone(),
                 committed: Some(v),
                 tr: None,
@@ -315,11 +316,11 @@ impl Runner {
         }
         let mut trs = p.root.perturbations.clone();
         trs.sort_by(|a, b| a.name.cmp(&b.name));
-        let (stated, gaps) = (a.properties(), a.gaps());
+        let (stated, gaps) = (a.flaws(), a.gaps());
         let mut view = None;
         for tr in trs {
             let mut v = PlannedVariant {
-                kind: CaseKind::Perturbation,
+                kind: InputKind::Perturbation,
                 name: tr.name.clone(),
                 about: tr.description.clone().into_bytes(),
                 gaps_at: GAPS.to_owned(),
@@ -338,7 +339,7 @@ impl Runner {
                 sections: Vec::new(),
                 run: VariantRun::HandWritten,
             };
-            let (properties, neither) = registry::variant_properties(
+            let (properties, neither) = registry::variant_flaws(
                 &property_names(&tr.gives),
                 &property_names(&tr.keeps),
                 &stated,
@@ -481,7 +482,7 @@ fn make_variant(v: &mut PlannedVariant, base: &archive::Base, view: &archive::Vi
         v.fix = "Fix its jenny.".to_owned();
         return;
     }
-    let sections = base.variant_sections(CaseKind::Perturbation, &tr.name, &files);
+    let sections = base.variant_sections(InputKind::Perturbation, &tr.name, &files);
     if sections.is_empty() {
         v.problem = format!(
             "{} made an input view equal to the base's. A variant changes the base.",
@@ -753,7 +754,7 @@ impl Runner {
                     format!(
                         "{} marks the cell of {}, and {} declines the base: {}",
                         c.gap_at(g),
-                        g.cell(),
+                        g.case(),
                         v.name,
                         v.declined
                     ),

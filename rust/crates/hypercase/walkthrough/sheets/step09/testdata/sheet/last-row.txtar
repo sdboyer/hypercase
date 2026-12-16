@@ -1,7 +1,7 @@
 A1048576, on the sheet's last row, refers to itself.
 -- in/sheet/A1048576 --
 =A1048576
--- properties --
+-- flaws --
 circular
 -- out/calc/error.txt --
 A1048576 -> A1048576: cycle

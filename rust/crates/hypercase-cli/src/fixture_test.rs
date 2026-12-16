@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
-    Check, Classifier, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink, Lift, Output, Path,
-    Perturbation, Property, Registry, Suite, Type,
+    Check, Classifier, Flaw, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink, Lift, Output,
+    Path, Perturbation, Registry, Suite, Type,
 };
 use hypercase::toolchain::MANIFEST;
 
@@ -37,7 +37,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         pattern: r"sheets#(\d+)".to_owned(),
         url: link.to_owned(),
     }];
-    let prop = |name: &str, description: &str| Property {
+    let prop = |name: &str, description: &str| Flaw {
         name: name.to_owned(),
         description: description.to_owned(),
     };
@@ -154,7 +154,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                 codes: true,
                 positions: true,
                 issue_links: links.clone(),
-                properties: props.clone(),
+                flaws: props.clone(),
                 types: vec![owner],
                 lifts: vec![parse, resolve],
                 suites: vec![evaluate],
@@ -163,6 +163,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                     description:
                         "Every code the formula evaluator defines is the code of some case's error."
                             .to_owned(),
+                    ..Check::default()
                 }]),
                 ..Registry::default()
             }),
@@ -179,7 +180,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                 codes: true,
                 positions: true,
                 issue_links: links.clone(),
-                properties: props.clone(),
+                flaws: props.clone(),
                 types: vec![sheet.clone()],
                 lifts: vec![used],
                 suites: vec![suite(
@@ -204,7 +205,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                 codes: true,
                 positions: true,
                 issue_links: links,
-                properties: props,
+                flaws: props,
                 types: vec![sheet.clone()],
                 suites: vec![suite(
                     "calc",
@@ -262,7 +263,7 @@ const LOOP_A: &str = r#"A1 and B1 refer to each other.
 =B1
 -- in/sheet/B1 --
 =A1
--- properties --
+-- flaws --
 circular
 -- out/calc/error.txt --
 A1 -> B1 -> A1: cycle
@@ -294,7 +295,7 @@ const LOOP_B: &str = r#"A1 and B1 refer to each other.
 =B1
 -- in/sheet/B1 --
 =A1
--- properties --
+-- flaws --
 circular
 -- out/calc/error.txt --
 cycle: A1 -> B1 -> A1
@@ -347,7 +348,7 @@ passed
 passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1

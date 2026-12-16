@@ -14,14 +14,14 @@ use jenny::fs::valid_path;
 use jenny::quote::{quote, quote_bytes};
 
 use crate::archive::{
-    self, Archive, Base, CaseKind, CheckedArchive, Code, DECLINED, DELETE, Detail, GAPS, Gap, IN,
-    OUT, Outcome, Section, parse_outcome, split_case, valid_name,
+    self, Archive, Base, CheckedArchive, Code, DECLINED, DELETE, Detail, GAPS, Gap, IN, InputKind,
+    OUT, Outcome, Section, parse_outcome, split_input, valid_name,
 };
 use crate::closing::{
     Claims, Closing, NoteKind, Notes, OBSERVE, report, skipped as skipped_outcome,
     stopped as stopped_outcome,
 };
-use crate::decl::{CodesFn, IssueLink, PositionsFn, Property, Range, RenderErrorFn};
+use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Range, RenderErrorFn};
 use crate::harness::{self, CellRun, NodeRun, Plan, Selection};
 use crate::inputs::{Origin, base_origin};
 use crate::internal::{diff, osfs, registry, root as introot, shell, walk};
@@ -205,7 +205,7 @@ pub(crate) struct Runner {
     pub(crate) root_rel: String,
     pub(crate) corpus_root: String,
     pub(crate) root_package: bool,
-    pub(crate) properties: Vec<Property>,
+    pub(crate) properties: Vec<Flaw>,
     pub(crate) types: Vec<Rc<RegisteredType>>,
     /// The lifts, owned and used.
     pub(crate) lifts: Vec<Rc<RegisteredLift>>,
@@ -494,12 +494,12 @@ impl Runner {
 /// Gives". Go: checkRegistered, which looks the property up in the
 /// package's registrations, as `registered` holds them.
 pub(crate) fn check_registered(
-    registered: &[Property],
+    registered: &[Flaw],
     t: &mut NodeRun<'_>,
     what: &str,
     verb: &str,
     list: &str,
-    ps: &[Property],
+    ps: &[Flaw],
 ) -> bool {
     let mut ok = true;
     for p in ps {
@@ -976,7 +976,7 @@ impl ACase {
 
     /// The known gap that marks a column's cell, if any.
     pub(crate) fn gap(&self, col: &str) -> Option<&Gap> {
-        self.gaps.iter().find(|g| g.column == col)
+        self.gaps.iter().find(|g| g.test == col)
     }
 
     /// A gaps line, in a message.
@@ -1040,7 +1040,7 @@ fn emit_case(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedCase>) 
         "",
         pc.a.archive().comment.clone(),
         GAPS,
-        pc.a.properties(),
+        pc.a.flaws(),
         gaps,
     ));
     let w = Rc::new(RefCell::new(CaseWrites::default()));
@@ -1174,8 +1174,8 @@ impl CaseWrites {
         {
             return true;
         }
-        let (case, rest) = split_case(section);
-        let Some((CaseKind::Perturbation, name)) = case else {
+        let (case, rest) = split_input(section);
+        let Some((InputKind::Perturbation, name)) = case else {
             return false;
         };
         if !self.replace.iter().any(|n| n == name) {

@@ -1,10 +1,10 @@
 # hypercase in Rust
 
 A Rust implementation of hypercase, ported from the Go implementation at
-commit `38d7609`, whose registries are format 12. The Go implementation on
-main is ahead of it. Where the two read the same corpus, they are meant to
-write the same bytes: the same registries, records, archives, transcripts
-and reports.
+commit `38d7609`, and being caught up with main at `95db1046`. Its
+registries are format 15, as main's are. Where the two read the same
+corpus, they are meant to write the same bytes: the same registries,
+records, archives, transcripts and reports.
 
 ## Layout
 
@@ -54,9 +54,6 @@ catching up that makes them pass. A line of `pending.txt` gives that part
 as its reason, and a test outside the self-tests is ignored with the
 reason `catch-up: <part>`. The parts are:
 
-- `C1a`: registry formats 13 to 15, the archive's sections for flaws,
-  properties and the gaps a base's variants share, and cases in place of
-  cells.
 - `C1b`: the words: case, test and input in place of cell, column and
   case, flaw for what a test reads with `has`, the words for a known gap,
   and the command's two-dash flags where a message names them.

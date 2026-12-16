@@ -13,7 +13,8 @@ use serde_json::Value;
 
 use crate::internal::json;
 use crate::internal::registry::{
-    Check, Classifier, IssueLink, Lift, Output, Path, Perturbation, Property, Registry, Suite, Type,
+    Check, Classifier, CrossCheck, Flaw, Hypothesis, IssueLink, Lift, Output, Path, Perturbation,
+    Predicate, Prediction, Property, Registry, Suite, Type,
 };
 
 /// A registry type with a value whose every field is set: each string
@@ -74,6 +75,7 @@ impl Populated for Registry {
             codes: true,
             positions: true,
             issue_links: vec![IssueLink::populated()],
+            flaws: vec![Flaw::populated()],
             properties: vec![Property::populated()],
             types: vec![Type::populated()],
             lifts: vec![Lift::populated()],
@@ -88,6 +90,15 @@ impl Populated for IssueLink {
         IssueLink {
             pattern: "x".to_owned(),
             url: "x".to_owned(),
+        }
+    }
+}
+
+impl Populated for Flaw {
+    fn populated() -> Flaw {
+        Flaw {
+            name: "x".to_owned(),
+            description: "x".to_owned(),
         }
     }
 }
@@ -171,6 +182,49 @@ impl Populated for Check {
         Check {
             name: "x".to_owned(),
             description: "x".to_owned(),
+            hypothesis: Some(Hypothesis::populated()),
+            cross_check: Some(CrossCheck::populated()),
+        }
+    }
+}
+
+impl Populated for CrossCheck {
+    fn populated() -> CrossCheck {
+        CrossCheck {
+            tests: vec!["x".to_owned()],
+            files: vec!["x".to_owned()],
+        }
+    }
+}
+
+impl Populated for Hypothesis {
+    fn populated() -> Hypothesis {
+        Hypothesis {
+            property: "x".to_owned(),
+            predicate: Some(Predicate::populated()),
+            predictions: vec![Prediction::populated()],
+        }
+    }
+}
+
+impl Populated for Predicate {
+    fn populated() -> Predicate {
+        Predicate {
+            description: "x".to_owned(),
+            consumes: "x".to_owned(),
+            corpora: vec!["x".to_owned()],
+            paths: vec![Path::populated()],
+        }
+    }
+}
+
+impl Populated for Prediction {
+    fn populated() -> Prediction {
+        Prediction {
+            test: "x".to_owned(),
+            p: "x".to_owned(),
+            anti_p: "x".to_owned(),
+            same_outcome: true,
         }
     }
 }

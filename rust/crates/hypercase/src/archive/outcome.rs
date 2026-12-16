@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/outcome.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/archive/outcome.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeSet;
@@ -12,7 +12,7 @@ use crate::internal::utf8;
 /// `out/<test>/outcome`, and the same under a variant's prefix.
 pub const OUTCOME_FILE: &str = "outcome";
 
-/// The name of a frozen case's failure messages, beside its outcome: what
+/// The name of a known gap's failure messages, beside its outcome: what
 /// its test reported, each message ending in a newline. Like the outcome,
 /// it is part of the verdict, and the inputs file doesn't map it.
 pub const FAILURE_FILE: &str = "failure";
@@ -32,8 +32,8 @@ const CODES_KEY: &str = "codes";
 const READS_KEY: &str = "reads";
 
 /// A case's outcome, as its outcome file holds it: the test's verdict on
-/// the case, with the codes of the error the case wrote and the properties
-/// its test read. Each state carries exactly the parts its format gives it,
+/// the case, with the codes of the error the case wrote and the flaws its
+/// test read. Each state carries exactly the parts its format gives it,
 /// so every Outcome is one an outcome file holds. Go: Outcome, a struct of
 /// State, Detail, Codes and Reads, whose Check reports what makes one no
 /// file holds. A code and a detail are bytes, as Go's strings are, so one
@@ -54,7 +54,7 @@ const READS_KEY: &str = "reads";
 pub enum Outcome {
     /// The test passed, with a classifier's detail or none, the codes of
     /// the error it wrote, sorted byte by byte and each once, and the
-    /// properties it read.
+    /// flaws it read.
     Passed {
         detail: Option<Detail>,
         codes: BTreeSet<Code>,
@@ -66,7 +66,7 @@ pub enum Outcome {
         codes: BTreeSet<Code>,
         reads: BTreeSet<Name>,
     },
-    /// The test panicked, after it read these properties.
+    /// The test panicked, after it read these flaws.
     Panicked { reads: BTreeSet<Name> },
     /// Lifting stopped, at the named lift.
     Stopped { lift: Name },
@@ -107,7 +107,7 @@ impl Outcome {
         }
     }
 
-    /// The properties the case's test read: none for a stopped or a
+    /// The flaws the case's test read: none for a stopped or a
     /// skipped case, which ran nothing.
     pub fn reads(&self) -> Option<&BTreeSet<Name>> {
         match self {
@@ -131,7 +131,7 @@ impl Outcome {
     /// stopped <lift>
     /// skipped <reason>
     /// codes <code> <code>
-    /// reads <property> <property>
+    /// reads <flaw> <flaw>
     /// ```
     pub fn format(&self) -> Vec<u8> {
         let mut b = self.state().as_bytes().to_vec();
@@ -271,7 +271,7 @@ struct Parts<'a> {
 impl Parts<'_> {
     /// What makes the outcome one no outcome file holds. Each code holds no
     /// space, semicolon, carriage return or newline, and the codes are
-    /// sorted, each once; each read is a property's name, and the reads are
+    /// sorted, each once; each read is a flaw's name, and the reads are
     /// sorted, each once; the detail is one line with no space at either
     /// end and no semicolon; and each state has the parts its format gives
     /// it. Go: Outcome.Check.
@@ -311,7 +311,7 @@ impl Parts<'_> {
         for (i, r) in reads.iter().enumerate() {
             if !std::str::from_utf8(r).is_ok_and(valid_name) {
                 return Err(jenny::Error::new(format!(
-                    "an outcome's reads are properties' names, and {} is no property's name",
+                    "an outcome's reads are flaws' names, and {} is no flaw's name",
                     quote_bytes(r)
                 )));
             }
@@ -361,7 +361,7 @@ impl Parts<'_> {
                     std::str::from_utf8(r)
                         .ok()
                         .and_then(Name::parse)
-                        .expect("a checked property's name")
+                        .expect("a checked flaw's name")
                 })
                 .collect()
         };

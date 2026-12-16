@@ -6,11 +6,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use jenny::quote::quote;
 
 use crate::archive::{
-    self, CaseKind, GAPS, Gap, NAME_RULE, OUT, PERTURBATION, PROPERTIES, VIA, split_case,
-    valid_name,
+    self, FLAWS, GAPS, Gap, InputKind, NAME_RULE, OUT, PERTURBATION, VIA, split_input, valid_name,
 };
 use crate::harness::NodeRun;
-use crate::internal::{cells, osfs, registry, walk};
+use crate::internal::{cases, osfs, registry, walk};
 use crate::run::{Runner, and_list, problem_lines, problem_list};
 use crate::toolchain::{ROOT, TEST_FILE};
 
@@ -243,7 +242,7 @@ impl Runner {
                     owners.entry(k).or_default().push(g.pkg.clone());
                 }
             }
-            for p in &g.reg.properties {
+            for p in &g.reg.flaws {
                 let entries = prop_entries.entry(p.name.clone()).or_default();
                 if !entries.contains_key(&p.description) {
                     prop_order
@@ -976,18 +975,18 @@ impl Runner {
                         "{rel}: {section}, line {}, names perturbation/{}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
                         g.line, g.perturbation
                     ));
-                } else if !cx.cols.contains(&g.column) {
+                } else if !cx.cols.contains(&g.test) {
                     t.error(format_args!(
                         "{rel}: {section}, line {}, names {}, and no registry has a column of that name over the corpus {corpus}.\nRegister the column, or remove the line.",
-                        g.line, g.column
+                        g.line, g.test
                     ));
                 }
             }
         };
-        stated(t, PROPERTIES, &a.properties());
+        stated(t, FLAWS, &a.flaws());
         marked(t, GAPS, &a.gaps());
         for v in a.variants() {
-            stated(t, &format!("{}{PROPERTIES}", v.prefix()), &v.properties);
+            stated(t, &format!("{}{FLAWS}", v.prefix()), &v.flaws);
             marked(t, &format!("{}{GAPS}", v.prefix()), &v.gaps);
         }
 
@@ -996,7 +995,7 @@ impl Runner {
         // as strip reads the archive's cells, knowing what the registries
         // say of the columns over the corpus.
         let mut kept: HashMap<Claim, Vec<String>> = HashMap::new();
-        let marks = cells::marks(&a);
+        let marks = cases::marks(&a);
         // Go: appending to unclaimed, then keep.
         let mut add = |c: Claim, section: &str| {
             if let Some(l) = strip_keeps(&marks, section, cx.file_lifts) {
@@ -1008,8 +1007,8 @@ impl Runner {
             unclaimed.entry(c).or_default().push(section.to_owned());
         };
         for s in &raw.sections {
-            let (case, rest) = split_case(&s.name);
-            if let Some((CaseKind::Perturbation, name)) = case
+            let (case, rest) = split_input(&s.name);
+            if let Some((InputKind::Perturbation, name)) = case
                 && !cx.perturbations.contains(name)
             {
                 // archive::check refuses a perturbation's name that breaks the
@@ -1120,12 +1119,12 @@ impl Runner {
 /// `file_lifts` says which columns over its corpus are file lifts. Go:
 /// stripKeeps, returning `(string, bool)`.
 fn strip_keeps(
-    marks: &BTreeMap<cells::Cell, cells::Mark>,
+    marks: &BTreeMap<cases::Case, cases::Mark>,
     section: &str,
     file_lifts: &BTreeMap<String, bool>,
 ) -> Option<String> {
-    let c = cells::of(section)?;
-    if !cells::part(section, file_lifts) {
+    let c = cases::of(section)?;
+    if !cases::part(section, file_lifts) {
         return None;
     }
     let m = marks.get(&c)?;

@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/archive.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/archive/archive.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -7,9 +7,9 @@ use std::fmt;
 use jenny::fs::valid_path;
 use jenny::quote::{quote, quote_bytes};
 
-use super::sections::{line_string, lines, parse_gaps_in, parse_properties_in};
+use super::sections::{line_string, lines, parse_flaws_in, parse_gaps_in, parse_properties_in};
 use super::variants::{check_variant, variant_order};
-use super::{CaseKind, DECLINED, DELETE, View, split_case};
+use super::{DECLINED, DELETE, InputKind, View, split_input};
 use crate::internal::{txtar, utf8};
 
 /// A parsed archive: its comment, which describes the base, and its
@@ -29,9 +29,10 @@ pub struct Section {
 
 /// An archive whose form [`Archive::check`] found no problem in. The
 /// runner and strip take only a CheckedArchive, so the readers that are
-/// meant for an archive of a sound form, [`CheckedArchive::properties`],
-/// [`CheckedArchive::gaps`] and [`CheckedArchive::variants`], read no
-/// other. Its field is private, and `check` is the only way to make one.
+/// meant for an archive of a sound form, [`CheckedArchive::flaws`],
+/// [`CheckedArchive::properties`], [`CheckedArchive::gaps`] and
+/// [`CheckedArchive::variants`], read no other. Its field is private, and
+/// `check` is the only way to make one.
 #[derive(Clone, Debug)]
 pub struct CheckedArchive {
     archive: Archive,
@@ -139,7 +140,7 @@ impl Archive {
                 IN => ps.extend(check_in(&s.name, rest)),
                 OUT => ps.extend(check_out(&s.name, rest)),
                 VIA => ps.extend(check_via_name(&s.name, rest)),
-                PROPERTIES | GAPS => {
+                FLAWS | PROPERTIES | GAPS => {
                     if !rest.is_empty() {
                         ps.push(problem(
                             &s.name,
@@ -147,16 +148,16 @@ impl Archive {
                         ));
                         continue;
                     }
-                    if top == PROPERTIES {
-                        ps.extend(parse_properties_in(&s.name, &s.data).1);
-                    } else {
-                        ps.extend(parse_gaps_in(&s.name, &s.data).1);
+                    match top {
+                        FLAWS => ps.extend(parse_flaws_in(&s.name, &s.data).1),
+                        PROPERTIES => ps.extend(parse_properties_in(&s.name, &s.data).1),
+                        _ => ps.extend(parse_gaps_in(&s.name, &s.data).1),
                     }
                 }
                 _ => {
                     // VARIANT or PERTURBATION.
-                    let (case, vrest) = split_case(&s.name);
-                    let (kind, name) = case.expect("a section under variant/ or perturbation/");
+                    let (input, vrest) = split_input(&s.name);
+                    let (kind, name) = input.expect("a section under variant/ or perturbation/");
                     ps.extend(check_variant(s, kind, name, vrest));
                 }
             }
@@ -174,6 +175,7 @@ impl Archive {
 pub const IN: &str = "in";
 pub const OUT: &str = "out";
 pub const VIA: &str = "via";
+pub const FLAWS: &str = "flaws";
 pub const PROPERTIES: &str = "properties";
 pub const GAPS: &str = "gaps";
 pub const VARIANT: &str = "variant";
@@ -189,7 +191,7 @@ pub const PARAMS_TREE: &str = "params";
 pub const CHECKS_DIR: &str = "checks";
 
 /// The closed set. Go: topLevel.
-const TOP_LEVEL: [&str; 7] = [IN, OUT, VIA, PROPERTIES, GAPS, VARIANT, PERTURBATION];
+const TOP_LEVEL: [&str; 8] = [IN, OUT, VIA, FLAWS, PROPERTIES, GAPS, VARIANT, PERTURBATION];
 
 /// Go: strings.Cut, of which the found flag is dropped.
 pub(super) fn cut<'a>(s: &'a str, sep: &str) -> (&'a str, &'a str) {
@@ -204,8 +206,8 @@ fn trim_suffix<'a>(s: &'a str, suffix: &str) -> &'a str {
 /// Whether a section of the given name is written by a person and never
 /// touched by an update. The answer depends on the name alone.
 pub fn hand_written(name: &str) -> bool {
-    let (case, rest) = split_case(name);
-    if let Some((CaseKind::Perturbation, _)) = case {
+    let (input, rest) = split_input(name);
+    if let Some((InputKind::Perturbation, _)) = input {
         return false;
     }
     let (top, _) = cut(rest, "/");
@@ -259,7 +261,7 @@ pub(super) fn check_in(section: &str, rest: &str) -> Vec<Problem> {
     if tree == PARAMS_TREE {
         return vec![problem(
             section,
-            "the tree name params is reserved: a column's parameters are fixed in Go, or derived from the archive's name, and an archive carries none".to_owned(),
+            "the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none".to_owned(),
         )];
     }
     Vec::new()
@@ -268,12 +270,12 @@ pub(super) fn check_in(section: &str, rest: &str) -> Vec<Problem> {
 /// The problems of an output's name: `section` is the whole name, and
 /// `rest` its part below out/. Go: checkOut.
 pub(super) fn check_out(section: &str, rest: &str) -> Vec<Problem> {
-    let (col, file) = cut(rest, "/");
-    if col.is_empty() || file.is_empty() {
+    let (test, file) = cut(rest, "/");
+    if test.is_empty() || file.is_empty() {
         return vec![problem(
             section,
             format!(
-                "an output belongs under its column, as {}<column>/<file>",
+                "an output belongs under its test, as {}<test>/<file>",
                 trim_suffix(section, rest)
             ),
         )];
@@ -467,13 +469,13 @@ impl Archive {
         let mut groups: HashMap<String, Group> = HashMap::new();
         let mut perturbations = Vec::new();
         for s in &self.sections {
-            let (case, rest) = split_case(&s.name);
-            let c = match case {
+            let (input, rest) = split_input(&s.name);
+            let c = match input {
                 Some((kind, name)) => format!("{}/{name}", kind.as_str()),
                 None => String::new(),
             };
             let g = groups.entry(c.clone()).or_insert_with(|| {
-                if let Some((CaseKind::Perturbation, _)) = case {
+                if let Some((InputKind::Perturbation, _)) = input {
                     perturbations.push(c);
                 }
                 Group::default()
@@ -485,7 +487,7 @@ impl Archive {
                 &mut g.r#in
             } else if rest == DELETE {
                 &mut g.del
-            } else if matches!(case, Some((CaseKind::Perturbation, _))) && rest == DECLINED {
+            } else if matches!(input, Some((InputKind::Perturbation, _))) && rest == DECLINED {
                 &mut g.declined
             } else if top == VIA {
                 &mut g.via

@@ -50,7 +50,7 @@ B1 3
 passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
@@ -92,7 +92,7 @@ const TWICE_HAND: &str = r#"A1 is twice B1.
 3
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
@@ -884,7 +884,7 @@ A1 6
 B1 3
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
--- variant/cycle/properties --
+-- variant/cycle/flaws --
 circular
 -- variant/cycle/gaps --
 {CYCLE_GAPS}-- variant/cycle/in/sheet/B1 --
@@ -1200,7 +1200,7 @@ fn test_strip_frozen_via() {
             1,
             &["-column", "resolve"],
             &[
-                "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: unknown field `nope`, expected one of `format`, `updateVar`, `corpusRoot`, `rootPackage`, `codes`, `positions`, `issueLinks`, `properties`, `types`, `lifts`, `suites`, `checks` at line 2 column 8. So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip -column resolve again.\n",
+                "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: unknown field `nope`, expected one of `format`, `updateVar`, `corpusRoot`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `lifts`, `suites`, `checks` at line 2 column 8. So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip -column resolve again.\n",
             ],
         );
         same_tree(&top.path, &files);
@@ -1230,7 +1230,7 @@ fn test_strip_frozen_via() {
         1,
         &["-column", "resolve"],
         &[
-            "hypercase strip: testdata/hypercase.json can't be read as a registry: the lift resolve runs over testdata/sheet/, and has paths from none, where a registry gives each column one path from each corpus it runs over, in the same order. So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip -column resolve again.\n",
+            "hypercase strip: testdata/hypercase.json can't be read as a registry: the lift resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip -column resolve again.\n",
         ],
     );
     same_tree(&top.path, &files);
@@ -1265,7 +1265,7 @@ fn test_strip_problems() {
     let r = strip_in(&top.path, "", &[]);
     let want = format!(
         "a/b/c/testdata/hypercase.json{KEPT}format/testdata/hypercase.json{KEPT}testdata/csv/prices.txtar: removed {} sections
-testdata/hypercase.json{KEPT}testdata/sheet/notes.txtar: left as it was: the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out. Fix the archive by hand, then run hypercase strip again.
+testdata/hypercase.json{KEPT}testdata/sheet/notes.txtar: left as it was: the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out. Fix the archive by hand, then run hypercase strip again.
 testdata/sheet/old/y.txtar: left as it was: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no case. Move it into a corpus's directory, or delete it, then run hypercase strip again.
 testdata/sheet/twice.txtar: removed {} sections
 testdata/sheet/twin.txtar: left as it was: the archive has problems of form, so no update writes it: out/evaluate/outcome: the section appears twice. Fix the archive by hand, then run hypercase strip again.

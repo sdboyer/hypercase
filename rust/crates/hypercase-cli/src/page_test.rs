@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{IssueLink, Perturbation, Property, Registry, Type};
+use hypercase::internal::registry::{Flaw, IssueLink, Perturbation, Registry, Type};
 use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
@@ -228,9 +228,9 @@ fn test_page_properties() {
     );
 }
 
-/// A property of the registry, by name and description.
-pub(crate) fn property(name: &str, description: &str) -> Property {
-    Property {
+/// A flaw of the registry, by name and description.
+pub(crate) fn flaw(name: &str, description: &str) -> Flaw {
+    Flaw {
         name: name.to_owned(),
         description: description.to_owned(),
     }
@@ -280,8 +280,8 @@ pub(crate) fn corpus_type(
 #[test]
 fn test_page_perturbation_properties() {
     const ARCHIVE: &str = concat!(
-        "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nfailed\n",
-        "-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/properties --\ncircular\n-- variant/v/out/calc/outcome --\nfailed\n",
+        "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/outcome --\nfailed\n",
+        "-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/flaws --\ncircular\n-- variant/v/out/calc/outcome --\nfailed\n",
         "-- perturbation/t/in/sheet/A1 --\n=A1\n-- perturbation/t/in/sheet/B1 --\n=B9\n-- perturbation/t/out/calc/outcome --\nfailed\n",
     );
     const DANGLING: &str = r#"<span class="prop" title="A reference to nothing.">dangling</span>"#;
@@ -309,9 +309,9 @@ fn test_page_perturbation_properties() {
     cases(table.iter().map(|&(name, keeps, want, unwants)| {
         let f: Box<dyn FnOnce()> = Box::new(move || {
             let mut reg = module_registry();
-            reg.properties.extend([
-                property("dangling", "A reference to nothing."),
-                property("orphan", "A cell nothing refers to."),
+            reg.flaws.extend([
+                flaw("dangling", "A reference to nothing."),
+                flaw("orphan", "A cell nothing refers to."),
             ]);
             reg.types = vec![corpus_type(
                 "sheet",
@@ -351,8 +351,7 @@ fn test_page_perturbation_properties() {
     // variant's sections are left in the archive, or which a gaps line
     // names.
     let mut reg = module_registry();
-    reg.properties
-        .push(property("dangling", "A reference to nothing."));
+    reg.flaws.push(flaw("dangling", "A reference to nothing."));
     reg.types = vec![corpus_type(
         "sheet",
         "A sheet.",
@@ -370,11 +369,11 @@ fn test_page_perturbation_properties() {
         // looped declines both bases: it neither gives nor keeps dangling.
         (
             "orphan",
-            "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- out/calc/outcome --\nfailed\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
+            "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/outcome --\nfailed\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
         ),
         (
             "gap",
-            "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- properties --\ndangling\n-- gaps --\nperturbation/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nfailed\n",
+            "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nfailed\n",
         ),
     ]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));

@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/registry/registry_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/internal/registry/registry_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::any::type_name;
@@ -10,10 +10,10 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::{
-    ADDED, Check, Classifier, FORMAT, FormatError, INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE,
-    INPUTS_POSITIONS, IssueLink, Lift, OLDEST, Output, PARSE_CHECKS, Path, Perturbation, RAW_INPUT,
-    Registry, Suite, Type, find, find_fs, has_test_file, parse, parse_any, peek,
-    variant_properties,
+    ADDED, Check, Classifier, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
+    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, Lift, OLDEST, Output, PARSE_CHECKS, Path,
+    Perturbation, Predicate, Prediction, Property, RAW_INPUT, Registry, Suite, Type, find, find_fs,
+    has_test_file, one_match, parse, parse_any, peek, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
@@ -23,9 +23,8 @@ use crate::internal::{diff, json};
 /// A registry of an older format, which only [`peek`] reads. Go:
 /// olderData.
 const OLDER_DATA: &str = r#"{"format": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
-	"properties": [{"name": "circular", "description": "A loop."}],
 	"suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet",
-		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": ["circular"]}]}"#;
+		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": []}]}"#;
 
 fn strs(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| (*s).to_owned()).collect()
@@ -40,9 +39,11 @@ fn format_error_of(err: &jenny::Error) -> Option<i64> {
 /// TestParse: a registry of this hypercase's format reads back as what was
 /// marshaled; one of another format, older or newer, is a FormatError that
 /// names it; and what is no registry is refused as none. Marshal sorts a
-/// column's paths by corpus, and keeps each path's lifts in their order,
-/// the nearest to the column first, writing none as [], sorts the corpus
-/// checks by name, and records whether each suite has a probe. A registry
+/// test's paths by corpus, and keeps each path's lifts in their order,
+/// the nearest to the test first, writing none as [], sorts the corpus
+/// checks by name, keeps a cross-check's tests, by name or by pattern, in
+/// their order and sorts its files, and records whether each suite has a
+/// probe. A registry
 /// the update couldn't have written is refused: one whose paths it
 /// couldn't have planned, that records an Inputs registration refuses,
 /// that lists a corpus check twice, or that doesn't say whether a suite
@@ -61,7 +62,7 @@ fn test_parse() {
         "format {FORMAT} read back otherwise"
     );
     let text = String::from_utf8_lossy(&marshaled);
-    // Marshal sorts the perturbations by name, and their properties.
+    // Marshal sorts the perturbations by name, and their flaws.
     let trs = &got.types[0].perturbations;
     assert!(
         trs[0].name == "looped"
@@ -69,17 +70,51 @@ fn test_parse() {
             && text.contains(r#""keeps": [],"#),
         "the perturbations are written as {trs:?}"
     );
-    let want = vec![
-        Check {
-            name: "codes".to_owned(),
-            description: "Lists the codes.".to_owned(),
-        },
-        Check {
-            name: "failed".to_owned(),
-            description: "Lists the failed cases.".to_owned(),
-        },
-    ];
-    assert_eq!(got.checks, Some(want), "the corpus checks are written as");
+    let checks = got.checks.as_deref().unwrap_or_default();
+    let names: Vec<&str> = checks.iter().map(|c| c.name.as_str()).collect();
+    assert!(
+        names == ["circular", "codes", "failed", "same"]
+            && checks[1..].iter().all(|c| c.hypothesis.is_none()),
+        "the corpus checks, hypotheses and cross-checks are written as {checks:?}, want {names:?} with the last three with no hypothesis"
+    );
+    // Marshal keeps a cross-check's tests in the order declared, and sorts
+    // the files it compares. No other check has a cross-check.
+    let c = checks[3].cross_check.as_ref();
+    assert!(
+        c.is_some_and(|c| c.tests == strs(&["evaluate", "calc"])
+            && c.files == strs(&["error.txt", "values.txt"]))
+            && checks[..3].iter().all(|c| c.cross_check.is_none()),
+        "the cross-check same is written as {c:?}, and the checks as {checks:?}"
+    );
+    // A cross-check that gives its tests by pattern reads back as written.
+    let mut patterned = parse_now();
+    let patterns = strs(&["*-iterative", "*", "go-*"]);
+    patterned.checks.as_mut().expect("parseNow's checks")[3]
+        .cross_check
+        .as_mut()
+        .expect("parseNow's cross-check")
+        .tests = patterns.clone();
+    match parse(&patterned.marshal()) {
+        Ok(p)
+            if p.checks.as_ref().expect("checks")[3]
+                .cross_check
+                .as_ref()
+                .is_some_and(|c| c.tests == patterns) => {}
+        got => panic!(
+            "a cross-check by pattern reads back as {:?}; want its patterns in their order",
+            got.map_err(|e| e.to_string())
+        ),
+    }
+    // Marshal sorts a hypothesis's predictions by test, and its
+    // predicate's corpora and paths by corpus.
+    let h = checks[0].hypothesis.as_ref();
+    assert!(
+        h.is_some_and(|h| h.predictions[0].test == "evaluate"
+            && h.predicate.as_ref().is_some_and(
+                |p| p.corpora == strs(&["csv", "sheet"]) && p.paths[0].corpus == "csv"
+            )),
+        "the hypothesis circular is written as {h:?}"
+    );
     let (p, q) = (got.suites[0].probe, got.suites[1].probe);
     assert!(
         p == Some(true)
@@ -199,7 +234,7 @@ fn test_marshal_indent() {
 }
 
 /// A registry of today's format that the update could have written, with
-/// a column of each kind, and paths and output declarations of each kind
+/// a test of each kind, and paths and output declarations of each kind
 /// [`parse`] checks. Go: parseNow.
 fn parse_now() -> Registry {
     let out = |pattern: &str, description: &str, inputs: &str| Output {
@@ -286,25 +321,81 @@ fn parse_now() -> Registry {
             },
             lift("resolve", "sheet", vec![path("sheet", &["parse"])]),
             // A product file's pattern may match error.txt: no product file
-            // is a cell's error.txt.
+            // is a case's error.txt.
             Lift {
                 file: true,
                 product_files: vec![out("*", "A file.", INPUTS_FUNC)],
                 ..lift("import", "csv", vec![path("csv", &[])])
             },
         ],
+        properties: vec![Property {
+            name: "circular".to_owned(),
+            description: "A cycle.".to_owned(),
+        }],
         checks: Some(vec![
+            check("failed", "Lists the failed cases."),
+            check("codes", "Lists the codes."),
             Check {
-                name: "failed".to_owned(),
-                description: "Lists the failed cases.".to_owned(),
+                hypothesis: Some(Hypothesis {
+                    property: "circular".to_owned(),
+                    predicate: Some(Predicate {
+                        description: "Finds a cycle.".to_owned(),
+                        consumes: "*example.com/m.Parsed".to_owned(),
+                        corpora: strs(&["sheet", "csv"]),
+                        paths: vec![path("sheet", &["parse"]), path("csv", &["parse", "import"])],
+                    }),
+                    predictions: vec![
+                        Prediction {
+                            test: "resolve".to_owned(),
+                            p: "passed; codes S201".to_owned(),
+                            anti_p: "passed".to_owned(),
+                            same_outcome: false,
+                        },
+                        Prediction {
+                            test: "evaluate".to_owned(),
+                            p: "stopped resolve".to_owned(),
+                            ..Prediction::default()
+                        },
+                    ],
+                }),
+                ..check("circular", "Cycles stop evaluate.")
             },
             Check {
-                name: "codes".to_owned(),
-                description: "Lists the codes.".to_owned(),
+                cross_check: Some(CrossCheck {
+                    tests: strs(&["evaluate", "calc"]),
+                    files: strs(&["values.txt", "error.txt"]),
+                }),
+                ..check("same", "evaluate and calc give the same files.")
             },
         ]),
         ..Registry::default()
     }
+}
+
+/// A corpus check of the given name and description, neither a hypothesis
+/// nor a cross-check.
+fn check(name: &str, description: &str) -> Check {
+    Check {
+        name: name.to_owned(),
+        description: description.to_owned(),
+        ..Check::default()
+    }
+}
+
+/// The hypothesis of [`parse_now`]'s first check, as read back: circular.
+fn hypothesis(r: &mut Registry) -> &mut Hypothesis {
+    r.checks.as_mut().expect("parseNow's checks")[0]
+        .hypothesis
+        .as_mut()
+        .expect("parseNow's hypothesis")
+}
+
+/// The cross-check of [`parse_now`]'s last check, as read back: same.
+fn cross_check(r: &mut Registry) -> &mut CrossCheck {
+    r.checks.as_mut().expect("parseNow's checks")[3]
+        .cross_check
+        .as_mut()
+        .expect("parseNow's cross-check")
 }
 
 /// An edit of [`parse_now`]'s registry, read back by [`parse`], that the
@@ -323,7 +414,7 @@ const BY_HAND: &[ByHand] = &[
         edit: |r| {
             r.suites[1].paths.remove(0);
         },
-        want: "the suite evaluate runs over testdata/csv/ and testdata/sheet/, and has paths from testdata/sheet/, where a registry gives each column one path from each corpus it runs over, in the same order",
+        want: "the suite evaluate runs over testdata/csv/ and testdata/sheet/, and has paths from testdata/sheet/, where a registry gives each test one path from each corpus it runs over, in the same order",
     },
     ByHand {
         edit: |r| r.suites[1].paths.reverse(),
@@ -346,11 +437,11 @@ const BY_HAND: &[ByHand] = &[
     },
     ByHand {
         edit: |r| r.suites[1].paths[0].lifts[2] = "nosuch".to_owned(),
-        want: "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no lift of that name, where every lift on a column's path is one its package registers",
+        want: "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no lift of that name, where every lift on a test's path is one its package registers",
     },
     ByHand {
         edit: |r| r.lifts[2].paths[0].lifts = strs(&["resolve"]),
-        want: "the lift resolve's path from testdata/sheet/ names the lift itself, where a column's path names the lifts before it",
+        want: "the lift resolve's path from testdata/sheet/ names the lift itself, where a test's path names the lifts before it",
     },
     ByHand {
         edit: |r| {
@@ -358,7 +449,7 @@ const BY_HAND: &[ByHand] = &[
             let p = r.lifts[2].paths[0].clone();
             r.lifts[2].paths.push(p);
         },
-        want: "the lift resolve runs over testdata/sheet/ twice, where a registry lists each corpus a column runs over once",
+        want: "the lift resolve runs over testdata/sheet/ twice, where a registry lists each corpus a test runs over once",
     },
     ByHand {
         edit: |r| r.suites[0].paths[0].lifts = strs(&["parse"]),
@@ -366,7 +457,7 @@ const BY_HAND: &[ByHand] = &[
     },
     ByHand {
         edit: |r| r.suites[1].paths[1].lifts = strs(&["resolve", "parse", "parse"]),
-        want: "the suite evaluate's path from testdata/sheet/ names parse twice, where a column's path names each lift before it once",
+        want: "the suite evaluate's path from testdata/sheet/ names parse twice, where a test's path names each lift before it once",
     },
     ByHand {
         edit: |r| {
@@ -422,16 +513,125 @@ const BY_HAND: &[ByHand] = &[
     },
     ByHand {
         edit: |r| {
-            r.checks.get_or_insert_default().push(Check {
-                name: "codes".to_owned(),
-                description: "Lists them again.".to_owned(),
-            })
+            r.checks
+                .get_or_insert_default()
+                .push(check("codes", "Lists them again."))
         },
         want: "the registry lists the corpus check codes twice, where each corpus check a package registers has a name of its own",
     },
     ByHand {
         edit: |r| r.suites[1].probe = None,
         want: "the registry doesn't say whether the suite evaluate has a probe, where a registry records it for each suite",
+    },
+    ByHand {
+        edit: |r| {
+            let p = r.properties[0].clone();
+            r.properties.push(p);
+        },
+        want: "the registry lists the property circular twice, where a package registers each property once",
+    },
+    ByHand {
+        edit: |r| r.properties.clear(),
+        want: "the hypothesis circular classifies inputs by the property circular, which the registry doesn't list, where a package registers the property of each hypothesis it registers",
+    },
+    ByHand {
+        edit: |r| hypothesis(r).predictions.clear(),
+        want: "the hypothesis circular has no predictions, where registration refuses a hypothesis that predicts nothing",
+    },
+    ByHand {
+        edit: |r| hypothesis(r).predictions[0].test = String::new(),
+        want: "the hypothesis circular has a prediction of no test, where each prediction names its test",
+    },
+    ByHand {
+        edit: |r| hypothesis(r).predictions[0].test = "resolve".to_owned(),
+        want: "the hypothesis circular has two predictions of resolve, where a hypothesis has one prediction per test",
+    },
+    ByHand {
+        edit: |r| hypothesis(r).predictions[0].p = String::new(),
+        want: "the hypothesis circular's prediction of evaluate predicts nothing, where registration refuses one that does",
+    },
+    ByHand {
+        edit: |r| {
+            let h = hypothesis(r).clone();
+            r.checks.get_or_insert_default().push(Check {
+                hypothesis: Some(h),
+                ..check("loops", "Loops.")
+            });
+        },
+        want: "the hypotheses circular and loops both classify inputs by a predicate for the property circular, where a corpus root has one predicate per property",
+    },
+    ByHand {
+        edit: |r| {
+            let p = hypothesis(r).predicate.as_mut().expect("a predicate");
+            p.corpora.push("sheet".to_owned());
+            let q = p.paths[1].clone();
+            p.paths.push(q);
+        },
+        want: "the predicate of the hypothesis circular runs over testdata/sheet/ twice, where a registry lists each corpus a predicate runs over once",
+    },
+    ByHand {
+        edit: |r| {
+            hypothesis(r)
+                .predicate
+                .as_mut()
+                .expect("a predicate")
+                .paths
+                .clear()
+        },
+        want: "the predicate of the hypothesis circular runs over testdata/csv/ and testdata/sheet/, and has paths from none, where a registry gives each predicate one path from each corpus it runs over, in the same order",
+    },
+    ByHand {
+        edit: |r| {
+            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].lifts =
+                strs(&["nosuch"])
+        },
+        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names nosuch, and the registry lists no lift of that name, where every lift on a predicate's path is one its package registers",
+    },
+    ByHand {
+        edit: |r| {
+            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].lifts =
+                strs(&["parse", "parse"])
+        },
+        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each lift before it once",
+    },
+    ByHand {
+        edit: |r| {
+            let cl = cross_check(r).clone();
+            r.checks.as_mut().expect("checks")[0].cross_check = Some(cl);
+        },
+        want: "the check circular is both a hypothesis and a cross-check, where a check is one or the other, or neither",
+    },
+    ByHand {
+        edit: |r| cross_check(r).tests.truncate(1),
+        want: "the cross-check same names fewer than two tests, where a cross-check relates two tests or more",
+    },
+    ByHand {
+        edit: |r| cross_check(r).tests[1] = String::new(),
+        want: r#"the cross-check same gives the test "", which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other"#,
+    },
+    ByHand {
+        edit: |r| cross_check(r).tests[1] = "ca*".to_owned(),
+        want: r#"the cross-check same gives the test "ca*", which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other"#,
+    },
+    ByHand {
+        edit: |r| cross_check(r).tests[1] = "evaluate".to_owned(),
+        want: "the cross-check same gives the test evaluate twice, where a cross-check gives each of its tests once",
+    },
+    ByHand {
+        edit: |r| cross_check(r).tests[1] = "*-iterative".to_owned(),
+        want: "the cross-check same gives evaluate and *-iterative, a name and a pattern, where a cross-check gives every test by name or every test by pattern",
+    },
+    ByHand {
+        edit: |r| cross_check(r).tests = strs(&["*", "*-iterative"]),
+        want: "the cross-check same gives * first, where the first pattern picks the tests the cross-check pairs and * would pick every test",
+    },
+    ByHand {
+        edit: |r| cross_check(r).files[1] = String::new(),
+        want: "the cross-check same lists a file with no name, where each file a cross-check compares has a path",
+    },
+    ByHand {
+        edit: |r| cross_check(r).files[1] = "error.txt".to_owned(),
+        want: "the cross-check same lists the file error.txt twice, where a cross-check lists each file it compares once",
     },
 ];
 
@@ -444,15 +644,12 @@ fn replace1(s: &str, old: &str, new: &str) -> String {
 /// TestParseAny: a registry of today's format reads in today's form; one
 /// with a key no format has, without a corpus root or with a null one, is
 /// no registry; and a format older than Oldest or newer than Format is a
-/// FormatError that names it. Oldest is Format, so no test here gives
-/// ParseAny a registry of an older format it reads, with or without a key
-/// a later format added: none exists until a format after Oldest adds one.
-/// Parse still reads Format alone. ParseAny refuses what Parse refuses:
-/// each of byHand's edits breaks one of Parse's checks, each check is
-/// broken by one of them, and an edited registry, given at each format, is
-/// refused with the check's error.
+/// FormatError that names it. Parse still reads Format alone. ParseAny
+/// refuses what Parse refuses: each of byHand's edits breaks one of Parse's
+/// checks, each check is broken by one of them, and an edited registry,
+/// given at each format that has the key the check reads, is refused with
+/// the check's error.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_parse_any() {
     let now = Registry {
         corpus_root: ".".to_owned(),
@@ -492,10 +689,7 @@ fn test_parse_any() {
             }],
             ..Lift::default()
         }],
-        checks: Some(vec![Check {
-            name: "codes".to_owned(),
-            description: "Lists the codes.".to_owned(),
-        }]),
+        checks: Some(vec![check("codes", "Lists the codes.")]),
         ..Registry::default()
     };
     let g = parse_any(&now.marshal()).unwrap_or_else(|err| panic!("format {FORMAT}: {}", err));
@@ -609,7 +803,11 @@ fn test_parse_any() {
         let want = (c.check)(&r)
             .expect_err("the edit breaks the check")
             .to_string();
-        for f in OLDEST..=FORMAT {
+        let since = CHECK_SINCE
+            .iter()
+            .find(|(name, _)| *name == c.name)
+            .map_or(OLDEST, |&(_, f)| f.max(OLDEST));
+        for f in since..=FORMAT {
             let got = parse_any(&at(&r, f)).err().map(|e| e.to_string());
             assert_eq!(
                 got.as_deref(),
@@ -627,6 +825,12 @@ fn test_parse_any() {
         );
     }
 }
+
+/// The format that added the key one of Parse's checks reads, for each
+/// check of a key a format after Oldest added. A registry of an older
+/// format has no such key, so no edit of it breaks the check. Go:
+/// checkSince.
+const CHECK_SINCE: &[(&str, i64)] = &[("check_cross_checks", 15)];
 
 /// The file that holds format `f`'s key paths: Go's testdata, vendored.
 /// Go: keysFile.
@@ -650,31 +854,35 @@ fn format_keys() -> BTreeMap<i64, Vec<String>> {
 /// The SHA-256 sum of `testdata/keys-<N>.txt` for each format N from
 /// [`OLDEST`] to today's. A format that is no longer today's is history:
 /// some commit of main holds registries of it, and its keys never change.
-/// Today's keys change only with its sum, by hand. Go: frozenKeys.
-const FROZEN_KEYS: &[(i64, &str)] = &[(
-    12,
-    "898e417ced6e936407831bc47fb2a49b16d701da913695d6adbdd1df18174d74",
-)];
+/// Today's keys change only with its sum, by hand. Go: keySums.
+const KEY_SUMS: &[(i64, &str)] = &[
+    (
+        14,
+        "3b648d6e7e2a93fb10ba9c69ea9181f1a1d08625aa72f3dffa0ce2c38ca9bdc4",
+    ),
+    (
+        15,
+        "9d4917c37dc1461f571778ca4e80ed5baff73f5633979fc321a37cb7a65915fe",
+    ),
+];
 
 /// TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 /// of format N, as encoding/json writes them, each written while its format
-/// was today's, and frozen by its sum in frozenKeys, today's too. ParseAny's
+/// was today's, and recorded by its sum in keySums, today's too. ParseAny's
 /// added table is what they say each format added. No format drops a key
 /// an older one holds. A key a format adds, whose parent the format before
 /// it holds, is in added, at that format. A registry of each format, holding
 /// every key its format holds, reads, and with any key a later format
 /// added, null or not, is refused as no registry, by that key and the
-/// format that added it. Oldest is Format, so added is empty and that last
-/// refusal runs for no key, until a format after Oldest adds one.
+/// format that added it.
 ///
 /// Go's HYPERCASE_UPDATE_GOLDEN=1 writes today's format's keys. The keys
 /// here are Go's, vendored, which nothing writes: today's format's keys
 /// must be those the registry's encoding writes.
 #[test]
-#[ignore = "catch-up: C1a"]
 fn test_format_keys() {
     let now = key_paths::<Registry>().join("\n") + "\n";
-    let frozen: BTreeMap<i64, &str> = FROZEN_KEYS.iter().copied().collect();
+    let sums: BTreeMap<i64, &str> = KEY_SUMS.iter().copied().collect();
     let mut keys: BTreeMap<i64, Vec<String>> = BTreeMap::new();
     for f in OLDEST..=FORMAT {
         let data = std::fs::read(keys_file(f))
@@ -691,15 +899,15 @@ fn test_format_keys() {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
-        match frozen.get(&f) {
+        match sums.get(&f) {
             None => panic!(
-                "frozenKeys has no sum of format {f}'s keys, {}.\nGive frozenKeys {f}: {sum:?}.",
+                "keySums has no sum of format {f}'s keys, {}.\nGive keySums {f}: {sum:?}.",
                 keys_file(f).display()
             ),
             Some(want) => assert_eq!(
                 &sum,
                 want,
-                "{} changed: frozenKeys has the sum {want}, where the file's is {sum}.\nRestore the keys whose sum frozenKeys holds. A change to a registry's keys is a new format.",
+                "{} changed: keySums has the sum {want}, where the file's is {sum}.\nRestore the keys whose sum keySums records. A change to a registry's keys is a new format.",
                 keys_file(f).display()
             ),
         }
@@ -711,17 +919,14 @@ fn test_format_keys() {
                 .collect(),
         );
     }
-    for f in frozen.keys() {
+    for f in sums.keys() {
         assert!(
             (OLDEST..=FORMAT).contains(f),
-            "frozenKeys has a sum for format {f}, and freezes only the formats from Oldest, {OLDEST}, to today's, {FORMAT}."
+            "keySums has a sum for format {f}, and records sums only for the formats from Oldest, {OLDEST}, to today's, {FORMAT}."
         );
     }
 
     let mut adds: Vec<(i64, String)> = Vec::new();
-    // Empty while Oldest is Format, as Go's loop is: it runs once a format
-    // after Oldest exists.
-    #[allow(clippy::reversed_empty_ranges)]
     for f in OLDEST + 1..=FORMAT {
         for k in &keys[&(f - 1)] {
             assert!(
@@ -746,15 +951,33 @@ fn test_format_keys() {
 
     // A registry that holds every key, and that the update could have
     // written, so that ParseAny's checks of what it holds pass: its lift is
-    // named apart from its suite, the suite's path passes through the lift,
-    // and each output declaration records one of the statements of Inputs.
+    // named apart from its suite, the suite's path and the hypothesis's
+    // predicate's pass through the lift, each output declaration records
+    // one of the statements of Inputs, and the cross-check is a check of
+    // its own, of two tests, since no check is both a hypothesis and a
+    // cross-check.
     let mut g = Registry::populated();
     g.lifts[0].name = "y".to_owned();
     g.lifts[0].paths[0].lifts = Vec::new();
     g.suites[0].paths[0].lifts = strs(&["y"]);
+    hypothesis(&mut g)
+        .predicate
+        .as_mut()
+        .expect("a populated predicate")
+        .paths[0]
+        .lifts = strs(&["y"]);
     g.suites[0].outputs[0].inputs = INPUTS_ALL.to_owned();
     g.lifts[0].outputs[0].inputs = INPUTS_ALL.to_owned();
     g.lifts[0].product_files[0].inputs = INPUTS_ALL.to_owned();
+    let checks = g.checks.as_mut().expect("populated checks");
+    checks[0].cross_check = None;
+    checks.push(Check {
+        cross_check: Some(CrossCheck {
+            tests: strs(&["x", "y"]),
+            files: strs(&["x"]),
+        }),
+        ..check("z", "x")
+    });
     let full: Value = serde_json::from_slice(&g.marshal()).expect("a registry is JSON");
     for f in OLDEST..=FORMAT {
         let holds = |more: &str, k: &str| {
@@ -1087,14 +1310,14 @@ fn test_raw_input() {
     assert_eq!(RAW_INPUT, type_name::<View>());
 }
 
-/// TestVariantProperties: a perturbation's variant states what the perturbation
+/// TestVariantFlaws: a perturbation's variant states what the perturbation
 /// gives, then what it keeps that the base states, in the base's order; a
-/// base that states a property the perturbation neither gives nor keeps is
+/// base that states a flaw the perturbation neither gives nor keeps is
 /// declined, and its variant states nothing.
 #[test]
-fn test_variant_properties() {
+fn test_variant_flaws() {
     let none: &[&str] = &[];
-    for (name, gives, keeps, base, want_props, want_neither) in [
+    for (name, gives, keeps, base, want_flaws, want_neither) in [
         (
             "gives",
             &["circular"][..],
@@ -1112,7 +1335,7 @@ fn test_variant_properties() {
             none,
         ),
         (
-            "a given property the base states",
+            "a given flaw the base states",
             &["a"],
             &["b"],
             &["b", "a"],
@@ -1128,11 +1351,36 @@ fn test_variant_properties() {
             &["dangling", "z"],
         ),
     ] {
-        let (props, neither) = variant_properties(&strs(gives), &strs(keeps), &strs(base));
+        let (flaws, neither) = variant_flaws(&strs(gives), &strs(keeps), &strs(base));
         assert_eq!(
-            (props, neither),
-            (strs(want_props), strs(want_neither)),
-            "{name}: VariantProperties"
+            (flaws, neither),
+            (strs(want_flaws), strs(want_neither)),
+            "{name}: VariantFlaws"
+        );
+    }
+}
+
+/// TestOneMatch: the one pattern that matches a path is the one that
+/// decides it; with none, or more than one, none does. A pattern that
+/// isn't one in the syntax of path.Match matches nothing. Go's -1 is
+/// `None`.
+#[test]
+fn test_one_match() {
+    let none: &[&str] = &[];
+    for (patterns, path, want) in [
+        (none, "values.txt", None),
+        (&["values.txt"][..], "values.txt", Some(0)),
+        (&["error.txt", "values.txt"], "values.txt", Some(1)),
+        (&["error.txt"], "values.txt", None),
+        (&["values.txt", "*.txt"], "values.txt", None),
+        (&["*.txt"], "tables/a.txt", None),
+        (&["tables/*.csv", "*.txt"], "tables/a.csv", Some(0)),
+        (&["[", "values.txt"], "values.txt", Some(1)),
+    ] {
+        assert_eq!(
+            one_match(patterns, path),
+            want,
+            "one_match({patterns:?}, {path:?})"
         );
     }
 }

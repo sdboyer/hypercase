@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::FileChange;
 use super::html::lines;
 use super::load::{ArchiveKey, CaseKey, CellAt, CellKey, Kind, Snapshot, cell_map_of, cut};
-use crate::archive::{self, CaseKind, IN, VIA};
+use crate::archive::{self, IN, InputKind, VIA};
 use crate::internal::{diff, registry, revmap};
 
 #[cfg(test)]
@@ -406,7 +406,7 @@ impl Snapshot {
     /// is no archive's, and its note is shown nowhere. Go: snapshot.note.
     pub(super) fn note(&self, c: &CaseKey, section: &[u8]) -> String {
         let section = String::from_utf8_lossy(section);
-        let (case, rest) = archive::split_case(&section);
+        let (case, rest) = archive::split_input(&section);
         let (top, below) = cut(rest, "/");
         if top == VIA {
             let (lift, _) = cut(below, "/");
@@ -417,10 +417,10 @@ impl Snapshot {
                 name: String::new(),
             };
             match case {
-                Some((CaseKind::Variant, name)) => {
+                Some((InputKind::Variant, name)) => {
                     (k.kind, k.name) = (Kind::Variant, name.to_owned())
                 }
-                Some((CaseKind::Perturbation, name)) => {
+                Some((InputKind::Perturbation, name)) => {
                     (k.kind, k.name) = (Kind::Perturbation, name.to_owned())
                 }
                 None => {}
@@ -434,7 +434,7 @@ impl Snapshot {
                     "The cell of {lift} that makes these lines is frozen, so they stay as committed while the cells past it run on what {lift} makes now, and they may not be the lines this cell read."
                 );
             }
-        } else if let Some((CaseKind::Perturbation, name)) = case
+        } else if let Some((InputKind::Perturbation, name)) = case
             && top == IN
             && !self
                 .owned

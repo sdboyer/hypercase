@@ -8,8 +8,8 @@ use jenny::fs::{DirEntry, FileInfo, FileMode, Fs, Invalid, PathError, valid_path
 use super::findings::CheckKey;
 use super::{Problem, Rev};
 use crate::archive::{
-    self, CaseKind, DECLINED, DELETE, GAPS, IN, OUT, OUTCOME_FILE, Outcome, PERTURBATION,
-    PROPERTIES, SKIPPED, STOPPED, VARIANT, VIA,
+    self, DECLINED, DELETE, FLAWS, GAPS, IN, InputKind, OUT, OUTCOME_FILE, Outcome, PERTURBATION,
+    SKIPPED, STOPPED, VARIANT, VIA,
 };
 use crate::internal::gitfs::{Tree, trim_space};
 use crate::internal::registry::{self, FormatError, IssueLink, Registry};
@@ -601,7 +601,7 @@ pub(super) fn load(
                 regs.push(f.path.clone());
             }
         }
-        for p in &g.properties {
+        for p in &g.flaws {
             s.props
                 .entry(p.name.clone())
                 .or_insert_with(|| p.description.clone());
@@ -833,7 +833,7 @@ impl Snapshot {
                 return Err(problem(&sec.name, 0, "the section appears twice"));
             }
             sections.insert(sec.name.as_bytes().to_vec(), sec.data.clone());
-            let (case, rest) = archive::split_case(&sec.name);
+            let (case, rest) = archive::split_input(&sec.name);
             let mut k = base_key.clone();
             if let Some((kind, vname)) = case {
                 if vname.is_empty() || rest.is_empty() {
@@ -844,8 +844,8 @@ impl Snapshot {
                     corpus: corpus.to_owned(),
                     archive: name.to_owned(),
                     kind: match kind {
-                        CaseKind::Variant => Kind::Variant,
-                        CaseKind::Perturbation => Kind::Perturbation,
+                        InputKind::Variant => Kind::Variant,
+                        InputKind::Perturbation => Kind::Perturbation,
                     },
                     name: vname.to_owned(),
                 };
@@ -926,12 +926,12 @@ impl Snapshot {
             } else if (top == IN && !below.is_empty()) || (kind.is_some() && rest == DELETE) {
                 // An input, or a variant's deleted inputs.
                 self.place(&mut st, p, &k);
-            } else if kind == Some(CaseKind::Perturbation) && rest == DECLINED {
+            } else if kind == Some(InputKind::Perturbation) && rest == DECLINED {
                 st.declined.push(k);
-            } else if kind == Some(CaseKind::Variant) && rest == archive::ABOUT {
+            } else if kind == Some(InputKind::Variant) && rest == archive::ABOUT {
                 self.place(&mut st, p, &k).description = trim_space(&sec.data).to_vec();
-            } else if kind != Some(CaseKind::Perturbation) && rest == PROPERTIES {
-                let (names, ps) = archive::parse_properties_in(&sec.name, &sec.data);
+            } else if kind != Some(InputKind::Perturbation) && rest == FLAWS {
+                let (names, ps) = archive::parse_flaws_in(&sec.name, &sec.data);
                 if let Some(first) = ps.first() {
                     return Err(jenny::Error::new(first.to_string()));
                 }
@@ -948,7 +948,7 @@ impl Snapshot {
                 for n in names {
                     c.properties.push(Stated { name: n, how: "" });
                 }
-            } else if kind != Some(CaseKind::Perturbation) && rest == GAPS {
+            } else if kind != Some(InputKind::Perturbation) && rest == GAPS {
                 let (gaps, ps) = archive::parse_gaps_in(&sec.name, &sec.data);
                 if let Some(first) = ps.first() {
                     return Err(jenny::Error::new(first.to_string()));
@@ -958,7 +958,7 @@ impl Snapshot {
                     let r#where = format!("{p}, {}, line {}", sec.name, g.line);
                     let mut ck = CellKey {
                         c: k.clone(),
-                        column: g.column.clone(),
+                        column: g.test.clone(),
                     };
                     if !g.perturbation.is_empty() {
                         // The line is the base's, and marks a cell of the
@@ -983,10 +983,10 @@ impl Snapshot {
                             self.problem(&r#where, msg);
                         }
                     }
-                    if self.column(corpus, &g.column).is_none() {
+                    if self.column(corpus, &g.test).is_none() {
                         let msg = format!(
                             "the line names the column {}, and no registry claims a column of that name over testdata/{corpus}/.",
-                            g.column
+                            g.test
                         );
                         self.problem(&r#where, msg);
                     }
@@ -1062,7 +1062,7 @@ impl Snapshot {
                 }
                 continue;
             };
-            let (names, _) = registry::variant_properties(&tr.gives, &tr.keeps, &base_states);
+            let (names, _) = registry::variant_flaws(&tr.gives, &tr.keeps, &base_states);
             let stated: Vec<Stated> = names
                 .into_iter()
                 .map(|n| {

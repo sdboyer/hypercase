@@ -15,7 +15,7 @@ use std::io::Write;
 use std::rc::Rc;
 
 use hypercase::archive::{self, Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Inputs, InputsFn, Output, Project, Property, Range};
+use hypercase::decl::{CorpusType, CorpusView, Flaw, Inputs, InputsFn, Output, Project, Range};
 use hypercase::decl::{Type, UpdateVar};
 use hypercase::internal::osfs;
 use hypercase::{Error, Registration, Suite, T, root, root_package};
@@ -530,7 +530,7 @@ pub fn run_steered(t: &T, tree: &str, input: &View) {
                 let Some(name) = Name::parse(&text) else {
                     t.fatal(format!("{tree}: {} is no property's name", quote(&text)));
                 };
-                t.has(&[Property {
+                t.has(&[Flaw {
                     name,
                     description: "A property no package registers.".to_owned(),
                 }]);
@@ -600,7 +600,7 @@ pub fn upper_char(c: char) -> char {
 /// The judgment of a test whose code under test errs exactly on the inputs
 /// that state one of `ps`: it fails the test on an error where the input
 /// states none of them, and on none where it states one. Go: judgeErr.
-pub fn judge_err(t: &T, err: Option<&dyn std::fmt::Display>, ps: &[Property]) {
+pub fn judge_err(t: &T, err: Option<&dyn std::fmt::Display>, ps: &[Flaw]) {
     let names: Vec<&str> = ps.iter().map(|p| p.name.as_str()).collect();
     let has = t.has(ps);
     match err {
@@ -654,7 +654,7 @@ fn replace_bytes(data: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
 
 /// [`judge_err`] of the error a lift's code under test returned, if it
 /// returned one.
-pub fn judge_result<V>(t: &T, r: &Result<V, Error>, ps: &[Property]) {
+pub fn judge_result<V>(t: &T, r: &Result<V, Error>, ps: &[Flaw]) {
     judge_err(t, r.as_ref().err().map(|e| e as &dyn std::fmt::Display), ps);
 }
 
@@ -732,7 +732,7 @@ pub fn with_description<In>(mut s: Suite<In>, d: &str) -> Suite<In> {
 
 /// A steered suite that judges its error by `ps`, as [`judge_err`] does.
 /// Go: withJudge.
-pub fn with_judge<In>(mut s: Suite<In>, ps: Vec<Property>) -> Suite<In> {
+pub fn with_judge<In>(mut s: Suite<In>, ps: Vec<Flaw>) -> Suite<In> {
     let run = s.run;
     s.run = Rc::new(move |t, input: &In| {
         run(t, input);
@@ -751,15 +751,15 @@ pub fn with_outputs<In>(mut s: Suite<In>, os: Vec<Output>) -> Suite<In> {
 // Go's withCorpus, which names a suite's Corpus, is RawSuite's: only a
 // suite over the raw input view names one (raw::raw_steered).
 
-fn property(name: &'static str, description: &str) -> Property {
-    Property {
+fn property(name: &'static str, description: &str) -> Flaw {
+    Flaw {
         name: Name::new(name),
         description: description.to_owned(),
     }
 }
 
 /// Go: circular.
-pub fn circular() -> Property {
+pub fn circular() -> Flaw {
     property(
         "circular",
         "Some cell's formula refers back to itself, directly or through other cells.",
@@ -767,7 +767,7 @@ pub fn circular() -> Property {
 }
 
 /// Go: dangling.
-pub fn dangling() -> Property {
+pub fn dangling() -> Flaw {
     property(
         "dangling",
         "Some formula refers to a cell the sheet doesn't have.",
@@ -776,7 +776,7 @@ pub fn dangling() -> Property {
 
 /// Registered, and no test of the step 3 to 5 fixtures judges by it. Go:
 /// malformed.
-pub fn malformed() -> Property {
+pub fn malformed() -> Flaw {
     property(
         "malformed",
         "Some cell holds neither a number nor a formula.",
@@ -784,7 +784,7 @@ pub fn malformed() -> Property {
 }
 
 /// circular, declared again with another description. Go: loop.
-pub fn loop_() -> Property {
+pub fn loop_() -> Flaw {
     property("circular", "A loop.")
 }
 
@@ -870,7 +870,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         ]
     }),
     ("property-nodesc", || {
-        let p = || Property {
+        let p = || Flaw {
             name: Name::new("circular"),
             description: String::new(),
         };

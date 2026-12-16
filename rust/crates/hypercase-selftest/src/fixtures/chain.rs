@@ -57,7 +57,7 @@ use std::rc::Rc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{
-    CorpusType, CorpusView, Inputs, InputsFn, Output, Perturbation, Project, Property, Range, Type,
+    CorpusType, CorpusView, Flaw, Inputs, InputsFn, Output, Perturbation, Project, Range, Type,
 };
 use hypercase::{
     Check, Error, FileLift, Item, Lift, Registration, Suite, T, Used, root_package, r#use,
@@ -110,8 +110,8 @@ pub struct Unpacked {
 pub const UNPACKED_TYPE: &str = "hypercase_selftest::fixtures::chain::Unpacked";
 
 /// Go: unterminated.
-pub fn unterminated() -> Property {
-    Property {
+pub fn unterminated() -> Flaw {
+    Flaw {
         name: Name::new("unterminated"),
         description: "The export holds a quoted field it never closes.".to_owned(),
     }
@@ -617,7 +617,7 @@ const EXPORT_DESCRIPTION: &str =
     "Exports, whose import/ tree says what the importer makes of them.";
 
 /// The properties a chain registers. Go: chainProps.
-pub fn chain_props() -> Vec<Property> {
+pub fn chain_props() -> Vec<Flaw> {
     vec![malformed(), circular(), dangling(), unterminated()]
 }
 

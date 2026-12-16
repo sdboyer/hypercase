@@ -14,7 +14,7 @@ use crate::main_test::{
     suite,
 };
 use crate::page_test::{
-    change, corpus_type, groups, holds, lacks, matrix_row, perturbation, property, section,
+    change, corpus_type, flaw, groups, holds, lacks, matrix_row, perturbation, section,
 };
 use crate::ranks_test::{product_module, product_registry};
 
@@ -310,6 +310,7 @@ fn test_corpus_missing() {
 /// cell with files and no outcome; and a perturbation's variant no corpus type
 /// lists.
 #[test]
+#[ignore = "catch-up: C1b"]
 fn test_problems() {
     let mut reg = module_registry();
     reg.types = vec![corpus_type(
@@ -332,11 +333,11 @@ fn test_problems() {
     let mut files = module(&[(
         "x",
         concat!(
-            "A case.\n-- in/sheet/A1 --\n1\n-- properties --\ncircular\nlooped\n",
+            "A case.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n",
             "-- gaps --\nnope Waits on sheets#1.\nperturbation/gone calc Waits on sheets#2.\n",
             "-- out/calc/outcome --\npassed\n-- out/old/outcome --\npassed\n-- out/format/stdout.txt --\n1\n",
             "-- via/import/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n",
-            "-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/properties --\nmissing\n",
+            "-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n",
             "-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- perturbation/t/about --\nNo.\n",
         ),
     )]);
@@ -403,7 +404,7 @@ fn test_problems() {
     // Problems at both revisions are listed at b, then at a.
     let later = module(&[(
         "x",
-        "A case.\n-- properties --\nlater\n-- out/calc/outcome --\npassed\n",
+        "A case.\n-- flaws --\nlater\n-- out/calc/outcome --\npassed\n",
     )]);
     c.extend(revisions(&g, &[later]));
     let page = ok(&g, "", &["report", &c[1], &c[2]]);
@@ -645,7 +646,7 @@ fn classifier(name: &str, description: &str) -> Option<Classifier> {
 fn test_page_descriptions() {
     let reg = |version: &str| {
         let mut r = module_registry();
-        r.properties.push(property(
+        r.flaws.push(flaw(
             "dangling",
             &format!("A reference to nothing, {version}."),
         ));
@@ -689,8 +690,7 @@ fn test_page_descriptions() {
         &[],
         &["dangling"],
     ));
-    ra.properties
-        .push(property("retired", "A property only a lists."));
+    ra.flaws.push(flaw("retired", "A property only a lists."));
     rb.types.push(corpus_type(
         "csv",
         "A CSV, only at b.",

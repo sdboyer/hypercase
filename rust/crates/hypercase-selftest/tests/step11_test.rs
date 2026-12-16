@@ -297,12 +297,12 @@ fn test_inputs_faults_suite() {
             ),
             (
                 "finder",
-                "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- properties --\ncircular\n",
+                "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- flaws --\ncircular\n",
                 "The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.",
             ),
             (
                 "pointing",
-                "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- properties --\ncircular\n",
+                "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- flaws --\ncircular\n",
                 "The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this cell.",
             ),
         ];
@@ -342,7 +342,7 @@ fn test_inputs_faults_lift() {
         let finder = "testdata/script/finder.txtar";
         s.write(
             finder,
-            b"A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- properties --\nmalformed\n",
+            b"A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- flaws --\nmalformed\n",
             "a case whose parse cell's Positions panics",
         );
         let want = "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.";
@@ -446,7 +446,7 @@ fn test_known_gap_inputs() {
             insert(
                 "in/do/ranges/values.txt",
                 "1 1 do/out/values.txt\n",
-                "properties",
+                "flaws",
             ),
         );
         let edited = s.read(r#loop);
@@ -586,7 +586,7 @@ fn test_inputs_positions_of_another_package() {
             prices,
             "import now rejects prices, with an error whose positions panic",
             |a| {
-                insert("properties", "unterminated\n", "in/")(a);
+                insert("flaws", "unterminated\n", "in/")(a);
                 insert(
                     "in/import/error",
                     "line 1: unclosed quote\nat panic the finder panicked\n",
@@ -628,7 +628,7 @@ fn test_inputs_positions_read_the_view() {
     let rooted = "testdata/script/rooted.txtar";
     s.write(
         rooted,
-        b"The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- properties --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/properties --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n",
+        b"The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- flaws --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/flaws --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n",
         "a case whose error names its file under the root its view names",
     );
     let r = s.update("judged", &[]);

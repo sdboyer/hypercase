@@ -28,7 +28,7 @@ use std::marker::PhantomData;
 use std::rc::Rc;
 
 use hypercase::archive::{self, Name, View};
-use hypercase::decl::{CorpusType, CorpusView, Inputs, Output, Perturbation, Property, Type};
+use hypercase::decl::{CorpusType, CorpusView, Flaw, Inputs, Output, Perturbation, Type};
 use hypercase::internal::registry;
 use hypercase::{FileLift, Item, Lift, Owned, Registration, Suite, Used, own, root_package, r#use};
 use jenny::fs::Fs;
@@ -816,8 +816,8 @@ pub fn topology_perturbation() -> Perturbation<Top0> {
 
 /// The property pk, which the lift at position k errs on. Go:
 /// topologyProperty.
-pub fn topology_property(k: usize) -> Property {
-    Property {
+pub fn topology_property(k: usize) -> Flaw {
+    Flaw {
         name: Name::parse(&format!("p{k}")).expect("a property's name"),
         description: format!("The case is one the lift l{k} errs on."),
     }

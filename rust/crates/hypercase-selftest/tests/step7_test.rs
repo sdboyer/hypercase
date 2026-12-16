@@ -63,8 +63,8 @@ fn test_variants() {
         // A variant inherits none of the base's properties: each case states
         // its own.
         s.edit(TWICE, "move cycle's properties to the base", |a| {
-            drop_sections("variant/cycle/properties")(a);
-            insert("properties", "circular\n", "out/")(a);
+            drop_sections("variant/cycle/flaws")(a);
+            insert("flaws", "circular\n", "out/")(a);
         });
         let r = s.normal("variants", &[]);
         s.fails(
@@ -134,7 +134,7 @@ fn test_variant_root_check() {
             "a variant with no about, states and lines nothing declares, and sections no registry claims",
             |a| {
                 drop_sections("variant/blank/about")(a);
-                insert("variant/more/properties", "loopy\n", "variant/more/out/")(a);
+                insert("variant/more/flaws", "loopy\n", "variant/more/out/")(a);
                 insert(
                     "variant/more/gaps",
                     "format b1 prints wrongly. Waits on sheets#3.\n",
@@ -420,7 +420,7 @@ fn test_perturbation_base_edited() {
             |a| {
                 insert("in/do/error", "A1 -> A1: cycle\n", "in/do/out/")(a);
                 insert("in/resolve/error", "A1 -> A1: cycle\n", "out/")(a);
-                insert("properties", "circular\n", "out/")(a);
+                insert("flaws", "circular\n", "out/")(a);
             },
         );
         let r = s.normal("perturbations", &[]);
@@ -563,7 +563,7 @@ fn test_perturbation_declines() {
         let fresh = s.read(TWICE);
         s.edit(TWICE, "make the base err, so looped declines it", |a| {
             insert("in/do/error", "A1 -> B1 -> A1: cycle\n", "out/")(a);
-            insert("properties", "circular\n", "out/")(a);
+            insert("flaws", "circular\n", "out/")(a);
         });
         let erring = s.read(TWICE);
         let r = s.normal("perturbations", &[]);
@@ -777,7 +777,7 @@ fn test_perturbation_lifts() {
         s.remove("testdata/script/garbled.txtar", "");
         s.edit(TWICE, "a hand-written variant parse errs on", |a| {
             set("variant/bad/about", "parse errs on the variant.\n")(a);
-            set("variant/bad/properties", "malformed\n")(a);
+            set("variant/bad/flaws", "malformed\n")(a);
             set("variant/bad/in/parse/error", "A1: not a number\n")(a);
         });
         let r = s.update("tr-ladder", &[]);

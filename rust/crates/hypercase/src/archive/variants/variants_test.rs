@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/variants_test.go (8359db6).
+// Ported from github.com/sdboyer/hypercase/archive/variants_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -6,8 +6,10 @@ use std::collections::BTreeMap;
 use jenny::fs::{Fs, Step, walk_dir};
 use jenny::quote::quote;
 
-use super::{CaseKind, DECLINED, DELETE, check_declined, split_case};
-use crate::archive::{Archive, IN, Section, hand_written, parse, parse_gaps, placed};
+use super::{DECLINED, DELETE, InputKind, check_declined, split_input};
+use crate::archive::{
+    Archive, IN, Section, Statement, hand_written, parse, parse_gaps, parse_gaps_in, placed,
+};
 use crate::internal::testutil::test_fs;
 
 /// The walkthrough's twice.txtar at step 7, in place. Go:
@@ -17,6 +19,8 @@ const TWICE_WITH_VARIANTS: &str = "A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
+-- properties --
+anti circular
 -- gaps --
 perturbation/renamed evaluate A2 prints as 6.0. Waits on sheets#9.
 -- out/evaluate/values.txt --
@@ -24,15 +28,18 @@ A1 6
 B1 3
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
+-- variant/cycle/flaws --
+circular
 -- variant/cycle/properties --
 circular
+anti first-row-empty
 -- variant/cycle/in/sheet/B1 --
 =A1
 -- variant/cycle/out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
--- variant/missing/properties --
+-- variant/missing/flaws --
 dangling
 -- variant/missing/delete --
 sheet/B1
@@ -73,9 +80,9 @@ fn test_variants_well_formed() {
         String::from_utf8_lossy(&a.place().format())
     );
     let vs = checked.variants();
-    let cases: Vec<String> = vs.iter().map(|v| v.case()).collect();
+    let inputs: Vec<String> = vs.iter().map(|v| v.input()).collect();
     assert_eq!(
-        cases,
+        inputs,
         [
             "variant/cycle",
             "variant/missing",
@@ -84,24 +91,41 @@ fn test_variants_well_formed() {
         ],
         "the variants"
     );
-    assert_eq!(vs[0].properties, ["circular"], "variant/cycle's properties");
-    let got = checked.properties();
+    assert_eq!(vs[0].flaws, ["circular"], "variant/cycle's flaws");
+    let statement = |property: &str, anti| Statement {
+        property: property.to_owned(),
+        anti,
+    };
+    assert_eq!(
+        vs[0].properties,
+        [
+            statement("circular", false),
+            statement("first-row-empty", true)
+        ],
+        "variant/cycle's properties"
+    );
+    assert_eq!(
+        checked.properties(),
+        [statement("circular", true)],
+        "the base's properties: a variant's statements are its own"
+    );
+    let got = checked.flaws();
     assert!(
         got.is_empty(),
-        "the base states {got:?}: a variant's properties are its own"
+        "the base states {got:?}: a variant's flaws are its own"
     );
     let gaps = checked.gaps();
     assert!(
         gaps.len() == 1
             && gaps[0].perturbation == "renamed"
-            && gaps[0].column == "evaluate"
+            && gaps[0].test == "evaluate"
             && gaps[0].text == b"A2 prints as 6.0. Waits on sheets#9.",
         "the base's gaps are {gaps:?}"
     );
     assert_eq!(
-        gaps[0].cell(),
+        gaps[0].case(),
         "perturbation/renamed evaluate",
-        "the gap's cell"
+        "the gap's case"
     );
 
     let views: BTreeMap<&str, BTreeMap<&str, &str>> = BTreeMap::from([
@@ -121,11 +145,11 @@ fn test_variants_well_formed() {
     ]);
     let base = a.base();
     for v in &vs {
-        let want = &views[v.case().as_str()];
+        let want = &views[v.input().as_str()];
         let view = base.variant_view(v);
         let paths: Vec<&str> = want.keys().copied().collect();
         if let Err(err) = test_fs(&view, &paths) {
-            panic!("{}'s view: {err}", v.case());
+            panic!("{}'s view: {err}", v.input());
         }
         let mut got = BTreeMap::new();
         let _ = walk_dir(&view, ".", &mut |p, d, err| {
@@ -139,7 +163,7 @@ fn test_variants_well_formed() {
             .iter()
             .map(|(p, d)| ((*p).to_owned(), (*d).to_owned()))
             .collect();
-        assert_eq!(got, want_owned, "{}'s view", v.case());
+        assert_eq!(got, want_owned, "{}'s view", v.input());
         // The sections that record the view are those the archive holds.
         let files: BTreeMap<String, Vec<u8>> = want
             .iter()
@@ -151,7 +175,7 @@ fn test_variants_well_formed() {
             assert!(
                 held == Some(s.data.as_slice()),
                 "{}: variant_sections gives {} as {:?}, and the archive holds {held:?}",
-                v.case(),
+                v.input(),
                 s.name,
                 String::from_utf8_lossy(&s.data)
             );
@@ -170,49 +194,53 @@ fn test_variants_well_formed() {
             names,
             held,
             "{}: variant_sections names, and the archive's inputs",
-            v.case()
+            v.input()
         );
     }
     let same = BTreeMap::from([
         ("sheet/A1".to_owned(), b"=B1*2\n".to_vec()),
         ("sheet/B1".to_owned(), b"3\n".to_vec()),
     ]);
-    let got = base.variant_sections(CaseKind::Perturbation, "same", &same);
+    let got = base.variant_sections(InputKind::Perturbation, "same", &same);
     assert!(
         got.is_empty(),
         "a view equal to the base's gives sections {got:?}"
     );
 }
 
-/// Go: TestSplitCase, whose kind "" is `None`.
+/// Go: TestSplitInput, whose kind "" is `None`.
 #[test]
-fn test_split_case() {
-    for (section, case, rest) in [
+fn test_split_input() {
+    for (section, input, rest) in [
         ("in/sheet/A1", None, "in/sheet/A1"),
         ("gaps", None, "gaps"),
         (
             "variant/cycle/in/sheet/B1",
-            Some((CaseKind::Variant, "cycle")),
+            Some((InputKind::Variant, "cycle")),
             "in/sheet/B1",
         ),
         (
             "variant/cycle/about",
-            Some((CaseKind::Variant, "cycle")),
+            Some((InputKind::Variant, "cycle")),
             "about",
         ),
         (
             "perturbation/looped/delete",
-            Some((CaseKind::Perturbation, "looped")),
+            Some((InputKind::Perturbation, "looped")),
             "delete",
         ),
         (
             "perturbation/looped",
-            Some((CaseKind::Perturbation, "looped")),
+            Some((InputKind::Perturbation, "looped")),
             "",
         ),
-        ("variant", Some((CaseKind::Variant, "")), ""),
+        ("variant", Some((InputKind::Variant, "")), ""),
     ] {
-        assert_eq!(split_case(section), (case, rest), "split_case({section:?})");
+        assert_eq!(
+            split_input(section),
+            (input, rest),
+            "split_input({section:?})"
+        );
     }
 }
 
@@ -221,6 +249,7 @@ fn test_split_case() {
 fn test_hand_written() {
     for (name, want) in [
         ("in/sheet/A1", true),
+        ("flaws", true),
         ("properties", true),
         ("gaps", true),
         ("out/calc/values.txt", false),
@@ -228,6 +257,7 @@ fn test_hand_written() {
         ("variant/cycle/about", true),
         ("variant/cycle/in/sheet/B1", true),
         ("variant/cycle/delete", true),
+        ("variant/cycle/flaws", true),
         ("variant/cycle/properties", true),
         ("variant/cycle/gaps", true),
         ("variant/cycle/out/calc/x", false),
@@ -247,7 +277,7 @@ fn test_hand_written() {
 /// TestVariantProblems.
 #[test]
 fn test_variant_problems() {
-    const BASE: &str = "A case.\n-- in/sheet/A1 --\n=B1*2\n-- in/sheet/B1 --\n3\n";
+    const BASE: &str = "An input.\n-- in/sheet/A1 --\n=B1*2\n-- in/sheet/B1 --\n3\n";
     let cases: &[(&str, &str, &[&str])] = &[
         (
             "no name",
@@ -270,7 +300,7 @@ fn test_variant_problems() {
             "unknown section",
             "-- variant/cycle/notes --\nx\n",
             &[
-                "variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out",
+                "variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out",
             ],
         ),
         (
@@ -320,9 +350,36 @@ fn test_variant_problems() {
             &["variant/cycle/declined: declined is not one of a hand-written variant's sections"],
         ),
         (
+            "perturbation flaws",
+            "-- perturbation/looped/flaws --\ncircular\n",
+            &["perturbation/looped/flaws: flaws is not one of a perturbation's sections"],
+        ),
+        // A perturbation gives its variant no properties, and states none
+        // for it: the variant is classified by a hypothesis's predicate
+        // alone.
+        (
             "perturbation properties",
             "-- perturbation/looped/properties --\ncircular\n",
             &["perturbation/looped/properties: properties is not one of a perturbation's sections"],
+        ),
+        (
+            "properties below",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties/x --\ncircular\n",
+            &["variant/cycle/properties/x: properties is one section, with nothing below it"],
+        ),
+        (
+            "bad properties",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\nnot circular\n",
+            &[
+                r#"variant/cycle/properties, line 1: "not circular" is neither a property's name, which states P, nor anti, one space and a property's name, which states anti-P"#,
+            ],
+        ),
+        (
+            "empty properties",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\n",
+            &[
+                "variant/cycle/properties: the section is empty; an input that states no property has no properties section",
+            ],
         ),
         (
             "about below",
@@ -392,27 +449,27 @@ fn test_variant_problems() {
             &["variant/cycle/in/params/x: the tree name params is reserved"],
         ),
         (
-            "output with no column",
+            "output with no test",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/x --\n1\n",
             &[
-                "variant/cycle/out/x: an output belongs under its column, as variant/cycle/out/<column>/<file>",
+                "variant/cycle/out/x: an output belongs under its test, as variant/cycle/out/<test>/<file>",
             ],
         ),
         (
-            "bad properties",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\nCircular\n",
-            &[r#"variant/cycle/properties, line 1: "Circular" is not one property's name"#],
+            "bad flaws",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/flaws --\nCircular\n",
+            &[r#"variant/cycle/flaws, line 1: "Circular" is not one flaw's name"#],
         ),
         (
-            "empty properties",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/properties --\n",
-            &["variant/cycle/properties: the section is empty"],
+            "empty flaws",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/flaws --\n",
+            &["variant/cycle/flaws: the section is empty"],
         ),
         (
             "perturbation line in a variant's gaps",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped calc x. Waits on sheets#1.\n",
             &[
-                "variant/cycle/gaps, line 1: the line starts with perturbation/looped, and a hand-written variant's gaps mark its own cells",
+                "variant/cycle/gaps, line 1: the line starts with perturbation/looped, and a hand-written variant's gaps mark its own cases",
             ],
         ),
         (
@@ -492,14 +549,14 @@ fn test_variant_problems() {
         ),
         (
             "base after a variant",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- properties --\ncircular\n",
-            &["properties: the base's hand-written section sits after a variant's"],
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- flaws --\ncircular\n",
+            &["flaws: the base's hand-written section sits after a variant's"],
         ),
         (
             "variant split",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/missing/delete --\nsheet/B1\n-- variant/cycle/properties --\ncircular\n",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/missing/delete --\nsheet/B1\n-- variant/cycle/flaws --\ncircular\n",
             &[
-                "variant/cycle/properties: the section sits apart from variant/cycle's other hand-written sections",
+                "variant/cycle/flaws: the section sits apart from variant/cycle's other hand-written sections",
             ],
         ),
         // A perturbation's variant whose inputs an update removed leaves its
@@ -509,11 +566,11 @@ fn test_variant_problems() {
             "-- perturbation/looped/out/calc/error.txt --\nx\n",
             &[],
         ),
-        // Update-written sections between a case's hand-written ones don't
+        // Update-written sections between an input's hand-written ones don't
         // split it.
         (
             "variant around outputs",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/x --\n1\n-- variant/cycle/properties --\ncircular\n",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/x --\n1\n-- variant/cycle/flaws --\ncircular\n",
             &[],
         ),
     ];
@@ -551,23 +608,23 @@ fn test_base_gaps_with_perturbations() {
         b"calc x. Waits on sheets#1.\nperturbation/looped calc y. Waits on sheets#2.\nperturbation/renamed calc z.\n",
     );
     assert!(ps.is_empty(), "{ps:?}");
-    let cells: Vec<String> = gaps
+    let cases: Vec<String> = gaps
         .iter()
-        .map(|g| format!("{}: {}", g.cell(), String::from_utf8_lossy(&g.text)))
+        .map(|g| format!("{}: {}", g.case(), String::from_utf8_lossy(&g.text)))
         .collect();
     assert_eq!(
-        cells,
+        cases,
         [
             "calc: x. Waits on sheets#1.",
             "perturbation/looped calc: y. Waits on sheets#2.",
             "perturbation/renamed calc: z."
         ],
-        "the cells"
+        "the cases"
     );
     for (data, want) in [
         (
             "perturbation/looped calc x.\nperturbation/looped calc y.\n",
-            "gaps, line 2: lines 1 and 2 both mark the cell of perturbation/looped calc",
+            "gaps, line 2: lines 1 and 2 both mark the case of perturbation/looped calc",
         ),
         (
             "perturbation/Looped calc x.\n",
@@ -575,7 +632,7 @@ fn test_base_gaps_with_perturbations() {
         ),
         (
             "perturbation/looped Calc x.\n",
-            r#"gaps, line 1: the line names perturbation/looped, then "Calc", which is not a column's name"#,
+            r#"gaps, line 1: the line names perturbation/looped, then "Calc", which is not a test's name"#,
         ),
         (
             "perturbation/looped calc\n",
@@ -583,7 +640,7 @@ fn test_base_gaps_with_perturbations() {
         ),
         (
             "perturbation/looped\n",
-            r#"gaps, line 1: the line names perturbation/looped, then "", which is not a column's name"#,
+            r#"gaps, line 1: the line names perturbation/looped, then "", which is not a test's name"#,
         ),
     ] {
         let (_, ps) = parse_gaps(data.as_bytes());
@@ -592,11 +649,103 @@ fn test_base_gaps_with_perturbations() {
             "parse_gaps({data:?}) = {ps:?}, want {want:?}"
         );
     }
-    // The base's cells and a perturbation's are distinct.
+    // The base's cases and a perturbation's are distinct.
     let (_, ps) = parse_gaps(b"calc x.\nperturbation/looped calc x.\n");
     assert!(
         ps.is_empty(),
-        "a base line and a perturbation line for one column: {ps:?}"
+        "a base line and a perturbation line for one test: {ps:?}"
+    );
+}
+
+/// A variant/* line of the base's gaps names a test, whose base's case a
+/// line of its own must mark, wherever that line is. It reads apart from a
+/// test's name and from a perturbation's line, and a hand-written
+/// variant's gaps hold none. Go: TestBaseGapsWithVariants.
+#[test]
+fn test_base_gaps_with_variants() {
+    let (gaps, ps) = parse_gaps(
+        b"variant/* calc x. Waits on sheets#1.\ncalc x. Waits on sheets#1.\nperturbation/looped calc y.\n",
+    );
+    assert!(ps.is_empty(), "{ps:?}");
+    let got: Vec<String> = gaps
+        .iter()
+        .map(|g| {
+            format!(
+                "{} {}: {}",
+                g.case(),
+                g.variants,
+                String::from_utf8_lossy(&g.text)
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            "variant/* calc true: x. Waits on sheets#1.",
+            "calc false: x. Waits on sheets#1.",
+            "perturbation/looped calc false: y."
+        ],
+        "the cases"
+    );
+    for (data, want) in [
+        (
+            "variant/* calc x.\n",
+            "gaps, line 1: the line marks the case of calc in each hand-written variant whose failure is the base's, and no line marks the base's case of calc. Add the base's line, or remove this one",
+        ),
+        (
+            "perturbation/looped calc y.\nvariant/* calc x.\n",
+            "gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and no line marks the base's case of calc",
+        ),
+        (
+            "calc x.\nvariant/* calc x.\nvariant/* calc y.\n",
+            "gaps, line 3: lines 2 and 3 are both variant/* calc",
+        ),
+        (
+            "calc x.\nvariant/cycle calc x.\n",
+            r#"gaps, line 2: the line starts with "variant/cycle", which is not variant/*: a hand-written variant's own gaps mark its cases"#,
+        ),
+        (
+            "calc x.\nvariant/* Calc x.\n",
+            r#"gaps, line 2: the line names variant/*, then "Calc", which is not a test's name"#,
+        ),
+        (
+            "calc x.\nvariant/* calc\n",
+            "gaps, line 2: the line names variant/* calc and has no text",
+        ),
+        (
+            "calc x.\nvariant/*  calc x.\n",
+            r#"gaps, line 2: the line names variant/*, then "", which is not a test's name"#,
+        ),
+        // The base's line, with a problem of its own, is still the base's
+        // line for the test.
+        (
+            "calc  x.\nvariant/* calc x.\n",
+            "gaps, line 1: the test's name is followed by more than one space",
+        ),
+        (
+            "calc\nvariant/* calc x.\n",
+            "gaps, line 1: the line names calc and has no text",
+        ),
+    ] {
+        let (_, ps) = parse_gaps(data.as_bytes());
+        assert!(
+            ps.len() == 1 && ps[0].to_string().starts_with(want),
+            "parse_gaps({data:?}) = {ps:?}, want {want:?}"
+        );
+    }
+    // Problems come in the order of their lines, the base's line's absence
+    // among them.
+    let (_, ps) = parse_gaps(b"variant/* calc x.\nnope\n");
+    assert!(
+        ps.len() == 2 && ps[0].line == 1 && ps[1].line == 2,
+        "the problems are {ps:?}, want one on line 1, then one on line 2"
+    );
+    // A hand-written variant's gaps mark its own cases.
+    let (_, ps) = parse_gaps_in("variant/cycle/gaps", b"variant/* calc x.\n");
+    let want = "variant/cycle/gaps, line 1: the line starts with variant/*, and a hand-written variant's gaps mark its own cases. A gap the base's hand-written variants share is a line of the base's gaps";
+    assert!(
+        ps.len() == 1 && ps[0].to_string() == want,
+        "a variant's variant/* line: {ps:?}, want {want:?}"
     );
 }
 
@@ -604,7 +753,7 @@ fn test_base_gaps_with_perturbations() {
 #[test]
 fn test_variant_descriptions() {
     let a = parse(
-        b"A case.\n-- in/sheet/A1 --\n1\n\
+        b"An input.\n-- in/sheet/A1 --\n1\n\
 -- variant/a/in/sheet/A1 --\n2\n\
 -- variant/b/about --\n\n-- variant/b/in/sheet/A1 --\n3\n\
 -- variant/c/about --\nnote: a key and a value.\n-- variant/c/in/sheet/A1 --\n4\n\
@@ -628,7 +777,7 @@ fn test_variant_descriptions() {
     );
 }
 
-/// place puts every update-written section of every case in its place,
+/// place puts every update-written section of every input in its place,
 /// and leaves the hand-written sections in the order written. Go:
 /// TestPlaceVariants.
 #[test]
@@ -656,8 +805,8 @@ fn test_place_variants() {
     );
     // A hand-written variant with only outputs left goes after those with
     // hand-written sections, by name.
-    let b = parse(b"A case.\n-- in/x/a --\n1\n-- variant/z/in/x/a --\n2\n-- variant/b/out/c/f --\n1\n-- variant/a/out/c/f --\n1\n-- out/c/f --\n0\n");
-    let want = "A case.\n-- in/x/a --\n1\n-- out/c/f --\n0\n-- variant/z/in/x/a --\n2\n-- variant/a/out/c/f --\n1\n-- variant/b/out/c/f --\n1\n";
+    let b = parse(b"An input.\n-- in/x/a --\n1\n-- variant/z/in/x/a --\n2\n-- variant/b/out/c/f --\n1\n-- variant/a/out/c/f --\n1\n-- out/c/f --\n0\n");
+    let want = "An input.\n-- in/x/a --\n1\n-- out/c/f --\n0\n-- variant/z/in/x/a --\n2\n-- variant/a/out/c/f --\n1\n-- variant/b/out/c/f --\n1\n";
     assert_eq!(
         String::from_utf8_lossy(&b.place().format()),
         want,
@@ -680,7 +829,7 @@ fn test_check_declined() {
         let name = format!("perturbation/looped/{DECLINED}");
         let line = [&reason[..], b"\n"].concat();
         let data = Archive {
-            comment: b"A case.\n".to_vec(),
+            comment: b"An input.\n".to_vec(),
             sections: vec![Section {
                 name: name.clone(),
                 data: line.clone(),

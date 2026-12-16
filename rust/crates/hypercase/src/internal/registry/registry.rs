@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/registry/registry.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/internal/registry/registry.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -9,6 +9,8 @@ use jenny::fs::{DirEntry, Fs, Step, walk_dir};
 use jenny::quote::quote;
 use serde::{Deserialize, Serialize};
 
+use crate::archive::valid_name;
+use crate::internal::crosscheck;
 use crate::internal::json::{self, Encoder};
 use crate::internal::osfs;
 use crate::internal::root::has_workspace_table;
@@ -16,14 +18,14 @@ use crate::toolchain::{IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, TEST_SOURCE, TE
 
 // Each field's doc gives its JSON key, which Marshal writes and Parse
 // reads: the registry's bytes keep Go's keys, Go's key order (the order of
-// the fields here) and Format 11. serde's derives give each type its
+// the fields here) and Go's format version. serde's derives give each type its
 // encoding and its decoding, each field under its name in camelCase, which
 // is Go's tag. A key absent from what Parse reads leaves its field at its
 // default, as Go leaves a field at its zero value, and a key no field
 // names is refused, as Go's decoder refuses it under DisallowUnknownFields.
 
 /// The version of what a registry holds. It changes on any change to that.
-pub const FORMAT: i64 = 12;
+pub const FORMAT: i64 = 15;
 
 /// A registry's file name, in its package's `testdata/` directory. Go:
 /// Name.
@@ -54,7 +56,10 @@ pub struct Registry {
     /// The project's link patterns, which link text naming an issue to the
     /// issue. JSON: `issueLinks`.
     pub issue_links: Vec<IssueLink>,
-    /// JSON: `properties`.
+    /// JSON: `flaws`.
+    pub flaws: Vec<Flaw>,
+    /// The properties the package registers, which its hypotheses classify
+    /// inputs by. JSON: `properties`.
     pub properties: Vec<Property>,
     /// JSON: `types`.
     pub types: Vec<Type>,
@@ -62,9 +67,9 @@ pub struct Registry {
     pub lifts: Vec<Lift>,
     /// JSON: `suites`.
     pub suites: Vec<Suite>,
-    /// The corpus checks the package registers, sorted by name: an empty
-    /// list for a package that registers none. JSON: `checks`. Go: a nil
-    /// or a non-nil slice.
+    /// The corpus checks, hypotheses and cross-checks the package
+    /// registers, sorted by name: an empty list for a package that
+    /// registers none. JSON: `checks`. Go: a nil or a non-nil slice.
     pub checks: Option<Vec<Check>>,
 }
 
@@ -77,6 +82,16 @@ pub struct IssueLink {
     pub pattern: String,
     /// JSON: `url`.
     pub url: String,
+}
+
+/// A registered flaw.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Flaw {
+    /// JSON: `name`.
+    pub name: String,
+    /// JSON: `description`.
+    pub description: String,
 }
 
 /// A registered property.
@@ -113,10 +128,10 @@ pub struct Perturbation {
     pub name: String,
     /// JSON: `description`.
     pub description: String,
-    /// The properties the perturbation gives, so a tool computes its
-    /// variants' properties without running anything. JSON: `gives`.
+    /// The flaws the perturbation gives, so a tool computes its variants'
+    /// flaws without running anything. JSON: `gives`.
     pub gives: Vec<String>,
-    /// The properties the perturbation keeps. JSON: `keeps`.
+    /// The flaws the perturbation keeps. JSON: `keeps`.
     pub keeps: Vec<String>,
     /// The perturbation has a probe. JSON: `probe`.
     pub probe: bool,
@@ -137,7 +152,7 @@ pub struct Lift {
     pub input: String,
     /// The type the lift goes to. JSON: `product`.
     pub product: String,
-    /// The package owns the lift's column. JSON: `owned`.
+    /// The package owns the lift's test. JSON: `owned`.
     pub owned: bool,
     /// A file lift: its product is a corpus type's input view, which each
     /// case commits under `via/<name>/`, beside the lift's case's files
@@ -179,12 +194,12 @@ pub struct Suite {
     pub probe: Option<bool>,
     /// JSON: `outputs`.
     pub outputs: Vec<Output>,
-    /// The suite's classifier, which refines its cells' outcomes, or
+    /// The suite's classifier, which refines its cases' outcomes, or
     /// `None`. JSON: `classifier`.
     pub classifier: Option<Classifier>,
 }
 
-/// The path of lifts a column's input passes through from one corpus type,
+/// The path of lifts a test's input passes through from one corpus type,
 /// the one path the package plans from it, or from a suite's Corpus.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
@@ -192,14 +207,16 @@ pub struct Path {
     /// The corpus type's directory, or the suite's Corpus, under the corpus
     /// root's `testdata/`. JSON: `corpus`.
     pub corpus: String,
-    /// The path's lifts, the nearest to the column first: from a sheet to a
-    /// graph, resolve, then parse. It is empty for a column that consumes
+    /// The path's lifts, the nearest to the test first: from a sheet to a
+    /// graph, resolve, then parse. It is empty for a test that consumes
     /// the corpus type, and for a suite over its Corpus's raw input views.
     /// JSON: `lifts`.
     pub lifts: Vec<String>,
 }
 
-/// A corpus check the package registers.
+/// A corpus check, a hypothesis or a cross-check the package registers.
+/// Their findings share `testdata/checks/`, so their names are one name
+/// space.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Check {
@@ -207,6 +224,75 @@ pub struct Check {
     pub name: String,
     /// JSON: `description`.
     pub description: String,
+    /// The hypothesis the check evaluates, or `None` for a corpus check or
+    /// a cross-check. JSON: `hypothesis`, null for none.
+    pub hypothesis: Option<Hypothesis>,
+    /// The cross-check the check evaluates, or `None` for a corpus check or
+    /// a hypothesis. A registry of a format before 15 records none. JSON:
+    /// `crossCheck`, null for none.
+    pub cross_check: Option<CrossCheck>,
+}
+
+/// What a registered cross-check declares: that the cases of the tests it
+/// pairs commit the same files for every input.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct CrossCheck {
+    /// The tests the cross-check relates, two or more, in the order the
+    /// cross-check gives them: all by name, or all by pattern. JSON:
+    /// `tests`.
+    pub tests: Vec<String>,
+    /// The files the cross-check compares, by path under `out/<test>/`,
+    /// sorted. When it is empty, the cross-check compares every file.
+    /// JSON: `files`.
+    pub files: Vec<String>,
+}
+
+/// What a registered hypothesis declares.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Hypothesis {
+    /// The property it classifies inputs by, one the registry lists. JSON:
+    /// `property`.
+    pub property: String,
+    /// Its predicate, or `None` for none. JSON: `predicate`.
+    pub predicate: Option<Predicate>,
+    /// Its predictions, sorted by test. JSON: `predictions`.
+    pub predictions: Vec<Prediction>,
+}
+
+/// A hypothesis's predicate, which classifies inputs by their values of
+/// the type it consumes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Predicate {
+    /// JSON: `description`.
+    pub description: String,
+    /// The type the predicate consumes. JSON: `consumes`.
+    pub consumes: String,
+    /// The directories of the corpus types that reach the type it
+    /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
+    pub corpora: Vec<String>,
+    /// The paths of lifts the predicate's input passes through, one from
+    /// each of `corpora`: the lifts each polarity it gives followed. JSON:
+    /// `paths`.
+    pub paths: Vec<Path>,
+}
+
+/// What a hypothesis predicts of one test's cases. `p` and `anti_p` are
+/// outcomes on one line, as an outcome's line gives them less its reads,
+/// or "" for none.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+pub struct Prediction {
+    /// JSON: `test`.
+    pub test: String,
+    /// JSON: `p`.
+    pub p: String,
+    /// JSON: `antiP`.
+    pub anti_p: String,
+    /// JSON: `sameOutcome`.
+    pub same_outcome: bool,
 }
 
 /// A suite's classifier.
@@ -219,7 +305,7 @@ pub struct Classifier {
     pub description: String,
 }
 
-/// One of a column's output declarations.
+/// One of a test's output declarations.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Output {
@@ -251,23 +337,23 @@ pub const INPUTS_ALL: &str = "all";
 pub const INPUTS_NONE: &str = "none";
 
 /// What a perturbation's variant of a base that states `base` states, and the
-/// properties of `base` the perturbation neither gives nor keeps: what the
-/// perturbation gives, then each property it keeps that the base states, in
-/// the base's order. A perturbation declines a base that states a property it
+/// flaws of `base` the perturbation neither gives nor keeps: what the
+/// perturbation gives, then each flaw it keeps that the base states, in the
+/// base's order. A perturbation declines a base that states a flaw it
 /// neither gives nor keeps: neither lists those, and the variant, which
-/// isn't made, states nothing. Go: VariantProperties, returning `(props,
+/// isn't made, states nothing. Go: VariantFlaws, returning `(flaws,
 /// neither)`.
-pub fn variant_properties(
+pub fn variant_flaws(
     gives: &[String],
     keeps: &[String],
     base: &[String],
 ) -> (Vec<String>, Vec<String>) {
-    let mut props = gives.to_vec();
+    let mut flaws = gives.to_vec();
     let mut neither = Vec::new();
     for p in base {
         if keeps.contains(p) {
-            if !props.contains(p) {
-                props.push(p.clone());
+            if !flaws.contains(p) {
+                flaws.push(p.clone());
             }
         } else if !gives.contains(p) {
             neither.push(p.clone());
@@ -276,22 +362,22 @@ pub fn variant_properties(
     if !neither.is_empty() {
         return (Vec::new(), neither);
     }
-    (props, Vec::new())
+    (flaws, Vec::new())
 }
 
-/// What the registries say of the columns over each corpus, by corpus and
-/// then column: whether the column is a file lift, whose `via/<column>/…`
-/// is part of its cell. A column is one when any of their entries for a
-/// lift of its name over the corpus, owned or used, records a file lift.
-/// Every other column they record over the corpus, a suite or a lift, is
-/// none. So registries that disagree on a lift make it a file lift, and a
-/// frozen cell keeps its `via/`. The root-package check fails on each
-/// registry that makes them disagree. `hypercase strip` and the
-/// root-package check both read the registries through it, so that the
-/// check's advice on a frozen cell's `via/` is what strip does.
+/// What the registries say of the tests over each corpus, by corpus and
+/// then test: whether the test is a file lift, whose `via/<test>/…` is
+/// part of its case. A test is one when any of their entries for a lift of
+/// its name over the corpus, owned or used, records a file lift. Every
+/// other test they record over the corpus, a suite or a lift, is none. So
+/// registries that disagree on a lift make it a file lift, and a known gap
+/// keeps its `via/`. The root-package check fails on each registry that
+/// makes them disagree. `hypercase strip` and the root-package check both
+/// read the registries through it, so that the check's advice on a known
+/// gap's `via/` is what strip does.
 pub fn file_lifts(regs: &[Registry]) -> BTreeMap<String, BTreeMap<String, bool>> {
     let mut lifts: BTreeMap<String, BTreeMap<String, bool>> = BTreeMap::new();
-    let mut column = |name: &str, file: bool, corpora: &[String]| {
+    let mut test = |name: &str, file: bool, corpora: &[String]| {
         for c in corpora {
             let b = lifts
                 .entry(c.clone())
@@ -303,10 +389,10 @@ pub fn file_lifts(regs: &[Registry]) -> BTreeMap<String, BTreeMap<String, bool>>
     };
     for r in regs {
         for s in &r.suites {
-            column(&s.name, false, &s.corpora);
+            test(&s.name, false, &s.corpora);
         }
         for l in &r.lifts {
-            column(&l.name, l.file, &l.corpora);
+            test(&l.name, l.file, &l.corpora);
         }
     }
     lifts
@@ -323,6 +409,7 @@ impl Registry {
         let mut r = self.clone();
         r.format = FORMAT;
         r.issue_links = sorted(&r.issue_links, |l| format!("{}\x00{}", l.pattern, l.url));
+        r.flaws = sorted(&r.flaws, |p| p.name.clone());
         r.properties = sorted(&r.properties, |p| p.name.clone());
         let mut types = sorted(&r.types, |t| t.dir.clone());
         for t in &mut types {
@@ -349,9 +436,20 @@ impl Registry {
             s.outputs = sorted(&s.outputs, |o| o.pattern.clone());
         }
         r.suites = suites;
-        r.checks = Some(sorted(r.checks.as_deref().unwrap_or_default(), |c| {
-            c.name.clone()
-        }));
+        let mut checks = sorted(r.checks.as_deref().unwrap_or_default(), |c| c.name.clone());
+        for c in &mut checks {
+            if let Some(h) = &mut c.hypothesis {
+                h.predictions = sorted(&h.predictions, |p| p.test.clone());
+                if let Some(p) = &mut h.predicate {
+                    p.corpora = sorted(&p.corpora, String::clone);
+                    p.paths = sorted(&p.paths, |p| p.corpus.clone());
+                }
+            }
+            if let Some(cl) = &mut c.cross_check {
+                cl.files = sorted(&cl.files, String::clone);
+            }
+        }
+        r.checks = Some(checks);
         let mut enc = Encoder::new();
         enc.set_escape_html(false);
         enc.set_indent("  ");
@@ -469,12 +567,12 @@ fn head_format(data: &[u8]) -> Result<i64, jenny::Error> {
 }
 
 /// Parses a registry. One of another format version is a [`FormatError`].
-/// So that every reader of today's registries reads the columns and paths
+/// So that every reader of today's registries reads the tests and paths
 /// the update writes, it refuses one the update couldn't have written: it
-/// lists each suite and lift under a name of its own, a column runs over
+/// lists each suite and lift under a name of its own, a test runs over
 /// each of its corpora once, and its paths are one from each, in their
 /// order, and name only lifts the registry lists, each once, never the
-/// column itself, and none for a suite over the raw input view; each output
+/// test itself, and none for a suite over the raw input view; each output
 /// declaration records one of the statements of inputs, in a place
 /// registration admits it; it lists its corpus checks, an empty list for
 /// none, each under a name of its own; and it records whether each suite
@@ -543,9 +641,39 @@ const PARSE_CHECKS: &[ParseCheck] = &[
         check: check_suite_probes,
         name: "check_suite_probes",
     },
+    ParseCheck {
+        check: check_property_names,
+        name: "check_property_names",
+    },
+    ParseCheck {
+        check: check_hypotheses,
+        name: "check_hypotheses",
+    },
+    ParseCheck {
+        check: check_cross_checks,
+        name: "check_cross_checks",
+    },
 ];
 
-/// The output file that holds a column's error. Go: errorFile.
+/// The index of the one pattern among `patterns` that matches the slash
+/// path `p`, in the syntax of Go's path.Match, or `None` where none does
+/// or more than one does: a file that more than one declaration matches
+/// can't be judged, so no declaration decides it. A pattern that isn't one
+/// in that syntax matches nothing. Go: OneMatch, which gives -1 for none.
+pub fn one_match<S: AsRef<str>>(patterns: &[S], p: &str) -> Option<usize> {
+    let mut at = None;
+    for (i, pat) in patterns.iter().enumerate() {
+        if jenny::fs::r#match(pat.as_ref(), p).unwrap_or(false) {
+            if at.is_some() {
+                return None;
+            }
+            at = Some(i);
+        }
+    }
+    at
+}
+
+/// The output file that holds a test's error. Go: errorFile.
 const ERROR_FILE: &str = "error.txt";
 
 /// The first output declaration, a suite's, a lift's or a product file's,
@@ -605,7 +733,7 @@ fn check_inputs(r: &Registry) -> Result<(), jenny::Error> {
 }
 
 /// The first name the registry lists twice among its suites and lifts,
-/// owned or used: registration refuses a second column, or lift, of one
+/// owned or used: registration refuses a second test, or lift, of one
 /// name. Go: checkNames.
 fn check_names(r: &Registry) -> Result<(), jenny::Error> {
     let mut kinds: BTreeMap<&str, &str> = BTreeMap::new(); // name → "suite" or "lift"
@@ -631,14 +759,14 @@ fn check_names(r: &Registry) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// The first column, suite or lift, owned or used, that the registry lists
+/// The first test, suite or lift, owned or used, that the registry lists
 /// as running over one corpus twice. Go: checkCorpora.
 fn check_corpora(r: &Registry) -> Result<(), jenny::Error> {
     let check = |kind: &str, name: &str, corpora: &[String]| -> Result<(), jenny::Error> {
         for (i, c) in corpora.iter().enumerate() {
             if corpora[..i].contains(c) {
                 return Err(jenny::Error::new(format!(
-                    "the {kind} {name} runs over testdata/{c}/ twice, where a registry lists each corpus a column runs over once"
+                    "the {kind} {name} runs over testdata/{c}/ twice, where a registry lists each corpus a test runs over once"
                 )));
             }
         }
@@ -693,57 +821,98 @@ fn check_check_names(r: &Registry) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// The first column, suite or lift, owned or used, whose paths the update
+/// The first property the registry lists twice: registration refuses a
+/// second property of one name. Go: checkPropertyNames.
+fn check_property_names(r: &Registry) -> Result<(), jenny::Error> {
+    for (i, p) in r.properties.iter().enumerate() {
+        if r.properties[..i].iter().any(|o| o.name == p.name) {
+            return Err(jenny::Error::new(format!(
+                "the registry lists the property {} twice, where a package registers each property once",
+                p.name
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The first hypothesis the update couldn't have written: one whose
+/// property the registry doesn't list, one with no predictions, or with a
+/// prediction whose test is empty, or named twice, or that predicts
+/// nothing, and one whose predicate runs over a corpus twice, or whose
+/// paths are not one from each corpus, naming only lifts the registry
+/// lists, each once. It also refuses two hypotheses whose predicates
+/// classify one property. Go: checkHypotheses.
+fn check_hypotheses(r: &Registry) -> Result<(), jenny::Error> {
+    let lifts: Vec<&str> = r.lifts.iter().map(|l| l.name.as_str()).collect();
+    // property → the hypothesis whose predicate classifies it
+    let mut predicated: BTreeMap<&str, &str> = BTreeMap::new();
+    for c in r.checks.as_deref().unwrap_or_default() {
+        let Some(h) = &c.hypothesis else {
+            continue;
+        };
+        if !r.properties.iter().any(|p| p.name == h.property) {
+            return Err(jenny::Error::new(format!(
+                "the hypothesis {} classifies inputs by the property {}, which the registry doesn't list, where a package registers the property of each hypothesis it registers",
+                c.name, h.property
+            )));
+        }
+        if h.predictions.is_empty() {
+            return Err(jenny::Error::new(format!(
+                "the hypothesis {} has no predictions, where registration refuses a hypothesis that predicts nothing",
+                c.name
+            )));
+        }
+        for (i, p) in h.predictions.iter().enumerate() {
+            if p.test.is_empty() {
+                return Err(jenny::Error::new(format!(
+                    "the hypothesis {} has a prediction of no test, where each prediction names its test",
+                    c.name
+                )));
+            }
+            if h.predictions[..i].iter().any(|o| o.test == p.test) {
+                return Err(jenny::Error::new(format!(
+                    "the hypothesis {} has two predictions of {}, where a hypothesis has one prediction per test",
+                    c.name, p.test
+                )));
+            }
+            if p.p.is_empty() && p.anti_p.is_empty() && !p.same_outcome {
+                return Err(jenny::Error::new(format!(
+                    "the hypothesis {}'s prediction of {} predicts nothing, where registration refuses one that does",
+                    c.name, p.test
+                )));
+            }
+        }
+        let Some(pred) = &h.predicate else {
+            continue;
+        };
+        if let Some(o) = predicated.get(h.property.as_str()) {
+            return Err(jenny::Error::new(format!(
+                "the hypotheses {o} and {} both classify inputs by a predicate for the property {}, where a corpus root has one predicate per property",
+                c.name, h.property
+            )));
+        }
+        predicated.insert(&h.property, &c.name);
+        let what = "predicate of the hypothesis";
+        for (i, d) in pred.corpora.iter().enumerate() {
+            if pred.corpora[..i].contains(d) {
+                return Err(jenny::Error::new(format!(
+                    "the {what} {} runs over testdata/{d}/ twice, where a registry lists each corpus a predicate runs over once",
+                    c.name
+                )));
+            }
+        }
+        check_paths_of(&lifts, what, &c.name, false, &pred.corpora, &pred.paths)?;
+    }
+    Ok(())
+}
+
+/// The first test, suite or lift, owned or used, whose paths the update
 /// couldn't have written. Go: checkPaths.
 fn check_paths(r: &Registry) -> Result<(), jenny::Error> {
     let lifts: Vec<&str> = r.lifts.iter().map(|l| l.name.as_str()).collect();
-    let check = |kind: &str,
-                 name: &str,
-                 raw: bool,
-                 corpora: &[String],
-                 paths: &[Path]|
-     -> Result<(), jenny::Error> {
-        let from: Vec<String> = paths.iter().map(|p| p.corpus.clone()).collect();
-        if from != corpora {
-            return Err(jenny::Error::new(format!(
-                "the {kind} {name} runs over {}, and has paths from {}, where a registry gives each column one path from each corpus it runs over, in the same order",
-                dir_list(corpora),
-                dir_list(&from)
-            )));
-        }
-        for p in paths {
-            if raw && !p.lifts.is_empty() {
-                return Err(jenny::Error::new(format!(
-                    "the {kind} {name} consumes the raw input view, and its path from testdata/{}/ names {}, where a suite over the raw input view passes through no lift",
-                    p.corpus,
-                    p.lifts.join(", ")
-                )));
-            }
-            for (i, l) in p.lifts.iter().enumerate() {
-                if l == name {
-                    return Err(jenny::Error::new(format!(
-                        "the {kind} {name}'s path from testdata/{}/ names the {kind} itself, where a column's path names the lifts before it",
-                        p.corpus
-                    )));
-                }
-                if !lifts.contains(&l.as_str()) {
-                    return Err(jenny::Error::new(format!(
-                        "the {kind} {name}'s path from testdata/{}/ names {l}, and the registry lists no lift of that name, where every lift on a column's path is one its package registers",
-                        p.corpus
-                    )));
-                }
-                if p.lifts[..i].contains(l) {
-                    return Err(jenny::Error::new(format!(
-                        "the {kind} {name}'s path from testdata/{}/ names {l} twice, where a column's path names each lift before it once",
-                        p.corpus
-                    )));
-                }
-            }
-        }
-        Ok(())
-    };
     for s in &r.suites {
-        check(
+        check_paths_of(
+            &lifts,
             "suite",
             &s.name,
             s.consumes == RAW_INPUT,
@@ -752,7 +921,62 @@ fn check_paths(r: &Registry) -> Result<(), jenny::Error> {
         )?;
     }
     for l in &r.lifts {
-        check("lift", &l.name, false, &l.corpora, &l.paths)?;
+        check_paths_of(&lifts, "lift", &l.name, false, &l.corpora, &l.paths)?;
+    }
+    Ok(())
+}
+
+/// Paths the update couldn't have written, of what is named `kind` and
+/// `name`: paths not one from each of its corpora, in their order, or one
+/// that names a lift not in `lifts`, or one lift twice, or, for a test,
+/// the test itself, or that names a lift where `raw` says it runs over the
+/// raw input view. Go: checkPathsOf.
+fn check_paths_of(
+    lifts: &[&str],
+    kind: &str,
+    name: &str,
+    raw: bool,
+    corpora: &[String],
+    paths: &[Path],
+) -> Result<(), jenny::Error> {
+    let from: Vec<String> = paths.iter().map(|p| p.corpus.clone()).collect();
+    let test = kind == "suite" || kind == "lift";
+    let noun = if test { "test" } else { "predicate" };
+    if from != corpora {
+        return Err(jenny::Error::new(format!(
+            "the {kind} {name} runs over {}, and has paths from {}, where a registry gives each {noun} one path from each corpus it runs over, in the same order",
+            dir_list(corpora),
+            dir_list(&from)
+        )));
+    }
+    for p in paths {
+        if raw && !p.lifts.is_empty() {
+            return Err(jenny::Error::new(format!(
+                "the {kind} {name} consumes the raw input view, and its path from testdata/{}/ names {}, where a suite over the raw input view passes through no lift",
+                p.corpus,
+                p.lifts.join(", ")
+            )));
+        }
+        for (i, l) in p.lifts.iter().enumerate() {
+            if test && l == name {
+                return Err(jenny::Error::new(format!(
+                    "the {kind} {name}'s path from testdata/{}/ names the {kind} itself, where a test's path names the lifts before it",
+                    p.corpus
+                )));
+            }
+            if !lifts.contains(&l.as_str()) {
+                return Err(jenny::Error::new(format!(
+                    "the {kind} {name}'s path from testdata/{}/ names {l}, and the registry lists no lift of that name, where every lift on a {noun}'s path is one its package registers",
+                    p.corpus
+                )));
+            }
+            if p.lifts[..i].contains(l) {
+                return Err(jenny::Error::new(format!(
+                    "the {kind} {name}'s path from testdata/{}/ names {l} twice, where a {noun}'s path names each lift before it once",
+                    p.corpus
+                )));
+            }
+        }
     }
     Ok(())
 }
@@ -794,8 +1018,75 @@ fn decode(data: &[u8]) -> Result<Registry, jenny::Error> {
     }
 }
 
+/// The first cross-check the update couldn't have written: one that is
+/// also a hypothesis, one that gives fewer than two tests, a test that is
+/// neither a name nor a pattern, a test twice, names and patterns together
+/// or `*` first, and one that lists an empty file name or a file twice.
+/// Go: checkCrossChecks.
+fn check_cross_checks(r: &Registry) -> Result<(), jenny::Error> {
+    for c in r.checks.as_deref().unwrap_or_default() {
+        let Some(cl) = &c.cross_check else {
+            continue;
+        };
+        if c.hypothesis.is_some() {
+            return Err(jenny::Error::new(format!(
+                "the check {} is both a hypothesis and a cross-check, where a check is one or the other, or neither",
+                c.name
+            )));
+        }
+        if cl.tests.len() < 2 {
+            return Err(jenny::Error::new(format!(
+                "the cross-check {} names fewer than two tests, where a cross-check relates two tests or more",
+                c.name
+            )));
+        }
+        for (i, t) in cl.tests.iter().enumerate() {
+            if !valid_name(t) && !crosscheck::is_pattern(t) {
+                return Err(jenny::Error::new(format!(
+                    "the cross-check {} gives the test {}, which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other",
+                    c.name,
+                    quote(t)
+                )));
+            }
+            if cl.tests[..i].contains(t) {
+                return Err(jenny::Error::new(format!(
+                    "the cross-check {} gives the test {t} twice, where a cross-check gives each of its tests once",
+                    c.name
+                )));
+            }
+            if crosscheck::is_pattern(t) != crosscheck::is_pattern(&cl.tests[0]) {
+                return Err(jenny::Error::new(format!(
+                    "the cross-check {} gives {} and {t}, a name and a pattern, where a cross-check gives every test by name or every test by pattern",
+                    c.name, cl.tests[0]
+                )));
+            }
+        }
+        if cl.tests[0] == crosscheck::STAR {
+            return Err(jenny::Error::new(format!(
+                "the cross-check {} gives * first, where the first pattern picks the tests the cross-check pairs and * would pick every test",
+                c.name
+            )));
+        }
+        for (i, f) in cl.files.iter().enumerate() {
+            if f.is_empty() {
+                return Err(jenny::Error::new(format!(
+                    "the cross-check {} lists a file with no name, where each file a cross-check compares has a path",
+                    c.name
+                )));
+            }
+            if cl.files[..i].contains(f) {
+                return Err(jenny::Error::new(format!(
+                    "the cross-check {} lists the file {f} twice, where a cross-check lists each file it compares once",
+                    c.name
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// The oldest format version [`parse_any`] reads. Go: Oldest.
-pub const OLDEST: i64 = 12;
+pub const OLDEST: i64 = 14;
 
 /// Parses a registry of any format version from [`OLDEST`] to [`FORMAT`],
 /// as a tool reads the registries that other revisions committed. One of an
@@ -855,17 +1146,40 @@ struct Added {
 }
 
 /// What each format version after [`OLDEST`] added to the one before it,
-/// by its key, which a registry of an older format doesn't have. No format
-/// after Oldest adds a key yet. Each format's keys are in Go's
-/// `testdata/keys-<N>.txt`, which TestFormatKeys checks the table against.
-/// Go: added.
-const ADDED: &[Added] = &[];
+/// by its key, which a registry of an older format doesn't have. Each
+/// format's keys are in Go's `testdata/keys-<N>.txt`, which TestFormatKeys
+/// checks the table against. Go: added.
+const ADDED: &[Added] = &[Added {
+    format: 15,
+    key: "checks[].crossCheck",
+    holds: |p| p.checks.iter().flatten().any(|c| c.cross_check),
+}];
 
 /// Which of [`ADDED`]'s keys a registry has, a key given as null included.
 /// It has a field for each key in ADDED. Go: presence.
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct Presence {}
+struct Presence {
+    /// JSON: `checks`, which may be null, as Go's nil slice reads it.
+    checks: Option<Vec<CheckPresence>>,
+}
+
+/// Which of [`ADDED`]'s keys under `checks[]` a check has. Go:
+/// checkPresence, whose json.RawMessage holds a key given as null too.
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct CheckPresence {
+    /// The check has `crossCheck`, null or not.
+    #[serde(deserialize_with = "present")]
+    cross_check: bool,
+}
+
+/// That the key is there, whatever its value, null included: serde calls a
+/// field's deserializer only for a key the JSON has, and a field it
+/// doesn't call it for keeps its default, false.
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    serde::de::IgnoredAny::deserialize(d).map(|_| true)
+}
 
 /// The type a suite over the raw input view consumes, as
 /// [`Suite::consumes`] names it: the archives of the one directory in its

@@ -38,7 +38,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use hypercase::archive::{self, Archive, CaseKind, Outcome, View};
+use hypercase::archive::{self, Archive, InputKind, Outcome, View};
 use hypercase::internal::{registry, revmap};
 use hypercase::testkit::{Claims, NOTE_KINDS, OBSERVE_ENV, Observed};
 use hypercase::toolchain::TEST_COMMAND;
@@ -391,7 +391,7 @@ impl ClosingGrid {
             let mut order: Vec<String> = Vec::new();
             let mut of: BTreeMap<String, Vec<archive::Section>> = BTreeMap::new();
             for sec in &a.sections {
-                let prefix = match archive::split_case(&sec.name) {
+                let prefix = match archive::split_input(&sec.name) {
                     (Some((kind, name)), _) => format!("{}/{name}/", kind.as_str()),
                     (None, _) => String::new(),
                 };
@@ -1228,8 +1228,8 @@ impl<'a> Judge<'a> {
     /// bytes they had, and the update ran the cell on what the perturbation
     /// makes. Go: unowned.
     fn unowned(&self, ur: &Observed) -> bool {
-        match archive::split_case(&ur.prefix) {
-            (Some((CaseKind::Perturbation, name)), _) => !self.u.owners.contains(name),
+        match archive::split_input(&ur.prefix) {
+            (Some((InputKind::Perturbation, name)), _) => !self.u.owners.contains(name),
             _ => false,
         }
     }
@@ -1322,7 +1322,7 @@ pub fn index(a: Archive) -> Indexed {
     for s in &a.sections {
         let data = String::from_utf8_lossy(&s.data).into_owned();
         x.by_name.insert(s.name.clone(), data.clone());
-        let (case, rest) = archive::split_case(&s.name);
+        let (case, rest) = archive::split_input(&s.name);
         let prefix = match case {
             Some((kind, name)) => format!("{}/{name}/", kind.as_str()),
             None => String::new(),
@@ -1346,7 +1346,7 @@ pub fn index(a: Archive) -> Indexed {
                     .or_default()
                     .insert(file.to_owned(), data);
             }
-        } else if let Some((CaseKind::Perturbation, name)) = case
+        } else if let Some((InputKind::Perturbation, name)) = case
             && (top == archive::IN && !below.is_empty() || rest == archive::DELETE)
         {
             x.inputs
@@ -1607,7 +1607,7 @@ fn chain_f() -> Vec<GridEdit> {
         edit(
             "F7 import errs, stated",
             seq(vec![
-                insert("properties", "unterminated\n", "in/"),
+                insert("flaws", "unterminated\n", "in/"),
                 insert("in/import/error", "line 1\n", "in/import/out/"),
             ]),
         ),
@@ -1866,7 +1866,7 @@ fn twice_f() -> Vec<GridEdit> {
         edit(
             "T1 export errs, stated",
             seq(vec![
-                insert("properties", "unterminated\n", "in/"),
+                insert("flaws", "unterminated\n", "in/"),
                 insert("in/export/error", "x\n", "in/export/out/"),
             ]),
         ),
@@ -2231,7 +2231,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             edit(
                 "R1 import errs, and the renderer panics",
                 seq(vec![
-                    set("properties", "circular\nunterminated\n"),
+                    set("flaws", "circular\nunterminated\n"),
                     insert("in/import/error", "line 1: unclosed quote\n", "in/quote/"),
                     insert("in/render/panic", "the renderer panicked\n", "via/"),
                 ]),

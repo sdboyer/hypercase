@@ -3,7 +3,8 @@
 //! anywhere in hypercase's module; they are not a stable API.
 
 pub mod bytepath;
-pub mod cells;
+pub mod cases;
+pub mod crosscheck;
 pub mod diff;
 pub mod dirs;
 pub(crate) mod erase;

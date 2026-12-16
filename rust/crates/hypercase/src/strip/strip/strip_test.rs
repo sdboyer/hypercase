@@ -16,7 +16,7 @@ const TRICKY: &str = "A1 is twice B1, with names that read like an update's.
 =B1*2
 -- in/sheet/via/B1 --
 3
--- properties --
+-- flaws --
 circular
 -- out/evaluate/outcome --
 accepted
@@ -36,7 +36,7 @@ out/A1
 accepted
 -- variant/via/about --
 A variant named via, whose B1 is four.
--- variant/via/properties --
+-- variant/via/flaws --
 circular
 -- variant/via/in/sheet/via/B1 --
 4
@@ -323,8 +323,8 @@ fn test_remove() {
             "variant/out/in/out/A1 is hand-written, and only update-written sections are removed",
         ),
         (
-            &["in/sheet/via/B1", "properties"],
-            "in/sheet/via/B1 is hand-written, and only update-written sections are removed; properties is hand-written",
+            &["in/sheet/via/B1", "flaws"],
+            "in/sheet/via/B1 is hand-written, and only update-written sections are removed; flaws is hand-written",
         ),
         (
             &["out/evaluate/stdout.txt"],
@@ -386,7 +386,7 @@ fn test_refusals() {
     for (path, want) in [
         (
             "sheet/notes.txtar",
-            "the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, properties, gaps, via and out. Fix the archive by hand",
+            "the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out. Fix the archive by hand",
         ),
         (
             "sheet/twice.txtar",

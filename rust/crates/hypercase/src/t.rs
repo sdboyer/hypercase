@@ -9,7 +9,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, ThreadId};
 
 use crate::archive::Name;
-use crate::decl::{Error, Property};
+use crate::decl::{Error, Flaw};
 
 /// What a test receives for one case: the ways it reports its verdict on
 /// the case, writes the case's files and reads its input's properties.
@@ -86,7 +86,7 @@ pub struct T {
     /// The properties the package registers, which [`T::has`] looks a
     /// property up in by name; `None` for a lift another package owns. Go:
     /// property, a func that is nil for such a lift.
-    properties: Option<Vec<Property>>,
+    properties: Option<Vec<Flaw>>,
     st: Mutex<TState>,
 }
 
@@ -152,7 +152,7 @@ impl T {
         test: &str,
         is_lift: bool,
         stated: Vec<String>,
-        properties: Option<Vec<Property>>,
+        properties: Option<Vec<Flaw>>,
     ) -> T {
         T {
             archive: archive.to_owned(),
@@ -275,7 +275,7 @@ impl T {
     /// what the lift reads: the owner's run checks it. Registration can't
     /// see what a test reads, so a call of has is checked as it runs: one
     /// that no input's run reaches is never checked. Go: Has.
-    pub fn has(&self, properties: &[Property]) -> bool {
+    pub fn has(&self, properties: &[Flaw]) -> bool {
         let mut st = self.lock("a call of Has");
         if properties.is_empty() {
             st.fault(
@@ -453,7 +453,7 @@ impl T {
 
     /// The property the package registers of p's name; p itself, for a
     /// lift another package owns. Go: lookup.
-    fn lookup(&self, p: &Property) -> Option<Property> {
+    fn lookup(&self, p: &Flaw) -> Option<Flaw> {
         match &self.properties {
             None => Some(p.clone()),
             Some(ps) => ps.iter().find(|q| q.name == p.name).cloned(),

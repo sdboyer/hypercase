@@ -1032,7 +1032,7 @@ fn moved(rel: &str) -> String {
 /// Whether a section is a cell's outcome: `out/<column>/outcome`, under a
 /// case's prefix. Go: step6_test.go's isOutcome.
 pub fn is_outcome(section: &str) -> bool {
-    let (_, rest) = archive::split_case(section);
+    let (_, rest) = archive::split_input(section);
     let Some(under) = rest.strip_prefix(&format!("{}/", archive::OUT)) else {
         return false;
     };

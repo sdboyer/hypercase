@@ -11,7 +11,7 @@ use jenny::fs::Fs;
 use jenny::{Files, r#for};
 
 use super::{Origin, RangeFault, base_origin, line_count, made_origin, overlay_origin};
-use crate::archive::{Archive, CaseKind, Name, Outcome, Section, VariantCase, View};
+use crate::archive::{Archive, InputKind, Name, Outcome, Section, VariantInput, View};
 use crate::FileLift;
 use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
@@ -329,7 +329,7 @@ impl Staged<'_> {
         .check()
         .unwrap_or_else(|ps| panic!("{name}: the archive has problems: {ps:?}"));
         let b = a.archive().base();
-        let committed: Option<VariantCase> = a.variants().into_iter().next();
+        let committed: Option<VariantInput> = a.variants().into_iter().next();
         let from = match kind {
             KIND_BASE => base_origin(b.view()),
             KIND_VARIANT => {
@@ -342,7 +342,7 @@ impl Staged<'_> {
                     .iter()
                     .map(|(p, d)| (p.clone(), d.as_bytes().to_vec()))
                     .collect();
-                let sections = b.variant_sections(CaseKind::Perturbation, "t", &made);
+                let sections = b.variant_sections(InputKind::Perturbation, "t", &made);
                 made_origin(&made_variant(made, sections), prefix)
             }
             _ => {
@@ -392,7 +392,7 @@ fn section(name: String, data: &[u8]) -> Section {
 /// reads it: the made view, and the sections that record it.
 fn made_variant(made: BTreeMap<String, Vec<u8>>, sections: Vec<Section>) -> PlannedVariant {
     PlannedVariant {
-        kind: CaseKind::Perturbation,
+        kind: InputKind::Perturbation,
         name: "t".to_owned(),
         about: Vec::new(),
         gaps_at: String::new(),

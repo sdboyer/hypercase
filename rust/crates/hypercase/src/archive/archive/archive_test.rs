@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/archive_test.go (8359db6).
+// Ported from github.com/sdboyer/hypercase/archive/archive_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cell::RefCell;
@@ -8,7 +8,7 @@ use std::rc::Rc;
 use jenny::fs::Fs;
 
 use super::{Section, holds, holds_name, parse, placed};
-use crate::archive::{is_temp, paths, write, write_file};
+use crate::archive::{Statement, is_temp, parse_properties, paths, write, write_file};
 use crate::internal::hooks;
 use crate::internal::testutil::{TempDir, test_fs};
 
@@ -227,7 +227,7 @@ fn test_write_file_keeps_mode() {
         std::fs::write(&name, WELL_FORMED).expect("write the archive");
         std::fs::set_permissions(&name, std::fs::Permissions::from_mode(mode))
             .expect("chmod the archive");
-        write_file(&name, b"A case.\n").expect("write the file");
+        write_file(&name, b"An input.\n").expect("write the file");
         assert_eq!(
             mode_of(&name),
             mode,
@@ -236,7 +236,7 @@ fn test_write_file_keeps_mode() {
         );
     }
     let name = dir.join("new.txtar");
-    write_file(&name, b"A case.\n").expect("write the file");
+    write_file(&name, b"An input.\n").expect("write the file");
     assert_eq!(mode_of(&name), 0o644, "a new file's mode");
 }
 
@@ -318,7 +318,7 @@ b
     );
 }
 
-/// A case's via/ sections sit between its inputs and its outputs, sorted
+/// An input's via/ sections sit between its inputs and its outputs, sorted
 /// by name: in the base and in a hand-written variant after the
 /// hand-written sections, and in a perturbation's variant after its in/,
 /// delete and declined. Go: TestPlaceVia.
@@ -395,3 +395,80 @@ accepted
 
 // Go: TestNoTesting, that archive and decl don't import testing, is
 // tests/deps_test.rs's source check.
+
+/// A properties section states P with a property's name, and anti-P with
+/// anti, one space and the name, each property once. Go:
+/// TestParseProperties.
+#[test]
+fn test_parse_properties() {
+    let p = |property: &str| Statement {
+        property: property.to_owned(),
+        anti: false,
+    };
+    let anti = |property: &str| Statement {
+        property: property.to_owned(),
+        anti: true,
+    };
+    let cases: Vec<(&str, Vec<Statement>, &[&str])> = vec![
+        ("circular\n", vec![p("circular")], &[]),
+        (
+            "anti circular\nfirst-row-empty\n",
+            vec![anti("circular"), p("first-row-empty")],
+            &[],
+        ),
+        // anti alone is a property's name, and anti anti states anti-P of it.
+        ("anti\n", vec![p("anti")], &[]),
+        ("anti anti\n", vec![anti("anti")], &[]),
+        (
+            "",
+            vec![],
+            &[
+                "properties: the section is empty; an input that states no property has no properties section",
+            ],
+        ),
+        (
+            "circular\n\n",
+            vec![p("circular")],
+            &["properties, line 2: the line is blank"],
+        ),
+        (
+            "anti  circular\n",
+            vec![],
+            &[r#"properties, line 1: "anti  circular" is neither"#],
+        ),
+        (
+            "Circular\n",
+            vec![],
+            &[
+                r#"properties, line 1: "Circular" is neither a property's name, which states P, nor anti, one space and a property's name, which states anti-P; a name is lowercase"#,
+            ],
+        ),
+        (
+            "circular\nanti circular\n",
+            vec![p("circular")],
+            &[
+                "properties, line 2: circular is stated on lines 1 and 2, where a section states a property once",
+            ],
+        ),
+    ];
+    for (data, want, errs) in cases {
+        let (got, ps) = parse_properties(data.as_bytes());
+        assert_eq!(got, want, "parse_properties({data:?})");
+        assert_eq!(
+            ps.len(),
+            errs.len(),
+            "parse_properties({data:?}) has problems {ps:?}"
+        );
+        for (i, w) in errs.iter().enumerate() {
+            assert!(
+                ps[i].to_string().starts_with(w),
+                "parse_properties({data:?}) problem {i} is {:?}, want it to start {w:?}",
+                ps[i].to_string()
+            );
+        }
+    }
+    for st in [p("circular"), anti("circular")] {
+        let (got, _) = parse_properties(format!("{st}\n").as_bytes());
+        assert_eq!(got, [st.clone()], "{st} reads back from its line");
+    }
+}

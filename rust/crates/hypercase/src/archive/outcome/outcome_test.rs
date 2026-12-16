@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/outcome_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/archive/outcome_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeSet;
@@ -202,8 +202,8 @@ fn test_outcome_refused() {
             r#"the outcome line "codes S1" is not one"#,
         ),
         ("passed\nreads dangling circular\n", "circular follows dangling"),
-        ("passed\nreads Circular\n", r#""Circular" is no property's name"#),
-        ("passed\nreads\n", r#""" is no property's name"#),
+        ("passed\nreads Circular\n", r#""Circular" is no flaw's name"#),
+        ("passed\nreads\n", r#""" is no flaw's name"#),
         ("passed\nnotes x\n", r#"the outcome line "notes x" is not one"#),
         ("panicked now\n", "panicked has no detail"),
         (

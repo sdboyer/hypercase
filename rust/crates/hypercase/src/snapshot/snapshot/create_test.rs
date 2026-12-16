@@ -1188,10 +1188,10 @@ fn test_create_after_a_crash() {
     same(&path, &format(&ss));
 }
 
-/// A new case states no property, and its comment is empty. Go:
-/// TestCreateNoProperties.
+/// A new input states no flaw, and its comment is empty. Go:
+/// TestCreateNoFlaws.
 #[test]
-fn test_create_no_properties() {
+fn test_create_no_flaws() {
     let t = Temps::default();
     let path = create(
         &new_corpus(&t),
@@ -1202,13 +1202,13 @@ fn test_create_no_properties() {
     )
     .unwrap_or_else(|err| panic!("{err}"));
     let a = archive::parse(&read_file(&path));
-    let properties = a
+    let flaws = a
         .check()
-        .unwrap_or_else(|ps| panic!("the new case has problems of form: {ps:?}"))
-        .properties();
+        .unwrap_or_else(|ps| panic!("the new input has problems of form: {ps:?}"))
+        .flaws();
     assert!(
-        a.comment.is_empty() && properties.is_empty(),
-        "the new case has the comment {:?} and the properties {properties:?}",
+        a.comment.is_empty() && flaws.is_empty(),
+        "the new input has the comment {:?} and the flaws {flaws:?}",
         String::from_utf8_lossy(&a.comment)
     );
 }

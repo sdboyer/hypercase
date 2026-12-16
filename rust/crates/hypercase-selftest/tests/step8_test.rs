@@ -1167,7 +1167,7 @@ fn test_checks() {
         s.edit(
             TWICE,
             "state a property each perturbation declines",
-            insert("properties", "malformed\n", "out/"),
+            insert("flaws", "malformed\n", "out/"),
         );
         let declined = "can't read its cells: testdata/script/twice.txtar holds perturbation/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings.";
         let r = s.normal("tr-checks", &[]);

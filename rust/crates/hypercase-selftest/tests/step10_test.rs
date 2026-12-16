@@ -253,7 +253,7 @@ fn test_chain_expected_errors() {
         s.edit(
             PRICES,
             "unclosed states nothing",
-            drop_sections("variant/unclosed/properties"),
+            drop_sections("variant/unclosed/flaws"),
         );
         let r = s.normal("chain", &[]);
         s.fails(
@@ -281,7 +281,7 @@ fn test_chain_expected_errors() {
         s.edit(
             PRICES,
             "the base states unterminated, and imports",
-            insert("properties", "unterminated\n", "via/"),
+            insert("flaws", "unterminated\n", "via/"),
         );
         let r = s.normal("chain", &[]);
         s.fails(
@@ -307,7 +307,7 @@ fn test_chain_expected_errors() {
         s.edit(
             "testdata/export/looped.txtar",
             "looped states nothing",
-            drop_sections("properties"),
+            drop_sections("flaws"),
         );
         let r = s.normal("chain", &[]);
         s.fails(
@@ -496,7 +496,7 @@ fn test_chain_past_a_failing_lift() {
         // committed one fails its test, and the update removes it.
         let packed = "testdata/export/packed.txtar";
         s.edit(packed, "unpack now errs on packed, which says so", |a| {
-            insert("properties", "unterminated\n", "in/")(a);
+            insert("flaws", "unterminated\n", "in/")(a);
             insert("in/unpack/error", "line 1: unclosed quote\n", "via/")(a);
         });
         let stopped = "via/repack/evaluate/out/values.txt is recorded, and lifting stopped at unpack, on repack's path, where the lift has no product for the case, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.";
@@ -557,7 +557,7 @@ const SHEET: &str = "testdata/grid/sheet.txtar";
 
 /// Has export err on the grid, which says so.
 fn export_errs(a: &mut Archive) {
-    insert("properties", "unterminated\n", "in/")(a);
+    insert("flaws", "unterminated\n", "in/")(a);
     insert(
         "in/export/error",
         "line 1: unclosed quote\n",
@@ -567,7 +567,7 @@ fn export_errs(a: &mut Archive) {
 
 /// Has export make a product of the grid again.
 fn export_makes_a_product(a: &mut Archive) {
-    drop_sections("properties")(a);
+    drop_sections("flaws")(a);
     drop_sections("in/export/error")(a);
 }
 
@@ -1004,14 +1004,14 @@ fn test_chain_variant_as_update() {
             PRICES,
             "import now errs on the base, which says so, and so louder's variant",
             |a| {
-                insert("properties", "unterminated\n", "in/")(a);
+                insert("flaws", "unterminated\n", "in/")(a);
                 insert(
                     "in/import/error",
                     "line 2: unclosed quote\n",
                     "in/import/out/",
                 )(a);
                 insert(
-                    "variant/doubled/properties",
+                    "variant/doubled/flaws",
                     "unterminated\n",
                     "variant/doubled/in/",
                 )(a);
@@ -1388,7 +1388,7 @@ fn test_chain_outcome_as_update() {
             |a| {
                 set("out/import/outcome", "panicked\n")(a);
                 drop_sections("out/evaluate/inputs")(a);
-                insert("properties", "circular\n", "in/")(a);
+                insert("flaws", "circular\n", "in/")(a);
                 insert("in/import/out/resolve/error", "A1 -> A1: cycle\n", "out/")(a);
             },
         );
@@ -1532,7 +1532,7 @@ fn test_chain_lift_now_errs() {
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.edit(NAMES, "import now errs on names, which says so", |a| {
-            insert("properties", "unterminated\n", "in/")(a);
+            insert("flaws", "unterminated\n", "in/")(a);
             insert(
                 "in/import/error",
                 "line 2: unclosed quote\n",
@@ -1736,7 +1736,7 @@ fn frozen_import(a: &mut Archive) {
 
 /// Has import err on empty, which says so.
 fn import_errs_on_empty(a: &mut Archive) {
-    insert("properties", "unterminated\n", "in/")(a);
+    insert("flaws", "unterminated\n", "in/")(a);
     insert(
         "in/import/error",
         "line 1: unclosed quote\n",
@@ -1837,7 +1837,7 @@ fn test_chain_known_gap_outcome_an_error_to_a_product() {
             EMPTY,
             "import makes an empty product of empty again, which says nothing",
             |a| {
-                drop_sections("properties")(a);
+                drop_sections("flaws")(a);
                 a.sections.retain(|sec| sec.name != "in/import/error");
             },
         );
@@ -1951,7 +1951,7 @@ fn test_chain_held_back() {
             QUOTED,
             "import now errs on quoted, which says so, and the renderer panics on its error",
             |a| {
-                set("properties", "circular\nunterminated\n")(a);
+                set("flaws", "circular\nunterminated\n")(a);
                 insert("in/import/error", "line 1: unclosed quote\n", "in/quote/")(a);
                 insert("in/render/panic", "the renderer panicked\n", "via/")(a);
             },
@@ -2144,7 +2144,7 @@ fn test_chain_jenny_faults() {
         ] {
             s.edit(NAMES, &format!("import makes {why}"), |a| {
                 if errs {
-                    insert("properties", "unterminated\n", "in/")(a);
+                    insert("flaws", "unterminated\n", "in/")(a);
                 }
                 insert(section, "the generator's error\n", "via/")(a);
             });
@@ -2166,7 +2166,7 @@ fn test_chain_jenny_faults() {
             NAMES,
             "names states unterminated, and import errs on it with two errors, joined",
             |a| {
-                insert("properties", "unterminated\n", "in/")(a);
+                insert("flaws", "unterminated\n", "in/")(a);
                 insert("in/import/error", "line 2: unclosed quote\n", "via/")(a);
                 insert("in/import/fail", "the generator's error\n", "via/")(a);
             },
@@ -2201,7 +2201,7 @@ fn test_chain_codes_through_jenny() {
         let coded = "testdata/export/coded.txtar";
         s.write(
             coded,
-            b"import errs on the export with an error that has a code.\n-- properties --\nunterminated\n-- in/import/coded --\nC101\n",
+            b"import errs on the export with an error that has a code.\n-- flaws --\nunterminated\n-- in/import/coded --\nC101\n",
             "an export import errs on with a *codedError",
         );
         let r = s.update("chain-codes", &[]);
@@ -2226,7 +2226,7 @@ fn test_chain_codes_through_jenny() {
         let joined = "testdata/export/joined.txtar";
         s.write(
             joined,
-            b"import errs on the export with two errors, joined, one with a code.\n-- properties --\nunterminated\n-- in/import/coded --\nC101\n-- in/import/error --\nline 1: unclosed quote\n",
+            b"import errs on the export with two errors, joined, one with a code.\n-- flaws --\nunterminated\n-- in/import/coded --\nC101\n-- in/import/error --\nline 1: unclosed quote\n",
             "an export import errs on with two errors, joined",
         );
         let r = s.update("chain-codes", &[]);
@@ -2604,6 +2604,7 @@ fn test_chain_shared_check_paths() {
                 let codes = registry::Check {
                     name: "codes".to_owned(),
                     description: "Lists the codes.".to_owned(),
+                    ..registry::Check::default()
                 };
                 g.checks
                     .get_or_insert_with(Vec::new)
@@ -3163,7 +3164,7 @@ fn test_chain_shared_projects_the_renderer_of_the_user_panics() {
             );
             s.write(
             QUOTED,
-            b"import errs on the export, and projectRender panics on its error.\n-- properties --\nunterminated\n-- in/import/error --\nline 1: unclosed quote\n-- in/render/panic --\nthe renderer panicked\n",
+            b"import errs on the export, and projectRender panics on its error.\n-- flaws --\nunterminated\n-- in/import/error --\nline 1: unclosed quote\n-- in/render/panic --\nthe renderer panicked\n",
             "an export import errs on, on whose error projectRender panics",
         );
             all_pass(
@@ -3209,7 +3210,7 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
                 PRICES,
                 "import now errs on prices, which says so, and projectRender panics on its error",
                 |a| {
-                    insert("properties", "unterminated\n", "in/")(a);
+                    insert("flaws", "unterminated\n", "in/")(a);
                     insert(
                         "in/import/error",
                         "line 1: unclosed quote\n",
@@ -3390,7 +3391,7 @@ fn test_chain_lift_entries_a_copy_with_no_outputs() {
         );
         s.write(
             QUOTED,
-            b"import errs on the export.\n-- properties --\nunterminated\n-- in/import/error --\nline 1: unclosed quote\n",
+            b"import errs on the export.\n-- flaws --\nunterminated\n-- in/import/error --\nline 1: unclosed quote\n",
             "an export import errs on",
         );
         let rs = s.parallel(&[child("", "chain-a"), child("b", "chain-b-nooutputs")]);

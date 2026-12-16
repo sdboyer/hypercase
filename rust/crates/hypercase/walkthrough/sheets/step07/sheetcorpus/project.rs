@@ -7,7 +7,7 @@ use std::error::Error;
 use std::rc::Rc;
 
 use hypercase::archive::{Name, View};
-use hypercase::decl::{Project, Property, UpdateVar};
+use hypercase::decl::{Flaw, Project, UpdateVar};
 use jenny::fs::Fs;
 
 use crate::inputs::positions;
@@ -56,23 +56,23 @@ fn line_at(input: &View, path: &str, n: usize) -> Vec<u8> {
         .to_vec()
 }
 
-pub fn circular() -> Property {
-    Property {
+pub fn circular() -> Flaw {
+    Flaw {
         name: Name::new("circular"),
         description: "Some cell's formula refers back to itself, directly or through other cells."
             .to_owned(),
     }
 }
 
-pub fn malformed() -> Property {
-    Property {
+pub fn malformed() -> Flaw {
+    Flaw {
         name: Name::new("malformed"),
         description: "Some cell holds neither a number nor a formula.".to_owned(),
     }
 }
 
-pub fn dangling() -> Property {
-    Property {
+pub fn dangling() -> Flaw {
+    Flaw {
         name: Name::new("dangling"),
         description: "Some formula refers to a cell the sheet doesn't have.".to_owned(),
     }

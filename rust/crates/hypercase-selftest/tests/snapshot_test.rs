@@ -147,7 +147,7 @@ fn test_snapshot_flaws() {
         s.edit(
             &rel,
             "a person states circular",
-            insert("properties", "circular\n", "out/"),
+            insert("flaws", "circular\n", "out/"),
         );
         let r = s.update("ladder", &[]);
         s.passes(&r);

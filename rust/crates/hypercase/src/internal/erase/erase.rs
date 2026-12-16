@@ -9,7 +9,7 @@ use std::any::{Any, TypeId};
 use std::rc::Rc;
 
 use crate::archive::{Name, View};
-use crate::decl::Property;
+use crate::decl::Flaw;
 
 /// A corpus type, erased. Go: Type, whose GoType is a reflect.Type; here
 /// the type is its TypeId, and its name in messages
@@ -28,8 +28,8 @@ pub(crate) struct Type {
 pub(crate) struct Perturbation {
     pub(crate) name: Name,
     pub(crate) description: String,
-    pub(crate) gives: Vec<Property>,
-    pub(crate) keeps: Vec<Property>,
+    pub(crate) gives: Vec<Flaw>,
+    pub(crate) keeps: Vec<Flaw>,
     /// The corpus type the perturbation is of.
     pub(crate) type_id: TypeId,
     pub(crate) type_name: &'static str,
@@ -48,5 +48,5 @@ pub(crate) type ProbeFn = Rc<dyn Fn(&View) -> Result<(), String>>;
 /// An erased perturbation's jenny.
 pub(crate) type GenerateFn = Rc<dyn Fn(&View) -> Result<jenny::FS, jenny::Error>>;
 
-// Go's Property mirrors decl's, since erase can't import decl; here the
+// Go's Flaw mirrors decl's, since erase can't import decl; here the
 // erased forms hold decl's own.

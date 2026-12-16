@@ -10,7 +10,7 @@ use jenny::quote::quote;
 
 use crate::Error;
 use crate::archive::{
-    self, CHECKS_DIR, CaseKind, DECLINED, Gap, Name, OUT, OUTCOME_FILE, Outcome, VIA,
+    self, CHECKS_DIR, DECLINED, Gap, InputKind, Name, OUT, OUTCOME_FILE, Outcome, VIA,
     parse_outcome, valid_name,
 };
 use crate::harness::{NodeRun, Plan};
@@ -448,7 +448,7 @@ impl Runner {
                     /// column → the text of the line that marks its cell
                     gaps: HashMap<String, String>,
                 }
-                let (stated, gaps) = (a.properties(), a.gaps());
+                let (stated, gaps) = (a.flaws(), a.gaps());
                 let mut cases = vec![CheckedCase {
                     name: String::new(),
                     prefix: String::new(),
@@ -457,19 +457,19 @@ impl Runner {
                 }];
                 for v in a.variants() {
                     let mut c = CheckedCase {
-                        name: v.case(),
+                        name: v.input(),
                         prefix: v.prefix(),
-                        properties: v.properties.clone(),
+                        properties: v.flaws.clone(),
                         gaps: gap_texts("", &v.gaps),
                     };
-                    if v.kind == CaseKind::Perturbation {
+                    if v.kind == InputKind::Perturbation {
                         c.gaps = gap_texts(&v.name, &gaps);
                         let Some(tr) = perturbations.get(corpus).and_then(|trs| trs.get(&v.name))
                         else {
                             return Err(jenny::Error::new(format!(
                                 "{} holds {}, and no corpus type of testdata/{corpus}/ lists a perturbation named {}",
                                 self.rel(&p),
-                                v.case(),
+                                v.input(),
                                 v.name
                             ))
                             .into());
@@ -483,7 +483,7 @@ impl Runner {
                         }
                         let neither;
                         (c.properties, neither) =
-                            registry::variant_properties(&tr.gives, &tr.keeps, &stated);
+                            registry::variant_flaws(&tr.gives, &tr.keeps, &stated);
                         if !neither.is_empty() {
                             let unrecorded = if declined {
                                 "The archive's declined section sits beside the variant's inputs, so it records no decline"
@@ -493,7 +493,7 @@ impl Runner {
                             return Err(jenny::Error::new(format!(
                                 "{} holds {}, and {} declines the base: the base states {}, which {} neither gives nor keeps. {unrecorded}: the update of the package that owns {} records it",
                                 self.rel(&p),
-                                v.case(),
+                                v.input(),
                                 v.name,
                                 and_list(&neither),
                                 v.name,
@@ -555,7 +555,7 @@ fn gap_texts(perturbation: &str, gaps: &[Gap]) -> HashMap<String, String> {
         .filter(|g| g.perturbation == perturbation)
         .map(|g| {
             (
-                g.column.clone(),
+                g.test.clone(),
                 String::from_utf8_lossy(&g.text).into_owned(),
             )
         })

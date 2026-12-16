@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use hypercase::archive::{self, CaseKind};
+use hypercase::archive::{self, InputKind};
 
 use crate::closings::observe::{Check, Updated, Verdict};
 use crate::closings::{
@@ -653,7 +653,7 @@ fn inputs_made(c: &NoteCheck<'_>, u: &Updated, tr: &str) -> Verdict {
     let vc = checked
         .variants()
         .into_iter()
-        .rfind(|v| v.kind == CaseKind::Perturbation && v.name == tr);
+        .rfind(|v| v.kind == InputKind::Perturbation && v.name == tr);
     let Some(vc) = vc.filter(|v| v.inputs) else {
         return u.verdict(format!(
             "the closing says the update writes {tr}'s inputs, and the archive holds none"

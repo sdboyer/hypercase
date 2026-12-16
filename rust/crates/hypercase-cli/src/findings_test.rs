@@ -28,6 +28,7 @@ fn check(name: &str, description: &str) -> Check {
     Check {
         name: name.to_owned(),
         description: description.to_owned(),
+        ..Check::default()
     }
 }
 

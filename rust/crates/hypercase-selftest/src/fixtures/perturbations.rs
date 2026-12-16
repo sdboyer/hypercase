@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use hypercase::archive::{self, Name, View};
-use hypercase::decl::{CorpusType, Perturbation, Property, Type};
+use hypercase::decl::{CorpusType, Flaw, Perturbation, Type};
 use hypercase::{Item, Lift, Registration, Suite, root_package};
 use jenny::Files;
 use jenny::fs::Fs;
@@ -278,7 +278,7 @@ fn parse_named(name: &'static str) -> Lift<Script, super::lifts::Parsed> {
 }
 
 /// looped, with other gives and keeps.
-fn looped_with(gives: Vec<Property>, keeps: Vec<Property>) -> Perturbation<Script> {
+fn looped_with(gives: Vec<Flaw>, keeps: Vec<Flaw>) -> Perturbation<Script> {
     let mut tr = looped();
     tr.gives = gives;
     tr.keeps = keeps;
@@ -286,7 +286,7 @@ fn looped_with(gives: Vec<Property>, keeps: Vec<Property>) -> Perturbation<Scrip
 }
 
 /// upper, with other gives and keeps.
-fn upper_with(gives: Vec<Property>, keeps: Vec<Property>) -> Perturbation<Script> {
+fn upper_with(gives: Vec<Flaw>, keeps: Vec<Flaw>) -> Perturbation<Script> {
     let mut tr = upper();
     tr.gives = gives;
     tr.keeps = keeps;

@@ -8,8 +8,8 @@ use jenny::fs::{FileMode, Fs, valid_path};
 use jenny::quote::quote;
 
 use crate::archive::{
-    self, Archive, CHECKS_DIR, CaseKind, CheckedArchive, DECLINED, IN, LOCK_FILE, NAME_RULE,
-    PARAMS_TREE, PERTURBATION, Problem, Section, TreeError, VARIANT, VariantCase, View, holds,
+    self, Archive, CHECKS_DIR, CheckedArchive, DECLINED, IN, InputKind, LOCK_FILE, NAME_RULE,
+    PARAMS_TREE, PERTURBATION, Problem, Section, TreeError, VARIANT, VariantInput, View, holds,
     holds_name, placed, valid_name,
 };
 use crate::decl::{CorpusType, Project, Type, new_corpus};
@@ -637,13 +637,13 @@ fn hand_written(
     path: &str,
     a: &CheckedArchive,
     variant: &str,
-) -> Result<VariantCase, jenny::Error> {
+) -> Result<VariantInput, jenny::Error> {
     let mut names = Vec::new();
     let (mut perturbation, mut inputs) = (false, false);
     for v in a.variants() {
-        if v.kind == CaseKind::Variant && v.name == variant {
+        if v.kind == InputKind::Variant && v.name == variant {
             return Ok(v);
-        } else if v.kind == CaseKind::Variant {
+        } else if v.kind == InputKind::Variant {
             names.push(v.name);
         } else if v.name == variant {
             (perturbation, inputs) = (true, v.inputs);
