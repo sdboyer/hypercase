@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
@@ -89,6 +88,29 @@ func do(t *testing.T, ctx context.Context, actions ...chromedp.Action[chromedp.V
 func eval[T any](t *testing.T, ctx context.Context, js string) T {
 	t.Helper()
 	v, err := chromedp.Run(ctx, chromedp.Evaluate[T](js))
+	if err != nil {
+		t.Fatalf("%s: %v", js, err)
+	}
+	return v
+}
+
+// until waits until a script's value on the page is true, for at most 5s,
+// and reports whether it came true. Like eval, it evaluates the script in
+// the document the tab shows. chromedp's Poll evaluates it in the
+// execution context that chromedp last recorded for the tab, from the
+// browser's events, on a goroutine of its own: just after a load, that
+// can still be an earlier document's, and Poll then fails with "Cannot
+// find context with specified id".
+func until(t *testing.T, ctx context.Context, js string) bool {
+	t.Helper()
+	v, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(async () => {
+  const end = Date.now() + 5000;
+  while (!(`+js+`)) {
+    if (Date.now() > end) return false;
+    await new Promise(r => requestAnimationFrame(r));
+  }
+  return true;
+})()`, chromedp.EvalAwaitPromise))
 	if err != nil {
 		t.Fatalf("%s: %v", js, err)
 	}
@@ -221,7 +243,7 @@ func TestOpenFromMatrix(t *testing.T) {
 	}
 	// A dialog's close event comes as a task of its own, after the key's.
 	do(t, ctx, chromedp.KeyEvent(kb.Escape))
-	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](`!document.getElementById('case').open && !new URLSearchParams(location.hash.slice(1)).has('case')`, chromedp.WithPollingTimeout(5*time.Second))); err != nil {
+	if !until(t, ctx, `!document.getElementById('case').open && !new URLSearchParams(location.hash.slice(1)).has('case')`) {
 		t.Errorf("after Escape, the modal shows %+v, want it closed and the hash naming no case", shown(t, ctx))
 	}
 }
@@ -1007,7 +1029,7 @@ func TestTodoOpens(t *testing.T) {
 		t.Fatalf("after a click on its line, the modal shows %+v, want it open on %s at l=%s and r=%s", got, c.Address, c.L, c.R)
 	}
 	do(t, ctx, chromedp.KeyEvent(kb.Escape))
-	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](`!document.getElementById('case').open && document.activeElement && document.activeElement.matches(`+jsString(todoLine(c.Address))+`)`, chromedp.WithPollingTimeout(5*time.Second))); err != nil {
+	if !until(t, ctx, `!document.getElementById('case').open && document.activeElement && document.activeElement.matches(`+jsString(todoLine(c.Address))+`)`) {
 		t.Errorf("after Escape, the modal shows %+v and the focus is on %q, want it closed and the focus on the case's line", shown(t, ctx), eval[string](t, ctx, `document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : ''`))
 	}
 	do(t, ctx, chromedp.Click(chromedp.CSS(`[data-set="view"][data-v="matrix"]`)))
@@ -1289,8 +1311,8 @@ func TestTodoLinkHandles(t *testing.T) {
 		t.Fatalf("a link to %s opens %+v, want the modal open on it", other.Address, got)
 	}
 	do(t, ctx, chromedp.KeyEvent(kb.Escape))
-	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](`!document.getElementById('case').open && document.activeElement && document.activeElement.matches('#todo button[data-todo]')`, chromedp.WithPollingTimeout(5*time.Second))); err != nil {
-		t.Errorf("after Escape on %s, a case of no list (%v), the focus is on %q, want a line of the lists", other.Address, err, eval[string](t, ctx, `document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : ''`))
+	if !until(t, ctx, `!document.getElementById('case').open && document.activeElement && document.activeElement.matches('#todo button[data-todo]')`) {
+		t.Errorf("after Escape on %s, a case of no list, the focus is on %q, want a line of the lists", other.Address, eval[string](t, ctx, `document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : ''`))
 	}
 }
 
