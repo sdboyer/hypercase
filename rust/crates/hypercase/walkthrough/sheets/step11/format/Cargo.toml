@@ -1,0 +1,20 @@
+[package]
+name = "step11-format"
+description = "Step 11 of the walkthrough: the package of the format suite."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "corpus_test"
+harness = false
+
+[dev-dependencies]
+hypercase.workspace = true
+sheet.workspace = true
+step11 = { path = ".." }

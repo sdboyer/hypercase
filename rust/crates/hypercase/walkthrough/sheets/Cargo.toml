@@ -30,6 +30,12 @@ members = [
     "step09",
     "step09/cli",
     "step09/format",
+    "step10",
+    "step10/cli",
+    "step10/format",
+    "step11",
+    "step11/cli",
+    "step11/format",
 ]
 
 [workspace.package]

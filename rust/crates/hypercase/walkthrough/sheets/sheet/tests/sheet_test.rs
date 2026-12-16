@@ -1613,6 +1613,17 @@ fn test_positions() {
     );
     let got = sheet::positions(&*BoxError::from("plain"));
     assert!(got.is_none(), "a plain error: got {got:?}");
+    // A jenny's error joins the errors of its inputs, which no source
+    // gives, and positions reads them, as Go's errors.As reads a joined
+    // error's errors. Go's test has no such case.
+    let err = eval_cells(&cells(&[("A1", "=B1"), ("B1", "=A1")])).expect_err("a cycle");
+    let joined = jenny::Error::join([jenny::Error::wrap(
+        "a jenny: evaluating",
+        jenny::Error::typed(Evaluating(err)),
+    )])
+    .expect("one error");
+    let got = sheet::positions(&joined).expect("positions");
+    assert_eq!(got, want, "positions of a jenny's joined error");
 }
 
 /// Go: TestCodes.

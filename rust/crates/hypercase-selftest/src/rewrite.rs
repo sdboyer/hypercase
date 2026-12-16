@@ -792,6 +792,109 @@ pub const RULES: &[Rule] = &[
         why: COMMIT_HASH,
         fires: 1,
     },
+    // C9b: the toy's steps 10 and 11. Their registries name each step's
+    // corpus types, Sheet and CSV, of the step's package, and the sheet
+    // crate's stages, as step 9's do.
+    Rule {
+        scope: "walkthrough/sheets/step10/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus.Sheet",
+        to: "step10::types::Sheet",
+        why: TYPE_NAME,
+        fires: 9,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus.CSV",
+        to: "step10::types::Csv",
+        why: CSV_TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    // The commits step 10's report names, as step 9's rules name them.
+    Rule {
+        scope: "walkthrough/sheets/step10/testdata/report.html",
+        from: "1225b4f581af37fb3496a08de04fe9f4fd475e0d",
+        to: "[commit 1]",
+        why: COMMIT_HASH,
+        fires: 3,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/testdata/report.html",
+        from: "1225b4f581af",
+        to: "[commit 1, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/testdata/report.html",
+        from: "cf468afac8d7",
+        to: "[commit 2, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+        to: "step11::types::Sheet",
+        why: TYPE_NAME,
+        fires: 9,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+        to: "step11::types::Csv",
+        why: CSV_TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    // The commits step 11's report names, as step 9's rules name them.
+    Rule {
+        scope: "walkthrough/sheets/step11/testdata/report.html",
+        from: "133cb8325e3f897912696397fb7af407fa05a08a",
+        to: "[commit 1]",
+        why: COMMIT_HASH,
+        fires: 15,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/testdata/report.html",
+        from: "133cb8325e3f",
+        to: "[commit 1, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/testdata/report.html",
+        from: "1b7c1d5e1a9d",
+        to: "[commit 2, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
     // Step 12's hypotheses, whose rules come after every other, so they
     // match the text the rules before them leave. TestHypothesisRefusals.
     Rule {
@@ -898,6 +1001,9 @@ pub const RULES: &[Rule] = &[
         8,
     ),
 ];
+
+/// Why a rule names the toy's corpus type of a CSV export as Rust does.
+const CSV_TYPE_NAME: &str = "a type is named as std::any::type_name names it, by its module path, where Go's registry names it by its package's import path, and Rust's naming conventions spell the acronym in a type's name as one word, Csv, where Go's spell it CSV";
 
 /// Why a rule names a commit of a report test's scratch repository by its
 /// order of appearance.
