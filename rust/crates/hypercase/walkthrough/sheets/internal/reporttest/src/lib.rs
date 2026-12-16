@@ -378,14 +378,23 @@ impl Step {
     /// Copies the toy into `repo`, a new git repository on the branch main:
     /// the sheet crate, this crate, which the corpus root's report test
     /// depends on, and the corpus root, with the toy's manifest, which
-    /// [`scratch_manifest`] rewrites, and its Cargo.lock beside it. Go:
-    /// scratch, whose copy builds with a go.mod and go.sum outside the
-    /// repository, which Cargo has no counterpart of.
+    /// [`scratch_manifest`] rewrites, and its Cargo.lock beside it. For a
+    /// step of the tutorial, it also copies the tutorial crate's manifest
+    /// and source, which the step's packages depend on, and none of the
+    /// other steps below it; the crate is a member of the scratch workspace
+    /// as a path dependency in its directory. Go: scratch, whose copy builds
+    /// with a go.mod and go.sum outside the repository, which Cargo has no
+    /// counterpart of.
     fn scratch(&self, repo: &str) {
         let toy = self.toy();
         let dirs = ["sheet", "internal/reporttest", self.dir];
         for d in dirs {
             copy_dir(&join(&[&toy, d]), &join(&[repo, d]));
+        }
+        if self.dir.starts_with("tutorial/") {
+            for f in ["Cargo.toml", "project.rs"] {
+                copy_file(&join(&[&toy, "tutorial", f]), &join(&[repo, "tutorial", f]));
+            }
         }
         let manifest =
             osfs::read_file(&join(&[&toy, "Cargo.toml"])).unwrap_or_else(|err| panic!("{err}"));

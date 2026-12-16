@@ -612,6 +612,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "tutorial-step06"
+version = "0.0.0"
+dependencies = [
+ "hypercase",
+ "jenny",
+ "sheet",
+ "tutorial",
+]
+
+[[package]]
+name = "tutorial-step07"
+version = "0.0.0"
+dependencies = [
+ "hypercase",
+ "jenny",
+ "sheet",
+ "tutorial",
+]
+
+[[package]]
+name = "tutorial-step08"
+version = "0.0.0"
+dependencies = [
+ "hypercase",
+ "jenny",
+ "sheet",
+ "tutorial",
+]
+
+[[package]]
+name = "tutorial-step09"
+version = "0.0.0"
+dependencies = [
+ "hypercase",
+ "jenny",
+ "reporttest",
+ "sheet",
+ "tutorial",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
