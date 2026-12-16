@@ -919,3 +919,32 @@ fn test_hypothesis_shared() {
         s.done();
     });
 }
+
+/// An archive whose form the check refuses still states what its
+/// properties sections say, where the hypotheses look for inputs of no
+/// case that would settle them, as Go reads such an archive's sections:
+/// grid/one, in a corpus no test runs over, has a section of no top-level
+/// name, states first-row-empty, and its variant v states anti
+/// first-row-empty, so a registry yet to be written may make them cases,
+/// and the update skips first-row-empty, which classifies no input, rather
+/// than fail it. Rust's own: no Go self-test has such an archive.
+#[test]
+fn test_hypothesis_unchecked_properties() {
+    let mut s = sandbox("TestHypothesisUncheckedProperties", "hypotheses");
+    s.write(
+        "testdata/grid/one.txtar",
+        b"An input of a corpus no test runs over, whose form the check refuses.\n-- in/do/a --\nx\n-- bogus --\nx\n-- properties --\nfirst-row-empty\n-- variant/v/about --\nA variant.\n-- variant/v/properties --\nanti first-row-empty\n",
+        "an archive whose form the check refuses, which states first-row-empty",
+    );
+    let r = s.update("hyp-classifies-none", &[]);
+    s.passes(&r);
+    s.result(&r, "checks/first-row-empty", Status::Skip);
+    s.contains(
+        &r,
+        &[&format!(
+            "the hypothesis first-row-empty can't be evaluated yet: it classifies no input as P or anti-P for first-row-empty, so it predicts nothing, and grid/one and grid/one/variant/v, which it would classify, are inputs of no case, since no registry has a test over testdata/grid/. Register a test over the corpus, or run the update that writes its registry{}",
+            later()
+        )],
+    );
+    s.finish();
+}

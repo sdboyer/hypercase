@@ -10,8 +10,8 @@ use jenny::quote::quote;
 
 use crate::Error;
 use crate::archive::{
-    self, CHECKS_DIR, DECLINED, Gap, InputKind, Name, OUT, OUTCOME_FILE, Outcome, Statement, VIA,
-    parse_outcome, valid_name,
+    self, CHECKS_DIR, DECLINED, Gap, InputKind, Name, OUT, OUTCOME_FILE, Outcome, PROPERTIES,
+    Statement, VIA, parse_outcome, parse_properties, valid_name, variants,
 };
 use crate::harness::{NodeRun, Plan};
 use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered};
@@ -711,9 +711,11 @@ impl Runner {
     /// are inputs of no case, since no registry read has a test over their
     /// corpus, and the inputs there that state `property`, P or anti-P, in
     /// their properties sections. `others` are the other corpus roots below
-    /// it, by path, as [`Runner::read_cases`] gives them. An archive whose
-    /// form [`archive::Archive::check`] refuses states nothing here, where
-    /// Go reads what its sections give. Go: uncoveredCorpora.
+    /// it, by path, as [`Runner::read_cases`] gives them. An archive's
+    /// statements are read whether or not [`archive::Archive::check`]
+    /// passes it, as [`archive::CheckedArchive::properties`] and
+    /// [`archive::CheckedArchive::variants`] read them. Go:
+    /// uncoveredCorpora.
     pub(crate) fn uncovered_corpora(
         &self,
         others: &BTreeSet<String>,
@@ -742,15 +744,16 @@ impl Runner {
         for p in &archives {
             let data = osfs::read_file(p)
                 .map_err(|err| jenny::Error::new(format!("reading {}: {}", self.rel(p), err)))?;
-            let Ok(a) = archive::parse(&data).check() else {
-                continue;
-            };
+            let a = archive::parse(&data);
             let rel = must_rel(&td, p);
             let name = rel.strip_suffix(".txtar").unwrap_or(&rel);
-            if states(&a.properties()) {
+            let properties = a
+                .section(PROPERTIES)
+                .map_or_else(Vec::new, |data| parse_properties(data).0);
+            if states(&properties) {
                 stating.push(name.to_owned());
             }
-            for v in a.variants() {
+            for v in variants(&a) {
                 if v.kind == InputKind::Variant && states(&v.properties) {
                     stating.push(format!("{name}/{}", v.input()));
                 }
