@@ -70,7 +70,8 @@ fn test_report() {
 
 /// Go: TestCommit. A commit contains Cargo.toml, the registry and the
 /// archives, and none of the rest of the toy: its Rust source, the
-/// Cargo.lock beside Cargo.toml, and the report's own goldens.
+/// tutorial crate's and this crate's included, the Cargo.lock beside
+/// Cargo.toml, and the report's own goldens.
 #[test]
 fn test_commit() {
     step().commit(
@@ -78,6 +79,9 @@ fn test_commit() {
             "Cargo.toml",
             "Cargo.lock",
             "sheet/src/lib.rs",
+            "internal/reporttest/src/lib.rs",
+            "tutorial/Cargo.toml",
+            "tutorial/project.rs",
             "tutorial/step09/tests/evaluate_test.rs",
             "tutorial/step09/testdata/hypercase.json",
             "tutorial/step09/testdata/report.txt",
