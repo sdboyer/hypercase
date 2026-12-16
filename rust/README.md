@@ -101,3 +101,11 @@ error text of pflag and of the strconv functions it calls, in the command's
 The command's `url` module takes the URLs that `report --view-url` takes
 in Go, as Go's net/url reads them, without a URL parser, and its
 documentation says where the two may differ.
+
+The view's page, `hypercase::internal::view::page`, has the Go
+implementation's own script and style sheet, `internal/view/page/page.js`
+and `page.css`, which it includes from the Go tree, so the two
+implementations share them. It highlights a plain-text file and a CSV file
+as Go's chroma does, byte for byte, and shows a file of any other
+extension as plain text; its documentation says how its files are checked
+against Go's.

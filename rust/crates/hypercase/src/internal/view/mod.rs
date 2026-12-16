@@ -26,6 +26,7 @@
 mod changes;
 mod hypercase;
 mod model;
+pub mod page;
 mod stages;
 mod todo;
 
