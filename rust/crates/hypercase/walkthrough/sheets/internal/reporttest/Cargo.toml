@@ -1,0 +1,19 @@
+[package]
+name = "reporttest"
+description = "Runs hypercase report over a change to a corpus root of the sheets toy, and a corpus root's tests on a change they fail on."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Go's internal/reporttest package, which the steps' report tests import.
+# hypercase gives the names of an archive's temp files, the toy's file
+# system calls and the records a run writes; jenny gives the path functions
+# and Go's quoting.
+[dependencies]
+hypercase.workspace = true
+jenny.workspace = true
