@@ -9,8 +9,8 @@ use super::super::stages::stages_test::{grid, layouts};
 use super::super::{
     BASE, Case, CaseChange, FileChange, FindingsChange, KIND_APPEARED, KIND_BYTES,
     KIND_DISAPPEARED, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, Model, Problem, STAND_STOPPED,
-    Segment, TODO_APPROVE, TODO_CLOSED, TODO_GROUP_MISSING, TODO_MISPLACED, TODO_NO_OUTCOME,
-    TODO_PROBLEMS, Text, Todo, TodoCase, compare, new_matrix,
+    Segment, TODO_APPROVE, TODO_CLOSED, TODO_GAPS, TODO_GROUP_MISSING, TODO_MISPLACED,
+    TODO_NO_OUTCOME, TODO_PROBLEMS, Text, Todo, TodoCase, compare, new_matrix,
 };
 use super::{Todoer, natural};
 
@@ -670,6 +670,44 @@ fn test_todo_misplaced_no_problem() {
         c.r#where.is_empty() && c.issue.as_ref().is_some_and(|i| i.text == "#5"),
         "the misplaced line's case {c:?}, want its issue #5 and no place"
     );
+}
+
+/// Known gaps whose lines name issues of the same text, linked to two URLs,
+/// are two groups, by URL: empty's calc, of #3 at a/3, comes before
+/// divide's evaluate, of #3 at b/3, though the matrix has divide first. No
+/// test of Go's has two issues of one text.
+#[test]
+fn test_todo_gaps_same_text() {
+    let mut m = sheets_todo();
+    let empty = &mut m.corpora[2].rows[4].cases[2];
+    empty.gap = link("calc should sum nothing to 0.", "#3");
+    empty.gap.0[1].url = "https://example.com/a/3".to_owned();
+    let divide = &mut m.corpora[2].rows[0].cases[4];
+    divide.gap = link("evaluate should divide.", "#3");
+    divide.gap.0[1].url = "https://example.com/b/3".to_owned();
+    let td = todo_of(m);
+    let gaps = td
+        .lists
+        .iter()
+        .find(|l| l.kind == TODO_GAPS)
+        .expect("the to-do lists have known gaps");
+    let got: Vec<(Option<&str>, Vec<&str>)> = gaps
+        .groups
+        .iter()
+        .map(|g| {
+            let url = g.issue.as_ref().map(|i| i.url.as_str());
+            (url, g.cases.iter().map(|c| c.address.as_str()).collect())
+        })
+        .collect();
+    let want = vec![
+        (Some("https://example.com/a/3"), vec!["sheet/empty#calc"]),
+        (
+            Some("https://example.com/b/3"),
+            vec!["sheet/divide#evaluate"],
+        ),
+        (None, vec!["sheet/divide/perturbation/looped#resolve"]),
+    ];
+    assert_eq!(got, want, "the known gaps' groups, by issue URL");
 }
 
 /// Go: TestNatural. Runs of digits compare by value, the rest as bytes.
