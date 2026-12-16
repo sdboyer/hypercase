@@ -189,8 +189,9 @@ pub fn written_from() -> InputsFn {
 /// Go's cleanup also logs whether t.Context is canceled, in the run and in
 /// the cleanup: hypercase's T has no Context, so this logs neither, which
 /// the rewrite table says. Go's goexit, which calls a runtime.Goexit T
-/// didn't make, has no counterpart, so no file of that name is read. Go:
-/// steerLift.
+/// didn't make, has no counterpart, so no file of that name is read; nor
+/// is Go's fail, which fails the case with no message, since only Go's
+/// step that then calls a runtime.Goexit gives it. Go: steerLift.
 pub fn steer_lift(t: &T, name: &str, input: &View) -> Result<(), Error> {
     log_run(format!("{name} ran on {}", t.archive()));
     let read = |f: &str| input.read_file(&format!("{name}/{f}")).ok();

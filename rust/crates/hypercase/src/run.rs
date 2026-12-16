@@ -846,9 +846,9 @@ pub(crate) struct AnInput {
     /// The perturbation whose variant the input is, if any.
     pub(crate) tr: Option<Rc<Perturbation>>,
     /// The cleanups the lifts' runs on the input registered, with each
-    /// lift's T, in the order the lifts ran, which run once every case of
-    /// the input has. Go: the cleanups of the input's Go test, which a
-    /// lift's T registers its own with.
+    /// lift's T, in the order the lifts ran, which run when the input's run
+    /// ends. Go: the cleanups of the input's Go test, which a lift's T
+    /// registers its own with.
     pub(crate) lift_cleanups: RefCell<Vec<(Rc<T>, Vec<Cleanup>)>>,
 }
 
@@ -908,8 +908,8 @@ impl AnInput {
         )
     }
 
-    /// Takes the cleanups a lift's run registered with its T, to run once
-    /// every case of the input has run.
+    /// Takes the cleanups a lift's run registered with its T, to run when
+    /// the input's run ends.
     pub(crate) fn add_lift_cleanups(&self, t: &Rc<T>) {
         let fs = t.take_cleanups();
         if !fs.is_empty() {
@@ -918,7 +918,8 @@ impl AnInput {
     }
 
     /// Runs the cleanups the lifts' runs on the input registered, last
-    /// registered first, once every case of the input has run. They come
+    /// registered first, as the input's run ends: a base input's after its
+    /// archive's variants and, in an update, the archive's writes. They come
     /// after the lifts' verdicts, so a call of T's that writes panics. A
     /// panic in one fails `t`, the input's node, which reports it, and the
     /// rest run. Go: the input's Go test's cleanups, each of which T.Cleanup
@@ -1367,7 +1368,7 @@ pub(crate) fn call(f: impl FnOnce(&mut Called)) -> Called {
 /// runtime.Goexit. A panic is caught as [`call`] catches one. Once
 /// the run has ended, however it ended, run_t runs a suite's cleanups, last
 /// registered first, each caught as the run is. A lift's it leaves
-/// registered, for the runner to run once every case of the input has run.
+/// registered, for the runner to run when the input's run ends.
 /// The first panic, the run's or a cleanup's, is the case's; a later one, a
 /// fault. Go: runT, which runs the run and each cleanup on a goroutine of
 /// its own, as testing runs a test, cancels the T's Context, and handles a
@@ -1773,7 +1774,11 @@ impl Runner {
     ) -> bool {
         let gap = c.gap(&test.name);
         let state = o.state();
-        let failures = out.t.as_ref().map(|t| t.st().failures.clone()).unwrap_or_default();
+        let failures = out
+            .t
+            .as_ref()
+            .map(|t| t.st().failures.clone())
+            .unwrap_or_default();
         match gap {
             Some(gap) if state == archive::PASSED => {
                 let mut cl = Closing::new("If the gap is closed, remove the line.", nothing());
@@ -2275,7 +2280,10 @@ impl Runner {
                 c.name, b.failed, test.name
             ));
         } else if !self.update
-            && c.a.archive().section(&c.out(&b.failed, ERROR_FILE)).is_some()
+            && c.a
+                .archive()
+                .section(&c.out(&b.failed, ERROR_FILE))
+                .is_some()
         {
             // An update's archive may be another package's to write, in its
             // own update, which the workspace's test command runs at once:

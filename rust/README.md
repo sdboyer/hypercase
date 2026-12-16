@@ -58,7 +58,6 @@ reason `catch-up: <part>`. The parts are:
 - `C5`: the report.
 - `C7`: the command's flags and help.
 - `C9a`: the toy's steps.
-- `CT`: T's machinery, such as when a lift's cleanups run.
 
 ## Matching Go's output
 
