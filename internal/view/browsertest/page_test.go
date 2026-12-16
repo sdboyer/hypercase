@@ -3,6 +3,7 @@ package browsertest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/url"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
@@ -95,26 +97,40 @@ func eval[T any](t *testing.T, ctx context.Context, js string) T {
 }
 
 // until waits until a script's value on the page is true, for at most 5s,
-// and reports whether it came true. Like eval, it evaluates the script in
-// the document the tab shows. chromedp's Poll evaluates it in the
-// execution context that chromedp last recorded for the tab, from the
-// browser's events, on a goroutine of its own: just after a load, that
-// can still be an earlier document's, and Poll then fails with "Cannot
-// find context with specified id".
-func until(t *testing.T, ctx context.Context, js string) bool {
+// and reports whether it came true; an error evaluating the script fails
+// the test, which goes on, and until reports false. Like eval, it
+// evaluates the script in the document the tab shows, where chromedp's
+// Poll names the execution context chromedp has recorded for the tab.
+// With chromedp made to update that record late, Poll failed just after
+// a load with "Cannot find context with specified id", and until didn't
+// (#184).
+func until(t testing.TB, ctx context.Context, js string) bool {
 	t.Helper()
-	v, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`(async () => {
-  const end = Date.now() + 5000;
-  while (!(`+js+`)) {
+	ok, err := within(ctx, js, 5*time.Second)
+	if err != nil {
+		t.Errorf("waiting for %s: %v", js, err)
+		return false
+	}
+	return ok
+}
+
+// within evaluates a script on the page until its value is true or a
+// limit passes, and reports whether it came true. The script is the body
+// of a function defined outside the loop, so it sees none of the loop's
+// names, and a // comment at its end ends with its line. Each wait ends
+// at the next frame or after 20ms, whichever comes first, so the limit
+// applies on a page that draws no frames.
+func within(ctx context.Context, js string, limit time.Duration) (bool, error) {
+	return chromedp.Run(ctx, chromedp.Evaluate[bool](`(async (ok) => {
+  const end = Date.now() + `+strconv.FormatInt(limit.Milliseconds(), 10)+`;
+  while (!ok()) {
     if (Date.now() > end) return false;
-    await new Promise(r => requestAnimationFrame(r));
+    await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 20); });
   }
   return true;
-})()`, chromedp.EvalAwaitPromise))
-	if err != nil {
-		t.Fatalf("%s: %v", js, err)
-	}
-	return v
+})(() => (
+`+js+`
+))`, chromedp.EvalAwaitPromise))
 }
 
 // jsString is s as a JavaScript string's literal.
@@ -1312,7 +1328,7 @@ func TestTodoLinkHandles(t *testing.T) {
 	}
 	do(t, ctx, chromedp.KeyEvent(kb.Escape))
 	if !until(t, ctx, `!document.getElementById('case').open && document.activeElement && document.activeElement.matches('#todo button[data-todo]')`) {
-		t.Errorf("after Escape on %s, a case of no list, the focus is on %q, want a line of the lists", other.Address, eval[string](t, ctx, `document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : ''`))
+		t.Errorf("after Escape on %s, a case of no list, the modal shows %+v and the focus is on %q, want it closed and the focus on a line of the lists", other.Address, shown(t, ctx), eval[string](t, ctx, `document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : ''`))
 	}
 }
 
@@ -2200,4 +2216,53 @@ func TestCrossCheckSigns(t *testing.T) {
 	if got, want := crossCheckLines(), []string{"section cross-checks", "= same the same files as calc"}; !slices.Equal(got, want) {
 		t.Errorf("after a click on evaluate in the cross-check's line, the panel has the cross-check lines %q, want those of evaluate's case, %q", got, want)
 	}
+}
+
+// failures is a testing.TB that records what fails it, and goes on.
+type failures struct {
+	testing.TB
+	errors, fatals []string
+}
+
+func (f *failures) Errorf(format string, args ...any) {
+	f.errors = append(f.errors, fmt.Sprintf(format, args...))
+}
+
+func (f *failures) Fatalf(format string, args ...any) {
+	f.fatals = append(f.fatals, fmt.Sprintf(format, args...))
+}
+
+// TestUntil: until's wait ends at its limit on a page that draws no
+// frames; its script sees none of the wait's own names, and can end in a
+// // comment; and a script that throws fails the test, which goes on,
+// with the script and its error, and until reports false.
+func TestUntil(t *testing.T) {
+	t.Parallel()
+	t.Run("no frames", func(t *testing.T) {
+		ctx := tab(t)
+		eval[bool](t, ctx, `window.requestAnimationFrame = () => 0, true`)
+		if ok, err := within(ctx, `false`, 100*time.Millisecond); ok || err != nil {
+			t.Errorf("on a page that draws no frames, within of false gives %v, %v; want false, and no error", ok, err)
+		}
+	})
+	t.Run("names", func(t *testing.T) {
+		ctx := tab(t)
+		eval[bool](t, ctx, `globalThis.end = true`)
+		for _, js := range []string{`end === true`, `true // the script's own comment`} {
+			if ok, err := within(ctx, js, 100*time.Millisecond); !ok || err != nil {
+				t.Errorf("within of %q gives %v, %v; want true, and no error", js, ok, err)
+			}
+		}
+	})
+	t.Run("throws", func(t *testing.T) {
+		ctx := tab(t)
+		const js = `(() => { throw new Error('no such state'); })()`
+		f := &failures{TB: t}
+		if until(f, ctx, js) {
+			t.Errorf("until of a script that throws reports true, want false")
+		}
+		if len(f.fatals) != 0 || len(f.errors) != 1 || !strings.Contains(f.errors[0], js) || !strings.Contains(f.errors[0], "no such state") {
+			t.Errorf("until of a script that throws fails the test with errors %q and fatal errors %q; want one error, with the script and its error, and no fatal one", f.errors, f.fatals)
+		}
+	})
 }
