@@ -1023,6 +1023,58 @@ fn test_view_work_tree_links() {
     }
 }
 
+/// An archive whose name isn't UTF-8 fails the view of the working tree as
+/// it fails the view of a commit that has it: Go's fs.ValidPath refuses the
+/// name at either, and the working tree reads no other file in its place.
+/// A file system that refuses such a name, as macOS's does, can't have
+/// one, so the test skips there.
+#[test]
+fn test_view_work_tree_name_not_utf8() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let reg = root_registry(vec![Suite {
+        name: "calc".to_owned(),
+        description: "Runs calc.".to_owned(),
+        consumes: RAW_INPUT.to_owned(),
+        corpora: strs(&["sheet"]),
+        paths: vec![Path {
+            corpus: "sheet".to_owned(),
+            ..Path::default()
+        }],
+        probe: Some(false),
+        ..Suite::default()
+    }]);
+    let x =
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n";
+    let g = gittest::Repo::new();
+    g.write(&workspace(&[
+        ("testdata/hypercase.json", reg),
+        ("testdata/sheet/x.txtar", x.to_owned()),
+    ]));
+    let p = [g.dir.as_bytes(), b"/testdata/sheet/\xff.txtar"].concat();
+    if let Err(err) = std::fs::write(std::ffi::OsStr::from_bytes(&p), x) {
+        eprintln!("skipped: the file system here refuses a name that isn't UTF-8: {err}");
+        return;
+    }
+    g.commit("an archive whose name isn't UTF-8");
+    // read gives the view's error, less the revision's name.
+    let read = |rev: &str, rev_name: &str| {
+        let opts = ViewOptions {
+            dir: g.dir.clone(),
+            env: Some(gittest::env()),
+            rev: rev.to_owned(),
+            ..ViewOptions::default()
+        };
+        match build_view(&opts) {
+            Err(err) => err.to_string().replace(rev_name, "<rev>"),
+            Ok(_) => panic!("the view at {rev_name}: got no error"),
+        }
+    };
+    let want = "reading testdata/sheet/\u{fffd}.txtar at <rev>: readfile testdata/sheet/\u{fffd}.txtar: invalid argument";
+    assert_eq!(read("HEAD", "HEAD"), want, "the view of HEAD");
+    assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
+}
+
 /// Gives a directory back its permissions when it is dropped, so that the
 /// repository it is in can be removed. Go: the test's t.Cleanup.
 struct Unlock(String);

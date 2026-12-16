@@ -933,6 +933,18 @@ impl WorkTree {
         std::fs::File::open(self.path(name))
             .map_err(|e| PathError::new("open", name, OsError(e)).into())
     }
+
+    /// Lists a directory as [`Fs::read_dir`] does, each entry with its
+    /// name's bytes, sorted by those. Go's workTree.ReadDir gives each name
+    /// as the operating system does, so a name that isn't UTF-8 is out of
+    /// reach of fs.ValidPath, as in a revision's tree.
+    pub fn read_dir_bytes(&self, name: &str) -> Result<Vec<(Vec<u8>, DirEntry)>, jenny::Error> {
+        let fi = self.lstat("readdir", name)?;
+        if !fi.is_dir() {
+            return Err(PathError::new("readdir", name, jenny::Error::from(NotExist)).into());
+        }
+        osfs::read_dir_bytes(&self.path(name)).map_err(|err| on_name("readdir", name, err))
+    }
 }
 
 impl Fs for WorkTree {
