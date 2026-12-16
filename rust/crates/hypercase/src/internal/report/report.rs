@@ -450,7 +450,7 @@ pub(super) fn find_module(tree: &dyn Fs, dir: &[u8]) -> Option<Vec<u8>> {
 /// compare. A case whose files are the same ranks on its inputs file, byte
 /// for byte, less the maps of a product either revision leaves out.
 /// `flaws` has each flaw's description. Go: changes.
-fn changes(
+pub(super) fn changes(
     a: &Snapshot,
     b: &Snapshot,
     flaws: &BTreeMap<String, String>,

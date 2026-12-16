@@ -1,9 +1,6 @@
 // Ported from github.com/sdboyer/hypercase/internal/report/view_test.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// Go's TestViewBaseLinks reads the model's changes, from viewChanges, which
-// isn't ported yet; the test is ported with it.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use jenny::fs::FileMode;
@@ -20,11 +17,11 @@ use super::{
 use crate::archive::{Detail, FAILED, Outcome, PANICKED, PASSED, SKIPPED, STATES, STOPPED, View};
 use crate::internal::gittest;
 use crate::internal::registry::{
-    self, Check, CrossCheck, FormatError, Lift, Path, RAW_INPUT, Registry, Suite, Type,
+    self, Check, CrossCheck, FormatError, IssueLink, Lift, Path, RAW_INPUT, Registry, Suite, Type,
 };
 use crate::internal::view::{
-    self, Case, CrossCheckGroup, CrossCheckInput, EndState, LIFT, MARK_FAILED, MARK_GAP, Output,
-    POSSIBLE, REACHED, SUITE, Segment, Test, Text, UNPREDICTED,
+    self, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LIFT, LineDiff, MARK_FAILED,
+    MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text, UNPREDICTED,
 };
 use crate::internal::{json, osfs};
 use crate::toolchain::{MANIFEST, RUN_HYPERCASE, WORKSPACE};
@@ -888,6 +885,228 @@ fn test_view_closed_gap() {
         ("lint".to_owned(), MARK_FAILED.to_owned()),
     ]);
     assert_eq!(marks, want, "the hypercases' marks");
+}
+
+/// The files of a revision of TestViewBaseLinks' repository: a project
+/// whose root package records the corpus root, with the link patterns and
+/// the corpus checks given, each check with a findings file, and an archive
+/// whose case under calc failed with a gaps line of the text given. Go:
+/// TestViewBaseLinks' rev.
+fn base_links_rev(
+    links: Vec<IssueLink>,
+    gap: &str,
+    checks: Vec<Check>,
+) -> BTreeMap<String, String> {
+    let reg = Registry {
+        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        corpus_root: ".".to_owned(),
+        root_package: true,
+        issue_links: links,
+        checks: Some(checks.clone()),
+        suites: vec![Suite {
+            name: "calc".to_owned(),
+            description: "Runs calc.".to_owned(),
+            consumes: RAW_INPUT.to_owned(),
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            probe: Some(false),
+            ..Suite::default()
+        }],
+        ..Registry::default()
+    };
+    let mut files = vec![
+        (
+            "testdata/hypercase.json".to_owned(),
+            String::from_utf8(reg.marshal()).expect("a registry's JSON is UTF-8"),
+        ),
+        (
+            "testdata/sheet/x.txtar".to_owned(),
+            format!(
+                "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc {gap}\n-- out/calc/failure --\nwrong\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n"
+            ),
+        ),
+    ];
+    for c in &checks {
+        files.push((format!("testdata/checks/{}.txt", c.name), "x\n".to_owned()));
+    }
+    let files: Vec<(&str, String)> = files.iter().map(|(p, d)| (p.as_str(), d.clone())).collect();
+    workspace(&files)
+}
+
+/// Go: TestViewBaseLinks. Given a base, the base's model links its text
+/// with the base's issue link patterns, not the head's, so a gaps line that
+/// changed links as each revision's patterns say; and a base's pattern that
+/// isn't a regular expression is a problem among the base's, which the
+/// head, without it, doesn't have. The description of a corpus check only
+/// the base has is linked by the head's patterns, which hypercase#123
+/// records.
+#[test]
+fn test_view_base_links() {
+    let link = |pattern: &str, url: &str| IssueLink {
+        pattern: pattern.to_owned(),
+        url: url.to_owned(),
+    };
+    let g = gittest::Repo::new();
+    g.write(&base_links_rev(
+        vec![
+            link(r"base#(\d+)", "https://example.com/base/$1"),
+            link("(", "https://example.com/bad"),
+        ],
+        "calc should pass, base#4",
+        vec![Check {
+            name: "codes".to_owned(),
+            description: "Lists the codes, as base#3 asks.".to_owned(),
+            ..Check::default()
+        }],
+    ));
+    g.commit("the base");
+    g.remove(&["testdata/checks"]);
+    g.write(&base_links_rev(
+        vec![link(r"head#(\d+)", "https://example.com/head/$1")],
+        "calc should pass, head#5",
+        Vec::new(),
+    ));
+    let m = build_view(&ViewOptions {
+        dir: g.dir.clone(),
+        env: Some(gittest::env()),
+        base: "HEAD".to_owned(),
+        ..ViewOptions::default()
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+    let changes = m
+        .changes
+        .as_ref()
+        .expect("the model's changes, given a base");
+    let mc = changes
+        .hypercases
+        .iter()
+        .filter(|h| h.test == "calc")
+        .flat_map(|h| &h.members)
+        .last()
+        .unwrap_or_else(|| {
+            panic!(
+                "x × calc has no change, and the test needs its gaps line's: {:?}",
+                changes.hypercases
+            )
+        });
+    let segment = |text: &str, url: &str| Segment {
+        text: text.to_owned(),
+        url: url.to_owned(),
+    };
+    let want = vec![
+        segment("calc should pass, ", ""),
+        segment("base#4", "https://example.com/base/4"),
+    ];
+    assert_eq!(
+        mc.from_gap, want,
+        "the base's gaps line, want it linked by the base's pattern"
+    );
+    let want = vec![
+        segment("calc should pass, ", ""),
+        segment("head#5", "https://example.com/head/5"),
+    ];
+    assert_eq!(
+        mc.to_gap, want,
+        "the head's gaps line, want it linked by the head's pattern"
+    );
+    let bad = |ps: &[view::Problem]| {
+        ps.iter().any(|p| {
+            p.msg
+                .contains(r#"the issue link pattern "(", which is not a regular expression"#)
+        })
+    };
+    assert!(
+        bad(&changes.problems) && !bad(&m.problems),
+        "the base's problems are {:?}, and the head's {:?}; want the base's bad pattern among the base's alone",
+        changes.problems,
+        m.problems
+    );
+    // Today's: the base's check is described in plain text, where the
+    // base's pattern would link base#3 (hypercase#123).
+    let f = &changes.findings;
+    assert!(
+        f.len() == 1 && f[0].description == [segment("Lists the codes, as base#3 asks.", "")],
+        "the findings changes are {f:?}, want today's one, of codes, its description in plain text"
+    );
+}
+
+/// Given a base, each stage's file that changed since the base has its diff
+/// from the base's file of its path in the same stage, as viewChanges gives
+/// it through Model.AddSince, and a file that didn't change has none: x ×
+/// calc's failure is "wrong" at the base and "worse" at the head, and its
+/// notes.txt is the same at both. Go tests AddSince on models alone, not
+/// through BuildView.
+#[test]
+fn test_view_since() {
+    let rev = |failure: &str| {
+        let suite = Suite {
+            name: "calc".to_owned(),
+            description: "Runs calc.".to_owned(),
+            consumes: RAW_INPUT.to_owned(),
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            probe: Some(false),
+            ..Suite::default()
+        };
+        workspace(&[
+            ("testdata/hypercase.json", root_registry(vec![suite])),
+            (
+                "testdata/sheet/x.txtar",
+                format!(
+                    "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/failure --\n{failure}\n-- out/calc/inputs --\n-- out/calc/notes.txt --\nthe same\n-- out/calc/outcome --\nfailed\n"
+                ),
+            ),
+        ])
+    };
+    let g = gittest::Repo::new();
+    g.write(&rev("wrong"));
+    g.commit("the base");
+    g.write(&rev("worse"));
+    let m = build_view(&ViewOptions {
+        dir: g.dir.clone(),
+        env: Some(gittest::env()),
+        base: "HEAD".to_owned(),
+        ..ViewOptions::default()
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+    let stage = m
+        .corpora
+        .iter()
+        .flat_map(|c| &c.rows)
+        .filter(|r| r.input == "sheet/x")
+        .flat_map(|r| &r.stages)
+        .find(|s| s.id == "out/calc")
+        .unwrap_or_else(|| panic!("sheet/x has no stage out/calc: {:?}", m.corpora));
+    let since: BTreeMap<&str, Option<&FileDiff>> = stage
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.since.as_ref()))
+        .collect();
+    let failure = FileDiff {
+        path: "failure".to_owned(),
+        how: "changed".to_owned(),
+        diff: LineDiff {
+            added: vec![[1, 1]],
+            removed: vec![Removed {
+                at: 1,
+                from: 1,
+                lines: strs(&["wrong"]),
+            }],
+        },
+    };
+    let want = BTreeMap::from([("failure", Some(&failure)), ("notes.txt", None)]);
+    assert_eq!(since, want, "out/calc's files' diffs since the base");
+    assert!(
+        stage.gone.is_empty(),
+        "out/calc's files gone since the base: {:?}, want none",
+        stage.gone
+    );
 }
 
 /// Go: TestUnreadableAdvice. A registry of a newer format than this

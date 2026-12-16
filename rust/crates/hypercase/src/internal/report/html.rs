@@ -695,7 +695,7 @@ pub(super) fn short(commit: &str) -> &str {
 
 /// A diff line as the page shows it, and the class that styles it. Go:
 /// diffLine.
-fn diff_line(l: &diff::Line) -> (&'static str, String) {
+pub(super) fn diff_line(l: &diff::Line) -> (&'static str, String) {
     let class = match l.kind {
         diff::SKIP => return ("skip", "  ...".to_owned()),
         diff::UNALIGNED => {
@@ -726,7 +726,7 @@ fn diff_line(l: &diff::Line) -> (&'static str, String) {
 
 /// The class that styles a line of a reverse map that one revision's map
 /// lacks, as a diff line's. Go: rangeClass.
-fn range_class(l: &RangeLine) -> &'static str {
+pub(super) fn range_class(l: &RangeLine) -> &'static str {
     if l.kind == b'-' { "del" } else { "add" }
 }
 
@@ -739,7 +739,7 @@ fn range_text(l: &RangeLine) -> String {
 /// The class that styles a line of an excerpt: as a diff line's, by whose
 /// ranges hold it, where both revisions' do, and as the line that stands
 /// for lines left out. Go: excerptClass.
-fn excerpt_class(l: &ExcerptLine) -> &'static str {
+pub(super) fn excerpt_class(l: &ExcerptLine) -> &'static str {
     if l.n == 0 {
         "skip"
     } else if l.mark == "-" {
@@ -754,7 +754,7 @@ fn excerpt_class(l: &ExcerptLine) -> &'static str {
 /// A line of an excerpt as the page shows it: its mark, where it has one,
 /// its number, and its text, or, for a line that stands for others, how
 /// many lines of a range it leaves out, if any. Go: excerptText.
-fn excerpt_text(l: &ExcerptLine) -> String {
+pub(super) fn excerpt_text(l: &ExcerptLine) -> String {
     if l.n == 0 && l.cut > 0 {
         return format!(
             "  ... left out: {} past the first {MAX_RANGE_LINES} of a range",
@@ -794,7 +794,7 @@ fn statement(o: &OutputDescribed) -> &'static str {
 }
 
 /// What [`MAX_FILE_LINES`] leaves out of a file's input lines. Go: cutNote.
-fn cut_note(c: &Cut) -> String {
+pub(super) fn cut_note(c: &Cut) -> String {
     let mut s = format!(
         "The page shows the first {MAX_FILE_LINES} lines the file's ranges hold, and leaves out {} more, of {} section",
         c.lines, c.sections

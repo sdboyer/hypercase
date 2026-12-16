@@ -1,0 +1,151 @@
+// Ported from github.com/sdboyer/hypercase/internal/report/viewchanges.go (47c280d9).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::BTreeMap;
+
+use super::FileChange;
+use super::findings::findings_changes;
+use super::html::{cut_note, diff_line, excerpt_class, excerpt_text, range_class};
+use super::links::Linker;
+use super::load::Snapshot;
+use super::report::changes;
+use super::view::view_text;
+use crate::archive::OUT;
+use crate::internal::{diff, view};
+
+#[cfg(test)]
+mod viewchanges_test;
+
+/// What changed from `bs`, the base's snapshot, to `hs`, the head's, as
+/// the view's model has it: the cases' changes as the report ranks them,
+/// each placed in its hypercase by [`view::compare`], the corpus checks'
+/// findings changes and the base's problems, as its model gives them. `bm`
+/// and `hm` are the two snapshots' models. Go: viewChanges.
+pub(super) fn view_changes(
+    bs: &Snapshot,
+    hs: &Snapshot,
+    bm: &view::Model,
+    hm: &mut view::Model,
+    links: &Linker,
+) -> view::Changes {
+    // A flaw's description is the head's, or the base's where the head
+    // lists no flaw of its name, as the report's is.
+    let mut flaws = bs.flaws.clone();
+    flaws.extend(hs.flaws.iter().map(|(k, v)| (k.clone(), v.clone())));
+    let mut prefixes = BTreeMap::new();
+    for s in [bs, hs] {
+        for k in s.inputs.keys() {
+            prefixes.insert(k.to_string(), k.prefix());
+        }
+    }
+    let mut cases = Vec::new();
+    for c in changes(bs, hs, &flaws, links) {
+        let mut cc = view::CaseChange {
+            input: c.input.clone(),
+            test: c.test.clone(),
+            rank: c.rank.to_string(),
+            files: Vec::new(),
+            inputs: c.inputs.clone(),
+        };
+        // Go: a missing prefix is the empty string.
+        let prefix = prefixes.get(&c.input).map_or("", String::as_str);
+        for f in &c.files {
+            cc.files.push(view_file(f, prefix, &c.test));
+        }
+        cases.push(cc);
+    }
+    let mut ch = view::compare(bm, hm, &cases);
+    hm.add_since(bm);
+    for f in findings_changes(bs, hs, links) {
+        ch.findings.push(view::FindingsChange {
+            package: f.package,
+            check: f.check,
+            description: view_text(f.description).0,
+            disappeared: f.disappeared,
+            appeared: f.appeared,
+        });
+    }
+    ch.problems.extend(bm.problems.iter().cloned());
+    ch
+}
+
+/// A changed file of a case as the model has it, with the archive section
+/// that contains it: under the input's prefix, its test's `out/`
+/// directory's, or, for its product's, its `via/` directory's. Go:
+/// viewFile.
+fn view_file(f: &FileChange, prefix: &str, test: &str) -> view::FileChange {
+    let section = if f.product {
+        format!("{prefix}{}", f.path)
+    } else {
+        format!("{prefix}{OUT}/{test}/{}", f.path)
+    };
+    let mut vf = view::FileChange {
+        path: f.path.clone(),
+        section,
+        how: f.how.clone(),
+        diff: view_diff(&f.diff),
+        added: f.added,
+        removed: f.removed,
+        unaligned: f.unaligned,
+        ranges: Vec::new(),
+        inputs: None,
+    };
+    for r in &f.ranges {
+        vf.ranges.push(view::Line {
+            kind: range_class(r).to_owned(),
+            text: format!("{} {}", char::from(r.kind), r.text),
+        });
+    }
+    if let Some(inp) = &f.inputs {
+        let mut vi = view::Inputs::default();
+        for (i, m) in inp.maps.iter().enumerate() {
+            if let Some(m) = m {
+                vi.maps[i] = Some(view::InputsMap {
+                    at: m.at.clone(),
+                    all: m.all,
+                    ranges: m.ranges,
+                    note: m.note.clone(),
+                });
+            }
+        }
+        for e in &inp.excerpts {
+            let mut ve = view::Excerpt {
+                section: e.section.clone(),
+                at: e.at.clone(),
+                lines: Vec::new(),
+                diff: view_diff(&e.diff),
+                added: e.added,
+                removed: e.removed,
+                unaligned: e.unaligned,
+                diff_at: e.diff_at.clone(),
+                note: e.note.clone(),
+            };
+            for l in &e.lines {
+                ve.lines.push(view::Line {
+                    kind: excerpt_class(l).to_owned(),
+                    text: excerpt_text(l),
+                });
+            }
+            vi.excerpts.push(ve);
+        }
+        if let Some(c) = &inp.cut {
+            vi.cut = cut_note(c);
+        }
+        vf.inputs = Some(vi);
+    }
+    vf
+}
+
+/// A line diff as the report's page shows it. Go: viewDiff.
+fn view_diff(lines: &[diff::Line]) -> Vec<view::Line> {
+    lines
+        .iter()
+        .map(|l| {
+            let (class, text) = diff_line(l);
+            view::Line {
+                kind: class.to_owned(),
+                text,
+            }
+        })
+        .collect()
+}

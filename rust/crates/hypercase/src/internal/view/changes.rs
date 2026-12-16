@@ -1,16 +1,28 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/changes.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// The types and constants of Go's changes.go, and the two helpers that
-// new_matrix shares with Compare: sections_of and plain_text. Compare and
-// the rest of its helpers are not ported yet.
+// Go's changes.go: its types and constants, Compare and its helpers, and
+// the helpers that other files share with Compare: sections_of and
+// plain_text, which new_matrix uses, and rows_by_input and variant_of,
+// which the stages use. Its allSections, which only the stages use, is in
+// stages.rs.
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::{MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Section, Segment};
+use super::{
+    Case, Hypercase, Matrix, Member, PERTURBATION_VARIANT, STAND_CASE, STAND_DECLINED,
+    STAND_MISSING, STAND_NONE, STAND_UNRECORDED, case_at, new_matrix,
+};
+use super::{
+    Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Row, Section, Segment,
+};
 use crate::internal::json;
+
+#[cfg(test)]
+pub(crate) mod changes_test;
 
 /// What changed between a base revision and the model's, the head: the
 /// page's subject, where a view is asked for two revisions.
@@ -536,6 +548,763 @@ pub struct FindingsChange {
     pub appeared: Vec<String>,
 }
 
+/// One revision's hypercase, its input and the model's rows and sections,
+/// for [`compare`]: the input and the hypercase are `None` where the
+/// revision has no such hypercase. Go: side.
+#[derive(Clone, Copy)]
+struct Side<'a> {
+    input: Option<&'a Input>,
+    h: Option<&'a Hypercase>,
+    rows: &'a BTreeMap<&'a str, &'a Row>,
+    secs: &'a BTreeMap<&'a str, BTreeMap<&'a str, &'a Section>>,
+}
+
+/// Names a hypercase: its corpus, its archive and its test. Go: Compare's
+/// key.
+type Key<'a> = (&'a str, &'a str, &'a str);
+
+/// A hypercase a corpus reaches, and its input. Go: Compare's entry.
+#[derive(Clone, Copy)]
+struct Entry<'a> {
+    key: Key<'a>,
+    input: &'a Input,
+    h: &'a Hypercase,
+}
+
+/// A matrix's hypercases that their corpus reaches, in its order of row
+/// groups, inputs and tests, as a list and by key, and its inputs, reached
+/// or not, by archive. Go: Compare's collect.
+#[allow(clippy::type_complexity)] // Go: collect's three results
+fn collect(
+    mx: &Matrix,
+) -> (
+    Vec<Entry<'_>>,
+    BTreeMap<Key<'_>, Entry<'_>>,
+    BTreeMap<&str, &Input>,
+) {
+    let mut list = Vec::new();
+    let mut by_key = BTreeMap::new();
+    let mut inputs = BTreeMap::new();
+    for g in &mx.rows {
+        for input in &g.inputs {
+            inputs.insert(input.archive.as_str(), input);
+            for h in &input.hypercases {
+                if !h.unreached.is_empty() {
+                    continue;
+                }
+                let e = Entry {
+                    key: (
+                        input.corpus.as_str(),
+                        input.archive.as_str(),
+                        h.test.as_str(),
+                    ),
+                    input,
+                    h,
+                };
+                list.push(e);
+                by_key.insert(e.key, e);
+            }
+        }
+    }
+    (list, by_key, inputs)
+}
+
+/// What changed in `head` since `base`. `cases` are the report's changes of
+/// the cases between the two, which say how each case's outcome and files
+/// changed. A hypercase whose corpus doesn't reach its test is no
+/// hypercase there. Go: Compare.
+pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
+    let mut ch = Changes {
+        base: base.rev.clone(),
+        ..Changes::default()
+    };
+    let (bm, hm) = (new_matrix(base), new_matrix(head));
+    let (brows, hrows) = (rows_by_input(base), rows_by_input(head));
+    let (bsecs, hsecs) = (sections_of(base), sections_of(head));
+    let bs = Side {
+        input: None,
+        h: None,
+        rows: &brows,
+        secs: &bsecs,
+    };
+    let hs = Side {
+        input: None,
+        h: None,
+        rows: &hrows,
+        secs: &hsecs,
+    };
+    let mut by_case = BTreeMap::new();
+    for c in cases {
+        by_case.insert((c.input.as_str(), c.test.as_str()), c);
+    }
+    let mut placed = BTreeSet::new();
+    let (blist, bkeys, binputs) = collect(&bm);
+    let (hlist, hkeys, hinputs) = collect(&hm);
+    let mut ra = ReachedAt {
+        inputs: [&binputs, &hinputs],
+        pairs: [BTreeSet::new(), BTreeSet::new()],
+    };
+    for (i, list) in [&blist, &hlist].into_iter().enumerate() {
+        for e in list {
+            ra.pairs[i].insert((e.key.1, e.key.2));
+        }
+    }
+    // Each hypercase of the head, with the base's of its key, then each
+    // only the base has.
+    let mut sides = Vec::new();
+    for e in &hlist {
+        let h = Side {
+            input: Some(e.input),
+            h: Some(e.h),
+            ..hs
+        };
+        let b = match bkeys.get(&e.key) {
+            Some(be) => Side {
+                input: Some(be.input),
+                h: Some(be.h),
+                ..bs
+            },
+            None => bs,
+        };
+        sides.push((e.key, b, h));
+    }
+    for e in &blist {
+        if hkeys.contains_key(&e.key) {
+            continue;
+        }
+        let b = Side {
+            input: Some(e.input),
+            h: Some(e.h),
+            ..bs
+        };
+        sides.push((e.key, b, hs));
+    }
+    for ((corpus, archive, test), b, h) in sides {
+        let mut variants: Vec<&str> = Vec::new();
+        for s in [h, b] {
+            let Some(input) = s.input else {
+                continue;
+            };
+            for v in &input.variants {
+                if !variants.contains(&v.input.as_str()) {
+                    variants.push(&v.input);
+                }
+            }
+        }
+        let mut hc = HypercaseChange {
+            corpus: corpus.to_owned(),
+            archive: archive.to_owned(),
+            test: test.to_owned(),
+            ..HypercaseChange::default()
+        };
+        for c in variants {
+            if let Some(mc) = member_change(c, test, b, h, &by_case) {
+                hc.members.push(mc);
+                placed.insert((c, test));
+            }
+        }
+        if !hc.members.is_empty() {
+            hc.summarize();
+            ch.hypercases.push(hc);
+        }
+    }
+    for g in &hm.rows {
+        for input in &g.inputs {
+            let Some(bin) = binputs.get(input.archive.as_str()) else {
+                ch.new_inputs.push(input.archive.clone());
+                continue;
+            };
+            for v in &bin.variants {
+                if variant_of(input, &v.input).is_none() {
+                    ch.gone.push(GoneVariant {
+                        archive: input.archive.clone(),
+                        input: v.input.clone(),
+                        kind: v.kind.clone(),
+                        name: v.name.clone(),
+                    });
+                }
+            }
+        }
+    }
+    ch.new_inputs.sort();
+    for c in cases {
+        if !placed.contains(&(c.input.as_str(), c.test.as_str())) {
+            ch.unplaced.push(c.clone());
+        }
+    }
+    for g in &bm.rows {
+        for input in &g.inputs {
+            if hinputs.contains_key(input.archive.as_str()) {
+                continue;
+            }
+            let mut gi = GoneInput {
+                corpus: input.corpus.clone(),
+                archive: input.archive.clone(),
+                name: input.name.clone(),
+                r#type: g.r#type.clone(),
+                variants: Vec::new(),
+            };
+            for v in &input.variants {
+                gi.variants.push(GoneVariant {
+                    archive: input.archive.clone(),
+                    input: v.input.clone(),
+                    kind: v.kind.clone(),
+                    name: v.name.clone(),
+                });
+            }
+            ch.inputs.push(gi);
+        }
+    }
+    // Go: slices.SortFunc, by archive, which names one input of a matrix.
+    ch.inputs.sort_by(|a, b| a.archive.cmp(&b.archive));
+    let htests: BTreeSet<&str> = hm.tests.iter().map(String::as_str).collect();
+    let btests: BTreeSet<&str> = bm.tests.iter().map(String::as_str).collect();
+    for g in &bm.test_groups {
+        for t in &g.tests {
+            if !htests.contains(t.name.as_str()) {
+                ch.tests.push(GoneTest {
+                    name: t.name.clone(),
+                    r#type: g.r#type.clone(),
+                });
+            }
+        }
+    }
+    // Go: slices.SortFunc, by name, which a matrix has once.
+    ch.tests.sort_by(|a, b| a.name.cmp(&b.name));
+    for t in &hm.tests {
+        if !btests.contains(t.as_str()) {
+            ch.new_tests.push(t.clone());
+        }
+    }
+    ch.new_tests.sort();
+    // Go: slices.SortStableFunc, as sort_by_key is stable.
+    ch.hypercases
+        .sort_by_key(|x| significance(&x.mark, &x.kind));
+    ch.count();
+    ch.layout(&hm, &ra);
+    ch
+}
+
+/// Which tests reach which inputs at each revision, the base's then the
+/// head's: the revision's inputs, by archive, and each pair of an archive
+/// and a test whose hypercase is reached there. Go: reachedAt.
+struct ReachedAt<'a> {
+    inputs: [&'a BTreeMap<&'a str, &'a Input>; 2],
+    pairs: [BTreeSet<(&'a str, &'a str)>; 2],
+}
+
+impl ReachedAt<'_> {
+    /// Whether a test reaches an archive's input at either revision, or,
+    /// where `variant` isn't empty, at one whose input has the variant. Go:
+    /// reachedAt.reaches.
+    fn reaches(&self, archive: &str, test: &str, variant: &str) -> bool {
+        (0..2).any(|i| {
+            self.pairs[i].contains(&(archive, test))
+                && (variant.is_empty() || variant_of(self.inputs[i][archive], variant).is_some())
+        })
+    }
+}
+
+impl Changes {
+    /// Counts the hypercases with a change of each mark, and the variants
+    /// with a change of each kind, each once. Go: Changes.count.
+    fn count(&mut self) {
+        let mut marks: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut kinds: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut seen = BTreeSet::new(); // a kind, an archive and a variant
+        for hc in &self.hypercases {
+            *marks.entry(&hc.mark).or_default() += 1;
+            for m in &hc.members {
+                for k in &m.kinds {
+                    if seen.insert((k, &hc.archive, &m.input)) {
+                        *kinds.entry(k).or_default() += 1;
+                    }
+                }
+            }
+        }
+        for m in CHANGE_MARKS {
+            if let Some(&n) = marks.get(m) {
+                self.marks.push(MarkCount {
+                    mark: m.to_owned(),
+                    n,
+                });
+            }
+        }
+        for k in KINDS {
+            if let Some(&n) = kinds.get(k) {
+                self.kinds.push(KindCount {
+                    kind: k.to_owned(),
+                    n,
+                });
+            }
+        }
+    }
+}
+
+/// A change's significance: its mark's place among [`CHANGE_MARKS`], then
+/// its kind's among [`KINDS`], each less where more significant, and -1
+/// for a mark or a kind that isn't among them, as Go's slices.Index gives.
+/// Ranks order by mark, then kind, the fields' order, which the derived Ord
+/// compares in, so the more significant of two is the least, Go's least.
+/// Go: rank, and rank.compare.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Rank {
+    mark: isize,
+    kind: isize,
+}
+
+/// The rank of what has no change, which ranks after every change. Go:
+/// noRank.
+const NO_RANK: Rank = Rank {
+    mark: CHANGE_MARKS.len() as isize,
+    kind: KINDS.len() as isize,
+};
+
+/// The rank of a change of a mark and a kind, or [`NO_RANK`] where the mark
+/// is empty. Go: significance.
+fn significance(mark: &str, kind: &str) -> Rank {
+    if mark.is_empty() {
+        return NO_RANK;
+    }
+    let index =
+        |list: &[&str], s: &str| list.iter().position(|x| *x == s).map_or(-1, |i| i as isize);
+    Rank {
+        mark: index(&CHANGE_MARKS, mark),
+        kind: index(&KINDS, kind),
+    }
+}
+
+impl Rank {
+    /// The rank's mark and kind, or empty for [`NO_RANK`]. A rank of a mark
+    /// or a kind that isn't among them panics, as Go's index of -1 does. Go:
+    /// rank.words.
+    fn words(self) -> (String, String) {
+        if self == NO_RANK {
+            return (String::new(), String::new());
+        }
+        let at = |list: &[&str], i: isize| -> String {
+            list[usize::try_from(i).expect("a rank's place is in its list")].to_owned()
+        };
+        (at(&CHANGE_MARKS, self.mark), at(&KINDS, self.kind))
+    }
+}
+
+impl HypercaseChange {
+    /// Records a hypercase's most significant change, how many of its
+    /// members changed in each kind, and its tally of cases. Go:
+    /// HypercaseChange.summarize.
+    fn summarize(&mut self) {
+        let mut best = NO_RANK;
+        let mut n: BTreeMap<&str, usize> = BTreeMap::new();
+        for m in &self.members {
+            best = best.min(significance(&m.mark, &m.kinds[0]));
+            for k in &m.kinds {
+                *n.entry(k).or_default() += 1;
+            }
+            if m.to == STAND_CASE && m.from != STAND_CASE {
+                self.added += 1;
+            } else if m.from == STAND_CASE && m.to != STAND_CASE {
+                self.removed += 1;
+            } else if m.from == STAND_CASE {
+                self.changed += 1;
+            } else {
+                self.other += 1;
+            }
+        }
+        (self.mark, self.kind) = best.words();
+        for k in KINDS {
+            if let Some(&n) = n.get(k) {
+                self.kinds.push(KindCount {
+                    kind: k.to_owned(),
+                    n,
+                });
+            }
+        }
+    }
+}
+
+impl Changes {
+    /// Orders the row groups and the groups of tests a page shows, and in
+    /// each its inputs or its tests: those with a change first, each by its
+    /// most significant change, ties in the head's order, those only the
+    /// base has after the head's; then those with none, in the head's
+    /// order. An input or a test only the base has sits in the head's group
+    /// of its type, where there is one, and otherwise in a group of its
+    /// own, after the head's groups. It also counts the inputs and the tests
+    /// at both revisions with no change, and each input's variants with
+    /// none, each unchanged or unreached, as [`Unreached`] says. `hm` is the
+    /// head's matrix, `ra` which tests reach which inputs, and the
+    /// hypercases are in their order. Go: Changes.layout.
+    fn layout(&mut self, hm: &Matrix, ra: &ReachedAt) {
+        let mut input_rank: BTreeMap<&str, Rank> = BTreeMap::new();
+        let mut test_rank: BTreeMap<&str, Rank> = BTreeMap::new();
+        // an archive → its variants that changed, each with its most
+        // significant change
+        let mut changed: BTreeMap<&str, BTreeMap<&str, Rank>> = BTreeMap::new();
+        for hc in &self.hypercases {
+            let r = significance(&hc.mark, &hc.kind);
+            input_rank
+                .entry(&hc.archive)
+                .and_modify(|old| *old = (*old).min(r))
+                .or_insert(r);
+            test_rank
+                .entry(&hc.test)
+                .and_modify(|old| *old = (*old).min(r))
+                .or_insert(r);
+            let vs = changed.entry(&hc.archive).or_default();
+            for m in &hc.members {
+                let r = significance(&m.mark, &m.kinds[0]);
+                vs.entry(&m.input)
+                    .and_modify(|old| *old = (*old).min(r))
+                    .or_insert(r);
+            }
+        }
+        let rank_of =
+            |ranks: &BTreeMap<&str, Rank>, k: &str| ranks.get(k).copied().unwrap_or(NO_RANK);
+        let mut gone_of: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for v in &self.gone {
+            gone_of.entry(&v.archive).or_default().push(&v.input);
+        }
+        let none_changed = self.hypercases.is_empty();
+        // Whether a test with a change reaches an archive's input, at a
+        // revision that has the variant where variant isn't empty, or
+        // whether no hypercase changed.
+        let reached_by = |archive: &str, variant: &str| {
+            none_changed || test_rank.keys().any(|t| ra.reaches(archive, t, variant))
+        };
+        // Whether a test reaches an input with a change, or whether no
+        // hypercase changed.
+        let reaches_changed =
+            |test: &str| none_changed || input_rank.keys().any(|a| ra.reaches(a, test, ""));
+        // An input laid out, of its variants, then those of them only the
+        // base has.
+        let no_variants = BTreeMap::new();
+        let input_order = |archive: &str, gone: bool, variants: &[&str]| {
+            let mut io = InputOrder {
+                archive: archive.to_owned(),
+                gone,
+                ..InputOrder::default()
+            };
+            (io.mark, io.kind) = rank_of(&input_rank, archive).words();
+            let vs = changed.get(archive).unwrap_or(&no_variants);
+            for v in variants {
+                if vs.contains_key(v) {
+                    io.variants.push((*v).to_owned());
+                } else if reached_by(archive, v) {
+                    io.unchanged += 1;
+                } else {
+                    io.unreached += 1;
+                }
+            }
+            // Go: slices.SortStableFunc, as sort_by_key is stable.
+            io.variants.sort_by_key(|v| vs[v.as_str()]);
+            io
+        };
+
+        let new_input: BTreeSet<&str> = self.new_inputs.iter().map(String::as_str).collect();
+        let new_test: BTreeSet<&str> = self.new_tests.iter().map(String::as_str).collect();
+        let mut unchanged = Unchanged::default();
+        let mut unreached = Unreached::default();
+        let mut rows: Vec<RowOrder> = Vec::new();
+        let mut group: BTreeMap<&str, usize> = BTreeMap::new(); // a type → its row group's place
+        for (gi, g) in hm.rows.iter().enumerate() {
+            group.insert(&g.r#type, rows.len());
+            let mut ro = RowOrder {
+                r#type: g.r#type.clone(),
+                group: gi as i64,
+                ..RowOrder::default()
+            };
+            for input in &g.inputs {
+                let mut vs: Vec<&str> = input.variants.iter().map(|v| v.input.as_str()).collect();
+                vs.extend(gone_of.get(input.archive.as_str()).into_iter().flatten());
+                let mut io = input_order(&input.archive, false, &vs);
+                io.new = new_input.contains(input.archive.as_str());
+                ro.inputs.push(io);
+            }
+            rows.push(ro);
+        }
+        for gi in &self.inputs {
+            let at = match group.get(gi.r#type.as_str()) {
+                Some(&at) => at,
+                None => {
+                    group.insert(&gi.r#type, rows.len());
+                    rows.push(RowOrder {
+                        r#type: gi.r#type.clone(),
+                        group: -1,
+                        ..RowOrder::default()
+                    });
+                    rows.len() - 1
+                }
+            };
+            let vs: Vec<&str> = gi.variants.iter().map(|v| v.input.as_str()).collect();
+            rows[at].inputs.push(input_order(&gi.archive, true, &vs));
+        }
+        for ro in &mut rows {
+            // Go: slices.SortStableFunc, as sort_by_key is stable.
+            ro.inputs.sort_by_key(|x| significance(&x.mark, &x.kind));
+            let mut best = NO_RANK;
+            for io in &ro.inputs {
+                if io.mark.is_empty() {
+                    if io.gone || io.new {
+                    } else if reached_by(&io.archive, "") {
+                        unchanged.inputs += 1;
+                    } else {
+                        unreached.inputs += 1;
+                    }
+                    continue;
+                }
+                ro.changed += 1;
+                best = best.min(significance(&io.mark, &io.kind));
+            }
+            (ro.mark, ro.kind) = best.words();
+        }
+        rows.sort_by_key(|x| significance(&x.mark, &x.kind));
+
+        let mut test_groups: Vec<TestGroupOrder> = Vec::new();
+        let mut cgroup: BTreeMap<&str, usize> = BTreeMap::new(); // a type → its group of tests' place
+        for (gi, g) in hm.test_groups.iter().enumerate() {
+            cgroup.insert(&g.r#type, test_groups.len());
+            let mut tg = TestGroupOrder {
+                r#type: g.r#type.clone(),
+                group: gi as i64,
+                ..TestGroupOrder::default()
+            };
+            for t in &g.tests {
+                let mut to = TestOrder {
+                    name: t.name.clone(),
+                    new: new_test.contains(t.name.as_str()),
+                    ..TestOrder::default()
+                };
+                (to.mark, to.kind) = rank_of(&test_rank, &t.name).words();
+                tg.tests.push(to);
+            }
+            test_groups.push(tg);
+        }
+        for gt in &self.tests {
+            let at = match cgroup.get(gt.r#type.as_str()) {
+                Some(&at) => at,
+                None => {
+                    cgroup.insert(&gt.r#type, test_groups.len());
+                    test_groups.push(TestGroupOrder {
+                        r#type: gt.r#type.clone(),
+                        group: -1,
+                        ..TestGroupOrder::default()
+                    });
+                    test_groups.len() - 1
+                }
+            };
+            let mut to = TestOrder {
+                name: gt.name.clone(),
+                gone: true,
+                ..TestOrder::default()
+            };
+            (to.mark, to.kind) = rank_of(&test_rank, &gt.name).words();
+            test_groups[at].tests.push(to);
+        }
+        for tg in &mut test_groups {
+            // Go: slices.SortStableFunc, as sort_by_key is stable.
+            tg.tests.sort_by_key(|x| significance(&x.mark, &x.kind));
+            let mut best = NO_RANK;
+            for t in &tg.tests {
+                if t.mark.is_empty() {
+                    if t.gone || t.new {
+                    } else if reaches_changed(&t.name) {
+                        unchanged.tests += 1;
+                    } else {
+                        unreached.tests += 1;
+                    }
+                    continue;
+                }
+                tg.changed += 1;
+                best = best.min(significance(&t.mark, &t.kind));
+            }
+            (tg.mark, tg.kind) = best.words();
+        }
+        test_groups.sort_by_key(|x| significance(&x.mark, &x.kind));
+        self.rows = rows;
+        self.test_groups = test_groups;
+        self.unchanged = unchanged;
+        self.unreached = unreached;
+    }
+}
+
+/// Whether a standing is a perturbation's that made no variant. Go:
+/// noVariant.
+fn no_variant(s: &str) -> bool {
+    s == STAND_DECLINED || s == STAND_MISSING || s == STAND_UNRECORDED
+}
+
+/// A variant's standing in one side's hypercase, and its case there, where
+/// it has one. Go: standingOf.
+fn standing_of<'a>(s: Side<'a>, variant: &str, test: &str) -> (&'a str, Option<&'a Case>) {
+    let (Some(input), Some(h)) = (s.input, s.h) else {
+        return (STAND_NONE, None);
+    };
+    let Some(i) = variant_of(input, variant) else {
+        return (STAND_NONE, None);
+    };
+    let standing = h.members[i].standing.as_str();
+    match s.rows.get(variant) {
+        Some(row) if !no_variant(standing) => (standing, case_at(row, test)),
+        _ => (standing, None),
+    }
+}
+
+/// The member of a variant in one side's hypercase, which has the variant.
+/// Go: `s.h.Members[variantOf(s.input, variant)]`.
+fn member_at<'a>(s: Side<'a>, variant: &str) -> &'a Member {
+    let (Some(input), Some(h)) = (s.input, s.h) else {
+        panic!("no hypercase has {variant}");
+    };
+    let i = variant_of(input, variant)
+        .unwrap_or_else(|| panic!("{} has no variant {variant}", input.archive));
+    &h.members[i]
+}
+
+/// What changed of one variant of a hypercase, or `None` where nothing did.
+/// `cases` are the report's changes, by input and test. Go: memberChange.
+fn member_change(
+    variant: &str,
+    test: &str,
+    b: Side,
+    h: Side,
+    cases: &BTreeMap<(&str, &str), &CaseChange>,
+) -> Option<MemberChange> {
+    let (from, bcase) = standing_of(b, variant, test);
+    let (to, hcase) = standing_of(h, variant, test);
+    let mut mc = MemberChange {
+        input: variant.to_owned(),
+        from: from.to_owned(),
+        to: to.to_owned(),
+        ..MemberChange::default()
+    };
+    for s in [h, b] {
+        let Some(input) = s.input else {
+            continue;
+        };
+        if let Some(i) = variant_of(input, variant) {
+            mc.kind = input.variants[i].kind.clone();
+            mc.name = input.variants[i].name.clone();
+            break;
+        }
+    }
+    // A gaps line can mark a case that doesn't exist, so a case's gap is
+    // compared whether it is present or not.
+    if let Some(c) = bcase
+        && !c.gap.is_empty()
+    {
+        (
+            mc.from_gap,
+            mc.from_misplaced,
+            mc.from_closed,
+            mc.from_shared,
+        ) = (c.gap.0.clone(), c.misplaced, c.closed, c.shared);
+    }
+    if let Some(c) = hcase
+        && !c.gap.is_empty()
+    {
+        (mc.to_gap, mc.to_misplaced, mc.to_closed, mc.to_shared) =
+            (c.gap.0.clone(), c.misplaced, c.closed, c.shared);
+    }
+    if let Some(c) = bcase
+        && c.present
+    {
+        mc.from_outcome = c.outcome.clone();
+    }
+    if let Some(c) = hcase
+        && c.present
+    {
+        mc.to_outcome = c.outcome.clone();
+    }
+    mc.gap = plain_text(&mc.from_gap) != plain_text(&mc.to_gap);
+    if from == STAND_DECLINED {
+        mc.from_declined = member_at(b, variant).reason.clone();
+    }
+    if to == STAND_DECLINED {
+        mc.to_declined = member_at(h, variant).reason.clone();
+    }
+    if from == STAND_DECLINED && to == STAND_DECLINED {
+        // The reasons are text, in which different bytes that aren't UTF-8
+        // read alike, so the sections' bytes are compared. A section the
+        // side lacks is Go's zero Section.
+        fn bytes<'a>(s: Side<'a>, name: &str) -> (&'a str, bool) {
+            let input = s.input.expect("a perturbation that declined has its input");
+            s.secs
+                .get(input.archive.as_str())
+                .and_then(|secs| secs.get(name))
+                .map_or(("", false), |sec| (sec.data.as_str(), sec.base64))
+        }
+        let name = format!("{PERTURBATION_VARIANT}/{}/declined", mc.name);
+        mc.declined = bytes(b, &name) != bytes(h, &name);
+    }
+    let ranked = cases.get(&(variant, test));
+    if let Some(cc) = ranked {
+        mc.kinds.push(cc.rank.clone());
+        mc.files.extend(cc.files.iter().cloned());
+        mc.inputs = cc.inputs.clone();
+    }
+    if mc.gap {
+        mc.kinds.push(KIND_GAP.to_owned());
+    }
+    if mc.declined {
+        mc.kinds.push(KIND_DECLINED.to_owned());
+    }
+    // A perturbation with no recorded decline may have declined the base,
+    // so against it, every standing of a perturbation that made no variant
+    // is the same. One that made no variant in a hypercase the other
+    // revision doesn't have, of an input it doesn't have or under a test it
+    // doesn't reach, is no case at either, so it changed no standing
+    // either. One that the other revision's hypercase has no variant of, a
+    // perturbation added or removed there, changed its standing. A standing
+    // that a case records changes with the case, which the report ranks.
+    let same = from == to
+        || no_variant(from)
+            && no_variant(to)
+            && (from == STAND_UNRECORDED || to == STAND_UNRECORDED)
+        || b.h.is_none() && from == STAND_NONE && no_variant(to)
+        || h.h.is_none() && no_variant(from) && to == STAND_NONE;
+    if !same && ranked.is_none() {
+        mc.kinds.push(KIND_STANDING.to_owned());
+    }
+    // The kinds are pushed in KINDS' order.
+    if mc.kinds.is_empty() {
+        return None;
+    }
+    mc.mark = change_mark(to, bcase, hcase, &mc.kinds).to_owned();
+    Some(mc)
+}
+
+/// The mark of a member's change. It is [`MARK_FAILED`] where the member is
+/// a case at the head that the run fails as committed
+/// ([`Case::fails`]): its test failed or panicked on it, and no gaps line
+/// marks it, or a gaps line marks it and its test passed, a gap that is
+/// closed while its line stays. Otherwise it is [`MARK_GAP`] where a gaps
+/// line marks the member's case, whether the case exists or not, at one
+/// revision and not the other, or marks it at either and the change is
+/// more than the line's words: a known gap opened or moved, or a gaps line
+/// removed. A gaps line on a case that ran nothing is no known gap but a
+/// misplaced line ([`Case::misplaced`]), which neither fails the case nor
+/// makes it a known gap, so it counts as none. Otherwise it is
+/// [`MARK_PASSED`]. `to` is the member's standing at the head, `bcase` and
+/// `hcase` its case at the base and at the head, or `None`, and `kinds` its
+/// change's kinds. Go: changeMark.
+fn change_mark(
+    to: &str,
+    bcase: Option<&Case>,
+    hcase: Option<&Case>,
+    kinds: &[String],
+) -> &'static str {
+    if to == STAND_CASE && hcase.is_some_and(|c| c.present && c.fails) {
+        return MARK_FAILED;
+    }
+    let bg = bcase.is_some_and(|c| !c.gap.is_empty() && !c.misplaced);
+    let hg = hcase.is_some_and(|c| !c.gap.is_empty() && !c.misplaced);
+    if bg != hg || (bg || hg) && kinds.iter().any(|k| k != KIND_GAP) {
+        return MARK_GAP;
+    }
+    MARK_PASSED
+}
+
 /// Each archive's sections that the loader didn't drop, by name, by the
 /// archive's path. Go: sectionsOf.
 pub(super) fn sections_of(m: &Model) -> BTreeMap<&str, BTreeMap<&str, &Section>> {
@@ -550,6 +1319,23 @@ pub(super) fn sections_of(m: &Model) -> BTreeMap<&str, BTreeMap<&str, &Section>>
         secs.insert(a.path.as_str(), s);
     }
     secs
+}
+
+/// The rows of the model's corpora, by input. Go: rowsByInput.
+pub(super) fn rows_by_input(m: &Model) -> BTreeMap<&str, &Row> {
+    let mut rows = BTreeMap::new();
+    for c in &m.corpora {
+        for r in &c.rows {
+            rows.insert(r.input.as_str(), r);
+        }
+    }
+    rows
+}
+
+/// The index of a variant among an input's, by its input, or `None`. Go:
+/// variantOf, which gives -1 for none.
+pub(super) fn variant_of(input: &Input, c: &str) -> Option<usize> {
+    input.variants.iter().position(|v| v.input == c)
 }
 
 /// The text of a run of segments, less its links. Go: plainText.
