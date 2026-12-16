@@ -69,12 +69,16 @@ pub(crate) enum NoteKind {
     /// or is written where it makes the variant. Such a note is about no
     /// one case. Go: aboutInputs.
     Inputs = 9,
+    /// A `variant/*` line of the base's gaps that marks no case of a
+    /// hand-written variant. Such a note is about no one case. Go:
+    /// aboutVariantsGap.
+    VariantsGap = 10,
 }
 
 /// A note's kind's name, as Go's NoteKinds names each: its constant's
 /// name less "about", first letter lowered, by the kind's value.
 #[cfg_attr(not(feature = "testkit"), allow(dead_code))]
-pub(crate) const NOTE_KINDS: [&str; 10] = [
+pub(crate) const NOTE_KINDS: [&str; 11] = [
     "fault",
     "file",
     "outcome",
@@ -85,6 +89,7 @@ pub(crate) const NOTE_KINDS: [&str; 10] = [
     "probeFault",
     "knownGap",
     "inputs",
+    "variantsGap",
 ];
 
 /// One problem of a case: `body` says what is wrong, and `def` what to do
@@ -579,7 +584,8 @@ impl Staging<'_> {
             | NoteKind::File
             | NoteKind::Closed
             | NoteKind::KnownGap
-            | NoteKind::Inputs => {}
+            | NoteKind::Inputs
+            | NoteKind::VariantsGap => {}
         }
         Closing::advice("Run it, fix what it reports, and read the diff before committing.")
     }

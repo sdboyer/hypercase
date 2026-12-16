@@ -120,6 +120,408 @@ fn test_variant_gaps() {
     });
 }
 
+/// Checks the node at `path` didn't fail, as Go's tests check that the
+/// output lacks its `--- FAIL` line.
+fn not_failed(s: &mut Sandbox, r: &Run, path: &str) {
+    if r.status(path) == Some(Status::Fail) {
+        s.error(format!("{path} fails, and shouldn't"));
+    }
+}
+
+/// An archive whose base's known gap three of its hand-written variants
+/// keep, two of which a variant/* line marks: kept has a line of its own,
+/// moved fails otherwise, with a line of its own, and fixed passes. Go:
+/// negativeShared.
+const NEGATIVE_SHARED: &str = "A1 is a negative number, on which echo errs.
+-- in/do/error --
+A1: unexpected \"-\"
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo errs on A1 as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+-- variant/summed/about --
+C1 sums A1 and B1, and echo errs on A1 as on the base.
+-- variant/summed/in/do/out/c.txt --
+c1 is a1 plus b1
+-- variant/kept/about --
+B1 is a number too, and echo errs on A1 as on the base.
+-- variant/kept/gaps --
+echo A negative number beside another is valid. Waits on sheets#4.
+-- variant/kept/in/do/out/b.txt --
+b1 4
+-- variant/moved/about --
+The number is in B1, so echo errs on B1.
+-- variant/moved/gaps --
+echo A negative number in B1 is valid. Waits on sheets#3.
+-- variant/moved/in/do/error --
+B1: unexpected \"-\"
+-- variant/fixed/about --
+A1 is positive, so echo errs on nothing.
+-- variant/fixed/delete --
+do/error
+-- variant/fixed/in/do/out/values.txt --
+a1 3
+";
+
+/// TestSharedGaps: a variant/* line of the base's gaps marks each
+/// hand-written variant's case of its test whose failure is the base's,
+/// where the variant's own gaps don't mark it, as a known gap. A case that
+/// passes, or fails otherwise, it doesn't mark. Removing it unmarks every
+/// case it marked, and a line that marks no case fails.
+#[test]
+fn test_shared_gaps() {
+    run("TestSharedGaps", || {
+        let mut s = sandbox("TestSharedGaps", "variants");
+        let negative = "testdata/script/negative.txtar";
+        s.write(
+            negative,
+            NEGATIVE_SHARED.as_bytes(),
+            "a base whose gap its variants share",
+        );
+        let r = s.update("variants", &[]);
+        s.passes(&r);
+        s.cat(negative);
+        let failure =
+            "an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n";
+        s.has_sections(
+            negative,
+            &[
+                ("out/echo/failure", failure),
+                ("variant/doubled/out/echo/failure", failure),
+                ("variant/summed/out/echo/failure", failure),
+                ("variant/kept/out/echo/failure", failure),
+                (
+                    "variant/moved/out/echo/failure",
+                    "an error, and the input states none of circular, dangling: B1: unexpected \"-\"\n",
+                ),
+            ],
+            &["variant/fixed/out/echo/failure"],
+        );
+        let written = s.read(negative);
+        let r = s.normal("variants", &[]);
+        s.passes(&r);
+
+        // A case the line marks is a known gap.
+        s.edit(
+            negative,
+            "edit what doubled's case of echo records",
+            set("variant/doubled/out/echo/b.txt", "b1 is three times a1\n"),
+        );
+        let want = "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/b.txt differs (-committed +got):";
+        let r = s.normal("variants", &[]);
+        s.fails(&r, &[want]);
+        not_failed(&mut s, &r, "script/negative/echo");
+        not_failed(&mut s, &r, "script/negative/variant/summed/echo");
+        let before = s.read(negative);
+        let r = s.update("variants", &[]);
+        s.fails(&r, &[want]);
+        s.same(negative, &before);
+        s.write(negative, &written, "put it back");
+
+        // A variant's own line outranks it, whatever the case's failure.
+        s.edit(
+            negative,
+            "edit what kept's case of echo records",
+            set("variant/kept/out/echo/b.txt", "b1 5\n"),
+        );
+        let r = s.normal("variants", &[]);
+        s.fails(
+            &r,
+            &["variant/kept/gaps, line 1, marks the case: \"echo A negative number beside another is valid. Waits on sheets#4.\""],
+        );
+        s.write(negative, &written, "put it back");
+
+        // A case that fails otherwise isn't marked, and fails as an
+        // unmarked case does, naming the line and the failure it marks.
+        s.edit(
+            negative,
+            "summed errs otherwise",
+            insert(
+                "variant/summed/in/do/error",
+                "A1: bad number\n",
+                "variant/summed/in/",
+            ),
+        );
+        let r = s.normal("variants", &[]);
+        s.fails(
+            &r,
+            &["script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the case where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gaps line of its own."],
+        );
+        not_failed(&mut s, &r, "script/negative/variant/doubled/echo");
+        let before = s.read(negative);
+        let r = s.update("variants", &[]);
+        s.fails(
+            &r,
+            &["Fix the code or the test, or give the variant a gaps line of its own."],
+        );
+        s.same(negative, &before);
+        s.write(negative, &written, "put it back");
+
+        // Removing the line unmarks every case it marked.
+        s.edit(
+            negative,
+            "remove the variant/* line",
+            set(
+                "gaps",
+                "echo A negative number is valid. Waits on sheets#3.\n",
+            ),
+        );
+        let r = s.normal("variants", &[]);
+        s.fails(
+            &r,
+            &["script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test."],
+        );
+        s.result(&r, "script/negative/variant/doubled/echo", Status::Fail);
+        s.result(&r, "script/negative/variant/summed/echo", Status::Fail);
+        not_failed(&mut s, &r, "script/negative/variant/kept/echo");
+        not_failed(&mut s, &r, "script/negative/variant/moved/echo");
+        s.write(negative, &written, "put it back");
+
+        // Where the base's case passes, its own line is closed, and the
+        // variant/* line marks no case, which fails too.
+        s.edit(
+            negative,
+            "the base states circular, so its case passes",
+            insert("flaws", "circular\n", "gaps"),
+        );
+        let r = s.normal("variants", &[]);
+        s.fails(
+            &r,
+            &[
+                "gaps, line 1, marks the case, and its test passes.\n    If the gap is closed, remove the line.",
+                "script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.\n    If the gap is closed, remove the line.",
+                "gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.",
+            ],
+        );
+        s.write(negative, &written, "put it back");
+
+        // A line that marks no case fails, in every run, updates included.
+        s.edit(negative, "drop the variants the line marks", |a| {
+            drop_sections("variant/doubled/")(a);
+            drop_sections("variant/summed/")(a);
+        });
+        let marks_none = "script/negative: A1 is a negative number, on which echo errs.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.";
+        let r = s.normal("variants", &[]);
+        s.fails(&r, &[marks_none]);
+        let r = s.update("variants", &[]);
+        s.fails(&r, &[marks_none]);
+        // A run that leaves a hand-written variant's case out doesn't judge
+        // it.
+        let r = s.normal("variants", &["script/negative/variant/kept/"]);
+        s.passes(&r);
+        s.edit(
+            negative,
+            "remove the line",
+            set(
+                "gaps",
+                "echo A negative number is valid. Waits on sheets#3.\n",
+            ),
+        );
+        let r = s.normal("variants", &[]);
+        s.passes(&r);
+        s.write(negative, &written, "put it back");
+
+        // The harness's filter can pick a marked case alone: the base's
+        // committed failure stands in for its run's.
+        let r = s.normal("variants", &["script/negative/variant/doubled/echo"]);
+        s.passes(&r);
+        s.result(&r, "script/negative/variant/doubled/echo", Status::Pass);
+        s.no_result(&r, "script/negative/echo");
+
+        // A base's case that panics without failing has no failure for the
+        // line to match, so the line marks none, and says why.
+        let panics = "testdata/script/panics.txtar";
+        s.write(
+            panics,
+            b"A1 is a negative number, on which echo panics.
+-- in/do/panic --
+unexpected \"-\"
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo panics on A1 as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+",
+            "a base whose case panics, as its variant's does",
+        );
+        let panics_none = "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gaps line of its own, and remove this one.";
+        let r = s.update("variants", &["script/panics/"]);
+        s.fails(&r, &[panics_none]);
+        let r = s.normal("variants", &["script/panics/"]);
+        s.fails(&r, &[panics_none]);
+        s.result(&r, "script/panics/variant/doubled/echo", Status::Fail);
+        not_failed(&mut s, &r, "script/panics/echo");
+        s.remove(panics, "remove it");
+
+        // A case that fails with the base's failure and then panics isn't
+        // marked: the panic is no part of the base's gap.
+        s.edit(
+            negative,
+            "summed fails as the base does, then panics",
+            |a| {
+                insert("variant/summed/in/do/errorf", failure, "variant/summed/in/")(a);
+                insert("variant/summed/in/do/panic", "boom\n", "variant/summed/in/")(a);
+            },
+        );
+        let r = s.normal("variants", &["script/negative/"]);
+        s.fails(&r, &["echo panicked: boom"]);
+        s.result(&r, "script/negative/variant/summed/echo", Status::Fail);
+        not_failed(&mut s, &r, "script/negative/variant/doubled/echo");
+        s.write(negative, &written, "put it back");
+
+        // Where the base and its one variant each fail and then panic, the
+        // line marks no case, and says the variant's case panicked too.
+        let boom = "testdata/script/boom.txtar";
+        s.write(
+            boom,
+            b"A1 is a negative number, on which echo fails, then panics.
+-- in/do/errorf --
+A1: unexpected \"-\"
+-- in/do/panic --
+boom
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo fails, then panics, as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+",
+            "a base that fails, then panics, as its variant does",
+        );
+        let r = s.normal("variants", &["script/boom/"]);
+        s.fails(
+            &r,
+            &["script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.\n    Fix what panics, or give each such variant a gaps line of its own, and remove this one."],
+        );
+        s.lacks(
+            &r,
+            &["no hand-written variant's case of echo that the variant's own gaps don't mark fails"],
+        );
+        s.remove(boom, "remove it");
+
+        // A variant whose case panics without failing didn't fail with the
+        // base's failure, even where the base's has no text.
+        let mute = "testdata/script/mute.txtar";
+        s.write(
+            mute,
+            b"A1 is a negative number, on which echo fails with no text.
+-- in/do/fail --
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo panics without failing.
+-- variant/doubled/in/do/panic --
+boom
+-- variant/doubled/delete --
+do/fail
+",
+            "a base that fails with no text, and a variant that panics without failing",
+        );
+        let r = s.normal("variants", &["script/mute/"]);
+        s.fails(
+            &r,
+            &["gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure."],
+        );
+        s.lacks(&r, &["panicked too"]);
+        s.remove(mute, "remove it");
+
+        // The root-package check reads the line's marks from the committed
+        // failure files: it keeps strip from removing doubled's sections of
+        // a test no registry has.
+        s.edit(
+            negative,
+            "sections and lines of a test no registry has",
+            |a| {
+                set(
+                    "gaps",
+                    "echo A negative number is valid. Waits on sheets#3.\nvariant/* echo A negative number is valid. Waits on sheets#3.\nshout A negative number is valid. Waits on sheets#3.\nvariant/* shout A negative number is valid. Waits on sheets#3.\n",
+                )(a);
+                insert("out/shout/failure", "shouted\n", "variant/doubled/about")(a);
+                insert(
+                    "variant/doubled/out/shout/failure",
+                    "shouted\n",
+                    "variant/summed/about",
+                )(a);
+            },
+        );
+        let r = s.normal("variants", &[]);
+        s.fails(
+            &r,
+            &["testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 3 and gaps line 4, which mark cases of theirs, so that strip removes them;"],
+        );
+        s.done();
+    });
+}
+
+/// TestSharedGapsHandWritten: a variant/* line marks no case of a
+/// perturbation's variant, even one whose test fails with the base's
+/// failure: a line of the base's that names the perturbation marks that.
+#[test]
+fn test_shared_gaps_hand_written() {
+    run("TestSharedGapsHandWritten", || {
+        let mut s = sandbox("TestSharedGapsHandWritten", "perturbations");
+        let negative = "testdata/script/negative.txtar";
+        s.write(
+            negative,
+            b"A1 is a negative number, on which echo errs, beside the values it prints.
+-- in/do/error --
+A1: unexpected \"-\"
+-- in/do/out/values.txt --
+partial
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo errs on A1 as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+",
+            "a base whose gap a hand-written variant and upper's variant share",
+        );
+        let r = s.update("perturbations", &[]);
+        s.fails(
+            &r,
+            &["script/negative/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n"],
+        );
+        not_failed(&mut s, &r, "script/negative/variant/doubled/echo");
+        not_failed(&mut s, &r, "script/negative/echo");
+        s.edit(
+            negative,
+            "mark upper's case by a line that names upper",
+            set(
+                "gaps",
+                "echo A negative number is valid. Waits on sheets#3.\nvariant/* echo A negative number is valid. Waits on sheets#3.\nperturbation/upper echo A negative number is valid. Waits on sheets#3.\n",
+            ),
+        );
+        let r = s.update("perturbations", &[]);
+        s.passes(&r);
+        let r = s.normal("perturbations", &[]);
+        s.passes(&r);
+        s.has_sections(
+            negative,
+            &[
+                (
+                    "variant/doubled/out/echo/failure",
+                    "an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n",
+                ),
+                (
+                    "perturbation/upper/out/echo/failure",
+                    "an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n",
+                ),
+            ],
+            &[],
+        );
+        s.done();
+    });
+}
+
 /// TestVariantRootCheck: the root-package check reads each variant's
 /// description, flaws and gaps, and the sections no registry claims
 /// in any input.
@@ -1861,6 +2263,315 @@ fn test_perturbation_relations() {
         &[&format!("the perturbation looped, of the corpus type {SCRIPT_TYPE}, has no description.\nAdd one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.")],
     );
         s.result(&r, "script/twice/perturbation/looped/echo", Status::Fail);
+        s.done();
+    });
+}
+
+/// TestSharedGapsRanNothing: a hand-written variant's case that a variant/*
+/// line marks by its committed failure stays marked when its test no
+/// longer runs, as everything that reads the archive sees it: where its
+/// probe skips it, the run fails the case as one a gaps line marks and
+/// that ran nothing, and an update leaves its files as they are.
+#[test]
+fn test_shared_gaps_ran_nothing() {
+    run("TestSharedGapsRanNothing", || {
+        let mut s = sandbox("TestSharedGapsRanNothing", "probes");
+        let negative = "testdata/script/negative.txtar";
+        s.write(
+            negative,
+            b"A1 is a negative number, on which echo errs.
+-- in/do/error --
+A1: unexpected \"-\"
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo errs on A1 as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+",
+            "a base whose gap its variant shares",
+        );
+        let only: &[&str] = &["script/negative/"];
+        let r = s.update("probe", only);
+        s.result(&r, "script/negative/variant/doubled/echo", Status::Pass);
+        s.has_sections(
+            negative,
+            &[(
+                "variant/doubled/out/echo/failure",
+                "an error, and the input states none of circular: A1: unexpected \"-\"\n",
+            )],
+            &[],
+        );
+        s.edit(
+            negative,
+            "doubled's probe now skips its case",
+            insert(
+                "variant/doubled/in/do/probe",
+                "B1 doubles nothing yet\n",
+                "variant/doubled/in/do/out/",
+            ),
+        );
+        let marked = "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case, and echo's probe says the input isn't for it: B1 doubles nothing yet\n    Remove the line, or fix the probe.";
+        let r = s.normal("probe", only);
+        s.fails(&r, &[marked]);
+        // The line marks doubled's case, so it marks one.
+        s.lacks(&r, &["and it marks none"]);
+        let before = s.read(negative);
+        let r = s.update("probe", only);
+        s.fails(&r, &[marked]);
+        s.same(negative, &before);
+
+        // Where its committed outcome says panicked, the line doesn't mark
+        // it, though its failure is the base's. Nothing panicked in this
+        // run, which skipped the case, so the line that marks none gives
+        // the run's reason.
+        s.edit(
+            negative,
+            "doubled's committed outcome says panicked",
+            set("variant/doubled/out/echo/outcome", "panicked\n"),
+        );
+        let r = s.normal("probe", only);
+        s.fails(
+            &r,
+            &["gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure."],
+        );
+        s.lacks(&r, &["panicked too"]);
+        // So it does where the probe panics: the case's test didn't run,
+        // and the case reports the probe's panic.
+        s.edit(negative, "doubled's probe now panics", |a| {
+            drop_sections("variant/doubled/in/do/probe")(a);
+            insert(
+                "variant/doubled/in/do/probe-panic",
+                "probe boom\n",
+                "variant/doubled/in/do/out/",
+            )(a);
+        });
+        let r = s.normal("probe", only);
+        s.fails(
+            &r,
+            &[
+                "echo's probe panicked: probe boom",
+                "gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.\n    If no variant shares the base's gap, remove the line.",
+            ],
+        );
+        s.lacks(&r, &["panicked too"]);
+        s.write(negative, &before, "put it back");
+
+        // So does a probe that says no with no reason, which the run fails.
+        s.edit(
+            negative,
+            "doubled's probe now says no with no reason",
+            set("variant/doubled/in/do/probe", ""),
+        );
+        // Go's text ends with a newline, which is the end of the run's last
+        // message, which the run's text doesn't end with.
+        let probe_failed = "script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo's probe said the input isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.";
+        let r = s.normal("probe", only);
+        s.fails(&r, &[probe_failed]);
+        s.lacks(&r, &["and it marks none"]);
+        let before = s.read(negative);
+        let r = s.update("probe", only);
+        s.fails(&r, &[probe_failed]);
+        s.same(negative, &before);
+
+        // And one whose probe panics: the line marks the case by its
+        // committed files, as it would the case of an own line, so the run
+        // fails the case as a known gap whose run differs.
+        s.edit(negative, "doubled's probe now panics", |a| {
+            drop_sections("variant/doubled/in/do/probe")(a);
+            insert(
+                "variant/doubled/in/do/probe-panic",
+                "probe boom\n",
+                "variant/doubled/in/do/out/",
+            )(a);
+        });
+        let r = s.normal("probe", only);
+        s.fails(
+            &r,
+            &["script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    gaps, line 2, marks the case: \"variant/* echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):"],
+        );
+        s.lacks(&r, &["and it marks none", "echo's probe panicked"]);
+        s.edit(
+            negative,
+            "doubled's own line marks the case",
+            insert(
+                "variant/doubled/gaps",
+                "echo A negative number is valid. Waits on sheets#3.\n",
+                "variant/doubled/in/",
+            ),
+        );
+        let r = s.normal("probe", only);
+        s.fails(
+            &r,
+            &["variant/doubled/gaps, line 1, marks the case: \"echo A negative number is valid. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/doubled/out/echo/error.txt differs (-committed +got):"],
+        );
+        s.lacks(&r, &["echo's probe panicked"]);
+
+        // A base whose probe panics ran nothing, and its test didn't panic.
+        let probed = "testdata/script/probed.txtar";
+        s.write(
+            probed,
+            b"A1 is a negative number, on which echo's probe panics.
+-- in/do/probe-panic --
+unexpected \"-\"
+-- gaps --
+echo A negative number is valid. Waits on sheets#3.
+variant/* echo A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and echo's probe panics as on the base.
+-- variant/doubled/in/do/out/b.txt --
+b1 is twice a1
+",
+            "a base whose probe panics, as its variant's does",
+        );
+        let r = s.normal("probe", &["script/probed/"]);
+        s.fails(
+            &r,
+            &["gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo ran nothing, and commits no failure.\n    Fix what keeps the base's case from running, or remove the line."],
+        );
+        s.lacks(&r, &["panicked without failing", "If the gap is closed"]);
+
+        // A filter that leaves the base's case out doesn't say it ran
+        // nothing.
+        let r = s.normal("probe", &["script/probed/variant/"]);
+        s.fails(
+            &r,
+            &["gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo commits no failure, and this run left it out.\n    Run the base's case too, to learn why."],
+        );
+        s.lacks(&r, &["ran nothing", "If the gap is closed"]);
+        s.done();
+    });
+}
+
+/// TestSharedGapsStopped: where lifting stops before a hand-written
+/// variant's case, the base's variant/* line marks it by its committed
+/// failure, as everything that reads the archive does, so the update keeps
+/// its files and the run fails it as a marked case that ran nothing; and so
+/// it does where lifting stops before the base's case too, with no
+/// committed failure of the base's lost, and where the base's case passes,
+/// whose closed line keeps its committed failure, so that a second update
+/// changes nothing.
+#[test]
+fn test_shared_gaps_stopped() {
+    run("TestSharedGapsStopped", || {
+        let mut s = sandbox("TestSharedGapsStopped", "ladder");
+        let neg = "testdata/script/neg.txtar";
+        s.write(
+            neg,
+            b"A1 is a negative number, on which evaluate fails.
+-- in/evaluate/errorf --
+A1: unexpected \"-\"
+-- gaps --
+evaluate A negative number is valid. Waits on sheets#3.
+variant/* evaluate A negative number is valid. Waits on sheets#3.
+-- variant/doubled/about --
+B1 doubles A1, and evaluate fails on A1 as on the base.
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+",
+            "a base whose gap its variant shares",
+        );
+        let only: &[&str] = &["script/neg/"];
+        s.update("ladder", only);
+        s.cat(neg);
+        let written = s.read(neg);
+        let failure = "A1: unexpected \"-\"\n";
+        s.has_sections(
+            neg,
+            &[
+                ("out/evaluate/failure", failure),
+                ("variant/doubled/out/evaluate/failure", failure),
+            ],
+            &[],
+        );
+
+        // Lifting stops at parse on doubled alone.
+        s.edit(neg, "parse errs on doubled", |a| {
+            insert(
+                "variant/doubled/flaws",
+                "malformed\n",
+                "variant/doubled/in/sheet/B1",
+            )(a);
+            insert(
+                "variant/doubled/in/parse/error",
+                "B1: bad\n",
+                "variant/doubled/out/",
+            )(a);
+        });
+        let stopped = "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the case, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input, so the case runs nothing.\n    Remove the line, or fix the lift or the input.";
+        let r = s.update("ladder", only);
+        s.fails(&r, &[stopped]);
+        s.lacks(&r, &["and it marks none"]);
+        s.cat(neg);
+        s.has_sections(
+            neg,
+            &[("variant/doubled/out/evaluate/failure", failure)],
+            &[],
+        );
+        s.write(neg, &written, "put it back");
+
+        // Lifting stops at parse on the base, and so on doubled, which
+        // keeps the base's input.
+        s.edit(neg, "parse errs on the base", |a| {
+            insert("flaws", "malformed\n", "gaps")(a);
+            insert("in/parse/error", "A1: bad\n", "gaps")(a);
+            insert(
+                "variant/doubled/flaws",
+                "malformed\n",
+                "variant/doubled/in/sheet/B1",
+            )(a);
+        });
+        let r = s.update("ladder", only);
+        s.fails(&r, &[stopped]);
+        s.lacks(&r, &["and it marks none"]);
+        s.cat(neg);
+        s.has_sections(
+            neg,
+            &[
+                ("out/evaluate/failure", failure),
+                ("variant/doubled/out/evaluate/failure", failure),
+            ],
+            &[],
+        );
+        s.write(neg, &written, "put it back");
+
+        // The base's case passes, while lifting stops before doubled's.
+        // The base's closed line keeps its case as committed, with its
+        // failure, so the variant/* line still marks doubled's case, and a
+        // second update changes nothing.
+        s.edit(
+            neg,
+            "the base's case passes, and parse errs on doubled",
+            |a| {
+                drop_sections("in/evaluate/errorf")(a);
+                insert(
+                    "variant/doubled/flaws",
+                    "malformed\n",
+                    "variant/doubled/in/sheet/B1",
+                )(a);
+                insert(
+                    "variant/doubled/in/parse/error",
+                    "B1: bad\n",
+                    "variant/doubled/out/",
+                )(a);
+            },
+        );
+        let r = s.update("ladder", only);
+        s.fails(&r, &[stopped]);
+        s.lacks(&r, &["and it marks none"]);
+        s.has_sections(
+            neg,
+            &[
+                ("out/evaluate/failure", failure),
+                ("variant/doubled/out/evaluate/failure", failure),
+            ],
+            &[],
+        );
+        let before = s.read(neg);
+        let r = s.update("ladder", only);
+        s.fails(&r, &[stopped]);
+        s.same(neg, &before);
         s.done();
     });
 }

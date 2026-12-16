@@ -10,12 +10,13 @@ use jenny::quote::quote;
 
 use crate::Error;
 use crate::archive::{
-    self, CHECKS_DIR, DECLINED, Gap, InputKind, Name, OUT, OUTCOME_FILE, Outcome, PROPERTIES,
-    Statement, VIA, parse_outcome, parse_properties, valid_name, variants,
+    self, CHECKS_DIR, DECLINED, InputKind, Name, OUT, OUTCOME_FILE, Outcome, PROPERTIES, Statement,
+    VIA, parse_outcome, parse_properties, valid_name, variants,
 };
 use crate::crosschecks::{CrossCheckError, RegisteredCrossCheck, evaluate_cross_check};
 use crate::harness::{NodeRun, Plan};
 use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered};
+use crate::internal::cases as casemarks;
 use crate::internal::{diff, osfs, registry, walk};
 use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
@@ -647,31 +648,33 @@ impl Runner {
                 };
                 /// An input whose cases the checks read.
                 struct CheckedInput {
-                    name: String,
+                    input: String,
                     prefix: String,
+                    /// The variant's kind and name, "" for the base.
+                    kind: String,
+                    name: String,
                     flaws: Vec<String>,
                     properties: Vec<Statement>,
-                    /// test → the text of the line that marks its case
-                    gaps: HashMap<String, String>,
                 }
-                let (stated, gaps) = (a.flaws(), a.gaps());
+                let (stated, marks) = (a.flaws(), casemarks::marks(&a));
                 let mut inputs = vec![CheckedInput {
-                    name: String::new(),
+                    input: String::new(),
                     prefix: String::new(),
+                    kind: String::new(),
+                    name: String::new(),
                     flaws: stated.clone(),
                     properties: a.properties(),
-                    gaps: gap_texts("", &gaps),
                 }];
                 for v in a.variants() {
                     let mut c = CheckedInput {
-                        name: v.input(),
+                        input: v.input(),
                         prefix: v.prefix(),
+                        kind: v.kind.as_str().to_owned(),
+                        name: v.name.clone(),
                         flaws: v.flaws.clone(),
                         properties: v.properties.clone(),
-                        gaps: gap_texts("", &v.gaps),
                     };
                     if v.kind == InputKind::Perturbation {
-                        c.gaps = gap_texts(&v.name, &gaps);
                         let Some(tr) = perturbations.get(corpus).and_then(|trs| trs.get(&v.name))
                         else {
                             return Err(jenny::Error::new(format!(
@@ -736,7 +739,7 @@ impl Runner {
                         cases.push(Case {
                             r#type: corpus.clone(),
                             archive: name.to_owned(),
-                            input: c.name.clone(),
+                            input: c.input.clone(),
                             test: e.name.clone(),
                             outcome,
                             entry: e.clone(),
@@ -744,7 +747,14 @@ impl Runner {
                             flaws: c.flaws.clone(),
                             files,
                             product,
-                            gap: c.gaps.get(&e.name).cloned().unwrap_or_default(),
+                            gap: marks
+                                .get(&casemarks::Case {
+                                    kind: c.kind.clone(),
+                                    name: c.name.clone(),
+                                    test: e.name.clone(),
+                                })
+                                .map(|m| String::from_utf8_lossy(&m.text).into_owned())
+                                .unwrap_or_default(),
                             stated: c.properties.clone(),
                         });
                     }
@@ -808,21 +818,6 @@ impl Runner {
         }
         Ok((found.into_iter().collect(), stating))
     }
-}
-
-/// The text of each line of `gaps` that marks a case of the named
-/// perturbation's variant, or, for "", of the input's own, by test, each
-/// invalid UTF-8 sequence as U+FFFD. Go: gapTexts.
-fn gap_texts(perturbation: &str, gaps: &[Gap]) -> HashMap<String, String> {
-    gaps.iter()
-        .filter(|g| g.perturbation == perturbation)
-        .map(|g| {
-            (
-                g.test.clone(),
-                String::from_utf8_lossy(&g.text).into_owned(),
-            )
-        })
-        .collect()
 }
 
 /// Why [`Runner::read_cases`] can't read the cases. Go: readCases' error,

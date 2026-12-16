@@ -818,13 +818,20 @@ fn is_are(n: usize) -> &'static str {
 }
 
 /// Plans one variant's node: its work and cases, as it runs, and, in the
-/// package that owns its perturbation, the judging of its inputs. Go:
-/// runVariant, as the variant's Go test runs it.
+/// package that owns its perturbation, the judging of its inputs. `base`
+/// is the base's input, and `shared` the base's `variant/*` lines, which
+/// mark a hand-written variant's cases; a hand-written variant's input
+/// joins `hand` once its node runs. Go: runVariant, as the variant's Go
+/// test runs it, and the append to hand of the input it returns.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn emit_variant(
     plan: &mut Plan<Runner>,
     p: &Rc<CorpusPlan>,
     pc: &Rc<PlannedArchive>,
     vi: usize,
+    base: &Rc<AnInput>,
+    shared: &[Gap],
+    hand: &Rc<RefCell<Vec<Rc<AnInput>>>>,
     w: &Rc<RefCell<ArchiveWrites>>,
 ) {
     let v = &pc.variants[vi];
@@ -839,8 +846,16 @@ pub(crate) fn emit_variant(
         v.gaps.clone(),
     );
     c.tr = v.tr.clone();
+    if c.tr.is_none() {
+        c.base = Some(base.clone());
+        c.shared = shared.iter().map(|g| (g.test.clone(), g.clone())).collect();
+    }
     let c = Rc::new(c);
     plan.variant(v.kind, &v.name);
+    if v.kind == InputKind::Variant {
+        let (c, hand) = (c.clone(), hand.clone());
+        plan.work(move |_, _| hand.borrow_mut().push(c));
+    }
     // A variant whose perturbation another package owns, and failed on the
     // base, runs none of its cases, as if the harness's filter had left
     // them out.
