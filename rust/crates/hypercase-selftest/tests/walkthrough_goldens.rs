@@ -75,10 +75,14 @@ const WAITING: &[(&str, &str)] = &[
     ("step07/testdata/sheet/negative.txtar", "C3"),
     ("step08/testdata/sheet/negative.txtar", "C3"),
     ("step09/testdata/sheet/negative.txtar", "C3"),
-    // Step 9's report page, whose matrix has a row for each hand-written
-    // variant of negative.txtar. It needs the slow report test's update
-    // once step 9 has Go's negative.txtar.
+    ("step10/testdata/sheet/negative.txtar", "C3"),
+    ("step11/testdata/sheet/negative.txtar", "C3"),
+    // Step 9, 10 and 11's report pages, whose matrices have a row for each
+    // hand-written variant of negative.txtar. Each needs its step's slow
+    // report test's update once the step has Go's negative.txtar.
     ("step09/testdata/report.html", "C3"),
+    ("step10/testdata/report.html", "C3"),
+    ("step11/testdata/report.html", "C3"),
 ];
 
 /// The catch-up part the toy's file at `path`, a slash path under the toy,
@@ -96,8 +100,8 @@ fn the_toys_goldens_are_gos() {
     compare("");
 }
 
-/// Step 7, 8 and 9's negative.txtar, with its hand-written variants, is
-/// Go's, and so is step 9's report page, which shows them.
+/// Step 7 to 11's negative.txtar, with its hand-written variants, is Go's,
+/// and so are step 9, 10 and 11's report pages, which show them.
 #[test]
 #[ignore = "catch-up: C3"]
 fn the_toys_goldens_are_gos_after_c3() {
