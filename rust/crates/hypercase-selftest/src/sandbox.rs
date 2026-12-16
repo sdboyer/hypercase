@@ -63,6 +63,11 @@ pub const FIXTURE_ENV: &str = "HYPERCASE_SELFTEST";
 /// record the views its project's positions receive. Go: hooksEnv.
 pub const HOOKS_ENV: &str = "HYPERCASE_SELFTEST_HOOKS";
 
+/// The environment variable that, set to a directory's path, has
+/// [`Sandbox::done`] record there each transcript it compares, as an empty
+/// file of the transcript's name. The `replayed` test reads the directory.
+pub const REPLAYED_ENV: &str = "HYPERCASE_SELFTEST_REPLAYED";
+
 /// How long one run of the child may take, unless its sandbox sets another
 /// bound: ten minutes, the timeout `go test` gives a test binary by
 /// default, and far more than any run of the self-tests takes.
@@ -1026,14 +1031,21 @@ impl Sandbox {
     /// Compares the test's steps with its transcript, Go's, and fails the
     /// test on any difference, or on any error it noted. The transcript is
     /// named from the test, and is read with the rewrite table applied.
-    /// Go: done, which rewrites the transcript when asked.
+    /// Where [`REPLAYED_ENV`] names a directory, the comparison is recorded
+    /// there. Go: done, which rewrites the transcript when asked.
     pub fn done(mut self) {
-        let rel = format!("testdata/transcripts/{}.txt", self.test.replace('/', "-"));
+        let name = format!("{}.txt", self.test.replace('/', "-"));
+        let rel = format!("testdata/transcripts/{name}");
         let raw =
             std::fs::read_to_string(vendored().join(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
         let mut fired = vec![0; RULES.len()];
         let want = transcript::read(&rel, &raw, RULES, &mut fired)
             .unwrap_or_else(|e| panic!("{rel}: {e}"));
+        if let Some(dir) = std::env::var_os(REPLAYED_ENV).filter(|d| !d.is_empty()) {
+            let record = Path::new(&dir).join(&name);
+            std::fs::write(&record, "")
+                .unwrap_or_else(|e| panic!("recording {}: {e}", record.display()));
+        }
         let diffs = compare_steps(&want.steps, &self.steps);
         if !diffs.is_empty() {
             self.errors.push(format!(
