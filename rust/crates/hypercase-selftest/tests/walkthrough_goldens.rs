@@ -75,9 +75,10 @@ const WAITING: &[(&str, &str)] = &[
     ("step07/testdata/sheet/negative.txtar", "C3"),
     ("step08/testdata/sheet/negative.txtar", "C3"),
     ("step09/testdata/sheet/negative.txtar", "C3"),
-    // The report's class names, and its order of ranks, from C5 on.
-    ("step09/testdata/report.html", "C5"),
-    ("step09/testdata/report.txt", "C5"),
+    // Step 9's report page, whose matrix has a row for each hand-written
+    // variant of negative.txtar. It needs the slow report test's update
+    // once step 9 has Go's negative.txtar.
+    ("step09/testdata/report.html", "C3"),
 ];
 
 /// The catch-up part the toy's file at `path`, a slash path under the toy,
@@ -96,18 +97,11 @@ fn the_toys_goldens_are_gos() {
 }
 
 /// Step 7, 8 and 9's negative.txtar, with its hand-written variants, is
-/// Go's.
+/// Go's, and so is step 9's report page, which shows them.
 #[test]
 #[ignore = "catch-up: C3"]
 fn the_toys_goldens_are_gos_after_c3() {
     compare("C3");
-}
-
-/// Step 9's report is Go's.
-#[test]
-#[ignore = "catch-up: C5"]
-fn the_toys_goldens_are_gos_after_c5() {
-    compare("C5");
 }
 
 /// Compares the toy's goldens that wait on `part`, every golden that waits

@@ -6,17 +6,18 @@
 //! report's goldens. It also runs a corpus root's tests on a change they
 //! fail on, for the steps that show what a failing run reports.
 //!
-//! The toy is a Cargo workspace, where Go's is a module, so three things
-//! differ from Go's package:
+//! Three things differ from Go's package:
 //!
-//! - A scratch copy of the toy builds with a manifest of its own, a
-//!   Cargo.toml that names the crates outside the toy by absolute paths,
-//!   where Go's builds with a go.mod outside the copy, which -modfile names.
-//!   The commits contain that manifest, so their hashes differ from run to
-//!   run, and [`Step::report`] names each commit the report names by its
-//!   order of appearance.
+//! - The toy is a Cargo workspace, where Go's is a module, so a scratch
+//!   copy of the toy builds with a manifest of its own, a Cargo.toml that
+//!   names the crates outside the toy by absolute paths, where Go's builds
+//!   with a go.mod outside the copy, which -modfile names. The commits
+//!   contain that manifest, so their hashes differ from run to run, and
+//!   [`Step::report`] names each commit the report names by its order of
+//!   appearance.
 //! - [`Step::fails`] reads the messages of a failing run from the record
-//!   stream hypercase writes, where Go's reads go test's output.
+//!   stream, hypercase's own structured output of a run, where Go's reads
+//!   go test's output.
 //! - A directory to keep the scratch repository in is named by the
 //!   environment variable [`KEEP`], where Go's is a flag of the test binary,
 //!   which Rust's test harness has no place for.
