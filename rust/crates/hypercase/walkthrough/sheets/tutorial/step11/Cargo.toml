@@ -1,0 +1,30 @@
+[package]
+name = "tutorial-step11"
+description = "Step 11 of the tutorial: when the implementations disagree."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+# The step's test targets are its corpus test, evaluate_test.rs, of which
+# parse_test.rs and looped_test.rs are modules, and its differs test, as
+# Go's package step11 is four test files.
+autotests = false
+
+[lints]
+workspace = true
+
+[[test]]
+name = "evaluate_test"
+harness = false
+
+[[test]]
+name = "differs_test"
+
+[dev-dependencies]
+hypercase.workspace = true
+jenny.workspace = true
+sheet.workspace = true
+tutorial.workspace = true
+# Go's internal/reporttest package, which the differs test imports.
+reporttest.workspace = true

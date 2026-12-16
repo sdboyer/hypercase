@@ -11,8 +11,8 @@ use jenny::fs::{Step as Walk, join};
 use jenny::quote::quote_bytes;
 
 use super::{
-    GIT_INIT, KEEP, Step, TempDir, copy_dir, copy_tree, git, git_env, notes, scratch_manifest,
-    scratch_repo, write_file,
+    GIT_INIT, KEEP, Step, TempDir, copy_dir, copy_tree, copy_tutorial, git, git_env, notes,
+    scratch_manifest, scratch_repo, write_file,
 };
 
 // Go's TestGoEnv checks that the go env file applies to the go commands the
@@ -192,6 +192,50 @@ fn test_copy_tree() {
             quote_bytes(want.as_bytes())
         );
     }
+}
+
+/// For a step of the tutorial, the scratch copy takes the tutorial crate
+/// whole, a build script and a module it adds included, and none of the
+/// steps' directories below it, each a package of its own.
+#[test]
+fn test_copy_tutorial() {
+    let (toy, repo) = (TempDir::new(), TempDir::new());
+    let copied = [
+        "tutorial/Cargo.toml",
+        "tutorial/build.rs",
+        "tutorial/files/mod.rs",
+        "tutorial/files/step.rs",
+        "tutorial/project.rs",
+        "tutorial/step.rs",
+    ];
+    let steps = [
+        "tutorial/step01/Cargo.toml",
+        "tutorial/step09/tests/report_test.rs",
+    ];
+    for name in copied.iter().chain(&steps) {
+        write_file(&join(&[toy.path(), name]), name.as_bytes())
+            .unwrap_or_else(|err| panic!("{err}"));
+    }
+    copy_tutorial(toy.path(), repo.path()).unwrap_or_else(|err| panic!("{err}"));
+    let mut got = BTreeMap::new();
+    osfs::walk_dir(repo.path(), &mut |p, d, err| {
+        if let Some(err) = err {
+            return Err(err);
+        }
+        if d.expect("an entry the walk read").is_dir() {
+            return Ok(Walk::Continue);
+        }
+        let rel = osfs::rel(repo.path(), p)?;
+        let data = osfs::read_file(p)?;
+        got.insert(rel, String::from_utf8(data).expect("UTF-8"));
+        Ok(Walk::Continue)
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+    let want: BTreeMap<String, String> = copied
+        .iter()
+        .map(|&name| (name.to_owned(), name.to_owned()))
+        .collect();
+    assert!(got == want, "copied {got:?}, want {want:?}");
 }
 
 /// Go: TestScratchRepo. A report's scratch repository is a new temp dir, or

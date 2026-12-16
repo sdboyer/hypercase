@@ -1,0 +1,30 @@
+[package]
+name = "tutorial-step09"
+description = "Step 9 of the tutorial: reading a change."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+# The step's test targets are its corpus test, evaluate_test.rs, of which
+# parse_test.rs and looped_test.rs are modules, and its report test, as
+# Go's package step09 is four test files.
+autotests = false
+
+[lints]
+workspace = true
+
+[[test]]
+name = "evaluate_test"
+harness = false
+
+[[test]]
+name = "report_test"
+
+[dev-dependencies]
+hypercase.workspace = true
+jenny.workspace = true
+sheet.workspace = true
+tutorial.workspace = true
+# Go's internal/reporttest package, which the report test imports.
+reporttest.workspace = true

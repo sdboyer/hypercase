@@ -19,8 +19,8 @@ records, archives, transcripts and reports.
   of the same test's run in Go.
 - `crates/jenny`: the code generators, and the file-system interface,
   error type and quoting that hypercase shares with them.
-- `crates/hypercase/walkthrough/sheets`: the sheets toy and the
-  walkthrough's steps, in Rust, as a workspace of their own.
+- `crates/hypercase/walkthrough/sheets`: the sheets toy, the walkthrough's
+  steps and the tutorial's, in Rust, as a workspace of their own.
 - `third_party/hypercase`: the Go implementation's goldens at `95db1046`,
   on main, which the tests compare with. Its [README](third_party/hypercase/README.md)
   says what is there and how it is checked.
