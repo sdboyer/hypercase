@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/walkthrough/sheets/step05/sheetcorpus/project.go (368a072).
+// Ported from github.com/sdboyer/hypercase/walkthrough/sheets/step05/sheetcorpus/project.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 // walkthrough/sheets/step05/sheetcorpus/project.rs
@@ -28,7 +28,7 @@ pub fn circular() -> Flaw {
     }
 }
 
-// doc:begin properties
+// doc:begin flaws
 pub fn malformed() -> Flaw {
     Flaw {
         name: Name::new("malformed"),
@@ -43,4 +43,4 @@ pub fn dangling() -> Flaw {
     }
 }
 
-// doc:end properties
+// doc:end flaws

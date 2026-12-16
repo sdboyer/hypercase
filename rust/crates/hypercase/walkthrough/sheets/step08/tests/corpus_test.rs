@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/walkthrough/sheets/step08/corpus_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/walkthrough/sheets/step08/corpus_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 // walkthrough/sheets/step08/tests/corpus_test.rs
