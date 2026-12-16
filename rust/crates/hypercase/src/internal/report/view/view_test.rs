@@ -400,7 +400,7 @@ fn test_conflict_kind() {
         &regs,
         &[("testdata/sheet/x.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
     );
-    let (tests, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
+    let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
     for (name, want) in [("mixed", SUITE), ("lifted", LIFT)] {
         let c = &tests[name];
         assert!(
@@ -784,7 +784,7 @@ fn test_no_probe_agrees() {
             "A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n",
         )],
     );
-    let (tests, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
+    let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
     let want = BTreeMap::from([
         ("owned", true),
         ("used", true),
@@ -1161,6 +1161,98 @@ fn test_view_archives() {
         row.cases[0].files,
         ["inputs", "values.txt"],
         "the files of the case that didn't run"
+    );
+}
+
+/// The model of a registry whose corpus type, a::Sheet, a lift, parse,
+/// takes to raw::Sheet, a type of a crate or module named raw, which a
+/// suite, calc, consumes over `corpora`.
+fn raw_path_model(corpora: &[&str]) -> view::Model {
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            go_type: "a::Sheet".to_owned(),
+            ..sheet_type()
+        }],
+        lifts: vec![Lift {
+            name: "parse".to_owned(),
+            description: "Parses.".to_owned(),
+            input: "a::Sheet".to_owned(),
+            product: "raw::Sheet".to_owned(),
+            owned: true,
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            ..Lift::default()
+        }],
+        suites: vec![Suite {
+            name: "calc".to_owned(),
+            description: "Calculates.".to_owned(),
+            consumes: "raw::Sheet".to_owned(),
+            corpora: strs(corpora),
+            paths: corpora
+                .iter()
+                .map(|c| Path {
+                    corpus: c.to_string(),
+                    lifts: strs(&["parse"]),
+                })
+                .collect(),
+            ..Suite::default()
+        }],
+        ..Registry::default()
+    };
+    let regs = [found("testdata/hypercase.json", reg)];
+    let mut s = load_at(VIEW_COMMAND, false, &regs, &[]);
+    let links = s.linker();
+    new_model(&s, &regs, &links)
+}
+
+/// The model's type nodes: each one's ID, type, corpus, and whether it is
+/// a raw input view.
+fn type_nodes(m: &view::Model) -> Vec<(&str, &str, &str, bool)> {
+    m.types
+        .iter()
+        .map(|t| (t.id.as_str(), t.go_type.as_str(), t.corpus.as_str(), t.raw))
+        .collect()
+}
+
+/// A suite over a corpus that consumes a type whose path starts `raw::`
+/// consumes that type, not the corpus's raw input view: its type node is
+/// the type, which comes after the corpus type the lift goes from.
+#[test]
+fn test_view_raw_path_type() {
+    let m = raw_path_model(&["sheet"]);
+    assert_eq!(
+        type_nodes(&m),
+        [
+            ("a::Sheet", "a::Sheet", "sheet", false),
+            ("raw::Sheet", "raw::Sheet", "", false),
+        ],
+        "the model's type nodes"
+    );
+    let calc = m.tests.iter().find(|c| c.name == "calc").expect("calc");
+    assert_eq!(calc.consumes, "raw::Sheet", "the type calc consumes");
+    assert_eq!(
+        m.matrix.expect("a matrix").order,
+        ["a::Sheet", "raw::Sheet"],
+        "lift order"
+    );
+}
+
+/// A suite over no corpus that consumes a type whose path starts `raw::`
+/// consumes that type too.
+#[test]
+fn test_view_raw_path_type_no_corpus() {
+    let m = raw_path_model(&[]);
+    assert_eq!(
+        type_nodes(&m),
+        [
+            ("a::Sheet", "a::Sheet", "sheet", false),
+            ("raw::Sheet", "raw::Sheet", "", false),
+        ],
+        "the model's type nodes"
     );
 }
 

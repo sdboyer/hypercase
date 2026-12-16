@@ -1303,6 +1303,58 @@ fn test_new_matrix_raw_input_suite() {
     }
 }
 
+/// A suite that consumes a type whose ID is the one a corpus's raw input
+/// view would have, raw: and the corpus's name, as raw::Sheet is for a
+/// corpus named :Sheet, isn't reached by type from that corpus: only the
+/// model's raw flag makes a type node the corpus's raw input view. The
+/// sheet corpus reaches it through a lift.
+#[test]
+fn test_new_matrix_raw_flag() {
+    let model = Model {
+        types: vec![
+            type_node("x::Grid", ":Sheet", false),
+            type_node("x::Sheet", "sheet", false),
+            type_node("raw::Sheet", "", false),
+        ],
+        tests: vec![
+            lift(
+                "parse",
+                "x::Sheet",
+                "raw::Sheet",
+                &["sheet"],
+                vec![path("sheet", &[])],
+            ),
+            suite(
+                "lint",
+                "raw::Sheet",
+                &["sheet"],
+                vec![path("sheet", &["parse"])],
+            ),
+        ],
+        corpora: vec![
+            corpus(":Sheet", "x::Grid", &[], vec![]),
+            corpus("sheet", "x::Sheet", &["parse", "lint"], vec![]),
+        ],
+        ..Model::default()
+    };
+    let m = new_matrix(&model);
+    let ci = m
+        .test_groups
+        .iter()
+        .position(|cg| cg.r#type == "raw::Sheet")
+        .unwrap_or_else(|| panic!("no test group of raw::Sheet in {:?}", m.test_groups));
+    let reach: Vec<(&str, bool)> = m
+        .rows
+        .iter()
+        .map(|g| (g.r#type.as_str(), g.reach[ci].by_type))
+        .collect();
+    assert_eq!(
+        reach,
+        [("x::Grid", false), ("x::Sheet", true)],
+        "reached by type"
+    );
+}
+
 /// Go: TestNewMatrixNoOwner. A perturbation with no variant that no package
 /// owns has no recorded decline, since only its owner's update writes one.
 #[test]

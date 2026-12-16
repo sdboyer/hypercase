@@ -239,8 +239,8 @@ fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
     m.packages = view_packages(s, &regs, &text);
     m.cross_checks = view_cross_checks(s, &regs, &text);
     m.flaws = view_flaws(s, &regs, &text);
-    let (tests, codes) = view_tests(s, &regs, &text);
-    let types = view_types(s, &regs, &tests, &text);
+    let (tests, codes, raw) = view_tests(s, &regs, &text);
+    let types = view_types(s, &regs, &tests, &raw, &text);
     m.types = types.values().cloned().collect();
     // Go: slices.SortedFunc, by depth, then ID, which is unique.
     m.types
@@ -485,13 +485,20 @@ fn raw_id(corpus: &str) -> String {
 /// Every test the registries list, a lift that packages only use among
 /// them, and every test a case or a gaps line names that none lists, by
 /// name, with whether the project of the registry that declares each
-/// supplies Codes. A test that more than one registry claims is in
-/// conflict, and shows none of its declarations. Go: viewTests.
+/// supplies Codes, and each suite that consumes the raw input view of its
+/// one corpus, with that corpus. A test that more than one registry claims
+/// is in conflict, and shows none of its declarations. Go: viewTests, whose
+/// viewTypes tells a raw input view by its ID, `raw:<corpus>`; a Rust type
+/// path can start `raw::`, so the view is carried apart from the ID.
 fn view_tests(
     s: &Snapshot,
     regs: &[&Found],
     text: &dyn Fn(&[u8]) -> view::Text,
-) -> (BTreeMap<String, view::Test>, BTreeMap<String, bool>) {
+) -> (
+    BTreeMap<String, view::Test>,
+    BTreeMap<String, bool>,
+    BTreeMap<String, String>,
+) {
     let mut decls: BTreeMap<&str, Vec<TestDecl>> = BTreeMap::new();
     for f in regs {
         for su in &f.reg.suites {
@@ -536,6 +543,7 @@ fn view_tests(
     let names: BTreeSet<&str> = decls.keys().chain(named.keys()).copied().collect();
     let mut tests = BTreeMap::new();
     let mut codes = BTreeMap::new();
+    let mut raw = BTreeMap::new();
     for n in names {
         let mut c = view::Test {
             name: n.to_owned(),
@@ -603,6 +611,7 @@ fn view_tests(
             c.consumes = su.consumes.clone();
             if su.consumes == RAW_INPUT && su.corpora.len() == 1 {
                 c.consumes = raw_id(&su.corpora[0]);
+                raw.insert(n.to_owned(), su.corpora[0].clone());
             }
             c.corpora = Some(su.corpora.clone());
             c.paths = Some(paths(&su.paths));
@@ -656,7 +665,7 @@ fn view_tests(
         c.product_files = outputs(&l.product_files);
         tests.insert(n.to_owned(), c);
     }
-    (tests, codes)
+    (tests, codes, raw)
 }
 
 /// The strings sorted, or `None` for none. Go: slices.Sorted, which gives
@@ -668,12 +677,14 @@ fn sorted_or_none(it: impl Iterator<Item = String>) -> Option<Vec<String>> {
 }
 
 /// The type graph's nodes, by ID: each corpus type, each raw input view a
-/// suite consumes, and each stage a lift goes between or a suite consumes,
-/// each with its depth through the lifts. Go: viewTypes.
+/// suite consumes, which `raw` gives by suite with its corpus, and each
+/// stage a lift goes between or a suite consumes, each with its depth
+/// through the lifts. Go: viewTypes.
 fn view_types(
     s: &Snapshot,
     regs: &[&Found],
     tests: &BTreeMap<String, view::Test>,
+    raw: &BTreeMap<String, String>,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> BTreeMap<String, view::Type> {
     let mut types: BTreeMap<String, view::Type> = BTreeMap::new();
@@ -704,9 +715,8 @@ fn view_types(
     }
     let mut into: BTreeMap<String, Vec<String>> = BTreeMap::new(); // a type → the types lifts reach it from
     for c in tests.values() {
-        if !c.consumes.is_empty() && c.consumes.starts_with("raw:") {
-            let corpora = c.corpora.as_deref().unwrap_or_default();
-            add(&mut types, &c.consumes, RAW_INPUT, &corpora[0], true);
+        if let Some(corpus) = raw.get(&c.name) {
+            add(&mut types, &c.consumes, RAW_INPUT, corpus, true);
         } else if !c.consumes.is_empty() {
             add(&mut types, &c.consumes, &c.consumes, "", false);
         } else if !c.from.is_empty() {
