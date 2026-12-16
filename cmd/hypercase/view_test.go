@@ -98,6 +98,40 @@ func TestViewModel(t *testing.T) {
 	}
 }
 
+// TestViewPageGolden: the page of the sheets toy's step 11, read from the
+// working tree, is the same on every run, and testdata/sheets-view.html
+// records it. Its files include a .txt file, a .csv file and a file without
+// an extension, so the golden has the highlighted markup of each.
+func TestViewPageGolden(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	page := ok(t, g, "step11", "view")
+	if again := ok(t, g, "step11", "view"); again != page {
+		t.Error("two runs over the same working tree wrote different pages")
+	}
+	golden(t, "sheets-view.html", page)
+	_, embedded, found := strings.Cut(page, `<script type="application/json" id="files">`)
+	if !found {
+		t.Fatal("the page has no files")
+	}
+	embedded, _, _ = strings.Cut(embedded, "</script>")
+	var files map[string]map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(embedded), &files); err != nil {
+		t.Fatalf("the page's files don't decode: %v", err)
+	}
+	exts := map[string]bool{}
+	for _, sections := range files {
+		for name := range sections {
+			exts[path.Ext(name)] = true
+		}
+	}
+	for _, kind := range []struct{ ext, file string }{{".txt", ".txt file"}, {".csv", ".csv file"}, {"", "file without an extension"}} {
+		if !exts[kind.ext] {
+			t.Errorf("the page shows no %s, so the golden lacks its markup", kind.file)
+		}
+	}
+}
+
 // TestViewWorkingTree: without --rev, the view reads the working tree, what
 // is uncommitted included; with it, the revision, whatever the working
 // tree holds.
