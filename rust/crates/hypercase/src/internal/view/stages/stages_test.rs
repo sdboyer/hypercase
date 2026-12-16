@@ -1239,6 +1239,80 @@ fn test_navigate_gone_test() {
     assert_eq!(neighbours(m), want, "the neighbours, a marked gone");
 }
 
+/// Given changes, a page opens a case whose change is recorded though its
+/// member doesn't say it opens: y × c, stopped with no files, opens nowhere
+/// without changes, so it has no neighbours and is no case's; given its
+/// change, it opens, and is the neighbour of the cases beside it. No test
+/// of Go's fails where a recorded change doesn't open a case.
+#[test]
+fn test_navigate_changed_opens() {
+    let stopped = || {
+        let mut m = grid();
+        let c = &mut m.corpora[0].rows[2].cases[1];
+        (c.outcome, c.state) = ("stopped".to_owned(), "stopped".to_owned());
+        m
+    };
+    let mut want = want_neighbours(&[
+        ("sheet/x#a", ["", "sheet/x/variant/v#a", "", "sheet/x#c"]),
+        ("sheet/x#c", ["", "", "sheet/x#a", ""]),
+        (
+            "sheet/x/variant/v#a",
+            ["sheet/x#a", "", "", "sheet/x/variant/v#b"],
+        ),
+        (
+            "sheet/x/variant/v#b",
+            ["", "sheet/y#b", "sheet/x/variant/v#a", ""],
+        ),
+        ("sheet/y#b", ["sheet/x/variant/v#b", "", "", ""]),
+    ]);
+    want.insert("sheet/y#c".to_owned(), None);
+    assert_eq!(neighbours(stopped()), want, "the neighbours, y × c stopped");
+    let mut m = stopped();
+    m.changes = Some(Changes {
+        hypercases: vec![HypercaseChange {
+            archive: "testdata/sheet/y.txtar".to_owned(),
+            test: "c".to_owned(),
+            members: vec![MemberChange {
+                input: "sheet/y".to_owned(),
+                kinds: strs(&[KIND_OUTCOME]),
+                ..MemberChange::default()
+            }],
+            ..HypercaseChange::default()
+        }],
+        rows: vec![RowOrder {
+            group: 0,
+            inputs: vec![
+                input_order("testdata/sheet/x.txtar", &[], false),
+                input_order("testdata/sheet/y.txtar", &[], false),
+            ],
+            ..RowOrder::default()
+        }],
+        test_groups: vec![TestGroupOrder {
+            group: 0,
+            tests: vec![
+                test_order("a", false),
+                test_order("b", false),
+                test_order("c", false),
+            ],
+            ..TestGroupOrder::default()
+        }],
+        ..Changes::default()
+    });
+    let want = want_neighbours(&[
+        ("sheet/x#a", ["", "", "", ""]),
+        ("sheet/x#c", ["", "sheet/y#c", "", ""]),
+        ("sheet/x/variant/v#a", ["", "", "", ""]),
+        ("sheet/x/variant/v#b", ["", "", "", ""]),
+        ("sheet/y#b", ["", "", "", "sheet/y#c"]),
+        ("sheet/y#c", ["", "", "", ""]),
+    ]);
+    assert_eq!(
+        neighbours(m),
+        want,
+        "the neighbours given y × c's change, y × c stopped"
+    );
+}
+
 /// Plain text of one segment.
 fn text(s: &str) -> Text {
     Text(vec![Segment {
