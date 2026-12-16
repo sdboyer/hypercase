@@ -80,9 +80,10 @@ and how to run its tests.
 
 ## Status
 
-In design. The spec is a walkthrough, [WALKTHROUGH.md](WALKTHROUGH.md),
-committed whole before the code (#2). Every step is built: its snippets come
-from a runnable example, which CI runs.
+In design. [WALKTHROUGH.md](WALKTHROUGH.md) is a longer account of the
+design, with features the tutorial doesn't reach. It is kept for its
+material, and is no spec. Its snippets come from runnable examples, which CI
+runs.
 
 ## License
 
