@@ -1274,6 +1274,51 @@ fn test_check_gaps() {
     });
 }
 
+/// TestCheckSharedGaps: a hand-written variant's case that a variant/* line
+/// of the base's marks carries the line's text, as a check sees it, and
+/// one the line doesn't mark carries none.
+#[test]
+fn test_check_shared_gaps() {
+    run("TestCheckSharedGaps", || {
+        let mut s = sandbox("TestCheckSharedGaps", "check-gaps");
+        let negative = "testdata/script/negative.txtar";
+        s.edit(
+            negative,
+            "a variant that keeps the base's gap, which a variant/* line marks",
+            |a| {
+                set(
+                    "gaps",
+                    "echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* echo A negative number beside a formula is valid. Waits on sheets#3.\n",
+                )(a);
+                insert(
+                    "variant/doubled/about",
+                    "B1 doubles A1, and the code errs on A1 as on the base.\n",
+                    "perturbation/",
+                )(a);
+                insert(
+                    "variant/doubled/in/do/out/b.txt",
+                    "b1 is twice a1\n",
+                    "perturbation/",
+                )(a);
+            },
+        );
+        let r = s.update("check-gaps", &[]);
+        s.passes(&r);
+        let r = s.normal("check-gaps", &[]);
+        s.passes(&r);
+        s.cat("testdata/checks/located.txt");
+        let got = text(s.read("testdata/checks/located.txt"));
+        if !got.contains("script/negative/variant/doubled echo is a known gap: A negative number beside a formula is valid. Waits on sheets#3.\n")
+            || got.contains("variant/dangling")
+        {
+            s.error(format!(
+                "the findings don't give doubled's case the variant/* line's text, and dangling's none:\n{got}"
+            ));
+        }
+        s.done();
+    });
+}
+
 fn path(corpus: &str, lifts: &[&str]) -> registry::Path {
     registry::Path {
         corpus: corpus.to_owned(),

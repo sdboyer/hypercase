@@ -607,7 +607,7 @@ pub fn closing_pairs() -> (Vec<ClosingPair>, Vec<String>) {
     let mut forms: Vec<&str> = vec!["default", "cantTell", "runs-another"];
     forms.extend(hypercase::testkit::FATE_VERBS);
     let staged: Vec<&str> = forms.iter().copied().filter(|f| *f != "default").collect();
-    let exclusions: [(&str, Vec<&str>, &str); 8] = [
+    let exclusions: [(&str, Vec<&str>, &str); 9] = [
         (
             "fault",
             vec!["runs"],
@@ -645,8 +645,13 @@ pub fn closing_pairs() -> (Vec<ClosingPair>, Vec<String>) {
         ),
         (
             "inputs",
-            staged,
+            staged.clone(),
             "a note of a variant's inputs is about no one case, so it closes on its default",
+        ),
+        (
+            "variantsGap",
+            staged,
+            "a variant/* line that marks no case is about no one case, so it closes on its default",
         ),
     ];
     let mut names: Vec<&str> = NOTE_KINDS.to_vec();
@@ -2212,6 +2217,27 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
                 vec![edit("no outcome", drop(&format!("out/{test}/outcome")))],
                 edits_of(&chain_f, &["F0", "F9"]),
             ]),
+        );
+    }
+    // variants-gap: a variant/* line for import, whose case fails on the
+    // base's b1, marks none: doubled's import passes, and unclosed's errs as
+    // its flaw says.
+    {
+        let mut g = chain.clone();
+        g.prep = Some(chain_gaps("import").prep(PRICES, None));
+        add(
+            "variants-gap",
+            g,
+            vec![GridScenario {
+                name: "variant/* import marks none".to_owned(),
+                edits: vec![edit(
+                    "variant/* import",
+                    set(
+                        "gaps",
+                        "import The importer reads quoted fields. Waits on sheets#9.\nvariant/* import The importer reads quoted fields. Waits on sheets#9.\n",
+                    ),
+                )],
+            }],
         );
     }
     // chain-render: import errs on quoted, and the project's RenderError

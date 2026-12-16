@@ -42,7 +42,7 @@ pub const OBSERVE_ENV: &str = "HYPERCASE_SELFTEST_OBSERVE";
 /// Each kind of note, by its value, which an [`Observed`]'s `kind` holds:
 /// its name, less "about", with a lower-case first letter, as Go's
 /// NoteKinds names it.
-pub const NOTE_KINDS: [&str; 10] = closing::NOTE_KINDS;
+pub const NOTE_KINDS: [&str; 11] = closing::NOTE_KINDS;
 
 /// The first words of each kind of fate, as an [`Observed`]'s `fate` and
 /// `this` word it. Go: FateVerbs.

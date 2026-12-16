@@ -1159,6 +1159,51 @@ pub const SELECTIONS: &[Selection] = &[
         rust: &["--skip", "cells/negative"],
         why: "every test but the cases of the input cells/negative",
     },
+    Selection {
+        go: "-run=TestCorpus/script/negative/variant/kept/",
+        rust: &["script/negative/variant/kept/"],
+        why: "the cases of script/negative's variant kept",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/negative/variant/doubled/echo",
+        rust: &["script/negative/variant/doubled/echo"],
+        why: "the case of script/negative's variant doubled through the test echo",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/panics/",
+        rust: &["script/panics/"],
+        why: "the cases of the input script/panics, whose name is the only one of the fixture variants' that Go's pattern panics matches",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/boom/",
+        rust: &["script/boom/"],
+        why: "the cases of the input script/boom",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/mute/",
+        rust: &["script/mute/"],
+        why: "the cases of the input script/mute",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/probed/",
+        rust: &["script/probed/"],
+        why: "the cases of the input script/probed",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/probed/variant/",
+        rust: &["script/probed/variant/"],
+        why: "the cases of script/probed's hand-written variants",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/neg/",
+        rust: &["script/neg/"],
+        why: "the cases of the input script/neg, whose name is the only one of the fixture ladder's that Go's pattern neg matches",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/ghost/",
+        rust: &["script/ghost/"],
+        why: "the cases of the input script/ghost",
+    },
 ];
 
 /// The Rust run's arguments that stand for a Go run's, by

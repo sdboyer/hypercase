@@ -8,9 +8,9 @@
 //! compare what each case and each package gives with those files, pass on
 //! Go's goldens, and an update of the toy that changes one fails here.
 //!
-//! A few of Go's goldens record behavior the Rust framework doesn't have
-//! yet. [`WAITING`] lists them, each with the catch-up part that brings the
-//! behavior, and the test of that part compares them.
+//! Where one of Go's goldens records behavior the Rust framework doesn't
+//! have yet, [`WAITING`] lists it, with the catch-up part that brings the
+//! behavior, and the test of that part compares it.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -69,21 +69,7 @@ fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
 
 /// The goldens of Go's toy that the toy doesn't match yet, by slash path
 /// under the toy, with the catch-up part each waits on.
-const WAITING: &[(&str, &str)] = &[
-    // An archive's hand-written variants, and the gaps lines of the form
-    // variant/*, which the runner reads from C3 on.
-    ("step07/testdata/sheet/negative.txtar", "C3"),
-    ("step08/testdata/sheet/negative.txtar", "C3"),
-    ("step09/testdata/sheet/negative.txtar", "C3"),
-    ("step10/testdata/sheet/negative.txtar", "C3"),
-    ("step11/testdata/sheet/negative.txtar", "C3"),
-    // Step 9, 10 and 11's report pages, whose matrices have a row for each
-    // hand-written variant of negative.txtar. Each needs its step's slow
-    // report test's update once the step has Go's negative.txtar.
-    ("step09/testdata/report.html", "C3"),
-    ("step10/testdata/report.html", "C3"),
-    ("step11/testdata/report.html", "C3"),
-];
+const WAITING: &[(&str, &str)] = &[];
 
 /// The catch-up part the toy's file at `path`, a slash path under the toy,
 /// waits on, or "" for a file that doesn't wait.
@@ -98,14 +84,6 @@ fn waits_on(path: &str) -> &'static str {
 #[test]
 fn the_toys_goldens_are_gos() {
     compare("");
-}
-
-/// Step 7 to 11's negative.txtar, with its hand-written variants, is Go's,
-/// and so are step 9, 10 and 11's report pages, which show them.
-#[test]
-#[ignore = "catch-up: C3"]
-fn the_toys_goldens_are_gos_after_c3() {
-    compare("C3");
 }
 
 /// Compares the toy's goldens that wait on `part`, every golden that waits
