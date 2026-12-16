@@ -1,15 +1,18 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/changes.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// The types and constants of Go's changes.go, and the two helpers that
-// new_matrix shares with Compare: sections_of and plain_text. Compare and
+// The types and constants of Go's changes.go, and the helpers that other
+// files share with Compare: sections_of and plain_text, which new_matrix
+// uses, and rows_by_input and variant_of, which the stages use. Compare and
 // the rest of its helpers are not ported yet.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Section, Segment};
+use super::{
+    Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Row, Section, Segment,
+};
 use crate::internal::json;
 
 /// What changed between a base revision and the model's, the head: the
@@ -550,6 +553,23 @@ pub(super) fn sections_of(m: &Model) -> BTreeMap<&str, BTreeMap<&str, &Section>>
         secs.insert(a.path.as_str(), s);
     }
     secs
+}
+
+/// The rows of the model's corpora, by input. Go: rowsByInput.
+pub(super) fn rows_by_input(m: &Model) -> BTreeMap<&str, &Row> {
+    let mut rows = BTreeMap::new();
+    for c in &m.corpora {
+        for r in &c.rows {
+            rows.insert(r.input.as_str(), r);
+        }
+    }
+    rows
+}
+
+/// The index of a variant among an input's, by its input, or `None`. Go:
+/// variantOf, which gives -1 for none.
+pub(super) fn variant_of(input: &Input, c: &str) -> Option<usize> {
+    input.variants.iter().position(|v| v.input == c)
 }
 
 /// The text of a run of segments, less its links. Go: plainText.
