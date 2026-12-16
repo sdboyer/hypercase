@@ -1,0 +1,588 @@
+// Ported from github.com/sdboyer/hypercase/internal/view/model.go (47c280d9).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use super::{Changes, Matrix, Stage, Todo};
+use crate::internal::json::{self, Empty, Encoder};
+
+/// One revision of a corpus root.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Model {
+    /// The revision: the name it was given by, and its commit, or the
+    /// working tree, whose commit is empty.
+    pub rev: Rev,
+    /// The corpus root, as a slash path from the top of the repository.
+    pub root: String,
+    /// The newest format of the revision's registries.
+    pub format: i64,
+    /// What the report's loader found that it can't show as it is, in the
+    /// loader's order.
+    pub problems: Vec<Problem>,
+    /// The packages whose registries record the corpus root, by directory.
+    pub packages: Vec<Package>,
+    /// The cross-checks the registries list, by package, then by name, each
+    /// with what the committed cases say of it.
+    pub cross_checks: Vec<CrossCheck>,
+    /// By name.
+    pub flaws: Vec<Flaw>,
+    /// The nodes of the type graph, by depth, then ID.
+    pub types: Vec<Type>,
+    /// Every suite and lift the registries list, and every test a case or a
+    /// gaps line names that none lists, by name.
+    pub tests: Vec<Test>,
+    /// The corpora the registries declare, by directory, each with its
+    /// matrix.
+    pub corpora: Vec<Corpus>,
+    /// The archives of the corpora, by path, each with its sections, which
+    /// cases' files, inputs and ranges name.
+    pub archives: Vec<Archive>,
+    /// The corpora's hypercases, derived from the rest of the model by
+    /// [`new_matrix`](super::new_matrix). Go: a pointer, written `null`
+    /// where it is nil.
+    pub matrix: Option<Matrix>,
+    /// What changed in the hypercases since a base revision, for a view
+    /// asked to compare two, and `None` for one that isn't, which the JSON
+    /// leaves out.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub changes: Option<Changes>,
+    /// What a person has to do about the revision, or about the change
+    /// since the base, which a page shows a switch away from its matrix,
+    /// derived from the rest of the model by Go's AddTodo. Go: a pointer,
+    /// written `null` where it is nil.
+    pub todo: Option<Todo>,
+}
+
+/// A revision: the name it was given by, and its commit and the commit's
+/// subject, or empty for each for the working tree. A page names a
+/// revision by its name and its subject, which say what it is, and gives
+/// its commit only beside them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Rev {
+    pub name: String,
+    pub commit: String,
+    pub subject: String,
+}
+
+/// A problem the report's loader found: where, as a file, then the section
+/// and line in it, from the top of the repository, or empty for the corpus
+/// root as a whole; and what it is. `case` is the address of the case a
+/// gaps line marks that ran nothing ([`Case::misplaced`]), where that is
+/// the problem, and otherwise empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Problem {
+    pub r#where: String,
+    pub msg: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub case: String,
+}
+
+/// Text that may link to issues, through the project's link patterns: a
+/// run of segments, each plain or linked. It is empty for no text, which
+/// the JSON writes as `null`, as Go writes its nil Text: the report's
+/// linker gives nil for no text and never an empty Text that isn't nil.
+/// Where Go makes an empty Text that isn't nil, which it writes as `[]`,
+/// the field is a `Vec<Segment>`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Text(pub Vec<Segment>);
+
+impl Text {
+    /// Whether the text has no segment. Go: `len(t) == 0`, or `t == nil`.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl Serialize for Text {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        if self.0.is_empty() {
+            return s.serialize_none();
+        }
+        self.0.serialize(s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Text {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Text, D::Error> {
+        Ok(Text(
+            Option::<Vec<Segment>>::deserialize(d)?.unwrap_or_default(),
+        ))
+    }
+}
+
+impl Empty for Text {
+    fn is_empty_value(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// A piece of text, and the URL it links to, or empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Segment {
+    pub text: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub url: String,
+}
+
+/// A package whose registry records the corpus root.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Package {
+    /// The package's directory, from the top of the repository.
+    pub dir: String,
+    /// The package's registry's path, from the top of the repository.
+    pub registry: String,
+    /// The registry's format.
+    pub format: i64,
+    /// The package runs the root-package check.
+    pub root_package: bool,
+    /// Its project supplies Codes.
+    pub codes: bool,
+    /// Its project supplies Positions.
+    pub positions: bool,
+    /// The corpus checks the registry lists, by name.
+    pub checks: Vec<Check>,
+}
+
+/// A corpus check, with its committed findings, or `None` where the loader
+/// can't read them, which the model's problems say.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Check {
+    pub name: String,
+    pub description: Text,
+    pub findings: Option<Vec<String>>,
+    pub read: bool,
+}
+
+/// A cross-check a registry lists: two or more tests, by name or by
+/// pattern, whose cases of each input commit the same files. Its groups'
+/// standings are computed from the committed files, as the run computes
+/// them, and not read from the cross-check's findings.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CrossCheck {
+    pub name: String,
+    pub description: Text,
+    /// The directory of the package that owns it.
+    pub package: String,
+    /// Its tests as it gives them, by name or by pattern, in the order it
+    /// declares them.
+    pub tests: Vec<String>,
+    /// The files it compares, by path under `out/<test>/`, sorted. It
+    /// compares every file of a case where it lists none.
+    pub files: Vec<String>,
+    /// The groups of tests it pairs, as
+    /// [`crosscheck::pairs`](crate::internal::crosscheck::pairs) gives
+    /// them, each with the standings of its inputs.
+    pub groups: Vec<CrossCheckGroup>,
+}
+
+/// One group of tests a cross-check pairs.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CrossCheckGroup {
+    /// The group's tests, in the order of the cross-check's.
+    pub tests: Vec<String>,
+    /// The inputs that some test of the group has a case of, in the order
+    /// of the corpora's rows, each with its standing.
+    pub inputs: Vec<CrossCheckInput>,
+}
+
+/// One input's standing under a cross-check.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CrossCheckInput {
+    /// The input's name, as [`Row::input`] gives it.
+    pub input: String,
+    /// `agrees`, where every test of the group has a case of the input and
+    /// the cases commit the same files; `differs`, where every test has a
+    /// case and some file is not the same in all of them; or `unpaired`,
+    /// where some tests have a case and others have none.
+    pub standing: String,
+    /// The files that differ, for an input that differs, and the tests with
+    /// no case, for one that is unpaired. It is empty for one that agrees.
+    pub detail: Vec<String>,
+}
+
+/// A registered flaw, and the packages that register it. No package owns a
+/// flaw.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Flaw {
+    pub name: String,
+    pub description: Text,
+    pub packages: Vec<String>,
+}
+
+/// A node of the type graph: a corpus type, a stage some lift reaches or
+/// some test consumes, or the raw input view of a suite's corpus.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Type {
+    /// Names the node: its type, or, for a raw input view, `raw:<corpus>`.
+    pub id: String,
+    pub go_type: String,
+    /// The corpus directory of a corpus type or a raw input view, or empty
+    /// for a stage.
+    pub corpus: String,
+    pub raw: bool,
+    /// A corpus type's description.
+    pub description: Text,
+    /// The most lifts any chain of lifts takes to reach the node from a node
+    /// no lift reaches, which orders tests by where they sit. A chain that
+    /// comes back to a node it passed through stops there, so on a cycle of
+    /// lifts, which a run refuses but a registry can record, depths are
+    /// those of a walk from each node in turn, by ID, and a lift on the
+    /// cycle can go to a lesser depth.
+    pub depth: usize,
+    /// The packages that register a corpus type, by directory. No package
+    /// owns a type.
+    pub packages: Vec<String>,
+}
+
+/// The kind of a lift. Go: Lift.
+pub const LIFT: &str = "lift";
+/// The kind of a suite. Go: Suite.
+pub const SUITE: &str = "suite";
+
+/// A suite or a lift, as the registries declare it, with what its cases
+/// reach.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Test {
+    pub name: String,
+    /// [`LIFT`] or [`SUITE`], or empty for a test no registry lists, which
+    /// a case or a gaps line names.
+    pub kind: String,
+    pub description: Text,
+    /// The directory of the package that owns the test, or empty where none
+    /// does: a lift that packages only use, or a test no registry lists.
+    pub owner: String,
+    /// The packages that only use a lift. A lift they only use runs over
+    /// every user's corpora, with every user's paths, and the rest of its
+    /// declaration is the first user's registry's, by path.
+    pub users: Vec<String>,
+    /// More than one package claims the test, whose registries are then
+    /// `registries`; the model then shows none of its declarations, as the
+    /// report doesn't.
+    pub conflict: bool,
+    pub registries: Vec<String>,
+    /// The type node a suite consumes, a [`Type`]'s ID.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub consumes: String,
+    /// The type node a lift goes from, a [`Type`]'s ID.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub from: String,
+    /// The type node a lift goes to, a [`Type`]'s ID.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub to: String,
+    /// The type a suite consumes, or a lift's input and product as
+    /// `input -> product`.
+    pub go_type: String,
+    /// A file lift, whose product is committed under `via/<lift>/`.
+    pub file: bool,
+    /// The corpus directories the test runs over, or, for a test no
+    /// registry lists, which runs over none, those its cases and gaps lines
+    /// name. Go: nil for a test that two registries claim over no corpus.
+    pub corpora: Option<Vec<String>>,
+    /// The lifts the test's input passes through from each of its corpora,
+    /// nearest the test first, or `None` for a test no registry alone
+    /// declares.
+    pub paths: Option<Vec<Path>>,
+    /// Whether a suite has a probe, or `None` where no registry says: for a
+    /// lift, which has none, and for a test no registry declares alone.
+    pub probe: Option<bool>,
+    /// The test's output declarations.
+    pub outputs: Vec<Output>,
+    /// A file lift's product's output declarations, each by its path under
+    /// `via/<lift>/`.
+    pub product_files: Vec<Output>,
+    pub classifier: Option<Classifier>,
+    /// Every outcome the test's cases could reach, and every one they do
+    /// reach, each with how many cases reach it.
+    pub end_states: Vec<EndState>,
+}
+
+impl Test {
+    /// Whether a registry declares the test alone and says it has no probe:
+    /// a lift, or a suite whose registry records none. No case of such a
+    /// test is skipped, so the run runs it on a case whose outcome says
+    /// skipped, and fails that outcome. Go: Test.NoProbe.
+    pub fn no_probe(&self) -> bool {
+        !self.conflict && (self.kind == LIFT || self.kind == SUITE && self.probe == Some(false))
+    }
+}
+
+/// The lifts a test's input passes through from one corpus, nearest the
+/// test first.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Path {
+    pub corpus: String,
+    pub lifts: Vec<String>,
+}
+
+/// An output declaration: its pattern, its description, and what its
+/// inputs states, one of the registry's func, positions, all and none.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Output {
+    pub pattern: String,
+    pub description: Text,
+    pub inputs: String,
+}
+
+/// A suite's classifier.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Classifier {
+    pub name: String,
+    pub description: Text,
+}
+
+/// The basis of an end state the registries say a case can reach: passed,
+/// failed and panicked always; stopped at each lift on its paths; skipped
+/// for a suite whose registry records a probe. Go: Possible.
+pub const POSSIBLE: &str = "possible";
+/// The basis of an end state known only because some case reaches it: the
+/// codes of an error a case wrote, since no registry lists the codes a
+/// test's errors can have. Go: Reached.
+pub const REACHED: &str = "reached";
+/// The basis of an end state some case reaches though the registries say
+/// none can: codes where the test declares no error.txt, or where the
+/// project supplies no Codes; stopped at a lift on none of its paths;
+/// skipped in a lift's test or in a suite's whose registry records that it
+/// has no probe. Go: Unpredicted.
+pub const UNPREDICTED: &str = "unpredicted";
+
+/// One outcome a test's cases can reach.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct EndState {
+    /// An outcome's state, the test's verdict. Each case reaches one end
+    /// state.
+    pub state: String,
+    /// The codes of the error a passed or a failed case wrote, where the
+    /// state is that set of codes'.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub codes: Vec<String>,
+    /// A stopped case's lift.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub lift: String,
+    /// [`POSSIBLE`], [`REACHED`] or [`UNPREDICTED`].
+    pub basis: String,
+    /// How many of the test's cases reach the state.
+    pub cases: usize,
+}
+
+/// One corpus directory, with its matrix.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Corpus {
+    pub name: String,
+    /// Its type node's ID.
+    pub r#type: String,
+    pub description: Text,
+    /// Its corpus type's, by name.
+    pub perturbations: Vec<Perturbation>,
+    /// Its matrix's tests: its lifts, then its suites, each by the depth of
+    /// the type it consumes, then by name; then the tests no registry
+    /// lists, by name.
+    pub tests: Vec<String>,
+    /// Its inputs: by archive, then the base, then its hand-written variants
+    /// by name, then its perturbations' variants by perturbation name.
+    pub rows: Vec<Row>,
+}
+
+/// One of a corpus type's perturbations.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Perturbation {
+    pub name: String,
+    pub description: Text,
+    pub gives: Vec<String>,
+    pub keeps: Vec<String>,
+    pub probe: bool,
+    /// The directory of the package that owns it, or empty.
+    pub owner: String,
+}
+
+/// The kind of an archive's base input. Go: Base.
+pub const BASE: &str = "base";
+/// The kind of a hand-written variant. Go: HandVariant.
+pub const HAND_VARIANT: &str = "variant";
+/// The kind of a perturbation's variant. Go: PerturbationVariant.
+pub const PERTURBATION_VARIANT: &str = "perturbation";
+
+/// One input.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Row {
+    /// Its name, as subtests and the report give it.
+    pub input: String,
+    /// Its archive's path.
+    pub archive: String,
+    /// The prefix of its sections in its archive: empty for the base,
+    /// `variant/<name>/` or `perturbation/<name>/`.
+    pub prefix: String,
+    /// [`BASE`], [`HAND_VARIANT`] or [`PERTURBATION_VARIANT`].
+    pub kind: String,
+    /// A variant's name.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub name: String,
+    pub description: Text,
+    pub flaws: Vec<Stated>,
+    /// In the corpus's order of tests.
+    pub cases: Vec<Case>,
+    /// The stages of its cases' paths, as Go's AddStages makes them.
+    pub stages: Vec<Stage>,
+}
+
+/// A flaw an input states: by its own flaws section, where `how` is empty,
+/// or, for a perturbation's variant, given or kept.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Stated {
+    pub name: String,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub how: String,
+}
+
+/// A case that exists, or that a gaps line marks.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Case {
+    pub test: String,
+    /// The case exists: its outcome file does.
+    pub present: bool,
+    /// Its outcome file on one line, its lines joined by `; `.
+    pub outcome: String,
+    /// The test's verdict, as the outcome's parser gives it.
+    pub state: String,
+    /// The codes of the error the case wrote.
+    pub codes: Vec<String>,
+    /// The flaws its test read.
+    pub reads: Vec<String>,
+    /// The state's detail.
+    pub detail: String,
+    /// The text of the gaps line that marks the case.
+    pub gap: Text,
+    /// The line marks one that exists and ran, which the run doesn't fail
+    /// as committed: a known gap.
+    pub known_gap: bool,
+    /// The line marks one that ran nothing: one the probe skipped, or where
+    /// lifting stopped. A gaps line marks a case whose test fails, so the
+    /// run refuses such a line, and it is a problem with the archive, not a
+    /// known gap, which [`Model::problems`] names.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub misplaced: bool,
+    /// The gaps line is a `variant/*` line of the base's, which marks the
+    /// case of a hand-written variant whose committed failure file is the
+    /// base's case's.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub shared: bool,
+    /// A gaps line marks a case whose test passed: a gap that is closed,
+    /// which the run fails until the line goes.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub closed: bool,
+    /// The run fails the case as it is committed: its outcome says failed
+    /// or panicked, the test's own verdict, and no gaps line marks it; it
+    /// says skipped under a test with no probe ([`Test::no_probe`]), which
+    /// the run runs, whether or not a gaps line marks it; or a gaps line
+    /// marks it and it says passed, a gap that is closed, until the line
+    /// goes.
+    pub fails: bool,
+    /// Its files under `out/<test>/`, by path, less outcome and, for a case
+    /// that ran, inputs, which a case that didn't run has none of. A known
+    /// gap's failure file, its test's failure text, is among them.
+    pub files: Vec<String>,
+    /// A file lift's product's files under `via/<test>/`, by path.
+    pub product: Vec<String>,
+    /// Its inputs file, where it has one that parses: the reverse map of
+    /// each of its files, by path.
+    pub inputs: Option<Vec<Map>>,
+    /// Names the case as a page's link does: its row's input, then `#`,
+    /// then its test, as `sheet/twice/variant/cycle#resolve`.
+    pub address: String,
+    /// Its paths, each the IDs of its row's stages its input passes on the
+    /// way to its test's outputs: the input, the variant, each lift's, the
+    /// test's. A test has one path from a corpus, but for a test that
+    /// records none, which has one with no lifts.
+    pub paths: Vec<Vec<String>>,
+    /// The addresses of the nearest cases a page opens above it, below it,
+    /// before it and after it in the matrix, or, given changes, the nearest
+    /// that changed, as Go's Navigate finds them, each empty where there is
+    /// none; `None` where Navigate didn't find them.
+    pub neighbours: Option<Vec<String>>,
+}
+
+/// One file's reverse map: the input lines it comes from.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Map {
+    /// The file's path under `out/<test>/`, or a product's file as
+    /// `via/<test>/<path>`.
+    pub path: String,
+    /// It depends on all of its case's inputs.
+    pub all: bool,
+    pub ranges: Vec<Range>,
+}
+
+/// Lines of one section of the case's archive: `start` and `end`, from 1,
+/// `end` included, or both 0 for the whole section. `bad` says why the view
+/// shows no lines of it, where it names a section the archive doesn't
+/// have, or lines its section doesn't, as a problem says too.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Range {
+    pub section: String,
+    pub start: usize,
+    pub end: usize,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub bad: String,
+}
+
+/// One archive, by its path from the top of the repository, with its
+/// corpus, its name and its sections, in their order.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Archive {
+    pub path: String,
+    pub corpus: String,
+    pub name: String,
+    pub sections: Vec<Section>,
+}
+
+/// One section of an archive.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Section {
+    pub name: String,
+    /// Its bytes, or, where they aren't UTF-8, which a JSON string can't
+    /// carry, their base64.
+    pub data: String,
+    /// `data` is base64.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub base64: bool,
+    /// The loader leaves the section out of every input and case, as a
+    /// problem says.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub dropped: bool,
+}
+
+impl Model {
+    /// The model as indented JSON, ending with a newline, with no character
+    /// escaped for HTML: what `hypercase view --json` writes. Go:
+    /// Model.JSON.
+    pub fn json(&self) -> Vec<u8> {
+        let mut enc = Encoder::new();
+        enc.set_escape_html(false);
+        enc.set_indent("  ");
+        enc.encode(self).expect("a model always encodes")
+    }
+}

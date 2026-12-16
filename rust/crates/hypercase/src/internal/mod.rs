@@ -27,4 +27,5 @@ pub mod shell;
 pub(crate) mod testutil;
 pub mod txtar;
 pub(crate) mod utf8;
+pub mod view;
 pub mod walk;
