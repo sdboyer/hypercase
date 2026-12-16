@@ -147,10 +147,11 @@ pub const REGISTRATION_SITE: Fact = Fact {
 
 /// How the root's update, [`TEST_COMMAND`] with the update variable set,
 /// runs its packages, and so when another package may write the registry
-/// a package's hypothesis reads: `go test ./...` runs packages at once,
-/// and `cargo test --workspace` runs their test targets one after another,
-/// so a package whose tests run later writes its registry after this one
-/// reads it.
+/// a package's hypothesis reads, or the files a package's cross-check
+/// compares: `go test ./...` runs packages at once, and
+/// `cargo test --workspace` runs their test targets one after another, so
+/// a package whose tests run later writes its registry and its cases'
+/// files after this one reads them.
 pub const UPDATE_ORDER: Fact = Fact {
     go: "runs packages at once, so another package's update may yet write",
     rust: "runs packages one after another, so a later package's update may yet write",

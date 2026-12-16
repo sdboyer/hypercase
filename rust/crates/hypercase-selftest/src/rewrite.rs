@@ -109,12 +109,12 @@ pub const RULES: &[Rule] = &[
         why: NAME_NEW,
         fires: 1,
     },
-    // TestTAfterReturn, which has no counterpart.
+    // TestTAfterReturn, whose self-test can't pass.
     Rule {
         scope: "testdata/transcripts/TestTAfterReturn.txt",
         from: "hypercase: a failure came on the T of echo on straggler after its run returned. Wait for the goroutines the run starts before it returns.\n",
         to: "",
-        why: "a test's threads are scoped to its run, which borrows T for it, so none calls T once the run has returned, and the Go test whose point that call is has no counterpart: no self-test reads this transcript, which parses once the panic's line, printed outside any test, is gone",
+        why: "a test's threads are scoped to its run, which borrows T for it, so none calls T once the run has returned, and the Go test whose point that call is can't be written so that it passes: pending.txt lists its self-test, by the reason form, and the transcript parses once the panic's line, printed outside any test, is gone",
         fires: 1,
     },
     // TestTMisuse.
@@ -999,6 +999,24 @@ pub const RULES: &[Rule] = &[
         toolchain::UPDATE_ORDER,
         "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package whose registry settles a hypothesis is one whose update runs later",
         8,
+    ),
+    // Cross-checks, whose rules come after every other, so they match the
+    // text the rules before them leave. TestCrossCheckRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestCrossCheckRefusals.txt",
+        from: "hypercase: the cross-check name \"Same\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the cross-check.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    // How an update's packages run, which an update's skip of a
+    // cross-check over a test another package registers gives as its
+    // reason.
+    Rule::fact(
+        "testdata/transcripts/TestCrossCheck",
+        toolchain::UPDATE_ORDER,
+        "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package that writes the files a cross-check compares is one whose update runs later",
+        5,
     ),
 ];
 

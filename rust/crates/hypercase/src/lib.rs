@@ -30,6 +30,7 @@
 mod checks;
 mod classify;
 mod closing;
+mod crosschecks;
 mod harness;
 mod hypotheses;
 mod inputs;
@@ -54,6 +55,7 @@ pub use classify::*;
 // public function takes or returns one.
 #[doc(hidden)]
 pub use closing::CaseFailure;
+pub use crosschecks::CrossCheck;
 pub use decl::Error;
 pub use hypotheses::*;
 pub use lift::*;
