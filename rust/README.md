@@ -46,9 +46,17 @@ run takes a while.
 
 `pending.txt` lists the tests that can't pass in Rust, one per line, as
 `<suite> <test> <reason>`. The suite `.` is hypercase's root package. The
-reason `form` marks a Go case that Rust's types make impossible to write,
-or that they write differently. The self-tests expect a listed test to
-fail, and fail it when it passes, so that its line is removed.
+reason is `form` or a part of catching up (below). The self-tests expect
+a listed test to fail as its reason allows. They fail it when it passes,
+so that its line is removed, and when it fails in another way:
+
+- `form` marks a Go case that Rust's types make impossible to write, or
+  that they write differently. The test runs to its end, so it must fail
+  on its comparison with its transcript: its failure is the report of
+  `Sandbox::done`, and one of the report's errors is that the run differs
+  from the transcript. The other errors the test notes aren't checked.
+- A part of catching up marks a test that waits on code not yet ported,
+  which may fail anywhere, so any failure will do.
 
 Each self-test replays the transcript of Go's test of the same name: it
 compares its run with `testdata/transcripts/<test>.txt`, where a subtest's
@@ -56,11 +64,12 @@ name has `-` in place of `/`. A transcript that no self-test replays would
 fail nothing, so `unreplayed.txt` lists those transcripts, one per line, as
 `<transcript> <reason>`, each named by its file's name without `.txt`.
 The reason is a part of catching up, or `form` followed by why. A
-transcript whose test `pending.txt` lists needs no line, since a pending
-test may fail before it compares. The `replayed` test of
-`hypercase-selftest` fails on a transcript that no self-test replays and
-neither list accounts for, and on a listed transcript that a self-test
-replays or whose test `pending.txt` lists, so that its line is removed. It
+transcript whose test `pending.txt` lists needs no line: a test listed as
+`form` compares, and one that waits on a part of catching up may fail
+before it compares. The `replayed` test of `hypercase-selftest` fails on
+a transcript that no self-test replays and neither list accounts for, and
+on a listed transcript that a self-test replays or whose test
+`pending.txt` lists, so that its line is removed. It
 learns which transcripts were replayed from a run of the workspace's tests,
 which records them in the directory `HYPERCASE_SELFTEST_REPLAYED` names, so
 it is ignored by default. CI runs it after that run, as here, with a new,
