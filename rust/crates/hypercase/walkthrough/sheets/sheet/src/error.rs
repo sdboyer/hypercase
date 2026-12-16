@@ -64,19 +64,27 @@ pub struct Position {
 }
 
 /// The positions of the first [`Error`] among err and the errors it wraps,
-/// which `source` gives, or `None` (Go's nil) if it has none. An [`Error`]
-/// with no positions gives `Some` of none. Go: Positions, which searches
-/// err's tree with errors.As.
+/// which `source` gives, and, in a [`jenny::Error`], the errors it joins,
+/// or `None` (Go's nil) if it has none. An [`Error`] with no positions
+/// gives `Some` of none. Go: Positions, which searches err's tree with
+/// errors.As.
 pub fn positions(err: &(dyn std::error::Error + 'static)) -> Option<Vec<Position>> {
     find::<Error>(err).map(|e| e.positions.clone())
 }
 
 /// The first error of type `E` among err and the errors it wraps, which
-/// `source` gives. Go: errors.As.
+/// `source` gives, and, in a [`jenny::Error`], the errors it joins, which
+/// [`jenny::Error::find`] reads and `source` doesn't give. Go: errors.As,
+/// which reads a joined error's errors too.
 pub(crate) fn find<'a, E: std::error::Error + 'static>(
     err: &'a (dyn std::error::Error + 'static),
 ) -> Option<&'a E> {
-    std::iter::successors(Some(err), |e| e.source()).find_map(|e| e.downcast_ref::<E>())
+    std::iter::successors(Some(err), |e| e.source()).find_map(|e| {
+        match e.downcast_ref::<jenny::Error>() {
+            Some(j) => j.find::<E>(),
+            None => e.downcast_ref::<E>(),
+        }
+    })
 }
 
 /// Go: newError, which formats the message itself; callers format it here.
