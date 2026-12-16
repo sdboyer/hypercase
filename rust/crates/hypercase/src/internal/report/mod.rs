@@ -17,7 +17,8 @@
 //! gap on the case it marks, linked to its issue, and each case as the run
 //! judges it; the descriptions of what the registries and archives declare;
 //! and the problems it found, where it doesn't pick. It writes the report
-//! as an HTML page or as plain text.
+//! as an HTML page, as plain text, or as Markdown for a comment on a pull
+//! or merge request.
 
 mod describe;
 mod findings;
@@ -25,6 +26,7 @@ mod html;
 mod inputs;
 mod links;
 mod load;
+mod markdown;
 mod matrix;
 #[allow(clippy::module_inception)]
 mod report;
@@ -36,5 +38,6 @@ pub use findings::*;
 pub use inputs::*;
 pub use links::*;
 pub use load::*;
+pub use markdown::*;
 pub use matrix::*;
 pub use report::*;

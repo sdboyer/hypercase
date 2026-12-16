@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{Check, FORMAT, OLDEST, Registry};
 use hypercase::toolchain::{MANIFEST, RUN_HYPERCASE};
+use regex::Regex;
 
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
@@ -159,9 +160,8 @@ fn test_nested_module() {
 /// every format, shows no change, only the corpus at <b>, and exits 0. What
 /// it says of <b> is what it says of a revision it compares with none.
 ///
-/// Go's test also reads the Markdown report and the view, which the port
-/// doesn't have yet (catch-up C6 and C8b); this one reads the text and the
-/// page.
+/// Go's test also reads the view, which the port doesn't have yet (catch-up
+/// C8b); this one reads the text, the Markdown and the page.
 #[test]
 fn test_unread_base() {
     let today = marshal(&module_registry());
@@ -228,6 +228,22 @@ fn test_unread_base() {
                 c[1]
             );
             assert!(got == want, "the text report is:\n{got}\nwant:\n{want}");
+            let md = ok(&g, "", &["report", "--format", "markdown", &c[0], &c[1]]);
+            // Markdown prose escapes every ASCII punctuation character.
+            let escaped = Regex::new("[[:punct:]]")
+                .expect("a regexp")
+                .replace_all(&says("report", &c[1]), r"\$0")
+                .into_owned();
+            holds(
+                "the Markdown report",
+                &md,
+                &[
+                    &format!(
+                        "### hypercase report\n\n**1 case fails** · no change shown · 1 problem\n\n{escaped}\n\n"
+                    ),
+                    "- `sheet/y` `calc`: `failed`\n",
+                ],
+            );
             let page = ok(&g, "", &["report", &c[0], &c[1]]);
             holds(
                 "the page",
