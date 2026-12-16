@@ -215,8 +215,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
         m.changes = Some(ch);
     }
     m.navigate();
-    // Here Go's Model.AddTodo makes the model's to-do lists; it isn't
-    // ported yet.
+    m.add_todo();
     Ok(m)
 }
 

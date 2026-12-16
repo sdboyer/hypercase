@@ -49,8 +49,8 @@ pub struct Model {
     pub changes: Option<Changes>,
     /// What a person has to do about the revision, or about the change
     /// since the base, which a page shows a switch away from its matrix,
-    /// derived from the rest of the model by Go's AddTodo. Go: a pointer,
-    /// written `null` where it is nil.
+    /// derived from the rest of the model by [`Model::add_todo`]. Go: a
+    /// pointer, written `null` where it is nil.
     pub todo: Option<Todo>,
 }
 

@@ -1130,7 +1130,7 @@ impl Changes {
 
 /// Whether a standing is a perturbation's that made no variant. Go:
 /// noVariant.
-fn no_variant(s: &str) -> bool {
+pub(super) fn no_variant(s: &str) -> bool {
     s == STAND_DECLINED || s == STAND_MISSING || s == STAND_UNRECORDED
 }
 

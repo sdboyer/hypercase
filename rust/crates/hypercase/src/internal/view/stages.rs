@@ -12,7 +12,7 @@ use super::{
 use crate::internal::{diff, json, registry};
 
 #[cfg(test)]
-mod stages_test;
+pub(crate) mod stages_test;
 
 /// The kind of an archive's input: its base's input view, its `in/`
 /// sections. Go: StageInput.

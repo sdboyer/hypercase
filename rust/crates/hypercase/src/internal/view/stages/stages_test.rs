@@ -110,7 +110,7 @@ fn row(input: &str, archive: &str, prefix: &str, kind: &str, name: &str, cases: 
 /// product is grid.txt; render a suite of Grid, through layout and parse,
 /// and format one of Parsed, through parse. divide has a hand-written
 /// variant, wide, which replaces B1 and adds D1. Go: layouts.
-fn layouts() -> Model {
+pub(crate) fn layouts() -> Model {
     Model {
         format: 12,
         packages: vec![Package {
@@ -530,8 +530,7 @@ fn test_stage_sources() {
 /// view comes from the input view the lift reads, the one before its
 /// product: layout's error.txt comes from the whole of each of divide's
 /// input files, and meets parse's parsed.txt there, but comes from no file
-/// of layout's product. No test of Go's fails where inputOf's case for a
-/// file lift's own files is lost.
+/// of layout's product. Not in Go's tests.
 #[test]
 fn test_stage_file_lift_own_sources() {
     let mut m = layouts();
@@ -555,8 +554,7 @@ fn test_stage_file_lift_own_sources() {
 
 /// A file whose case's inputs map names lines of a section, and after them
 /// the whole section, comes from the whole file: divide's formulas.txt,
-/// from line 1 of in/sheet/A1 and then all of it. Go's tests don't reach
-/// the branch of merge where a later source is the whole file.
+/// from line 1 of in/sheet/A1 and then all of it. Not in Go's tests.
 #[test]
 fn test_stage_sources_whole_after_lines() {
     let mut m = layouts();
@@ -868,7 +866,7 @@ fn test_stage_since() {
 /// A second AddSince leaves in place a file's diff from the first where
 /// the second base has the file's bytes: divide's parsed.txt keeps its diff
 /// from a base where C1 is 3 after a call with a base the same as the head.
-/// Go's tests call AddSince once on a model.
+/// Not in Go's tests.
 #[test]
 fn test_stage_since_twice() {
     let (mut head, mut base, mut same) = (layouts(), layouts(), layouts());
@@ -935,7 +933,7 @@ fn grid_case(test: &str) -> Case {
 /// A model of one corpus whose cases open in some of three suites' tests:
 /// x's base opens in a and c, its variant v in a and b, and y's base in b
 /// and c. Go: grid.
-fn grid() -> Model {
+pub(crate) fn grid() -> Model {
     let suite = |name: &str| Test {
         consumes: "Sheet".to_owned(),
         ..sheet_test(name, SUITE, &[])
@@ -1199,8 +1197,7 @@ fn test_navigate_changed() {
 
 /// Given changes, a test they mark gone has no place across, though the
 /// matrix has it: its cases open nowhere, so they have no neighbours and
-/// are no case's, even x × a, whose change is recorded. No test of Go's
-/// fails where Navigate places a test the changes mark gone.
+/// are no case's, even x × a, whose change is recorded. Not in Go's tests.
 #[test]
 fn test_navigate_gone_test() {
     let mut m = grid();
@@ -1242,8 +1239,8 @@ fn test_navigate_gone_test() {
 /// Given changes, a page opens a case whose change is recorded though its
 /// member doesn't say it opens: y × c, stopped with no files, opens nowhere
 /// without changes, so it has no neighbours and is no case's; given its
-/// change, it opens, and is the neighbour of the cases beside it. No test
-/// of Go's fails where a recorded change doesn't open a case.
+/// change, it opens, and is the neighbour of the cases beside it. Not in
+/// Go's tests.
 #[test]
 fn test_navigate_changed_opens() {
     let stopped = || {
