@@ -83,12 +83,13 @@ impl RevTree {
 /// reads each of its revisions with, and returns its model: its
 /// registries' packages, flaws, types and tests; each corpus's matrix; the
 /// archives' sections; and the problems the loader found. Given a base, it
-/// reads the base too. It reads every registry of the corpus root before
-/// it reads anything else, and refuses one of a format it doesn't read at
-/// the revision shown. At the base, it reads nothing else, and the model
-/// has a problem that says why, as a report says it. Go: BuildView, whose
-/// model has, given a base, what changed since it; the port's has no
-/// changes yet.
+/// reads the base too, and the model's changes are what changed since it,
+/// of the cases as the report ranks them, of the corpus checks' findings as
+/// the report gives them, and of what the report ranks no case on. It reads
+/// every registry of the corpus root before it reads anything else, and
+/// refuses one of a format it doesn't read at the revision shown. At the
+/// base, it reads nothing else, and the model has no changes, and a problem
+/// that says why, as a report says it. Go: BuildView.
 pub fn build_view(opts: &ViewOptions) -> Result<view::Model, jenny::Error> {
     let repo = Repo::open(&opts.dir, opts.env.as_deref())?;
     // Go defers the repository's Close, and drops its error.
@@ -203,18 +204,25 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
             },
         );
     }
-    // Here, where head > 0, Go sets the model's changes from viewChanges,
-    // of the base's snapshot and model and the head's, with the base's
-    // subject; lane C8d ports them.
+    if head > 0 {
+        // The base's model links its text with the base's own patterns,
+        // and has a problem for each of them that isn't a regular
+        // expression, as the head's has for its.
+        let base_links = snaps[0].linker();
+        let bm = new_model(&snaps[0], &regs[0], &base_links);
+        let mut ch = super::viewchanges::view_changes(&snaps[0], &snaps[head], &bm, &mut m, &links);
+        ch.base.subject = subjects[0].clone();
+        m.changes = Some(ch);
+    }
     m.navigate();
-    // Here Go's Model.AddTodo makes the model's to-do lists; lane C8e
-    // ports it.
+    // Here Go's Model.AddTodo makes the model's to-do lists; it isn't
+    // ported yet.
     Ok(m)
 }
 
 /// The model of a snapshot, loaded from `regs`. Every list in it is
 /// sorted, so the model depends only on the snapshot. Go: newModel.
-fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
+pub(super) fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
     let mut regs: Vec<&Found> = regs.iter().collect();
     regs.sort_by(|a, b| a.path.cmp(&b.path));
     let text = |b: &[u8]| view_text(links.text(b));
@@ -282,7 +290,7 @@ fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
 
 /// Linked text as the model has it: each segment's bytes as a string, one
 /// U+FFFD for each byte that isn't UTF-8. Go: viewText.
-fn view_text(t: Text) -> view::Text {
+pub(super) fn view_text(t: Text) -> view::Text {
     view::Text(
         t.0.into_iter()
             .map(|seg| view::Segment {
