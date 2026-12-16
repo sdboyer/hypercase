@@ -13,8 +13,6 @@ use jenny::Files;
 
 use crate::looped_test::looped;
 
-// Wrapping the input view in distinct types lets hypercase wire converters
-// to tests.
 pub struct Sheet(CorpusView);
 pub struct Cells(CorpusView);
 
@@ -67,8 +65,6 @@ pub fn parse() -> FileLift<Sheet, Cells> {
             description: "Why the sheet can't be parsed.".to_owned(),
             inputs: Some(Inputs::All),
         }],
-        // Product declares the files this converter passes to downstream
-        // tests.
         product: vec![Output {
             pattern: "cells/*".to_owned(),
             description: "One file per non-empty cell.".to_owned(),
