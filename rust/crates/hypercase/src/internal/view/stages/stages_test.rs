@@ -1,16 +1,15 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/stages_test.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// Go's TestNavigateChanged is not ported yet: it compares two models with
-// Compare, which isn't.
+use std::collections::{BTreeMap, BTreeSet};
 
-use std::collections::BTreeMap;
-
+use super::super::hypercase::hypercase_test::{ranked, sheets};
 use super::super::{
     Archive, BASE, Case, Changes, Corpus, FileDiff, HAND_VARIANT, HypercaseChange, InputOrder,
-    KIND_BYTES, LIFT, LineDiff, Map, MemberChange, Model, Output, Package, Path, Range, Removed,
-    Row, RowOrder, SUITE, Section, Segment, Source, Stage, StageDiff, Test, TestGroupOrder,
-    TestOrder, Text, Type, new_line_diff, new_matrix, plain_text,
+    KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LIFT, LineDiff, Map, MemberChange, Model,
+    Output, Package, Path, Range, Removed, Row, RowOrder, SUITE, Section, Segment, Source, Stage,
+    StageDiff, Test, TestGroupOrder, TestOrder, Text, Type, compare, new_line_diff, new_matrix,
+    plain_text,
 };
 
 /// The archive of the layouts model. Go: layoutA.
@@ -1056,6 +1055,54 @@ fn test_navigate() {
             "given changes where nothing changed, {address}'s neighbours, want none"
         );
     }
+}
+
+/// Go: TestNavigateChanged. Given a base, every neighbour of every case is
+/// a case that changed, over the sheets' matrix and changes of four of the
+/// report's ranks; and a case that didn't change has neighbours too, those
+/// that did. test_navigate tests that each is the nearest.
+#[test]
+fn test_navigate_changed() {
+    let (base, mut head) = (sheets(), sheets());
+    let cases = [
+        ranked(KIND_BYTES, "csv/prices", &["calc"]),
+        ranked(KIND_OUTCOME, "sheet/loop", &["calc"]),
+        ranked(KIND_APPEARED, "sheet/divide", &["parse"]),
+        ranked(KIND_RANGES, "sheet/divide/perturbation/looped", &["format"]),
+    ]
+    .concat();
+    head.changes = Some(compare(&base, &head, &cases));
+    head.matrix = Some(new_matrix(&head));
+    head.add_stages();
+    head.navigate();
+    let mut changed = BTreeSet::new();
+    for hc in head.changes.iter().flat_map(|ch| &ch.hypercases) {
+        for mc in &hc.members {
+            changed.insert(format!("{}#{}", mc.input, hc.test));
+        }
+    }
+    let (mut reached, mut from_unchanged) = (0, 0);
+    let rows = head.corpora.iter().flat_map(|cp| &cp.rows);
+    for c in rows.flat_map(|r| &r.cases) {
+        for n in c.neighbours.iter().flatten() {
+            if n.is_empty() {
+                continue;
+            }
+            assert!(
+                changed.contains(n),
+                "{} has the neighbour {n}, which didn't change",
+                c.address
+            );
+            reached += 1;
+            if !changed.contains(&c.address) {
+                from_unchanged += 1;
+            }
+        }
+    }
+    assert!(
+        reached > 0 && from_unchanged > 0,
+        "the neighbours reach {reached} cases, {from_unchanged} of them from a case that didn't change; the test needs some of each"
+    );
 }
 
 /// Plain text of one segment.
