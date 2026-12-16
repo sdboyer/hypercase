@@ -1,17 +1,17 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/revisions_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/revisions_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{FORMAT, OLDEST, Registry};
+use hypercase::internal::registry::{Check, FORMAT, OLDEST, Registry};
 use hypercase::toolchain::{MANIFEST, RUN_HYPERCASE};
 
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, fails, hypercase, marshal, module, module_registry, ok, revisions,
+    WORKSPACE_MANIFEST, cases, fails, hypercase, marshal, module, module_registry, ok, revisions,
 };
-use crate::page_test::{corpus_type, lacks, perturbation, section};
+use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 
 /// A map of slash paths to file contents, from pairs.
 fn files(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -51,7 +51,7 @@ fn test_object_store() {
     assert!(got == want, "to HEAD, the report is:\n{got}\nwant:\n{want}");
 }
 
-/// Go: TestRoot. -root names the corpus root relative to the current
+/// Go: TestRoot. --root names the corpus root relative to the current
 /// directory. Without it, the corpus root is found as a test finds it: the
 /// one that the registry of the package in the current directory records,
 /// or else the workspace root.
@@ -68,13 +68,13 @@ fn test_root() {
     ] {
         let mut args = vec!["report", "-text"];
         if !root.is_empty() {
-            args.extend(["-root", root]);
+            args.extend(["--root", root]);
         }
         args.extend([a.as_str(), &b]);
         let got = ok(&g, dir, &args);
         assert!(
             got == want,
-            "in {dir:?} with -root {root:?}, the report is:\n{got}\nwant:\n{want}"
+            "in {dir:?} with --root {root:?}, the report is:\n{got}\nwant:\n{want}"
         );
     }
     // The workspace root holds no registry over itself.
@@ -95,22 +95,22 @@ fn test_root() {
         &g,
         "step09",
         1,
-        &["report", "-root", "cli", &a, &b],
+        &["report", "--root", "cli", &a, &b],
         &["no registry records the corpus root step09/cli,"],
     );
     fails(
         &g,
         "step09",
         1,
-        &["report", "-root", &g.dir, &a, &b],
+        &["report", "--root", &g.dir, &a, &b],
         &["is an absolute path. Name the corpus root relative to the current directory"],
     );
     fails(
         &g,
         "step09",
         1,
-        &["report", "-root", "../..", &a, &b],
-        &["-root ../.. is outside the repository"],
+        &["report", "--root", "../..", &a, &b],
+        &["--root ../.. is outside the repository"],
     );
 }
 
@@ -120,7 +120,7 @@ fn test_root() {
 #[test]
 fn test_nested_module() {
     let g = Repo::new();
-    let arch = [("x", "A case.\n-- out/calc/outcome --\npassed\n")];
+    let arch = [("x", "An input.\n-- out/calc/outcome --\npassed\n")];
     let nest = |files: BTreeMap<String, String>| {
         let mut out = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
         for (p, data) in files {
@@ -133,13 +133,13 @@ fn test_nested_module() {
     for (dir, root) in [("tools", ""), ("", "tools"), ("tools/testdata", "..")] {
         let mut args = vec!["report", "-text"];
         if !root.is_empty() {
-            args.extend(["-root", root]);
+            args.extend(["--root", root]);
         }
         args.extend([c[0].as_str(), &c[1]]);
         let got = ok(&g, dir, &args);
         assert!(
             got == want,
-            "in {dir:?} with -root {root:?}, the report is:\n{got}\nwant:\n{want}"
+            "in {dir:?} with --root {root:?}, the report is:\n{got}\nwant:\n{want}"
         );
     }
     // From the top, the workspace root is the top's, and its corpus has no
@@ -153,23 +153,260 @@ fn test_nested_module() {
     );
 }
 
+/// Go: TestUnreadBase. Where a registry at <a> is of a format this
+/// hypercase doesn't read, older or newer, report reads nothing else at
+/// <a>, so an archive there that it can't read fails nothing. It says so in
+/// every format, shows no change, only the corpus at <b>, and exits 0. What
+/// it says of <b> is what it says of a revision it compares with none.
+///
+/// Go's test also reads the Markdown report and the view, which the port
+/// doesn't have yet (catch-up C6 and C8b); this one reads the text and the
+/// page.
+#[test]
+fn test_unread_base() {
+    let today = marshal(&module_registry());
+    let older = today.replacen(
+        &format!(r#""format": {FORMAT}"#),
+        &format!(r#""format": {}"#, OLDEST - 1),
+        1,
+    );
+    assert!(
+        older != today,
+        "the registry gives no format {FORMAT} to replace:\n{today}"
+    );
+    let reads = if OLDEST == FORMAT {
+        format!("format {FORMAT}")
+    } else {
+        format!("formats {OLDEST} to {FORMAT}")
+    };
+    // An archive the base has that no hypercase reads, which a report that
+    // read the base would fail on.
+    let broken = [("x", "An input.\n-- out/calc/outcome --\nfine\n")];
+    let arch = [
+        (
+            "x",
+            "An input about sheets#4.\n-- out/calc/outcome --\npassed\n",
+        ),
+        (
+            "y",
+            "Another input.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
+        ),
+    ];
+    let newer = format!(
+        "{{\"format\": {}, \"corpusRoot\": \".\", \"a field of a later hypercase\": {{}}}}\n",
+        FORMAT + 1
+    );
+    let table = [("older", older, OLDEST - 1), ("newer", newer, FORMAT + 1)];
+    cases(table.into_iter().map(|(name, base, format)| {
+        let reads = reads.clone();
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let g = Repo::new();
+            let mut files = module(&broken);
+            files.insert("testdata/hypercase.json".to_owned(), base);
+            // A check with no findings file, of which the report says what
+            // it says at a revision it compares with none.
+            let mut head = module(&arch);
+            let mut reg = module_registry();
+            reg.checks = Some(vec![Check {
+                name: "missing".to_owned(),
+                description: "Checks nothing it can find.".to_owned(),
+                ..Check::default()
+            }]);
+            head.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+            let c = revisions(&g, &[files, head]);
+            let says = |cmd: &str, head: &str| {
+                format!(
+                    "testdata/hypercase.json at {} has registry format {format}, and this hypercase reads {reads}, so the {cmd} shows no change since {}, only the corpus at {head}.",
+                    c[0], c[0]
+                )
+            };
+            let missing = "testdata/hypercase.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here.";
+            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            let want = format!(
+                "{}\nproblems\n  at {}\n    testdata/checks/missing.txt: {missing}\n",
+                says("report", &c[1]),
+                c[1]
+            );
+            assert!(got == want, "the text report is:\n{got}\nwant:\n{want}");
+            let page = ok(&g, "", &["report", &c[0], &c[1]]);
+            holds(
+                "the page",
+                &page,
+                &[
+                    &format!(
+                        r#"<p class="unread">{}</p>"#,
+                        html_escape(&says("report", &c[1]))
+                    ),
+                    r#"<td class="case s-failed fails">"#,
+                ],
+            );
+            assert!(
+                !page.contains("No case changed."),
+                "the page says no case changed, though it read nothing at the base:\n{page}"
+            );
+        });
+        (name.to_owned(), f)
+    }));
+}
+
+/// Go: html.EscapeString, which escapes <, >, &, ' and ".
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('\'', "&#39;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&#34;")
+}
+
+/// Go: TestUnreadBaseOnlyFormat. Only a registry of the corpus root at <a>
+/// of a format this hypercase doesn't read leaves <a> unread. One beside
+/// others leaves the whole of <a> unread, so a case whose outcome differs
+/// there shows no change. A registry at <a> that can't be read for another
+/// reason fails the report, whichever registry comes first, and so does one
+/// of a newer format that names no corpus root, which may be another corpus
+/// root's, and one of an older format that names none, refused as naming
+/// none.
+#[test]
+fn test_unread_base_only_format() {
+    let today = marshal(&module_registry());
+    let older = today.replacen(
+        &format!(r#""format": {FORMAT}"#),
+        &format!(r#""format": {}"#, OLDEST - 1),
+        1,
+    );
+    assert!(
+        older != today,
+        "the registry gives no format {FORMAT} to replace:\n{today}"
+    );
+    // A second registry of the corpus root, in package z, of a format this
+    // hypercase doesn't read.
+    let mut z = module_registry();
+    z.root_package = false;
+    z.suites = Vec::new();
+    let z_today = marshal(&z);
+    let z_older = z_today.replacen(
+        &format!(r#""format": {FORMAT}"#),
+        &format!(r#""format": {}"#, OLDEST - 1),
+        1,
+    );
+    assert!(
+        z_older != z_today,
+        "z's registry gives no format {FORMAT} to replace:\n{z_today}"
+    );
+    let arch = [(
+        "x",
+        "An input about sheets#4.\n-- out/calc/outcome --\npassed\n",
+    )];
+    let at = |registries: &[(&str, &str)]| {
+        let mut files = module(&arch);
+        for (p, data) in registries {
+            files.insert((*p).to_owned(), (*data).to_owned());
+        }
+        files
+    };
+    // Each base's registries, the exit code, and what the report says: on
+    // stdout for 0, stderr for 1, with the base's commit for the first {},
+    // and the format for the second, if any.
+    let older_rootless = format!("{{\"format\": {}, \"suites\": []}}\n", OLDEST - 1);
+    let newer_rootless = format!("{{\"format\": {}}}\n", FORMAT + 1);
+    let table: Vec<(&str, Vec<(&str, &str)>, i32, &str)> = vec![
+        (
+            "one of several",
+            vec![
+                ("z/testdata/hypercase.json", z_older.as_str()),
+                (
+                    "testdata/sheet/x.txtar",
+                    "An input about sheets#4.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
+                ),
+            ],
+            0,
+            "z/testdata/hypercase.json at {} has registry format {},",
+        ),
+        (
+            "older, of no corpus root",
+            vec![("testdata/hypercase.json", older_rootless.as_str())],
+            1,
+            "testdata/hypercase.json at {} can't be read: it is not a registry: it names no corpus root",
+        ),
+        (
+            "no registry",
+            vec![("testdata/hypercase.json", "not json\n")],
+            1,
+            "testdata/hypercase.json at {} can't be read: it is not a registry",
+        ),
+        (
+            "no registry after",
+            vec![
+                ("testdata/hypercase.json", older.as_str()),
+                ("z/testdata/hypercase.json", "not json\n"),
+            ],
+            1,
+            "z/testdata/hypercase.json at {} can't be read: it is not a registry",
+        ),
+        (
+            "no registry before",
+            vec![
+                ("testdata/hypercase.json", "not json\n"),
+                ("z/testdata/hypercase.json", z_older.as_str()),
+            ],
+            1,
+            "testdata/hypercase.json at {} can't be read: it is not a registry",
+        ),
+        (
+            "newer, of no corpus root",
+            vec![("sib/testdata/hypercase.json", newer_rootless.as_str())],
+            1,
+            "sib/testdata/hypercase.json at {} has registry format {}, and the newest format this hypercase reads is",
+        ),
+    ];
+    cases(table.into_iter().map(|(name, base, code, want)| {
+        let files = at(&base);
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let g = Repo::new();
+            let c = revisions(&g, &[files, module(&arch)]);
+            let format = if code == 1 { FORMAT + 1 } else { OLDEST - 1 };
+            let want = want
+                .replacen("{}", &c[0], 1)
+                .replacen("{}", &format.to_string(), 1);
+            let r = hypercase(&g, "", &["report", "-text", &c[0], &c[1]]);
+            let got = if code == 1 { &r.stderr } else { &r.stdout };
+            assert!(
+                r.code == code && got.contains(&want),
+                "exit {}, stdout:\n{}\nstderr:\n{}\nwant exit {code}, and {want:?}",
+                r.code,
+                r.stdout,
+                r.stderr
+            );
+            // The base's outcome differs from the head's, and the report,
+            // reading nothing at the base, shows no change.
+            assert!(
+                !r.stdout.contains("outcome changed"),
+                "the report shows a change since a base it left unread:\n{}",
+                r.stdout
+            );
+        });
+        (name.to_owned(), f)
+    }));
+}
+
 /// Go: TestFormats. The report reads each registry format from
-/// [`OLDEST`] to its own, and refuses another: an older one giving the
-/// revision's format and the oldest this hypercase reads, and a newer one
-/// saying to run the report from that revision's hypercase. It reads both
-/// revisions' registries before anything else, so an archive it can't read
-/// never hides the refusal. A registry of another corpus root is left
-/// unread, whatever its format. A registry that is none, that names no
+/// [`OLDEST`] to its own, and refuses another at <b>: an older one giving
+/// the revision's format and the oldest this hypercase reads, and a newer
+/// one saying to run the report from that revision's hypercase. It reads
+/// both revisions' registries before anything else, so an archive it can't
+/// read never hides the refusal. [`test_unread_base`] has such a registry
+/// at <a>. A registry of another corpus root is left unread, whatever its
+/// format. A registry that is none, that names no
 /// corpus root, or that the update couldn't have written, is refused by
 /// name.
 #[test]
 fn test_formats() {
     let arch = [(
         "x",
-        "A case about sheets#4.\n-- out/calc/outcome --\npassed\n",
+        "An input about sheets#4.\n-- out/calc/outcome --\npassed\n",
     )];
     let v1 = concat!(
-        r#"{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true, "properties": [],"#,
+        r#"{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true,"#,
         r#" "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}"#,
         "\n"
     );
@@ -221,7 +458,7 @@ fn test_formats() {
     );
 
     // An archive the report can't read, which it never reaches.
-    let broken = [("x", "A case.\n-- out/calc/outcome --\nfine\n")];
+    let broken = [("x", "An input.\n-- out/calc/outcome --\nfine\n")];
     for (format, data) in [
         (1, v1.to_owned()),
         (OLDEST - 1, before),
@@ -254,7 +491,7 @@ fn test_formats() {
         }
         for args in [
             ["report", c[0].as_str(), &c[1]].as_slice(),
-            ["report", "-text", &c[1], &c[0]].as_slice(),
+            ["report", "-text", &c[0], &c[1]].as_slice(),
         ] {
             let r = hypercase(&g, "", args);
             assert!(
@@ -329,7 +566,7 @@ fn test_formats() {
 
 /// Go: TestDeclinedSection. A perturbation's declined section says the
 /// perturbation makes no variant of the base, so the report places it in
-/// no case, shows no row for the variant, and finds no problem, unless no
+/// no input, shows no row for the variant, and finds no problem, unless no
 /// corpus type lists the perturbation.
 #[test]
 fn test_declined_section() {
@@ -354,11 +591,11 @@ fn test_declined_section() {
     };
     let arch = [(
         "x",
-        "A case.\n-- out/calc/outcome --\npassed\n-- perturbation/looped/declined --\nthe base's first cell already refers to itself\n",
+        "An input.\n-- out/calc/outcome --\npassed\n-- perturbation/looped/declined --\nthe base's first cell already refers to itself\n",
     )];
     let gone = [(
         "x",
-        "A case.\n-- out/calc/outcome --\npassed\n-- perturbation/gone/declined --\nthe base is too small\n",
+        "An input.\n-- out/calc/outcome --\npassed\n-- perturbation/gone/declined --\nthe base is too small\n",
     )];
     let g = Repo::new();
     let c = revisions(&g, &[at(&arch), at(&gone)]);
