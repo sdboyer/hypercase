@@ -55,8 +55,7 @@ pub(super) fn view_changes(
         cases.push(cc);
     }
     let mut ch = view::compare(bm, hm, &cases);
-    // Here Go's Model.AddSince gives the head's stages what changed since
-    // the base's. AddSince isn't ported yet.
+    hm.add_since(bm);
     for f in findings_changes(bs, hs, links) {
         ch.findings.push(view::FindingsChange {
             package: f.package,

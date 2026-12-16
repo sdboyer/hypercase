@@ -20,8 +20,8 @@ use crate::internal::registry::{
     self, Check, CrossCheck, FormatError, IssueLink, Lift, Path, RAW_INPUT, Registry, Suite, Type,
 };
 use crate::internal::view::{
-    self, Case, CrossCheckGroup, CrossCheckInput, EndState, LIFT, MARK_FAILED, MARK_GAP, Output,
-    POSSIBLE, REACHED, SUITE, Segment, Test, Text, UNPREDICTED,
+    self, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LIFT, LineDiff, MARK_FAILED,
+    MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text, UNPREDICTED,
 };
 use crate::internal::{json, osfs};
 use crate::toolchain::{MANIFEST, RUN_HYPERCASE, WORKSPACE};
@@ -1030,6 +1030,82 @@ fn test_view_base_links() {
     assert!(
         f.len() == 1 && f[0].description == [segment("Lists the codes, as base#3 asks.", "")],
         "the findings changes are {f:?}, want today's one, of codes, its description in plain text"
+    );
+}
+
+/// Given a base, each stage's file that changed since the base has its diff
+/// from the base's file of its path in the same stage, as viewChanges gives
+/// it through Model.AddSince, and a file that didn't change has none: x ×
+/// calc's failure is "wrong" at the base and "worse" at the head, and its
+/// notes.txt is the same at both. Go tests AddSince on models alone, not
+/// through BuildView.
+#[test]
+fn test_view_since() {
+    let rev = |failure: &str| {
+        let suite = Suite {
+            name: "calc".to_owned(),
+            description: "Runs calc.".to_owned(),
+            consumes: RAW_INPUT.to_owned(),
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            probe: Some(false),
+            ..Suite::default()
+        };
+        workspace(&[
+            ("testdata/hypercase.json", root_registry(vec![suite])),
+            (
+                "testdata/sheet/x.txtar",
+                format!(
+                    "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/failure --\n{failure}\n-- out/calc/inputs --\n-- out/calc/notes.txt --\nthe same\n-- out/calc/outcome --\nfailed\n"
+                ),
+            ),
+        ])
+    };
+    let g = gittest::Repo::new();
+    g.write(&rev("wrong"));
+    g.commit("the base");
+    g.write(&rev("worse"));
+    let m = build_view(&ViewOptions {
+        dir: g.dir.clone(),
+        env: Some(gittest::env()),
+        base: "HEAD".to_owned(),
+        ..ViewOptions::default()
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+    let stage = m
+        .corpora
+        .iter()
+        .flat_map(|c| &c.rows)
+        .filter(|r| r.input == "sheet/x")
+        .flat_map(|r| &r.stages)
+        .find(|s| s.id == "out/calc")
+        .unwrap_or_else(|| panic!("sheet/x has no stage out/calc: {:?}", m.corpora));
+    let since: BTreeMap<&str, Option<&FileDiff>> = stage
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.since.as_ref()))
+        .collect();
+    let failure = FileDiff {
+        path: "failure".to_owned(),
+        how: "changed".to_owned(),
+        diff: LineDiff {
+            added: vec![[1, 1]],
+            removed: vec![Removed {
+                at: 1,
+                from: 1,
+                lines: strs(&["wrong"]),
+            }],
+        },
+    };
+    let want = BTreeMap::from([("failure", Some(&failure)), ("notes.txt", None)]);
+    assert_eq!(since, want, "out/calc's files' diffs since the base");
+    assert!(
+        stage.gone.is_empty(),
+        "out/calc's files gone since the base: {:?}, want none",
+        stage.gone
     );
 }
 
