@@ -24,8 +24,10 @@ use crate::internal::view::{
 /// a file and a line changed are the report's.
 #[test]
 fn test_view_kinds() {
-    // Every rank, in order. Go counts them from its rank names; the match
-    // fails to build where a rank is added and isn't listed here.
+    // Every rank. Go counts them from its rank names; the match fails to
+    // build where a rank is added and isn't listed here. Each rank's kind
+    // is the one at the rank's place in the report's order, as Go indexes
+    // the kinds by the rank, so a rank moved in that order fails too.
     let ranks = [
         Rank::OutcomeChanged,
         Rank::Disappeared,
@@ -42,7 +44,8 @@ fn test_view_kinds() {
             | Rank::Appeared => {}
         }
     }
-    for (i, r) in ranks.iter().enumerate() {
+    for r in ranks {
+        let i = r as usize;
         assert_eq!(
             KINDS[i],
             r.to_string(),
