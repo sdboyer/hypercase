@@ -1,75 +1,87 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/matrix.go (6e78c84).
+// Ported from github.com/sdboyer/hypercase/internal/report/matrix.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
 
 use super::links::Linker;
-use super::load::{CaseKey, CellKey, Snapshot};
-use super::{Change, Property, Rank, Text};
+use super::load::{CaseKey, InputKey, Snapshot};
+use super::{Change, Flaw, Rank, Text};
 
-/// One corpus at B: its cases by its columns.
+/// One corpus at B: its inputs by its tests.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Matrix {
     pub corpus: String,
     /// Its corpus type's description, or empty.
     pub description: Text,
     /// By name.
-    pub columns: Vec<Column>,
-    /// By case.
+    pub tests: Vec<Test>,
+    /// By input.
     pub rows: Vec<Row>,
 }
 
-/// One of a corpus's columns: each the registries at B claim over the
-/// corpus, and each that some cell or gaps line names.
+/// One of a corpus's tests: each the registries at B claim over the
+/// corpus, and each that some case or gaps line names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Column {
+pub struct Test {
     pub name: String,
-    /// Empty for a column no registry claims.
+    /// Empty for a test no registry claims.
     pub description: Text,
 }
 
-/// One case of a corpus.
+/// One input of a corpus.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Row {
-    pub case: String,
+    pub input: String,
     pub description: Text,
-    pub properties: Vec<Property>,
-    /// One per column, in the matrix's column order.
-    pub cells: Vec<Cell>,
+    pub flaws: Vec<Flaw>,
+    /// One per test, in the matrix's test order.
+    pub cases: Vec<Case>,
 }
 
-/// One cell of the matrix.
+/// One case of the matrix.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Cell {
-    pub column: String,
-    /// The cell exists: its outcome file does.
+pub struct Case {
+    pub test: String,
+    /// The case exists: its outcome file does.
     pub present: bool,
-    /// Its outcome, as the outcome file holds it less its newline: empty
-    /// for a cell that isn't. It is bytes, as the file holds it.
+    /// Its outcome, as the outcome file has it less its newline: empty for
+    /// a case that isn't. It is bytes, as the file has it.
     pub outcome: Vec<u8>,
     /// The outcome's first word, as `outcome` is.
     pub state: String,
-    /// The text of the gaps line that marks the cell, or empty.
+    /// The text of the gaps line that marks the case, or empty.
     pub gap: Text,
-    /// A line marks the cell, and the cell exists.
-    pub frozen: bool,
-    /// The cell changed between A and B, and `change` says how.
+    /// The line of `gap` is a `variant/*` line of the base's, which marks
+    /// the case of a hand-written variant whose failure is the base's.
+    pub shared: bool,
+    /// The run fails the case as committed: its outcome says failed or
+    /// panicked and no gaps line marks it, it says skipped under a test
+    /// that skips nothing, or a gaps line marks it and it says passed, a
+    /// gap that is closed. A gaps line on a case that ran nothing does
+    /// neither this nor `known_gap`.
+    pub fails: bool,
+    /// A gaps line marks the case and its test passed, so the gap is
+    /// closed.
+    pub closed: bool,
+    /// A gaps line marks a case the run runs, and judges failed.
+    pub known_gap: bool,
+    /// The case changed between A and B, and `change` says how.
     pub changed: bool,
     pub change: Rank,
 }
 
-/// Each corpus the registries at B declare, by name. `props` holds each
-/// property's description. Go: matrices.
+/// Each corpus the registries at B declare, by name. `flaws` has each
+/// flaw's description. Go: matrices.
 pub(super) fn matrices(
     b: &Snapshot,
     changes: &[Change],
-    props: &BTreeMap<String, String>,
+    flaws: &BTreeMap<String, String>,
     links: &Linker,
 ) -> Vec<Matrix> {
     let mut changed: BTreeMap<(&str, &str), Rank> = BTreeMap::new();
     for ch in changes {
         if ch.rank != Rank::Disappeared {
-            changed.insert((&ch.case, &ch.column), ch.rank);
+            changed.insert((&ch.input, &ch.test), ch.rank);
         }
     }
     let mut out = Vec::new();
@@ -77,60 +89,62 @@ pub(super) fn matrices(
         let mut m = Matrix {
             description: links.text(b.types.get(&corpus).map_or(b"", |d| d.as_bytes())),
             corpus,
-            columns: Vec::new(),
+            tests: Vec::new(),
             rows: Vec::new(),
         };
         let corpus = &m.corpus;
-        let mut cols = b.columns_over(corpus);
-        for k in b.cells.keys() {
+        let mut tests = b.tests_over(corpus);
+        for k in b.cases.keys() {
             if k.c.corpus == *corpus {
-                cols.insert(k.column.clone());
+                tests.insert(k.test.clone());
             }
         }
         for k in b.gaps.keys() {
             if k.c.corpus == *corpus {
-                cols.insert(k.column.clone());
+                tests.insert(k.test.clone());
             }
         }
-        for name in cols {
+        for name in tests {
             let description = b
-                .column(corpus, &name)
+                .test(corpus, &name)
                 .map(|c| links.text(c.description.as_bytes()))
                 .unwrap_or_default();
-            m.columns.push(Column { name, description });
+            m.tests.push(Test { name, description });
         }
-        // The cases of a map sort by their keys' order.
-        let cases: Vec<&CaseKey> = b.cases.keys().filter(|k| k.corpus == *corpus).collect();
-        for k in cases {
+        // The inputs of a map sort by their keys' order.
+        let inputs: Vec<&InputKey> = b.inputs.keys().filter(|k| k.corpus == *corpus).collect();
+        for k in inputs {
             let mut row = Row {
-                case: k.string(),
-                description: links.text(&b.cases[k].description),
-                properties: b.properties(k, props, links),
-                cells: Vec::new(),
+                input: k.to_string(),
+                description: links.text(&b.inputs[k].description),
+                flaws: b.stated_flaws(k, flaws, links),
+                cases: Vec::new(),
             };
-            for col in &m.columns {
-                let ck = CellKey {
+            for test in &m.tests {
+                let ck = CaseKey {
                     c: k.clone(),
-                    column: col.name.clone(),
+                    test: test.name.clone(),
                 };
-                let mut cell = Cell {
-                    column: col.name.clone(),
-                    ..Cell::default()
+                let mut kase = Case {
+                    test: test.name.clone(),
+                    ..Case::default()
                 };
-                if let Some(c) = b.cells.get(&ck) {
-                    cell.present = true;
-                    cell.outcome = c.line.clone();
-                    cell.state = c.state().to_owned();
+                if let Some(c) = b.cases.get(&ck) {
+                    kase.present = true;
+                    kase.outcome = c.line.clone();
+                    kase.state = c.state().to_owned();
                 }
                 if let Some(text) = b.gaps.get(&ck) {
-                    cell.gap = links.text(text);
-                    cell.frozen = cell.present;
+                    kase.gap = links.text(text);
+                    kase.shared = b.shared.contains(&ck);
                 }
-                if let Some(&r) = changed.get(&(row.case.as_str(), col.name.as_str())) {
-                    cell.changed = true;
-                    cell.change = r;
+                let v = b.judge(&ck);
+                (kase.fails, kase.closed, kase.known_gap) = (v.fails, v.closed, v.known_gap);
+                if let Some(&r) = changed.get(&(row.input.as_str(), test.name.as_str())) {
+                    kase.changed = true;
+                    kase.change = r;
                 }
-                row.cells.push(cell);
+                row.cases.push(kase);
             }
             m.rows.push(row);
         }

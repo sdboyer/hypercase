@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/main_test.go (6e78c84).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/main_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 //
 // Go's tests of the command call its run function in the package, as these
@@ -98,50 +98,53 @@ pub(crate) fn marshal(r: &Registry) -> String {
     String::from_utf8(r.marshal()).expect("a registry is UTF-8")
 }
 
-/// An archive with an inputs file for each cell that ran and has none, as
-/// the update writes one for a cell whose output declarations give no
-/// ranges: each of the cell's files, its product's named via/<lift>/<path>,
+/// An archive with an inputs file for each case that ran and has none, as
+/// the update writes one for a case whose output declarations give no
+/// ranges: each of the case's files, its product's named via/<lift>/<path>,
 /// by its path line alone. So a fixture written without inputs files is
-/// what an update would commit, and the report finds no cell that ran
+/// what an update would commit, and the report finds no case that ran
 /// without one. Each inputs file is added after the archive's last section,
-/// and an archive that doesn't end with a newline is returned as it is. Go:
-/// mapped.
+/// and an archive that doesn't end with a newline is returned as it is. A
+/// skipped case gets none, as from the update, which writes skipped only
+/// where a probe skips the case: a fixture that commits one gives its test
+/// a probe, since the loader reads a skipped case in a test with none as
+/// one a run runs, which has an inputs file. Go: mapped.
 pub(crate) fn mapped(data: &str) -> String {
     if !data.ends_with('\n') {
         return data.to_owned();
     }
     #[derive(Default)]
-    struct Cell {
+    struct Case {
         ran: bool,
         has: bool,
         files: Vec<revmap::File>,
     }
-    let mut cells: BTreeMap<String, Cell> = BTreeMap::new(); // by the cell's directory, <prefix>out/<column>/
+    let mut cases: BTreeMap<String, Case> = BTreeMap::new(); // by the case's directory, <prefix>out/<test>/
     let mut order: Vec<String> = Vec::new();
-    fn cell_of<'a>(
-        cells: &'a mut BTreeMap<String, Cell>,
+    fn case_of<'a>(
+        cases: &'a mut BTreeMap<String, Case>,
         order: &mut Vec<String>,
         dir: String,
-    ) -> &'a mut Cell {
-        if !cells.contains_key(&dir) {
+    ) -> &'a mut Case {
+        if !cases.contains_key(&dir) {
             order.push(dir.clone());
         }
-        cells.entry(dir).or_default()
+        cases.entry(dir).or_default()
     }
     for s in archive::parse(data.as_bytes()).sections {
-        let (case, rest) = archive::split_input(&s.name);
-        let prefix = match case {
-            Some((_, "")) => continue, // a section no case holds
+        let (input, rest) = archive::split_input(&s.name);
+        let prefix = match input {
+            Some((_, "")) => continue, // a section no input has
             Some((kind, name)) => format!("{}/{name}/", kind.as_str()),
             None => String::new(),
         };
         let (top, below) = rest.split_once('/').unwrap_or((rest, ""));
-        let (col, file) = below.split_once('/').unwrap_or((below, ""));
-        if col.is_empty() || file.is_empty() {
+        let (test, file) = below.split_once('/').unwrap_or((below, ""));
+        if test.is_empty() || file.is_empty() {
             continue;
         }
         if top == OUT {
-            let c = cell_of(&mut cells, &mut order, format!("{prefix}{OUT}/{col}/"));
+            let c = case_of(&mut cases, &mut order, format!("{prefix}{OUT}/{test}/"));
             if file == OUTCOME_FILE {
                 c.ran = archive::parse_outcome(&s.data)
                     .is_ok_and(|o| o.state() != SKIPPED && o.state() != STOPPED);
@@ -154,7 +157,7 @@ pub(crate) fn mapped(data: &str) -> String {
                 });
             }
         } else if top == VIA {
-            let c = cell_of(&mut cells, &mut order, format!("{prefix}{OUT}/{col}/"));
+            let c = case_of(&mut cases, &mut order, format!("{prefix}{OUT}/{test}/"));
             c.files.push(revmap::File {
                 path: rest.as_bytes().to_vec(),
                 ..revmap::File::default()
@@ -163,7 +166,7 @@ pub(crate) fn mapped(data: &str) -> String {
     }
     let mut data = data.to_owned();
     for dir in &order {
-        let c = &cells[dir];
+        let c = &cases[dir];
         if c.ran && !c.has {
             data.push_str(&format!("-- {dir}{} --\n", revmap::NAME));
             data.push_str(&String::from_utf8(revmap::format(&c.files)).expect("UTF-8 paths"));
@@ -172,7 +175,7 @@ pub(crate) fn mapped(data: &str) -> String {
     data
 }
 
-/// A column over the corpus `corpus` that reads its raw input, and
+/// A test over the corpus `corpus` that reads its raw input, and
 /// probes nothing. Go: the registry.Suite literals of the tests, each with
 /// Consumes registry.RawInput and Probe new(false).
 pub(crate) fn suite(name: &str, description: &str, corpus: &str) -> Suite {
@@ -205,7 +208,12 @@ pub(crate) fn module_registry() -> Registry {
             description: "A loop.".to_owned(),
         }],
         suites: vec![
-            suite("calc", "Runs calc.", "sheet"),
+            // calc has a probe, which skips the fixtures' sheets with no
+            // formulas.
+            Suite {
+                probe: Some(true),
+                ..suite("calc", "Runs calc.", "sheet")
+            },
             suite("evaluate", "Evaluates.", "sheet"),
         ],
         ..Registry::default()
@@ -309,7 +317,6 @@ pub(crate) fn golden(name: &str, got: &str) {
 /// Go: TestText. The plain-text report of the sheets fixture, whose change
 /// is the walkthrough's, with one change of each rank.
 #[test]
-#[ignore = "catch-up: C5"]
 fn test_text() {
     let (g, a, b) = sheets();
     golden(
