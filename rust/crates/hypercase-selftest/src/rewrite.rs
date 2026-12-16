@@ -109,12 +109,12 @@ pub const RULES: &[Rule] = &[
         why: NAME_NEW,
         fires: 1,
     },
-    // TestTAfterReturn, which has no counterpart.
+    // TestTAfterReturn, whose self-test can't pass.
     Rule {
         scope: "testdata/transcripts/TestTAfterReturn.txt",
         from: "hypercase: a failure came on the T of echo on straggler after its run returned. Wait for the goroutines the run starts before it returns.\n",
         to: "",
-        why: "a test's threads are scoped to its run, which borrows T for it, so none calls T once the run has returned, and the Go test whose point that call is has no counterpart: no self-test reads this transcript, which parses once the panic's line, printed outside any test, is gone",
+        why: "a test's threads are scoped to its run, which borrows T for it, so none calls T once the run has returned, and the Go test whose point that call is can't be written so that it passes: pending.txt lists its self-test, by the reason form, and the transcript parses once the panic's line, printed outside any test, is gone",
         fires: 1,
     },
     // TestTMisuse.

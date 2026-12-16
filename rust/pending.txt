@@ -1,1 +1,3 @@
 . TestLiftNoProduct form
+. TestRunCantSkip form
+. TestTAfterReturn form

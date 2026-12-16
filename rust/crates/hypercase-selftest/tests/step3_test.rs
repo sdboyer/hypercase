@@ -3,11 +3,10 @@
 
 //! Step 3: archives.
 //!
-//! Go's TestRunCantSkip has no counterpart: a test has no way to skip its
-//! case, as hypercase's T documents, with a compile_fail doctest. Nor has
-//! Go's TestTRunOffGoroutine, whose T.Run hypercase's T has none of, nor
-//! its TestTAfterReturn: a test's threads are scoped to its run, which
-//! borrows T for it, so none calls T once the run has returned.
+//! Go's TestTRunOffGoroutine has no counterpart: hypercase's T has no
+//! T.Run, as its compile_fail doctest shows. Go's TestRunCantSkip and
+//! TestTAfterReturn can't be written so that they pass, and pending.txt
+//! lists them, by the reason form.
 
 mod common;
 
@@ -615,6 +614,28 @@ fn test_outputs_file_and_directory() {
     });
 }
 
+/// A test that skips its case fails it: a probe decides which inputs are
+/// for a suite.
+///
+/// hypercase's T has no way to skip a case, as its compile_fail doctest
+/// shows, so the fixture's do/skip, which Go's test gives to t.Skip, is no
+/// instruction here, and the run fails on it as on any file that isn't
+/// one, with another message: pending.txt lists the test, by the reason
+/// form.
+#[test]
+fn test_run_cant_skip() {
+    run("TestRunCantSkip", || {
+        let mut s = sandbox("TestRunCantSkip", "skip");
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &["The test skipped its case: not today.\nA test can't skip a case: a probe decides which inputs are for a suite."],
+        );
+        s.result(&r, "script/skip/echo", Status::Fail);
+        s.done();
+    });
+}
+
 /// A test that writes two errors, or asks Has of no flaw, misuses T, a
 /// fault of its case; and one that fails through Fail fails with no
 /// message, which says so. Each fails its case, and the update writes
@@ -827,6 +848,34 @@ fn test_t_cleanup() {
                 ("out/echo/outcome", "failed\n"),
             ],
             &[],
+        );
+        s.done();
+    });
+}
+
+/// A thread of the test's that calls T once the run has returned panics,
+/// since the case's files and verdict are made: what it says names the
+/// test and the archive.
+///
+/// T is borrowed for the run, so no thread of a test's outlives it, as
+/// hypercase's T documents, and the fixture's do/late, whose goroutine in
+/// Go's test calls T once the run has returned, is no instruction here:
+/// the run fails on it as on any file that isn't one. pending.txt lists the
+/// test, by the reason form.
+#[test]
+fn test_t_after_return() {
+    run("TestTAfterReturn", || {
+        let mut s = sandbox("TestTAfterReturn", "basic");
+        s.write(
+            "testdata/script/straggler.txtar",
+            b"A test whose goroutine outlives its run.\n-- in/do/late --\ntoo late\n",
+            "a case whose test leaves a goroutine running",
+        );
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        s.contains(
+            &r,
+            &["hypercase: a failure came on the T of echo on straggler after its run returned. Wait for the goroutines the run starts before it returns."],
         );
         s.done();
     });
