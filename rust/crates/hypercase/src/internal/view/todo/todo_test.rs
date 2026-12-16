@@ -657,6 +657,21 @@ fn test_todo_gone_input_name() {
     assert_eq!(got, want, "csv/prices's changes, by address, and names");
 }
 
+/// A misplaced gaps line that no problem names has no place: broken ×
+/// resolve, with the model's problems gone, is misplaced, with its issue
+/// and no place. No test of Go's has a misplaced case without its problem.
+#[test]
+fn test_todo_misplaced_no_problem() {
+    let mut m = sheets_todo();
+    m.problems = Vec::new();
+    let td = todo_of(m);
+    let c = todo_case(&td, "sheet/divide/variant/broken#resolve");
+    assert!(
+        c.r#where.is_empty() && c.issue.as_ref().is_some_and(|i| i.text == "#5"),
+        "the misplaced line's case {c:?}, want its issue #5 and no place"
+    );
+}
+
 /// Go: TestNatural. Runs of digits compare by value, the rest as bytes.
 #[test]
 fn test_natural() {
