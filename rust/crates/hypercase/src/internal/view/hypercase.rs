@@ -1,10 +1,20 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/hypercase.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde::{Deserialize, Serialize};
 
-use super::Path;
-use crate::internal::json;
+use super::{
+    BASE, Case, Corpus, LIFT, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
+    plain_text, sections_of,
+};
+use crate::archive::{SKIPPED, STOPPED};
+use crate::internal::registry::RAW_INPUT;
+use crate::internal::{base64, json};
+
+#[cfg(test)]
+pub(crate) mod hypercase_test;
 
 /// The revision's hypercases, laid out as a page shows them. Down its side
 /// are inputs, archives' bases, grouped by their corpus's type, in row
@@ -334,4 +344,739 @@ pub struct Member {
     /// or has files, which nothing else shows.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub opens: bool,
+}
+
+/// The matrix of a model's types, tests, corpora and archives. Go:
+/// NewMatrix.
+pub fn new_matrix(m: &Model) -> Matrix {
+    let g = new_graph(m);
+    let mut mx = Matrix {
+        order: g.order.clone(),
+        ..Matrix::default()
+    };
+    let reached: BTreeSet<&str> = m
+        .corpora
+        .iter()
+        .flat_map(|c| c.tests.iter().map(String::as_str))
+        .collect();
+    let at: BTreeMap<&str, usize> = g
+        .order
+        .iter()
+        .enumerate()
+        .map(|(i, id)| (id.as_str(), i))
+        .collect();
+    let mut by_type: BTreeMap<&str, Vec<&Test>> = BTreeMap::new();
+    for c in &m.tests {
+        if reached.contains(c.name.as_str()) {
+            by_type.entry(g.consumes_of(&c.name)).or_default().push(c);
+        }
+    }
+    let ids: Vec<&str> = g.order.iter().map(String::as_str).chain([""]).collect();
+    for &id in &ids {
+        let Some(cs) = by_type.get_mut(id) else {
+            continue;
+        };
+        // Go: slices.SortStableFunc.
+        cs.sort_by(|a, b| {
+            test_rank(a, &at)
+                .cmp(&test_rank(b, &at))
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        let mut cg = TestGroup {
+            r#type: id.to_owned(),
+            tests: Vec::new(),
+        };
+        for c in cs.iter() {
+            cg.tests.push(MatrixTest {
+                name: c.name.clone(),
+                variants: vec![c.name.clone()],
+                expands: Vec::new(),
+            });
+            mx.tests.push(c.name.clone());
+        }
+        mx.test_groups.push(cg);
+    }
+
+    let decls: BTreeMap<&str, &Test> = m.tests.iter().map(|c| (c.name.as_str(), c)).collect();
+    let none = Test::default();
+    let sections = sections_of(m);
+    let mut corpora_of: BTreeMap<&str, Vec<&Corpus>> = BTreeMap::new();
+    for c in &m.corpora {
+        corpora_of.entry(c.r#type.as_str()).or_default().push(c);
+    }
+    for &id in &ids {
+        let Some(cs) = corpora_of.get(id) else {
+            continue;
+        };
+        let mut rg = RowGroup {
+            r#type: id.to_owned(),
+            corpora: cs.iter().map(|c| c.name.clone()).collect(),
+            reach: Vec::new(),
+            inputs: Vec::new(),
+        };
+        for cg in &mx.test_groups {
+            rg.reach.push(reach(&g, cs, cg, &decls, &none));
+        }
+        for c in cs {
+            rg.inputs
+                .extend(new_inputs(&g, c, &mx.tests, &decls, &none, &sections));
+        }
+        mx.rows.push(rg);
+    }
+    mx.expand();
+    mx
+}
+
+/// The axes of a hypercase, in their order. Go: axes.
+const AXES: [&str; 3] = [AXIS_VARIANTS, AXIS_PATHS, AXIS_TEST_VARIANTS];
+
+impl Matrix {
+    /// Records the axes each hypercase expands, those with more than one
+    /// member, and from them those each input, each test and the matrix
+    /// expand. Go: Matrix.expand.
+    fn expand(&mut self) {
+        // Each test's test group, and its place in it.
+        let mut tests = Vec::new();
+        for (gi, cg) in self.test_groups.iter().enumerate() {
+            for ti in 0..cg.tests.len() {
+                tests.push((gi, ti));
+            }
+        }
+        let mut of_test: Vec<BTreeSet<&str>> = vec![BTreeSet::new(); tests.len()];
+        let mut all = BTreeSet::new();
+        let test_groups = &self.test_groups;
+        for rg in &mut self.rows {
+            for input in &mut rg.inputs {
+                let mut of = BTreeSet::new();
+                let variants = input.variants.len();
+                for (hi, h) in input.hypercases.iter_mut().enumerate() {
+                    let (g, t) = tests[hi];
+                    let extent = |ax: &str| match ax {
+                        AXIS_VARIANTS => variants,
+                        AXIS_PATHS => rg.reach[g].paths.as_ref().map_or(0, Vec::len),
+                        _ => test_groups[g].tests[t].variants.len(),
+                    };
+                    h.expands = Vec::new();
+                    for ax in AXES {
+                        if extent(ax) > 1 {
+                            h.expands.push(ax.to_owned());
+                            of.insert(ax);
+                            of_test[hi].insert(ax);
+                            all.insert(ax);
+                        }
+                    }
+                }
+                input.expands = in_order(&of, &[AXIS_VARIANTS, AXIS_PATHS]);
+            }
+        }
+        for (i, &(g, t)) in tests.iter().enumerate() {
+            self.test_groups[g].tests[t].expands = in_order(&of_test[i], &[AXIS_TEST_VARIANTS]);
+        }
+        self.expands = in_order(&all, &AXES);
+    }
+}
+
+/// The axes of a set among some, in their order. Go: inOrder.
+fn in_order(set: &BTreeSet<&str>, some: &[&str]) -> Vec<String> {
+    some.iter()
+        .filter(|ax| set.contains(*ax))
+        .map(|ax| (*ax).to_owned())
+        .collect()
+}
+
+/// Orders a test group's tests: suites, then lifts, by where the type each
+/// makes is in lift order, then the tests no registry lists. Go: testRank.
+fn test_rank(c: &Test, at: &BTreeMap<&str, usize>) -> usize {
+    match c.kind.as_str() {
+        SUITE => 0,
+        LIFT => 1 + at.get(c.to.as_str()).copied().unwrap_or(0),
+        _ => 1 + at.len(),
+    }
+}
+
+/// The lift graph of a model: its type nodes in lift order, the type each
+/// test consumes, and which types each reaches through lifts. Go: graph.
+struct Graph {
+    order: Vec<String>,
+    /// Each test's type: a suite's, the type a lift goes from. A test no
+    /// registry lists, or that two claim, has none.
+    consumes: BTreeMap<String, String>,
+    /// For each type, the types it reaches through lifts, its own among
+    /// them.
+    reaches: BTreeMap<String, BTreeSet<String>>,
+    /// The corpora a test that two registries claim runs over: it may be a
+    /// lift, of which the model has no edge, so what they reach past it
+    /// isn't known.
+    unknown: BTreeSet<String>,
+}
+
+impl Graph {
+    /// The type a test consumes, or empty for one that has none. Go:
+    /// graph.consumes[test].
+    fn consumes_of(&self, test: &str) -> &str {
+        self.consumes.get(test).map_or("", String::as_str)
+    }
+
+    /// Whether a corpus reaches a test's type through lifts: its type is the
+    /// test's, or reaches it, or the test consumes the corpus's raw input
+    /// view, or the raw input view of several corpora, which every corpus
+    /// has. Where a test two registries claim runs over the corpus, it is
+    /// true for every test whose type the model knows: that test may be a
+    /// lift, and what the corpus reaches past it isn't known. Go:
+    /// graph.byType.
+    fn by_type(&self, c: &Corpus, test: &str) -> bool {
+        let t = self.consumes_of(test);
+        !t.is_empty()
+            && (self.reaches.get(&c.r#type).is_some_and(|r| r.contains(t))
+                || t == raw_id(&c.name)
+                || t == RAW_INPUT
+                || self.unknown.contains(&c.name))
+    }
+}
+
+/// Go: newGraph.
+fn new_graph(m: &Model) -> Graph {
+    let mut g = Graph {
+        order: Vec::new(),
+        consumes: BTreeMap::new(),
+        reaches: BTreeMap::new(),
+        unknown: BTreeSet::new(),
+    };
+    let known: BTreeSet<&str> = m.types.iter().map(|t| t.id.as_str()).collect();
+    let ids: Vec<&str> = known.iter().copied().collect();
+    let mut lifts: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); // a type → the types lifts from it make
+    for c in &m.tests {
+        match c.kind.as_str() {
+            SUITE => {
+                g.consumes.insert(c.name.clone(), c.consumes.clone());
+            }
+            LIFT => {
+                g.consumes.insert(c.name.clone(), c.from.clone());
+                if known.contains(c.from.as_str()) && known.contains(c.to.as_str()) {
+                    let tos = lifts.entry(c.from.as_str()).or_default();
+                    if !tos.contains(&c.to.as_str()) {
+                        tos.push(&c.to);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let type_of: BTreeMap<&str, &str> = m
+        .corpora
+        .iter()
+        .map(|c| (c.name.as_str(), c.r#type.as_str()))
+        .collect();
+    // The model gives a test two registries claim the kind of the first, so
+    // any of them may be a lift.
+    for c in &m.tests {
+        if c.conflict {
+            g.unknown.extend(c.corpora.iter().flatten().cloned());
+        }
+    }
+    // The order walks lifts; no lift goes to a raw input view, so each is a
+    // root, and moves after to just before its corpus type.
+    let mut next: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut into: BTreeSet<&str> = BTreeSet::new();
+    for (&from, tos) in &lifts {
+        let mut sorted = tos.clone();
+        sorted.sort();
+        next.insert(from, sorted);
+        into.extend(tos.iter().copied());
+    }
+    // The reverse of a postorder that starts from the last root and walks
+    // each type's successors last first is a topological order that keeps
+    // the roots, and each type's successors, in ID order.
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let roots: Vec<&str> = ids
+        .iter()
+        .copied()
+        .filter(|id| !into.contains(id))
+        .collect();
+    let mut order = walk_from(&roots, &next, &mut seen);
+    order.extend(walk_from(&ids, &next, &mut seen));
+    // A raw input view has no successor but its corpus type, so moving it
+    // to just before the type keeps the order topological.
+    let mut raw_of: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut moved: BTreeSet<&str> = BTreeSet::new();
+    for t in &m.types {
+        let to = type_of.get(t.corpus.as_str()).copied().unwrap_or("");
+        if t.raw && known.contains(to) {
+            raw_of.entry(to).or_default().push(&t.id);
+            moved.insert(&t.id);
+        }
+    }
+    for id in order {
+        if !moved.contains(id) {
+            if let Some(raws) = raw_of.get_mut(id) {
+                raws.sort();
+                g.order.extend(raws.iter().map(|r| (*r).to_owned()));
+            }
+            g.order.push(id.to_owned());
+        }
+    }
+
+    for &id in &ids {
+        let mut r = BTreeSet::new();
+        visit(id, &lifts, &mut r);
+        g.reaches.insert(id.to_owned(), r);
+    }
+    g
+}
+
+/// The reverse of the postorder of a walk from each of `starts` that
+/// `seen` doesn't have, last first, each type's successors in `next` last
+/// first; `seen` gains each type walked. Go: newGraph's from.
+fn walk_from<'a>(
+    starts: &[&'a str],
+    next: &BTreeMap<&'a str, Vec<&'a str>>,
+    seen: &mut BTreeSet<&'a str>,
+) -> Vec<&'a str> {
+    fn walk<'a>(
+        id: &'a str,
+        next: &BTreeMap<&'a str, Vec<&'a str>>,
+        seen: &mut BTreeSet<&'a str>,
+        post: &mut Vec<&'a str>,
+    ) {
+        seen.insert(id);
+        for &n in next.get(id).into_iter().flatten().rev() {
+            if !seen.contains(n) {
+                walk(n, next, seen, post);
+            }
+        }
+        post.push(id);
+    }
+    let mut post = Vec::new();
+    for &id in starts.iter().rev() {
+        if !seen.contains(id) {
+            walk(id, next, seen, &mut post);
+        }
+    }
+    post.reverse();
+    post
+}
+
+/// Adds to `r` the type `id`, and each type lifts reach from it. Go:
+/// newGraph's visit.
+fn visit<'a>(id: &'a str, lifts: &BTreeMap<&'a str, Vec<&'a str>>, r: &mut BTreeSet<String>) {
+    r.insert(id.to_owned());
+    for &n in lifts.get(id).into_iter().flatten() {
+        if !r.contains(n) {
+            visit(n, lifts, r);
+        }
+    }
+}
+
+/// The ID of the type node of a corpus's raw input view. Go: rawID.
+fn raw_id(corpus: &str) -> String {
+    format!("raw:{corpus}")
+}
+
+/// What the corpora of one type reach of a test group. `none` is the zero
+/// test, a test no registry lists, whose declaration `decls` lacks. Go:
+/// reach.
+fn reach(
+    g: &Graph,
+    corpora: &[&Corpus],
+    cg: &TestGroup,
+    decls: &BTreeMap<&str, &Test>,
+    none: &Test,
+) -> Reach {
+    let mut r = Reach::default();
+    for c in corpora {
+        for t in &cg.tests {
+            r.by_type = r.by_type || g.by_type(c, &t.name);
+        }
+    }
+    let of = |name: &str| corpora.iter().any(|c| c.name == name);
+    let mut paths: Vec<Vec<String>> = Vec::new();
+    for t in &cg.tests {
+        // A test no registry lists runs over no corpus.
+        let decl = decls.get(t.name.as_str()).copied().unwrap_or(none);
+        let decl_corpora = decl.corpora.as_deref().unwrap_or_default();
+        let decl_paths = decl.paths.as_deref().unwrap_or_default();
+        if decl.kind.is_empty() || !decl_corpora.iter().any(|c| of(c)) {
+            continue;
+        }
+        // A test over the corpora that records no path from one of them, as
+        // one two registries claim doesn't, leaves the group's paths from
+        // them unknown.
+        for c in corpora {
+            if decl_corpora.contains(&c.name) && !decl_paths.iter().any(|p| p.corpus == c.name) {
+                return r;
+            }
+        }
+        for p in decl_paths {
+            if !of(&p.corpus) {
+                continue;
+            }
+            if !paths.contains(&p.lifts) {
+                paths.push(p.lifts.clone());
+            }
+        }
+    }
+    // Go: slices.SortFunc with slices.Compare, which Vec's Ord is.
+    paths.sort();
+    r.paths = Some(paths);
+    r
+}
+
+/// A corpus's inputs, one for each archive, in the order of its rows. Go:
+/// newInputs.
+fn new_inputs(
+    g: &Graph,
+    corpus: &Corpus,
+    tests: &[String],
+    decls: &BTreeMap<&str, &Test>,
+    none: &Test,
+    sections: &BTreeMap<&str, BTreeMap<&str, &Section>>,
+) -> Vec<Input> {
+    let mut by_archive: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
+    let mut order = Vec::new();
+    for r in &corpus.rows {
+        if !by_archive.contains_key(r.archive.as_str()) {
+            order.push(r.archive.as_str());
+        }
+        by_archive.entry(r.archive.as_str()).or_default().push(r);
+    }
+    order
+        .into_iter()
+        .map(|a| {
+            new_input(
+                g,
+                corpus,
+                &by_archive[a],
+                tests,
+                decls,
+                none,
+                sections.get(a),
+            )
+        })
+        .collect()
+}
+
+/// Go: newInput.
+fn new_input(
+    g: &Graph,
+    corpus: &Corpus,
+    rows: &[&Row],
+    tests: &[String],
+    decls: &BTreeMap<&str, &Test>,
+    none: &Test,
+    secs: Option<&BTreeMap<&str, &Section>>,
+) -> Input {
+    let mut input = Input {
+        corpus: corpus.name.clone(),
+        archive: rows[0].archive.clone(),
+        name: archive_name(&rows[0].archive),
+        ..Input::default()
+    };
+    let mut base = None;
+    let mut made: BTreeMap<&str, &Row> = BTreeMap::new();
+    for &r in rows {
+        match r.kind.as_str() {
+            BASE => base = Some(r),
+            PERTURBATION_VARIANT => {
+                made.insert(r.name.as_str(), r);
+            }
+            _ => {}
+        }
+    }
+    // The rows of the variants, in the order of the input's variants: None
+    // for a perturbation that made no variant.
+    let mut vrows: Vec<Option<&Row>> = Vec::new();
+    for &r in rows {
+        if r.kind != PERTURBATION_VARIANT {
+            input.variants.push(new_variant(r, secs));
+            vrows.push(Some(r));
+        }
+    }
+    let mut names: BTreeSet<&str> = BTreeSet::new();
+    let mut owner: BTreeMap<&str, &str> = BTreeMap::new();
+    for tr in &corpus.perturbations {
+        names.insert(tr.name.as_str());
+        owner.insert(tr.name.as_str(), tr.owner.as_str());
+    }
+    names.extend(made.keys().copied());
+    for name in names {
+        if let Some(&r) = made.get(name) {
+            input.variants.push(new_variant(r, secs));
+            vrows.push(Some(r));
+            continue;
+        }
+        let Some(base) = base else {
+            continue;
+        };
+        let mut v = Variant {
+            input: format!("{}/{PERTURBATION_VARIANT}/{name}", base.input),
+            kind: PERTURBATION_VARIANT.to_owned(),
+            name: name.to_owned(),
+            ..Variant::default()
+        };
+        // Only the owner's update writes a declined section.
+        let declined =
+            secs.and_then(|s| s.get(format!("{PERTURBATION_VARIANT}/{name}/declined").as_str()));
+        if let Some(d) = declined {
+            v.declined = Some(Declined {
+                reason: section_text(d).trim().to_owned(),
+            });
+        } else if !owner.get(name).copied().unwrap_or("").is_empty() {
+            v.missing = true;
+        } else {
+            v.unrecorded = true;
+        }
+        input.variants.push(v);
+        vrows.push(None);
+    }
+    for t in tests {
+        let decl = decls.get(t.as_str()).copied().unwrap_or(none);
+        let h = new_hypercase(g, corpus, &input, &vrows, t, decl);
+        input.hypercases.push(h);
+    }
+    input
+}
+
+/// The variant of an input's row, with its input view, from its archive's
+/// sections, by name. Go: newVariant.
+pub(super) fn new_variant(r: &Row, secs: Option<&BTreeMap<&str, &Section>>) -> Variant {
+    let mut v = Variant {
+        input: r.input.clone(),
+        kind: r.kind.clone(),
+        name: r.name.clone(),
+        ..Variant::default()
+    };
+    let names: Vec<&str> = secs.into_iter().flat_map(|s| s.keys().copied()).collect();
+    let mut files: BTreeMap<&str, &str> = BTreeMap::new();
+    for &name in &names {
+        if let Some(p) = name.strip_prefix("in/") {
+            files.insert(p, name);
+        }
+    }
+    let base = files.clone();
+    if !r.prefix.is_empty() {
+        // As a run makes a variant's view: its in/ laid over the base's,
+        // then each line of its delete section, as written, removed.
+        let own = format!("{}in/", r.prefix);
+        for &name in &names {
+            if let Some(p) = name.strip_prefix(own.as_str()) {
+                files.insert(p, name);
+            }
+        }
+        let delete = format!("{}delete", r.prefix);
+        let d = secs
+            .and_then(|s| s.get(delete.as_str()))
+            .map(|s| section_text(s))
+            .unwrap_or_default();
+        if !d.is_empty() {
+            for line in d.strip_suffix('\n').unwrap_or(&d).split('\n') {
+                files.remove(line);
+            }
+        }
+    }
+    for (p, section) in &files {
+        v.files.push(InputFile {
+            path: (*p).to_owned(),
+            section: (*section).to_owned(),
+        });
+    }
+    for p in base.keys() {
+        if !files.contains_key(p) {
+            v.deleted.push((*p).to_owned());
+        }
+    }
+    v
+}
+
+/// A section's text: its bytes, decoded where the model has them as base64
+/// for not being UTF-8, with each run of bytes that isn't UTF-8 shown as
+/// one U+FFFD. Go: sectionText, whose runs are strings.ToValidUTF8's.
+fn section_text(s: &Section) -> String {
+    if !s.base64 {
+        return s.data.clone();
+    }
+    let Some(b) = base64::decode(&s.data) else {
+        // The loader writes it.
+        panic!("view: a section's base64 doesn't decode: {}", s.data);
+    };
+    let mut out = String::with_capacity(b.len());
+    let mut invalid = false;
+    for chunk in b.utf8_chunks() {
+        if !chunk.valid().is_empty() {
+            out.push_str(chunk.valid());
+            invalid = false;
+        }
+        if !chunk.invalid().is_empty() {
+            if !invalid {
+                out.push(char::REPLACEMENT_CHARACTER);
+            }
+            invalid = true;
+        }
+    }
+    out
+}
+
+/// An archive's name: its path's last element, less `.txtar`. Go:
+/// archiveName.
+fn archive_name(p: &str) -> String {
+    let last = p.rsplit_once('/').map_or(p, |(_, last)| last);
+    last.strip_suffix(".txtar").unwrap_or(last).to_owned()
+}
+
+/// Joins a standing, its reason and what the reason is about. Go:
+/// mergeKey.
+fn merge_key(parts: &[&str]) -> String {
+    parts.join("\x00")
+}
+
+/// Go: newHypercase.
+fn new_hypercase(
+    g: &Graph,
+    corpus: &Corpus,
+    input: &Input,
+    vrows: &[Option<&Row>],
+    test: &str,
+    decl: &Test,
+) -> Hypercase {
+    let mut h = Hypercase {
+        test: test.to_owned(),
+        ..Hypercase::default()
+    };
+    // A test runs over the corpora its declaration lists. A test no
+    // registry lists runs over none: its corpora are those its cases and
+    // gaps lines name.
+    let over = decl.corpora.iter().flatten().any(|c| *c == corpus.name) && !decl.kind.is_empty();
+    if decl.paths.is_some() || !over {
+        let paths: Vec<Path> = decl
+            .paths
+            .iter()
+            .flatten()
+            .filter(|p| p.corpus == corpus.name)
+            .cloned()
+            .collect();
+        h.paths = (!paths.is_empty() || !over).then_some(paths);
+    }
+    // Under a test that doesn't run over the corpus, only an input whose
+    // own archive has a case or a gaps line of it reaches it.
+    let mut reached = corpus.tests.iter().any(|t| t == test);
+    if reached && !over {
+        reached = vrows.iter().flatten().any(|r| case_at(r, test).is_some());
+    }
+    if !reached {
+        h.unreached = NOT_RUN.to_owned();
+        h.key = merge_key(&[STAND_UNREACHED, NOT_RUN, &corpus.name]);
+        if !g.consumes_of(test).is_empty() && !g.by_type(corpus, test) {
+            h.unreached = BY_TYPE.to_owned();
+            h.key = merge_key(&[STAND_UNREACHED, BY_TYPE, &corpus.r#type]);
+        }
+        for _ in &input.variants {
+            h.members.push(Member {
+                standing: STAND_UNREACHED.to_owned(),
+                key: h.key.clone(),
+                ..Member::default()
+            });
+        }
+        return h;
+    }
+    let mut keys: BTreeSet<String> = BTreeSet::new(); // the keys of the variants that exist
+    let mut whys: BTreeSet<(String, String)> = BTreeSet::new(); // and their standings and reasons
+    let mut exist = 0;
+    let archive = input.archive.as_str();
+    for (i, v) in input.variants.iter().enumerate() {
+        let Some(r) = vrows[i] else {
+            let mb = if let Some(d) = &v.declined {
+                Member {
+                    standing: STAND_DECLINED.to_owned(),
+                    reason: d.reason.clone(),
+                    key: merge_key(&[STAND_DECLINED, &d.reason, archive]),
+                    ..Member::default()
+                }
+            } else if v.missing {
+                Member {
+                    standing: STAND_MISSING.to_owned(),
+                    key: merge_key(&[STAND_MISSING, archive]),
+                    ..Member::default()
+                }
+            } else {
+                Member {
+                    standing: STAND_UNRECORDED.to_owned(),
+                    key: merge_key(&[STAND_UNRECORDED, archive]),
+                    ..Member::default()
+                }
+            };
+            h.members.push(mb);
+            continue;
+        };
+        exist += 1;
+        let kase = case_at(r, test);
+        let mb = match kase {
+            Some(kase) if kase.present && kase.state == STOPPED => {
+                let mut mb = Member {
+                    standing: STAND_STOPPED.to_owned(),
+                    reason: kase.detail.clone(),
+                    key: merge_key(&[STAND_STOPPED, &kase.detail, archive]),
+                    ..Member::default()
+                };
+                if !kase.gap.is_empty() || !kase.files.is_empty() || !kase.product.is_empty() {
+                    mb.key = String::new();
+                    mb.opens = true;
+                }
+                mb
+            }
+            Some(kase) if kase.present && kase.state == SKIPPED && !decl.no_probe() => {
+                h.na += 1;
+                Member {
+                    standing: STAND_NA.to_owned(),
+                    reason: kase.detail.clone(),
+                    opens: true,
+                    ..Member::default()
+                }
+            }
+            Some(kase) if kase.present => {
+                h.cases += 1;
+                if kase.known_gap {
+                    h.gaps += 1;
+                } else if kase.fails {
+                    h.failed += 1;
+                }
+                Member {
+                    standing: STAND_CASE.to_owned(),
+                    opens: true,
+                    ..Member::default()
+                }
+            }
+            _ => {
+                let gap = kase.map(|k| plain_text(&k.gap.0)).unwrap_or_default();
+                Member {
+                    standing: STAND_NO_OUTCOME.to_owned(),
+                    key: merge_key(&[STAND_NO_OUTCOME, &gap, archive]),
+                    reason: gap,
+                    ..Member::default()
+                }
+            }
+        };
+        keys.insert(mb.key.clone());
+        whys.insert((mb.standing.clone(), mb.reason.clone()));
+        h.members.push(mb);
+    }
+    if h.cases == 0 && exist > 0 && keys.len() == 1 {
+        h.key = keys.into_iter().next().expect("one key");
+    }
+    if h.cases == 0 && whys.len() == 1 {
+        (h.standing, h.reason) = whys.into_iter().next().expect("one standing");
+    }
+    h.mark = if h.cases == 0 {
+        String::new()
+    } else if h.failed > 0 {
+        MARK_FAILED.to_owned()
+    } else if h.gaps > 0 {
+        MARK_GAP.to_owned()
+    } else {
+        MARK_PASSED.to_owned()
+    };
+    h
+}
+
+/// The case of a row under a test, if the row has one. Go: caseAt.
+pub(super) fn case_at<'a>(r: &'a Row, test: &str) -> Option<&'a Case> {
+    r.cases.iter().find(|c| c.test == test)
 }

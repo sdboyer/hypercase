@@ -1,12 +1,15 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/changes.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// The types and constants of Go's changes.go. Compare and its helpers are
-// not ported yet.
+// The types and constants of Go's changes.go, and the two helpers that
+// new_matrix shares with Compare: sections_of and plain_text. Compare and
+// the rest of its helpers are not ported yet.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{MARK_FAILED, MARK_GAP, MARK_PASSED, Problem, Rev, Segment};
+use super::{MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Section, Segment};
 use crate::internal::json;
 
 /// What changed between a base revision and the model's, the head: the
@@ -531,4 +534,25 @@ pub struct FindingsChange {
     pub description: Vec<Segment>,
     pub disappeared: Vec<String>,
     pub appeared: Vec<String>,
+}
+
+/// Each archive's sections that the loader didn't drop, by name, by the
+/// archive's path. Go: sectionsOf.
+pub(super) fn sections_of(m: &Model) -> BTreeMap<&str, BTreeMap<&str, &Section>> {
+    let mut secs = BTreeMap::new();
+    for a in &m.archives {
+        let s = a
+            .sections
+            .iter()
+            .filter(|sec| !sec.dropped)
+            .map(|sec| (sec.name.as_str(), sec))
+            .collect();
+        secs.insert(a.path.as_str(), s);
+    }
+    secs
+}
+
+/// The text of a run of segments, less its links. Go: plainText.
+pub(super) fn plain_text(t: &[Segment]) -> String {
+    t.iter().map(|seg| seg.text.as_str()).collect()
 }
