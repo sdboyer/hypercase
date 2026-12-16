@@ -314,6 +314,6 @@ fn test_text() {
     let (g, a, b) = sheets();
     golden(
         "sheets.txt",
-        &ok(&g, "step09", &["report", "-text", &a, &b]),
+        &ok(&g, "step09", &["report", "--format", "text", &a, &b]),
     );
 }

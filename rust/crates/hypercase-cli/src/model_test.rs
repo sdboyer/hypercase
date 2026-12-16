@@ -107,7 +107,7 @@ fn test_page_rows() {
         "sheet/x-and",
     ];
     assert_eq!(row_names(&page, "sheet"), want, "the matrix's rows");
-    let text = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     let listed: Vec<&str> = text
         .trim()
         .split('\n')
@@ -151,7 +151,7 @@ fn test_two_corpora() {
     let c = revisions(&g, &[a, b]);
     let want =
         "outcome changed\n  csv/x export: passed -> failed\n  sheet/x calc: passed -> failed\n";
-    let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     assert!(got == want, "got:\n{got}\nwant:\n{want}");
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
     for (corpus, rows) in [("csv", ["csv/x"]), ("sheet", ["sheet/x"])] {
@@ -218,10 +218,10 @@ fn test_two_roots() {
     ] {
         let mut args = vec!["report"];
         if !root.is_empty() {
-            args.extend(["-root", root]);
+            args.extend(["--root", root]);
         }
         let mut text = args.clone();
-        text.extend(["-text", &c[0], &c[1]]);
+        text.extend(["--format", "text", &c[0], &c[1]]);
         let got = ok(&g, dir, &text);
         assert!(
             got == want,
@@ -262,7 +262,7 @@ fn test_corpus_missing() {
         ],
     );
     let want = "appeared\n  sheet/x calc: passed\n  sheet/x evaluate: failed\n";
-    let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     assert!(
         got == want,
         "from a revision with no corpus, the report is:\n{got}\nwant:\n{want}"

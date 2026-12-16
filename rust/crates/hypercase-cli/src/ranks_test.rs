@@ -217,7 +217,7 @@ fn test_ranks() {
             let g = Repo::new();
             let c = revisions(&g, &[module(&a), module(&b)]);
             let want = problems_text(&c, &tt.text) + &tt.want;
-            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             assert!(got == want, "got:\n{got}\nwant:\n{want}");
         });
         (name, f)
@@ -463,7 +463,7 @@ fn test_products() {
                 ],
             );
             let want = problems_text(&c, &tt.text) + tt.want;
-            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             assert!(got == want, "got:\n{got}\nwant:\n{want}");
             if !tt.problem.is_empty() {
                 let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -510,7 +510,7 @@ fn test_products_left_out() {
                 "problems\n  at {}\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its cell's product.\n",
                 c[at]
             );
-            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             assert!(
                 got == want,
                 "got:\n{got}\nwant the problem, and no change:\n{want}"

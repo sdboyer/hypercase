@@ -592,7 +592,7 @@ fn test_input_lines() {
         bad,
         &["<code>in/sheet/Z9</code>", "  3  y"],
     );
-    let text = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     const X: &str =
         "testdata/sheet/bad.txtar, out/calc/inputs: the inputs file maps stdout.txt to ";
     const UNBORN_CELL: &str = "    testdata/csv/unborn.txtar, via/import/: the cell has its product and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.\n";

@@ -1,9 +1,32 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/usage_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/usage_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
+use hypercase::internal::diff;
 use hypercase::internal::gittest::Repo;
 
-use crate::main_test::{cases, fails, hypercase, module, revisions, temp_dir};
+use crate::cobra::Cmd;
+use crate::main_test::{
+    Output, cases, fails, golden, hypercase, module, ok, revisions, run_in, temp_dir,
+};
+
+/// Runs the command with `args` in a new, empty directory. Go: run, given
+/// t.TempDir().
+fn run_apart(args: &[&str]) -> Output {
+    let t = Repo { dir: temp_dir() };
+    run_in(&t.dir, "", None, args)
+}
+
+/// The usage of the command that `words` name, from the root, none naming
+/// the root itself. Go: usageOf.
+pub(crate) fn usage_of(words: &[&str]) -> String {
+    let tree = crate::commands();
+    let words: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
+    let (cmd, _, found) = tree.find(&words);
+    if let Err(r) = found {
+        panic!("{words:?}: {r:?}");
+    }
+    tree.usage(cmd)
+}
 
 /// Go: TestUsage. A command line the command doesn't take exits 2, and a
 /// revision that names no commit exits 1, each saying why. A range is no
@@ -13,81 +36,183 @@ fn test_usage() {
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), module(&[])]);
     let (c0, c1) = (c[0].as_str(), c[1].as_str());
-    const USAGE: &str = "usage: hypercase report [-root dir] [-text] <a> <b>";
-    let both = format!(
-        "{USAGE}\n       hypercase strip [-root dir] [-column name] [-perturbation name] [-frozen]\n"
-    );
-    fails(&g, "", 2, &[], &[&both]);
-    fails(
-        &g,
-        "",
-        2,
-        &["nope"],
-        &[r#"hypercase: no command "nope""#, &both],
-    );
-    fails(
-        &g,
-        "",
-        2,
-        &["report", c0],
-        &[
-            "hypercase report takes two revisions, and was given 1.",
-            USAGE,
-        ],
-    );
-    fails(
-        &g,
-        "",
-        2,
-        &["report", "-nope", c0, c0],
-        &["flag provided but not defined: -nope", USAGE],
-    );
-    fails(
-        &g,
-        "",
-        1,
-        &["report", c0, "nope"],
-        &["hypercase report: nope names no commit in this repository\n"],
-    );
-    fails(
-        &g,
-        "",
-        1,
-        &["report", "--", "-x", c0],
-        &["hypercase report: -x names no commit in this repository\n"],
-    );
-    fails(
-        &g,
-        "",
-        1,
-        &["report", "--", c0, "--all"],
-        &["hypercase report: --all names no commit in this repository\n"],
-    );
-    // Flags end at the first revision, so an argument after it is one too.
-    fails(
-        &g,
-        "",
-        1,
-        &["report", c0, "-x"],
-        &["hypercase report: -x names no commit in this repository\n"],
-    );
-    fails(
-        &g,
-        "",
-        2,
-        &["report", "-x", c0],
-        &["flag provided but not defined: -x", USAGE],
-    );
-    fails(
-        &g,
-        "",
-        2,
-        &["report", c0, "-text", c1],
-        &[
-            "hypercase report takes two revisions, and was given 3.",
-            USAGE,
-        ],
-    );
+    const USAGE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n";
+    const COBRA_USAGE: &str = "Usage:\n  hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n";
+    let root = usage_of(&[]);
+    let help = usage_of(&["help"]);
+    // A line that names no command and asks for no help writes the usage
+    // on stderr, and exits 2.
+    let none: [&[&str]; 4] = [&[], &["--"], &["--", "report"], &["--help=false"]];
+    for args in none {
+        let r = hypercase(&g, "", args);
+        assert!(
+            r.code == 2 && r.stdout.is_empty() && r.stderr == root,
+            "hypercase {}: exit {}, stdout {:?}, stderr (-want +got):\n{}",
+            args.join(" "),
+            r.code,
+            r.stdout,
+            diff::lines(root.as_bytes(), r.stderr.as_bytes())
+        );
+    }
+    let table: Vec<(i32, Vec<&str>, String)> = vec![
+        (
+            2,
+            vec!["nope"],
+            format!("hypercase: unknown command \"nope\" for \"hypercase\"\n{root}"),
+        ),
+        // The help command refuses a topic that names no command, and
+        // words after a command's name.
+        (
+            2,
+            vec!["help", "nope"],
+            format!("hypercase help: unknown command \"nope\" for \"hypercase\"\n{help}"),
+        ),
+        (
+            2,
+            vec!["help", "report", "extra"],
+            format!(
+                "hypercase help: a topic is a command's name alone, and \"extra\" follows \"hypercase report\"\n{help}"
+            ),
+        ),
+        (
+            2,
+            vec!["help", "report", "--", "x"],
+            format!(
+                "hypercase help: a topic is a command's name alone, and \"--\" follows \"hypercase report\"\n{help}"
+            ),
+        ),
+        (
+            2,
+            vec!["help", "report", "--help"],
+            format!(
+                "hypercase help: a topic is a command's name alone, and \"--help\" follows \"hypercase report\"\n{help}"
+            ),
+        ),
+        // hypercase has no completion command, and no hidden one of
+        // cobra's for a shell's completion script.
+        (
+            2,
+            vec!["completion", "bash"],
+            format!("hypercase: unknown command \"completion\" for \"hypercase\"\n{root}"),
+        ),
+        (
+            2,
+            vec!["__complete", "strip", "--"],
+            format!("hypercase: unknown command \"__complete\" for \"hypercase\"\n{root}"),
+        ),
+        (
+            2,
+            vec!["__completeNoDesc", "strip", "--"],
+            format!("hypercase: unknown command \"__completeNoDesc\" for \"hypercase\"\n{root}"),
+        ),
+        // A flag before the command's name is the root's, which takes none
+        // but help.
+        (
+            2,
+            vec!["--format", "text", "report", c0, c1],
+            format!("hypercase: unknown flag: --format\n{root}"),
+        ),
+        (
+            2,
+            vec!["--root", ".", "report", c0, c1],
+            format!("hypercase: unknown flag: --root\n{root}"),
+        ),
+        (
+            2,
+            vec!["-x", "report", c0, c1],
+            format!("hypercase: unknown shorthand flag: 'x' in -x\n{root}"),
+        ),
+        (
+            2,
+            vec!["report", c0],
+            format!("hypercase report takes two revisions, and was given 1.\n{USAGE}"),
+        ),
+        // The flags' values are checked before the number of revisions.
+        (
+            2,
+            vec!["report", "--format", "md", c0],
+            format!("hypercase report: --format is html, text or markdown, not \"md\".\n{USAGE}"),
+        ),
+        (
+            2,
+            vec!["report", "--nope", c0, c0],
+            format!("hypercase report: unknown flag: --nope\n{COBRA_USAGE}"),
+        ),
+        (
+            2,
+            vec!["report", "-nope", c0, c0],
+            format!("hypercase report: unknown shorthand flag: 'n' in -nope\n{COBRA_USAGE}"),
+        ),
+        (
+            2,
+            vec!["report", "--format"],
+            format!("hypercase report: flag needs an argument: --format\n{COBRA_USAGE}"),
+        ),
+        (
+            2,
+            vec!["report", "--max-bytes", "many", c0, c0],
+            r#"hypercase report: invalid argument "many" for "--max-bytes" flag: "#.to_owned(),
+        ),
+        // --help writes the help only if every flag parses, and after a
+        // flag that takes a value, it is that value.
+        (
+            2,
+            vec!["report", "--nope", "--help"],
+            format!("hypercase report: unknown flag: --nope\n{COBRA_USAGE}"),
+        ),
+        (
+            2,
+            vec!["report", "--help", "--nope"],
+            format!("hypercase report: unknown flag: --nope\n{COBRA_USAGE}"),
+        ),
+        (
+            2,
+            vec!["report", "--format", "--help"],
+            format!(
+                "hypercase report: --format is html, text or markdown, not \"--help\".\n{USAGE}"
+            ),
+        ),
+        (
+            1,
+            vec!["report", c0, "nope"],
+            "hypercase report: nope names no commit in this repository\n".to_owned(),
+        ),
+        (
+            1,
+            vec!["report", "--", "-x", c0],
+            "hypercase report: -x names no commit in this repository\n".to_owned(),
+        ),
+        (
+            1,
+            vec!["report", "--", c0, "--all"],
+            "hypercase report: --all names no commit in this repository\n".to_owned(),
+        ),
+        // Flags end at the first revision, so an argument after it is one
+        // too.
+        (
+            1,
+            vec!["report", c0, "-x"],
+            "hypercase report: -x names no commit in this repository\n".to_owned(),
+        ),
+        (
+            1,
+            vec!["report", c0, "--format"],
+            "hypercase report: --format names no commit in this repository\n".to_owned(),
+        ),
+        (
+            2,
+            vec!["report", "-x", c0],
+            format!("hypercase report: unknown shorthand flag: 'x' in -x\n{COBRA_USAGE}"),
+        ),
+        (
+            2,
+            vec!["report", c0, "--format", "text", c1],
+            format!("hypercase report takes two revisions, and was given 4.\n{USAGE}"),
+        ),
+    ];
+    for (code, args, want) in &table {
+        fails(&g, "", *code, args, &[want]);
+    }
     for r in [
         format!("{c0}..{c1}"),
         format!("{c0}...{c1}"),
@@ -97,13 +222,6 @@ fn test_usage() {
         fails(&g, "", 1, &["report", &r, c1], &[&want]);
         fails(&g, "", 1, &["report", c0, &r], &[&want]);
     }
-    let r = hypercase(&g, "", &["report", "-h"]);
-    assert!(
-        r.code == 0 && r.stdout.is_empty(),
-        "report -h: exit {}, stdout {:?}",
-        r.code,
-        r.stdout
-    );
     let outside = Repo { dir: temp_dir() };
     fails(
         &outside,
@@ -111,6 +229,429 @@ fn test_usage() {
         1,
         &["report", "a", "b"],
         &["hypercase report: git rev-parse: fatal: not a git repository"],
+    );
+}
+
+/// Command lines past Go's tests, each with what Go's command writes on
+/// stderr, after the path of the command given, and the exit code; each
+/// writes nothing on stdout. A refusal by cobra or pflag is followed by
+/// the usage of the command given. The words that name a command, the
+/// value of a flag the root reads and how pflag reads a run of shorthands
+/// come from cobra and pflag, as do the commands they suggest for a word
+/// that names none.
+#[test]
+fn test_command_lines() {
+    let root = usage_of(&[]);
+    let report = usage_of(&["report"]);
+    let strip = usage_of(&["strip"]);
+    let help = usage_of(&["help"]);
+    const REPORT_USE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n";
+    let table: Vec<(Vec<&str>, i32, String)> = vec![
+        (
+            vec!["-é"],
+            2,
+            format!("hypercase: unknown shorthand flag: 'Ã' in -é\n{root}"),
+        ),
+        (
+            vec!["report", "-é"],
+            2,
+            format!("hypercase report: unknown shorthand flag: 'Ã' in -é\n{report}"),
+        ),
+        (
+            vec!["-hx"],
+            2,
+            format!("hypercase: unknown shorthand flag: 'x' in -x\n{root}"),
+        ),
+        (
+            vec!["-h="],
+            2,
+            format!("hypercase: unknown shorthand flag: '=' in -=\n{root}"),
+        ),
+        (
+            vec!["-h=x"],
+            2,
+            format!("hypercase: invalid argument \"x\" for \"-h, --help\" flag: strconv.ParseBool: parsing \"x\": invalid syntax\n{root}"),
+        ),
+        (
+            vec!["--help=maybe"],
+            2,
+            format!("hypercase: invalid argument \"maybe\" for \"-h, --help\" flag: strconv.ParseBool: parsing \"maybe\": invalid syntax\n{root}"),
+        ),
+        (
+            vec!["repor"],
+            2,
+            format!("hypercase: unknown command \"repor\" for \"hypercase\"\n\nDid you mean this?\n\treport\n\n{root}"),
+        ),
+        (
+            vec!["vie"],
+            2,
+            format!("hypercase: unknown command \"vie\" for \"hypercase\"\n\nDid you mean this?\n\tview\n\n{root}"),
+        ),
+        (
+            vec!["s"],
+            2,
+            format!("hypercase: unknown command \"s\" for \"hypercase\"\n\nDid you mean this?\n\tstrip\n\n{root}"),
+        ),
+        (
+            vec!["VIEW"],
+            2,
+            format!("hypercase: unknown command \"VIEW\" for \"hypercase\"\n\nDid you mean this?\n\tview\n\n{root}"),
+        ),
+        (
+            vec!["tsrip"],
+            2,
+            format!("hypercase: unknown command \"tsrip\" for \"hypercase\"\n\nDid you mean this?\n\tstrip\n\n{root}"),
+        ),
+        (
+            vec!["help", "repot"],
+            2,
+            format!("hypercase help: unknown command \"repot\" for \"hypercase\"\n\nDid you mean this?\n\treport\n\n{help}"),
+        ),
+        // pflag passes over a word that starts with -test., a go test flag.
+        (
+            vec!["-test.v", "report"],
+            2,
+            format!("hypercase report takes two revisions, and was given 0.\n{REPORT_USE}"),
+        ),
+        // An empty word is no command's name, and is report's argument.
+        (
+            vec!["", "report"],
+            2,
+            format!("hypercase report takes two revisions, and was given 1.\n{REPORT_USE}"),
+        ),
+        (
+            vec!["report", "-h="],
+            2,
+            format!("hypercase report: unknown shorthand flag: '=' in -=\n{report}"),
+        ),
+        (
+            vec!["report", "---x"],
+            2,
+            format!("hypercase report: bad flag syntax: ---x\n{report}"),
+        ),
+        (
+            vec!["report", "--=x"],
+            2,
+            format!("hypercase report: bad flag syntax: --=x\n{report}"),
+        ),
+        (
+            vec!["report", "-=x"],
+            2,
+            format!("hypercase report: unknown shorthand flag: '=' in -=x\n{report}"),
+        ),
+        (
+            vec!["report", "-'"],
+            2,
+            format!("hypercase report: unknown shorthand flag: '\\'' in -'\n{report}"),
+        ),
+        (
+            vec!["report", "-\""],
+            2,
+            format!("hypercase report: unknown shorthand flag: '\"' in -\"\n{report}"),
+        ),
+        (
+            vec!["report", "--max-bytes", "99999999999999999999"],
+            2,
+            format!("hypercase report: invalid argument \"99999999999999999999\" for \"--max-bytes\" flag: strconv.ParseInt: parsing \"99999999999999999999\": value out of range\n{report}"),
+        ),
+        (
+            vec!["strip", "--gaps=maybe", "--gaps"],
+            2,
+            format!("hypercase strip: invalid argument \"maybe\" for \"--gaps\" flag: strconv.ParseBool: parsing \"maybe\": invalid syntax\n{strip}"),
+        ),
+        (
+            vec!["strip", "--gaps", "--gaps=maybe"],
+            2,
+            format!("hypercase strip: invalid argument \"maybe\" for \"--gaps\" flag: strconv.ParseBool: parsing \"maybe\": invalid syntax\n{strip}"),
+        ),
+        (
+            vec!["view", "x", "y"],
+            2,
+            "hypercase view takes no arguments, and was given 2; name the revision to compare with --base, or the one to show with --rev.\nusage: hypercase view [--root dir] [--base rev] [--rev rev] [--json]\n".to_owned(),
+        ),
+    ];
+    cases(table.into_iter().map(|(args, code, want)| {
+        let name = format!("{args:?}");
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let r = run_apart(&args);
+            assert!(
+                r.code == code && r.stdout.is_empty() && r.stderr == want,
+                "hypercase {}: exit {}, want {code}, stdout {:?}, stderr (-want +got):\n{}",
+                args.join(" "),
+                r.code,
+                r.stdout,
+                diff::lines(want.as_bytes(), r.stderr.as_bytes())
+            );
+        });
+        (name, f)
+    }));
+}
+
+/// Go: TestHelp. --help, -h and the help command each write a command's
+/// help, cobra's, on stdout, and exit 0, writing nothing on stderr, and so
+/// does --help before the command's name. The goldens record each
+/// command's.
+#[test]
+fn test_help() {
+    let all: [&[&str]; 4] = [&[], &["report"], &["strip"], &["view"]];
+    cases(all.into_iter().map(|words| {
+        let name = match words.first() {
+            Some(w) => format!("help-{w}"),
+            None => "help".to_owned(),
+        };
+        let n = name.clone();
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let with = |before: &[&'static str], after: &[&'static str]| -> Vec<&'static str> {
+                before.iter().chain(words).chain(after).copied().collect()
+            };
+            let lines = [
+                with(&[], &["--help"]),
+                with(&[], &["-h"]),
+                with(&["help"], &[]),
+                with(&["--help"], &[]),
+            ];
+            let mut first = String::new();
+            for (i, args) in lines.iter().enumerate() {
+                let r = run_apart(args);
+                assert!(
+                    r.code == 0 && r.stderr.is_empty(),
+                    "hypercase {}: exit {}, stderr {:?}",
+                    args.join(" "),
+                    r.code,
+                    r.stderr
+                );
+                if i == 0 {
+                    golden(&format!("{n}.txt"), &r.stdout);
+                    first = r.stdout;
+                } else {
+                    assert!(
+                        r.stdout == first,
+                        "hypercase {} wrote another help than --help (-want +got):\n{}",
+                        args.join(" "),
+                        diff::lines(first.as_bytes(), r.stdout.as_bytes())
+                    );
+                }
+            }
+        });
+        (name, f)
+    }));
+    // --help and -h among a command's flags write its help whatever
+    // arguments follow: arguments the command refuses, and the help
+    // command's topic, where they write the help command's own help.
+    let table: [(&[&str], &str); 4] = [
+        (
+            &["report", "--help", "x", "y", "z"],
+            "hypercase report [--root dir]",
+        ),
+        (
+            &["strip", "--gaps", "-h", "x"],
+            "hypercase strip [--root dir]",
+        ),
+        (&["help", "--help", "nope"], "hypercase help [command]"),
+        (&["-h", "help", "nope"], "hypercase help [command]"),
+    ];
+    for (args, want) in table {
+        let r = run_apart(args);
+        assert!(
+            r.code == 0 && r.stderr.is_empty() && r.stdout.contains(&format!("Usage:\n  {want}")),
+            "hypercase {}: exit {}, stdout {:?}, stderr {:?}",
+            args.join(" "),
+            r.code,
+            r.stdout,
+            r.stderr
+        );
+    }
+}
+
+/// Go: TestRepeatedFlags, report's half. It records today's behavior, a
+/// known gap, #150: report takes a flag given twice, the last value
+/// winning, where strip refuses one (test_strip_usage).
+#[test]
+fn test_repeated_flags() {
+    let g = Repo::new();
+    let c = revisions(
+        &g,
+        &[
+            module(&[]),
+            module(&[("x", "An input.\n-- out/evaluate/outcome --\npassed\n")]),
+        ],
+    );
+    let got = ok(
+        &g,
+        "",
+        &[
+            "report", "--format", "html", "--format", "text", &c[0], &c[1],
+        ],
+    );
+    let want = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    assert!(
+        got == want,
+        "report --format html --format text wrote:\n{got}\nwant the plain text:\n{want}"
+    );
+}
+
+/// Go: TestRepeatedFlags, view's half. It records today's behavior, a
+/// known gap, #150: view takes an empty --base as if none were given.
+#[test]
+#[ignore = "catch-up: C8"]
+fn test_repeated_flags_view() {
+    let g = Repo::new();
+    revisions(
+        &g,
+        &[
+            module(&[]),
+            module(&[("x", "An input.\n-- out/evaluate/outcome --\npassed\n")]),
+        ],
+    );
+    let got = ok(&g, "", &["view", "--base=", "--json"]);
+    let want = ok(&g, "", &["view", "--json"]);
+    assert!(
+        got == want,
+        "view --base= --json wrote another model than view --json (-want +got):\n{}",
+        diff::lines(want.as_bytes(), got.as_bytes())
+    );
+}
+
+/// The view and the Markdown report aren't ported yet: each command reads
+/// its flags, and then exits 1, saying so, before it reads the repository.
+/// Catch-up parts C8, the view, and C6, the Markdown report, replace this
+/// test with the ports of Go's tests of them.
+#[test]
+fn test_not_ported() {
+    let table: [(&[&str], &str); 3] = [
+        (
+            &["view"],
+            "hypercase view: the view isn't ported to Rust yet\n",
+        ),
+        (
+            &["view", "--root", "x", "--base", "a", "--rev", "b", "--json"],
+            "hypercase view: the view isn't ported to Rust yet\n",
+        ),
+        (
+            &[
+                "report",
+                "--format",
+                "markdown",
+                "--view-url",
+                "u",
+                "--max-bytes",
+                "5",
+                "a",
+                "b",
+            ],
+            "hypercase report: the Markdown report isn't ported to Rust yet\n",
+        ),
+    ];
+    for (args, want) in table {
+        let r = run_apart(args);
+        assert!(
+            r.code == 1 && r.stdout.is_empty() && r.stderr == want,
+            "hypercase {}: exit {}, stdout {:?}, stderr {:?}, want exit 1 and stderr {want:?}",
+            args.join(" "),
+            r.code,
+            r.stdout,
+            r.stderr
+        );
+    }
+}
+
+/// Go: TestSingleDash. Every long flag of every command, help's among
+/// them, given with one dash, as -format, is a usage error, which pflag
+/// reports as shorthand flags that aren't defined: it exits 2, writes the
+/// error and the command's usage on stderr, and nothing on stdout. The
+/// flags are found by walking the command tree, so a flag added later is
+/// covered.
+#[test]
+fn test_single_dash() {
+    let tree = crate::commands();
+    let mut n = 0;
+    for cmd in tree.commands() {
+        let path = tree.path(cmd);
+        let words: Vec<&str> = path.split(' ').skip(1).collect();
+        for (name, shorthand) in tree.flags(cmd) {
+            n += 1;
+            let dashed = format!("-{name}");
+            let mut lines = vec![[&words[..], &[dashed.as_str()]].concat()];
+            if !tree.has_subcommands(cmd) {
+                // With a value, as -format markdown.
+                lines.push([&words[..], &[dashed.as_str(), "x"]].concat());
+            }
+            // pflag reads -help as -h, the help flag's shorthand, then
+            // fails on the rest, -elp.
+            let rest = match shorthand {
+                Some(c) if name.starts_with(c) => &name[1..],
+                _ => name,
+            };
+            let first = rest.chars().next().expect("a flag has a name");
+            let want = format!(
+                "{path}: unknown shorthand flag: '{first}' in -{rest}\n{}",
+                usage_of(&words)
+            );
+            for args in lines {
+                let r = run_apart(&args);
+                assert!(
+                    r.code == 2 && r.stdout.is_empty() && r.stderr == want,
+                    "hypercase {}: exit {}, stdout {:?}, stderr (-want +got):\n{}",
+                    args.join(" "),
+                    r.code,
+                    r.stdout,
+                    diff::lines(want.as_bytes(), r.stderr.as_bytes())
+                );
+            }
+        }
+    }
+    assert!(n > 0, "the command tree has no flags");
+}
+
+/// Go: TestCommandSettings, over the Rust command table. Every command,
+/// the help command among them, keeps its usage line as its table writes
+/// it, after the path of the command above it, without cobra's [flags],
+/// and reads its flags only before its first argument; and the tree has
+/// three commands of hypercase's own. Go's other checks have no
+/// counterpart here, each true by construction: that every command leaves
+/// its errors and usage to exit (SilenceErrors and SilenceUsage), as
+/// cobra::Tree returns what it refuses and writes nothing; that every
+/// command under the root has an Args validator, as cobra::Command's check
+/// is no Option; and that hypercase's own commands run with RunE, which
+/// returns their error, as a Runner returns its failure, and Rust has no
+/// Run beside it.
+#[test]
+fn test_command_settings() {
+    let tree = crate::commands();
+    let mut own = Vec::new();
+    for cmd in tree.commands() {
+        let path = tree.path(cmd);
+        let use_line = tree.use_line(cmd);
+        if cmd != Cmd::ROOT {
+            let rest = use_line
+                .strip_prefix("hypercase ")
+                .unwrap_or_else(|| panic!("{path}: use line {use_line:?}"));
+            assert!(
+                rest.starts_with(path.split(' ').nth(1).expect("a command's name")),
+                "{path}: use line {use_line:?}"
+            );
+        }
+        assert!(
+            !use_line.contains("[flags]"),
+            "{path}: use line {use_line:?} has cobra's [flags]"
+        );
+        // A command whose flags it read after an argument would fail on
+        // the unknown flag behind the word.
+        let parsed = tree
+            .parse_flags(cmd, &["word".to_owned(), "--no-such-flag".to_owned()])
+            .unwrap_or_else(|r| panic!("{path}: {r:?}"));
+        assert!(
+            parsed.args.len() == 2,
+            "{path}: the flags end at the first argument, leaving {:?}",
+            parsed.args
+        );
+        if cmd != Cmd::ROOT && !tree.is_help(cmd) {
+            own.push(path);
+        }
+    }
+    assert!(
+        own == ["hypercase report", "hypercase strip", "hypercase view"],
+        "the tree's commands of hypercase's own are {own:?}, want report, strip and view"
     );
 }
 

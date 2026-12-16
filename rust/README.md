@@ -12,7 +12,8 @@ records, archives, transcripts and reports.
 
 - `crates/hypercase`: the framework, the `hypercase` crate.
 - `crates/hypercase-cli`: the `hypercase` command, with `report` and
-  `strip`.
+  `strip`. Its `view` reads its flags and writes its help, and doesn't run
+  yet.
 - `crates/hypercase-selftest`: hypercase's self-tests. They run the Go
   implementation's test fixtures and compare each run with the transcript
   of the same test's run in Go.
@@ -56,7 +57,7 @@ reason `catch-up: <part>`. The parts are:
 
 - `C2`: hypotheses.
 - `C5`: the report.
-- `C7`: the command's flags and help.
+- `C8`: the view.
 - `C9a`: the toy's steps.
 - `CT`: T's machinery, such as when a lift's cleanups run.
 
@@ -65,6 +66,7 @@ reason `catch-up: <part>`. The parts are:
 Where the bytes must be Go's, the code that writes them is a module named
 for the format, not a copy of a Go package's API: Go's `%q` quoting in
 `jenny::quote`, Go's file-system error text in `jenny::fs::OsError`,
-encoding/json's output in `hypercase::internal::json`, and the txtar format
-in `hypercase::internal::txtar`. Where one differs from Go, its
-documentation says how.
+encoding/json's output in `hypercase::internal::json`, the txtar format
+in `hypercase::internal::txtar`, and cobra's help and usage text, with the
+error text of pflag and of the strconv functions it calls, in the command's
+`cobra` module. Where one differs from Go, its documentation says how.

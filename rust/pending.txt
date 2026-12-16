@@ -1,16 +1,3 @@
 . TestLiftNoProduct form
 . TestChecks C2
 . TestLiftCleanup CT
-. TestRootCheckRemovedSuite C7
-. TestRootCheckRemovedSuiteMarked C7
-. TestRootCheckRemovedSuiteRoot C7
-. TestRootCheckViaMarked C7
-. TestStripFailingLift C7
-. TestStripGaps C7
-. TestStripRootCheckNamesRoot C7
-. TestStripRootCheckRefusedArchive C7
-. TestStripRootCheckRefusedName/by-hand C7
-. TestStripRootCheckRefusedName/strip C7
-. TestStripRootCheckVia C7
-. TestStripRootCheckViaFileDisagree C7
-. TestStripRootCheckViaUntested C7

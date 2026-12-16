@@ -68,7 +68,12 @@ fn test_report() {
         .map(str::to_owned)
         .collect();
     let dir = join(&[repo, "step09"]);
-    let text = report(&mut errs, &hypercase, &dir, &["-text", &base, "HEAD"]);
+    let text = report(
+        &mut errs,
+        &hypercase,
+        &dir,
+        &["--format", "text", &base, "HEAD"],
+    );
     golden(
         &mut errs,
         update,
