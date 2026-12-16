@@ -108,7 +108,7 @@ pub fn resolve(p: &Parsed) -> Result<Graph, BoxError> {
 
 /// Reports the cycle through cells, each referring to the next and the last
 /// to the first. Go: cycleError.
-fn cycle_error(cells: &[&Cell]) -> BoxError {
+pub(crate) fn cycle_error(cells: &[&Cell]) -> BoxError {
     let mut first = 0;
     for (i, c) in cells.iter().enumerate() {
         if c.pos.compare(cells[first].pos).is_lt() {

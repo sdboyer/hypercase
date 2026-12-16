@@ -132,9 +132,10 @@ pub const TEST_COMMAND: Fact = Fact {
 
 /// The command that runs hypercase's own command at the version a checkout
 /// depends on, as a report that can't read a revision's registry tells its
-/// reader to run it.
+/// reader to run it. Go's runs it with no workspace's go.work to pick
+/// another version.
 pub const RUN_HYPERCASE: Fact = Fact {
-    go: "go run github.com/sdboyer/hypercase/cmd/hypercase",
+    go: "go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off",
     rust: "cargo run -p hypercase-cli --",
 };
 

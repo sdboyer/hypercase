@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/bounds_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/bounds_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -9,13 +9,13 @@ use hypercase::internal::revmap::Range;
 use hypercase::toolchain::MANIFEST;
 use regex::Regex;
 
-use crate::inputs_test::{cell_of, file_map, lines};
+use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{WORKSPACE_MANIFEST, marshal, module_registry, ok, revisions};
 use crate::page_test::{change, holds, lacks};
 
 /// Go: TestInputBounds. The page's input lines stay within their caps, over
 /// a generated corpus whose changed outputs each map long sections that
-/// changed. Each archive's one cell has one or two outputs, each mapping
+/// changed. Each archive's one case has one or two outputs, each mapping
 /// the first l lines of each of k sections, where l is about
 /// MAX_RANGE_LINES or three times it, and k such ranges hold fewer lines
 /// than MAX_FILE_LINES, as many, or more.
@@ -27,7 +27,7 @@ use crate::page_test::{change, holds, lacks};
 /// shown once per change, under its first file, and the other files say
 /// where. Two runs give the same bytes.
 ///
-/// Beside the generated cells, three by hand. A section's diff that another
+/// Beside the generated cases, three by hand. A section's diff that another
 /// file of the change shows is none of the diffs a file's note counts,
 /// whichever file comes first. And where a file's cap falls just after the
 /// line that says what a range leaves out, the file's note counts those
@@ -37,20 +37,20 @@ fn test_input_bounds() {
     let (m, f) = (MAX_RANGE_LINES, MAX_FILE_LINES);
     let n = 3 * m; // each section's lines
     #[derive(Clone, Copy)]
-    struct Cell {
+    struct Case {
         k: usize,
         l: usize,
         outs: usize,
     }
-    let mut cells = Vec::new();
+    let mut cases = Vec::new();
     for k in [1, f / m, f / m + 1, 2 * f / m] {
         for l in [m - 1, m, m + 1, n] {
             for outs in [1, 2] {
-                cells.push(Cell { k, l, outs });
+                cases.push(Case { k, l, outs });
             }
         }
     }
-    let name = |c: Cell| format!("k{}-l{}-o{}", c.k, c.l, c.outs);
+    let name = |c: Case| format!("k{}-l{}-o{}", c.k, c.l, c.outs);
     let outputs = ["one.txt", "two.txt"];
     let mut revs: [BTreeMap<String, String>; 2] = Default::default();
     for (i, rev) in revs.iter_mut().enumerate() {
@@ -60,8 +60,8 @@ fn test_input_bounds() {
             marshal(&module_registry()),
         );
         let v = format!("{i}\n");
-        for &c in &cells {
-            let mut s = "A case.\n".to_owned();
+        for &c in &cases {
+            let mut s = "An input.\n".to_owned();
             let mut ranges = Vec::new();
             for sec in 1..=c.k {
                 s += &format!("-- in/sheet/S{sec} --\n");
@@ -82,12 +82,12 @@ fn test_input_bounds() {
             }
             rev.insert(
                 format!("testdata/sheet/{}.txtar", name(c)),
-                s + &cell_of("", "calc", "passed", &files, &maps),
+                s + &case_of("", "calc", "passed", &files, &maps),
             );
         }
         // Sections A to E of m lines each, of which E changed, and a file
         // mapping all their lines beside one mapping E's first.
-        let mut five = "A case.\n".to_owned();
+        let mut five = "An input.\n".to_owned();
         let mut all: Vec<Range> = Vec::new();
         for sec in ["A", "B", "C", "D", "E"] {
             five += &format!("-- in/sheet/{sec} --\n");
@@ -105,7 +105,7 @@ fn test_input_bounds() {
         rev.insert(
             "testdata/sheet/shared-first.txtar".to_owned(),
             five.clone()
-                + &cell_of(
+                + &case_of(
                     "",
                     "calc",
                     "passed",
@@ -118,7 +118,7 @@ fn test_input_bounds() {
         );
         rev.insert(
             "testdata/sheet/shared-last.txtar".to_owned(),
-            five + &cell_of(
+            five + &case_of(
                 "",
                 "calc",
                 "passed",
@@ -128,7 +128,7 @@ fn test_input_bounds() {
         );
         // One section, whose ranges' first f lines end where the last of
         // them leaves out lines past its first m.
-        let mut s = "A case.\n-- in/sheet/S --\n".to_owned();
+        let mut s = "An input.\n-- in/sheet/S --\n".to_owned();
         for line in 1..=5 * m + 10 {
             s += &format!("S line {line}\n");
         }
@@ -141,7 +141,7 @@ fn test_input_bounds() {
         ];
         rev.insert(
             "testdata/sheet/cut-at-cap.txtar".to_owned(),
-            s + &cell_of(
+            s + &case_of(
                 "",
                 "calc",
                 "passed",
@@ -208,7 +208,7 @@ fn test_input_bounds() {
         ],
     );
     lacks("cut-at-cap calc's change", cut, &["past the first"]);
-    for &cl in &cells {
+    for &cl in &cases {
         let entry = change(&page, &format!("sheet/{}", name(cl)), "calc");
         let what = format!("{} calc's change", name(cl));
         let shown = cl.l.min(m); // each range's lines

@@ -54,9 +54,8 @@ catching up that makes them pass. A line of `pending.txt` gives that part
 as its reason, and a test outside the self-tests is ignored with the
 reason `catch-up: <part>`. The parts are:
 
-- `C5`: the report.
+- `C3`: shared gaps.
 - `C7`: the command's flags and help.
-- `C9a`: the toy's steps.
 - `CT`: T's machinery, such as when a lift's cleanups run.
 
 ## Matching Go's output

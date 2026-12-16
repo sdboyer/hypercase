@@ -1,11 +1,13 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/model_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/model_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{Classifier, INPUTS_ALL, INPUTS_FUNC, Output, Registry, Suite};
+use hypercase::internal::registry::{
+    Classifier, INPUTS_ALL, INPUTS_FUNC, Output, Property, Registry, Suite,
+};
 use hypercase::toolchain::MANIFEST;
 
 use crate::fixture_test::sheets;
@@ -19,7 +21,9 @@ use crate::page_test::{
 use crate::ranks_test::{product_module, product_registry};
 
 /// Go: TestPageStates. Each of an outcome's five states shows in the
-/// matrix, with its detail, panicked among them.
+/// matrix, with its detail, panicked among them, and the run fails each
+/// case that failed or panicked, and the one skipped under a test with no
+/// probe.
 #[test]
 fn test_page_states() {
     let mut reg = module_registry();
@@ -30,7 +34,7 @@ fn test_page_states() {
     let mut files = module(&[(
         "x",
         concat!(
-            "A case.\n-- in/sheet/A1 --\n1\n",
+            "An input.\n-- in/sheet/A1 --\n1\n",
             "-- out/calc/outcome --\npassed div-zero\n-- out/evaluate/outcome --\nstopped resolve\n-- out/format/outcome --\nskipped no formulas\n",
             "-- out/parse/error.txt --\nruntime error: index out of range\n-- out/parse/outcome --\npanicked\n-- out/resolve/outcome --\nfailed\ncodes S201 S202\n",
         ),
@@ -39,7 +43,7 @@ fn test_page_states() {
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/x");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/x");
     for (i, want) in [
         "passed div-zero",
         "stopped resolve",
@@ -52,17 +56,22 @@ fn test_page_states() {
     {
         let state = want.split_once(' ').map_or(*want, |(s, _)| s);
         let state = state.strip_suffix(';').unwrap_or(state);
+        let (class, badge) = if i >= 2 {
+            (" fails", r#" <span class="badge fails">fails</span>"#)
+        } else {
+            ("", "")
+        };
         holds(
-            &format!("x's {state} cell"),
-            cells[i],
+            &format!("x's {state} case"),
+            cases[i],
             &[&format!(
-                r#"class="cell s-{state} appeared"><span class="outcome">{want}</span>"#
+                r#"class="case s-{state} appeared{class}"><span class="outcome">{want}</span>{badge} <span class="badge">appeared</span>"#
             )],
         );
     }
 }
 
-/// The cases of a corpus's matrix, in order. Go: rowNames.
+/// The inputs of a corpus's matrix, in order. Go: rowNames.
 #[track_caller]
 fn row_names<'p>(page: &'p str, corpus: &str) -> Vec<&'p str> {
     let m = section(
@@ -70,12 +79,12 @@ fn row_names<'p>(page: &'p str, corpus: &str) -> Vec<&'p str> {
         &format!(r#"<section class="matrix" id="corpus-{corpus}">"#),
         "</section>",
     );
-    groups(r#"<th scope="row"><span class="case">([^<]*)</span>"#, m)
+    groups(r#"<th scope="row"><span class="input">([^<]*)</span>"#, m)
 }
 
 /// Go: TestPageRows. An archive's base comes first, then its hand-written
 /// variants by name, then its perturbations' variants by perturbation name,
-/// each named as a subtest is, and the next archive's cases after them.
+/// each named as a subtest is, and the next archive's inputs after them.
 #[test]
 fn test_page_rows() {
     let mut reg = module_registry();
@@ -90,9 +99,9 @@ fn test_page_rows() {
     )];
     const OUT: &str = "out/calc/outcome --\npassed\n";
     let x = format!(
-        "A case.\n-- in/sheet/A1 --\n1\n-- {OUT}-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/{OUT}-- perturbation/blanked/in/sheet/A1 --\n-- perturbation/blanked/{OUT}-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n-- variant/two/{OUT}-- variant/one/about --\nA1 is 1 again.\n-- variant/one/in/sheet/B1 --\n1\n-- variant/one/{OUT}"
+        "An input.\n-- in/sheet/A1 --\n1\n-- {OUT}-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/{OUT}-- perturbation/blanked/in/sheet/A1 --\n-- perturbation/blanked/{OUT}-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n-- variant/two/{OUT}-- variant/one/about --\nA1 is 1 again.\n-- variant/one/in/sheet/B1 --\n1\n-- variant/one/{OUT}"
     );
-    let x_and = format!("Another case.\n-- in/sheet/A1 --\n1\n-- {OUT}");
+    let x_and = format!("Another input.\n-- in/sheet/A1 --\n1\n-- {OUT}");
     let mut files = module(&[("x", &x), ("x-and", &x_and)]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
     let g = Repo::new();
@@ -161,7 +170,7 @@ fn test_two_corpora() {
 
 /// Go: TestTwoRoots. Two corpus roots in one workspace. Each root's report
 /// merges only the registries that record it, and shows only its own
-/// cells. -root names the second root, relative to the current directory.
+/// cases. --root names the second root, relative to the current directory.
 #[test]
 fn test_two_roots() {
     let root = |dir: &str, archive: &str, desc: &str| {
@@ -172,7 +181,7 @@ fn test_two_roots() {
             (format!("{dir}/testdata/hypercase.json"), marshal(&reg)),
             (
                 format!("{dir}/testdata/sheet/{archive}"),
-                mapped("A case.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"),
+                mapped("An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"),
             ),
         ])
     };
@@ -218,14 +227,14 @@ fn test_two_roots() {
     ] {
         let mut args = vec!["report"];
         if !root.is_empty() {
-            args.extend(["-root", root]);
+            args.extend(["--root", root]);
         }
         let mut text = args.clone();
         text.extend(["-text", &c[0], &c[1]]);
         let got = ok(&g, dir, &text);
         assert!(
             got == want,
-            "in {dir:?} with -root {root:?}, the report is:\n{got}\nwant:\n{want}"
+            "in {dir:?} with --root {root:?}, the report is:\n{got}\nwant:\n{want}"
         );
         args.extend([c[0].as_str(), &c[1]]);
         let page = ok(&g, dir, &args);
@@ -246,7 +255,7 @@ fn test_two_roots() {
 }
 
 /// Go: TestCorpusMissing. A revision before the corpus root's registries,
-/// at a, makes every cell at b appear, in the plain text and on the page.
+/// at a, makes every case at b appear, in the plain text and on the page.
 /// At b, the root is wrong, and the report fails, saying so.
 #[test]
 fn test_corpus_missing() {
@@ -257,7 +266,7 @@ fn test_corpus_missing() {
             BTreeMap::from([("README".to_owned(), "Before hypercase.\n".to_owned())]),
             module(&[(
                 "x",
-                "A case.\n-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\nfailed\n",
+                "An input.\n-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\nfailed\n",
             )]),
         ],
     );
@@ -304,13 +313,12 @@ fn test_corpus_missing() {
 
 /// Go: TestProblems. What the report can't show as it is, it lists as a
 /// problem at its revision, and doesn't pick: a stated name no registry
-/// lists; a gaps line naming a column or a perturbation no registry has; a
-/// column two registries claim; a committed column no registry claims; a
+/// lists; a gaps line naming a test or a perturbation no registry has; a
+/// test two registries claim; a committed test no registry claims; a
 /// section it can't place, such as via/ before a later step teaches it; a
-/// cell with files and no outcome; and a perturbation's variant no corpus type
-/// lists.
+/// case with files and no outcome; and a perturbation's variant no corpus
+/// type lists.
 #[test]
-#[ignore = "catch-up: C5"]
 fn test_problems() {
     let mut reg = module_registry();
     reg.types = vec![corpus_type(
@@ -319,6 +327,10 @@ fn test_problems() {
         "example.com/m.Sheet",
         Vec::new(),
     )];
+    reg.properties = vec![Property {
+        name: "circular".to_owned(),
+        description: "Some cell refers back to itself.".to_owned(),
+    }];
     let other = Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         corpus_root: ".".to_owned(),
@@ -333,11 +345,11 @@ fn test_problems() {
     let mut files = module(&[(
         "x",
         concat!(
-            "A case.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n",
+            "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n",
             "-- gaps --\nnope Waits on sheets#1.\nperturbation/gone calc Waits on sheets#2.\n",
             "-- out/calc/outcome --\npassed\n-- out/old/outcome --\npassed\n-- out/format/stdout.txt --\n1\n",
             "-- via/import/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n",
-            "-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n",
+            "-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n",
             "-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- perturbation/t/about --\nNo.\n",
         ),
     )]);
@@ -349,26 +361,28 @@ fn test_problems() {
     let ps = section(&page, r#"<section id="problems">"#, "</section>");
     const X: &str = "<code>testdata/sheet/x.txtar";
     let want = [
-        r#"<h2>Problems <span class="count">13</span></h2>"#.to_owned(),
+        r#"<h2>Problems <span class="count">15</span></h2>"#.to_owned(),
         format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[1]),
-        "<li>testdata/hypercase.json and pkg/testdata/hypercase.json each claim the column evaluate, and a column&#39;s name is unique per corpus root, so the report shows neither one&#39;s description of it.</li>".to_owned(),
-        format!("{X}, properties, line 2</code>: the case states looped, and no registry lists a property of that name.</li>"),
-        format!("{X}, gaps, line 1</code>: the line names the column nope, and no registry claims a column of that name over testdata/sheet/.</li>"),
+        "<li>testdata/hypercase.json and pkg/testdata/hypercase.json each claim the test evaluate, and a test&#39;s name is unique per corpus root, so the report shows neither one&#39;s description of it.</li>".to_owned(),
+        format!("{X}, flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>"),
+        format!("{X}, properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>"),
+        format!("{X}, gaps, line 1</code>: the line names the test nope, and no registry claims a test of that name over testdata/sheet/.</li>"),
         format!("{X}, gaps, line 2</code>: the line names perturbation/gone, and no corpus type of testdata/sheet/ lists a perturbation of that name.</li>"),
-        format!("{X}, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its cell&#39;s product.</li>"),
+        format!("{X}, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>"),
         format!("{X}, delete</code>: the report can&#39;t place the section"),
         format!("{X}, out/outcome</code>: the report can&#39;t place the section"),
         format!("{X}, variant//out/calc/outcome</code>: the report can&#39;t place the section"),
-        format!("{X}, variant/v/properties, line 1</code>: the case states missing, and no registry lists a property of that name.</li>"),
+        format!("{X}, variant/v/flaws, line 1</code>: the input states missing, and no registry lists a flaw of that name.</li>"),
+        format!("{X}, variant/v/properties, line 1</code>: the input states missing, and no registry lists a property of that name.</li>"),
         format!("{X}, perturbation/t/about</code>: the report can&#39;t place the section"),
-        format!("{X}, out/format/</code>: the cell has files and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.</li>"),
+        format!("{X}, out/format/</code>: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>"),
         format!("{X}, perturbation/t/</code>: no corpus type of testdata/sheet/ lists the perturbation t, so the report can&#39;t say what its variant states.</li>"),
-        "<code>testdata/sheet/</code>: the directory holds 1 cell of the column old, and no registry claims a column of that name over it.</li>".to_owned(),
+        "<code>testdata/sheet/</code>: the directory holds 1 case of the test old, and no registry claims a test of that name over it.</li>".to_owned(),
     ];
     let want: Vec<&str> = want.iter().map(String::as_str).collect();
     holds("the problems", ps, &want);
     let n = ps.matches("<li>").count();
-    assert!(n == 13, "the page lists {n} problems, want 13:\n{ps}");
+    assert!(n == 15, "the page lists {n} problems, want 15:\n{ps}");
     // The report doesn't pick a description for evaluate, and shows what
     // it placed.
     holds(
@@ -376,20 +390,20 @@ fn test_problems() {
         &page,
         &["<dt>evaluate</dt><dd></dd>"],
     );
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/x");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/x");
     let m = section(
         &page,
         r#"<section class="matrix" id="corpus-sheet">"#,
         "</section>",
     );
-    let cols = groups(r#"<th scope="col"[^>]*>([^<]*)</th>"#, m);
+    let tests = groups(r#"<th scope="col"[^>]*>([^<]*)</th>"#, m);
     assert_eq!(
-        cols,
-        ["case", "calc", "evaluate", "nope", "old"],
-        "the matrix's columns"
+        tests,
+        ["input", "calc", "evaluate", "nope", "old"],
+        "the matrix's header"
     );
-    holds("x's old", cells[3], &[r#"class="cell s-passed appeared""#]);
-    holds("x's nope", cells[2], &[r#"<div class="gap">Waits on"#]);
+    holds("x's old", cases[3], &[r#"class="case s-passed appeared""#]);
+    holds("x's nope", cases[2], &[r#"<div class="gap">Waits on"#]);
     assert_eq!(
         row_names(&page, "sheet"),
         [
@@ -404,7 +418,7 @@ fn test_problems() {
     // Problems at both revisions are listed at b, then at a.
     let later = module(&[(
         "x",
-        "A case.\n-- flaws --\nlater\n-- out/calc/outcome --\npassed\n",
+        "An input.\n-- flaws --\nlater\n-- out/calc/outcome --\npassed\n",
     )]);
     c.extend(revisions(&g, &[later]));
     let page = ok(&g, "", &["report", &c[1], &c[2]]);
@@ -415,10 +429,10 @@ fn test_problems() {
         "the problems at both",
         both,
         &[
-            r#"<h2>Problems <span class="count">14</span></h2>"#,
+            r#"<h2>Problems <span class="count">16</span></h2>"#,
             &at_b,
             &at_a,
-            "the case states later",
+            "the input states later",
         ],
     );
     let index = |s: &str| both.find(s).map_or(-1, |i| i as i64);
@@ -427,12 +441,12 @@ fn test_problems() {
         "the problems at a come before b's:\n{both}"
     );
     assert!(
-        index("the case states later") <= index(&at_a),
+        index("the input states later") <= index(&at_a),
         "b's problem is listed at a:\n{both}"
     );
 }
 
-/// Go: TestPageDiffs. Each file of a changed cell that changed shows its
+/// Go: TestPageDiffs. Each file of a changed case that changed shows its
 /// line diff, with how many lines it adds and removes: an added file as all
 /// added, a removed one as all removed.
 #[test]
@@ -499,7 +513,7 @@ fn test_page_large_diff() {
         b.push_str(&format!("{first} again\n"));
         b
     };
-    const HEAD: &str = "A case.\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n";
+    const HEAD: &str = "An input.\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n";
     let g = Repo::new();
     let c = revisions(
         &g,
@@ -564,8 +578,8 @@ fn test_page_large_diff() {
 /// its trees and commits differ from Go's: the golden's revisions are named
 /// by Go's commits, which the page shows whole and in short.
 fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "b1dbd1c5f92a2aa6738d70b02cdcdede4fa06234";
-    const GO_B: &str = "7705913710058c1fee40e7830c693b2fec32498a";
+    const GO_A: &str = "230bed8867b76a90fcccd35713d1bcf942c03a26";
+    const GO_B: &str = "6ed8bef8499b153343f66577d24056bb7297191b";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -575,7 +589,6 @@ fn normalized(page: &str, a: &str, b: &str) -> String {
 /// Go: TestPageGolden. The page of the sheets fixture is the same on every
 /// run, and the golden records it, with Go's commits (see [`normalized`]).
 #[test]
-#[ignore = "catch-up: C5"]
 fn test_page_golden() {
     let (g, a, b) = sheets();
     let page = ok(&g, "step09", &["report", &a, &b]);
@@ -598,12 +611,12 @@ fn test_page_escapes() {
         &[
             module(&[(
                 "x",
-                "A case.\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\nfine\n",
+                "An input.\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\nfine\n",
             )]),
             module(&[(
                 "x",
                 &format!(
-                    "A case {EVIL}.\n-- gaps --\ncalc Waits on {EVIL}.\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n{EVIL}\n"
+                    "An input {EVIL}.\n-- gaps --\ncalc Waits on {EVIL}.\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n{EVIL}\n"
                 ),
             )]),
         ],
@@ -611,9 +624,9 @@ fn test_page_escapes() {
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
     lacks("the page", &page, &["<script", "</script"]);
     const ESCAPED: &str = "&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;";
-    let (head, cells) = matrix_row(&page, "sheet", "sheet/x");
-    holds("x's row", head, &[&format!("A case {ESCAPED}.")]);
-    holds("x's calc", cells[0], &[&format!("Waits on {ESCAPED}.")]);
+    let (head, cases) = matrix_row(&page, "sheet", "sheet/x");
+    holds("x's row", head, &[&format!("An input {ESCAPED}.")]);
+    holds("x's calc", cases[0], &[&format!("Waits on {ESCAPED}.")]);
     holds(
         "x calc's change",
         change(&page, "sheet/x", "calc"),
@@ -638,9 +651,9 @@ fn classifier(name: &str, description: &str) -> Option<Classifier> {
     })
 }
 
-/// Go: TestPageDescriptions. The page describes each corpus type, column,
+/// Go: TestPageDescriptions. The page describes each corpus type, test,
 /// output declaration, with its statement, classifier, perturbation and
-/// property, from b, or from a for what b lacks, which it marks; and each
+/// flaw, from b, or from a for what b lacks, which it marks; and each
 /// archive and hand-written variant only at a, from a.
 #[test]
 fn test_page_descriptions() {
@@ -682,7 +695,7 @@ fn test_page_descriptions() {
     rb.suites[1].classifier = None;
     ra.suites.push(Suite {
         outputs: vec![output("old.txt", "What old wrote.", INPUTS_ALL)],
-        ..suite("old", "A column only a has.", "sheet")
+        ..suite("old", "A test only a has.", "sheet")
     });
     ra.types[0].perturbations.push(perturbation(
         "doubled",
@@ -690,7 +703,7 @@ fn test_page_descriptions() {
         &[],
         &["dangling"],
     ));
-    ra.flaws.push(flaw("retired", "A property only a lists."));
+    ra.flaws.push(flaw("retired", "A flaw only a lists."));
     rb.types.push(corpus_type(
         "csv",
         "A CSV, only at b.",
@@ -706,7 +719,7 @@ fn test_page_descriptions() {
 
     let kept = |rev: &str| {
         format!(
-            "A case both have.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- variant/v/about --\nA variant both have, at {rev}.\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/out/calc/outcome --\npassed\n"
+            "An input both have.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- variant/v/about --\nA variant both have, at {rev}.\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/out/calc/outcome --\npassed\n"
         )
     };
     let mut a = module(&[
@@ -714,7 +727,7 @@ fn test_page_descriptions() {
         (
             "gone",
             concat!(
-                "A case only a has.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
+                "An input only a has.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
                 "-- variant/w/about --\nA variant only a has.\n-- variant/w/in/sheet/A1 --\n2\n-- variant/w/out/calc/outcome --\npassed\n",
             ),
         ),
@@ -743,14 +756,14 @@ fn test_page_descriptions() {
                 "<dt>evaluate</dt><dd>Evaluates.<p class=\"classifier\">Its classifier, <code>div-zero</code>{only}: Adds div-zero, at a.</p></dd>"
             ),
             &format!(
-                "<dt>old{only}</dt><dd>A column only a has.<ul class=\"outputs\"><li><code>old.txt</code>: What old wrote. <span class=\"statement\">It depends on all inputs.</span></li></ul></dd>"
+                "<dt>old{only}</dt><dd>A test only a has.<ul class=\"outputs\"><li><code>old.txt</code>: What old wrote. <span class=\"statement\">It depends on all inputs.</span></li></ul></dd>"
             ),
             &format!(
-                "<dt>doubled{only}</dt><dd>A perturbation only a has.<p>Keeps <span class=\"prop\">dangling</span>.</p></dd>"
+                "<dt>doubled{only}</dt><dd>A perturbation only a has.<p>Keeps <span class=\"flaw\">dangling</span>.</p></dd>"
             ),
-            "<dt>looped</dt><dd>Loops, at b.<p>Gives <span class=\"prop\">circular</span>.</p></dd>",
-            r#"<dt><span class="case">sheet/gone</span></dt><dd>A case only a has.</dd>"#,
-            r#"<dt><span class="case">sheet/gone/variant/w</span></dt><dd>A variant only a has.</dd>"#,
+            "<dt>looped</dt><dd>Loops, at b.<p>Gives <span class=\"flaw\">circular</span>.</p></dd>",
+            r#"<dt><span class="input">sheet/gone</span></dt><dd>An input only a has.</dd>"#,
+            r#"<dt><span class="input">sheet/gone/variant/w</span></dt><dd>A variant only a has.</dd>"#,
         ],
     );
     lacks(
@@ -784,15 +797,11 @@ fn test_page_descriptions() {
         &[&format!("<h3>tsv{only}</h3>\n<p>A TSV, only at a.</p>")],
     );
     holds(
-        "the properties' descriptions",
-        section(
-            &page,
-            r#"<section class="properties" id="describe-properties">"#,
-            "</section>",
-        ),
+        "the flaws' descriptions",
+        section(&page, r#"<section class="flaws" id="flaws">"#, "</section>"),
         &[
             "<dt>dangling</dt><dd>A reference to nothing, at b.</dd>",
-            &format!("<dt>retired{only}</dt><dd>A property only a lists.</dd>"),
+            &format!("<dt>retired{only}</dt><dd>A flaw only a lists.</dd>"),
         ],
     );
     let (head, _) = matrix_row(&page, "sheet", "sheet/kept/variant/v");
@@ -803,7 +812,7 @@ fn test_page_descriptions() {
     );
 }
 
-/// Go: TestPageDescribeConflict. A column two registries claim at b has no
+/// Go: TestPageDescribeConflict. A test two registries claim at b has no
 /// declarations there, and the page takes none of a's for it, whose outputs
 /// and classifier b doesn't lack but declares twice: it shows neither
 /// description, and none of a's declarations marked only at a.
@@ -822,7 +831,7 @@ fn test_page_describe_conflict() {
         )],
         ..Registry::default()
     };
-    const X: &str = "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n";
+    const X: &str = "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n";
     let mut a = module(&[("x", X)]);
     a.insert("testdata/hypercase.json".to_owned(), marshal(&ra));
     let mut b = module(&[("x", X)]);
@@ -844,12 +853,12 @@ fn test_page_describe_conflict() {
     holds(
         "the problems",
         section(&page, r#"<section id="problems">"#, "</section>"),
-        &["each claim the column calc, and a column&#39;s name is unique per corpus root"],
+        &["each claim the test calc, and a test&#39;s name is unique per corpus root"],
     );
 }
 
 /// Go: TestPageProducts. The page shows a change to a file lift's product
-/// in the lift's cell, with its line diff, and describes the lift's product
+/// in the lift's case, with its line diff, and describes the lift's product
 /// declarations with its outputs, each as via/<lift>/<pattern>. A
 /// via/<lift>/ section whose lift no registry declares as a file lift over
 /// its corpus is a problem, which the report leaves out: a suite's, or a
@@ -890,7 +899,7 @@ fn test_page_products() {
     lacks(
         "the changes",
         section(&page, r#"<section id="changes">"#, "</section>"),
-        &[r#"<span class="case">csv/x</span> <span class="col">calc</span>"#],
+        &[r#"<span class="input">csv/x</span> <span class="test">calc</span>"#],
     );
 
     let only = format!(r#" <span class="badge">only at {}</span>"#, c[0]);
@@ -910,8 +919,8 @@ fn test_page_products() {
         "the problems",
         section(&page, r#"<section id="problems">"#, "</section>"),
         &[
-            "<code>testdata/csv/x.txtar, via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its cell&#39;s product.</li>",
-            "<code>testdata/sheet/y.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its cell&#39;s product.</li>",
+            "<code>testdata/csv/x.txtar, via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
+            "<code>testdata/sheet/y.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
         ],
     );
 }

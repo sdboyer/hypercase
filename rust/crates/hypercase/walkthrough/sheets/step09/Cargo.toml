@@ -23,3 +23,7 @@ harness = false
 hypercase.workspace = true
 jenny.workspace = true
 sheet.workspace = true
+
+# Go's internal/reporttest package, which the report test imports.
+[dev-dependencies]
+reporttest.workspace = true

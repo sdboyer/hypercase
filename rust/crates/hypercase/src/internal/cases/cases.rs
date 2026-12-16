@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use crate::archive::{
     Archive, CheckedArchive, FAILURE_FILE, GAPS, Gap, InputKind, OUT, OUTCOME_FILE, Outcome,
-    PERTURBATION, VARIANT, VIA, parse_outcome, split_input,
+    PERTURBATION, VARIANT, VIA, parse_gaps, parse_outcome, split_input, variants,
 };
 
 /// A case, named by its input and its test. `kind` and `name` are empty
@@ -88,9 +88,19 @@ pub struct Mark {
 /// has none to match, and neither has a base without one. Go: Marks, of an
 /// archive that Check passes, as strip and the root-package check give it.
 pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
+    marks_of(a.archive())
+}
+
+/// [`marks`] of any archive, whose form the report doesn't check, as Go's
+/// Marks is of the report's archives. Its gaps and variants are read as
+/// [`CheckedArchive::gaps`] and [`CheckedArchive::variants`] read them.
+pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Case, Mark> {
     let mut m = BTreeMap::new();
     let mut shared: Vec<Gap> = Vec::new();
-    for g in a.gaps() {
+    let gaps = a
+        .section(GAPS)
+        .map_or_else(Vec::new, |data| parse_gaps(data).0);
+    for g in gaps {
         if g.variants {
             shared.push(g);
             continue;
@@ -115,7 +125,7 @@ pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
             },
         );
     }
-    for v in a.variants() {
+    for v in variants(a) {
         if v.kind != InputKind::Variant {
             continue;
         }
@@ -143,11 +153,9 @@ pub fn marks(a: &CheckedArchive) -> BTreeMap<Case, Mark> {
             if m.contains_key(&c) {
                 continue;
             }
-            let base = a
-                .archive()
-                .section(&format!("{OUT}/{}/{FAILURE_FILE}", g.test));
+            let base = a.section(&format!("{OUT}/{}/{FAILURE_FILE}", g.test));
             if let Some(base) = base
-                && commits_failure(a.archive(), &v.prefix(), &g.test, base)
+                && commits_failure(a, &v.prefix(), &g.test, base)
             {
                 m.insert(
                     c,

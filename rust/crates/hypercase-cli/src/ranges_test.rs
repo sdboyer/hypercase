@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/ranges_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/ranges_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -11,7 +11,7 @@ use crate::page_test::{change, holds, lacks, matrix_row, section};
 use crate::ranks_test::problems_text;
 
 /// A workspace as [`module`](crate::main_test::module) makes one, with the
-/// archives as they are given: a cell holds the inputs file it is given, or
+/// archives as they are given: a case has the inputs file it is given, or
 /// none. Go: rangesModule.
 pub(crate) fn ranges_module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
@@ -27,37 +27,37 @@ pub(crate) fn ranges_module(archives: &[(&str, &str)]) -> BTreeMap<String, Strin
     files
 }
 
-/// Go: TestRangesRank. A cell whose files are the same and whose inputs
+/// Go: TestRangesRank. A case whose files are the same and whose inputs
 /// file differs, byte for byte, ranks ranges changed, after bytes changed.
-/// Under a file both revisions map, the lines of its map that only one
-/// holds are listed, A's marked - and B's +, whether its bytes changed or
-/// not, and in a cell of any rank; an added or removed file lists none. The
+/// Under a file both revisions map, the lines of its map that only one has
+/// are listed, A's marked - and B's +, whether its bytes changed or not,
+/// and in a case of any rank; an added or removed file lists none. The
 /// inputs file is never listed as a file. What the report can't read is a
-/// problem at its revision: an inputs file that doesn't parse, whose cell
-/// ranks on its bytes and lists no ranges; a cell that ran with none; one
-/// beside a cell that didn't run, whose maps it shows none of; a file it
-/// maps that the cell lacks; and a file of the cell it doesn't map, but its
+/// problem at its revision: an inputs file that doesn't parse, whose case
+/// ranks on its bytes and lists no ranges; a case that ran with none; one
+/// beside a case that didn't run, whose maps it shows none of; a file it
+/// maps that the case lacks; and a file of the case it doesn't map, but its
 /// failure file, which no inputs file maps. A product the report leaves out
-/// is a problem, and its maps are neither files the cell lacks nor compared:
-/// a change to them alone ranks no cell.
+/// is a problem, and its maps are neither files the case lacks nor
+/// compared: a change to them alone ranks no case.
 #[test]
 fn test_ranges_rank() {
-    const HEAD: &str = "A case.\n-- in/sheet/A1 --\n1\n";
+    const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
     let inputs = |data: &str| format!("-- out/calc/inputs --\n{data}");
     let passed = |stdout: &str| {
         format!("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n{stdout}\n")
     };
-    // A frozen case's files, whose failure file no inputs file maps.
+    // A known gap's files, whose failure file no inputs file maps.
     const FAILED: &str = "-- out/calc/failure --\nthe sum is wrong\n-- out/calc/outcome --\nfailed\n-- out/calc/stdout.txt --\n1\n";
     const X: &str = "testdata/sheet/x.txtar, out/calc/";
     let no_inputs = |state: &str| {
         format!(
-            "{X}: the cell is {state}, and has no inputs file, which every cell that ran has. So the report shows no ranges for its files."
+            "{X}: the case is {state}, and has no inputs file, which every case that ran has. So the report shows no ranges for its files."
         )
     };
     // A product of calc, which no registry declares a file lift.
     const PRODUCT: &str = "-- via/calc/sheet/A1 --\n4\n";
-    const LEFT_OUT: &str = "testdata/sheet/x.txtar, via/calc/sheet/A1: the section is a product of calc, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn't compare its cell's product.";
+    const LEFT_OUT: &str = "testdata/sheet/x.txtar, via/calc/sheet/A1: the section is a product of calc, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product.";
     let product_map = |stdout: &str, via: &str| {
         inputs(&format!(
             "stdout.txt\n  {stdout}\nvia/calc/sheet/A1\n  {via}\n"
@@ -68,7 +68,7 @@ fn test_ranges_rank() {
         a: String,
         b: String,
         want: &'static str,
-        // The problem -text writes at a and at b, if any.
+        // The problem the text format writes at a and at b, if any.
         text: [String; 2],
     }
     let none = || [String::new(), String::new()];
@@ -80,10 +80,10 @@ fn test_ranges_rank() {
         text: none(),
     };
     let didnt_run = format!(
-        "{X}inputs: the cell is skipped, and a cell that didn't run has no inputs file, so the report shows no ranges from it."
+        "{X}inputs: the case is skipped, and a case that didn't run has no inputs file, so the report shows no ranges from it."
     );
-    let no_cell = format!(
-        "{X}: the cell has files and no outcome file. A cell exists where its outcome file does, so the report shows no cell here."
+    let no_case = format!(
+        "{X}: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here."
     );
     let table = vec![
         case(
@@ -190,7 +190,7 @@ fn test_ranges_rank() {
             text: [
                 String::new(),
                 format!(
-                    "{X}inputs: the inputs file can't be read: it isn't as Format writes it: its files, or a file's ranges, are out of order, or two of a file's ranges are one. So the report shows no ranges for the cell's files."
+                    "{X}inputs: the inputs file can't be read: it isn't as Format writes it: its files, or a file's ranges, are out of order, or two of a file's ranges are one. So the report shows no ranges for the case's files."
                 ),
             ],
             ..case(
@@ -206,11 +206,11 @@ fn test_ranges_rank() {
             text: [
                 String::new(),
                 format!(
-                    "{X}inputs: the inputs file maps values.txt, and the cell has no such file."
+                    "{X}inputs: the inputs file maps values.txt, and the case has no such file."
                 ),
             ],
             ..case(
-                "a file the map names and the cell lacks",
+                "a file the map names and the case lacks",
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\nvalues.txt\n") + &passed("1"),
                 "ranges changed\n  sheet/x calc: passed\n",
@@ -220,11 +220,11 @@ fn test_ranges_rank() {
             text: [
                 String::new(),
                 format!(
-                    "{X}inputs: the inputs file doesn't map stdout.txt, a file of the cell, so the report shows no ranges for it."
+                    "{X}inputs: the inputs file doesn't map stdout.txt, a file of the case, so the report shows no ranges for it."
                 ),
             ],
             ..case(
-                "a file of the cell the map doesn't name",
+                "a file of the case the map doesn't name",
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
                 HEAD.to_owned() + &inputs("") + &passed("2"),
                 "bytes changed\n  sheet/x calc: passed\n    stdout.txt changed\n",
@@ -239,7 +239,7 @@ fn test_ranges_rank() {
         Case {
             text: [didnt_run.clone(), didnt_run],
             ..case(
-                "an inputs file beside a cell that didn't run",
+                "an inputs file beside a case that didn't run",
                 HEAD.to_owned()
                     + &inputs("stdout.txt\n  in/sheet/A1\n")
                     + "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n1\n",
@@ -250,9 +250,9 @@ fn test_ranges_rank() {
             )
         },
         Case {
-            text: [no_cell.clone(), no_cell],
+            text: [no_case.clone(), no_case],
             ..case(
-                "an inputs file with no outcome file is no cell's",
+                "an inputs file with no outcome file is no case's",
                 HEAD.to_owned() + &inputs(""),
                 HEAD.to_owned() + &inputs("stdout.txt\n"),
                 "",
@@ -284,14 +284,64 @@ fn test_ranges_rank() {
     }));
 }
 
+/// Go: TestRangesNoProbeSkipped. A case whose outcome says skipped, in a
+/// test that skips no case (evaluate, whose suite records no probe), is one
+/// the run runs, so the report reads its inputs file as a case's that ran,
+/// and shows its ranges, and records a problem where it has none, saying
+/// why the run runs it.
+#[test]
+fn test_ranges_no_probe_skipped() {
+    const HEAD: &str = "A case.\n-- in/sheet/A1 --\n1\n";
+    let skipped = |inputs: &str, stdout: &str| {
+        let inputs = if inputs.is_empty() {
+            String::new()
+        } else {
+            format!("-- out/evaluate/inputs --\nstdout.txt\n  {inputs}\n")
+        };
+        format!(
+            "{HEAD}{inputs}-- out/evaluate/outcome --\nskipped no formulas\n-- out/evaluate/stdout.txt --\n{stdout}\n"
+        )
+    };
+    const NONE: &str = "testdata/sheet/x.txtar, out/evaluate/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files.";
+    let table = [
+        (
+            "its inputs file, read",
+            skipped("in/sheet/A1", "1"),
+            skipped("in/sheet/A1:1-1", "1"),
+            "ranges changed\n  sheet/x evaluate: skipped no formulas\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+            [String::new(), String::new()],
+        ),
+        (
+            "no inputs file",
+            skipped("", "1"),
+            skipped("", "2"),
+            "bytes changed\n  sheet/x evaluate: skipped no formulas\n    stdout.txt changed\n",
+            [NONE.to_owned(), NONE.to_owned()],
+        ),
+    ];
+    cases(table.into_iter().map(|(name, a, b, want, text)| {
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let g = Repo::new();
+            let c = revisions(
+                &g,
+                &[ranges_module(&[("x", &a)]), ranges_module(&[("x", &b)])],
+            );
+            let want = problems_text(&c, &text) + want;
+            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            assert!(got == want, "got:\n{got}\nwant:\n{want}");
+        });
+        (name.to_owned(), f)
+    }));
+}
+
 /// Go: TestRangesPage. The page ranks a change to ranges alone under its
-/// own heading, marks the cell so in the matrix, and lists under each file
+/// own heading, marks the case so in the matrix, and lists under each file
 /// what changed in its map, after the file's diff where its bytes changed
 /// too.
 #[test]
 fn test_ranges_page() {
-    const HEAD: &str = "A case.\n-- in/sheet/A1 --\n1\n";
-    let cell = |lines: &str, stdout: &str| {
+    const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
+    let kase = |lines: &str, stdout: &str| {
         format!(
             "{HEAD}-- out/calc/inputs --\nstdout.txt\n{lines}-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n{stdout}\n"
         )
@@ -301,12 +351,12 @@ fn test_ranges_page() {
         &g,
         &[
             ranges_module(&[
-                ("r", &cell("  in/sheet/A1\n", "1")),
-                ("s", &cell("  in/sheet/A1\n", "1")),
+                ("r", &kase("  in/sheet/A1\n", "1")),
+                ("s", &kase("  in/sheet/A1\n", "1")),
             ]),
             ranges_module(&[
-                ("r", &cell("  in/sheet/A1:1-1\n", "1")),
-                ("s", &cell("  all inputs\n", "2")),
+                ("r", &kase("  in/sheet/A1:1-1\n", "1")),
+                ("s", &kase("  all inputs\n", "2")),
             ]),
         ],
     );
@@ -339,21 +389,21 @@ fn test_ranges_page() {
             r#"<details class="inputs">"#
         )],
     );
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/r");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/r");
     holds(
         "r's calc",
-        cells[0],
+        cases[0],
         &[
-            r#"class="cell s-passed ranges-changed""#,
+            r#"class="case s-passed ranges-changed""#,
             r#"<span class="badge">ranges changed</span>"#,
         ],
     );
     lacks("the page", &page, &["<code>inputs</code>"]);
 }
 
-/// Go: TestRangesGenerated. Over every pair of generated states of a cell,
+/// Go: TestRangesGenerated. Over every pair of generated states of a case,
 /// each an outcome, its one file's bytes and that file's reverse map, the
-/// cell ranks outcome changed where its outcome differs, bytes changed
+/// case ranks outcome changed where its outcome differs, bytes changed
 /// where only its file does, ranges changed where only its inputs file
 /// does, and is no change otherwise; and its file lists the lines of its
 /// map that only one revision's holds, A's marked - and B's +, whenever
@@ -387,7 +437,7 @@ fn test_ranges_generated() {
         }
     }
     let archive = |s: &State| {
-        let mut a = "A case.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- out/calc/inputs --\nstdout.txt\n"
+        let mut a = "An input.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- out/calc/inputs --\nstdout.txt\n"
             .to_owned();
         for r in s.ranges {
             a += &format!("  {r}\n");

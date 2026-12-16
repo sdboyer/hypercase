@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/fixture_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/fixture_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -16,8 +16,8 @@ use crate::main_test::mapped;
 // packages over it, as the walkthrough's sheets toy has, and the change of
 // the walkthrough's report: the archive ratio added, and a cycle worded
 // cycle: A1 -> B1 -> A1. It adds what the walkthrough's sample leaves out:
-// a cell whose outcome changes alone, one whose outcome and files change
-// together, an archive removed, and a hand-written variant whose cells
+// a case whose outcome changes alone, one whose outcome and files change
+// together, an archive removed, and a hand-written variant whose cases
 // panicked and were skipped, so the matrix shows every state; and the
 // toy's corpus check codes, whose findings gain the code the changed
 // division reaches. It holds no source: the report reads registries,
@@ -37,20 +37,20 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         pattern: r"sheets#(\d+)".to_owned(),
         url: link.to_owned(),
     }];
-    let prop = |name: &str, description: &str| Flaw {
+    let flaw = |name: &str, description: &str| Flaw {
         name: name.to_owned(),
         description: description.to_owned(),
     };
-    let props = vec![
-        prop(
+    let flaws = vec![
+        flaw(
             "circular",
             "Some cell's formula refers back to itself, directly or through other cells.",
         ),
-        prop(
+        flaw(
             "dangling",
             "Some formula refers to a cell the sheet doesn't have.",
         ),
-        prop(
+        flaw(
             "malformed",
             "Some cell holds neither a number nor a formula.",
         ),
@@ -76,7 +76,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         "*example.com/sheets/sheet.Graph",
     );
     let corpora = strings(&["sheet"]);
-    // A column's path from the sheet, through lifts.
+    // A test's path from the sheet, through lifts.
     let path = |lifts: &[&str]| {
         vec![Path {
             corpus: "sheet".to_owned(),
@@ -142,6 +142,20 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         name: "div-zero".to_owned(),
         description: "Adds div-zero when some cell divides by zero.".to_owned(),
     });
+    // format has a probe, as the walkthrough's does, which skips the
+    // fixture's sheets with no formulas.
+    let mut format = suite(
+        "format",
+        "Prints each formula back in canonical form.",
+        parsed,
+        path(&["parse"]),
+        output(
+            "formulas.txt",
+            "Each formula, in canonical form, one per line.",
+            INPUTS_FUNC,
+        ),
+    );
+    format.probe = Some(true);
     let registry = |r: Registry| String::from_utf8(r.marshal()).expect("a registry is UTF-8");
     BTreeMap::from([
         (MANIFEST.rust.to_owned(), "[workspace]\n".to_owned()),
@@ -154,7 +168,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                 codes: true,
                 positions: true,
                 issue_links: links.clone(),
-                flaws: props.clone(),
+                flaws: flaws.clone(),
                 types: vec![owner],
                 lifts: vec![parse, resolve],
                 suites: vec![evaluate],
@@ -180,20 +194,10 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                 codes: true,
                 positions: true,
                 issue_links: links.clone(),
-                flaws: props.clone(),
+                flaws: flaws.clone(),
                 types: vec![sheet.clone()],
                 lifts: vec![used],
-                suites: vec![suite(
-                    "format",
-                    "Prints each formula back in canonical form.",
-                    parsed,
-                    path(&["parse"]),
-                    output(
-                        "formulas.txt",
-                        "Each formula, in canonical form, one per line.",
-                        INPUTS_FUNC,
-                    ),
-                )],
+                suites: vec![format],
                 ..Registry::default()
             }),
         ),
@@ -205,7 +209,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                 codes: true,
                 positions: true,
                 issue_links: links,
-                flaws: props,
+                flaws,
                 types: vec![sheet.clone()],
                 suites: vec![suite(
                     "calc",
@@ -427,7 +431,7 @@ codes S201
     .concat()
 }
 
-// negative's evaluate is a known gap, frozen; its calc gap marks a cell
+// negative's evaluate is a known gap; its calc gap marks a case
 // with no files.
 const NEGATIVE: &str = r#"A1 is a negative number, which sheets#3 is about.
 -- in/sheet/A1 --
@@ -441,7 +445,7 @@ A1: unexpected "-"
 failed
 codes S101
 -- variant/positive/about --
-A1 is 3, which every column reads.
+A1 is 3, which every test reads.
 -- variant/positive/in/sheet/A1 --
 3
 -- variant/positive/out/calc/error.txt --

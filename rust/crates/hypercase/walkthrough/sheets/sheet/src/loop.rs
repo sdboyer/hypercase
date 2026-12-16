@@ -47,7 +47,7 @@ pub fn r#loop(fsys: &dyn Fs) -> Result<Box<dyn Fs>, BoxError> {
 
 /// Says why `r#loop` would leave a sheet's cells, in cell order,
 /// unchanged, or is "" when it wouldn't.
-fn loop_refusal(files: &[CellFile]) -> String {
+pub(crate) fn loop_refusal(files: &[CellFile]) -> String {
     let Some(first) = files.first() else {
         return "the sheet has no cells".to_owned();
     };
