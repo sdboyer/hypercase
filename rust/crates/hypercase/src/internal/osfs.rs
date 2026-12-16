@@ -139,6 +139,13 @@ pub fn lstat(name: &str) -> Result<FileInfo, Error> {
     Ok(file_info(name, &md))
 }
 
+/// The description of the open file f, whose name is name. Go:
+/// `File.Stat`.
+pub fn fstat(f: &std::fs::File, name: &str) -> Result<FileInfo, Error> {
+    let md = f.metadata().map_err(|e| path_error("stat", name, e))?;
+    Ok(file_info(name, &md))
+}
+
 /// A file's identity, the device and inode a stat of it gives, which
 /// [`same_file`] compares. Go keeps them in the `Sys` of a FileInfo, which
 /// [`FileInfo`] doesn't hold.

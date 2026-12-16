@@ -1,23 +1,36 @@
 // Ported from github.com/sdboyer/hypercase/internal/report/view_test.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// Go's view_test.go tests the view's model, which the port doesn't have
-// yet, and misplacedGaps, which the report shares. These are the tests of
-// misplacedGaps.
+// Go's TestViewBaseLinks reads the model's changes, which lane C8d ports,
+// with the test.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use super::super::load::{Found, Snapshot, load};
-use super::super::report::Rev;
-use super::misplaced_gaps;
-use crate::archive::View;
-use crate::internal::registry::{self, Lift, Path, Registry, Suite, Type};
+use jenny::fs::FileMode;
 
-/// Go: viewCommand.
-const VIEW_COMMAND: &str = "view";
+use super::super::load::{
+    CaseAt, CaseKey, ClaimedTest, Found, InputKey, Kind, Snapshot, load, unreadable,
+};
+use super::super::matrix::matrices;
+use super::super::report::{COMMAND, Rev};
+use super::{
+    VIEW_COMMAND, ViewOptions, WORKING_TREE, build_view, end_states, misplaced_gaps, new_model,
+    view_tests,
+};
+use crate::archive::{Detail, FAILED, Outcome, PANICKED, PASSED, SKIPPED, STATES, STOPPED, View};
+use crate::internal::gittest;
+use crate::internal::registry::{
+    self, Check, CrossCheck, FormatError, Lift, Path, RAW_INPUT, Registry, Suite, Type,
+};
+use crate::internal::view::{
+    self, Case, CrossCheckGroup, CrossCheckInput, EndState, LIFT, MARK_FAILED, MARK_GAP, Output,
+    POSSIBLE, REACHED, SUITE, Segment, Test, Text, UNPREDICTED,
+};
+use crate::internal::{json, osfs};
+use crate::toolchain::{MANIFEST, RUN_HYPERCASE, WORKSPACE};
 
-/// The registry both tests load: a corpus type, sheet, and a lift, parse,
-/// that the package owns, from it.
+/// The registry both misplaced-gaps tests load: a corpus type, sheet, and a
+/// lift, parse, that the package owns, from it.
 fn sheet_registry(suites: Vec<Suite>) -> Registry {
     Registry {
         format: registry::FORMAT,
@@ -61,21 +74,1094 @@ fn format_suite(name: &str) -> Suite {
     }
 }
 
+/// A suite, described as running, over the sheet corpus, which consumes
+/// `consumes` through `lifts`, with `probe`.
+fn runs(name: &str, consumes: &str, lifts: &[&str], probe: Option<bool>) -> Suite {
+    Suite {
+        name: name.to_owned(),
+        description: "Runs.".to_owned(),
+        consumes: consumes.to_owned(),
+        corpora: vec!["sheet".to_owned()],
+        paths: vec![Path {
+            corpus: "sheet".to_owned(),
+            lifts: strs(lifts),
+        }],
+        probe,
+        ..Suite::default()
+    }
+}
+
+/// A lift, from a.In to a.Out, over the sheet corpus, that its package owns
+/// or only uses.
+fn lift(name: &str, owned: bool) -> Lift {
+    Lift {
+        name: name.to_owned(),
+        description: "Lifts.".to_owned(),
+        input: "a.In".to_owned(),
+        product: "a.Out".to_owned(),
+        owned,
+        corpora: vec!["sheet".to_owned()],
+        paths: vec![Path {
+            corpus: "sheet".to_owned(),
+            ..Path::default()
+        }],
+        ..Lift::default()
+    }
+}
+
+/// The type of the sheet corpus, with no Go type.
+fn sheet_type() -> Type {
+    Type {
+        dir: "sheet".to_owned(),
+        description: "A sheet.".to_owned(),
+        ..Type::default()
+    }
+}
+
+fn strs(s: &[&str]) -> Vec<String> {
+    s.iter().map(|s| s.to_string()).collect()
+}
+
+fn found(path: &str, reg: Registry) -> Found {
+    Found {
+        path: path.to_owned(),
+        reg,
+    }
+}
+
+/// Loads a revision, a, for `cmd`, from `regs`, of a tree of the files
+/// given, by path. Go's tree is an fstest.MapFS.
+fn load_at(cmd: &'static str, compares: bool, regs: &[Found], files: &[(&str, &str)]) -> Snapshot {
+    let tree = View::new(
+        files
+            .iter()
+            .map(|(p, data)| (p.to_string(), data.as_bytes().to_vec()))
+            .collect(),
+    );
+    let rev = Rev {
+        name: "a".to_owned(),
+        ..Rev::default()
+    };
+    load(cmd, compares, &rev, &tree, b".", regs).unwrap_or_else(|err| panic!("{err}"))
+}
+
 /// Loads a revision, a, whose one archive is `testdata/sheet/x.txtar`.
 fn load_x(reg: Registry, x: &str) -> Snapshot {
-    let regs = [Found {
-        path: "testdata/hypercase.json".to_owned(),
-        reg,
-    }];
+    let regs = [found("testdata/hypercase.json", reg)];
+    load_at(VIEW_COMMAND, false, &regs, &[("testdata/sheet/x.txtar", x)])
+}
+
+/// No linked text: Go's `func(string) view.Text { return nil }`.
+fn no_text(_: &[u8]) -> Text {
+    Text::default()
+}
+
+/// Go: endStateTests. Tests of each kind a model has: declared, as a suite
+/// or a lift, with or without error.txt among its outputs, with paths that
+/// have lifts, paths that have none, or none recorded, and, for a suite,
+/// with a probe or without one; claimed by two registries; and named only
+/// by cases.
+fn end_state_tests() -> Vec<Test> {
+    let mut tests = Vec::new();
+    for (kind, conflict) in [(SUITE, false), (LIFT, false), (SUITE, true), ("", false)] {
+        for outputs in [vec![], vec!["error.txt"], vec!["*.txt"], vec!["values.txt"]] {
+            let paths = [
+                None,
+                Some(vec![view::Path {
+                    corpus: "a".to_owned(),
+                    lifts: vec![],
+                }]),
+                Some(vec![
+                    view::Path {
+                        corpus: "a".to_owned(),
+                        lifts: strs(&["r", "q", "p"]),
+                    },
+                    view::Path {
+                        corpus: "b".to_owned(),
+                        lifts: strs(&["p"]),
+                    },
+                ]),
+            ];
+            for paths in paths {
+                let probes = if kind == SUITE && !conflict {
+                    vec![Some(true), Some(false)]
+                } else {
+                    vec![None]
+                };
+                for probe in probes {
+                    tests.push(Test {
+                        name: "c".to_owned(),
+                        kind: kind.to_owned(),
+                        conflict,
+                        outputs: outputs
+                            .iter()
+                            .map(|p| Output {
+                                pattern: p.to_string(),
+                                ..Output::default()
+                            })
+                            .collect(),
+                        paths: paths.clone(),
+                        probe,
+                        ..Test::default()
+                    });
+                }
+            }
+        }
+    }
+    tests
+}
+
+/// Go: endStateCases. One case of each outcome a test's cases take: each
+/// state, passed and failed with no code, one and two, stopped at a lift on
+/// a path and by one on none, and passed with no code and with one twice
+/// over.
+fn end_state_cases() -> Vec<Case> {
+    let kase = |state: &str, codes: &[&str], detail: &str| Case {
+        state: state.to_owned(),
+        codes: strs(codes),
+        detail: detail.to_owned(),
+        ..Case::default()
+    };
+    vec![
+        kase(PASSED, &[], ""),
+        kase(PASSED, &[], ""),
+        kase(PASSED, &["S1"], ""),
+        kase(PASSED, &["S1"], ""),
+        kase(FAILED, &["S1", "S2"], ""),
+        kase(FAILED, &[], ""),
+        kase(STOPPED, &[], "p"),
+        kase(STOPPED, &[], "z"),
+        kase(SKIPPED, &[], "no formulas"),
+        kase(PANICKED, &[], ""),
+    ]
+}
+
+/// Go: TestEndStatesGenerated. Over each test of end_state_tests, whether
+/// its project supplies codes or not, and each subset of end_state_cases,
+/// every case reaches exactly one end state, which counts exactly the cases
+/// that reach it, and no two end states are one; the states come in the
+/// order archive::STATES gives; every state the test's declaration
+/// predicts is listed, reached or not, on the basis the declaration gives
+/// it; and every state a case reaches that it doesn't is unpredicted, or,
+/// for a test no registry alone declares, reached.
+#[test]
+fn test_end_states_generated() {
+    let place = |state: &str| STATES.iter().position(|s| *s == state);
+    // Go's key: an end state's state, codes and lift.
+    let key = |es: &EndState| (es.state.clone(), es.codes.clone(), es.lift.clone());
+    let reaches = |es: &EndState, kase: &Case| {
+        es.state == kase.state
+            && es.codes.join(" ") == kase.codes.join(" ")
+            && (kase.state != STOPPED || es.lift == kase.detail)
+    };
+    let all_cases = end_state_cases();
+    for c in end_state_tests() {
+        let declared = !c.kind.is_empty() && !c.conflict;
+        let declares_error = c
+            .outputs
+            .iter()
+            .any(|o| o.pattern == "error.txt" || o.pattern == "*.txt");
+        let on_paths: Vec<&String> = c.paths.iter().flatten().flat_map(|p| &p.lifts).collect();
+        // The basis the declaration gives each state it predicts, by key,
+        // whether a case reaches it or not.
+        let predicted = || {
+            let mut m = BTreeMap::new();
+            if !declared {
+                return m;
+            }
+            let state = |state: &str, lift: &str| EndState {
+                state: state.to_owned(),
+                lift: lift.to_owned(),
+                ..EndState::default()
+            };
+            m.insert(key(&state(PASSED, "")), POSSIBLE);
+            m.insert(key(&state(FAILED, "")), POSSIBLE);
+            m.insert(key(&state(PANICKED, "")), POSSIBLE);
+            for l in &on_paths {
+                m.insert(key(&state(STOPPED, l)), POSSIBLE);
+            }
+            if c.kind == SUITE && c.probe == Some(true) {
+                m.insert(key(&state(SKIPPED, "")), POSSIBLE);
+            }
+            m
+        };
+        // The basis of a state some case reaches that the declaration
+        // doesn't list whatever the cases.
+        let basis = |es: &EndState, codes: bool| {
+            if !declared {
+                return REACHED;
+            }
+            if (es.state == PASSED || es.state == FAILED)
+                && !es.codes.is_empty()
+                && declares_error
+                && codes
+            {
+                return REACHED; // a set of codes, which no registry lists
+            }
+            UNPREDICTED
+        };
+        for codes in [false, true] {
+            for subset in 0..1u32 << all_cases.len() {
+                let cases: Vec<Case> = all_cases
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| subset & (1 << i) != 0)
+                    .map(|(_, kase)| kase.clone())
+                    .collect();
+                let name = || format!("test {c:?}, codes {codes}, cases {cases:?}");
+                let got = end_states(&c, &cases, codes);
+                for kase in &cases {
+                    let n = got.iter().filter(|es| reaches(es, kase)).count();
+                    assert_eq!(
+                        n,
+                        1,
+                        "{}: the case {kase:?} reaches {n} end states of {got:?}",
+                        name()
+                    );
+                }
+                let want = predicted();
+                let mut seen = BTreeSet::new();
+                for (i, es) in got.iter().enumerate() {
+                    let k = key(es);
+                    assert!(
+                        seen.insert(k.clone()),
+                        "{}: {k:?} is listed twice: {got:?}",
+                        name()
+                    );
+                    let n = cases.iter().filter(|kase| reaches(es, kase)).count();
+                    assert_eq!(
+                        es.cases,
+                        n,
+                        "{}: {k:?} counts {} cases, and {n} reach it",
+                        name(),
+                        es.cases
+                    );
+                    if i > 0 {
+                        assert!(
+                            place(&es.state) >= place(&got[i - 1].state),
+                            "{}: {} comes after {}",
+                            name(),
+                            es.state,
+                            got[i - 1].state
+                        );
+                    }
+                    let b = match want.get(&k) {
+                        Some(b) => *b,
+                        None => {
+                            assert!(
+                                n > 0,
+                                "{}: {k:?}, which the test doesn't predict, is listed with no case",
+                                name()
+                            );
+                            basis(es, codes)
+                        }
+                    };
+                    assert_eq!(es.basis, b, "{}: {k:?}'s basis", name());
+                }
+                for k in want.keys() {
+                    assert!(
+                        seen.contains(k),
+                        "{}: {k:?}, which the test predicts, isn't listed: {got:?}",
+                        name()
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Go: TestConflictKind. A test two registries claim takes its kind from
+/// the first claim, a suite or a lift its registry owns, not from a lift
+/// that registry only uses.
+#[test]
+fn test_conflict_kind() {
+    let suite = |name: &str| runs(name, RAW_INPUT, &[], Some(true));
+    let a = Registry {
+        format: registry::FORMAT,
+        types: vec![sheet_type()],
+        lifts: vec![lift("mixed", false), lift("lifted", true)],
+        suites: vec![suite("mixed")],
+        ..Registry::default()
+    };
+    let b = Registry {
+        format: registry::FORMAT,
+        types: vec![sheet_type()],
+        lifts: vec![lift("mixed", true)],
+        suites: vec![suite("lifted")],
+        ..Registry::default()
+    };
+    let regs = [
+        found("a/testdata/hypercase.json", a),
+        found("b/testdata/hypercase.json", b),
+    ];
+    let s = load_at(
+        COMMAND,
+        true,
+        &regs,
+        &[("testdata/sheet/x.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
+    );
+    let (tests, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
+    for (name, want) in [("mixed", SUITE), ("lifted", LIFT)] {
+        let c = &tests[name];
+        assert!(
+            c.conflict && c.kind == want,
+            "{name}: conflict {}, kind {}; want in conflict, a {want}",
+            c.conflict,
+            c.kind
+        );
+    }
+}
+
+/// Go: TestViewMisplacedGaps. A gaps line that marks a case that ran
+/// nothing, one the probe skipped or one where lifting stopped, is
+/// misplaced, not a known gap: its case is misplaced and no known gap, and
+/// the model has a problem of it, at the line, saying why the case ran
+/// nothing, which names the case by its address. One that marks a case its
+/// test failed on makes it a known gap.
+#[test]
+fn test_view_misplaced_gaps() {
+    let suite = |name: &str| runs(name, "a.Parsed", &["parse"], Some(true));
+    let reg = sheet_registry(vec![suite("calc"), suite("format"), suite("evaluate")]);
+    let regs = [found("testdata/hypercase.json", reg)];
+    let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
+        + "-- gaps --\ncalc calc should take a sheet with no formulas\nformat format should run where parse fails\nevaluate evaluate is wrong\n"
+        + "-- out/calc/outcome --\nskipped no formulas\n"
+        + "-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n"
+        + "-- out/format/outcome --\nstopped parse\n";
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &regs,
+        &[("testdata/sheet/x.txtar", &x)],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &regs, &links);
+    // misplaced, known gap
+    let want = BTreeMap::from([
+        ("calc", (true, false)),
+        ("format", (true, false)),
+        ("evaluate", (false, true)),
+    ]);
+    for c in &m.corpora[0].rows[0].cases {
+        let w = want[c.test.as_str()];
+        assert_eq!(
+            (c.misplaced, c.known_gap),
+            w,
+            "{}: misplaced, known gap",
+            c.test
+        );
+    }
+    for p in [
+        view::Problem {
+            r#where: "testdata/sheet/x.txtar, gaps, line 1".to_owned(),
+            msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.".to_owned(),
+            case: "sheet/x#calc".to_owned(),
+        },
+        view::Problem {
+            r#where: "testdata/sheet/x.txtar, gaps, line 2".to_owned(),
+            msg: "the line marks sheet/x under format, and lifting stopped at parse, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.".to_owned(),
+            case: "sheet/x#format".to_owned(),
+        },
+    ] {
+        assert!(
+            m.problems.contains(&p),
+            "no problem {p:?} among {:?}",
+            m.problems
+        );
+    }
+    for p in &m.problems {
+        assert!(
+            !p.r#where.contains("line 3"),
+            "a problem of the line on a case that ran: {p:?}"
+        );
+    }
+}
+
+/// Go: TestViewCrossChecks. The model has each cross-check a registry
+/// lists, with its tests in the order declared, by name or by pattern, the
+/// files it compares, and the groups of tests it pairs: one, for a
+/// cross-check that names its tests, and one for each test the first
+/// pattern matches, for a cross-check by pattern. Each group has the
+/// standing of each input that some test of the group has a case of, from
+/// the committed files: agrees where the cases commit the same files, the
+/// outcome and the inputs file among them; differs, with the files that
+/// differ; and unpaired, with the tests that have no case. A cross-check
+/// that lists files compares those alone. An input no test of a group has a
+/// case of is none of the group's.
+#[test]
+fn test_view_cross_checks() {
+    let suite = |name: &str| runs(name, "a.Sheet", &[], Some(false));
+    let check = |name: &str, description: &str, cc: Option<(&[&str], &[&str])>| Check {
+        name: name.to_owned(),
+        description: description.to_owned(),
+        cross_check: cc.map(|(tests, files)| CrossCheck {
+            tests: strs(tests),
+            files: strs(files),
+        }),
+        ..Check::default()
+    };
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            go_type: "a.Sheet".to_owned(),
+            ..sheet_type()
+        }],
+        suites: vec![
+            suite("evaluate"),
+            suite("evaluate-iterative"),
+            suite("format"),
+            suite("format-iterative"),
+        ],
+        checks: Some(vec![
+            check(
+                "same-values",
+                "The evaluators print the same values.",
+                Some((&["evaluate", "evaluate-iterative"], &["values.txt"])),
+            ),
+            check(
+                "same-files",
+                "The evaluators commit the same files.",
+                Some((&["evaluate-iterative", "evaluate"], &[])),
+            ),
+            check(
+                "twins",
+                "Each iterative test commits its twin's files.",
+                Some((&["*-iterative", "*"], &[])),
+            ),
+            check("failed", "Lists the failed cases.", None),
+        ]),
+        ..Registry::default()
+    };
+    let regs = [found("testdata/hypercase.json", reg)];
+    let kase = |prefix: &str, test: &str, outcome: &str, values: &str| {
+        format!(
+            "-- {prefix}out/{test}/outcome --\n{outcome}\n-- {prefix}out/{test}/values.txt --\n{values}\n"
+        )
+    };
+    let head = "A sheet.\n-- in/sheet/A1 --\n1\n";
+    // The base's cases commit the same files. The variant's differ in
+    // values.txt alone.
+    let a = head.to_owned()
+        + &kase("", "evaluate", "passed", "A1 1")
+        + &kase("", "evaluate-iterative", "passed", "A1 1")
+        + "-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n"
+        + &kase("variant/two/", "evaluate", "passed", "A1 2")
+        + &kase("variant/two/", "evaluate-iterative", "passed", "A1 3");
+    // The cases print the same values, and their outcomes differ.
+    let b = head.to_owned()
+        + &kase("", "evaluate", "passed", "A1 1")
+        + &kase("", "evaluate-iterative", "passed\ncodes S1", "A1 1");
+    // Only evaluate has a case.
+    let c = head.to_owned() + &kase("", "evaluate", "passed", "A1 1");
+    // Only format and format-iterative have cases, which no cross-check
+    // names, and twins pairs.
+    let d = head.to_owned()
+        + &kase("", "format", "passed", "A1 1")
+        + &kase("", "format-iterative", "passed", "A1 1");
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &regs,
+        &[
+            ("testdata/sheet/a.txtar", &a),
+            ("testdata/sheet/b.txtar", &b),
+            ("testdata/sheet/c.txtar", &c),
+            ("testdata/sheet/d.txtar", &d),
+        ],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &regs, &links);
+    let input = |input: &str, standing: &str, detail: &[&str]| CrossCheckInput {
+        input: input.to_owned(),
+        standing: standing.to_owned(),
+        detail: strs(detail),
+    };
+    let evaluators = vec![
+        input("sheet/a", "agrees", &[]),
+        input("sheet/a/variant/two", "differs", &["values.txt"]),
+        input("sheet/b", "differs", &["outcome"]),
+        input("sheet/c", "unpaired", &["evaluate-iterative"]),
+    ];
+    let text = |s: &str| {
+        Text(vec![Segment {
+            text: s.to_owned(),
+            ..Segment::default()
+        }])
+    };
+    let group = |tests: &[&str], inputs: Vec<CrossCheckInput>| CrossCheckGroup {
+        tests: strs(tests),
+        inputs,
+    };
+    let want = vec![
+        view::CrossCheck {
+            name: "same-files".to_owned(),
+            description: text("The evaluators commit the same files."),
+            package: ".".to_owned(),
+            tests: strs(&["evaluate-iterative", "evaluate"]),
+            files: vec![],
+            groups: vec![group(
+                &["evaluate-iterative", "evaluate"],
+                evaluators.clone(),
+            )],
+        },
+        view::CrossCheck {
+            name: "same-values".to_owned(),
+            description: text("The evaluators print the same values."),
+            package: ".".to_owned(),
+            tests: strs(&["evaluate", "evaluate-iterative"]),
+            files: strs(&["values.txt"]),
+            groups: vec![group(
+                &["evaluate", "evaluate-iterative"],
+                vec![
+                    input("sheet/a", "agrees", &[]),
+                    input("sheet/a/variant/two", "differs", &["values.txt"]),
+                    input("sheet/b", "agrees", &[]),
+                    input("sheet/c", "unpaired", &["evaluate-iterative"]),
+                ],
+            )],
+        },
+        view::CrossCheck {
+            name: "twins".to_owned(),
+            description: text("Each iterative test commits its twin's files."),
+            package: ".".to_owned(),
+            tests: strs(&["*-iterative", "*"]),
+            files: vec![],
+            groups: vec![
+                group(&["evaluate-iterative", "evaluate"], evaluators),
+                group(
+                    &["format-iterative", "format"],
+                    vec![input("sheet/d", "agrees", &[])],
+                ),
+            ],
+        },
+    ];
+    assert_eq!(m.cross_checks, want, "the model's cross-checks");
+    // Each input a cross-check names is a row of the model, by the same name.
+    let rows: BTreeSet<&str> = m
+        .corpora
+        .iter()
+        .flat_map(|c| &c.rows)
+        .map(|r| r.input.as_str())
+        .collect();
+    for input in &m.cross_checks[0].groups[0].inputs {
+        assert!(
+            rows.contains(input.input.as_str()),
+            "the cross-check's input {} is no row of the model",
+            input.input
+        );
+    }
+    // A cross-check moves no test of the matrix: its tests stand where they
+    // would with no cross-check, by their names here, which is not the order
+    // the first cross-check names them in.
+    assert_eq!(
+        m.matrix.as_ref().expect("the model has a matrix").tests,
+        [
+            "evaluate",
+            "evaluate-iterative",
+            "format",
+            "format-iterative"
+        ],
+        "the matrix's tests"
+    );
+}
+
+/// A test the registries claim, as the loader records it.
+fn claimed(registries: &[&str], conflict: bool, no_probe: bool) -> ClaimedTest {
+    ClaimedTest {
+        description: String::new(),
+        outputs: Vec::new(),
+        classifier: None,
+        corpora: BTreeSet::new(),
+        positions: false,
+        registries: strs(registries),
+        conflict,
+        no_probe,
+    }
+}
+
+/// Go: TestSnapshotNoProbe. A test skips nothing where one registry alone
+/// claims it with no probe, as a lift or as a suite whose registry records
+/// none, or where it is a lift no registry owns; not where two registries
+/// claim it, the first claim has a probe, or no registry declares it. Go's
+/// test makes the snapshot itself; this one loads an empty one, and gives it
+/// the same tests. Go's skipped outcome has no reason, which a Rust outcome
+/// can't lack; runs reads only its state.
+#[test]
+fn test_snapshot_no_probe() {
+    let mut s = load_at(COMMAND, true, &[], &[]);
+    s.tests = BTreeMap::from([
+        ("lift".to_owned(), claimed(&["a"], false, true)),
+        ("probed".to_owned(), claimed(&["a"], false, false)),
+        ("conflict".to_owned(), claimed(&["a", "b"], true, true)),
+    ]);
+    s.used_lifts = BTreeSet::from(["used".to_owned()]);
+    for (name, want) in [
+        ("lift", true),
+        ("probed", false),
+        ("conflict", false),
+        ("used", true),
+        ("nobody", false),
+    ] {
+        assert_eq!(s.no_probe(name), want, "no_probe({name:?})");
+    }
+    let skipped = CaseAt {
+        outcome: Some(Outcome::Skipped {
+            reason: Detail::parse("no formulas").expect("a detail"),
+        }),
+        line: Vec::new(),
+        files: BTreeMap::new(),
+        product: BTreeMap::new(),
+        inputs: None,
+    };
+    let key = |test: &str| CaseKey {
+        c: InputKey {
+            corpus: String::new(),
+            archive: String::new(),
+            kind: Kind::Base,
+            name: String::new(),
+        },
+        test: test.to_owned(),
+    };
+    assert!(
+        s.runs(&key("lift"), &skipped) && !s.runs(&key("probed"), &skipped),
+        "a skipped case runs in a test that skips nothing alone"
+    );
+}
+
+/// Go: TestNoProbeAgrees. The loader's rule of which tests skip nothing,
+/// which decides the files and inputs maps of a skipped case, and the
+/// model's, Test::no_probe, which decides whether the run fails it as a
+/// case, agree on every test, over registries that declare it as an owned
+/// lift, a lift packages only use, a suite with a probe and one with none,
+/// alone or claimed by two, a suite that another registry uses as a lift,
+/// and over a test only a case names.
+#[test]
+fn test_no_probe_agrees() {
+    let suite = |name: &str, probe: bool| runs(name, RAW_INPUT, &[], Some(probe));
+    let a = Registry {
+        format: registry::FORMAT,
+        types: vec![sheet_type()],
+        lifts: vec![
+            lift("owned", true),
+            lift("used", false),
+            lift("both", true),
+            lift("twice", true),
+            lift("ownedused", true),
+            lift("usedtwice", false),
+        ],
+        suites: vec![
+            suite("probed", true),
+            suite("unprobed", false),
+            suite("claimed", false),
+            suite("suiteused", true),
+            suite("suiteusedopen", false),
+        ],
+        ..Registry::default()
+    };
+    let b = Registry {
+        format: registry::FORMAT,
+        types: vec![sheet_type()],
+        lifts: vec![
+            lift("twice", true),
+            lift("ownedused", false),
+            lift("usedtwice", false),
+            lift("suiteused", false),
+            lift("suiteusedopen", false),
+        ],
+        suites: vec![suite("both", false), suite("claimed", false)],
+        ..Registry::default()
+    };
+    let regs = [
+        found("a/testdata/hypercase.json", a),
+        found("b/testdata/hypercase.json", b),
+    ];
+    let s = load_at(
+        COMMAND,
+        true,
+        &regs,
+        &[(
+            "testdata/sheet/x.txtar",
+            "A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n",
+        )],
+    );
+    let (tests, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
+    let want = BTreeMap::from([
+        ("owned", true),
+        ("used", true),
+        ("ownedused", true),
+        ("usedtwice", true),
+        ("unprobed", true),
+        ("probed", false),
+        ("both", false),
+        ("twice", false),
+        ("claimed", false),
+        ("suiteused", false),
+        ("suiteusedopen", true),
+        ("stray", false),
+    ]);
+    assert_eq!(
+        tests.keys().map(String::as_str).collect::<Vec<_>>(),
+        want.keys().copied().collect::<Vec<_>>(),
+        "the tests"
+    );
+    for (name, c) in &tests {
+        let w = want[name.as_str()];
+        assert!(
+            c.no_probe() == s.no_probe(name) && c.no_probe() == w,
+            "{name}: the model's no_probe is {} and the loader's {}, want {w}",
+            c.no_probe(),
+            s.no_probe(name)
+        );
+    }
+}
+
+/// Go: TestViewClosedGap. A gaps line on a case whose test passed marks a
+/// gap that is closed, which the run fails until the line goes, so the case
+/// is closed, fails and is no known gap, and its hypercase is marked
+/// failed; so does a case that says skipped under a test with no probe,
+/// which the run runs, with a gaps line or without, though it isn't
+/// closed; a gaps line on a case whose test failed makes it a known gap.
+/// The report's matrix has the same known gaps.
+#[test]
+fn test_view_closed_gap() {
+    let suite = |name: &str, probe: bool| runs(name, "a.Sheet", &[], Some(probe));
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            go_type: "a.Sheet".to_owned(),
+            ..sheet_type()
+        }],
+        suites: vec![
+            suite("calc", true),
+            suite("evaluate", true),
+            suite("lint", false),
+        ],
+        ..Registry::default()
+    };
+    let regs = [found("testdata/hypercase.json", reg)];
+    let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
+        + "-- gaps --\ncalc calc should fail here\nevaluate evaluate is wrong\nlint lint has no probe\n"
+        + "-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n"
+        + "-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n"
+        + "-- out/lint/outcome --\nskipped nothing to check\n";
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &regs,
+        &[("testdata/sheet/x.txtar", &x)],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &regs, &links);
+    // fails, known gap, closed
+    let want = BTreeMap::from([
+        ("calc", (true, false, true)),
+        ("evaluate", (false, true, false)),
+        ("lint", (true, false, false)),
+    ]);
+    for c in &m.corpora[0].rows[0].cases {
+        assert_eq!(
+            (c.fails, c.known_gap, c.closed),
+            want[c.test.as_str()],
+            "{}: fails, known gap, closed",
+            c.test
+        );
+    }
+    for c in &matrices(&s, &[], &s.flaws, &links)[0].rows[0].cases {
+        assert_eq!(
+            c.known_gap,
+            want[c.test.as_str()].1,
+            "{}: the report's matrix has it a known gap",
+            c.test
+        );
+    }
+    let mut marks = BTreeMap::new();
+    for g in view::new_matrix(&m).rows {
+        for input in g.inputs {
+            for h in input.hypercases {
+                marks.insert(h.test, h.mark);
+            }
+        }
+    }
+    let want = BTreeMap::from([
+        ("calc".to_owned(), MARK_FAILED.to_owned()),
+        ("evaluate".to_owned(), MARK_GAP.to_owned()),
+        ("lint".to_owned(), MARK_FAILED.to_owned()),
+    ]);
+    assert_eq!(marks, want, "the hypercases' marks");
+}
+
+/// Go: TestUnreadableAdvice. A registry of a newer format than this
+/// hypercase reads, in the working tree, is read by the hypercase its
+/// workspace requires; at a commit, by the commit's. Go's advice runs go
+/// run with GOWORK=off; the port's runs cargo, as RUN_HYPERCASE says.
+#[test]
+fn test_unreadable_advice() {
+    for (rev, want) in [
+        (
+            Rev {
+                name: WORKING_TREE.to_owned(),
+                ..Rev::default()
+            },
+            format!(
+                "Run the view with the hypercase its {} requires, which reads it: run the same command as {}.",
+                WORKSPACE.rust, RUN_HYPERCASE.rust
+            ),
+        ),
+        (
+            Rev {
+                name: "HEAD".to_owned(),
+                commit: "c0ffee".to_owned(),
+            },
+            format!(
+                "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command as {}.",
+                RUN_HYPERCASE.rust
+            ),
+        ),
+    ] {
+        let newer = jenny::Error::from(FormatError {
+            format: registry::FORMAT + 1,
+        });
+        let err = unreadable(VIEW_COMMAND, "step11/testdata/hypercase.json", &rev, newer);
+        let msg = err.to_string();
+        let advice = msg.split_once('\n').map_or("", |(_, advice)| advice);
+        assert_eq!(advice, want, "at {}: the advice", rev.name);
+    }
+}
+
+/// The files of a workspace whose root is the top of the repository. Go
+/// writes a go.mod; a Cargo.toml with a workspace table marks the root
+/// here.
+fn workspace(files: &[(&str, String)]) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::from([(MANIFEST.rust.to_owned(), "[workspace]\n".to_owned())]);
+    for (p, data) in files {
+        out.insert(p.to_string(), data.clone());
+    }
+    out
+}
+
+/// The registry of a project whose root package records the corpus root,
+/// `.`, with the suites given.
+fn root_registry(suites: Vec<Suite>) -> String {
+    let reg = Registry {
+        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        corpus_root: ".".to_owned(),
+        root_package: true,
+        suites,
+        ..Registry::default()
+    };
+    String::from_utf8(reg.marshal()).expect("a registry's JSON is UTF-8")
+}
+
+/// Go: TestViewWorkTreeLinks. Without a revision, the view reads the
+/// working tree as it reads a commit's tree, following no symbolic link, so
+/// a clean checkout's links read as its commit's do (hypercase#123): a
+/// registry that is a link fails the view with the same error, and a corpus
+/// whose directory is a link has no archive.
+#[test]
+fn test_view_work_tree_links() {
+    let reg = root_registry(vec![Suite {
+        name: "calc".to_owned(),
+        description: "Runs calc.".to_owned(),
+        consumes: RAW_INPUT.to_owned(),
+        corpora: strs(&["sheet"]),
+        paths: vec![Path {
+            corpus: "sheet".to_owned(),
+            ..Path::default()
+        }],
+        probe: Some(false),
+        ..Suite::default()
+    }]);
+    let x =
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n";
+    // Each case's files, then its link and the link's target.
+    let cases = [
+        (
+            "registry",
+            workspace(&[
+                ("shared/hypercase.json", reg.clone()),
+                ("testdata/sheet/x.txtar", x.to_owned()),
+            ]),
+            ["testdata/hypercase.json", "../shared/hypercase.json"],
+        ),
+        (
+            "corpus",
+            workspace(&[
+                ("testdata/hypercase.json", reg.clone()),
+                ("shared/x.txtar", x.to_owned()),
+            ]),
+            ["testdata/sheet", "../shared"],
+        ),
+    ];
+    for (name, files, link) in cases {
+        let g = gittest::Repo::new();
+        g.write(&files);
+        if let Err(err) = osfs::symlink(link[1], &jenny::fs::join(&[g.dir.as_str(), link[0]])) {
+            eprintln!("skipped: no symbolic links here: {err}");
+            return;
+        }
+        g.commit("a link");
+        // read gives the model's JSON, less its revision, or the error, less
+        // the revision's name.
+        let read = |rev: &str, rev_name: &str| {
+            let opts = ViewOptions {
+                dir: g.dir.clone(),
+                env: Some(gittest::env()),
+                rev: rev.to_owned(),
+                ..ViewOptions::default()
+            };
+            match build_view(&opts) {
+                Err(err) => err.to_string().replace(rev_name, "<rev>"),
+                Ok(mut m) => {
+                    m.rev = view::Rev::default();
+                    String::from_utf8(json::marshal(&m).expect("a model encodes"))
+                        .expect("JSON is UTF-8")
+                }
+            }
+        };
+        let (work, head) = (read("", WORKING_TREE), read("HEAD", "HEAD"));
+        assert_eq!(work, head, "{name}: the working tree reads, and HEAD");
+    }
+}
+
+/// Gives a directory back its permissions when it is dropped, so that the
+/// repository it is in can be removed. Go: the test's t.Cleanup.
+struct Unlock(String);
+
+impl Drop for Unlock {
+    fn drop(&mut self) {
+        let _ = osfs::chmod(&self.0, FileMode(0o755));
+    }
+}
+
+/// Go: TestViewUnreadableDir. It records today's: the view of the working
+/// tree looks for registries through the whole workspace, untracked
+/// directories included, so one it can't read fails the view, where a
+/// commit's tree has none (hypercase#123).
+#[test]
+fn test_view_unreadable_dir() {
+    let g = gittest::Repo::new();
+    g.write(&workspace(&[(
+        "testdata/hypercase.json",
+        root_registry(vec![]),
+    )]));
+    g.commit("a workspace");
+    let locked = jenny::fs::join(&[g.dir.as_str(), "scratch"]);
+    osfs::mkdir(&locked, FileMode(0)).unwrap_or_else(|err| panic!("{err}"));
+    let _unlock = Unlock(locked.clone());
+    if osfs::read_dir(&locked).is_ok() {
+        eprintln!(
+            "skipped: a directory with no permissions reads here, as it does for root, so no walk fails on it"
+        );
+        return;
+    }
+    let opts = |rev: &str| ViewOptions {
+        dir: g.dir.clone(),
+        env: Some(gittest::env()),
+        rev: rev.to_owned(),
+        ..ViewOptions::default()
+    };
+    if let Err(err) = build_view(&opts("HEAD")) {
+        panic!("the view of HEAD: {err}");
+    }
+    let want = "finding the registries at the working tree: stat scratch/testdata/hypercase.json: permission denied";
+    match build_view(&opts("")) {
+        Err(err) => assert_eq!(err.to_string(), want, "the view of the working tree"),
+        Ok(_) => panic!("the view of the working tree: got no error, want today's {want:?}"),
+    }
+}
+
+/// The model has each archive the loader read, with its sections in their
+/// order, and the rows of its inputs name it by its path. A section that
+/// isn't UTF-8 is base64. A section the loader leaves out, with a problem
+/// that says why, is dropped: one it can't place, a product of a lift that
+/// no registry declares as a file lift, a file of a case with no outcome
+/// file, and the inputs file of a case that didn't run, which is among the
+/// case's files. Go's view tests leave these to its CLI's tests.
+#[test]
+fn test_view_archives() {
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            go_type: "a.Sheet".to_owned(),
+            ..sheet_type()
+        }],
+        suites: vec![runs("calc", "a.Sheet", &[], Some(false))],
+        ..Registry::default()
+    };
+    let regs = [found("testdata/hypercase.json", reg)];
     let tree = View::new(BTreeMap::from([(
         "testdata/sheet/x.txtar".to_owned(),
-        x.as_bytes().to_vec(),
+        [
+            &b"A sheet.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n\xff\n-- stray --\nx\n"[..],
+            b"-- via/render/out.txt --\nr\n-- out/ghost/values.txt --\nv\n",
+            b"-- out/calc/inputs --\n-- out/calc/outcome --\nstopped parse\n-- out/calc/values.txt --\nA1 1\n",
+        ]
+        .concat(),
     )]));
     let rev = Rev {
         name: "a".to_owned(),
         ..Rev::default()
     };
-    load(VIEW_COMMAND, false, &rev, &tree, b".", &regs).unwrap_or_else(|err| panic!("{err}"))
+    let mut s =
+        load(VIEW_COMMAND, false, &rev, &tree, b".", &regs).unwrap_or_else(|err| panic!("{err}"));
+    let links = s.linker();
+    let m = new_model(&s, &regs, &links);
+    let section = |name: &str, data: &str, base64: bool, dropped: bool| view::Section {
+        name: name.to_owned(),
+        data: data.to_owned(),
+        base64,
+        dropped,
+    };
+    let want = vec![view::Archive {
+        path: "testdata/sheet/x.txtar".to_owned(),
+        corpus: "sheet".to_owned(),
+        name: "x".to_owned(),
+        sections: vec![
+            section("in/sheet/A1", "1\n", false, false),
+            section("in/sheet/B1", "/wo=", true, false),
+            section("stray", "x\n", false, true),
+            section("via/render/out.txt", "r\n", false, true),
+            section("out/ghost/values.txt", "v\n", false, true),
+            section("out/calc/inputs", "", false, true),
+            section("out/calc/outcome", "stopped parse\n", false, false),
+            section("out/calc/values.txt", "A1 1\n", false, false),
+        ],
+    }];
+    assert_eq!(m.archives, want, "the model's archives");
+    let problem = |r#where: &str, msg: &str| view::Problem {
+        r#where: format!("testdata/sheet/x.txtar, {where}"),
+        msg: msg.to_owned(),
+        ..view::Problem::default()
+    };
+    assert_eq!(
+        m.problems,
+        [
+            problem(
+                "stray",
+                "the view can't place the section in an input or a case, and leaves it out."
+            ),
+            problem(
+                "via/render/out.txt",
+                "the section is a product of render, and no registry declares a file lift of that name over testdata/sheet/, so the view leaves it out."
+            ),
+            problem(
+                "out/ghost/",
+                "the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here."
+            ),
+            problem(
+                "out/calc/inputs",
+                "the case is stopped, and a case that didn't run has no inputs file, so the view shows no ranges from it."
+            ),
+        ],
+        "the model's problems"
+    );
+    let row = &m.corpora[0].rows[0];
+    assert_eq!(row.archive, "testdata/sheet/x.txtar", "the row's archive");
+    assert_eq!(
+        row.cases[0].files,
+        ["inputs", "values.txt"],
+        "the files of the case that didn't run"
+    );
 }
 
 /// Go: TestMisplacedSharedGapsOrder. A `variant/*` line that marks the

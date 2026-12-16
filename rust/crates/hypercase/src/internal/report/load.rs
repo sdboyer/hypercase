@@ -13,10 +13,10 @@ use crate::archive::{
     Outcome, PASSED, PERTURBATION, PROPERTIES, SKIPPED, STOPPED, VARIANT, VIA,
 };
 use crate::internal::cases::{self, Case};
-use crate::internal::gitfs::{Tree, trim_space};
+use crate::internal::gitfs::{Tree, WorkTree, trim_space};
 use crate::internal::registry::{self, FormatError, IssueLink, Registry};
-use crate::internal::{bytepath, revmap, utf8};
-use crate::toolchain::RUN_HYPERCASE;
+use crate::internal::{bytepath, osfs, revmap, utf8};
+use crate::toolchain::{RUN_HYPERCASE, WORKSPACE};
 
 /// A corpus root as one revision commits it: its registries, and the inputs
 /// and cases of the archives in the corpora they declare. Go: snapshot.
@@ -71,6 +71,11 @@ pub(super) struct Snapshot {
     /// The names are the bytes of the archive's section names, as a range
     /// names a section by its bytes.
     pub(super) sections: BTreeMap<ArchiveKey, BTreeMap<Vec<u8>, Vec<u8>>>,
+    /// Each archive as parsed, its sections in their order.
+    pub(super) archives: BTreeMap<ArchiveKey, Archive>,
+    /// The sections of each archive that the loader leaves out, each with a
+    /// problem that says why, by name.
+    pub(super) dropped: BTreeMap<ArchiveKey, BTreeSet<String>>,
     pub(super) problems: Vec<Problem>,
     /// The cases whose product the report leaves out: those with a
     /// `via/<lift>/` section whose lift no registry declares as a file lift
@@ -194,6 +199,8 @@ pub(super) struct CaseKey {
 
 /// Go: inputAt.
 pub(super) struct InputAt {
+    /// The archive, from the top of the repository.
+    pub(super) path: String,
     pub(super) description: Vec<u8>,
     pub(super) flaws: Vec<Stated>,
 }
@@ -428,6 +435,25 @@ impl Revision for Tree {
     }
 }
 
+/// The working tree, which only the view reads. Go: workTree, through
+/// fs.ReadDir and fs.ReadFile, which call its ReadDir and ReadFile.
+impl Revision for WorkTree {
+    fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
+        Fs::read_file(self, name)
+    }
+
+    fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error> {
+        Ok(Fs::read_dir(self, name)?
+            .into_iter()
+            .map(|e| Entry {
+                name: e.name().as_bytes().to_vec(),
+                is_dir: e.is_dir(),
+                r#type: e.type_bits(),
+            })
+            .collect())
+    }
+}
+
 /// The tests' trees, which Go's tests make with fstest.MapFS.
 #[cfg(test)]
 impl Revision for crate::archive::View {
@@ -461,13 +487,40 @@ pub(super) fn fs_name<'a>(op: &str, name: &'a [u8]) -> Result<&'a str, jenny::Er
     })
 }
 
+/// What [`read_registries`] reads a revision's tree through: Go's fs.FS,
+/// of which [`sub`] gives a subtree. Go dispatches fs.Stat of a subtree,
+/// which has no Stat method, to the tree's Open; here the tree says how it
+/// opens a name and states what it opened.
+pub(super) trait SubFs: Fs {
+    /// Go: fs.Stat of a subFS of the tree: the tree's Open, then the
+    /// opened file's Stat.
+    fn open_stat(&self, name: &str) -> Result<FileInfo, jenny::Error>;
+}
+
+/// Go: Tree.Open, which reads a file's blob and refuses a symbolic link,
+/// then the opened file's Stat, which can't fail.
+impl SubFs for Tree {
+    fn open_stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
+        self.open(name)?.stat()
+    }
+}
+
+/// Go: workTree.Open, which refuses a symbolic link, then the opened
+/// os.File's Stat.
+impl SubFs for WorkTree {
+    fn open_stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
+        let f = self.open(name)?;
+        osfs::fstat(&f, name)
+    }
+}
+
 /// The subtree of a revision's tree under the directory `dir`. Go:
 /// fs.Sub(tree, dir), which gives the tree itself for `.`; for another
-/// directory it gives Go's subFS, since a tree has no Sub method of its
-/// own.
+/// directory it gives Go's subFS, since neither a commit's tree nor the
+/// working tree has a Sub method of its own.
 /// A directory that isn't UTF-8 is no valid path, as Go's fs.ValidPath
 /// says.
-pub(super) fn sub<'a>(tree: &'a Tree, dir: &[u8]) -> Result<SubTree<'a>, jenny::Error> {
+pub(super) fn sub<'a>(tree: &'a dyn SubFs, dir: &[u8]) -> Result<SubTree<'a>, jenny::Error> {
     let dir = fs_name("sub", dir)?;
     if !valid_path(dir) {
         return Err(PathError::new("sub", dir, jenny::Error::from(Invalid)).into());
@@ -485,18 +538,19 @@ pub(super) fn sub<'a>(tree: &'a Tree, dir: &[u8]) -> Result<SubTree<'a>, jenny::
 /// the subFS that fs.Sub wraps it in.
 ///
 /// Go's subFS has no Stat method, so fs.Stat of a name in it opens the
-/// name in the tree and states what it opened: it inherits the refusals of
-/// the tree's Open, which reads a file's blob, and refuses a symbolic link
-/// with the op `open`. [`jenny::fs::sub`] states the name through the
-/// tree's own stat, which refuses neither, so this one is the tree's
-/// own. Its directories are listed by the tree's [`Fs::read_dir`], which
-/// reads every file's blob as it lists them, as Go's entries' Info would;
-/// Go's subFS lists them without.
+/// name in the tree and states what it opened ([`SubFs::open_stat`]): it
+/// inherits the refusals of the tree's Open, which, in a commit's tree,
+/// reads a file's blob, and refuses a symbolic link with the op `open`.
+/// [`jenny::fs::sub`] states the name through the tree's own stat, which
+/// refuses neither, so this one is the tree's own. A commit's tree lists
+/// its directories by its [`Fs::read_dir`], which reads every file's blob
+/// as it lists them, as Go's entries' Info would; Go's subFS lists them
+/// without.
 pub(super) enum SubTree<'a> {
     /// Go: fs.Sub of `.`, the tree itself.
-    Whole(&'a Tree),
+    Whole(&'a dyn SubFs),
     /// Go: subFS.
-    Sub { fsys: &'a Tree, dir: String },
+    Sub { fsys: &'a dyn SubFs, dir: String },
 }
 
 impl SubTree<'_> {
@@ -508,10 +562,10 @@ impl SubTree<'_> {
         }
     }
 
-    fn parts(&self) -> (&Tree, &str) {
+    fn parts(&self) -> (&dyn SubFs, &str) {
         match self {
-            SubTree::Whole(tree) => (tree, "."),
-            SubTree::Sub { fsys, dir } => (fsys, dir),
+            SubTree::Whole(tree) => (*tree, "."),
+            SubTree::Sub { fsys, dir } => (*fsys, dir),
         }
     }
 
@@ -568,12 +622,10 @@ impl Fs for SubTree<'_> {
     /// the opened file's Stat, which can't fail.
     fn stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
         let full = self.full_name("open", name)?;
-        let f = self
-            .parts()
+        self.parts()
             .0
-            .open(&full)
-            .map_err(|err| self.fix_err(err))?;
-        f.stat()
+            .open_stat(&full)
+            .map_err(|err| self.fix_err(err))
     }
 
     /// A subFS does not implement OSRootFS.
@@ -596,7 +648,7 @@ impl Fs for SubTree<'_> {
 pub(super) fn read_registries(
     cmd: &str,
     rev: &Rev,
-    tree: &Tree,
+    tree: &dyn SubFs,
     module: &[u8],
     root: &[u8],
 ) -> Result<Vec<Found>, jenny::Error> {
@@ -688,9 +740,9 @@ pub(super) fn path_join(elem: &[&str]) -> String {
 /// The error of a registry that can't be read. One of a format older than
 /// [`registry::OLDEST`] gives its format and the oldest this hypercase
 /// reads, and one of a newer format than [`registry::FORMAT`] says which
-/// hypercase `cmd`, the command, reads it: a commit's, run as the command
-/// was, where it was. Go: unreadable, whose working tree, which only the
-/// view reads, has advice of its own.
+/// hypercase `cmd`, the command, reads it: a commit's, or, in the working
+/// tree, which has no commit, the one its workspace requires, each run as
+/// the command was, where it was. Go: unreadable.
 pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, err: jenny::Error) -> jenny::Error {
     if let Some(fe) = err.find::<FormatError>() {
         if fe.format < registry::OLDEST {
@@ -701,15 +753,22 @@ pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, err: jenny::Error) -> je
                 registry::OLDEST
             ));
         }
+        let advice = if rev.commit.is_empty() {
+            format!(
+                "Run the {cmd} with the hypercase its {} requires, which reads it: run the same command as {}.",
+                WORKSPACE.rust, RUN_HYPERCASE.rust
+            )
+        } else {
+            format!(
+                "Run the {cmd} from {}'s hypercase, which reads it: in a checkout of {}, run the same command as {}.",
+                rev.name, rev.name, RUN_HYPERCASE.rust
+            )
+        };
         return jenny::Error::new(format!(
-            "{p} at {} has registry format {}, and the newest format this hypercase reads is {}.\n\
-             Run the {cmd} from {}'s hypercase, which reads it: in a checkout of {}, run the same command as {}.",
+            "{p} at {} has registry format {}, and the newest format this hypercase reads is {}.\n{advice}",
             rev.name,
             fe.format,
-            registry::FORMAT,
-            rev.name,
-            rev.name,
-            RUN_HYPERCASE.rust
+            registry::FORMAT
         ));
     }
     jenny::Error::wrap(format!("{p} at {} can't be read: {err}", rev.name), err)
@@ -749,6 +808,8 @@ pub(super) fn load(
         gap_at: BTreeMap::new(),
         shared: BTreeSet::new(),
         sections: BTreeMap::new(),
+        archives: BTreeMap::new(),
+        dropped: BTreeMap::new(),
         problems: Vec::new(),
         left_out: BTreeSet::new(),
         checks: BTreeMap::new(),
@@ -920,6 +981,8 @@ pub(super) fn load(
 /// sections. Go: the locals of addArchive that its closures share.
 #[derive(Default)]
 struct ArchiveState {
+    /// The archive's path, from the top of the repository.
+    path: String,
     /// The archive's perturbations' variants.
     perturbations: Vec<InputKey>,
     /// The variants whose declined section the archive has.
@@ -928,6 +991,9 @@ struct ArchiveState {
     with_sections: BTreeSet<InputKey>,
     /// The archive's cases, in the order found.
     cases: Vec<CaseKey>,
+    /// The sections the loader leaves out, until the cases with no outcome
+    /// file are gone, when the snapshot takes them.
+    dropped: BTreeSet<String>,
 }
 
 impl Snapshot {
@@ -938,6 +1004,7 @@ impl Snapshot {
             st.perturbations.push(k.clone());
         }
         self.inputs.entry(k.clone()).or_insert_with(|| InputAt {
+            path: st.path.clone(),
             description: Vec::new(),
             flaws: Vec::new(),
         })
@@ -950,13 +1017,20 @@ impl Snapshot {
         self.input_of(st, k)
     }
 
+    /// Leaves a section out, with a problem that says why. Go: addArchive's
+    /// drop.
+    fn drop_section(&mut self, st: &mut ArchiveState, p: &str, section: &str, msg: String) {
+        st.dropped.insert(section.to_owned());
+        self.problem(&format!("{p}, {section}"), msg);
+    }
+
     /// Go: addArchive's cantPlace.
-    fn cant_place(&mut self, p: &str, section: &str) {
+    fn cant_place(&mut self, st: &mut ArchiveState, p: &str, section: &str) {
         let msg = format!(
             "the {} can't place the section in an input or a case, and leaves it out.",
             self.cmd
         );
-        self.problem(&format!("{p}, {section}"), msg);
+        self.drop_section(st, p, section, msg);
     }
 
     /// The case of the key, made where the archive has none yet. Go:
@@ -993,11 +1067,15 @@ impl Snapshot {
         self.inputs.insert(
             base_key.clone(),
             InputAt {
+                path: p.to_owned(),
                 description: trim_space(&a.comment).to_vec(),
                 flaws: Vec::new(),
             },
         );
-        let mut st = ArchiveState::default();
+        let mut st = ArchiveState {
+            path: p.to_owned(),
+            ..ArchiveState::default()
+        };
         let mut sections: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
         for sec in &a.sections {
             if sections.contains_key(sec.name.as_bytes()) {
@@ -1008,7 +1086,7 @@ impl Snapshot {
             let mut k = base_key.clone();
             if let Some((kind, vname)) = input {
                 if vname.is_empty() || rest.is_empty() {
-                    self.cant_place(p, &sec.name);
+                    self.cant_place(&mut st, p, &sec.name);
                     continue;
                 }
                 k = InputKey {
@@ -1026,7 +1104,7 @@ impl Snapshot {
             if top == OUT {
                 let (test, file) = cut(below, "/");
                 if test.is_empty() || file.is_empty() || !valid_path(below) {
-                    self.cant_place(p, &sec.name);
+                    self.cant_place(&mut st, p, &sec.name);
                     continue;
                 }
                 self.place(&mut st, &k);
@@ -1071,7 +1149,7 @@ impl Snapshot {
                 // lift's case.
                 let (lift, file) = cut(below, "/");
                 if lift.is_empty() || file.is_empty() || !valid_path(below) {
-                    self.cant_place(p, &sec.name);
+                    self.cant_place(&mut st, p, &sec.name);
                     continue;
                 }
                 let ck = CaseKey {
@@ -1088,7 +1166,7 @@ impl Snapshot {
                         self.cmd,
                         self.also(", and doesn't compare its case's product")
                     );
-                    self.problem(&format!("{p}, {}", sec.name), msg);
+                    self.drop_section(&mut st, p, &sec.name, msg);
                     self.left_out.insert(ck);
                     continue;
                 }
@@ -1188,16 +1266,14 @@ impl Snapshot {
                     self.gap_at.insert(ck, r#where);
                 }
             } else {
-                self.cant_place(p, &sec.name);
+                self.cant_place(&mut st, p, &sec.name);
             }
         }
-        self.sections.insert(
-            ArchiveKey {
-                corpus: corpus.to_owned(),
-                archive: name.to_owned(),
-            },
-            sections,
-        );
+        let akey = ArchiveKey {
+            corpus: corpus.to_owned(),
+            archive: name.to_owned(),
+        };
+        self.sections.insert(akey.clone(), sections);
         for ck in &st.cases {
             let c = &self.cases[ck];
             if c.known() {
@@ -1222,8 +1298,21 @@ impl Snapshot {
                 self.cmd
             );
             self.problem(&format!("{p}, {}", dirs.join(" and ")), msg);
-            self.cases.remove(ck);
+            let c = self.cases.remove(ck).expect("the case checked");
+            let out = format!("{}{OUT}/{}/", ck.c.prefix(), ck.test);
+            for f in c.files.keys() {
+                st.dropped.insert(format!("{out}{f}"));
+            }
+            if c.inputs.is_some() {
+                st.dropped.insert(format!("{out}{}", revmap::NAME));
+            }
+            for f in c.product.keys() {
+                st.dropped
+                    .insert(format!("{}{VIA}/{}/{f}", ck.c.prefix(), ck.test));
+            }
         }
+        self.dropped
+            .insert(akey.clone(), std::mem::take(&mut st.dropped));
         for ck in &st.cases {
             if self.cases.contains_key(ck) {
                 self.check_inputs(p, ck);
@@ -1273,6 +1362,7 @@ impl Snapshot {
                 .flaws
                 .extend(stated);
         }
+        self.archives.insert(akey, a);
         Ok(())
     }
 
@@ -1390,6 +1480,18 @@ impl Snapshot {
                 self.cmd
             );
             self.problem(&inputs_path, msg);
+            self.dropped
+                .get_mut(&ArchiveKey {
+                    corpus: ck.c.corpus.clone(),
+                    archive: ck.c.archive.clone(),
+                })
+                .expect("add_archive made the archive's set")
+                .insert(format!(
+                    "{}{OUT}/{}/{}",
+                    ck.c.prefix(),
+                    ck.test,
+                    revmap::NAME
+                ));
             self.cases
                 .get_mut(ck)
                 .expect("the case checked")

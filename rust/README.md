@@ -62,8 +62,9 @@ reason `catch-up: <part>`. The parts are:
 Where the bytes must be Go's, the code that writes them is a module named
 for the format, not a copy of a Go package's API: Go's `%q` quoting in
 `jenny::quote`, Go's file-system error text in `jenny::fs::OsError`,
-encoding/json's output in `hypercase::internal::json`, the txtar format
-in `hypercase::internal::txtar`, and cobra's help and usage text, with the
+encoding/json's output in `hypercase::internal::json`, encoding/base64's
+standard encoding in `hypercase::internal::base64`, the txtar format in
+`hypercase::internal::txtar`, and cobra's help and usage text, with the
 error text of pflag and of the strconv functions it calls, in the command's
 `cobra` module. Where one differs from Go, its documentation says how.
 The command's `url` module takes the URLs that `report --view-url` takes
