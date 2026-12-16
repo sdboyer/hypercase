@@ -48,6 +48,8 @@ members = [
     "tutorial/step07",
     "tutorial/step08",
     "tutorial/step09",
+    "tutorial/step10",
+    "tutorial/step11",
 ]
 
 [workspace.package]
