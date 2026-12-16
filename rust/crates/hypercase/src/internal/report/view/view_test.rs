@@ -1,8 +1,8 @@
 // Ported from github.com/sdboyer/hypercase/internal/report/view_test.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// Go's TestViewBaseLinks reads the model's changes, which lane C8d ports,
-// with the test.
+// Go's TestViewBaseLinks reads the model's changes, from viewChanges, which
+// isn't ported yet; the test is ported with it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
