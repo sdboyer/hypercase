@@ -1178,7 +1178,7 @@
     const dot = m => markDot(m, false);
     const marks = C
       ? group('result after the change', ['failed', 'gap', 'passed'].map(m => item(dot(m), m, { failed: 'a case fails', gap: 'a known gap opened or moved, or a gap removed', passed: 'no case fails' }[m])))
-      : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('gap'), 'gap', 'a known gap: a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
+      : group('result', [item(dot('failed'), 'failed', 'a case fails'), item(dot('gap'), 'gap', 'a known gap: a gap marks a case whose test fails'), item(dot('passed'), 'passed', 'every case passes')]);
     const deltas = C ? [group('what changed', [
       item('<span class="kg dl-add">name</span>', '', 'added, or only after'),
       item('<span class="kg dl-del">name</span>', '', 'removed, or only before'),

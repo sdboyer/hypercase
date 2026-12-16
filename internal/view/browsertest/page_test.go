@@ -1566,7 +1566,7 @@ func TestLegendWords(t *testing.T) {
 		{"total", "the total of the entries below it or beside it"},
 	}}
 	one := []legendGroup{
-		{"result", [][]string{{"failed", "a case fails"}, {"gap", "a known gap: a case whose test fails"}, {"passed", "every case passes"}}},
+		{"result", [][]string{{"failed", "a case fails"}, {"gap", "a known gap: a gap marks a case whose test fails"}, {"passed", "every case passes"}}},
 		shows,
 	}
 	page, _ := serve(t, g, "")
