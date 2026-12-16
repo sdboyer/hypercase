@@ -37,9 +37,9 @@
 //! `strip`, `settle`, `printed_strip`, `link` and `unlink`.
 
 use std::collections::BTreeMap;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -855,17 +855,15 @@ impl Sandbox {
     /// that fails stops the test. Go: step 12's git.
     pub fn git(&mut self, args: &[&str]) -> String {
         let line = format!("git {}", args.join(" "));
-        let out = Command::new("git")
-            .args(args)
+        let mut cmd = Command::new("git");
+        cmd.args(args)
             .current_dir(&self.dir)
             .env_clear()
             .envs(gittest::env().iter().filter_map(|kv| kv.split_once('=')))
-            .stdin(Stdio::null())
-            .output()
-            .unwrap_or_else(|e| panic!("running {line}: {e}"));
-        let mut output = String::from_utf8_lossy(&out.stdout).into_owned();
-        output.push_str(&String::from_utf8_lossy(&out.stderr));
-        assert!(out.status.success(), "{line}: {}\n{output}", out.status);
+            .stdin(Stdio::null());
+        let (status, out) = combined_output(cmd).unwrap_or_else(|e| panic!("running {line}: {e}"));
+        let output = String::from_utf8_lossy(&out).into_owned();
+        assert!(status.success(), "{line}: {status}\n{output}");
         self.steps.push(Step::Command {
             line,
             output: output.clone(),
@@ -1073,6 +1071,20 @@ impl Drop for Sandbox {
             panic!("{}: {}", self.test, self.errors.join("\n\n"));
         }
     }
+}
+
+/// Runs `cmd` with its stdout and stderr on one pipe, and returns how it
+/// ended and what it wrote, the two streams' writes in the order it made
+/// them. Go: exec.Cmd's CombinedOutput.
+fn combined_output(mut cmd: Command) -> std::io::Result<(ExitStatus, Vec<u8>)> {
+    let (mut reader, writer) = std::io::pipe()?;
+    let mut child = cmd.stdout(writer.try_clone()?).stderr(writer).spawn()?;
+    // The command keeps its copies of the pipe's writing end until it is
+    // dropped, and the read ends only once every copy is closed.
+    drop(cmd);
+    let mut out = Vec::new();
+    reader.read_to_end(&mut out)?;
+    Ok((child.wait()?, out))
 }
 
 /// Where [`Sandbox::link`] moves `rel`: shared/<name>.d, where no run
@@ -1409,5 +1421,21 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
         } else {
             out.push(rel);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A command's writes to stdout and stderr come in the order it made
+    /// them, as Go's CombinedOutput gives them: one pipe takes both.
+    #[test]
+    fn combined_output_keeps_the_order_of_writes() {
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", "echo one; echo two >&2; echo three"]);
+        let (status, out) = combined_output(cmd).unwrap();
+        assert!(status.success(), "{status}");
+        assert_eq!(String::from_utf8_lossy(&out), "one\ntwo\nthree\n");
     }
 }
