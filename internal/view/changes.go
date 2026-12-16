@@ -9,7 +9,7 @@ import (
 // head: the page's subject, where a view is asked for two revisions.
 //
 // A hypercase changed where one of its members did: a variant whose case
-// the report ranks, whose gaps line or declined section changed, or whose
+// the report ranks, whose gap or declined section changed, or whose
 // standing changed where no case records it. Each member's change has
 // kinds, in Kinds' order, and a mark, which says how its case stands at
 // the head: MarkFailed, MarkGap or MarkPassed. Changes are ordered by
@@ -72,7 +72,7 @@ type Changes struct {
 // The kinds of a member's change, in order of significance. The first
 // five are the report's ranks of a case's change, by the names the report
 // gives them: a member whose case the report ranks takes its rank. The
-// rest are changes the report ranks no case on: a gaps line that marks
+// rest are changes the report ranks no case on: a gap that marks
 // the case was added, removed or reworded; a perturbation that declined
 // the base at both revisions declined it otherwise, by its declined
 // section's bytes; and a standing changed that no case records, as a
@@ -84,7 +84,7 @@ const (
 	KindBytes       = "bytes changed"
 	KindRanges      = "ranges changed"
 	KindAppeared    = "appeared"
-	KindGap         = "gaps line changed"
+	KindGap         = "gap changed"
 	KindDeclined    = "declined changed"
 	KindStanding    = "standing changed"
 )
@@ -268,15 +268,15 @@ type MemberChange struct {
 	To          string `json:"to"`
 	FromOutcome string `json:"fromOutcome"`
 	ToOutcome   string `json:"toOutcome"`
-	// Gap records that its gaps line's text differs, between FromGap and
+	// Gap records that its gap's text differs, between FromGap and
 	// ToGap, each with its links.
 	Gap     bool `json:"gap"`
 	FromGap Text `json:"fromGap"`
 	ToGap   Text `json:"toGap"`
-	// FromMisplaced and ToMisplaced record that the gaps line at the base,
+	// FromMisplaced and ToMisplaced record that the gap at the base,
 	// and at the head, marks a case that ran nothing (Case.Misplaced);
 	// FromClosed and ToClosed, a case whose test passed (Case.Closed); and
-	// FromShared and ToShared, that the line is the base's variant/* line
+	// FromShared and ToShared, that the gap is the base's variant/* gap
 	// (Case.Shared).
 	FromMisplaced bool `json:"fromMisplaced,omitempty"`
 	ToMisplaced   bool `json:"toMisplaced,omitempty"`
@@ -940,7 +940,7 @@ func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChang
 			break
 		}
 	}
-	// A gaps line can mark a case that doesn't exist, so a case's gap is
+	// A gap can mark a case that doesn't exist, so a case's gap is
 	// compared whether it is present or not.
 	if bcase != nil && bcase.Gap != nil {
 		mc.FromGap, mc.FromMisplaced, mc.FromClosed, mc.FromShared = bcase.Gap, bcase.Misplaced, bcase.Closed, bcase.Shared
@@ -1004,14 +1004,14 @@ func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChang
 
 // changeMark is the mark of a member's change. It is MarkFailed where the
 // member is a case at the head that the run fails as committed
-// (Case.Fails): its test failed or panicked on it, and no gaps line
-// marks it, or a gaps line marks it and its test passed, a gap that is
-// closed while its line stays. Otherwise it is MarkGap where a gaps
-// line marks the member's case, whether the case exists or not, at one
+// (Case.Fails): its test failed or panicked on it, and no gap
+// marks it, or a gap marks it and its test passed, a gap that is
+// closed while it stays. Otherwise it is MarkGap where a gap
+// marks the member's case, whether the case exists or not, at one
 // revision and not the other, or marks it at either and the change is
-// more than the line's words: a known gap opened or moved, or a gaps
-// line removed. A gaps line on a case that ran nothing is no known gap
-// but a misplaced line (Case.Misplaced), which neither fails the case nor
+// more than the gap's words: a known gap opened or moved, or a gap removed.
+// A gap on a case that ran nothing is no known gap
+// but a misplaced gap (Case.Misplaced), which neither fails the case nor
 // makes it a known gap, so it counts as none. Otherwise it is MarkPassed.
 // to is the member's standing at the head, bcase and hcase its case at the
 // base and at the head, or nil, and kinds its change's kinds.

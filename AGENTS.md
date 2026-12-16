@@ -21,7 +21,7 @@ works. Every change follows the rules below.
    `stderr.txt` and `error.txt` included), perturbations, classifiers, corpus
    checks, properties, hypotheses and their predicates. It also covers each
    archive's comment, which describes its base input, each hand-written
-   variant's `variant/<name>/about`, and the text of each `gaps` line, which
+   variant's `variant/<name>/about`, and the text of each gap in `gaps`, which
    says what is right and names the issue it waits on. A missing description
    fails the run, but does not stop an update from writing outputs.
    hypercase's own corpus follows the rule too.
@@ -33,10 +33,10 @@ works. Every change follows the rules below.
    effort or above.
 6. **Every review finding becomes a corpus input, fixed or not** (or a test,
    where no corpus exists yet). A fixed finding gets an input that fails
-   without the fix. An unfixed one gets an input whose case a `gaps` line
-   marks as a known gap (#5): the line says what is right and names the
+   without the fix. An unfixed one gets an input whose case a gap
+   marks as a known gap (#5): the gap says what is right and names the
    issue it waits on, and no update rewrites the case, so its committed
-   outputs record today's behavior until a person removes the line. Where
+   outputs record today's behavior until a person removes the gap. Where
    there is no corpus yet, the test records today's behavior and names the
    issue.
 7. **The tutorial shows the behavior. The walkthrough is no spec.**

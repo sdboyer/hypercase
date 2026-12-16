@@ -4,7 +4,7 @@ Usage:
   hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]
 
 Flags:
-      --gaps                strip the sections of cases a gaps line marks too
+      --gaps                strip the sections of cases a gap marks too
   -h, --help                help for strip
       --perturbation name   strip only the sections under the variant of perturbation name
       --root dir            the corpus root, at dir relative to the current directory, or absolute

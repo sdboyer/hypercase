@@ -203,7 +203,7 @@ func TestInputsFaults(t *testing.T) {
 }
 
 // TestKnownGapInputs: a known gap that ran and lacks its inputs file, as a
-// case a gaps line marked before inputs files were written does, fails
+// case a gap marked before inputs files were written does, fails
 // each normal run, which says to run the update; when the case's other
 // files match the run, the update adds it, as the run made it, and
 // changes nothing else. A case that lacks the outcome too gains both in

@@ -64,7 +64,7 @@ are stored, not the point.
   switch shows instead lists of what the change leaves a person to do, one
   line to each item: the cases to approve, new ones first, and the changes
   no hypercase places; the corpus checks whose findings changed; the cases
-  the run fails, the gaps lines to remove or fix, and what an update has
+  the run fails, the gaps to remove or fix, and what an update has
   yet to write; what the loader found; and the known gaps by their issue.
   A case opened from the lists starts at what its test received and what
   it wrote. Without `--base`, it shows one revision as it is.

@@ -39,7 +39,7 @@ type Model struct {
 	// Types are the nodes of the type graph, by depth, then ID.
 	Types []Type `json:"types"`
 	// Tests are every suite and lift the registries list, and every
-	// test a case or a gaps line names that none lists, by name.
+	// test a case or a gap names that none lists, by name.
 	Tests []Test `json:"tests"`
 	// Corpora are the corpora the registries declare, by directory, each
 	// with its matrix.
@@ -72,7 +72,7 @@ type Rev struct {
 // A Problem is one the report's loader found: where, as a file, then the
 // section and line in it, from the top of the repository, or "" for the
 // corpus root as a whole; and what it is. Case is the address of the case
-// a gaps line marks that ran nothing (Case.Misplaced), where that is the
+// a gap marks that ran nothing (Case.Misplaced), where that is the
 // problem, and otherwise "".
 type Problem struct {
 	Where string `json:"where"`
@@ -206,7 +206,7 @@ const (
 type Test struct {
 	Name string `json:"name"`
 	// Kind is Lift or Suite, or "" for a test no registry lists, which a
-	// case or a gaps line names.
+	// case or a gap names.
 	Kind        string `json:"kind"`
 	Description Text   `json:"description"`
 	// Owner is the directory of the package that owns the test, or ""
@@ -235,7 +235,7 @@ type Test struct {
 	File bool `json:"file"`
 	// Corpora are the corpus directories the test runs over, or, for a
 	// test no registry lists, which runs over none, those its cases and
-	// gaps lines name.
+	// gaps name.
 	Corpora []string `json:"corpora"`
 	// Paths are the lifts the test's input passes through from each of
 	// its corpora, nearest the test first, or nil for a test no
@@ -378,7 +378,7 @@ type Stated struct {
 	How  string `json:"how,omitempty"`
 }
 
-// A Case is one that exists, or that a gaps line marks.
+// A Case is one that exists, or that a gap marks.
 type Case struct {
 	Test string `json:"test"`
 	// Present says the case exists: its outcome file does.
@@ -392,29 +392,29 @@ type Case struct {
 	Codes   []string `json:"codes"`
 	Reads   []string `json:"reads"`
 	Detail  string   `json:"detail"`
-	// Gap is the text of the gaps line that marks the case, and KnownGap
+	// Gap is the text of the gap that marks the case, and KnownGap
 	// records that it marks one that exists and ran, which the run doesn't
 	// fail as committed: a known gap. Misplaced records
 	// that it marks one that ran nothing: one the probe skipped, or where
-	// lifting stopped. A gaps line marks a case whose test fails, so the
-	// run refuses such a line, and it is a problem with the archive, not
+	// lifting stopped. A gap marks a case whose test fails, so the
+	// run refuses such a gap, and it is a problem with the archive, not
 	// a known gap, which Model.Problems names.
 	Gap       Text `json:"gap"`
 	KnownGap  bool `json:"knownGap"`
 	Misplaced bool `json:"misplaced,omitempty"`
-	// Shared records that the gaps line is a variant/* line of the
+	// Shared records that the gap is a variant/* gap of the
 	// base's, which marks the case of a hand-written variant whose
 	// committed failure file is the base's case's.
 	Shared bool `json:"shared,omitempty"`
-	// Closed records that a gaps line marks a case whose test passed: a
-	// gap that is closed, which the run fails until the line goes.
+	// Closed records that a gap marks a case whose test passed: a
+	// gap that is closed, which the run fails until the gap is removed.
 	Closed bool `json:"closed,omitempty"`
 	// Fails records that the run fails the case as it is committed: its
-	// outcome says failed or panicked, the test's own verdict, and no gaps
-	// line marks it; it says skipped under a test with no probe
-	// (Test.NoProbe), which the run runs, whether or not a gaps line marks
-	// it; or a gaps line marks it and it says passed, a gap that is
-	// closed, until the line goes.
+	// outcome says failed or panicked, the test's own verdict, and no gap
+	// marks it; it says skipped under a test with no probe
+	// (Test.NoProbe), which the run runs, whether or not a gap marks
+	// it; or a gap marks it and it says passed, a gap that is
+	// closed, until the gap is removed.
 	Fails bool `json:"fails"`
 	// Files are its files under out/<test>/, less outcome and, for a
 	// case that ran, inputs, which a case that didn't run has none of, and

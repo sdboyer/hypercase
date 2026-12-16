@@ -364,7 +364,7 @@ type testDecl struct {
 func rawID(corpus string) string { return "raw:" + corpus }
 
 // viewTests returns every test the registries list, a lift that
-// packages only use among them, and every test a case or a gaps line
+// packages only use among them, and every test a case or a gap
 // names that none lists, by name, with whether the project of the
 // registry that declares each supplies Codes. A test that more than one
 // registry claims is in conflict, and shows none of its declarations.
@@ -378,7 +378,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 			decls[f.reg.Lifts[i].Name] = append(decls[f.reg.Lifts[i].Name], testDecl{f: f, lift: &f.reg.Lifts[i]})
 		}
 	}
-	// The corpora whose cases or gaps lines name a test.
+	// The corpora whose cases or gaps name a test.
 	named := map[string]map[string]bool{}
 	name := func(test, corpus string) {
 		if named[test] == nil {
@@ -673,10 +673,10 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 	return out
 }
 
-// misplacedGaps returns a problem for each case that a gaps line marks and
+// misplacedGaps returns a problem for each case that a gap marks and
 // that ran nothing, which the run refuses (verdict.misplaced): one the
-// probe skipped, or where lifting stopped. They come by where the line is,
-// then by the case's address, since a variant/* line marks the cases of
+// probe skipped, or where lifting stopped. They come by where the gap is,
+// then by the case's address, since a variant/* gap marks the cases of
 // several variants. The report and the view each list them with the
 // snapshot's problems.
 func misplacedGaps(s *snapshot) []Problem {
@@ -690,14 +690,14 @@ func misplacedGaps(s *snapshot) []Problem {
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
 		}
-		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.c.String() + "#" + ck.test})
+		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.c.String() + "#" + ck.test})
 	}
 	slices.SortFunc(out, func(a, b Problem) int { return cmp.Or(cmp.Compare(a.Where, b.Where), cmp.Compare(a.Case, b.Case)) })
 	return out
 }
 
 // viewRow returns an input's row of its corpus's matrix, with a case for
-// each of the tests names that exists or that a gaps line marks.
+// each of the tests names that exists or that a gap marks.
 func viewRow(s *snapshot, k inputKey, names []string, text func(string) view.Text) view.Row {
 	ca := s.inputs[k]
 	sections := s.sections[archiveKey{corpus: k.corpus, archive: k.archive}]

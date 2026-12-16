@@ -184,8 +184,8 @@ func TestChainExpectedErrors(t *testing.T) {
 	s.fails(s.normal("chain"), "export/looped: import makes a script with a cycle, on which resolve errs, and the export states.\nresolve: Resolves the parsed script, as its resolve/ tree says.\nresolve failed:\n  an error, and the input states none of circular, dangling: A1 -> A1: cycle")
 
 	// Lifting stops before unclosed's evaluate, so its case runs nothing: a
-	// gaps line that marks it marks a case with no verdict.
-	s.edit(prices, "a gaps line marks unclosed's evaluate", insert("variant/unclosed/gaps", "evaluate The importer reads a quote to the line's end. Waits on sheets#9.\n", "variant/unclosed/in/"))
+	// gap that marks it marks a case with no verdict.
+	s.edit(prices, "a gap marks unclosed's evaluate", insert("variant/unclosed/gaps", "evaluate The importer reads a quote to the line's end. Waits on sheets#9.\n", "variant/unclosed/in/"))
 	s.fails(s.normal("chain"), "variant/unclosed/gaps, line 1, marks the case, and lifting stopped at import, on evaluate's path, where the lift has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the lift or the input.")
 	s.done()
 }
@@ -835,7 +835,7 @@ func TestChainDeclined(t *testing.T) {
 	s.done()
 }
 
-// TestChainKnownGap: a gaps line that marks a file lift's case marks its
+// TestChainKnownGap: a gap that marks a file lift's case marks its
 // product with its files. No update writes either; one whose product
 // changed writes the cases past it from the new product, which then fail
 // in normal runs until the known gap is resolved. Here import's test
@@ -844,9 +844,9 @@ func TestChainDeclined(t *testing.T) {
 func TestChainKnownGap(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
-	const gapsLine = "import The importer names a file error.txt. Waits on sheets#9."
-	s.edit(names, "a gaps line marks import's case, whose test fails on names", func(a *archive.Archive) {
-		insert("gaps", gapsLine+"\n", "in/")(a)
+	const gapText = "import The importer names a file error.txt. Waits on sheets#9."
+	s.edit(names, "a gap marks import's case, whose test fails on names", func(a *archive.Archive) {
+		insert("gaps", gapText+"\n", "in/")(a)
 		insert("in/import/fail-on", "not an error\n", "in/import/out/")(a)
 	})
 	s.passes(s.update("chain"))
@@ -857,7 +857,7 @@ func TestChainKnownGap(t *testing.T) {
 	s.same(names, marked)
 
 	s.edit(names, "import makes other bytes", set("in/import/out/inputs/x", "another tree named inputs\n"))
-	changed := "gaps, line 1, marks the case: \"" + gapsLine + "\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
+	changed := "gaps, line 1, marks the case: \"" + gapText + "\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
 	n := s.normal("chain")
 	s.fails(n, changed)
 	s.contains(n, "--- PASS: TestCorpus/export/names/list")
@@ -905,7 +905,7 @@ func TestChainKnownGapOutcome(t *testing.T) {
 	t.Run("a product to an error", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "chain")
-		s.edit(empty, "a gaps line marks import's case, whose test fails on empty", markGap)
+		s.edit(empty, "a gap marks import's case, whose test fails on empty", markGap)
 		s.passes(s.update("chain"))
 		s.hasSections(empty, map[string]string{"out/import/failure": "the importer misreads quoted fields\n", "out/import/outcome": "failed\n", "out/list/outcome": "passed\n"})
 		s.passes(s.normal("chain"))
@@ -920,7 +920,7 @@ func TestChainKnownGapOutcome(t *testing.T) {
 	t.Run("an error to a product", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "chain")
-		s.edit(empty, "a gaps line marks import's case, whose test fails on empty, on which import errs, as it says", func(a *archive.Archive) {
+		s.edit(empty, "a gap marks import's case, whose test fails on empty, on which import errs, as it says", func(a *archive.Archive) {
 			markGap(a)
 			errs(a)
 		})
@@ -1002,7 +1002,7 @@ func TestChainHeldBack(t *testing.T) {
 }
 
 // TestChainKnownGapUnwritable: a file lift's known gap whose run differs,
-// and that an update couldn't write even with no gaps line, keeps the
+// and that an update couldn't write even with no gap, keeps the
 // update from writing the cases past it, so it doesn't say an update
 // writes them.
 func TestChainKnownGapUnwritable(t *testing.T) {
@@ -1010,14 +1010,14 @@ func TestChainKnownGapUnwritable(t *testing.T) {
 	s := newSandbox(t, "chain-render")
 	quoted := "testdata/export/quoted.txtar"
 	s.passes(s.update("chain-render"))
-	s.edit(quoted, "a gaps line marks import's case, import now errs on quoted, and the renderer panics on its error", func(a *archive.Archive) {
+	s.edit(quoted, "a gap marks import's case, import now errs on quoted, and the renderer panics on its error", func(a *archive.Archive) {
 		insert("gaps", "import The importer reads quoted fields. Waits on sheets#9.\n", "in/")(a)
 		insert("in/import/error", "line 1: unclosed quote\n", "in/quote/")(a)
 		insert("in/render/panic", "the renderer panicked\n", "via/")(a)
 	})
 	before := s.snapshot()
 	u := s.update("chain-render")
-	s.fails(u, "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.",
+	s.fails(u, "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.",
 		"The case of the lift import, on parse's path")
 	s.lacks(u, "The cases past import fail in normal runs")
 	s.unchanged(before)

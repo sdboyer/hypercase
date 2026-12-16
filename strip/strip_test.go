@@ -147,7 +147,7 @@ func TestRecognition(t *testing.T) {
 		t.Errorf("Archive removed %q, not %q", r.Removed, trickyUpdateWritten)
 	}
 	if len(r.Gaps) > 0 {
-		t.Errorf("Archive left cases as marked, and no gaps line marks one: %+v", r.Gaps)
+		t.Errorf("Archive left cases as marked, and no gap marks one: %+v", r.Gaps)
 	}
 	if err := stripped(before, read(t, p), trickyUpdateWritten); err != nil {
 		t.Error(err)
@@ -457,10 +457,10 @@ accepted
 // TestGapInputs: a case's inputs file is one of its update-written
 // sections: a marked case keeps it with its other sections, and lists it
 // among them, and a selection that strips marked cases removes it, as one
-// of a case no gaps line marks is removed.
+// of a case no gap marks is removed.
 func TestGapInputs(t *testing.T) {
 	t.Parallel()
-	a := archive.Parse([]byte(`A sheet whose evaluate case a gaps line marks.
+	a := archive.Parse([]byte(`A sheet whose evaluate case a gap marks.
 -- in/sheet/A1 --
 3
 -- gaps --

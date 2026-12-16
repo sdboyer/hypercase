@@ -230,7 +230,7 @@ func closingPairs(t *testing.T, kinds map[int]string) []closingPair {
 		{"file", []string{"runs"}, "a file is one the normal run's run of the case made, so the case ran on a value"},
 		{"knownGap", []string{"runs"}, "a known gap's note is of its run on a value, or its committed files, which a case that ran nothing has none of"},
 		{"closed", []string{"runs"}, "a closed gap's note is of a case whose test ran on a value and passed, which the update doesn't run as a case that ran nothing"},
-		{"gap", []string{"runs-another"}, "a gaps line's note is of a case that ran nothing, which the update never runs on another value"},
+		{"gap", []string{"runs-another"}, "a gap's note is of a case that ran nothing, which the update never runs on another value"},
 		{"probeFault", []string{"runs-another"}, "a probe's fault is of a case that ran nothing, which the update never runs on another value"},
 		{"productOrphan", []string{"skipped", "panicked", "fault"}, "a file lift's product is a lift's, which has no probe to skip it or fail it"},
 		{"inputs", staged, "a note of a variant's inputs is about no one case, so it closes on its default"},
@@ -315,7 +315,7 @@ func seq(fns ...func(a *archive.Archive)) func(a *archive.Archive) {
 	}
 }
 
-// A gap marks a test's case of a grid's base with a gaps line, in the
+// A gap marks a test's case of a grid's base in the
 // grid's prep, before the first update, which writes the case, a known
 // gap: its test fails on the base, through the fail-on instruction at the
 // section at, whose text a file the test reads contains. The instruction
@@ -614,7 +614,7 @@ func (g closingGrid) owners(t *testing.T, s *sandbox) map[string]bool {
 	return out
 }
 
-// marked reports whether a gaps line marks a case, by its input's prefix
+// marked reports whether a gap marks a case, by its input's prefix
 // and its test, as the judge reads the gaps itself, apart from the
 // archive package: the base's gaps marks the base's cases and, with lines
 // that start with perturbation/<name>, a perturbation's variant's, and a
@@ -1206,7 +1206,7 @@ var claimChecks = map[string]claimCheck{
 		}
 		return ""
 	}},
-	// A case a gaps line marks, as the judge reads the gaps itself, that
+	// A case a gap marks, as the judge reads the gaps itself, that
 	// has committed files: the update leaves each of them as it was.
 	"MarkedWithFiles": {check: func(c *noteCheck, u *updated) string {
 		if !c.cl.MarkedWithFiles {
@@ -1215,13 +1215,13 @@ var claimChecks = map[string]claimCheck{
 		was := caseSections(c.before, c.n.Prefix, c.n.Test)
 		switch {
 		case !c.kase:
-			return "a variant's note about no one case says a gaps line marks a case"
+			return "a variant's note about no one case says a gap marks a case"
 		case !marked(c.before, c.n.Prefix, c.n.Test):
-			return "the closing says a gaps line marks the case, and none marks it"
+			return "the closing says a gap marks the case, and none marks it"
 		case len(was) == 0:
-			return "the closing says a gaps line marks the case, which has committed files, and it has none"
+			return "the closing says a gap marks the case, which has committed files, and it has none"
 		case !maps.Equal(was, caseSections(u.after, c.n.Prefix, c.n.Test)):
-			return "the closing says a gaps line marks the case, which has committed files, and the update changed them"
+			return "the closing says a gap marks the case, which has committed files, and the update changed them"
 		}
 		return ""
 	}},
@@ -2078,7 +2078,7 @@ func (j *judge) unowned(ur hypercase.Observed) bool {
 }
 
 // gapOnPath reports whether the last file lift on a case's path, the one
-// whose product the case's ranges name, has a case that a gaps line marks
+// whose product the case's ranges name, has a case that a gap marks
 // and that has committed files in the update, in any package: the archive
 // then keeps the lift's committed product, and the case's view is what the
 // lift made.
@@ -2100,7 +2100,7 @@ func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 // one's product's, <prefix>via/<lift>/; otherwise in/, or the input's own
 // <prefix>in/. The section holds the bytes the view had at its path, and
 // the range's lines are lines of them, unless the update left the section
-// as it was: past a file lift whose case a gaps line marks while it has
+// as it was: past a file lift whose case a gap marks while it has
 // committed files, gapPast, or in the own in/ of a perturbation's variant
 // no package owns, unowned.
 func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string {
@@ -2318,7 +2318,7 @@ func closingGrids() []closingGrid {
 	// louder: the perturbation's variant past import, which it declines where
 	// evaluate makes no output.
 	add("louder", chain, cross(editsOf(chainF, "F0", "F1", "F5", "F9", "F12", "F14"), louderC))
-	// gap-<test>: a gaps line marks a case of import, or past it,
+	// gap-<test>: a gap marks a case of import, or past it,
 	// whose test fails on the base's b1, which the doubled variant and
 	// louder's change.
 	chainGaps := map[string]gap{
@@ -2331,7 +2331,7 @@ func closingGrids() []closingGrid {
 		g.prep = chainGaps[test].prep(prices, nil)
 		add("gap-"+test, g, cross(editsOf(chainF, "F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"), editsOf(chainC, "C0", "C1", "C4", "C5", "C8", "C10", "C11", "C22", "C23")))
 	}
-	// gap-outcome-<test>: a gaps line marks a case that commits no
+	// gap-outcome-<test>: a gap marks a case that commits no
 	// outcome.
 	for _, test := range []string{"evaluate", "import"} {
 		g := chain
@@ -2356,7 +2356,7 @@ func closingGrids() []closingGrid {
 	}))
 	// chain-twice: export, then import, two file lifts in sequence.
 	add("chain-twice", twice, cross(twiceF, twiceC))
-	// chain-twice-gap-<test>: a gaps line marks a case of export,
+	// chain-twice-gap-<test>: a gap marks a case of export,
 	// or past it, whose test fails on the grid's A1, which T7 changes.
 	twiceGaps := map[string]gap{
 		"export": {"export", "in/export/fail-on", "3", "in/export/out/"},
@@ -2389,7 +2389,7 @@ func closingGrids() []closingGrid {
 	}
 	csF, csC := editsOf(chainF, "F0", "F1", "F3", "F5", "F9", "F12"), slices.Concat(editsOf(chainC, "C0", "C1", "C4", "C5", "C10", "C13"), editsOf(louderC, "V1", "V5"))
 	add("chain-shared", cs, cross(csF, csC))
-	// chain-shared-gap-evaluate: a gaps line marks evaluate's case,
+	// chain-shared-gap-evaluate: a gap marks evaluate's case,
 	// whose test fails on the base's a1.
 	csGap := cs
 	csGap.prep = gap{"evaluate", "in/import/out/evaluate/fail-on", "a1 3", "in/import/out/evaluate/out/"}.prep(prices, nil)

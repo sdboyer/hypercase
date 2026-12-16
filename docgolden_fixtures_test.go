@@ -437,7 +437,7 @@ func TestDocGoldenSections(t *testing.T) {
 // variant that the perturbation declines, one with a declined section and no
 // inputs, has an entry for each test, as every other row does; one whose
 // declined section sits beside its inputs is an input like any other. A case
-// a gaps line marks says so. An archive that archive.Check refuses, a
+// a gap marks says so. An archive that archive.Check refuses, a
 // perturbation's variant with neither inputs nor a declined section, and a
 // test with no case are each a problem.
 func TestDocGoldenMatrix(t *testing.T) {

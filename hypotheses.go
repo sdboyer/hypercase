@@ -601,8 +601,8 @@ func committed(c Case) string {
 	return fmt.Sprintf("%q", predicted(c.Outcome))
 }
 
-// gapNote names the known gap behind a case: its own gaps line, or, for a
-// case where lifting stopped, the line on the case of the lift where it
+// gapNote names the known gap behind a case: its own gap, or, for a
+// case where lifting stopped, the gap on the case of the lift where it
 // stopped.
 func gapNote(in *hypothesisInput, c Case) string {
 	switch {

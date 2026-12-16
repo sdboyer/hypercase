@@ -25,11 +25,11 @@ use std::time::Duration;
 use regex::Regex;
 use serde::Deserialize;
 
-use super::super::{Archive, Case, Corpus, Model, Rev, Row, Section, new_matrix};
+use super::super::{Archive, Case, Corpus, KINDS, Model, Rev, Row, Section, new_matrix};
 use super::{
-    BOUND, CONTROL_CLASS, CSV, FILES_ID, Fail, File, Lexer, Lexing, TOKEN_BUDGET, Token, Type,
-    as_file, css, ext, files, files_in, highlight, highlight_in, is_file, label, lexer_for, lines,
-    lines_in, run, write, write_in,
+    BOUND, CONTROL_CLASS, CSV, FILES_ID, Fail, File, Lexer, Lexing, SCRIPT, TOKEN_BUDGET, Token,
+    Type, as_file, css, ext, files, files_in, highlight, highlight_in, is_file, label, lexer_for,
+    lines, lines_in, run, write, write_in,
 };
 use crate::internal::txtar;
 
@@ -1238,6 +1238,35 @@ fn test_page_as_go() {
             want.len(),
             around(&got),
             around(&want)
+        );
+    }
+}
+
+/// Every kind of change the view's model gives a member has a symbol in the
+/// `KINDS` object of the page's script, which is Go's page.js, so none
+/// shows as `?`. The script knows a kind by its name, which the model has
+/// to give as Go's does. The test reads only that object, since the script
+/// names some kinds elsewhere too, as the to-do view does. Not in Go's
+/// tests.
+#[test]
+fn test_page_kinds() {
+    const START: &str = "const KINDS = {";
+    let symbols = SCRIPT
+        .find(START)
+        .and_then(|at| {
+            let rest = &SCRIPT[at + START.len()..];
+            rest.find("};").map(|end| &rest[..end])
+        })
+        .expect("the page's script has no `const KINDS = {`, or no `};` after it");
+    for k in KINDS {
+        let key = if k.contains(' ') {
+            format!("'{k}': ")
+        } else {
+            format!(" {k}: ")
+        };
+        assert!(
+            symbols.contains(&key),
+            "the KINDS of the page's script have no symbol for the kind {k:?}"
         );
     }
 }

@@ -6,7 +6,7 @@
 //
 // It tells the sections apart by name alone, as [archive.HandWritten]
 // does: it reads no registry and runs no Go. The sections of a case a
-// gaps line marks are left in place unless the selection says to strip them
+// gap marks are left in place unless the selection says to strip them
 // too. Whether a via/<test>/… section is part of a case turns on whether
 // the test is a file lift, which no name tells, so the caller says what it
 // knows in [Selection.FileLifts].
@@ -25,7 +25,7 @@ import (
 )
 
 // A Selection says which update-written sections [Archive] removes. The
-// zero Selection is every one, but those of cases a gaps line marks.
+// zero Selection is every one, but those of cases a gap marks.
 type Selection struct {
 	// Test limits it to the test's sections, at every level:
 	// out/<Test>/… and via/<Test>/…, and the same under each
@@ -37,23 +37,23 @@ type Selection struct {
 	// sections under that perturbation's variant. "" is no limit by
 	// perturbation.
 	Perturbation string
-	// Gaps strips the sections of cases a gaps line marks too.
+	// Gaps strips the sections of cases a gap marks too.
 	Gaps bool
 	// FileLifts says, of the tests over the archive's corpus that the
 	// caller knows, which are file lifts: true for a file lift, false
 	// for any other test. A via/<test>/… section is a file lift's
 	// product, part of the lift's case, and of no other test's. So a
-	// case a gaps line marks keeps its via/<test>/… unless FileLifts
+	// case a gap marks keeps its via/<test>/… unless FileLifts
 	// gives its test false, and then that section is removed like one of
 	// no case. A test FileLifts doesn't name may be a file lift, so its
-	// case keeps its via/<test>/… when a gaps line marks it. nil knows
+	// case keeps its via/<test>/… when a gap marks it. nil knows
 	// no test.
 	FileLifts map[string]bool
 }
 
 // Selects reports whether sel selects the named section: an
 // update-written one within its limits, whether or not it is part of a
-// case a gaps line marks.
+// case a gap marks.
 func (sel Selection) Selects(section string) bool { return selected(section, sel) }
 
 // check reports a selection whose test or perturbation is no name, by the
@@ -69,27 +69,27 @@ func (sel Selection) check() error {
 }
 
 // A Result is what [Archive] did to one archive: the sections it removed,
-// and the cases a gaps line marks that it left.
+// and the cases a gap marks that it left.
 type Result struct {
 	// Removed are the sections removed, in archive order.
 	Removed []string
-	// Gaps are the cases a gaps line marks that it left in place, in the
+	// Gaps are the cases a gap marks that it left in place, in the
 	// order of their first sections.
 	Gaps []Gap
 }
 
-// A Gap is a case a gaps line marks, left in place: one whose sections
+// A Gap is a case a gap marks, left in place: one whose sections
 // the selection would otherwise remove.
 type Gap struct {
 	// Input is "" for the base, or variant/<name> or perturbation/<name> for
 	// one of its variants.
 	Input string
 	Test  string
-	// Gaps is the section of the line that marks the case: gaps, for the
+	// Gaps is the section of the gap that marks the case: gaps, for the
 	// base's cases, a perturbation's variant's, and a hand-written
-	// variant's that a variant/* line marks, or variant/<name>/gaps, for
-	// a hand-written variant's that its own line marks. Line is the line's
-	// number in it.
+	// variant's that a variant/* gap marks, or variant/<name>/gaps, for
+	// a hand-written variant's that its own gap marks. Line is the gap's
+	// line number in it.
 	Gaps string
 	Line int
 	// Sections are the case's sections left, in archive order: its
@@ -98,7 +98,7 @@ type Gap struct {
 	Sections []string
 }
 
-// Plan returns what [Archive] removes from a, and the cases a gaps line
+// Plan returns what [Archive] removes from a, and the cases a gap
 // marks that it leaves, and writes nothing. It is meant for an archive
 // [archive.Archive.Check] passes, the one kind Archive strips.
 func Plan(a *archive.Archive, sel Selection) Result {
@@ -146,7 +146,7 @@ func selected(name string, sel Selection) bool {
 
 // Archive removes from the archive at path every update-written section
 // sel selects, under the corpus root's lock, and returns what it removed
-// and the cases a gaps line marks that it left. It takes the lock, reads
+// and the cases a gap marks that it left. It takes the lock, reads
 // the archive, writes what is left to a temp file in the archive's
 // directory, through the archive package's read-back check, renames it over
 // the archive, and only then releases the lock. The sections left keep
@@ -195,7 +195,7 @@ func failed(err, refused error) error {
 // corpus root's lock, as [Archive] writes. Each must be update-written by
 // name: a hand-written name, one the archive lacks, and one named twice
 // are each refused, naming it, and nothing is written. A section of a
-// case a gaps line marks is removed like any other, since naming it is
+// case a gap marks is removed like any other, since naming it is
 // the choice. Like Archive, it refuses a path that isn't an archive of the
 // corpus root, and an archive with problems of form.
 func Remove(root, path string, names []string) error {

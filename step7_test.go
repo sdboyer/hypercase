@@ -203,10 +203,10 @@ func TestSharedGaps(t *testing.T) {
 	// case does, naming the line and the failure it marks.
 	s.edit(negative, "summed errs otherwise", insert("variant/summed/in/do/error", "A1: bad number\n", "variant/summed/in/"))
 	r = s.normal("variants")
-	s.fails(r, "script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the case where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gaps line of its own.")
+	s.fails(r, "script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the case where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gap of its own.")
 	s.lacks(r, "--- FAIL: TestCorpus/script/negative/variant/doubled/echo")
 	before = s.read(negative)
-	s.fails(s.update("variants"), "Fix the code or the test, or give the variant a gaps line of its own.")
+	s.fails(s.update("variants"), "Fix the code or the test, or give the variant a gap of its own.")
 	s.same(negative, before)
 	s.write(negative, written, "put it back")
 
@@ -262,7 +262,7 @@ B1 doubles A1, and echo panics on A1 as on the base.
 -- variant/doubled/in/do/out/b.txt --
 b1 is twice a1
 `), "a base whose case panics, as its variant's does")
-	panicsNone := "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gaps line of its own, and remove this one."
+	panicsNone := "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gap of its own, and remove this one."
 	s.fails(s.update("variants", "-test.run=TestCorpus/script/panics/"), panicsNone)
 	r = s.normal("variants", "-test.run=TestCorpus/script/panics/")
 	s.fails(r, panicsNone, "--- FAIL: TestCorpus/script/panics/variant/doubled/echo")
@@ -296,7 +296,7 @@ B1 doubles A1, and echo fails, then panics, as on the base.
 b1 is twice a1
 `), "a base that fails, then panics, as its variant does")
 	r = s.normal("variants", "-test.run=TestCorpus/script/boom/")
-	s.fails(r, "script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.\n    Fix what panics, or give each such variant a gaps line of its own, and remove this one.")
+	s.fails(r, "script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.\n    Fix what panics, or give each such variant a gap of its own, and remove this one.")
 	s.lacks(r, "no hand-written variant's case of echo that the variant's own gaps don't mark fails")
 	s.remove(boom, "remove it")
 
@@ -328,7 +328,7 @@ do/fail
 		insert("out/shout/failure", "shouted\n", "variant/doubled/about")(a)
 		insert("variant/doubled/out/shout/failure", "shouted\n", "variant/summed/about")(a)
 	})
-	s.fails(s.normal("variants"), "testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 3 and gaps line 4, which mark cases of theirs, so that strip removes them;")
+	s.fails(s.normal("variants"), "testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases of theirs, so that strip removes them;")
 	s.done()
 }
 
@@ -388,7 +388,7 @@ func TestVariantRootCheck(t *testing.T) {
 		"testdata/script/twice.txtar: variant/more/gaps, line 1, names format, and no registry has a test of that name over the corpus script.",
 		"testdata/script/twice.txtar: gaps, line 1, names perturbation/nope, and no corpus type of testdata/script/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
 		"testdata/script/twice.txtar: no registry claims variant/more/out/shout/values.txt: no test named shout runs over the corpus script.",
-		"testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope at the module root.")
+		"testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope at the module root.")
 	s.done()
 }
 
@@ -834,7 +834,7 @@ func TestPerturbationJennyChanges(t *testing.T) {
 // case reads the old inputs, and that package's run of the known gap
 // passes, while the perturbation owner's normal run fails on the inputs,
 // which differ from what the perturbation makes. It fails until a person
-// deletes its files, or fixes its test and removes its gaps line, and then
+// deletes its files, or fixes its test and removes its gap, and then
 // the package that owns its test runs its update, which writes the case,
 // and removes the failure file of one whose test passes. Until then, that
 // package's normal run still fails on it, since no other package's update
@@ -897,7 +897,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 	s.write(twice, bothGaps, "restore echo's known gap")
 
 	// A person deletes the files of echo's known gap, and fixes copy's
-	// test and removes its gaps line, so no package's update fails on a
+	// test and removes its gap, so no package's update fails on a
 	// known gap. Each package's normal run fails on its own case until its
 	// update writes it, and the other package's update, which passes,
 	// leaves that case as it is: first with the root package's update
@@ -939,7 +939,7 @@ func TestPerturbationJennyKnownGap(t *testing.T) {
 // probe that says no with no reason, and a known gap. The variant's note
 // says what an update does with the inputs, and each case's own note what
 // it does with the case, which it runs on what the perturbation makes,
-// whether or not a gaps line marks it, so the variant's note names no
+// whether or not a gap marks it, so the variant's note names no
 // case.
 func TestPerturbationStaleInputs(t *testing.T) {
 	t.Parallel()
@@ -1264,7 +1264,7 @@ func TestPerturbationRelations(t *testing.T) {
 // TestSharedGapsRanNothing: a hand-written variant's case that a variant/*
 // line marks by its committed failure stays marked when its test no
 // longer runs, as everything that reads the archive sees it: where its
-// probe skips it, the run fails the case as one a gaps line marks and
+// probe skips it, the run fails the case as one a gap marks and
 // that ran nothing, and an update leaves its files as they are.
 func TestSharedGapsRanNothing(t *testing.T) {
 	t.Parallel()

@@ -235,7 +235,7 @@ func docSections(src fs.FS, p string, names []string) ([]byte, error) {
 // docMatrix returns the outcome of each case of the corpus root at dir, for
 // the tests named: one row per input, each base followed by its variants in
 // the archive's order, and one entry per test. A case with no outcome is
-// "-", and one a gaps line marks says so. A perturbation's variant that the
+// "-", and one a gap marks says so. A perturbation's variant that the
 // perturbation declines, one with a declined section and no inputs beside
 // it, is "declined" for each test; the reason is in the archive. One with
 // neither is one the update has yet to write. Each archive is one
@@ -333,7 +333,7 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-// docMarked reports whether a gaps line marks the test's case of the input
+// docMarked reports whether a gap marks the test's case of the input
 // v of the archive: a line of a hand-written variant's own gaps, or of the
 // base's, which also marks its perturbations' variants.
 func docMarked(a *archive.Archive, v archive.VariantInput, test string) bool {

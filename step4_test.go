@@ -208,7 +208,7 @@ func TestKnownGapChanges(t *testing.T) {
 	// error.txt the code no longer writes to a person. The update writes
 	// the case.
 	noGap := strings.Replace(string(stopped), "-- gaps --\necho A negative number is valid, and evaluates to itself. Waits on sheets#3.\n", "", 1)
-	s.write("testdata/script/negative.txtar", []byte(noGap), "remove the gaps line")
+	s.write("testdata/script/negative.txtar", []byte(noGap), "remove the gap")
 	s.fails(s.normal("judged", "-test.run=TestCorpus/script/negative/"), "out/echo/error.txt records an error, but the run has none.", "out/echo/failure records a failure, and the test reported none.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
 	r := s.update("judged", "-test.run=TestCorpus/script/negative/")
 	s.fails(r, "out/echo/error.txt records an error, but the run has none.")
@@ -228,9 +228,9 @@ func TestKnownGapChanges(t *testing.T) {
 }
 
 // TestUndecidedCase: a case whose test passes, and whose right behavior
-// waits on a decision, takes a gaps line once its input states a flaw its
-// test reads, and its files are written again; the line then marks it as
-// a known gap, and withdrawing the flaw closes the gap. A line alone, or
+// waits on a decision, takes a gap once its input states a flaw its
+// test reads, and its files are written again; the gap then marks it as
+// a known gap, and withdrawing the flaw closes the gap. A gap alone, or
 // with a flaw no test reads, is closed at once, and one on the case's
 // files from when it passed fails as a known gap that differs.
 func TestUndecidedCase(t *testing.T) {
@@ -305,7 +305,7 @@ func TestPanicIsNeverExpected(t *testing.T) {
 	s.fails(s.normal("judged"), want)
 	s.fails(s.update("judged"), want)
 	s.same("testdata/script/loop.txtar", loop)
-	// With a gaps line, the update writes the case, and it passes while its
+	// With a gap, the update writes the case, and it passes while its
 	// error.txt matches.
 	marked := string(loop) + "-- gaps --\necho A cycle is an error, not a crash. Waits on sheets#9.\n"
 	s.write("testdata/script/loop.txtar", []byte(marked), "mark the case as a known gap")

@@ -210,10 +210,10 @@ func TestConflictKind(t *testing.T) {
 	}
 }
 
-// TestViewMisplacedGaps: a gaps line that marks a case that ran nothing,
+// TestViewMisplacedGaps: a gap that marks a case that ran nothing,
 // one the probe skipped or one where lifting stopped, is misplaced, not a
 // known gap: its case is misplaced and no known gap, and the model has a
-// problem of it, at the line, saying why the case ran nothing, which names
+// problem of it, at the gap, saying why the case ran nothing, which names
 // the case by its address. One that marks a case its test failed on makes
 // it a known gap.
 func TestViewMisplacedGaps(t *testing.T) {
@@ -245,8 +245,8 @@ func TestViewMisplacedGaps(t *testing.T) {
 		}
 	}
 	for _, p := range []view.Problem{
-		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#calc"},
-		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format, and lifting stopped at parse, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#format"},
+		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#calc"},
+		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format, and lifting stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#format"},
 	} {
 		if !slices.Contains(m.Problems, p) {
 			t.Errorf("no problem %+v among %+v", p, m.Problems)
@@ -300,9 +300,9 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 }
 
 // TestMisplacedGapsLineOrder: the problems of an archive's misplaced gaps
-// lines come in the text order of where each line is, so line 10 comes
-// before line 2. That is wrong: they should come by line number, which
-// waits on #181. The test records today's order.
+// come in the text order of where each gap is, so line 10 comes before
+// line 2. That is wrong: they should come by line number, which waits
+// on #181. The test records today's order.
 func TestMisplacedGapsLineOrder(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := &registry.Registry{
@@ -510,12 +510,12 @@ func TestNoProbeAgrees(t *testing.T) {
 	}
 }
 
-// TestViewClosedGap: a gaps line on a case whose test passed marks a gap
-// that is closed, which the run fails until the line goes, so the case
+// TestViewClosedGap: a gap on a case whose test passed is closed,
+// which the run fails until the gap is removed, so the case
 // is closed, fails and is no known gap, and its hypercase is marked
 // failed; so does a case that says skipped under a test with no probe,
-// which the run runs, with a gaps line or without, though it isn't
-// closed; a gaps line on a case whose test failed makes it a known gap.
+// which the run runs, with a gap or without, though it isn't
+// closed; a gap on a case whose test failed makes it a known gap.
 // The report's matrix has the same known gaps.
 func TestViewClosedGap(t *testing.T) {
 	sheet := []string{"sheet"}
@@ -566,7 +566,7 @@ func TestViewClosedGap(t *testing.T) {
 }
 
 // TestViewBaseLinks: given a base, the base's model links its text with
-// the base's issue link patterns, not the head's, so a gaps line that
+// the base's issue link patterns, not the head's, so a gap that
 // changed links as each revision's patterns say; and a base's pattern
 // that isn't a regular expression is a problem among the base's, which
 // the head, without it, doesn't have. The description of a corpus check
@@ -607,13 +607,13 @@ func TestViewBaseLinks(t *testing.T) {
 		}
 	}
 	if mc == nil {
-		t.Fatalf("x × calc has no change, and the test needs its gaps line's: %+v", m.Changes.Hypercases)
+		t.Fatalf("x × calc has no change, and the test needs its gap's: %+v", m.Changes.Hypercases)
 	}
 	if want := (view.Text{{Text: "calc should pass, "}, {Text: "base#4", URL: "https://example.com/base/4"}}); !slices.Equal(mc.FromGap, want) {
-		t.Errorf("the base's gaps line is %+v, want it linked by the base's pattern, %+v", mc.FromGap, want)
+		t.Errorf("the base's gap is %+v, want it linked by the base's pattern, %+v", mc.FromGap, want)
 	}
 	if want := (view.Text{{Text: "calc should pass, "}, {Text: "head#5", URL: "https://example.com/head/5"}}); !slices.Equal(mc.ToGap, want) {
-		t.Errorf("the head's gaps line is %+v, want it linked by the head's pattern, %+v", mc.ToGap, want)
+		t.Errorf("the head's gap is %+v, want it linked by the head's pattern, %+v", mc.ToGap, want)
 	}
 	bad := func(ps []view.Problem) bool {
 		return slices.ContainsFunc(ps, func(p view.Problem) bool {

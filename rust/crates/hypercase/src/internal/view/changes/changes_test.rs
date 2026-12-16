@@ -974,7 +974,7 @@ fn test_compare_mark_not_run() {
             && m.kinds == strs(&[KIND_GAP])
             && m.to_misplaced
             && !m.from_misplaced),
-        "broken × resolve: {m:?}, want passed, its gaps line changed, and misplaced at the head"
+        "broken × resolve: {m:?}, want passed, its gap changed, and misplaced at the head"
     );
     let mut head = sheets();
     let c = &mut head.corpora[2].rows[0].cases[1]; // sheet/divide × resolve, passed at the base

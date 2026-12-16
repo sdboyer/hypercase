@@ -33,7 +33,7 @@ const (
 // nor a declined section is there. loop has only its base, and looped
 // declined it. empty's base is malformed, so lifting stops at parse, and looped
 // and renamed declined it for one reason.
-// The grid corpus's wide has a gaps line on an evaluate case that doesn't
+// The grid corpus's wide has a gap on an evaluate case that doesn't
 // exist. One package, sheets, owns the perturbations.
 func sheets() *Model {
 	kase := func(test, state, detail string) Case {
@@ -434,7 +434,7 @@ func TestNewMatrixVariants(t *testing.T) {
 // probe, declined, with no outcome, or unreached, by type or because the
 // test doesn't run over the corpus; with the cases counted and marked, and
 // the n/a counted apart; a variant with no outcome with the text of the
-// gaps line that marks it; and each but a case and an n/a, which a page
+// gap that marks it; and each but a case and an n/a, which a page
 // opens, with a key of its standing and reason, so two perturbations that
 // declined the base for one reason share one; a case whose test failed or
 // panicked marks its hypercase failed.
@@ -992,7 +992,7 @@ func TestCompareNowDeclined(t *testing.T) {
 	}
 }
 
-// TestCompareGaps: a gaps line whose text changed is a member change, on a
+// TestCompareGaps: a gap whose text changed is a member change, on a
 // case that exists and on one it marks that doesn't, with its links; one
 // whose links alone changed is none.
 func TestCompareGaps(t *testing.T) {
@@ -1019,7 +1019,7 @@ func TestCompareGaps(t *testing.T) {
 	head = sheets()
 	head.Corpora[2].Rows[2].Cases[1].Gap = Text{{Text: "resolve misses the cycle ("}, {Text: "#9", URL: "https://example.com/sheets/issues/9"}, {Text: ")"}}
 	if ch := Compare(sheets(), head, nil); len(ch.Hypercases) != 0 {
-		t.Errorf("a gaps line whose links alone changed: %+v, want no change", ch.Hypercases)
+		t.Errorf("a gap whose links alone changed: %+v, want no change", ch.Hypercases)
 	}
 }
 
@@ -1141,10 +1141,10 @@ func TestNewMatrixMixedPaths(t *testing.T) {
 	}
 }
 
-// TestNewMatrixStrayGap: a gaps line in one input's archive under a test
+// TestNewMatrixStrayGap: a gap in one input's archive under a test
 // that doesn't run over its corpus, or that no registry lists, reaches
 // that input alone; the corpus's other inputs stay unreached. The loader
-// gives a test no registry lists the corpora its cases and gaps lines
+// gives a test no registry lists the corpora its cases and gaps
 // name.
 func TestNewMatrixStrayGap(t *testing.T) {
 	model := sheets()
@@ -1186,7 +1186,7 @@ func TestNewMatrixStrayGap(t *testing.T) {
 }
 
 // TestNewMatrixOpens: a page opens an input's case, one the probe skipped,
-// and a stopped one that a gaps line marks or that holds files, each
+// and a stopped one that a gap marks or that holds files, each
 // apart; other stopped cases show as one.
 func TestNewMatrixOpens(t *testing.T) {
 	model := sheets()
@@ -1239,7 +1239,7 @@ func TestNewMatrixOpens(t *testing.T) {
 	// A hypercase of no case whose variants a page opens has no key, and
 	// the standing they share, if they share one.
 	if h := hypercase(t, mx, emptyA, "evaluate"); !h.Members[0].Opens || h.Key != "" || h.Standing != StandStopped || h.Reason != "parse" {
-		t.Errorf("empty × evaluate, its base stopped at parse with a gaps line: %+v, want no key, and stopped at parse", h)
+		t.Errorf("empty × evaluate, its base stopped at parse with a gap: %+v, want no key, and stopped at parse", h)
 	}
 	if h := hypercase(t, mx, loopA, "format"); h.Key != "" || h.Standing != StandNA || h.Reason != "no formulas" {
 		t.Errorf("loop × format, its one variant that exists skipped: %+v, want no key, and n/a for no formulas", h)

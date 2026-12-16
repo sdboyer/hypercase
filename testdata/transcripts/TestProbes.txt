@@ -1,5 +1,5 @@
 $ go test  # probe
-    script/marked: The probe says no to a case a gaps line marks.
+    script/marked: The probe says no to a case a gap marks.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.
@@ -35,7 +35,7 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # probe
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/marked: The probe says no to a case a gaps line marks.
+    script/marked: The probe says no to a case a gap marks.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.
@@ -72,7 +72,7 @@ FAIL
 $ edit testdata/script/panics.txtar  # mark the case as a known gap
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # probe
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/marked: The probe says no to a case a gaps line marks.
+    script/marked: The probe says no to a case a gap marks.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.
@@ -116,7 +116,7 @@ error.txt
 -- out/echo/outcome --
 panicked
 $ go test  # probe
-    script/marked: The probe says no to a case a gaps line marks.
+    script/marked: The probe says no to a case a gap marks.
         echo: Does what the input's do/ tree says.
         gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas
         Remove the line, or fix the probe.

@@ -18,7 +18,7 @@ $ go test  # ladder
         parse failed:
           no error, and the input states one of malformed
         Fix the code or the test. An update writes nothing for this case.
-    script/stopped-gap: resolve errs on the script, and a gaps line names evaluate, before which lifting stops at resolve.
+    script/stopped-gap: resolve errs on the script, and a gap names evaluate, before which lifting stops at resolve.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         gaps, line 1, marks the case, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input, so the case runs nothing.
         Remove the line, or fix the lift or the input.
@@ -127,7 +127,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         parse failed:
           no error, and the input states one of malformed
         Fix the code or the test. An update writes nothing for this case.
-    script/stopped-gap: resolve errs on the script, and a gaps line names evaluate, before which lifting stops at resolve.
+    script/stopped-gap: resolve errs on the script, and a gap names evaluate, before which lifting stops at resolve.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         gaps, line 1, marks the case, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input, so the case runs nothing.
         Remove the line, or fix the lift or the input.

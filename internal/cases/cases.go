@@ -1,10 +1,10 @@
 // Package cases reads an archive's cases from its sections' names, as
 // hypercase strip reads them: the case a section's name gives, whether the
-// section is part of that case, and the cases the archive's gaps lines
-// mark, which for a variant/* line it reads from the failure files the
+// section is part of that case, and the cases the archive's gaps
+// mark, which for a variant/* gap it reads from the failure files the
 // archive commits. The root-package check reads them the same way, to say
-// which gaps lines keep strip from removing a section, and so do the
-// corpus checks and the report, to say which line marks a case. It
+// which gaps keep strip from removing a section, and so do the
+// corpus checks and the report, to say which gap marks a case. It
 // doesn't import testing.
 package cases
 
@@ -49,25 +49,25 @@ func Part(section string, fileLifts map[string]bool) bool {
 	return file || !known
 }
 
-// A Mark is the gaps line that marks a case.
+// A Mark is the gap that marks a case.
 type Mark struct {
 	// Input is "" for the base, or variant/<name> or perturbation/<name> for
 	// one of its variants.
 	Input string
-	// Gaps is the section that holds the line: gaps, for the base's cases,
+	// Gaps is the section that holds the gap: gaps, for the base's cases,
 	// a perturbation's variant's, and a hand-written variant's that a
-	// variant/* line marks, or variant/<name>/gaps, for a hand-written
-	// variant's that its own line marks. Line is the line's number in it,
+	// variant/* gap marks, or variant/<name>/gaps, for a hand-written
+	// variant's that its own gap marks. Line is the gap's line number in it,
 	// and Text its text: what is right, and the issue it waits on.
 	Gaps string
 	Line int
 	Text string
 }
 
-// Marks returns the cases the archive's gaps lines mark, with the line
-// that marks each: the base's gaps mark the base's cases and, by lines
+// Marks returns the cases the archive's gaps mark, with the gap
+// that marks each: the base's gaps mark the base's cases and, by entries
 // that name a perturbation, its variant's; a hand-written variant's gaps
-// mark its own. A variant/* line of the base's marks each hand-written
+// mark its own. A variant/* gap of the base's marks each hand-written
 // variant's case of its test that the variant's own gaps don't mark, and
 // whose committed failure file is the base's case's, byte for byte, as
 // the run judges it where the case's committed files are its run's, but

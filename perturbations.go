@@ -141,7 +141,7 @@ func (r *runner) checkPerturbationRelations(t *testing.T, owned []*perturbation)
 type plannedVariant struct {
 	kind, name string
 	about      []byte
-	gapsAt     string // the section that holds the variant's gaps lines
+	gapsAt     string // the section that holds the variant's gaps
 	flaws      []string
 	gaps       []archive.Gap
 	committed  archive.VariantInput
@@ -489,7 +489,7 @@ func (r *runner) judgeInputs(t *testing.T, c *anInput, pc plannedArchive, v *pla
 // the section as it does an outcome. What is left under
 // perturbation/<name>/out/ is each test's orphan. A file lift has no
 // product on the variant, so its owner's update removes the committed one,
-// which other cases read, unless a gaps line marks its case.
+// which other cases read, unless a gap marks its case.
 func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, v *plannedVariant, owner bool, w *archiveWrites) {
 	t.Helper()
 	var ns notes

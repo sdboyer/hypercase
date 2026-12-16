@@ -383,14 +383,14 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	flaws := func(name string) bool { _, ok := flawEntries[name]; return ok }
 	properties := func(name string) bool { _, ok := propEntries[name]; return ok }
 	// What the registries say of the file lifts over each corpus, read as
-	// strip reads them, to say which gaps lines keep it from removing a
+	// strip reads them, to say which gaps keep it from removing a
 	// section. And the lifts whose entries in them, owned or used, in a
 	// package with tests or not, differ on whether the lift is a file
 	// lift. The check fails on the registries that make them differ, by
 	// the lift's entries, which it compares across the packages with
 	// tests, or by a registry's own failure, in a package with none. Their
 	// fix may change what strip reads, so the check's advice on which
-	// gaps lines keep strip from a lift's via/ waits on them agreeing.
+	// gaps keep strip from a lift's via/ waits on them agreeing.
 	var parsed []*registry.Registry
 	for _, g := range regs {
 		parsed = append(parsed, g.reg)
@@ -719,7 +719,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		}
 		return claim{what, fact + ".\n" + register, "--test " + test, whose, lift}
 	}
-	// The gaps lines that keep strip from removing a claim's sections, as
+	// The gaps that keep strip from removing a claim's sections, as
 	// strip reads the archive's cases, knowing what the registries say of
 	// the tests over the corpus.
 	kept := map[claim][]string{}
@@ -761,10 +761,10 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	slices.SortFunc(claims, func(a, b claim) int { return strings.Compare(a.what, b.what) })
 	for _, c := range claims {
 		if c.strip == "" {
-			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.updateCmd())
+			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.updateCmd())
 			continue
 		}
-		// Whether a gaps line keeps strip from removing a lift's product
+		// Whether a gap keeps strip from removing a lift's product
 		// turns on whether the lift is a file lift, so while the
 		// registries differ on that, the advice waits on them.
 		if ls := kept[c]; len(ls) > 0 && disputed[c.lift] {
@@ -781,14 +781,14 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		} else if len(ls) > 1 {
 			first = fmt.Sprintf("remove %s, which mark cases of theirs, so that strip removes them; then ", andList(ls))
 		}
-		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gaps line marks, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.updateCmd())
+		t.Errorf("%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, first, r.stripCmd(c.strip), c.whose, r.rootName(), r.updateCmd())
 	}
 }
 
-// stripKeeps returns the gaps line that keeps hypercase strip, run without
+// stripKeeps returns the gap that keeps hypercase strip, run without
 // --gaps, from removing an archive's section, as strip reads the
-// archive's cases, and whether one does: the line that marks the case the
-// section is part of. marks are the cases the archive's gaps lines mark,
+// archive's cases, and whether one does: the gap that marks the case the
+// section is part of. marks are the cases the archive's gaps mark,
 // and fileLifts says which tests over its corpus are file lifts.
 func stripKeeps(marks map[cases.Case]cases.Mark, section string, fileLifts map[string]bool) (string, bool) {
 	c, ok := cases.Of(section)
@@ -799,7 +799,7 @@ func stripKeeps(marks map[cases.Case]cases.Mark, section string, fileLifts map[s
 	if !ok {
 		return "", false
 	}
-	return fmt.Sprintf("%s line %d", m.Gaps, m.Line), true
+	return fmt.Sprintf("the gap on line %d of %s", m.Line, m.Gaps), true
 }
 
 // pkgName names a package by its directory, as go test does: ., ./format.
