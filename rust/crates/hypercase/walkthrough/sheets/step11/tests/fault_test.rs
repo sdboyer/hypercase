@@ -12,7 +12,7 @@ use jenny::fs::{FileMode, dir, join, mkdir_all, write_file};
 
 /// The fault test's child, the step's binary step11-throwaway: a run of the
 /// framework over the throwaway root the test makes. Go's child is the test
-/// binary itself, with SHEETS_STEP11_THROWAWAY set.
+/// binary itself, with SHEETS_STEP10_THROWAWAY set.
 const CHILD: &str = env!("CARGO_BIN_EXE_step11-throwaway");
 
 /// Go: TestImportFault. A CSV archive with two CSVs is a fault of import's

@@ -1,0 +1,25 @@
+A quote inside an unquoted field, exported as CSV.
+-- in/csv/stray-quote.csv --
+4,6",=A1+B1
+-- flaws --
+stray-quote
+-- out/calc/outcome --
+stopped import
+-- out/evaluate/outcome --
+stopped import
+-- out/format/outcome --
+stopped import
+-- out/import/error.txt --
+import: line 1: quote inside an unquoted field
+  csv/stray-quote.csv:1: 4,6",=A1+B1
+-- out/import/inputs --
+error.txt
+  in/csv/stray-quote.csv:1-1
+-- out/import/outcome --
+passed
+codes C102
+reads out-of-range stray-quote unterminated
+-- out/parse/outcome --
+stopped import
+-- out/resolve/outcome --
+stopped import
