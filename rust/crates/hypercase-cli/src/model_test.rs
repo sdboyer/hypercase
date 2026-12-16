@@ -573,11 +573,13 @@ fn test_page_large_diff() {
     );
 }
 
-/// The page, with the commits Go's golden names in place of this run's.
-/// The fixture's registries are this port's, and its manifest Cargo's, so
-/// its trees and commits differ from Go's: the golden's revisions are named
-/// by Go's commits, which the page shows whole and in short.
-fn normalized(page: &str, a: &str, b: &str) -> String {
+/// A report of the sheets fixture, as a page or as Markdown, with the
+/// commits Go's goldens name in place of this run's. The fixture's
+/// registries are this port's, and its manifest Cargo's, so its trees and
+/// commits differ from Go's: the goldens' revisions are named by Go's
+/// commits, which the page shows whole and in short, and the Markdown in
+/// short.
+pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
     const GO_A: &str = "230bed8867b76a90fcccd35713d1bcf942c03a26";
     const GO_B: &str = "6ed8bef8499b153343f66577d24056bb7297191b";
     page.replace(a, GO_A)

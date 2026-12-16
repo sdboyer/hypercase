@@ -232,6 +232,129 @@ fn test_usage() {
     );
 }
 
+/// Go: TestMarkdownUsage. --format takes html, text or markdown,
+/// --view-url and --max-bytes are given only with --format markdown,
+/// --max-bytes is above 0 and --view-url is an absolute http or https URL;
+/// each is a usage error otherwise, checked before the revisions are read.
+/// A cap too small for the state and the line saying where the details
+/// stop fails the report, writing nothing.
+#[test]
+fn test_markdown_usage() {
+    let g = Repo::new();
+    let c = revisions(
+        &g,
+        &[
+            module(&[]),
+            module(&[("x", "An input.\n-- out/evaluate/outcome --\npassed\n")]),
+        ],
+    );
+    const USAGE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>";
+    const MARKDOWN_ONLY: &str = "hypercase report: --view-url and --max-bytes shape the Markdown report, and are given only with --format markdown.";
+    let table: &[(&[&str], &str)] = &[
+        (
+            &["--format", "md"],
+            r#"hypercase report: --format is html, text or markdown, not "md"."#,
+        ),
+        (
+            &["--format", "TEXT"],
+            r#"hypercase report: --format is html, text or markdown, not "TEXT"."#,
+        ),
+        (
+            &["--format", ""],
+            r#"hypercase report: --format is html, text or markdown, not ""."#,
+        ),
+        (&["--view-url", "https://example.com/v"], MARKDOWN_ONLY),
+        (&["--format", "html", "--max-bytes", "100"], MARKDOWN_ONLY),
+        (&["--format", "text", "--max-bytes", "100"], MARKDOWN_ONLY),
+        (
+            &["--format", "text", "--view-url", "https://example.com/v"],
+            MARKDOWN_ONLY,
+        ),
+        (
+            &["--format", "markdown", "--max-bytes", "0"],
+            "hypercase report: --max-bytes is a number of bytes above 0, not 0.",
+        ),
+        (
+            &["--format", "markdown", "--max-bytes", "-5"],
+            "hypercase report: --max-bytes is a number of bytes above 0, not -5.",
+        ),
+        (
+            &["--format", "markdown", "--view-url", "view.html"],
+            r#"hypercase report: --view-url "view.html" is not an absolute http or https URL."#,
+        ),
+        (
+            &["--format", "markdown", "--view-url", "javascript:alert(1)"],
+            r#"hypercase report: --view-url "javascript:alert(1)" is not an absolute http or https URL."#,
+        ),
+        (
+            &[
+                "--format",
+                "markdown",
+                "--view-url",
+                "https://example.com/a b",
+            ],
+            r#"hypercase report: --view-url "https://example.com/a b" is not an absolute http or https URL."#,
+        ),
+        (
+            &["--format", "markdown", "--view-url", ""],
+            r#"hypercase report: --view-url "" is not an absolute http or https URL."#,
+        ),
+        (
+            &["--format", "markdown", "--view-url="],
+            r#"hypercase report: --view-url "" is not an absolute http or https URL."#,
+        ),
+    ];
+    for (flags, want) in table {
+        // The revisions name no commit, so a run that passed the flags
+        // would fail with exit 1, not 2.
+        let args: Vec<&str> = ["report"]
+            .iter()
+            .chain(flags.iter())
+            .chain(["nope", "nope"].iter())
+            .copied()
+            .collect();
+        fails(&g, "", 2, &args, &[&format!("{want}\n{USAGE}\n")]);
+    }
+    fails(
+        &g,
+        "",
+        1,
+        &[
+            "report",
+            "--format",
+            "markdown",
+            "--max-bytes",
+            "100",
+            &c[0],
+            &c[1],
+        ],
+        &[
+            "hypercase report: writing the report: the state and the line that says where the details stop take ",
+        ],
+    );
+    let r = hypercase(
+        &g,
+        "",
+        &[
+            "report",
+            "--format",
+            "markdown",
+            "--max-bytes",
+            "1000",
+            &c[0],
+            &c[1],
+        ],
+    );
+    assert!(
+        r.code == 0 && r.stdout.len() <= 1000,
+        "report --format markdown --max-bytes 1000: exit {}, {} bytes:\n{}{}",
+        r.code,
+        r.stdout.len(),
+        r.stdout,
+        r.stderr
+    );
+}
+
 /// Command lines past Go's tests, each with what Go's command writes on
 /// stderr, after the path of the command given, and the exit code; each
 /// writes nothing on stdout. A refusal by cobra or pflag is followed by
@@ -512,41 +635,21 @@ fn test_repeated_flags_view() {
     );
 }
 
-/// The view and the Markdown report aren't ported yet: each command reads
-/// its flags, and then exits 1, saying so, before it reads the repository.
-/// Catch-up parts C8, the view, and C6, the Markdown report, replace this
-/// test with the ports of Go's tests of them.
+/// The view isn't ported yet: the command reads its flags, and then exits
+/// 1, saying so, before it reads the repository. Catch-up part C8, the
+/// view, replaces this test with the ports of Go's tests of it.
 #[test]
 fn test_not_ported() {
-    let table: [(&[&str], &str); 3] = [
-        (
-            &["view"],
-            "hypercase view: the view isn't ported to Rust yet\n",
-        ),
-        (
-            &["view", "--root", "x", "--base", "a", "--rev", "b", "--json"],
-            "hypercase view: the view isn't ported to Rust yet\n",
-        ),
-        (
-            &[
-                "report",
-                "--format",
-                "markdown",
-                "--view-url",
-                "u",
-                "--max-bytes",
-                "5",
-                "a",
-                "b",
-            ],
-            "hypercase report: the Markdown report isn't ported to Rust yet\n",
-        ),
+    let table: [&[&str]; 2] = [
+        &["view"],
+        &["view", "--root", "x", "--base", "a", "--rev", "b", "--json"],
     ];
-    for (args, want) in table {
+    const WANT: &str = "hypercase view: the view isn't ported to Rust yet\n";
+    for args in table {
         let r = run_apart(args);
         assert!(
-            r.code == 1 && r.stdout.is_empty() && r.stderr == want,
-            "hypercase {}: exit {}, stdout {:?}, stderr {:?}, want exit 1 and stderr {want:?}",
+            r.code == 1 && r.stdout.is_empty() && r.stderr == WANT,
+            "hypercase {}: exit {}, stdout {:?}, stderr {:?}, want exit 1 and stderr {WANT:?}",
             args.join(" "),
             r.code,
             r.stdout,

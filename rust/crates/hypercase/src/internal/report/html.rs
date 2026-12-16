@@ -619,13 +619,13 @@ impl Page {
 }
 
 /// The changes of one rank, for the page. Go: rankGroup.
-struct RankGroup<'a> {
-    rank: Rank,
-    changes: Vec<&'a Change>,
+pub(super) struct RankGroup<'a> {
+    pub(super) rank: Rank,
+    pub(super) changes: Vec<&'a Change>,
 }
 
 /// The changes, by their rank, in their order. Go: groups.
-fn groups(changes: &[Change]) -> Vec<RankGroup<'_>> {
+pub(super) fn groups<'a>(changes: impl IntoIterator<Item = &'a Change>) -> Vec<RankGroup<'a>> {
     let mut out: Vec<RankGroup<'_>> = Vec::new();
     for ch in changes {
         match out.last_mut() {
@@ -672,7 +672,7 @@ pub(super) fn problem_groups(ps: &[Problem]) -> Vec<ProblemGroup<'_>> {
 /// The state of an outcome, as [`Outcome::line`](crate::archive::Outcome::line)
 /// gives it: its first word, which a space or a semicolon ends. Go:
 /// stateOf.
-fn state_of(outcome: &[u8]) -> &[u8] {
+pub(super) fn state_of(outcome: &[u8]) -> &[u8] {
     outcome
         .split(|&c| c == b' ' || c == b';')
         .next()
@@ -685,7 +685,7 @@ fn plain(t: &Text) -> Vec<u8> {
 }
 
 /// A commit's first twelve bytes. Go: short.
-fn short(commit: &str) -> &str {
+pub(super) fn short(commit: &str) -> &str {
     if commit.len() > 12 {
         // A commit is hex, so its twelfth byte ends a character.
         return &commit[..12];
