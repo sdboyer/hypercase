@@ -227,7 +227,8 @@ pub(crate) struct Runner {
     pub(crate) owned: HashSet<*const Perturbation>,
     /// Each file lift's product's corpus type.
     pub(crate) products: HashMap<LiftKey, Rc<RegisteredType>>,
-    /// The corpus checks and the hypotheses, sorted by name.
+    /// The corpus checks, the hypotheses and the cross-checks, sorted by
+    /// name.
     pub(crate) checks: Vec<RegisteredCheck>,
     /// Each hypothesis's predicate's corpus directories, sorted, by the
     /// hypothesis's name.
@@ -644,6 +645,10 @@ impl Runner {
                 match c.of {
                     CheckOf::Hypothesis(_) => t.error(format_args!(
                         "the hypothesis {} has no description.\nAdd one: it says what the hypothesis claims, in prose.",
+                        c.name
+                    )),
+                    CheckOf::CrossCheck(_) => t.error(format_args!(
+                        "the cross-check {} has no description.\nAdd one: it says what the cross-check's tests have in common, in prose.",
                         c.name
                     )),
                     CheckOf::Corpus(_) => t.error(format_args!(

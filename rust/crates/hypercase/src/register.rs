@@ -15,13 +15,13 @@ use crate::perturbations::{self, check_perturbations};
 use crate::run::STDOUT_FILE;
 use crate::suite::{RegisteredLift, RegisteredType, Test, Ty, fs_type, lift_test};
 use crate::toolchain::ROOT;
-use crate::{Check, FileLift, Hypothesis, Lift, RawSuite, Suite};
+use crate::{Check, CrossCheck, FileLift, Hypothesis, Lift, RawSuite, Suite};
 
 /// What a package declares to hypercase, which its corpus test target
 /// builds in the function it passes to [`main`](crate::main): its project,
 /// its flaws, its properties, its corpus types, its suites, its corpus
-/// checks, its hypotheses and its options, among them the tests it owns and
-/// the lifts it uses. A suite
+/// checks, its hypotheses, its cross-checks and its options, among them the
+/// tests it owns and the lifts it uses. A suite
 /// registered directly is one the package owns, as one given to [`own`] is.
 ///
 /// A refusal, such as two tests with one name, panics with the message
@@ -72,6 +72,7 @@ impl Registration {
                 ItemKind::Suite(c) => self.reg.add_test(c),
                 ItemKind::Check(c) => self.reg.add_check(c),
                 ItemKind::Hypothesis(h) => self.reg.add_hypothesis(h),
+                ItemKind::CrossCheck(c) => self.reg.add_cross_check(c),
                 ItemKind::Type(e) => self.reg.add_type(e),
             }
         }
@@ -86,7 +87,8 @@ impl Registration {
 
 /// One thing a [`Registration`] takes: a [`Project`], a [`Flaw`], a
 /// [`Property`], a corpus [`Type`], a [`Suite`] or [`RawSuite`], a
-/// [`Check`], a [`Hypothesis`], or an option, [`RegisterOption`].
+/// [`Check`], a [`Hypothesis`], a [`CrossCheck`], or an option,
+/// [`RegisterOption`].
 pub struct Item(ItemKind);
 
 enum ItemKind {
@@ -97,6 +99,7 @@ enum ItemKind {
     Suite(Test),
     Check(Check),
     Hypothesis(Hypothesis),
+    CrossCheck(CrossCheck),
     Option(RegisterOption),
 }
 
@@ -148,6 +151,12 @@ impl From<Hypothesis> for Item {
     }
 }
 
+impl From<CrossCheck> for Item {
+    fn from(c: CrossCheck) -> Item {
+        Item(ItemKind::CrossCheck(c))
+    }
+}
+
 impl From<RegisterOption> for Item {
     fn from(o: RegisterOption) -> Item {
         Item(ItemKind::Option(o))
@@ -162,9 +171,10 @@ pub struct RegisterOption {
 }
 
 /// One thing [`own`] takes: a [`Suite`] or [`RawSuite`], a lift,
-/// [`Lift`] or [`FileLift`], a [`Perturbation`], a [`Check`], or a
-/// [`Hypothesis`]. Go's Own takes `...any`, and refuses anything else when
-/// the package initializes; here it doesn't compile.
+/// [`Lift`] or [`FileLift`], a [`Perturbation`], a [`Check`], a
+/// [`Hypothesis`], or a [`CrossCheck`]. Go's Own takes `...any`, and
+/// refuses anything else when the package initializes; here it doesn't
+/// compile.
 pub struct Owned(OwnedKind);
 
 enum OwnedKind {
@@ -173,6 +183,7 @@ enum OwnedKind {
     Perturbation(erase::Perturbation),
     Check(Check),
     Hypothesis(Hypothesis),
+    CrossCheck(CrossCheck),
 }
 
 impl<T: 'static> From<Suite<T>> for Owned {
@@ -217,6 +228,12 @@ impl From<Hypothesis> for Owned {
     }
 }
 
+impl From<CrossCheck> for Owned {
+    fn from(c: CrossCheck) -> Owned {
+        Owned(OwnedKind::CrossCheck(c))
+    }
+}
+
 /// One thing `r#use` takes: a lift, [`Lift`] or [`FileLift`]. Go's
 /// Use takes `...any`, and refuses a perturbation, a suite or anything else
 /// when the package initializes; here it doesn't compile:
@@ -253,8 +270,8 @@ impl<In: 'static, Out: CorpusType> From<FileLift<In, Out>> for Used {
 /// lifts, [`Lift`] and [`FileLift`] values. The package runs their cases,
 /// and writes and judges their sections. One package owns each test.
 ///
-/// It also takes the corpus checks and the hypotheses the package owns: it
-/// runs them, and writes and judges their findings.
+/// It also takes the corpus checks, the hypotheses and the cross-checks the
+/// package owns: it runs them, and writes and judges their findings.
 ///
 /// It also takes the perturbations the package owns: it writes their
 /// variants' inputs, and judges them against what the perturbations make.
@@ -277,6 +294,7 @@ pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
                     OwnedKind::Suite(c) => r.add_test(c),
                     OwnedKind::Check(c) => r.add_check(c),
                     OwnedKind::Hypothesis(h) => r.add_hypothesis(h),
+                    OwnedKind::CrossCheck(c) => r.add_cross_check(c),
                     OwnedKind::Lift(mut l) => {
                         l.owned = true;
                         r.add_lift(l)
@@ -373,7 +391,7 @@ pub(crate) struct Registrations {
     pub(crate) tests: Vec<Rc<Test>>,
     /// The perturbations given to [`own`].
     pub(crate) owned_perturbations: Vec<Rc<perturbations::Perturbation>>,
-    /// The corpus checks and the hypotheses.
+    /// The corpus checks, the hypotheses and the cross-checks.
     pub(crate) checks: Vec<RegisteredCheck>,
     /// The corpus root, relative to the workspace root.
     pub(crate) root: String,

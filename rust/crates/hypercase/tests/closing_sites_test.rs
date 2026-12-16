@@ -2416,6 +2416,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "the cross-check {} has no description. Add one: it says what the cross-check's tests have in common, in prose.",
+                "a cross-check with no description",
+            ),
+            (
+                "error",
                 "the hypothesis {}'s predicate has no description. Add one: it says how the predicate classifies an input, in prose.",
                 "a predicate with no description",
             ),
@@ -2768,6 +2773,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{} fails: {err} An update writes no findings.",
+                "a cross-check whose tests don't agree, or that names a test with no case",
+            ),
+            (
+                "error",
                 "the corpus check {} fails: {err} The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
                 "a corpus check that failed",
             ),
@@ -2820,6 +2830,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "skip",
                 "the hypothesis {} can't be evaluated yet: {}. The workspace's update runs packages one after another, so a later package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.",
                 "a hypothesis whose every fault a registry yet to be written may settle, in an update, which it skips: a package whose update runs later may write its registry",
+            ),
+            (
+                "skip",
+                "the cross-check {} can't be checked yet: {} The workspace's update runs packages one after another, so a later package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.",
+                "a cross-check whose every fault rests on a test another package registers, in an update, which it skips: a package whose update runs later may write the files it compares",
             ),
         ],
     ),

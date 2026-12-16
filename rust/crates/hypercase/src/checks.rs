@@ -13,6 +13,7 @@ use crate::archive::{
     self, CHECKS_DIR, DECLINED, Gap, InputKind, Name, OUT, OUTCOME_FILE, Outcome, PROPERTIES,
     Statement, VIA, parse_outcome, parse_properties, valid_name, variants,
 };
+use crate::crosschecks::{CrossCheckError, RegisteredCrossCheck, evaluate_cross_check};
 use crate::harness::{NodeRun, Plan};
 use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered};
 use crate::internal::{diff, osfs, registry, walk};
@@ -47,10 +48,11 @@ pub struct Check {
 /// A corpus check's function: [`Check::run`].
 pub type CheckFn = Rc<dyn Fn(&[Case]) -> Result<Vec<String>, Error>>;
 
-/// A check the package registered: a corpus check, or a hypothesis, whose
-/// findings the framework computes. Their findings share
-/// `testdata/checks/`, so their names are one name space. Go: Check, whose
-/// hypothesis field a hypothesis sets.
+/// A check the package registered: a corpus check, or a hypothesis or a
+/// cross-check, whose findings the framework computes. Their findings
+/// share `testdata/checks/`, so their names are one name space. Go: Check,
+/// whose hypothesis field a hypothesis sets, and whose crossCheck field a
+/// cross-check sets.
 #[derive(Clone)]
 pub(crate) struct RegisteredCheck {
     pub(crate) name: Name,
@@ -58,28 +60,31 @@ pub(crate) struct RegisteredCheck {
     pub(crate) of: CheckOf,
 }
 
-/// What a registered check is. Go: which of Check's Run and hypothesis
-/// is set.
+/// What a registered check is. Go: which of Check's Run, hypothesis and
+/// crossCheck is set.
 #[derive(Clone)]
 pub(crate) enum CheckOf {
     /// A corpus check, and its function.
     Corpus(CheckFn),
     /// A hypothesis, which the framework evaluates.
     Hypothesis(Rc<RegisteredHypothesis>),
+    /// A cross-check, which the framework evaluates.
+    CrossCheck(Rc<RegisteredCrossCheck>),
 }
 
 impl RegisteredCheck {
-    /// What the check is, in a message: a corpus check or a hypothesis. Go:
-    /// Check.kind.
+    /// What the check is, in a message: a corpus check, a hypothesis or a
+    /// cross-check. Go: Check.kind.
     pub(crate) fn kind(&self) -> &'static str {
         match self.of {
             CheckOf::Corpus(_) => "corpus check",
             CheckOf::Hypothesis(_) => "hypothesis",
+            CheckOf::CrossCheck(_) => "cross-check",
         }
     }
 
-    /// The check in a message: the corpus check or the hypothesis, and its
-    /// name. Go: Check.what.
+    /// The check in a message: the corpus check, the hypothesis or the
+    /// cross-check, and its name. Go: Check.what.
     pub(crate) fn what(&self) -> String {
         format!("the {} {}", self.kind(), self.name)
     }
@@ -88,7 +93,15 @@ impl RegisteredCheck {
     pub(crate) fn hypothesis(&self) -> Option<&Rc<RegisteredHypothesis>> {
         match &self.of {
             CheckOf::Hypothesis(h) => Some(h),
-            CheckOf::Corpus(_) => None,
+            CheckOf::Corpus(_) | CheckOf::CrossCheck(_) => None,
+        }
+    }
+
+    /// The cross-check the check evaluates, if it is one.
+    pub(crate) fn cross_check(&self) -> Option<&Rc<RegisteredCrossCheck>> {
+        match &self.of {
+            CheckOf::CrossCheck(cl) => Some(cl),
+            CheckOf::Corpus(_) | CheckOf::Hypothesis(_) => None,
         }
     }
 }
@@ -181,11 +194,10 @@ impl Registrations {
         });
     }
 
-    /// Refuses a second corpus check or hypothesis of one name in the
-    /// package, whose findings share testdata/checks/: `kind` says which the
-    /// new one is, as [`RegisteredCheck::kind`] does. Go: checkCheckName,
-    /// whose refusals of a cross-check's name have no counterpart, as this
-    /// port registers no cross-check.
+    /// Refuses a second corpus check, hypothesis or cross-check of one name
+    /// in the package, whose findings share testdata/checks/: `kind` says
+    /// which the new one is, as [`RegisteredCheck::kind`] does. Go:
+    /// checkCheckName.
     pub(crate) fn check_check_name(&self, name: &Name, kind: &str) {
         for o in &self.checks {
             if o.name != *name {
@@ -196,13 +208,22 @@ impl Registrations {
                 refuse(&format!(
                     "two corpus checks are named {name}. Check names are unique per package; rename one."
                 ));
-            } else if was == kind {
+            } else if was == kind && kind == "hypothesis" {
                 refuse(&format!(
                     "two hypotheses are named {name}. Hypothesis names are unique per package; rename one."
                 ));
-            } else {
+            } else if was == kind {
+                refuse(&format!(
+                    "two cross-checks are named {name}. Cross-check names are unique per package; rename one."
+                ));
+            } else if was != "cross-check" && kind != "cross-check" {
                 refuse(&format!(
                     "a corpus check and a hypothesis are named {name}. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."
+                ));
+            } else {
+                let other = if was == "cross-check" { kind } else { was };
+                refuse(&format!(
+                    "a {other} and a cross-check are named {name}. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."
                 ));
             }
         }
@@ -227,11 +248,11 @@ struct ReadCases {
     others: BTreeSet<String>,
 }
 
-/// Plans the package's corpus checks and hypotheses, each the test
-/// checks/<name>, over the cases as the files on disk commit them, and,
-/// before them, the work on the run's root that fails each findings file
-/// no check of the package owns, and that reads the cases, whichever checks
-/// the harness's filter selects. Go: runChecks.
+/// Plans the package's corpus checks, hypotheses and cross-checks, each
+/// the test checks/<name>, over the cases as the files on disk commit
+/// them, and, before them, the work on the run's root that fails each
+/// findings file no check of the package owns, and that reads the cases,
+/// whichever checks the harness's filter selects. Go: runChecks.
 pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
     plan.work(|r, t| r.orphan_findings(t));
     let checks = plan.state().checks.clone();
@@ -283,11 +304,11 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
 }
 
 impl Runner {
-    /// Runs one check, a corpus check's function or a hypothesis's
-    /// evaluation, and judges what it gave. The check reads the cases
-    /// through a shared reference, so no check sees what another changed,
-    /// as Go's copy of the cases for each check, cloneCases, ensures. Go:
-    /// the body of runChecks' subtest.
+    /// Runs one check, a corpus check's function or a hypothesis's or a
+    /// cross-check's evaluation, and judges what it gave. The check reads
+    /// the cases through a shared reference, so no check sees what another
+    /// changed, as Go's copy of the cases for each check, cloneCases,
+    /// ensures. Go: the body of runChecks' subtest.
     fn run_check(&self, t: &mut NodeRun<'_>, c: &RegisteredCheck, read: &ReadCases) {
         let mut ran = None;
         let p = match &c.of {
@@ -323,6 +344,28 @@ impl Runner {
                 ran = got.map(|r| r.map_err(|err| err.to_string()));
                 p
             }
+            CheckOf::CrossCheck(cl) => {
+                let own: Vec<String> = self.tests.iter().map(|t| t.name.clone()).collect();
+                let mut got = None;
+                let p = call(|_| got = Some(evaluate_cross_check(cl, &read.cases, &own)));
+                // The workspace's update runs packages one after another,
+                // so a package whose update runs later writes the files the
+                // cross-check compares after this one reads them.
+                if self.update
+                    && let Some(Err(unsettled @ CrossCheckError::Unsettled(_))) = &got
+                {
+                    t.skip(format_args!(
+                        "the cross-check {} can't be checked yet: {}\nThe {} update {} the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.",
+                        c.name,
+                        unsettled,
+                        ROOT_POSSESSIVE.rust,
+                        UPDATE_ORDER.rust
+                    ));
+                    return;
+                }
+                ran = got.map(|r| r.map_err(|err| err.to_string()));
+                p
+            }
             CheckOf::Corpus(run) => {
                 let p = call(|_| ran = Some(run(&read.cases).map_err(|err| err.to_string())));
                 p
@@ -332,9 +375,9 @@ impl Runner {
     }
 
     /// Judges what one check gave, a corpus check's run or a hypothesis's
-    /// evaluation, as [`call`] caught it: it fails on a panic or an error,
-    /// and otherwise compares the findings with their golden, or writes
-    /// them in an update. Go: judgeCheck.
+    /// or a cross-check's evaluation, as [`call`] caught it: it fails on a
+    /// panic or an error, and otherwise compares the findings with their
+    /// golden, or writes them in an update. Go: judgeCheck.
     fn judge_check(
         &self,
         t: &mut NodeRun<'_>,
@@ -356,6 +399,10 @@ impl Runner {
                 match c.of {
                     CheckOf::Hypothesis(_) => t.error(format_args!(
                         "{} fails: {err}.\nAn update writes no findings.",
+                        c.what()
+                    )),
+                    CheckOf::CrossCheck(_) => t.error(format_args!(
+                        "{} fails: {err}\nAn update writes no findings.",
                         c.what()
                     )),
                     CheckOf::Corpus(_) => t.error(format_args!(

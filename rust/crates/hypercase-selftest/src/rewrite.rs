@@ -897,6 +897,24 @@ pub const RULES: &[Rule] = &[
         "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package whose registry settles a hypothesis is one whose update runs later",
         8,
     ),
+    // Cross-checks, whose rules come after every other, so they match the
+    // text the rules before them leave. TestCrossCheckRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestCrossCheckRefusals.txt",
+        from: "hypercase: the cross-check name \"Same\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the cross-check.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    // How an update's packages run, which an update's skip of a
+    // cross-check over a test another package registers gives as its
+    // reason.
+    Rule::fact(
+        "testdata/transcripts/TestCrossCheck",
+        toolchain::UPDATE_ORDER,
+        "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package that writes the files a cross-check compares is one whose update runs later",
+        5,
+    ),
 ];
 
 /// Why a rule names a commit of a report test's scratch repository by its
