@@ -553,6 +553,27 @@ fn test_stage_file_lift_own_sources() {
     assert_eq!(got, Some(want), "divide's out/layout's error.txt: from");
 }
 
+/// A file whose case's inputs map names lines of a section, and after them
+/// the whole section, comes from the whole file: divide's formulas.txt,
+/// from line 1 of in/sheet/A1 and then all of it. Go's tests don't reach
+/// the branch of merge where a later source is the whole file.
+#[test]
+fn test_stage_sources_whole_after_lines() {
+    let mut m = layouts();
+    m.corpora[0].rows[0].cases[2].inputs = Some(vec![map_of(
+        "formulas.txt",
+        vec![lines_of("in/sheet/A1", 1, 1), lines_of("in/sheet/A1", 0, 0)],
+    )]);
+    m.add_stages();
+    let format = stage_of(&m.corpora[0].rows[0], "out/format");
+    let want = from(&[("in", vec![src(0, &[])]), ("out/parse", vec![met(0, "in")])]);
+    assert_eq!(
+        from_of(format, "formulas.txt"),
+        Some(want),
+        "divide's out/format's formulas.txt: from"
+    );
+}
+
 /// Go: TestStageSame. A stage records how its files differ from each
 /// earlier stage's of its layout, an input view's with the archive's input,
 /// and none from a stage of another. A file that isn't text, whose bytes
