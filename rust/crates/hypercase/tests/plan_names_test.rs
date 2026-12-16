@@ -1,11 +1,12 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! The hypercase crate's source names no part of a plan that nothing in the
-//! repository defines. The README lists the parts of catching up with Go
+//! The workspace's crates, the walkthrough's toy among them, name no part
+//! of a plan that nothing in the repository defines. The README lists the parts of catching up with Go
 //! hypercase, such as `C8`, and a test that waits on one gives it as its
 //! reason; a part with a letter after its number, such as `C8` and then
 //! `c`, is a name from a plan the README doesn't have, so a comment names
-//! the Go function still to port instead.
+//! what it means instead: the Go function still to port, the step, or the
+//! part.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -58,10 +59,11 @@ fn test_plan_names() {
     assert_eq!(plan_names(&line), [c8c, c10b]);
 }
 
-/// No `.rs` file of the crate names a part with a letter after its number.
+/// No `.rs` file under the workspace's crates names a part with a letter
+/// after its number.
 #[test]
 fn test_no_plan_names() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut files = Vec::new();
     walk(root, &mut files);
     files.sort();
