@@ -739,3 +739,17 @@ fn test_natural() {
         assert_eq!(natural(a, b), want, "natural({a:?}, {b:?})");
     }
 }
+
+/// Runs of digits whose values have the same number of digits compare by
+/// value: #09 comes after #8, though its bytes come first. No test of Go's
+/// fails where natural compares such runs by their bytes.
+#[test]
+fn test_natural_same_length() {
+    for (a, b, want) in [
+        ("#09", "#8", Ordering::Greater),
+        ("#8", "#09", Ordering::Less),
+        ("sheets#3", "sheets#4", Ordering::Less),
+    ] {
+        assert_eq!(natural(a, b), want, "natural({a:?}, {b:?})");
+    }
+}
