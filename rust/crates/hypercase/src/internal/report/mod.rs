@@ -35,6 +35,7 @@ mod matrix;
 mod report;
 mod text;
 mod view;
+mod viewchanges;
 
 pub use describe::*;
 pub use findings::*;

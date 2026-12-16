@@ -1,0 +1,56 @@
+A1 is twice B1.
+-- in/sheet/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | =B1*2   | 3       |
+2 |         |         |
+-- via/parse/cells/A1 --
+=B1*2
+-- via/parse/cells/B1 --
+3
+-- out/evaluate/inputs --
+table.txt
+  all inputs
+-- out/evaluate/outcome --
+passed
+reads circular
+-- out/evaluate/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | 6       | 3       |
+2 |         |         |
+-- out/parse/inputs --
+via/parse/cells/A1
+  all inputs
+via/parse/cells/B1
+  all inputs
+-- out/parse/outcome --
+passed
+-- variant/cycle/about --
+B1 refers back to A1, so the sheet has a cycle.
+-- variant/cycle/flaws --
+circular
+-- variant/cycle/in/sheet/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | =B1*2   | =A1     |
+2 |         |         |
+-- variant/cycle/via/parse/cells/A1 --
+=B1*2
+-- variant/cycle/via/parse/cells/B1 --
+=A1
+-- variant/cycle/out/evaluate/error.txt --
+A1 -> B1 -> A1: cycle
+-- variant/cycle/out/evaluate/inputs --
+error.txt
+  all inputs
+-- variant/cycle/out/evaluate/outcome --
+passed
+reads circular
+-- variant/cycle/out/parse/inputs --
+via/parse/cells/A1
+  all inputs
+via/parse/cells/B1
+  all inputs
+-- variant/cycle/out/parse/outcome --
+passed

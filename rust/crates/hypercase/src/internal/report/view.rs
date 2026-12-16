@@ -83,12 +83,13 @@ impl RevTree {
 /// reads each of its revisions with, and returns its model: its
 /// registries' packages, flaws, types and tests; each corpus's matrix; the
 /// archives' sections; and the problems the loader found. Given a base, it
-/// reads the base too. It reads every registry of the corpus root before
-/// it reads anything else, and refuses one of a format it doesn't read at
-/// the revision shown. At the base, it reads nothing else, and the model
-/// has a problem that says why, as a report says it. Go: BuildView, whose
-/// model has, given a base, what changed since it; the port's has no
-/// changes yet.
+/// reads the base too, and the model's changes are what changed since it,
+/// of the cases as the report ranks them, of the corpus checks' findings as
+/// the report gives them, and of what the report ranks no case on. It reads
+/// every registry of the corpus root before it reads anything else, and
+/// refuses one of a format it doesn't read at the revision shown. At the
+/// base, it reads nothing else, and the model has no changes, and a problem
+/// that says why, as a report says it. Go: BuildView.
 pub fn build_view(opts: &ViewOptions) -> Result<view::Model, jenny::Error> {
     let repo = Repo::open(&opts.dir, opts.env.as_deref())?;
     // Go defers the repository's Close, and drops its error.
@@ -203,19 +204,25 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
             },
         );
     }
-    // Here, where head > 0, Go sets the model's changes from viewChanges,
-    // of the base's snapshot and model and the head's, with the base's
-    // subject; lane C8d ports them.
-    // Here Go's Model.Navigate finds each case's neighbours; lane C8c
-    // ports it.
-    // Here Go's Model.AddTodo makes the model's to-do lists; lane C8e
-    // ports it.
+    if head > 0 {
+        // The base's model links its text with the base's own patterns,
+        // and has a problem for each of them that isn't a regular
+        // expression, as the head's has for its.
+        let base_links = snaps[0].linker();
+        let bm = new_model(&snaps[0], &regs[0], &base_links);
+        let mut ch = super::viewchanges::view_changes(&snaps[0], &snaps[head], &bm, &mut m, &links);
+        ch.base.subject = subjects[0].clone();
+        m.changes = Some(ch);
+    }
+    m.navigate();
+    // Here Go's Model.AddTodo makes the model's to-do lists; it isn't
+    // ported yet.
     Ok(m)
 }
 
 /// The model of a snapshot, loaded from `regs`. Every list in it is
 /// sorted, so the model depends only on the snapshot. Go: newModel.
-fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
+pub(super) fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
     let mut regs: Vec<&Found> = regs.iter().collect();
     regs.sort_by(|a, b| a.path.cmp(&b.path));
     let text = |b: &[u8]| view_text(links.text(b));
@@ -239,8 +246,8 @@ fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
     m.packages = view_packages(s, &regs, &text);
     m.cross_checks = view_cross_checks(s, &regs, &text);
     m.flaws = view_flaws(s, &regs, &text);
-    let (tests, codes) = view_tests(s, &regs, &text);
-    let types = view_types(s, &regs, &tests, &text);
+    let (tests, codes, raw) = view_tests(s, &regs, &text);
+    let types = view_types(s, &regs, &tests, &raw, &text);
     m.types = types.values().cloned().collect();
     // Go: slices.SortedFunc, by depth, then ID, which is unique.
     m.types
@@ -277,14 +284,13 @@ fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
     }
     m.tests = out;
     m.matrix = Some(view::new_matrix(&m));
-    // Here Go's Model.AddStages gives each row its stages and each case its
-    // address and paths; lane C8c ports it.
+    m.add_stages();
     m
 }
 
 /// Linked text as the model has it: each segment's bytes as a string, one
 /// U+FFFD for each byte that isn't UTF-8. Go: viewText.
-fn view_text(t: Text) -> view::Text {
+pub(super) fn view_text(t: Text) -> view::Text {
     view::Text(
         t.0.into_iter()
             .map(|seg| view::Segment {
@@ -485,13 +491,20 @@ fn raw_id(corpus: &str) -> String {
 /// Every test the registries list, a lift that packages only use among
 /// them, and every test a case or a gaps line names that none lists, by
 /// name, with whether the project of the registry that declares each
-/// supplies Codes. A test that more than one registry claims is in
-/// conflict, and shows none of its declarations. Go: viewTests.
+/// supplies Codes, and each suite that consumes the raw input view of its
+/// one corpus, with that corpus. A test that more than one registry claims
+/// is in conflict, and shows none of its declarations. Go: viewTests, whose
+/// viewTypes tells a raw input view by its ID, `raw:<corpus>`; a Rust type
+/// path can start `raw::`, so the view is carried apart from the ID.
 fn view_tests(
     s: &Snapshot,
     regs: &[&Found],
     text: &dyn Fn(&[u8]) -> view::Text,
-) -> (BTreeMap<String, view::Test>, BTreeMap<String, bool>) {
+) -> (
+    BTreeMap<String, view::Test>,
+    BTreeMap<String, bool>,
+    BTreeMap<String, String>,
+) {
     let mut decls: BTreeMap<&str, Vec<TestDecl>> = BTreeMap::new();
     for f in regs {
         for su in &f.reg.suites {
@@ -536,6 +549,7 @@ fn view_tests(
     let names: BTreeSet<&str> = decls.keys().chain(named.keys()).copied().collect();
     let mut tests = BTreeMap::new();
     let mut codes = BTreeMap::new();
+    let mut raw = BTreeMap::new();
     for n in names {
         let mut c = view::Test {
             name: n.to_owned(),
@@ -603,6 +617,7 @@ fn view_tests(
             c.consumes = su.consumes.clone();
             if su.consumes == RAW_INPUT && su.corpora.len() == 1 {
                 c.consumes = raw_id(&su.corpora[0]);
+                raw.insert(n.to_owned(), su.corpora[0].clone());
             }
             c.corpora = Some(su.corpora.clone());
             c.paths = Some(paths(&su.paths));
@@ -656,7 +671,7 @@ fn view_tests(
         c.product_files = outputs(&l.product_files);
         tests.insert(n.to_owned(), c);
     }
-    (tests, codes)
+    (tests, codes, raw)
 }
 
 /// The strings sorted, or `None` for none. Go: slices.Sorted, which gives
@@ -668,12 +683,14 @@ fn sorted_or_none(it: impl Iterator<Item = String>) -> Option<Vec<String>> {
 }
 
 /// The type graph's nodes, by ID: each corpus type, each raw input view a
-/// suite consumes, and each stage a lift goes between or a suite consumes,
-/// each with its depth through the lifts. Go: viewTypes.
+/// suite consumes, which `raw` gives by suite with its corpus, and each
+/// stage a lift goes between or a suite consumes, each with its depth
+/// through the lifts. Go: viewTypes.
 fn view_types(
     s: &Snapshot,
     regs: &[&Found],
     tests: &BTreeMap<String, view::Test>,
+    raw: &BTreeMap<String, String>,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> BTreeMap<String, view::Type> {
     let mut types: BTreeMap<String, view::Type> = BTreeMap::new();
@@ -704,9 +721,8 @@ fn view_types(
     }
     let mut into: BTreeMap<String, Vec<String>> = BTreeMap::new(); // a type → the types lifts reach it from
     for c in tests.values() {
-        if !c.consumes.is_empty() && c.consumes.starts_with("raw:") {
-            let corpora = c.corpora.as_deref().unwrap_or_default();
-            add(&mut types, &c.consumes, RAW_INPUT, &corpora[0], true);
+        if let Some(corpus) = raw.get(&c.name) {
+            add(&mut types, &c.consumes, RAW_INPUT, corpus, true);
         } else if !c.consumes.is_empty() {
             add(&mut types, &c.consumes, &c.consumes, "", false);
         } else if !c.from.is_empty() {

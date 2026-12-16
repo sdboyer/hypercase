@@ -1,9 +1,6 @@
 // Ported from github.com/sdboyer/hypercase/internal/report/view_test.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// Go's TestViewBaseLinks reads the model's changes, which lane C8d ports,
-// with the test.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use jenny::fs::FileMode;
@@ -20,11 +17,11 @@ use super::{
 use crate::archive::{Detail, FAILED, Outcome, PANICKED, PASSED, SKIPPED, STATES, STOPPED, View};
 use crate::internal::gittest;
 use crate::internal::registry::{
-    self, Check, CrossCheck, FormatError, Lift, Path, RAW_INPUT, Registry, Suite, Type,
+    self, Check, CrossCheck, FormatError, IssueLink, Lift, Path, RAW_INPUT, Registry, Suite, Type,
 };
 use crate::internal::view::{
-    self, Case, CrossCheckGroup, CrossCheckInput, EndState, LIFT, MARK_FAILED, MARK_GAP, Output,
-    POSSIBLE, REACHED, SUITE, Segment, Test, Text, UNPREDICTED,
+    self, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LIFT, LineDiff, MARK_FAILED,
+    MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text, UNPREDICTED,
 };
 use crate::internal::{json, osfs};
 use crate::toolchain::{MANIFEST, RUN_HYPERCASE, WORKSPACE};
@@ -400,7 +397,7 @@ fn test_conflict_kind() {
         &regs,
         &[("testdata/sheet/x.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
     );
-    let (tests, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
+    let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
     for (name, want) in [("mixed", SUITE), ("lifted", LIFT)] {
         let c = &tests[name];
         assert!(
@@ -784,7 +781,7 @@ fn test_no_probe_agrees() {
             "A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n",
         )],
     );
-    let (tests, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
+    let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
     let want = BTreeMap::from([
         ("owned", true),
         ("used", true),
@@ -888,6 +885,228 @@ fn test_view_closed_gap() {
         ("lint".to_owned(), MARK_FAILED.to_owned()),
     ]);
     assert_eq!(marks, want, "the hypercases' marks");
+}
+
+/// The files of a revision of TestViewBaseLinks' repository: a project
+/// whose root package records the corpus root, with the link patterns and
+/// the corpus checks given, each check with a findings file, and an archive
+/// whose case under calc failed with a gaps line of the text given. Go:
+/// TestViewBaseLinks' rev.
+fn base_links_rev(
+    links: Vec<IssueLink>,
+    gap: &str,
+    checks: Vec<Check>,
+) -> BTreeMap<String, String> {
+    let reg = Registry {
+        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        corpus_root: ".".to_owned(),
+        root_package: true,
+        issue_links: links,
+        checks: Some(checks.clone()),
+        suites: vec![Suite {
+            name: "calc".to_owned(),
+            description: "Runs calc.".to_owned(),
+            consumes: RAW_INPUT.to_owned(),
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            probe: Some(false),
+            ..Suite::default()
+        }],
+        ..Registry::default()
+    };
+    let mut files = vec![
+        (
+            "testdata/hypercase.json".to_owned(),
+            String::from_utf8(reg.marshal()).expect("a registry's JSON is UTF-8"),
+        ),
+        (
+            "testdata/sheet/x.txtar".to_owned(),
+            format!(
+                "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc {gap}\n-- out/calc/failure --\nwrong\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n"
+            ),
+        ),
+    ];
+    for c in &checks {
+        files.push((format!("testdata/checks/{}.txt", c.name), "x\n".to_owned()));
+    }
+    let files: Vec<(&str, String)> = files.iter().map(|(p, d)| (p.as_str(), d.clone())).collect();
+    workspace(&files)
+}
+
+/// Go: TestViewBaseLinks. Given a base, the base's model links its text
+/// with the base's issue link patterns, not the head's, so a gaps line that
+/// changed links as each revision's patterns say; and a base's pattern that
+/// isn't a regular expression is a problem among the base's, which the
+/// head, without it, doesn't have. The description of a corpus check only
+/// the base has is linked by the head's patterns, which hypercase#123
+/// records.
+#[test]
+fn test_view_base_links() {
+    let link = |pattern: &str, url: &str| IssueLink {
+        pattern: pattern.to_owned(),
+        url: url.to_owned(),
+    };
+    let g = gittest::Repo::new();
+    g.write(&base_links_rev(
+        vec![
+            link(r"base#(\d+)", "https://example.com/base/$1"),
+            link("(", "https://example.com/bad"),
+        ],
+        "calc should pass, base#4",
+        vec![Check {
+            name: "codes".to_owned(),
+            description: "Lists the codes, as base#3 asks.".to_owned(),
+            ..Check::default()
+        }],
+    ));
+    g.commit("the base");
+    g.remove(&["testdata/checks"]);
+    g.write(&base_links_rev(
+        vec![link(r"head#(\d+)", "https://example.com/head/$1")],
+        "calc should pass, head#5",
+        Vec::new(),
+    ));
+    let m = build_view(&ViewOptions {
+        dir: g.dir.clone(),
+        env: Some(gittest::env()),
+        base: "HEAD".to_owned(),
+        ..ViewOptions::default()
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+    let changes = m
+        .changes
+        .as_ref()
+        .expect("the model's changes, given a base");
+    let mc = changes
+        .hypercases
+        .iter()
+        .filter(|h| h.test == "calc")
+        .flat_map(|h| &h.members)
+        .last()
+        .unwrap_or_else(|| {
+            panic!(
+                "x × calc has no change, and the test needs its gaps line's: {:?}",
+                changes.hypercases
+            )
+        });
+    let segment = |text: &str, url: &str| Segment {
+        text: text.to_owned(),
+        url: url.to_owned(),
+    };
+    let want = vec![
+        segment("calc should pass, ", ""),
+        segment("base#4", "https://example.com/base/4"),
+    ];
+    assert_eq!(
+        mc.from_gap, want,
+        "the base's gaps line, want it linked by the base's pattern"
+    );
+    let want = vec![
+        segment("calc should pass, ", ""),
+        segment("head#5", "https://example.com/head/5"),
+    ];
+    assert_eq!(
+        mc.to_gap, want,
+        "the head's gaps line, want it linked by the head's pattern"
+    );
+    let bad = |ps: &[view::Problem]| {
+        ps.iter().any(|p| {
+            p.msg
+                .contains(r#"the issue link pattern "(", which is not a regular expression"#)
+        })
+    };
+    assert!(
+        bad(&changes.problems) && !bad(&m.problems),
+        "the base's problems are {:?}, and the head's {:?}; want the base's bad pattern among the base's alone",
+        changes.problems,
+        m.problems
+    );
+    // Today's: the base's check is described in plain text, where the
+    // base's pattern would link base#3 (hypercase#123).
+    let f = &changes.findings;
+    assert!(
+        f.len() == 1 && f[0].description == [segment("Lists the codes, as base#3 asks.", "")],
+        "the findings changes are {f:?}, want today's one, of codes, its description in plain text"
+    );
+}
+
+/// Given a base, each stage's file that changed since the base has its diff
+/// from the base's file of its path in the same stage, as viewChanges gives
+/// it through Model.AddSince, and a file that didn't change has none: x ×
+/// calc's failure is "wrong" at the base and "worse" at the head, and its
+/// notes.txt is the same at both. Go tests AddSince on models alone, not
+/// through BuildView.
+#[test]
+fn test_view_since() {
+    let rev = |failure: &str| {
+        let suite = Suite {
+            name: "calc".to_owned(),
+            description: "Runs calc.".to_owned(),
+            consumes: RAW_INPUT.to_owned(),
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            probe: Some(false),
+            ..Suite::default()
+        };
+        workspace(&[
+            ("testdata/hypercase.json", root_registry(vec![suite])),
+            (
+                "testdata/sheet/x.txtar",
+                format!(
+                    "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/failure --\n{failure}\n-- out/calc/inputs --\n-- out/calc/notes.txt --\nthe same\n-- out/calc/outcome --\nfailed\n"
+                ),
+            ),
+        ])
+    };
+    let g = gittest::Repo::new();
+    g.write(&rev("wrong"));
+    g.commit("the base");
+    g.write(&rev("worse"));
+    let m = build_view(&ViewOptions {
+        dir: g.dir.clone(),
+        env: Some(gittest::env()),
+        base: "HEAD".to_owned(),
+        ..ViewOptions::default()
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+    let stage = m
+        .corpora
+        .iter()
+        .flat_map(|c| &c.rows)
+        .filter(|r| r.input == "sheet/x")
+        .flat_map(|r| &r.stages)
+        .find(|s| s.id == "out/calc")
+        .unwrap_or_else(|| panic!("sheet/x has no stage out/calc: {:?}", m.corpora));
+    let since: BTreeMap<&str, Option<&FileDiff>> = stage
+        .files
+        .iter()
+        .map(|f| (f.path.as_str(), f.since.as_ref()))
+        .collect();
+    let failure = FileDiff {
+        path: "failure".to_owned(),
+        how: "changed".to_owned(),
+        diff: LineDiff {
+            added: vec![[1, 1]],
+            removed: vec![Removed {
+                at: 1,
+                from: 1,
+                lines: strs(&["wrong"]),
+            }],
+        },
+    };
+    let want = BTreeMap::from([("failure", Some(&failure)), ("notes.txt", None)]);
+    assert_eq!(since, want, "out/calc's files' diffs since the base");
+    assert!(
+        stage.gone.is_empty(),
+        "out/calc's files gone since the base: {:?}, want none",
+        stage.gone
+    );
 }
 
 /// Go: TestUnreadableAdvice. A registry of a newer format than this
@@ -1021,6 +1240,58 @@ fn test_view_work_tree_links() {
         let (work, head) = (read("", WORKING_TREE), read("HEAD", "HEAD"));
         assert_eq!(work, head, "{name}: the working tree reads, and HEAD");
     }
+}
+
+/// An archive whose name isn't UTF-8 fails the view of the working tree as
+/// it fails the view of a commit that has it: Go's fs.ValidPath refuses the
+/// name at either, and the working tree reads no other file in its place.
+/// A file system that refuses such a name, as macOS's does, can't have
+/// one, so the test skips there.
+#[test]
+fn test_view_work_tree_name_not_utf8() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let reg = root_registry(vec![Suite {
+        name: "calc".to_owned(),
+        description: "Runs calc.".to_owned(),
+        consumes: RAW_INPUT.to_owned(),
+        corpora: strs(&["sheet"]),
+        paths: vec![Path {
+            corpus: "sheet".to_owned(),
+            ..Path::default()
+        }],
+        probe: Some(false),
+        ..Suite::default()
+    }]);
+    let x =
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n";
+    let g = gittest::Repo::new();
+    g.write(&workspace(&[
+        ("testdata/hypercase.json", reg),
+        ("testdata/sheet/x.txtar", x.to_owned()),
+    ]));
+    let p = [g.dir.as_bytes(), b"/testdata/sheet/\xff.txtar"].concat();
+    if let Err(err) = std::fs::write(std::ffi::OsStr::from_bytes(&p), x) {
+        eprintln!("skipped: the file system here refuses a name that isn't UTF-8: {err}");
+        return;
+    }
+    g.commit("an archive whose name isn't UTF-8");
+    // read gives the view's error, less the revision's name.
+    let read = |rev: &str, rev_name: &str| {
+        let opts = ViewOptions {
+            dir: g.dir.clone(),
+            env: Some(gittest::env()),
+            rev: rev.to_owned(),
+            ..ViewOptions::default()
+        };
+        match build_view(&opts) {
+            Err(err) => err.to_string().replace(rev_name, "<rev>"),
+            Ok(_) => panic!("the view at {rev_name}: got no error"),
+        }
+    };
+    let want = "reading testdata/sheet/\u{fffd}.txtar at <rev>: readfile testdata/sheet/\u{fffd}.txtar: invalid argument";
+    assert_eq!(read("HEAD", "HEAD"), want, "the view of HEAD");
+    assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
 }
 
 /// Gives a directory back its permissions when it is dropped, so that the
@@ -1161,6 +1432,98 @@ fn test_view_archives() {
         row.cases[0].files,
         ["inputs", "values.txt"],
         "the files of the case that didn't run"
+    );
+}
+
+/// The model of a registry whose corpus type, a::Sheet, a lift, parse,
+/// takes to raw::Sheet, a type of a crate or module named raw, which a
+/// suite, calc, consumes over `corpora`.
+fn raw_path_model(corpora: &[&str]) -> view::Model {
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            go_type: "a::Sheet".to_owned(),
+            ..sheet_type()
+        }],
+        lifts: vec![Lift {
+            name: "parse".to_owned(),
+            description: "Parses.".to_owned(),
+            input: "a::Sheet".to_owned(),
+            product: "raw::Sheet".to_owned(),
+            owned: true,
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            ..Lift::default()
+        }],
+        suites: vec![Suite {
+            name: "calc".to_owned(),
+            description: "Calculates.".to_owned(),
+            consumes: "raw::Sheet".to_owned(),
+            corpora: strs(corpora),
+            paths: corpora
+                .iter()
+                .map(|c| Path {
+                    corpus: c.to_string(),
+                    lifts: strs(&["parse"]),
+                })
+                .collect(),
+            ..Suite::default()
+        }],
+        ..Registry::default()
+    };
+    let regs = [found("testdata/hypercase.json", reg)];
+    let mut s = load_at(VIEW_COMMAND, false, &regs, &[]);
+    let links = s.linker();
+    new_model(&s, &regs, &links)
+}
+
+/// The model's type nodes: each one's ID, type, corpus, and whether it is
+/// a raw input view.
+fn type_nodes(m: &view::Model) -> Vec<(&str, &str, &str, bool)> {
+    m.types
+        .iter()
+        .map(|t| (t.id.as_str(), t.go_type.as_str(), t.corpus.as_str(), t.raw))
+        .collect()
+}
+
+/// A suite over a corpus that consumes a type whose path starts `raw::`
+/// consumes that type, not the corpus's raw input view: its type node is
+/// the type, which comes after the corpus type the lift goes from.
+#[test]
+fn test_view_raw_path_type() {
+    let m = raw_path_model(&["sheet"]);
+    assert_eq!(
+        type_nodes(&m),
+        [
+            ("a::Sheet", "a::Sheet", "sheet", false),
+            ("raw::Sheet", "raw::Sheet", "", false),
+        ],
+        "the model's type nodes"
+    );
+    let calc = m.tests.iter().find(|c| c.name == "calc").expect("calc");
+    assert_eq!(calc.consumes, "raw::Sheet", "the type calc consumes");
+    assert_eq!(
+        m.matrix.expect("a matrix").order,
+        ["a::Sheet", "raw::Sheet"],
+        "lift order"
+    );
+}
+
+/// A suite over no corpus that consumes a type whose path starts `raw::`
+/// consumes that type too.
+#[test]
+fn test_view_raw_path_type_no_corpus() {
+    let m = raw_path_model(&[]);
+    assert_eq!(
+        type_nodes(&m),
+        [
+            ("a::Sheet", "a::Sheet", "sheet", false),
+            ("raw::Sheet", "raw::Sheet", "", false),
+        ],
+        "the model's type nodes"
     );
 }
 

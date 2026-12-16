@@ -1,0 +1,20 @@
+[package]
+name = "tutorial-step05"
+description = "Step 5 of the tutorial: gaps."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "evaluate_test"
+harness = false
+
+[dev-dependencies]
+hypercase.workspace = true
+sheet.workspace = true
+tutorial.workspace = true

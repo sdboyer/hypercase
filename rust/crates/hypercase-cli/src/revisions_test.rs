@@ -161,7 +161,7 @@ fn test_nested_module() {
 /// it says of <b> is what it says of a revision it compares with none.
 ///
 /// Go's test also reads the view, which the port doesn't have yet (catch-up
-/// C8b); this one reads the text, the Markdown and the page.
+/// C8); this one reads the text, the Markdown and the page.
 #[test]
 fn test_unread_base() {
     let today = marshal(&module_registry());

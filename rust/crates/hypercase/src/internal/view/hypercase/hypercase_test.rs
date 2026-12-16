@@ -1,18 +1,18 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/hypercase_test.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// Go's TestCompare and the other tests of Compare, with their helper
-// ranked, are not ported yet: Compare isn't.
-
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::super::changes::changes_test::member_of;
 use super::super::{
-    AXIS_PATHS, AXIS_TEST_VARIANTS, AXIS_VARIANTS, Archive, BASE, BY_TYPE, Case, Corpus, Declined,
-    HAND_VARIANT, Hypercase, Input, InputFile, LIFT, MARK_FAILED, MARK_GAP, MARK_PASSED, Matrix,
-    Member, Model, NOT_RUN, PERTURBATION_VARIANT, Package, Path, Perturbation, Reach, Row,
-    STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NA, STAND_NO_OUTCOME, STAND_STOPPED,
-    STAND_UNREACHED, STAND_UNRECORDED, SUITE, Section, Segment, Stated, Test, Text, Type, Variant,
-    new_matrix,
+    AXIS_PATHS, AXIS_TEST_VARIANTS, AXIS_VARIANTS, Archive, BASE, BY_TYPE, Case, CaseChange,
+    Changes, Corpus, Declined, FileChange, GoneInput, GoneTest, GoneVariant, HAND_VARIANT,
+    Hypercase, Input, InputFile, KIND_APPEARED, KIND_BYTES, KIND_DISAPPEARED, KIND_GAP,
+    KIND_OUTCOME, KIND_RANGES, KIND_STANDING, LIFT, LINE_ADD, LINE_DEL, Line, MARK_FAILED,
+    MARK_GAP, MARK_PASSED, Matrix, Member, MemberChange, Model, NOT_RUN, PERTURBATION_VARIANT,
+    Package, Path, Perturbation, Reach, Row, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NA,
+    STAND_NO_OUTCOME, STAND_NONE, STAND_STOPPED, STAND_UNREACHED, STAND_UNRECORDED, SUITE, Section,
+    Segment, Stated, Test, Text, Type, Variant, compare, new_matrix, plain_text,
 };
 use super::merge_key;
 use crate::internal::registry::RAW_INPUT;
@@ -26,12 +26,12 @@ pub(crate) const EMPTY_A: &str = "testdata/sheet/empty.txtar";
 pub(crate) const WIDE_A: &str = "testdata/grid/wide.txtar";
 
 /// Strings, as a list.
-fn strs(s: &[&str]) -> Vec<String> {
+pub(crate) fn strs(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| (*s).to_owned()).collect()
 }
 
 /// Plain text of one segment.
-fn text(s: &str) -> Text {
+pub(crate) fn text(s: &str) -> Text {
     Text(vec![Segment {
         text: s.to_owned(),
         url: String::new(),
@@ -39,7 +39,7 @@ fn text(s: &str) -> Text {
 }
 
 /// A path from a corpus through lifts.
-fn path(corpus: &str, lifts: &[&str]) -> Path {
+pub(crate) fn path(corpus: &str, lifts: &[&str]) -> Path {
     Path {
         corpus: corpus.to_owned(),
         lifts: strs(lifts),
@@ -47,7 +47,7 @@ fn path(corpus: &str, lifts: &[&str]) -> Path {
 }
 
 /// A case that exists, of a state and its detail, with no files.
-fn kase(test: &str, state: &str, detail: &str) -> Case {
+pub(crate) fn kase(test: &str, state: &str, detail: &str) -> Case {
     let mut outcome = state.to_owned();
     if !detail.is_empty() {
         outcome += " ";
@@ -94,7 +94,7 @@ fn test(name: &str, kind: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
 }
 
 /// A suite that consumes a type.
-fn suite(name: &str, consumes: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
+pub(crate) fn suite(name: &str, consumes: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
     Test {
         consumes: consumes.to_owned(),
         ..test(name, SUITE, corpora, paths)
@@ -111,7 +111,7 @@ fn lift(name: &str, from: &str, to: &str, corpora: &[&str], paths: Vec<Path>) ->
 }
 
 /// A row of an archive.
-fn row(
+pub(crate) fn row(
     input: &str,
     archive: &str,
     prefix: &str,
@@ -159,7 +159,7 @@ fn perturbation(
 }
 
 /// A section of text.
-fn section(name: &str, data: &str) -> Section {
+pub(crate) fn section(name: &str, data: &str) -> Section {
     Section {
         name: name.to_owned(),
         data: data.to_owned(),
@@ -168,7 +168,7 @@ fn section(name: &str, data: &str) -> Section {
 }
 
 /// A type node.
-fn type_node(id: &str, corpus: &str, raw: bool) -> Type {
+pub(crate) fn type_node(id: &str, corpus: &str, raw: bool) -> Type {
     Type {
         id: id.to_owned(),
         corpus: corpus.to_owned(),
@@ -178,7 +178,7 @@ fn type_node(id: &str, corpus: &str, raw: bool) -> Type {
 }
 
 /// A corpus of a type, with its tests and rows.
-fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -> Corpus {
+pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -> Corpus {
     Corpus {
         name: name.to_owned(),
         r#type: r#type.to_owned(),
@@ -1196,6 +1196,315 @@ fn test_new_matrix_hypercases() {
     }
 }
 
+/// The report's changes of an input's cases under tests, each of one rank
+/// and with no files. Go: ranked.
+pub(crate) fn ranked(rank: &str, c: &str, tests: &[&str]) -> Vec<CaseChange> {
+    tests
+        .iter()
+        .map(|test| CaseChange {
+            input: c.to_owned(),
+            test: (*test).to_owned(),
+            rank: rank.to_owned(),
+            ..CaseChange::default()
+        })
+        .collect()
+}
+
+/// The members of the changes' hypercase of an archive and a test, the
+/// last where there are more, or none.
+fn members_of<'a>(ch: &'a Changes, archive: &str, test: &str) -> &'a [MemberChange] {
+    ch.hypercases
+        .iter()
+        .rfind(|h| h.archive == archive && h.test == test)
+        .map_or(&[], |h| &h.members)
+}
+
+/// A variant only the base has.
+fn gone_variant(archive: &str, input: &str, kind: &str, name: &str) -> GoneVariant {
+    GoneVariant {
+        archive: archive.to_owned(),
+        input: input.to_owned(),
+        kind: kind.to_owned(),
+        name: name.to_owned(),
+    }
+}
+
+/// A test only the base has, with its type.
+fn gone_test(name: &str, r#type: &str) -> GoneTest {
+    GoneTest {
+        name: name.to_owned(),
+        r#type: r#type.to_owned(),
+    }
+}
+
+/// Go: TestCompare. A variant that appears, a perturbation that no longer
+/// declines the base, a case where lifting now stops, whose known gap goes,
+/// an outcome, an expectation and an inputs file that change are each a
+/// member change of their hypercase, of the kinds the report ranks its case
+/// on, and those it doesn't, and a hypercase with none isn't listed; a
+/// hand-written variant only the base has is gone, and an input and a test
+/// only the base has are named, with their types.
+#[test]
+fn test_compare() {
+    let (mut base, mut head) = (sheets(), sheets());
+    let all = ["parse", "resolve", "calc", "format", "evaluate"];
+    let sheet = &mut head.corpora[2];
+    // A new hand-written variant of divide, in place of broken.
+    sheet.rows[1] = row(
+        "sheet/divide/variant/wide",
+        DIVIDE_A,
+        "variant/wide/",
+        HAND_VARIANT,
+        "wide",
+        vec![],
+        all.iter().map(|t| kase(t, "passed", "")).collect(),
+    );
+    let looped = &mut sheet.rows[2];
+    looped.cases[0] = Case {
+        outcome: "passed; codes P1".to_owned(),
+        codes: strs(&["P1"]),
+        ..kase("parse", "passed", "")
+    }; // parse now errs on it
+    looped.cases[1] = kase("resolve", "stopped", "parse");
+    // empty goes, and so does the grid corpus, with its tests.
+    sheet.rows.truncate(4);
+    head.corpora = vec![head.corpora[0].clone(), head.corpora[2].clone()];
+    head.tests
+        .retain(|c| c.name != "count" && c.name != "gridparse");
+    // At the base, divide's looped variant doesn't exist: looped declined it.
+    base.corpora[2].rows.remove(2);
+    base.archives[0].sections.push(section(
+        "perturbation/looped/declined",
+        "A1 already refers to itself\n",
+    ));
+    // At the base, resolve ran on divide's base, with a known gap; at the
+    // head, lifting stops at parse.
+    base.corpora[2].rows[0].cases[1].gap = text("resolve is slow on divide (#3)");
+    head.corpora[1].rows[0].cases[1] = kase("resolve", "stopped", "parse");
+    let changes = [
+        ranked(KIND_OUTCOME, "sheet/divide", &["resolve"]),
+        ranked(KIND_APPEARED, "sheet/divide/variant/wide", &all),
+        ranked(KIND_APPEARED, "sheet/divide/perturbation/looped", &all),
+        ranked(KIND_DISAPPEARED, "sheet/divide/variant/broken", &all),
+        ranked(KIND_DISAPPEARED, "sheet/empty", &all),
+        ranked(KIND_DISAPPEARED, "grid/wide", &["gridparse", "count"]),
+        ranked(KIND_RANGES, "sheet/loop", &["parse"]),
+    ]
+    .concat();
+
+    let ch = compare(&base, &head, &changes);
+    let want = vec![
+        GoneInput {
+            corpus: "grid".to_owned(),
+            archive: WIDE_A.to_owned(),
+            name: "wide".to_owned(),
+            r#type: "Grid".to_owned(),
+            variants: vec![gone_variant(WIDE_A, "grid/wide", BASE, "")],
+        },
+        GoneInput {
+            corpus: "sheet".to_owned(),
+            archive: EMPTY_A.to_owned(),
+            name: "empty".to_owned(),
+            r#type: "Sheet".to_owned(),
+            variants: vec![
+                gone_variant(EMPTY_A, "sheet/empty", BASE, ""),
+                gone_variant(
+                    EMPTY_A,
+                    "sheet/empty/perturbation/looped",
+                    PERTURBATION_VARIANT,
+                    "looped",
+                ),
+                gone_variant(
+                    EMPTY_A,
+                    "sheet/empty/perturbation/renamed",
+                    PERTURBATION_VARIANT,
+                    "renamed",
+                ),
+                gone_variant(
+                    EMPTY_A,
+                    "sheet/empty/perturbation/spill",
+                    PERTURBATION_VARIANT,
+                    "spill",
+                ),
+            ],
+        },
+    ];
+    assert_eq!(ch.inputs, want, "inputs only the base has");
+    let want = vec![
+        gone_test("count", "raw:grid"),
+        gone_test("gridparse", "Grid"),
+    ];
+    assert_eq!(ch.tests, want, "tests only the base has");
+    let want = vec![gone_variant(
+        DIVIDE_A,
+        "sheet/divide/variant/broken",
+        HAND_VARIANT,
+        "broken",
+    )];
+    assert_eq!(ch.gone, want, "gone");
+    assert!(
+        ch.unplaced.is_empty(),
+        "unplaced {:?}, want every case's change in a member",
+        ch.unplaced
+    );
+    let got = |ch: &Changes| -> BTreeMap<(String, String), Vec<MemberChange>> {
+        ch.hypercases
+            .iter()
+            .map(|h| ((h.archive.clone(), h.test.clone()), h.members.clone()))
+            .collect()
+    };
+    let member = |got: &BTreeMap<(String, String), Vec<MemberChange>>,
+                  archive: &str,
+                  test: &str,
+                  variant: &str| {
+        got.get(&(archive.to_owned(), test.to_owned()))
+            .and_then(|ms| ms.iter().find(|m| m.input == variant))
+            .cloned()
+    };
+    let kinds = |m: &MemberChange, want: &[&str]| m.kinds == strs(want);
+    let g = got(&ch);
+    let m = member(&g, DIVIDE_A, "evaluate", "sheet/divide/variant/wide");
+    assert!(
+        m.as_ref().is_some_and(|m| m.from == STAND_NONE
+            && m.to == STAND_CASE
+            && m.to_outcome == "passed"
+            && kinds(m, &[KIND_APPEARED])),
+        "the new variant under evaluate: {m:?}, want none → case, passed, appeared"
+    );
+    let m = member(&g, DIVIDE_A, "evaluate", "sheet/divide/variant/broken");
+    assert!(
+        m.as_ref().is_some_and(|m| m.from == STAND_STOPPED
+            && m.to == STAND_NONE
+            && m.kind == HAND_VARIANT
+            && kinds(m, &[KIND_DISAPPEARED])),
+        "the gone variant under evaluate: {m:?}, want stopped → none, disappeared"
+    );
+    let m = member(&g, DIVIDE_A, "resolve", "sheet/divide/perturbation/looped");
+    assert!(
+        m.as_ref().is_some_and(|m| m.from == STAND_DECLINED
+            && m.to == STAND_STOPPED
+            && m.from_outcome.is_empty()
+            && m.to_outcome == "stopped parse"
+            && kinds(m, &[KIND_APPEARED])),
+        "looped under resolve: {m:?}, want declined → stopped, appeared"
+    );
+    let m = member(&g, DIVIDE_A, "resolve", "sheet/divide");
+    assert!(
+        m.as_ref().is_some_and(|m| m.from == STAND_CASE
+            && m.to == STAND_STOPPED
+            && m.gap
+            && plain_text(&m.from_gap) == "resolve is slow on divide (#3)"
+            && plain_text(&m.to_gap).is_empty()
+            && kinds(m, &[KIND_OUTCOME, KIND_GAP])
+            && m.mark == MARK_GAP),
+        "divide under resolve: {m:?}, want case → stopped, outcome changed and its known gap gone, marked gap"
+    );
+    let m = member(&g, EMPTY_A, "parse", "sheet/empty");
+    assert!(
+        m.as_ref().is_some_and(|m| m.from == STAND_CASE
+            && m.to == STAND_NONE
+            && kinds(m, &[KIND_DISAPPEARED])),
+        "empty under parse: {m:?}, want case → none, disappeared"
+    );
+    let m = member(&g, LOOP_A, "parse", "sheet/loop");
+    assert!(
+        m.as_ref()
+            .is_some_and(|m| m.from_outcome == m.to_outcome && kinds(m, &[KIND_RANGES])),
+        "loop under parse: {m:?}, want only its ranges changed"
+    );
+    let m = member(&g, DIVIDE_A, "parse", "sheet/divide/perturbation/looped");
+    assert!(
+        m.as_ref().is_some_and(|m| m.from_outcome.is_empty()
+            && m.to_outcome == "passed; codes P1"
+            && kinds(m, &[KIND_APPEARED])),
+        "looped under parse: {m:?}, want declined → passed with codes P1, appeared"
+    );
+    let k = (LOOP_A.to_owned(), "format".to_owned());
+    assert!(
+        !g.contains_key(&k),
+        "loop × format is listed, though nothing in it changed: {:?}",
+        g.get(&k)
+    );
+    assert!(
+        !g.contains_key(&(DIVIDE_A.to_owned(), "import".to_owned())),
+        "divide × import is listed, though sheet reaches import at neither revision"
+    );
+
+    // A case whose outcome and files moved takes the report's rank and
+    // files; one whose outcome text alone moved, which the report doesn't
+    // rank, is no change.
+    let mut moved = sheets();
+    moved.corpora[2].rows[2].cases[0] = Case {
+        outcome: "passed; codes P1".to_owned(),
+        codes: strs(&["P1"]),
+        ..kase("parse", "passed", "")
+    };
+    moved.corpora[2].rows[0].cases[0].outcome = "passed again".to_owned();
+    let line = |kind: &str, text: &str| Line {
+        kind: kind.to_owned(),
+        text: text.to_owned(),
+    };
+    let files = vec![FileChange {
+        path: "formulas.txt".to_owned(),
+        section: "perturbation/looped/out/format/formulas.txt".to_owned(),
+        how: "changed".to_owned(),
+        diff: vec![line(LINE_DEL, "- A1 =A1"), line(LINE_ADD, "+ A1 =A1 ")],
+        added: 1,
+        removed: 1,
+        ..FileChange::default()
+    }];
+    let ch = compare(
+        &sheets(),
+        &moved,
+        &[
+            CaseChange {
+                input: "sheet/divide/perturbation/looped".to_owned(),
+                test: "format".to_owned(),
+                rank: KIND_BYTES.to_owned(),
+                files: files.clone(),
+                ..CaseChange::default()
+            },
+            CaseChange {
+                input: "sheet/divide/perturbation/looped".to_owned(),
+                test: "parse".to_owned(),
+                rank: KIND_OUTCOME.to_owned(),
+                ..CaseChange::default()
+            },
+        ],
+    );
+    let g = got(&ch);
+    let m = member(&g, DIVIDE_A, "format", "sheet/divide/perturbation/looped");
+    assert!(
+        m.as_ref()
+            .is_some_and(|m| m.files == files && kinds(m, &[KIND_BYTES])),
+        "looped under format: {m:?}, want its formulas.txt changed, bytes changed"
+    );
+    let m = member(&g, DIVIDE_A, "parse", "sheet/divide/perturbation/looped");
+    assert!(
+        m.as_ref().is_some_and(|m| m.from_outcome == "passed"
+            && m.to_outcome == "passed; codes P1"
+            && m.from == STAND_CASE
+            && m.to == STAND_CASE
+            && kinds(m, &[KIND_OUTCOME])),
+        "looped under parse: {m:?}, want passed → passed with codes P1, outcome changed"
+    );
+    let m = member(&g, DIVIDE_A, "parse", "sheet/divide");
+    assert!(
+        m.is_none(),
+        "divide under parse: {m:?}, want no change where the report ranks none"
+    );
+    let same = compare(&base, &base, &[]);
+    assert!(
+        same.hypercases.is_empty()
+            && same.gone.is_empty()
+            && same.inputs.is_empty()
+            && same.tests.is_empty()
+            && same.new_inputs.is_empty()
+            && same.new_tests.is_empty(),
+        "a revision compared with itself changes {same:?}"
+    );
+}
+
 /// Go: TestNewMatrixUntypedTest. A test whose type the model doesn't know,
 /// as for a test no registry lists that the sheet corpus's cases name, is
 /// unreached by a corpus that doesn't run it because it doesn't run there,
@@ -1255,6 +1564,27 @@ fn test_new_matrix_variant_view() {
     );
 }
 
+/// Go: TestCompareDeclinedReason. A perturbation that declines the base at
+/// both revisions, for a reason that changed, is a member change, with both
+/// reasons.
+#[test]
+fn test_compare_declined_reason() {
+    let mut head = sheets();
+    head.archives[1].sections[1].data = "A1 already refers to itself\n".to_owned();
+    let ch = compare(&sheets(), &head, &[]);
+    let got = members_of(&ch, LOOP_A, "calc");
+    assert!(
+        got.len() == 1
+            && got[0].input == "sheet/loop/perturbation/looped"
+            && got[0].from == STAND_DECLINED
+            && got[0].to == STAND_DECLINED
+            && got[0].from_declined
+                == "the base states dangling, which looped neither gives nor keeps"
+            && got[0].to_declined == "A1 already refers to itself",
+        "loop × calc's changes {got:?}, want looped's declined reason changed"
+    );
+}
+
 /// Go: TestNewMatrixRawInputSuite. A suite over the raw input view of more
 /// than one corpus, whose type is the raw input view itself, is reached by
 /// type from every corpus, since each has a raw input view; a corpus it
@@ -1301,6 +1631,180 @@ fn test_new_matrix_raw_input_suite() {
             "{a} × lint: want reached"
         );
     }
+}
+
+/// The model, without the sheet corpus's perturbation renamed, or its
+/// declined section in divide's archive, or, given `all`, in each archive.
+/// Go: the tests' DeleteFuncs.
+fn without_renamed(mut m: Model, all: bool) -> Model {
+    m.corpora[2].perturbations.retain(|tr| tr.name != "renamed");
+    let n = if all { m.archives.len() } else { 1 };
+    for a in &mut m.archives[..n] {
+        a.sections
+            .retain(|s| s.name != "perturbation/renamed/declined");
+    }
+    m
+}
+
+/// Go: TestCompareGoneDeclined. A perturbation that declined the base at
+/// the base revision, and that the head's type no longer has, is gone, so
+/// the page has a row for its change.
+#[test]
+fn test_compare_gone_declined() {
+    let ch = compare(&sheets(), &without_renamed(sheets(), false), &[]);
+    let gone: Vec<&GoneVariant> = ch.gone.iter().filter(|g| g.archive == DIVIDE_A).collect();
+    let want = gone_variant(
+        DIVIDE_A,
+        "sheet/divide/perturbation/renamed",
+        PERTURBATION_VARIANT,
+        "renamed",
+    );
+    assert_eq!(gone, vec![&want], "divide's gone variants");
+}
+
+/// Go: TestCompareDeclineAddedRemoved. A perturbation added where it
+/// declines an input, or removed where it declined one, changed its
+/// standing in each hypercase of the input, which no case records; one
+/// removed is among its input's variants with a change.
+#[test]
+fn test_compare_decline_added_removed() {
+    let without = without_renamed(sheets(), true);
+    const RENAMED: &str = "sheet/divide/perturbation/renamed";
+    for (base, head, from, to) in [
+        (without.clone(), sheets(), STAND_NONE, STAND_DECLINED),
+        (sheets(), without.clone(), STAND_DECLINED, STAND_NONE),
+    ] {
+        let ch = compare(&base, &head, &[]);
+        for test in ["parse", "calc", "evaluate"] {
+            let m = member_of(&ch, DIVIDE_A, test, RENAMED);
+            assert!(
+                m.is_some_and(|m| m.from == from
+                    && m.to == to
+                    && m.kinds == strs(&[KIND_STANDING])),
+                "{from} → {to}: renamed under {test} {m:?}, want {KIND_STANDING}"
+            );
+        }
+        if to != STAND_NONE {
+            continue;
+        }
+        for input in ch.rows.iter().flat_map(|g| &g.inputs) {
+            assert!(
+                input.archive != DIVIDE_A || input.variants.iter().any(|v| v == RENAMED),
+                "divide's variants with a change {:?}, want its gone renamed among them",
+                input.variants
+            );
+        }
+    }
+}
+
+/// Go: TestCompareGoneUnchanged. A variant only the base has that changed
+/// in no hypercase, a perturbation that declined its input in hypercases
+/// the head doesn't have, counts among its input's variants with no change.
+#[test]
+fn test_compare_gone_unchanged() {
+    let mut head = without_renamed(sheets(), false);
+    head.corpora[2].tests = Vec::new(); // sheet reaches no test at the head
+    let ch = compare(&sheets(), &head, &[]);
+    let renamed = gone_variant(
+        DIVIDE_A,
+        "sheet/divide/perturbation/renamed",
+        PERTURBATION_VARIANT,
+        "renamed",
+    );
+    assert!(
+        ch.gone.contains(&renamed),
+        "gone {:?}, want divide's renamed",
+        ch.gone
+    );
+    for input in ch.rows.iter().flat_map(|g| &g.inputs) {
+        // spill, missing at both, and renamed, gone, changed nowhere.
+        assert!(
+            input.archive != DIVIDE_A
+                || !input.variants.contains(&renamed.input) && input.unchanged == 2,
+            "divide's variants with a change {:?} and {} with none, want renamed and spill among the second",
+            input.variants,
+            input.unchanged
+        );
+    }
+}
+
+/// Go: TestCompareGoneNoVariant. A perturbation that made no variant at the
+/// base, missing there or of no recorded decline, and that the head's type
+/// no longer has, is gone too.
+#[test]
+fn test_compare_gone_no_variant() {
+    for owner in ["sheets", ""] {
+        let mut base = sheets();
+        base.corpora[2].perturbations[2].owner = owner.to_owned();
+        let mut head = sheets();
+        head.corpora[2]
+            .perturbations
+            .retain(|tr| tr.name != "spill");
+        let ch = compare(&base, &head, &[]);
+        let spill = gone_variant(
+            DIVIDE_A,
+            "sheet/divide/perturbation/spill",
+            PERTURBATION_VARIANT,
+            "spill",
+        );
+        assert!(
+            ch.gone.contains(&spill),
+            "spill owned by {owner:?} at the base: gone {:?}, want divide's spill, which made no variant there",
+            ch.gone
+        );
+    }
+}
+
+/// A suite that consumes a type whose ID is the one a corpus's raw input
+/// view would have, raw: and the corpus's name, as raw::Sheet is for a
+/// corpus named :Sheet, isn't reached by type from that corpus: only the
+/// model's raw flag makes a type node the corpus's raw input view. The
+/// sheet corpus reaches it through a lift.
+#[test]
+fn test_new_matrix_raw_flag() {
+    let model = Model {
+        types: vec![
+            type_node("x::Grid", ":Sheet", false),
+            type_node("x::Sheet", "sheet", false),
+            type_node("raw::Sheet", "", false),
+        ],
+        tests: vec![
+            lift(
+                "parse",
+                "x::Sheet",
+                "raw::Sheet",
+                &["sheet"],
+                vec![path("sheet", &[])],
+            ),
+            suite(
+                "lint",
+                "raw::Sheet",
+                &["sheet"],
+                vec![path("sheet", &["parse"])],
+            ),
+        ],
+        corpora: vec![
+            corpus(":Sheet", "x::Grid", &[], vec![]),
+            corpus("sheet", "x::Sheet", &["parse", "lint"], vec![]),
+        ],
+        ..Model::default()
+    };
+    let m = new_matrix(&model);
+    let ci = m
+        .test_groups
+        .iter()
+        .position(|cg| cg.r#type == "raw::Sheet")
+        .unwrap_or_else(|| panic!("no test group of raw::Sheet in {:?}", m.test_groups));
+    let reach: Vec<(&str, bool)> = m
+        .rows
+        .iter()
+        .map(|g| (g.r#type.as_str(), g.reach[ci].by_type))
+        .collect();
+    assert_eq!(
+        reach,
+        [("x::Grid", false), ("x::Sheet", true)],
+        "reached by type"
+    );
 }
 
 /// Go: TestNewMatrixNoOwner. A perturbation with no variant that no package
@@ -1490,6 +1994,180 @@ fn test_new_matrix_conflict() {
         hypercase(&m, WIDE_A, "calc").unreached,
         BY_TYPE,
         "wide × calc: parse doesn't run over grid"
+    );
+}
+
+/// Go: TestCompareDeclinedBytes. A declined reason whose bytes changed is a
+/// member change, though its bytes that aren't UTF-8 read alike as text.
+#[test]
+fn test_compare_declined_bytes() {
+    let model = |reason: &[u8]| {
+        let mut m = sheets();
+        *section_of(&mut m.archives[0], "perturbation/renamed/declined") = Section {
+            name: "perturbation/renamed/declined".to_owned(),
+            data: base64::encode(reason),
+            base64: true,
+            ..Section::default()
+        };
+        m
+    };
+    let ch = compare(
+        &model(b"starts with \xff\xfe\n"),
+        &model(b"starts with \xfe\n"),
+        &[],
+    );
+    let got = members_of(&ch, DIVIDE_A, "calc");
+    assert!(
+        got.len() == 1
+            && got[0].input == "sheet/divide/perturbation/renamed"
+            && got[0].declined
+            && got[0].from_declined == got[0].to_declined,
+        "divide × calc's changes {got:?}, want renamed's declined section changed, its text alike"
+    );
+}
+
+/// Go: TestCompareNowDeclined. A perturbation that made a variant at the
+/// base and declines the base at the head is a member change from a case
+/// to declined, with the head's reason.
+#[test]
+fn test_compare_now_declined() {
+    let mut base = sheets();
+    base.corpora[2].rows.push(row(
+        "sheet/loop/perturbation/looped",
+        LOOP_A,
+        "perturbation/looped/",
+        PERTURBATION_VARIANT,
+        "looped",
+        vec![],
+        vec![kase("calc", "passed", "")],
+    ));
+    base.archives[1].sections.truncate(1);
+    let ch = compare(&base, &sheets(), &[]);
+    let got = member_of(&ch, LOOP_A, "calc", "sheet/loop/perturbation/looped");
+    assert!(
+        got.is_some_and(|m| m.from == STAND_CASE
+            && m.to == STAND_DECLINED
+            && m.from_outcome == "passed"
+            && m.to_declined == "the base states dangling, which looped neither gives nor keeps"),
+        "looped under calc: {got:?}, want case → declined"
+    );
+}
+
+/// Go: TestCompareGaps. A gaps line whose text changed is a member change,
+/// on a case that exists and on one it marks that doesn't, with its links;
+/// one whose links alone changed is none.
+#[test]
+fn test_compare_gaps() {
+    let linked = |issue: &str| {
+        Text(vec![
+            Segment {
+                text: "resolve misses the cycle (".to_owned(),
+                url: String::new(),
+            },
+            Segment {
+                text: format!("#{issue}"),
+                url: format!("https://example.com/sheets/issues/{issue}"),
+            },
+            Segment {
+                text: ")".to_owned(),
+                url: String::new(),
+            },
+        ])
+    };
+    let mut head = sheets();
+    head.corpora[2].rows[2].cases[1].gap = linked("10");
+    head.corpora[1].rows[0].cases[2].gap = text("evaluate should run on wide (#5)");
+    let ch = compare(&sheets(), &head, &[]);
+    let got: BTreeMap<String, &MemberChange> = ch
+        .hypercases
+        .iter()
+        .flat_map(|h| {
+            h.members
+                .iter()
+                .map(|m| (format!("{} {}", m.input, h.test), m))
+        })
+        .collect();
+    for (k, want) in [
+        (
+            "sheet/divide/perturbation/looped resolve",
+            [
+                "resolve misses the cycle (#9)",
+                "resolve misses the cycle (#10)",
+            ],
+        ),
+        (
+            "grid/wide evaluate",
+            [
+                "evaluate should run on wide (#4)",
+                "evaluate should run on wide (#5)",
+            ],
+        ),
+    ] {
+        let m = got.get(k);
+        assert!(
+            m.is_some_and(|m| m.gap
+                && plain_text(&m.from_gap) == want[0]
+                && plain_text(&m.to_gap) == want[1]),
+            "{k}: {m:?}, want its known gap changed from {:?} to {:?}",
+            want[0],
+            want[1]
+        );
+    }
+    let m = got.get("sheet/divide/perturbation/looped resolve");
+    assert!(
+        m.is_some_and(
+            |m| m.to_gap.len() == 3 && m.to_gap[1].url == "https://example.com/sheets/issues/10"
+        ),
+        "looped under resolve: its gap now {:?}, want it with its link",
+        m.map(|m| &m.to_gap)
+    );
+    let mut head = sheets();
+    head.corpora[2].rows[2].cases[1].gap = linked("9");
+    let ch = compare(&sheets(), &head, &[]);
+    assert!(
+        ch.hypercases.is_empty(),
+        "a gaps line whose links alone changed: {:?}, want no change",
+        ch.hypercases
+    );
+}
+
+/// Go: TestCompareUnrecorded. Against a base where no package owns the
+/// perturbations, so no archive records a decline, a perturbation the head
+/// records as declined, or as missing, is no change, and neither is its
+/// reason.
+#[test]
+fn test_compare_unrecorded() {
+    let mut base = no_declined(sheets());
+    for tr in &mut base.corpora[2].perturbations {
+        tr.owner = String::new();
+    }
+    let ch = compare(&base, &sheets(), &[]);
+    assert!(
+        ch.hypercases.is_empty() && ch.gone.is_empty(),
+        "owned at the head alone, with no other change, changes {ch:?}, want none"
+    );
+    let ch = compare(&sheets(), &base, &[]);
+    assert!(
+        ch.hypercases.is_empty() && ch.gone.is_empty(),
+        "owned at the base alone, with no other change, changes {ch:?}, want none"
+    );
+}
+
+/// Go: TestCompareMissingDeclined. Where both revisions record declines, a
+/// perturbation missing at the base that declined the base at the head
+/// changed standing.
+#[test]
+fn test_compare_missing_declined() {
+    let ch = compare(&no_declined(sheets()), &sheets(), &[]);
+    let found = ch
+        .hypercases
+        .iter()
+        .flat_map(|h| &h.members)
+        .any(|m| m.from == STAND_MISSING && m.to == STAND_DECLINED);
+    assert!(
+        found,
+        "declined sections added change {:?}, want a perturbation missing at the base and declined at the head",
+        ch.hypercases
     );
 }
 
@@ -1854,6 +2532,28 @@ fn test_new_matrix_conflict_typeless() {
             "{archive} × calc"
         );
     }
+}
+
+/// Go: TestCompareGoneTests. The tests only the base has are by name,
+/// whatever their order in its matrix, each with the type it consumes
+/// there.
+#[test]
+fn test_compare_gone_tests() {
+    let mut head = sheets();
+    head.tests
+        .retain(|c| c.name != "gridparse" && c.name != "evaluate");
+    for c in &mut head.corpora {
+        c.tests.retain(|t| t != "gridparse" && t != "evaluate");
+    }
+    let want = vec![
+        gone_test("evaluate", "Graph"),
+        gone_test("gridparse", "Grid"),
+    ];
+    assert_eq!(
+        compare(&sheets(), &head, &[]).tests,
+        want,
+        "tests only the base has"
+    );
 }
 
 /// Go: TestNewMatrixUndeclaredMark. A case under a test no registry lists

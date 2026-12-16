@@ -439,7 +439,7 @@ pub struct Row {
     pub flaws: Vec<Stated>,
     /// In the corpus's order of tests.
     pub cases: Vec<Case>,
-    /// The stages of its cases' paths, as Go's AddStages makes them.
+    /// The stages of its cases' paths, as [`Model::add_stages`] makes them.
     pub stages: Vec<Stage>,
 }
 
@@ -516,8 +516,8 @@ pub struct Case {
     pub paths: Vec<Vec<String>>,
     /// The addresses of the nearest cases a page opens above it, below it,
     /// before it and after it in the matrix, or, given changes, the nearest
-    /// that changed, as Go's Navigate finds them, each empty where there is
-    /// none; `None` where Navigate didn't find them.
+    /// that changed, as [`Model::navigate`] finds them, each empty where
+    /// there is none; `None` where it didn't find them.
     pub neighbours: Option<Vec<String>>,
 }
 

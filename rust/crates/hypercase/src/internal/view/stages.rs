@@ -1,15 +1,18 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/stages.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-// The types and constants of Go's stages.go. AddStages, AddSince,
-// NewLineDiff, Navigate and their helpers are not ported yet.
-
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::Text;
-use crate::internal::json;
+use super::{
+    Case, Input, InputFile, LIFT, Model, Output, Range, Row, Section, Test, Text, case_at,
+    new_variant, rows_by_input, sections_of, variant_of,
+};
+use crate::internal::{diff, json, registry};
+
+#[cfg(test)]
+mod stages_test;
 
 /// The kind of an archive's input: its base's input view, its `in/`
 /// sections. Go: StageInput.
@@ -52,7 +55,7 @@ pub struct Stage {
     pub files: Vec<StageFile>,
     /// Under the changes view, the files the stage had at the base and
     /// lacks at the head, each removed, by path: a page shows what the stage
-    /// lost beside what it has. Go's AddSince fills them.
+    /// lost beside what it has. [`Model::add_since`] fills them.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub gone: Vec<FileDiff>,
     /// The section of the test's error.txt, where its case wrote one, or
@@ -107,7 +110,7 @@ pub struct StageFile {
     pub from: Option<BTreeMap<String, Vec<Source>>>,
     /// Under the changes view, how the file differs from the file of its
     /// path in the same stage at the base, or `None` where the two have the
-    /// same bytes. Go's AddSince fills it.
+    /// same bytes. [`Model::add_since`] fills it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub since: Option<FileDiff>,
 }
@@ -178,4 +181,894 @@ pub struct Removed {
     /// The run's lines, as a diff shows them: without their newlines,
     /// quoted where they have a control character.
     pub lines: Vec<String>,
+}
+
+/// How `b`'s lines differ from `a`'s. Go: NewLineDiff.
+pub fn new_line_diff(a: &[u8], b: &[u8]) -> LineDiff {
+    let mut d = LineDiff::default();
+    let lines = diff::split_lines(a);
+    for r in diff::changed(a, b) {
+        if r.kind == b'+' {
+            d.added.push([r.b, r.b + r.n - 1]);
+            continue;
+        }
+        d.removed.push(Removed {
+            at: r.b,
+            from: r.a,
+            lines: (0..r.n)
+                .map(|k| diff::display_bytes(lines[r.a - 1 + k]))
+                .collect(),
+        });
+    }
+    d
+}
+
+/// Files a lift's case can have though it wrote none itself: inputs is
+/// among a case's files where the run doesn't run it, as one committed
+/// beside it is a file the run fails. Go: framework.
+const FRAMEWORK: [&str; 4] = ["error.txt", "stderr.txt", "failure", "inputs"];
+
+/// The section a model lacks: Go's zero Section, which a lookup of a name
+/// its map lacks gives.
+static NO_SECTION: Section = Section {
+    name: String::new(),
+    data: String::new(),
+    base64: false,
+    dropped: false,
+};
+
+/// The section of an archive's by name, or [`NO_SECTION`] where the
+/// archive, or the section, is missing. Go: `secs[name]`.
+fn section<'s>(secs: Option<&BTreeMap<&str, &'s Section>>, name: &str) -> &'s Section {
+    secs.and_then(|s| s.get(name).copied())
+        .unwrap_or(&NO_SECTION)
+}
+
+/// Each archive's sections by name, by the archive's path.
+type Sections<'m> = BTreeMap<&'m str, BTreeMap<&'m str, &'m Section>>;
+
+/// Each archive's sections by name, as [`sections_of`] gives them, with
+/// those the loader dropped among them, as a case lists an inputs file it
+/// drops. Go: allSections, in changes.go.
+fn all_sections(m: &Model) -> Sections<'_> {
+    let mut secs = BTreeMap::new();
+    for a in &m.archives {
+        let s = a
+            .sections
+            .iter()
+            .map(|sec| (sec.name.as_str(), sec))
+            .collect();
+        secs.insert(a.path.as_str(), s);
+    }
+    secs
+}
+
+impl Model {
+    /// Gives each row its stages, and each of its cases its paths and its
+    /// address, from the rows, the tests and the archives' sections. Go:
+    /// Model.AddStages.
+    pub fn add_stages(&mut self) {
+        // Each row's stages, and each of its cases' paths, which the rows
+        // are given after: a row's stager reads the model.
+        let built: Vec<Vec<(Vec<Stage>, Vec<Vec<Vec<String>>>)>> = {
+            let none = Test::default();
+            let decls: BTreeMap<&str, &Test> =
+                self.tests.iter().map(|c| (c.name.as_str(), c)).collect();
+            let (secs, all) = (sections_of(self), all_sections(self));
+            let stager = |r| Stager {
+                row: r,
+                decls: &decls,
+                none: &none,
+                secs: secs.get(r.archive.as_str()),
+                all: all.get(r.archive.as_str()),
+                stages: Vec::new(),
+                at: BTreeMap::new(),
+            };
+            self.corpora
+                .iter()
+                .map(|c| c.rows.iter().map(|r| stager(r).build(&c.name)).collect())
+                .collect()
+        };
+        for (c, rows) in self.corpora.iter_mut().zip(built) {
+            for (r, (stages, paths)) in c.rows.iter_mut().zip(rows) {
+                for (kase, p) in r.cases.iter_mut().zip(paths) {
+                    kase.address = format!("{}#{}", r.input, kase.test);
+                    kase.paths = p;
+                }
+                r.stages = stages;
+            }
+        }
+    }
+
+    /// Gives each stage of each row, under the changes view, how each of its
+    /// files differs from the file of its path in the same stage of the
+    /// input's row at `base`, the base's model, and the files that stage has
+    /// and this one lacks: a stage's files are compared as the stage shows
+    /// them, an input view's as its variant lays them out. Where the base has
+    /// no such row, or the row no such stage, every file of the stage is one
+    /// the base lacks. Go: Model.AddSince.
+    pub fn add_since(&mut self, base: &Model) {
+        // Each stage's diffs, by row, which the stages are given after: the
+        // diffs read the model.
+        let found: Vec<Vec<Vec<Since>>> = {
+            let rows = rows_by_input(base);
+            let (bsecs, hsecs) = (all_sections(base), all_sections(self));
+            self.corpora
+                .iter()
+                .map(|c| {
+                    c.rows
+                        .iter()
+                        .map(|r| {
+                            let br = rows.get(r.input.as_str()).copied();
+                            let stage = |s| since(s, r, br, &bsecs, &hsecs);
+                            r.stages.iter().map(stage).collect()
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        for (c, rows) in self.corpora.iter_mut().zip(found) {
+            for (r, stages) in c.rows.iter_mut().zip(rows) {
+                for (s, (since, gone)) in r.stages.iter_mut().zip(stages) {
+                    for (f, fd) in s.files.iter_mut().zip(since) {
+                        if fd.is_some() {
+                            f.since = fd;
+                        }
+                    }
+                    s.gone.extend(gone);
+                }
+            }
+        }
+    }
+}
+
+/// How a stage's files differ from the base's: each file's diff, or `None`
+/// where it has none, and the files the stage lost.
+type Since = (Vec<Option<FileDiff>>, Vec<FileDiff>);
+
+/// How the stage `s` of the row `r` differs from the stage with the same ID
+/// in `br`, the input's row at the base, where the base has one. `bsecs` and
+/// `hsecs` are the base's and the head's sections, as [`all_sections`]
+/// gives them. Go: the body of AddSince's loop.
+fn since(s: &Stage, r: &Row, br: Option<&Row>, bsecs: &Sections, hsecs: &Sections) -> Since {
+    let mut was: BTreeMap<&str, &Section> = BTreeMap::new();
+    let mut before: &[StageFile] = &[];
+    if let Some(br) = br {
+        if let Some(bs) = br.stages.iter().find(|x| x.id == s.id) {
+            before = &bs.files;
+            let secs = bsecs.get(br.archive.as_str());
+            for f in before {
+                was.insert(&f.path, section(secs, &f.section));
+            }
+        }
+    }
+    let mut now = BTreeSet::new();
+    let secs = hsecs.get(r.archive.as_str());
+    let mut diffs = Vec::new();
+    for f in &s.files {
+        now.insert(f.path.as_str());
+        let a = was.get(f.path.as_str()).copied();
+        let c = section(secs, &f.section);
+        diffs.push(diff_file(
+            &f.path,
+            a.unwrap_or(&NO_SECTION),
+            a.is_some(),
+            c,
+            true,
+        ));
+    }
+    let mut gone = Vec::new();
+    for f in before {
+        if !now.contains(f.path.as_str()) {
+            let fd = diff_file(&f.path, was[f.path.as_str()], true, &NO_SECTION, false);
+            gone.push(fd.expect("a file one stage lacks differs"));
+        }
+    }
+    (diffs, gone)
+}
+
+/// How a path's file differs between two stages, from `a`, the earlier's
+/// section, to `c`, the later's, where `in_a` and `in_c` say each stage has
+/// the path; or `None` where both have it with the same bytes. Go:
+/// diffFile, which gives false for `None`.
+fn diff_file(path: &str, a: &Section, in_a: bool, c: &Section, in_c: bool) -> Option<FileDiff> {
+    let mut fd = FileDiff {
+        path: path.to_owned(),
+        how: "changed".to_owned(),
+        diff: LineDiff::default(),
+    };
+    if !in_a {
+        fd.how = "added".to_owned();
+    } else if !in_c {
+        fd.how = "removed".to_owned();
+    } else if a.base64 == c.base64 && a.data == c.data {
+        return None;
+    }
+    if in_a && a.base64 || in_c && c.base64 {
+        return Some(fd);
+    }
+    fd.diff = new_line_diff(a.data.as_bytes(), c.data.as_bytes());
+    Some(fd)
+}
+
+/// The lifts of a test's paths from a corpus, nearest the test first: one
+/// with no lifts where the test records none from it, as a test no registry
+/// alone declares doesn't. Go: pathsOf.
+fn paths_of<'t>(decl: &'t Test, corpus: &str) -> Vec<&'t [String]> {
+    let mut out: Vec<&[String]> = decl
+        .paths
+        .iter()
+        .flatten()
+        .filter(|p| p.corpus == corpus)
+        .map(|p| p.lifts.as_slice())
+        .collect();
+    if out.is_empty() {
+        out.push(&[]);
+    }
+    out
+}
+
+/// Builds one row's stages. Go: stager.
+struct Stager<'a> {
+    row: &'a Row,
+    decls: &'a BTreeMap<&'a str, &'a Test>,
+    /// The declaration of a test `decls` lacks. Go: the zero Test.
+    none: &'a Test,
+    secs: Option<&'a BTreeMap<&'a str, &'a Section>>,
+    /// `secs`, with the sections the loader dropped.
+    all: Option<&'a BTreeMap<&'a str, &'a Section>>,
+    stages: Vec<Stage>,
+    /// A stage's index in `stages`, by ID.
+    at: BTreeMap<String, usize>,
+}
+
+impl<'a> Stager<'a> {
+    /// A test's declaration, or the zero one. Go: `b.decls[name]`.
+    fn decl(&self, name: &str) -> &'a Test {
+        self.decls.get(name).copied().unwrap_or(self.none)
+    }
+
+    /// The row's stages, and each of its cases' paths, from the corpus
+    /// `corpus`. Go: the body of AddStages' loop.
+    fn build(mut self, corpus: &str) -> (Vec<Stage>, Vec<Vec<Vec<String>>>) {
+        // A row's input view is its stages' first, whether or not a case's
+        // path passes it, as a row with no cases has none.
+        self.input();
+        if !self.row.prefix.is_empty() {
+            self.variant();
+        }
+        let mut paths = Vec::new();
+        for kase in &self.row.cases {
+            let mut kp = Vec::new();
+            for lifts in paths_of(self.decl(&kase.test), corpus) {
+                let p = self.path(lifts, &kase.test);
+                self.compose(&p);
+                kp.push(p);
+            }
+            paths.push(kp);
+        }
+        (self.stages, paths)
+    }
+
+    /// The stages of a path of lifts to a test, by ID, making each the row
+    /// doesn't have yet. Go: stager.path.
+    fn path(&mut self, lifts: &[String], test: &str) -> Vec<String> {
+        let mut ids = vec![self.input()];
+        if !self.row.prefix.is_empty() {
+            ids.push(self.variant());
+        }
+        for lift in lifts.iter().rev() {
+            if self.decl(lift).file {
+                ids.push(self.product(lift));
+            } else {
+                ids.push(self.own(lift));
+            }
+        }
+        if self.decl(test).kind == LIFT && self.decl(test).file {
+            ids.push(self.product(test));
+        }
+        ids.push(self.own(test));
+        ids
+    }
+
+    /// A stage's ID, adding the stage first where the row lacks it. Go:
+    /// stager.add.
+    fn add(&mut self, id: String, new_stage: impl FnOnce(&Self) -> Stage) -> String {
+        if !self.at.contains_key(&id) {
+            let mut s = new_stage(self);
+            s.id = id.clone();
+            s.same = Vec::new();
+            if s.layout.is_empty() {
+                s.layout = "files:".to_owned();
+                for f in &s.files {
+                    s.layout.push('\n');
+                    s.layout.push_str(&f.path);
+                }
+            }
+            self.at.insert(id.clone(), self.stages.len());
+            self.stages.push(s);
+        }
+        id
+    }
+
+    /// Go: stager.stage.
+    fn stage(&self, id: &str) -> &Stage {
+        &self.stages[self.at[id]]
+    }
+
+    /// The archive's input's stage. Go: stager.input.
+    fn input(&mut self) -> String {
+        self.add("in".to_owned(), |b| Stage {
+            kind: STAGE_INPUT.to_owned(),
+            layout: "input".to_owned(),
+            files: view_files(&new_variant(&Row::default(), b.secs).files),
+            ..Stage::default()
+        })
+    }
+
+    /// The row's variant's stage. Go: stager.variant.
+    fn variant(&mut self) -> String {
+        let prefix = &self.row.prefix;
+        let id = prefix.strip_suffix('/').unwrap_or(prefix).to_owned();
+        self.add(id, |b| Stage {
+            kind: STAGE_VARIANT.to_owned(),
+            name: b.row.name.clone(),
+            layout: "input".to_owned(),
+            files: view_files(&new_variant(b.row, b.secs).files),
+            ..Stage::default()
+        })
+    }
+
+    /// A file lift's product's stage. Go: stager.product.
+    fn product(&mut self, lift: &str) -> String {
+        self.add(format!("via/{lift}"), |b| {
+            let mut s = Stage {
+                kind: STAGE_PRODUCT.to_owned(),
+                name: lift.to_owned(),
+                test: lift.to_owned(),
+                ..Stage::default()
+            };
+            let kase = case_at(b.row, lift);
+            for p in kase.iter().flat_map(|k| &k.product) {
+                s.files.push(StageFile {
+                    path: p.clone(),
+                    section: format!("{}via/{lift}/{p}", b.row.prefix),
+                    description: describe(&b.decl(lift).product_files, p),
+                    ..StageFile::default()
+                });
+            }
+            if kase.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
+                s.error = format!("{}out/{lift}/error.txt", b.row.prefix);
+            }
+            s
+        })
+    }
+
+    /// A test's own files' stage: a lift's or a suite's. Go: stager.own.
+    fn own(&mut self, test: &str) -> String {
+        self.add(format!("out/{test}"), |b| {
+            let mut s = Stage {
+                kind: STAGE_TEST.to_owned(),
+                name: test.to_owned(),
+                test: test.to_owned(),
+                ..Stage::default()
+            };
+            let decl = b.decl(test);
+            if decl.kind == LIFT {
+                s.kind = STAGE_LIFT.to_owned();
+                s.opaque = !decl.file;
+            }
+            let kase = case_at(b.row, test);
+            for p in kase.iter().flat_map(|k| &k.files) {
+                s.files.push(StageFile {
+                    path: p.clone(),
+                    section: format!("{}out/{test}/{p}", b.row.prefix),
+                    description: describe(&decl.outputs, p),
+                    ..StageFile::default()
+                });
+                if !FRAMEWORK.contains(&p.as_str()) {
+                    s.opaque = false;
+                }
+            }
+            if kase.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
+                s.error = format!("{}out/{test}/error.txt", b.row.prefix);
+            }
+            s
+        })
+    }
+
+    /// The index on a path of the input view that the test of the stage at
+    /// `k` reads, or `None` for the input, which reads none: the nearest
+    /// stage on disk before the test's first, which for a file lift's own
+    /// files is its product's. Go: stager.inputOf, which gives -1 for
+    /// `None`.
+    fn input_of(&self, p: &[String], k: usize) -> Option<usize> {
+        let s = self.stage(&p[k]);
+        let mut first = k;
+        if s.kind == STAGE_LIFT && k > 0 {
+            let before = self.stage(&p[k - 1]);
+            if before.kind == STAGE_PRODUCT && before.test == s.test {
+                first = k - 1;
+            }
+        }
+        (0..first).rev().find(|&i| on_disk(self.stage(&p[i])))
+    }
+
+    /// Fills the `from` of each file of each stage on a path, to each stage
+    /// before it there. Go: stager.compose.
+    fn compose(&mut self, p: &[String]) {
+        for k in 0..p.len() {
+            let sk = self.at[&p[k]];
+            let input = self.input_of(p, k);
+            for fi in 0..self.stages[sk].files.len() {
+                self.stages[sk].files[fi]
+                    .from
+                    .get_or_insert_with(BTreeMap::new);
+                let (ranges, all) = self.map_of(&self.stages[sk], &self.stages[sk].files[fi]);
+                for e in 0..k {
+                    let mut src = self.sources(p, e, k, input, &ranges, all);
+                    if src.is_empty() && self.stage(&p[e]).kind == STAGE_LIFT {
+                        src = self.meet(p, e, &self.stages[sk].files[fi]);
+                    }
+                    if !src.is_empty() {
+                        let from = self.stages[sk].files[fi]
+                            .from
+                            .get_or_insert_with(BTreeMap::new);
+                        let had = from.entry(p[e].clone()).or_default();
+                        let mut merged = std::mem::take(had);
+                        merged.extend(src);
+                        *had = merge(merged);
+                    }
+                }
+            }
+            self.same(p, k);
+        }
+    }
+
+    /// The ranges a stage's file comes from, as its case's inputs map gives
+    /// them, and whether it comes from all of its case's input view. A
+    /// variant's file comes from the archive's input's file of its path, as
+    /// a whole. Go: stager.mapOf.
+    fn map_of(&self, s: &Stage, f: &StageFile) -> (Vec<Range>, bool) {
+        match s.kind.as_str() {
+            STAGE_INPUT => return (Vec::new(), false),
+            STAGE_VARIANT => {
+                let found = self.stage("in").files.iter().find(|g| g.path == f.path);
+                return match found {
+                    Some(g) => (
+                        vec![Range {
+                            section: g.section.clone(),
+                            ..Range::default()
+                        }],
+                        false,
+                    ),
+                    None => (Vec::new(), false),
+                };
+            }
+            _ => {}
+        }
+        let key = if s.kind == STAGE_PRODUCT {
+            format!("via/{}/{}", s.test, f.path)
+        } else {
+            f.path.clone()
+        };
+        let maps = case_at(self.row, &s.test).and_then(|k| k.inputs.as_deref());
+        match maps.into_iter().flatten().find(|m| m.path == key) {
+            Some(m) => (m.ranges.clone(), m.all),
+            None => (Vec::new(), false),
+        }
+    }
+
+    /// The files of the stage at `e` on a path that a file of the stage at
+    /// `k` comes from, by `ranges` or, with `all`, from all of the input view
+    /// at `input`. Go: stager.sources.
+    fn sources(
+        &self,
+        p: &[String],
+        e: usize,
+        k: usize,
+        input: Option<usize>,
+        ranges: &[Range],
+        all: bool,
+    ) -> Vec<Source> {
+        let es = self.stage(&p[e]);
+        let mut out = Vec::new();
+        for r in ranges {
+            if !r.bad.is_empty() {
+                continue;
+            }
+            if let Some(i) = file_index(es, &r.section) {
+                out.push(Source {
+                    file: i,
+                    lines: lines(r),
+                    ..Source::default()
+                });
+                continue;
+            }
+            for x in (e + 1..k).rev() {
+                let xs = self.stage(&p[x]);
+                if let Some(i) = file_index(xs, &r.section) {
+                    out.extend_from_slice(from_at(&xs.files[i], &p[e]));
+                    break;
+                }
+            }
+        }
+        if all {
+            match input {
+                Some(i) if i == e => {
+                    for file in 0..es.files.len() {
+                        out.push(Source {
+                            file,
+                            ..Source::default()
+                        });
+                    }
+                }
+                Some(i) if i > e => {
+                    for g in &self.stage(&p[i]).files {
+                        out.extend_from_slice(from_at(g, &p[e]));
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    /// The files of the lift's stage at `e` on a path that a later file
+    /// meets: whose sources at the lift's input view overlap the later
+    /// file's there. No inputs map names a value lift's files, so this is
+    /// how a later file pairs with them. Go: stager.meet.
+    fn meet(&self, p: &[String], e: usize, f: &StageFile) -> Vec<Source> {
+        let Some(input) = self.input_of(p, e) else {
+            return Vec::new();
+        };
+        let at = &p[input];
+        let mut out = Vec::new();
+        for (i, v) in self.stage(&p[e]).files.iter().enumerate() {
+            if overlap(from_at(v, at), from_at(f, at)) {
+                out.push(Source {
+                    file: i,
+                    at: at.clone(),
+                    ..Source::default()
+                });
+            }
+        }
+        out
+    }
+
+    /// Records, on the stage at `k` of a path, how its files differ from
+    /// each earlier stage's on the path of its layout, but where neither has
+    /// files. Go: stager.same.
+    fn same(&mut self, p: &[String], k: usize) {
+        let sk = self.at[&p[k]];
+        for e in 0..k {
+            let s = &self.stages[sk];
+            let es = self.stage(&p[e]);
+            if es.layout != s.layout
+                || es.files.len() + s.files.len() == 0
+                || s.same.iter().any(|d| d.stage == es.id)
+            {
+                continue;
+            }
+            let mut d = StageDiff {
+                stage: es.id.clone(),
+                files: Vec::new(),
+            };
+            let was: BTreeMap<&str, &str> = es
+                .files
+                .iter()
+                .map(|f| (f.path.as_str(), f.section.as_str()))
+                .collect();
+            let now: BTreeMap<&str, &str> = s
+                .files
+                .iter()
+                .map(|f| (f.path.as_str(), f.section.as_str()))
+                .collect();
+            let paths: BTreeSet<&str> = was.keys().chain(now.keys()).copied().collect();
+            for path in paths {
+                let (a, c) = (was.get(path).copied(), now.get(path).copied());
+                // Go looks up the section "" for a path a stage lacks.
+                let (sa, sc) = (
+                    section(self.all, a.unwrap_or("")),
+                    section(self.all, c.unwrap_or("")),
+                );
+                if let Some(fd) = diff_file(path, sa, a.is_some(), sc, c.is_some()) {
+                    d.files.push(fd);
+                }
+            }
+            self.stages[sk].same.push(d);
+        }
+    }
+}
+
+/// The description of the one declaration among `outs` whose pattern
+/// matches a file's path, or none where none does or more than one does.
+/// Go: describe.
+fn describe(outs: &[Output], p: &str) -> Text {
+    let patterns: Vec<&str> = outs.iter().map(|o| o.pattern.as_str()).collect();
+    match registry::one_match(&patterns, p) {
+        Some(i) => outs[i].description.clone(),
+        None => Text::default(),
+    }
+}
+
+/// An input view's files as a stage's. Go: viewFiles.
+fn view_files(files: &[InputFile]) -> Vec<StageFile> {
+    files
+        .iter()
+        .map(|f| StageFile {
+            path: f.path.clone(),
+            section: f.section.clone(),
+            ..StageFile::default()
+        })
+        .collect()
+}
+
+/// Whether a stage's files are an input view a test reads: an input, a
+/// variant's or a file lift's product. Go: onDisk.
+fn on_disk(s: &Stage) -> bool {
+    s.kind == STAGE_INPUT || s.kind == STAGE_VARIANT || s.kind == STAGE_PRODUCT
+}
+
+/// A file's sources at the stage of an ID, or none. Go: `f.From[id]`.
+fn from_at<'f>(f: &'f StageFile, id: &str) -> &'f [Source] {
+    f.from
+        .as_ref()
+        .and_then(|m| m.get(id))
+        .map_or(&[], Vec::as_slice)
+}
+
+/// Whether two files' sources at one stage share a line. Go: overlap.
+fn overlap(a: &[Source], b: &[Source]) -> bool {
+    for x in a {
+        for y in b {
+            if x.file != y.file {
+                continue;
+            }
+            if x.lines.is_empty() || y.lines.is_empty() {
+                return true;
+            }
+            for u in &x.lines {
+                for v in &y.lines {
+                    if u[0] <= v[1] && v[0] <= u[1] {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+/// The index of a stage's file that a section commits, or `None`. Go:
+/// fileIndex, which gives -1 for `None`.
+fn file_index(s: &Stage, section: &str) -> Option<usize> {
+    s.files.iter().position(|f| f.section == section)
+}
+
+/// A range's lines, or none for a whole section. Go: lines.
+fn lines(r: &Range) -> Vec<[usize; 2]> {
+    if r.start == 0 && r.end == 0 {
+        return Vec::new();
+    }
+    vec![[r.start, r.end]]
+}
+
+/// Sources with one for each file and meeting stage, by file, each with its
+/// runs of lines in order and joined where they touch, or none where some
+/// source is the whole file. Go: merge.
+fn merge(mut src: Vec<Source>) -> Vec<Source> {
+    // Go: slices.SortStableFunc.
+    src.sort_by(|a, b| a.file.cmp(&b.file).then_with(|| a.at.cmp(&b.at)));
+    let mut out: Vec<Source> = Vec::new();
+    for s in src {
+        match out.last_mut() {
+            Some(last) if last.file == s.file && last.at == s.at => {
+                if last.lines.is_empty() {
+                    continue; // already the whole file
+                }
+                if s.lines.is_empty() {
+                    last.lines = Vec::new();
+                    continue;
+                }
+                last.lines.extend(s.lines);
+            }
+            _ => out.push(s),
+        }
+    }
+    for s in &mut out {
+        s.lines = join_runs(std::mem::take(&mut s.lines));
+    }
+    out
+}
+
+/// Runs of lines sorted, with those that overlap or touch joined. Go:
+/// joinRuns.
+fn join_runs(mut runs: Vec<[usize; 2]>) -> Vec<[usize; 2]> {
+    if runs.is_empty() {
+        return Vec::new();
+    }
+    runs.sort();
+    let mut out = vec![runs[0]];
+    for r in &runs[1..] {
+        let last = out.last_mut().expect("out has a run");
+        if r[0] <= last[1] + 1 {
+            last[1] = last[1].max(r[1]);
+            continue;
+        }
+        out.push(*r);
+    }
+    out
+}
+
+/// The first of two addresses that isn't empty, or empty. Go: cmp.Or.
+fn or<'s>(a: &'s str, b: &'s str) -> &'s str {
+    if a.is_empty() { b } else { a }
+}
+
+/// A case of the model, by its corpus's index, its row's and its own.
+type CaseIndex = (usize, usize, usize);
+
+impl Model {
+    /// Gives each case a page opens its neighbours: the nearest cases a page
+    /// opens above it, below it, before it and after it, in the matrix with
+    /// every axis open, a row for each variant of each input and a place
+    /// across for each test, as a page lays them out. Given changes, that is
+    /// the inputs, the variants and the tests that changed first, as the
+    /// changes order them, then the rest; otherwise the matrix's order. A
+    /// page opens a member's case where [`Member::opens`](super::Member::opens)
+    /// says it does, or, given changes, where its change is recorded and the
+    /// head has its case. Given changes, the neighbours are only cases that
+    /// changed, the page's first purpose then: a case that didn't change has
+    /// them too, but is none of them, and where no case changed, no case has
+    /// any. A variant or a test only the base has is in no row and no place
+    /// across. Go: Model.Navigate.
+    pub fn navigate(&mut self) {
+        // The case a page opens at each row and test, or `None`, and the
+        // addresses of those a neighbour reaches, or "": given changes,
+        // only the cases that changed. The cases are given their
+        // neighbours after: these read the model.
+        let (opened, reached) = {
+            let Some(mx) = &self.matrix else {
+                return;
+            };
+            let mut inputs: BTreeMap<&str, &Input> = BTreeMap::new();
+            for g in &mx.rows {
+                for input in &g.inputs {
+                    inputs.insert(&input.archive, input);
+                }
+            }
+            let test_at: BTreeMap<&str, usize> = mx
+                .tests
+                .iter()
+                .enumerate()
+                .map(|(i, t)| (t.as_str(), i))
+                .collect();
+            // A row is an input and the index of one of its variants.
+            let mut rows: Vec<(&Input, usize)> = Vec::new();
+            let mut tests: Vec<&str> = Vec::new();
+            let mut changed: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
+            if let Some(ch) = &self.changes {
+                for h in &ch.hypercases {
+                    for mc in &h.members {
+                        changed.insert((h.archive.as_str(), h.test.as_str(), mc.input.as_str()));
+                    }
+                }
+                for ro in &ch.rows {
+                    for io in &ro.inputs {
+                        let Some(&input) = inputs.get(io.archive.as_str()) else {
+                            continue;
+                        };
+                        let mut first = BTreeSet::new();
+                        for c in &io.variants {
+                            if let Some(v) = variant_of(input, c) {
+                                rows.push((input, v));
+                                first.insert(v);
+                            }
+                        }
+                        for v in 0..input.variants.len() {
+                            if !first.contains(&v) {
+                                rows.push((input, v));
+                            }
+                        }
+                    }
+                }
+                for tg in &ch.test_groups {
+                    for to in &tg.tests {
+                        if test_at.contains_key(to.name.as_str()) && !to.gone {
+                            tests.push(&to.name);
+                        }
+                    }
+                }
+            } else {
+                for g in &mx.rows {
+                    for input in &g.inputs {
+                        for v in 0..input.variants.len() {
+                            rows.push((input, v));
+                        }
+                    }
+                }
+                tests = mx.tests.iter().map(String::as_str).collect();
+            }
+            let mut cases: BTreeMap<(&str, &str), CaseIndex> = BTreeMap::new();
+            for (ci, c) in self.corpora.iter().enumerate() {
+                for (ri, r) in c.rows.iter().enumerate() {
+                    for (k, kase) in r.cases.iter().enumerate() {
+                        cases.insert((r.input.as_str(), kase.test.as_str()), (ci, ri, k));
+                    }
+                }
+            }
+            // The case a page opens at a row and a test, or `None`, and
+            // whether its change is recorded.
+            let at = |i: usize, j: usize| -> Option<(CaseIndex, bool)> {
+                let ((input, v), t) = (rows[i], tests[j]);
+                let c = input.variants[v].input.as_str();
+                let &kase = cases.get(&(c, t))?;
+                let ch = changed.contains(&(input.archive.as_str(), t, c));
+                (input.hypercases[test_at[t]].members[v].opens || ch).then_some((kase, ch))
+            };
+            let mut opened = vec![vec![None; tests.len()]; rows.len()];
+            let mut reached = vec![vec![String::new(); tests.len()]; rows.len()];
+            for i in 0..rows.len() {
+                for j in 0..tests.len() {
+                    let Some((kase, ch)) = at(i, j) else {
+                        continue;
+                    };
+                    opened[i][j] = Some(kase);
+                    if self.changes.is_none() || ch {
+                        reached[i][j] = self.case(kase).address.clone();
+                    }
+                }
+            }
+            (opened, reached)
+        };
+        for row in &opened {
+            for kase in row.iter().flatten() {
+                self.case_mut(*kase).neighbours = Some(vec![String::new(); 4]);
+            }
+        }
+        // One pass each way along each test and each row: each case's
+        // neighbour that way is the last case reached before it.
+        let (nrows, ntests) = (opened.len(), opened.first().map_or(0, Vec::len));
+        let mut set = |i: usize, j: usize, way: usize, last: &str| {
+            if let Some(kase) = opened[i][j] {
+                let neighbours = self.case_mut(kase).neighbours.as_mut();
+                neighbours.expect("an opened case has neighbours")[way] = last.to_owned();
+            }
+        };
+        for j in 0..ntests {
+            let mut last = String::new();
+            for i in 0..nrows {
+                set(i, j, 0, &last);
+                last = or(&reached[i][j], &last).to_owned();
+            }
+            last = String::new();
+            for i in (0..nrows).rev() {
+                set(i, j, 1, &last);
+                last = or(&reached[i][j], &last).to_owned();
+            }
+        }
+        for i in 0..nrows {
+            let mut last = String::new();
+            for j in 0..ntests {
+                set(i, j, 2, &last);
+                last = or(&reached[i][j], &last).to_owned();
+            }
+            last = String::new();
+            for j in (0..ntests).rev() {
+                set(i, j, 3, &last);
+                last = or(&reached[i][j], &last).to_owned();
+            }
+        }
+    }
+
+    /// A case of the model.
+    fn case(&self, (c, r, k): CaseIndex) -> &Case {
+        &self.corpora[c].rows[r].cases[k]
+    }
+
+    /// A case of the model, to change.
+    fn case_mut(&mut self, (c, r, k): CaseIndex) -> &mut Case {
+        &mut self.corpora[c].rows[r].cases[k]
+    }
 }

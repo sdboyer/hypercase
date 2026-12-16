@@ -443,10 +443,11 @@ impl Revision for WorkTree {
     }
 
     fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error> {
-        Ok(Fs::read_dir(self, name)?
+        Ok(self
+            .read_dir_bytes(name)?
             .into_iter()
-            .map(|e| Entry {
-                name: e.name().as_bytes().to_vec(),
+            .map(|(name, e)| Entry {
+                name,
                 is_dir: e.is_dir(),
                 r#type: e.type_bits(),
             })
