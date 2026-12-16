@@ -1197,6 +1197,48 @@ fn test_navigate_changed() {
     );
 }
 
+/// Given changes, a test they mark gone has no place across, though the
+/// matrix has it: its cases open nowhere, so they have no neighbours and
+/// are no case's, even x × a, whose change is recorded. No test of Go's
+/// fails where Navigate places a test the changes mark gone.
+#[test]
+fn test_navigate_gone_test() {
+    let mut m = grid();
+    m.changes = Some(Changes {
+        hypercases: vec![
+            bytes_changed("testdata/sheet/y.txtar", "c", "sheet/y"),
+            bytes_changed("testdata/sheet/x.txtar", "a", "sheet/x"),
+        ],
+        rows: vec![RowOrder {
+            group: 0,
+            inputs: vec![
+                input_order("testdata/sheet/x.txtar", &[], false),
+                input_order("testdata/sheet/y.txtar", &[], false),
+            ],
+            ..RowOrder::default()
+        }],
+        test_groups: vec![TestGroupOrder {
+            group: 0,
+            tests: vec![
+                test_order("c", false),
+                test_order("a", true),
+                test_order("b", false),
+            ],
+            ..TestGroupOrder::default()
+        }],
+        ..Changes::default()
+    });
+    let mut want = want_neighbours(&[
+        ("sheet/x#c", ["", "sheet/y#c", "", ""]),
+        ("sheet/x/variant/v#b", ["", "", "", ""]),
+        ("sheet/y#b", ["", "", "sheet/y#c", ""]),
+        ("sheet/y#c", ["", "", "", ""]),
+    ]);
+    want.insert("sheet/x#a".to_owned(), None);
+    want.insert("sheet/x/variant/v#a".to_owned(), None);
+    assert_eq!(neighbours(m), want, "the neighbours, a marked gone");
+}
+
 /// Plain text of one segment.
 fn text(s: &str) -> Text {
     Text(vec![Segment {
