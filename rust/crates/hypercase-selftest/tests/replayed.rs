@@ -2,8 +2,8 @@
 
 //! Every vendored transcript is replayed by a self-test, one that compares
 //! its run with the transcript, but those `unreplayed.txt` lists, each with
-//! a reason, and those of the tests `pending.txt` lists, which may fail
-//! before they compare. Nothing else fails on a transcript that no
+//! a reason, and those of the tests `pending.txt` lists, some of which may
+//! fail before they compare. Nothing else fails on a transcript that no
 //! self-test replays.
 //!
 //! Which transcripts the self-tests replay is known only once they have
