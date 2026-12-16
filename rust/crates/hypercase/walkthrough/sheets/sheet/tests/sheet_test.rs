@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/walkthrough/sheets/sheet/sheet_test.go (8359db6).
+// Ported from github.com/sdboyer/hypercase/walkthrough/sheets/sheet/sheet_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -525,6 +525,33 @@ fn test_parse_fs() {
     }
 }
 
+/// Go: TestRefs. Refs gives every cell, a number's with no references, and
+/// each formula's references once, in the order they first appear, a
+/// missing cell's included.
+#[test]
+fn test_refs() {
+    let p = sheet::parse(&map_fs(&[
+        ("sheet/A1", "=B1*B1+C1"),
+        ("sheet/B1", "2"),
+        ("sheet/C1", "=D1-A1"),
+    ]))
+    .unwrap_or_else(|err| panic!("{err}"));
+    let want: BTreeMap<String, Vec<String>> = [
+        ("A1", vec!["B1", "C1"]),
+        ("B1", vec![]),
+        ("C1", vec!["D1", "A1"]),
+    ]
+    .into_iter()
+    .map(|(name, refs)| {
+        (
+            name.to_owned(),
+            refs.into_iter().map(str::to_owned).collect(),
+        )
+    })
+    .collect();
+    assert_eq!(p.refs(), want);
+}
+
 /// Go: TestResolve.
 #[test]
 fn test_resolve() {
@@ -667,6 +694,11 @@ fn test_format_cells() {
         "Format"
     );
     assert_eq!(p.formulas().join(" "), "C1 B2", "Formulas");
+    assert_eq!(
+        String::from_utf8(sheet::format_all(&p)).expect("UTF-8"),
+        "A1 3\nC1 =A1 / 2\nA2 4\nB2 =A1\n",
+        "FormatAll"
+    );
     let p = sheet::parse(&sheet_fs(&cells(&[("A1", "3")]))).unwrap_or_else(|err| panic!("{err}"));
     let got = sheet::format(&p);
     assert!(
@@ -678,6 +710,14 @@ fn test_format_cells() {
     assert!(
         got.is_empty(),
         "Formulas of a sheet with no formulas: got {got:?}"
+    );
+    // A number prints in canonical form, as a formula's numbers do.
+    let p = sheet::parse(&sheet_fs(&cells(&[("A1", "007.50"), ("B1", "2.000")])))
+        .unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(
+        String::from_utf8(sheet::format_all(&p)).expect("UTF-8"),
+        "A1 7.5\nB1 2\n",
+        "FormatAll of numbers"
     );
 }
 
@@ -1580,4 +1620,167 @@ fn test_positions() {
 fn test_codes() {
     assert_eq!(sheet::CODES.join(" "), "S101 S201 S202", "Codes");
     assert_eq!(sheet::CSV_CODES.join(" "), "C101 C102 C103", "CSVCodes");
+}
+
+// Ported from github.com/sdboyer/hypercase/walkthrough/sheets/sheet/iterative_test.go
+// (95db1046), which shares this file's helpers.
+
+/// Go: TestEvalCellsIterative. The two evaluators give the same table for
+/// every sheet, and the same error: eval_cells_fs orders the cells and then
+/// computes them, and eval_cells_iterative_fs computes them in passes.
+#[test]
+fn test_eval_cells_iterative() {
+    let table = |a1: &str, b1: &str, a2: &str, b2: &str| {
+        let row = |name: &str, a: &str, b: &str| format!("{name} | {a:<7} | {b:<7} |\n");
+        format!(
+            "  |    A    |    B    |\n--+---------+---------+\n{}{}",
+            row("1", a1, b1),
+            row("2", a2, b2)
+        )
+    };
+    let big = big_number();
+    let big_times_ten = format!("={big}*10");
+    // Each wants the table, or describe when the sheet has no values.
+    let tests = [
+        row("empty", &[], &table("", "", "", "")),
+        row(
+            "numbers",
+            &[("A1", "4"), ("B2", "2.50")],
+            &table("4", "", "", "2.5"),
+        ),
+        row(
+            "twice",
+            &[("A1", "=B1*2"), ("B1", "3")],
+            &table("6", "3", "", ""),
+        ),
+        row(
+            "a pass per cell",
+            &[
+                ("A1", "=B1+1"),
+                ("B1", "=A2+1"),
+                ("A2", "=B2+1"),
+                ("B2", "1"),
+            ],
+            &table("4", "3", "2", "1"),
+        ),
+        row(
+            "one pass",
+            &[
+                ("A1", "1"),
+                ("B1", "=A1+1"),
+                ("A2", "=B1+1"),
+                ("B2", "=A2+1"),
+            ],
+            &table("1", "2", "3", "4"),
+        ),
+        row(
+            "shared",
+            &[("A1", "=B2"), ("B1", "=B2"), ("A2", "=A1+B1"), ("B2", "1")],
+            &table("1", "1", "2", "1"),
+        ),
+        row(
+            "repeated reference",
+            &[("A1", "=B1*B1"), ("B1", "3")],
+            &table("9", "3", "", ""),
+        ),
+        row(
+            "a cell off the table",
+            &[("A1", "=C1+1"), ("C1", "=D1*2"), ("D1", "5")],
+            &table("11", "", "", ""),
+        ),
+        row(
+            "division by zero passes through",
+            &[("A1", "=1/0"), ("B1", "=A1*0+1")],
+            &table("#DIV/0!", "#DIV/0!", "", ""),
+        ),
+        row(
+            "left fault wins",
+            &[
+                ("A1", "=1/0"),
+                ("B1", &big_times_ten),
+                ("A2", "=A1+B1"),
+                ("B2", "=B1+A1"),
+            ],
+            &table("#DIV/0!", "#NUM!", "#DIV/0!", "#NUM!"),
+        ),
+        row(
+            "negative zero",
+            &[("A1", "=(0-1)*0")],
+            &table("0", "", "", ""),
+        ),
+        row(
+            "loop",
+            &[("A1", "=B1"), ("B1", "=A1")],
+            "S201 A1 -> B1 -> A1: cycle @A1 cells/A1:1 @B1 cells/B1:1",
+        ),
+        row(
+            "self",
+            &[("A1", "=A1")],
+            "S201 A1 -> A1: cycle @A1 cells/A1:1",
+        ),
+        row(
+            "cycle past a cell",
+            &[("A1", "=B1"), ("B1", "=A2"), ("A2", "=B1*2")],
+            "S201 B1 -> A2 -> B1: cycle @B1 cells/B1:1 @A2 cells/A2:1",
+        ),
+        row(
+            "cycle starts at its first cell",
+            &[("A1", "=A2"), ("A2", "=B1"), ("B1", "=A2")],
+            "S201 B1 -> A2 -> B1: cycle @B1 cells/B1:1 @A2 cells/A2:1",
+        ),
+        row(
+            "the first of two cycles",
+            &[("A1", "=B1"), ("B1", "=A1"), ("A2", "=B2"), ("B2", "=A2")],
+            "S201 A1 -> B1 -> A1: cycle @A1 cells/A1:1 @B1 cells/B1:1",
+        ),
+        row(
+            "cycle past a reference with a value",
+            &[("A1", "=B2+B1"), ("B1", "=B1"), ("B2", "1")],
+            "S201 B1 -> B1: cycle @B1 cells/B1:1",
+        ),
+        row(
+            "the cycle of the first reference",
+            &[("A1", "=A2+B1"), ("B1", "=B1"), ("A2", "=A2")],
+            "S201 A2 -> A2: cycle @A2 cells/A2:1",
+        ),
+        row(
+            "cycle with cells that have values",
+            &[("A1", "1"), ("B1", "=A1+A2"), ("A2", "=B2"), ("B2", "=B1")],
+            "S201 B1 -> A2 -> B2 -> B1: cycle @B1 cells/B1:1 @A2 cells/A2:1 @B2 cells/B2:1",
+        ),
+        row(
+            "dangling",
+            &[("A1", "=B1*2")],
+            "S202 A1: B1 doesn't exist @A1 cells/A1:1",
+        ),
+        row(
+            "dangling before cycle",
+            &[("A1", "=A1"), ("B1", "=A2")],
+            "S202 B1: A2 doesn't exist @B1 cells/B1:1",
+        ),
+        row(
+            "malformed",
+            &[("A1", "=B1 +")],
+            "S101 A1: unexpected end of formula @A1 cells/A1:1",
+        ),
+    ];
+    type Eval = fn(&dyn Fs) -> Result<Vec<u8>, BoxError>;
+    let evaluators: [(&str, Eval); 2] = [
+        ("EvalCellsFS", sheet::eval_cells_fs),
+        ("EvalCellsIterativeFS", sheet::eval_cells_iterative_fs),
+    ];
+    for tt in &tests {
+        let fsys: MapFs = tt
+            .cells
+            .iter()
+            .map(|(name, data)| (format!("cells/{name}"), data.as_bytes().to_vec()))
+            .collect();
+        for (name, eval) in evaluators {
+            let got = match eval(&fsys) {
+                Ok(out) => String::from_utf8(out).expect("UTF-8"),
+                Err(err) => describe(&fsys, Some(&err)),
+            };
+            assert_eq!(got, tt.want, "{}: {name}", tt.name);
+        }
+    }
 }

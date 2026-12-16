@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/walkthrough/sheets/sheet/sheet.go (368a072).
+// Ported from github.com/sdboyer/hypercase/walkthrough/sheets/sheet/sheet.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Evaluates spreadsheets kept as files.
@@ -28,10 +28,12 @@ mod csv;
 mod error;
 mod eval;
 mod formula;
+mod iterative;
 mod r#loop;
 mod r#move;
 mod name;
 mod resolve;
+mod table;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -43,11 +45,16 @@ pub use calc::calc;
 pub use csv::{field_lines, import_csv};
 pub use error::{CODES, CSV_CODES, Error, Position, positions};
 pub use eval::Values;
+pub use iterative::eval_cells_iterative_fs;
 pub use r#loop::{r#loop, loopable};
 pub use r#move::{movable, move_down};
 pub use resolve::{Graph, resolve};
+pub use table::{
+    eval_cells_fs, eval_table, eval_table_fs, loop_table, loopable_table, parse_table_fs,
+};
 
 use error::{CODE_MALFORMED, new_error};
+use eval::append_value;
 use formula::{Expr, Parser, TokenKind, append_expr, lex, parse_formula, parse_number, refs_of};
 use name::{Pos, compare_names, parse_name};
 
@@ -94,6 +101,16 @@ impl Parsed {
             .map(|c| c.name.clone())
             .collect()
     }
+
+    /// For every cell, by its name, the cells its formula refers to, each
+    /// once, in the order they first appear: none for a number. Go returns
+    /// a map; this one is ordered by name.
+    pub fn refs(&self) -> BTreeMap<String, Vec<String>> {
+        self.cells
+            .iter()
+            .map(|c| (c.name.clone(), c.refs.clone()))
+            .collect()
+    }
 }
 
 /// Prints each formula cell and its formula in canonical form, one per
@@ -107,6 +124,26 @@ pub fn format(p: &Parsed) -> Vec<u8> {
         b.extend_from_slice(c.name.as_bytes());
         b.extend_from_slice(b" =");
         append_expr(&mut b, formula);
+        b.push(b'\n');
+    }
+    b
+}
+
+/// Prints every cell, one per line, in cell order: a formula cell as
+/// [`format`] prints it, and a number cell as its number in canonical form:
+/// A2 4.
+pub fn format_all(p: &Parsed) -> Vec<u8> {
+    let mut b = Vec::new();
+    for c in &p.cells {
+        b.extend_from_slice(c.name.as_bytes());
+        b.push(b' ');
+        match &c.formula {
+            None => append_value(&mut b, c.value),
+            Some(formula) => {
+                b.push(b'=');
+                append_expr(&mut b, formula);
+            }
+        }
         b.push(b'\n');
     }
     b

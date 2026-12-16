@@ -103,16 +103,16 @@ impl Graph {
     }
 }
 
-struct Evaluator<'a> {
-    vals: &'a Values,
+pub(crate) struct Evaluator<'a> {
+    pub(crate) vals: &'a Values,
     /// Some division in the formula had a zero divisor.
-    divided: bool,
+    pub(crate) divided: bool,
 }
 
 impl Evaluator<'_> {
     /// Go: evaluator.eval, whose panic on an unknown expression the enum
     /// rules out.
-    fn eval(&mut self, e: &Expr) -> f64 {
+    pub(crate) fn eval(&mut self, e: &Expr) -> f64 {
         match e {
             Expr::Number(v) => *v,
             // Go reads a missing name as 0.
