@@ -2682,12 +2682,15 @@ fn test_strip_toys() {
 /// each root's cli package writes.
 ///
 /// Go runs a package's TestReport, of its report_test.go, with go test
-/// -run=^TestReport$, and its TestCorpus, of corpus_test.go, so. Here each
-/// is the package's test target of that file's name, report_test and
-/// corpus_test, as the toy's packages name a Go test file's port, and each
-/// package is named for its directory, as the toy's are. A report test is
-/// report_test's test_report, which is of the slow tier, so it runs with
-/// --ignored. Like test_strip_toys, this test is of the slow tier too.
+/// -run=^TestReport$, and its TestCorpus so, which is of corpus_test.go in
+/// the walkthrough's steps and of evaluate_test.go in the tutorial's. Here
+/// each is the package's test target of that file's name, report_test,
+/// corpus_test or evaluate_test, as the toy's packages name a Go test
+/// file's port. Go names each package by its directory, and cargo takes
+/// the name its manifest gives it, as tutorial-step09 for tutorial/step09.
+/// A report test is report_test's test_report, which is of the slow tier,
+/// so it runs with --ignored. Like test_strip_toys, this test is of the
+/// slow tier too.
 #[test]
 #[ignore = "slow: runs cargo test in a copy of the walkthrough's toy"]
 fn test_strip_toys_report_first() {
@@ -2709,22 +2712,26 @@ fn test_strip_toys_report_first() {
         }
     }
     assert!(!reports.is_empty(), "the toy commits no report");
+    let names: Vec<String> = pkgs.iter().map(|pkg| package_name(&want, pkg)).collect();
     let update = [(SHEETS_VAR, "1")];
-    // cargo test's arguments that run the test target `target` of each of
-    // the packages: Go's go test -run=^TestX$ over them.
-    let targets = |target: &'static str| {
+    // cargo test's arguments that run the test targets `tests` of each of
+    // the packages, each of which has one of them: Go's go test
+    // -run=^TestX$ over them.
+    let targets = |tests: &[&'static str]| {
         let mut args = vec!["test"];
-        for pkg in &pkgs {
-            args.extend(["-p", *pkg]);
+        for name in &names {
+            args.extend(["-p", name.as_str()]);
         }
-        args.extend(["--test", target]);
+        for t in tests {
+            args.extend(["--test", *t]);
+        }
         args
     };
     let reports_first = |state: &str| {
         for p in &reports {
             osfs::remove(&fs::join(&[dir, p])).unwrap_or_else(|err| panic!("{err}"));
         }
-        let mut args = targets("report_test");
+        let mut args = targets(&["report_test"]);
         args.extend(["--", "--ignored", "--exact", "test_report"]);
         toy.cargo(&update, &args);
         let got = tree(dir);
@@ -2743,7 +2750,7 @@ fn test_strip_toys_report_first() {
     };
 
     reports_first("With every corpus stripped");
-    toy.cargo(&update, &targets("corpus_test"));
+    toy.cargo(&update, &targets(&["corpus_test", "evaluate_test"]));
     let files = tree(dir);
     for pkg in &pkgs {
         let p = format!("{pkg}/testdata/sheet/prices.txtar");
@@ -2757,6 +2764,18 @@ fn test_strip_toys_report_first() {
         );
     }
     reports_first("After the update of the report tests' own packages alone");
+}
+
+/// The name of the package whose directory is `pkg` in the toy's `files`:
+/// the first name its manifest gives, since each of the toy's manifests
+/// begins with its package table.
+fn package_name(files: &BTreeMap<String, String>, pkg: &str) -> String {
+    let manifest = format!("{pkg}/Cargo.toml");
+    at(files, &manifest)
+        .lines()
+        .find_map(|l| l.strip_prefix("name = \"")?.strip_suffix('"'))
+        .unwrap_or_else(|| panic!("{manifest} names no package"))
+        .to_owned()
 }
 
 /// A copy of the walkthrough's toy, whose directory in the copy is `dir`,
