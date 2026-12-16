@@ -110,7 +110,7 @@ fn row(input: &str, archive: &str, prefix: &str, kind: &str, name: &str, cases: 
 /// product is grid.txt; render a suite of Grid, through layout and parse,
 /// and format one of Parsed, through parse. divide has a hand-written
 /// variant, wide, which replaces B1 and adds D1. Go: layouts.
-fn layouts() -> Model {
+pub(crate) fn layouts() -> Model {
     Model {
         format: 12,
         packages: vec![Package {
@@ -935,7 +935,7 @@ fn grid_case(test: &str) -> Case {
 /// A model of one corpus whose cases open in some of three suites' tests:
 /// x's base opens in a and c, its variant v in a and b, and y's base in b
 /// and c. Go: grid.
-fn grid() -> Model {
+pub(crate) fn grid() -> Model {
     let suite = |name: &str| Test {
         consumes: "Sheet".to_owned(),
         ..sheet_test(name, SUITE, &[])

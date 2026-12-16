@@ -1109,6 +1109,49 @@ fn test_view_since() {
     );
 }
 
+/// The model has its to-do lists, as BuildView gives it them with
+/// Model.AddTodo: x × calc, which failed with no gaps line, is the one case
+/// to do, a failure, which opens at its input and calc's outputs. The JSON
+/// is Go's, from BuildView over the same tree. Go tests the lists through
+/// BuildView only with the view command's golden.
+#[test]
+fn test_view_todo() {
+    let suite = Suite {
+        name: "calc".to_owned(),
+        description: "Runs calc.".to_owned(),
+        consumes: RAW_INPUT.to_owned(),
+        corpora: strs(&["sheet"]),
+        paths: vec![Path {
+            corpus: "sheet".to_owned(),
+            ..Path::default()
+        }],
+        probe: Some(false),
+        ..Suite::default()
+    };
+    let g = gittest::Repo::new();
+    g.write(&workspace(&[
+        ("testdata/hypercase.json", root_registry(vec![suite])),
+        (
+            "testdata/sheet/x.txtar",
+            "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/failure --\nwrong\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n".to_owned(),
+        ),
+    ]));
+    g.commit("the toy");
+    let m = build_view(&ViewOptions {
+        dir: g.dir.clone(),
+        env: Some(gittest::env()),
+        ..ViewOptions::default()
+    })
+    .unwrap_or_else(|err| panic!("{err}"));
+    let got = json::marshal(&m.todo).expect("the to-do lists encode");
+    let want = r#"{"lists":[{"kind":"failed","n":1,"groups":[{"kind":"failed","cases":[{"archive":"testdata/sheet/x.txtar","name":"sheet/x","input":"sheet/x","kind":"base","test":"calc","address":"sheet/x#calc","key":"sheet/x#calc","l":"in","r":"out/calc","standing":"case"}]}]}]}"#;
+    assert_eq!(
+        String::from_utf8_lossy(&got),
+        want,
+        "the model's to-do lists, as JSON"
+    );
+}
+
 /// Go: TestUnreadableAdvice. A registry of a newer format than this
 /// hypercase reads, in the working tree, is read by the hypercase its
 /// workspace requires; at a commit, by the commit's. Go's advice runs go
