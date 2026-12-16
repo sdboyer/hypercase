@@ -865,6 +865,50 @@ fn test_stage_since() {
     }
 }
 
+/// A second AddSince leaves in place a file's diff from the first where
+/// the second base has the file's bytes: divide's parsed.txt keeps its diff
+/// from a base where C1 is 3 after a call with a base the same as the head.
+/// Go's tests call AddSince once on a model.
+#[test]
+fn test_stage_since_twice() {
+    let (mut head, mut base, mut same) = (layouts(), layouts(), layouts());
+    for sec in &mut base.archives[0].sections {
+        if sec.name == "out/parse/parsed.txt" {
+            sec.data = "A1 = B1 / C1\nB1 = 4\nC1 = 3\n".to_owned();
+        }
+    }
+    for m in [&mut head, &mut base, &mut same] {
+        m.add_stages();
+    }
+    head.add_since(&base);
+    head.add_since(&same);
+    let mut got = BTreeMap::new();
+    let mut gone = Vec::new();
+    for r in &head.corpora[0].rows {
+        for s in &r.stages {
+            for f in &s.files {
+                if let Some(d) = &f.since {
+                    got.insert(format!("{} {} {}", r.input, s.id, f.path), d.clone());
+                }
+            }
+            gone.extend(s.gone.iter().cloned());
+        }
+    }
+    let want = BTreeMap::from([(
+        "sheet/divide out/parse parsed.txt".to_owned(),
+        file_diff(
+            "parsed.txt",
+            "changed",
+            line_diff(&[[3, 3]], vec![removed(3, 3, &["C1 = 3"])]),
+        ),
+    )]);
+    assert_eq!(got, want, "the files' diffs since the base, after both");
+    assert!(
+        gone.is_empty(),
+        "the stages' files gone since the base: {gone:?}, want none"
+    );
+}
+
 /// Go: TestLineDiff. A line diff marks the later file's added lines by
 /// number, and gives each run of the earlier's removed lines with its text
 /// and the later's line it comes before.
