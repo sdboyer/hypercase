@@ -26,7 +26,7 @@ use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Property, Range, Render
 use crate::harness::{self, CaseRun, NodeRun, Plan, Selection};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
-use crate::internal::{diff, osfs, registry, root as introot, shell, walk};
+use crate::internal::{cases, diff, osfs, registry, root as introot, shell, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
 use crate::stages::{
@@ -227,7 +227,8 @@ pub(crate) struct Runner {
     pub(crate) owned: HashSet<*const Perturbation>,
     /// Each file lift's product's corpus type.
     pub(crate) products: HashMap<LiftKey, Rc<RegisteredType>>,
-    /// The corpus checks and the hypotheses, sorted by name.
+    /// The corpus checks, the hypotheses and the cross-checks, sorted by
+    /// name.
     pub(crate) checks: Vec<RegisteredCheck>,
     /// Each hypothesis's predicate's corpus directories, sorted, by the
     /// hypothesis's name.
@@ -646,6 +647,10 @@ impl Runner {
                         "the hypothesis {} has no description.\nAdd one: it says what the hypothesis claims, in prose.",
                         c.name
                     )),
+                    CheckOf::CrossCheck(_) => t.error(format_args!(
+                        "the cross-check {} has no description.\nAdd one: it says what the cross-check's tests have in common, in prose.",
+                        c.name
+                    )),
                     CheckOf::Corpus(_) => t.error(format_args!(
                         "the corpus check {} has no description.\nAdd one: it says what the check asserts, in prose.",
                         c.name
@@ -884,6 +889,13 @@ pub(crate) struct AnInput {
     pub(crate) flaws: Vec<String>,
     /// The lines that mark the input's cases.
     pub(crate) gaps: Vec<Gap>,
+    /// For a hand-written variant, the base's `variant/*` lines, by test,
+    /// and the base, whose failures they match. Go: shared and base.
+    pub(crate) shared: BTreeMap<String, Gap>,
+    pub(crate) base: Option<Rc<AnInput>>,
+    /// What this run learned of the input's cases that the base's
+    /// `variant/*` lines turn on.
+    pub(crate) seen: RefCell<CasesSeen>,
     /// What the input's cases read, once the input has its view.
     pub(crate) state: RefCell<Option<Rc<InputState>>>,
     /// The perturbation whose variant the input is, if any.
@@ -920,9 +932,38 @@ pub(crate) fn new_input(
         a: pc.a.clone(),
         flaws,
         gaps,
+        shared: BTreeMap::new(),
+        base: None,
+        seen: RefCell::new(CasesSeen::default()),
         state: RefCell::new(None),
         tr: None,
         lift_cleanups: RefCell::new(Vec::new()),
+    }
+}
+
+/// What a run learned of an input's cases, by test: the tests whose case
+/// it judged, those whose test ran, the failure of each whose test failed,
+/// those whose test panicked, those a `variant/*` line of the base's
+/// marked, and those it would have marked but that the case's test
+/// panicked in this run. Go: anInput's judged, ran, failures, panics,
+/// byShared and byPanic.
+#[derive(Default)]
+pub(crate) struct CasesSeen {
+    judged: BTreeSet<String>,
+    ran: BTreeSet<String>,
+    failures: BTreeMap<String, Vec<u8>>,
+    panics: BTreeSet<String>,
+    by_shared: BTreeSet<String>,
+    by_panic: BTreeSet<String>,
+}
+
+/// Puts `test` in `set` where `is` is true, and takes it out otherwise.
+/// Go: assigning a map[string]bool's entry.
+fn put(set: &mut BTreeSet<String>, test: &str, is: bool) {
+    if is {
+        set.insert(test.to_owned());
+    } else {
+        set.remove(test);
     }
 }
 
@@ -1020,14 +1061,119 @@ impl AnInput {
         state.made = Some(Rc::new(made));
     }
 
-    /// The known gap that marks a test's case, if any.
+    /// The input's own known gap that marks a test's case, if any: a line
+    /// of the input's gaps, or, for a perturbation's variant, one of the
+    /// base's that names the perturbation.
     pub(crate) fn gap(&self, test: &str) -> Option<&Gap> {
         self.gaps.iter().find(|g| g.test == test)
     }
 
+    /// The known gap that marks a test's case, if any, given `out`, the
+    /// case's run: the input's own, or, for a hand-written variant whose
+    /// own gaps don't mark the case, the base's `variant/*` line for the
+    /// test, where the case's test failed with the base's failure, byte
+    /// for byte, and didn't panic. Where the case's test didn't run, `out`
+    /// being none or having no T, as where lifting stopped before it or
+    /// its probe skipped it, failed or panicked, the case's committed files
+    /// and the base's say how they failed, as [`cases::marks`] reads them,
+    /// so that the run, like everything that reads the archive, takes the
+    /// case as marked. Go: mark.
+    pub(crate) fn mark(&self, test: &str, out: Option<&Called>) -> Option<&Gap> {
+        if let Some(g) = self.gap(test) {
+            return Some(g);
+        }
+        let g = self.shared.get(test)?;
+        let base = self.base.as_ref().expect("a hand-written variant's base");
+        let (out, t) = match out {
+            Some(out @ Called { t: Some(t), .. }) => (out, t),
+            _ => {
+                put(&mut self.seen.borrow_mut().by_panic, test, false);
+                let a = self.a.archive();
+                let want = a.section(&base.out(test, FAILURE_FILE))?;
+                if !cases::commits_failure(a, &self.prefix, test, want) {
+                    return None;
+                }
+                return Some(g);
+            }
+        };
+        let (failed, failure) = {
+            let st = t.st();
+            (st.failed, st.failure())
+        };
+        let shares = base
+            .failure(test)
+            .is_some_and(|want| failed && failure == want);
+        put(
+            &mut self.seen.borrow_mut().by_panic,
+            test,
+            shares && out.panicked,
+        );
+        if !shares || out.panicked {
+            return None;
+        }
+        Some(g)
+    }
+
+    /// The input's failure on a test, if it has one: what the test said
+    /// where the input's case's test ran in this run and failed, or the
+    /// failure file the input commits for the case where its test didn't
+    /// run, as under a filter that leaves the case out, or where lifting
+    /// stopped before it or its probe said no or panicked. A case whose
+    /// committed files are its run's commits its run's failure. Go:
+    /// failure.
+    pub(crate) fn failure(&self, test: &str) -> Option<Vec<u8>> {
+        let seen = self.seen.borrow();
+        if seen.ran.contains(test) {
+            return seen.failures.get(test).cloned();
+        }
+        self.a
+            .archive()
+            .section(&self.out(test, FAILURE_FILE))
+            .map(<[u8]>::to_vec)
+    }
+
+    /// The section that has a gaps line that marks the input's cases: the
+    /// base's gaps for a `variant/*` line, and the input's own otherwise.
+    /// Go: gapsOf.
+    pub(crate) fn gaps_of(&self, g: &Gap) -> &str {
+        if g.variants { GAPS } else { &self.gaps_at }
+    }
+
     /// A gaps line, in a message.
     pub(crate) fn gap_at(&self, g: &Gap) -> String {
-        format!("{}, line {},", self.gaps_at, g.line)
+        format!("{}, line {},", self.gaps_of(g), g.line)
+    }
+
+    /// Records that this run judged a test's case. Go: c.judged[test] =
+    /// true.
+    fn judged(&self, test: &str) {
+        self.seen.borrow_mut().judged.insert(test.to_owned());
+    }
+
+    /// Records whether a `variant/*` line of the base's marks a test's
+    /// case, given the line that marks it, if any. Go: c.byShared[test] =
+    /// marked && gap.Variants.
+    fn by_shared(&self, test: &str, gap: Option<&Gap>) {
+        put(
+            &mut self.seen.borrow_mut().by_shared,
+            test,
+            gap.is_some_and(|g| g.variants),
+        );
+    }
+
+    /// Records how a test's case ran: whether its test ran, its failure if
+    /// it failed, and whether it panicked. Go: the assignments of c.ran,
+    /// c.failures and c.panics in runCase.
+    fn ran(&self, test: &str, out: &Called) {
+        let mut seen = self.seen.borrow_mut();
+        put(&mut seen.ran, test, out.t.is_some());
+        if let Some(t) = &out.t {
+            let st = t.st();
+            if st.failed {
+                seen.failures.insert(test.to_owned(), st.failure());
+            }
+        }
+        put(&mut seen.panics, test, out.panicked && !out.in_probe);
     }
 
     /// The prefix of a test's files in the input.
@@ -1075,11 +1221,14 @@ impl AnInput {
 /// once. Go: runArchive, as the archive's subtest runs it.
 fn emit_archive(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedArchive>) {
     plan.archive(&pc.name);
-    let gaps =
-        pc.a.gaps()
-            .into_iter()
-            .filter(|g| g.perturbation.is_empty())
-            .collect();
+    let (mut gaps, mut shared) = (Vec::new(), Vec::new());
+    for g in pc.a.gaps() {
+        if g.variants {
+            shared.push(g);
+        } else if g.perturbation.is_empty() {
+            gaps.push(g);
+        }
+    }
     let base = Rc::new(new_input(
         p,
         pc,
@@ -1100,17 +1249,115 @@ fn emit_archive(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedArch
         });
     }
     emit_cases(plan, &base, &p.tests, &w);
+    let shared = Rc::new(shared);
+    // The hand-written variants whose nodes ran.
+    let hand: Rc<RefCell<Vec<Rc<AnInput>>>> = Rc::default();
     for vi in 0..pc.variants.len() {
-        emit_variant(plan, p, pc, vi, &w);
+        emit_variant(plan, p, pc, vi, &base, &shared, &hand, &w);
     }
-    let pc = pc.clone();
+    let (p, pc) = (p.clone(), pc.clone());
     plan.work(move |r, t| {
+        r.marked_none(t, &p, &pc, &base, &shared, &hand.borrow());
         if r.update {
             r.write(t, &pc, &w.borrow());
         }
         base.run_lift_cleanups(t);
     });
     plan.end();
+}
+
+impl Runner {
+    /// Fails the archive's node for each of the base's `variant/*` lines,
+    /// `shared`, that marks no case: the package runs the line's test, and
+    /// this run judged every hand-written variant's case of it, `hand`
+    /// having those whose nodes ran, and the line marked none. A run that
+    /// leaves a hand-written variant's case out, as the harness's filter
+    /// can, doesn't judge the line. Go: markedNone.
+    fn marked_none(
+        &self,
+        t: &mut NodeRun<'_>,
+        p: &CorpusPlan,
+        pc: &PlannedArchive,
+        base: &AnInput,
+        shared: &[Gap],
+        hand: &[Rc<AnInput>],
+    ) {
+        let n = pc
+            .variants
+            .iter()
+            .filter(|v| v.kind == InputKind::Variant)
+            .count();
+        let mut ns = Notes::default();
+        for g in shared {
+            if !p.tests.iter().any(|test| test.name == g.test) || hand.len() < n {
+                continue;
+            }
+            let judged = hand
+                .iter()
+                .all(|c| c.seen.borrow().judged.contains(&g.test));
+            let marked = hand
+                .iter()
+                .any(|c| c.seen.borrow().by_shared.contains(&g.test));
+            if !judged || marked {
+                continue;
+            }
+            let test = &g.test;
+            let failed = base.failure(test).is_some();
+            let seen = base.seen.borrow();
+            let (why, advice) = if failed
+                && hand.iter().any(|c| c.seen.borrow().by_panic.contains(test))
+            {
+                (
+                    format!(
+                        "each hand-written variant's case of {test} that fails with the base's failure panicked too, and the line marks no case that panicked"
+                    ),
+                    "Fix what panics, or give each such variant a gaps line of its own, and remove this one.",
+                )
+            } else if failed {
+                (
+                    format!(
+                        "no hand-written variant's case of {test} that the variant's own gaps don't mark fails with the base's failure"
+                    ),
+                    "If no variant shares the base's gap, remove the line.",
+                )
+            } else if !seen.judged.contains(test) {
+                (
+                    format!(
+                        "the base's case of {test} commits no failure, and this run left it out"
+                    ),
+                    "Run the base's case too, to learn why.",
+                )
+            } else if !seen.ran.contains(test) {
+                (
+                    format!("the base's case of {test} ran nothing, and commits no failure"),
+                    "Fix what keeps the base's case from running, or remove the line.",
+                )
+            } else if seen.panics.contains(test) {
+                (
+                    format!(
+                        "the base's case of {test} panicked without failing, and the line matches only a failure"
+                    ),
+                    "Give each variant that panics as the base does a gaps line of its own, and remove this one.",
+                )
+            } else {
+                (
+                    format!("the base's case of {test} has no failure"),
+                    "If the gap is closed, remove the line.",
+                )
+            };
+            ns.add(
+                NoteKind::VariantsGap,
+                format!(
+                    "{} marks the case of {test} in each hand-written variant whose failure is the base's, and it marks none: {why}.",
+                    base.gap_at(g)
+                ),
+                Closing::advice(advice),
+            );
+        }
+        if !ns.is_empty() {
+            t.fail(report(&base.header(), ns, &mut self.variant_staging(base)));
+        }
+    }
 }
 
 /// Plans an input's cases, one test each, named for its test, and, once
@@ -1515,9 +1762,13 @@ impl Runner {
     /// Runs one case. Go: runCase.
     fn run_case(&self, t: &mut CaseRun<'_>, c: &AnInput, test: &Test, res: &mut CaseResult) {
         self.stat(&test.name, |st| st.ran += 1);
+        c.judged(&test.name);
         let header = format!("{}\n{}: {}", c.header(), test.name, test.description);
-        let gap = c.gap(&test.name);
+        // A case that runs nothing has no run to tell how it failed, so a
+        // variant/* line marks it by its committed files.
+        let gap = c.mark(&test.name, None);
         let marked = gap.is_some();
+        c.by_shared(&test.name, gap);
         let cf = c.committed(test);
         let state = c.state();
 
@@ -1598,10 +1849,6 @@ impl Runner {
         self.stat(&test.name, |st| st.applied += 1);
         res.ran = true;
         res.on_value = true;
-        let marked_with_files = cf.marked_with_files(marked);
-        // What the update does with the case, which a normal run tells
-        // once, when a closing first needs it.
-        let mut stg = self.staging(c, test, res.fate.clone(), true, marked_with_files, None);
 
         let out = match out {
             Some(out) => out,
@@ -1611,6 +1858,16 @@ impl Runner {
                 Rc::new(run_t(&tt, |tt, _| run(tt, &*input)))
             }
         };
+        c.ran(&test.name, &out);
+        // A variant/* line of the base's marks the case by how its test
+        // failed, which only its run tells.
+        let gap = c.mark(&test.name, Some(&out));
+        let marked = gap.is_some();
+        c.by_shared(&test.name, gap);
+        let marked_with_files = cf.marked_with_files(marked);
+        // What the update does with the case, which a normal run tells
+        // once, when a closing first needs it.
+        let mut stg = self.staging(c, test, res.fate.clone(), true, marked_with_files, None);
 
         let mut ns = Notes::default();
         let lift = test.lift.as_ref().filter(|l| l.file);
@@ -1822,7 +2079,7 @@ impl Runner {
         out: &Called,
         unjudged: &mut BTreeSet<String>,
     ) -> bool {
-        let gap = c.gap(&test.name);
+        let gap = c.mark(&test.name, Some(out));
         let state = o.state();
         let failures = out
             .t
@@ -1890,6 +2147,24 @@ impl Runner {
                     "Fix the code or the test, or {}'s jenny, Gives or Keeps.",
                     tr.name
                 );
+            }
+            if let Some(g) = c.shared.get(&test.name) {
+                // The base's variant/* line marks the case only where it
+                // fails as the base's does.
+                let base = c.base.as_ref().expect("a hand-written variant's base");
+                match base.failure(&test.name) {
+                    Some(want) => msg.push_str(&format!(
+                        "\n{} marks the case where it fails with the base's failure, which is:\n  {}",
+                        c.gap_at(g),
+                        indent(trim_newline(&String::from_utf8_lossy(&want)), "  ")
+                    )),
+                    None => msg.push_str(&format!(
+                        "\n{} marks the case where it fails with the base's failure, and the base's case has none.",
+                        c.gap_at(g)
+                    )),
+                }
+                advice = "Fix the code or the test, or give the variant a gaps line of its own."
+                    .to_owned();
             }
             ns.add(NoteKind::Fault, msg, Closing::new(advice, nothing()));
         } else {

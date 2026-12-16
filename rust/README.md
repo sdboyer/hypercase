@@ -55,7 +55,6 @@ catching up that makes them pass. A line of `pending.txt` gives that part
 as its reason, and a test outside the self-tests is ignored with the
 reason `catch-up: <part>`. The parts are:
 
-- `C3`: shared gaps.
 - `C8`: the view.
 
 ## Matching Go's output
@@ -67,3 +66,6 @@ encoding/json's output in `hypercase::internal::json`, the txtar format
 in `hypercase::internal::txtar`, and cobra's help and usage text, with the
 error text of pflag and of the strconv functions it calls, in the command's
 `cobra` module. Where one differs from Go, its documentation says how.
+The command's `url` module takes the URLs that `report --view-url` takes
+in Go, as Go's net/url reads them, without a URL parser, and its
+documentation says where the two may differ.

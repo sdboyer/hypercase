@@ -104,7 +104,10 @@ impl Runner {
                 name: c.name.as_str().to_owned(),
                 description: c.description.clone(),
                 hypothesis: c.hypothesis().map(|h| h.entry(self)),
-                cross_check: None,
+                cross_check: c.cross_check().map(|cl| registry::CrossCheck {
+                    tests: cl.tests.clone(),
+                    files: cl.files.clone(),
+                }),
             })
             .collect();
         // Go: a nil slice when the package registers none.

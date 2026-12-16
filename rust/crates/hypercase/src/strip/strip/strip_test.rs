@@ -293,7 +293,76 @@ fn test_plan_writes_nothing() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// remove removes the named update-written sections and leaves every other
+/// A variant/* line of the base's gaps leaves a hand-written variant's
+/// case whose failure is the base's, as the base's own line leaves the
+/// base's, and removes one whose failure differs. Go: TestPlanShared.
+#[test]
+fn test_plan_shared() {
+    let a = parse(
+        br#"A1 is a negative number.
+-- in/sheet/A1 --
+-3
+-- gaps --
+parse A negative number is valid. Waits on sheets#3.
+variant/* parse A negative number is valid. Waits on sheets#3.
+-- out/parse/failure --
+A1: unexpected "-"
+-- out/parse/outcome --
+failed
+-- variant/doubled/about --
+B1 doubles A1.
+-- variant/doubled/in/sheet/B1 --
+=A1*2
+-- variant/doubled/out/parse/failure --
+A1: unexpected "-"
+-- variant/doubled/out/parse/outcome --
+failed
+-- variant/moved/about --
+The number is in B1.
+-- variant/moved/delete --
+sheet/A1
+-- variant/moved/in/sheet/B1 --
+-3
+-- variant/moved/out/parse/failure --
+B1: unexpected "-"
+-- variant/moved/out/parse/outcome --
+failed
+"#,
+    );
+    let checked = a.check().unwrap_or_else(|ps| panic!("{ps:?}"));
+    let r = plan(&checked, &Selection::default());
+    let want = vec![
+        super::Gap {
+            input: String::new(),
+            test: "parse".to_owned(),
+            gaps: "gaps".to_owned(),
+            line: 1,
+            sections: owned(&["out/parse/failure", "out/parse/outcome"]),
+        },
+        super::Gap {
+            input: "variant/doubled".to_owned(),
+            test: "parse".to_owned(),
+            gaps: "gaps".to_owned(),
+            line: 2,
+            sections: owned(&[
+                "variant/doubled/out/parse/failure",
+                "variant/doubled/out/parse/outcome",
+            ]),
+        },
+    ];
+    let mut problems = Vec::new();
+    if r.gaps != want {
+        problems.push(format!("plan leaves {:?}, want {want:?}", r.gaps));
+    }
+    let removed = [
+        "variant/moved/out/parse/failure",
+        "variant/moved/out/parse/outcome",
+    ];
+    if r.removed != removed {
+        problems.push(format!("plan removes {:?}, want {removed:?}", r.removed));
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
 /// byte as it was. It refuses a hand-written name, one the archive lacks,
 /// and one named twice, naming each, and writes nothing. Go: TestRemove.
 #[test]

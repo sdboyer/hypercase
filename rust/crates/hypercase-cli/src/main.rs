@@ -31,29 +31,80 @@
 //! repository's object store, never the working tree. A case exists at a
 //! revision when its outcome file does. The report writes one HTML page on
 //! stdout, which runs no script and loads nothing: the problems it found
-//! and doesn't pick between; the corpus checks whose findings changed; the
-//! cases that changed, ranked, with changed outcomes first, then cases that
-//! appeared, then cases that disappeared, then files that changed under the
-//! same outcome, then inputs files that alone changed, each file with its
-//! line diff, what changed in its reverse map and the input lines it comes
-//! from; the matrix of each corpus at `<b>`; and the descriptions of what
-//! the registries and archives declare, from `<b>`, or from `<a>` for what
+//! and doesn't pick between, a gaps line on a case that ran nothing, which
+//! the run refuses, among them; the corpus checks whose findings changed;
+//! the cases that changed, ranked, with changed outcomes first, then cases
+//! that disappeared, then files that changed under the same outcome, then
+//! inputs files that alone changed, then cases that appeared, each file
+//! with its line diff, what changed in its reverse map and the input lines
+//! it comes from, and each case with the gaps line that marks it, named the
+//! base's `variant/*` line where that line marks a hand-written variant's
+//! case, as the matrix names it too, and labelled a closed gap where its
+//! test passed, which the run fails until the line goes, and a misplaced
+//! gaps line where the case ran nothing, which the run refuses, or, where
+//! the change closed a known gap, the line that marked the case at `<a>`,
+//! named the same way: no line marks it at `<b>`, and its outcome there
+//! says passed; the matrix of each corpus at `<b>`, each case marked where
+//! the run fails it or it is a known gap; and the descriptions of what the
+//! registries and archives declare, from `<b>`, or from `<a>` for what
 //! `<b>` lacks. With `--format text` it writes the problems, the changed
 //! findings and the ranked changes as plain text instead.
 //!
-//! report reads `--format markdown`, `--view-url` and `--max-bytes`, and
-//! doesn't write the Markdown report yet: with `--format markdown`, it
-//! fails, saying so.
+//! With `--format markdown`, report writes the report as Markdown instead,
+//! for a comment on a pull or merge request, which the caller posts. It
+//! opens with the state, on one line: how many cases the run fails at
+//! `<b>`, as its test failed or panicked on one that no gaps line marks, or
+//! a probe skipped one under a test with none, or a gaps line marks one
+//! whose test passed, a gap that is closed; how many of the cases at `<a>`
+//! changed; and, where there are any, how many cases appeared, how many
+//! known gaps the change closed, how many corpus checks' findings changed,
+//! how many problems the report found at `<b>`, and how many at `<a>`,
+//! named for it. A link to `--view-url` follows, where it is given: the
+//! address of a page of hypercase view of the same change, an absolute
+//! http or https URL. Then come the revisions and the details, each section
+//! folded in a details element, which GitHub and GitLab render: the cases
+//! the run fails at `<b>`, a gaps line on one whose test passed labelled a
+//! closed gap, the known gaps closed, the changed findings, the problems at
+//! `<b>`, then those at `<a>`, the ranked changes to the cases at `<a>`,
+//! each case a list item with its gaps line, labelled as the HTML labels
+//! it, and the paths of its files that changed, each with how it changed,
+//! how many lines it adds and removes, and whether its reverse map changed
+//! too, and last the cases that appeared, a line for each input naming the
+//! tests of its cases that no gaps line marks, each with its outcome's
+//! state where that isn't passed, and a line for each case a gaps line
+//! marks, with its outcome and the line. It shows no line of a case's files
+//! or of their reverse maps, since the change commits them, and leaves out
+//! the flaws and the files of the cases that appeared, the input lines, the
+//! matrices and the descriptions, which the page and the view show.
+//! `--max-bytes` caps its length, at 60000 bytes unless given, which fits a
+//! GitHub comment, of at most 65536 characters, with room for lines the
+//! caller adds. Past the cap, the details stop before the first case,
+//! input's cases that appeared, problem, check's findings or known gap that
+//! doesn't fit, and a line says so, pointing to `--view-url` where it is
+//! given. report fails, writing nothing, where the state and that line
+//! alone pass the cap. The [`url`] module says how `--view-url` is checked.
 //!
 //! report exits 2 for a usage error: an unknown flag, a flag without its
 //! value, or a value its type refuses; `--format` other than html, text or
-//! markdown; or a number of revisions other than two. It exits 1, with the
-//! cause on stderr, where it can't build the report or write it.
+//! markdown; `--view-url` or `--max-bytes` without `--format markdown`;
+//! `--max-bytes` below 1; `--view-url` that is no absolute http or https
+//! URL, or has a space; or a number of revisions other than two. It exits
+//! 1, with the cause on stderr, where it can't build the report or write
+//! it.
 //!
 //! It reads registries of each format from the oldest this hypercase reads
-//! to its own, and refuses another: an older one giving its format and the
-//! oldest this hypercase reads, and a newer one naming the hypercase that
-//! reads it.
+//! to its own, and refuses another at `<b>`: an older one giving its format
+//! and the oldest this hypercase reads, and a newer one naming the
+//! hypercase that reads it. At `<a>`, a registry whose head names the
+//! corpus root, of such a format, leaves the whole of `<a>` unread past its
+//! registries, and report says so in every format, in the changes' place,
+//! giving the format and those this hypercase reads: it shows no change,
+//! only the corpus at `<b>`, and exits 0. So a change that moves the
+//! hypercase a project requires to one that no longer reads the base's
+//! format, or back to one that doesn't read it yet, gets a report, not a
+//! failure. Any other registry at `<a>` it refuses still fails the report,
+//! and so does one of a newer format that names no corpus root, which may
+//! be another corpus root's.
 //!
 //! report's `--root` names the corpus root, relative to the current
 //! directory and inside the repository; it refuses an absolute path.
@@ -146,10 +197,11 @@
 mod cobra;
 mod stdio;
 mod strip;
+mod url;
 
 use std::io::Write;
 
-use hypercase::internal::report::{self, Options};
+use hypercase::internal::report::{self, DEFAULT_MAX_BYTES, MarkdownOptions, Options};
 use jenny::fs::OsError;
 use jenny::quote::quote;
 
@@ -201,10 +253,6 @@ const ROOT: Root = Root {
 const FORMAT_HTML: &str = "html";
 const FORMAT_TEXT: &str = "text";
 const FORMAT_MARKDOWN: &str = "markdown";
-
-/// The length past which the Markdown report's details stop, unless
-/// `--max-bytes` says otherwise. Go: report.DefaultMaxBytes.
-const DEFAULT_MAX_BYTES: i64 = 60000;
 
 /// The report command. Go: reportCommand.
 const REPORT: Command<Runner> = Command {
@@ -375,18 +423,33 @@ fn help_args(tree: &Tree<Runner>, _: Cmd, parsed: &Parsed) -> Result<(), Refusal
 }
 
 /// Checks report's command line, its flags' values first, then its number
-/// of revisions. Go also refuses `--view-url` and `--max-bytes` without
-/// `--format markdown`, a `--max-bytes` below 1 and a `--view-url` that is
-/// no absolute http or https URL, between the two; those checks come with
-/// the Markdown report (catch-up part C6). Go: reportCommand.args.
+/// of revisions. Go: reportCommand.args.
 fn report_args(tree: &Tree<Runner>, cmd: Cmd, parsed: &Parsed) -> Result<(), Refusal> {
     let path = tree.path(cmd);
     let format = parsed.string("format");
+    let (max_bytes, view_url) = (parsed.int("max-bytes"), parsed.string("view-url"));
+    let usage = |msg: String| Err(Refusal::Usage(format!("{path}: {msg}")));
     if ![FORMAT_HTML, FORMAT_TEXT, FORMAT_MARKDOWN].contains(&format.as_str()) {
-        return Err(Refusal::Usage(format!(
-            "{path}: --format is html, text or markdown, not {}.",
+        return usage(format!(
+            "--format is html, text or markdown, not {}.",
             quote(&format)
-        )));
+        ));
+    }
+    if format != FORMAT_MARKDOWN && (parsed.changed("view-url") || parsed.changed("max-bytes")) {
+        return usage(
+            "--view-url and --max-bytes shape the Markdown report, and are given only with --format markdown.".to_owned(),
+        );
+    }
+    if max_bytes <= 0 {
+        return usage(format!(
+            "--max-bytes is a number of bytes above 0, not {max_bytes}."
+        ));
+    }
+    if parsed.changed("view-url") && !url::absolute(&view_url) {
+        return usage(format!(
+            "--view-url {} is not an absolute http or https URL.",
+            quote(&view_url)
+        ));
     }
     if parsed.args.len() != 2 {
         return Err(Refusal::Usage(format!(
@@ -400,11 +463,6 @@ fn report_args(tree: &Tree<Runner>, cmd: Cmd, parsed: &Parsed) -> Result<(), Ref
 /// Runs `hypercase report`. Go: reportCommand.run.
 fn run_report(ctx: &mut Context<'_>, _: &str, parsed: &Parsed) -> Result<(), Failure> {
     let format = parsed.string("format");
-    if format == FORMAT_MARKDOWN {
-        return Err(Failure::Ran(
-            "the Markdown report isn't ported to Rust yet".to_owned(),
-        ));
-    }
     let opts = Options {
         dir: ctx.dir.to_owned(),
         env: ctx.env.map(<[String]>::to_vec),
@@ -413,13 +471,21 @@ fn run_report(ctx: &mut Context<'_>, _: &str, parsed: &Parsed) -> Result<(), Fai
         b: parsed.args[1].clone(),
     };
     let r = report::build(&opts).map_err(|err| Failure::Ran(err.to_string()))?;
-    let written = if format == FORMAT_TEXT {
-        r.write_text(ctx.stdout)
-    } else {
-        r.write_html(ctx.stdout)
+    let written = match format.as_str() {
+        FORMAT_TEXT => r.write_text(ctx.stdout),
+        FORMAT_MARKDOWN => r.write_markdown(
+            ctx.stdout,
+            &MarkdownOptions {
+                view_url: parsed.string("view-url"),
+                max_bytes: parsed.int("max-bytes"),
+            },
+        ),
+        _ => r.write_html(ctx.stdout),
     };
     // Go's error names the file it wrote, as "write /dev/stdout: bad file
-    // descriptor"; this one is the errno's text alone.
+    // descriptor"; this one is the errno's text alone. The Markdown
+    // report's own error, that its cap is too small, is its text, as Go's
+    // is.
     written.map_err(|err| Failure::Ran(format!("writing the report: {}", OsError(err))))
 }
 
@@ -468,3 +534,5 @@ mod statements_test;
 mod strip_test;
 #[cfg(test)]
 mod usage_test;
+#[cfg(test)]
+mod view_test;

@@ -22,6 +22,8 @@ use hypercase::toolchain::MANIFEST;
 use jenny::fs;
 
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
+use crate::model_test::normalized;
+use crate::page_test::holds;
 use crate::run;
 
 /// Runs each case of a table, and then fails the test if any case failed,
@@ -322,5 +324,149 @@ fn test_text() {
     golden(
         "sheets.txt",
         &ok(&g, "step09", &["report", "--format", "text", &a, &b]),
+    );
+}
+
+/// The URL of a view that the Markdown report of the sheets fixture links
+/// to.
+const SHEETS_VIEW: &str = "https://example.com/view/sheets.html";
+
+/// Go: TestMarkdown. The Markdown report of the sheets fixture, with a link
+/// to a view, is the same on every run, and the golden records it, with
+/// Go's commits (see [`normalized`]).
+#[test]
+fn test_markdown() {
+    let (g, a, b) = sheets();
+    let args = [
+        "report",
+        "--format",
+        "markdown",
+        "--view-url",
+        SHEETS_VIEW,
+        &a,
+        &b,
+    ];
+    let md = ok(&g, "step09", &args);
+    assert!(
+        ok(&g, "step09", &args) == md,
+        "two runs over the same revisions wrote different reports"
+    );
+    golden("sheets.md", &normalized(&md, &a, &b));
+}
+
+/// Go: TestMarkdownCut. The Markdown report of the sheets fixture, capped
+/// below its length, keeps its state and its link, and stops its details
+/// before the first entry that doesn't fit, with a line that says so and
+/// points to the view. It is no longer than the cap.
+#[test]
+fn test_markdown_cut() {
+    let (g, a, b) = sheets();
+    const LIMIT: usize = 1650;
+    let md = ok(
+        &g,
+        "step09",
+        &[
+            "report",
+            "--format",
+            "markdown",
+            "--view-url",
+            SHEETS_VIEW,
+            "--max-bytes",
+            &LIMIT.to_string(),
+            &a,
+            &b,
+        ],
+    );
+    assert!(
+        md.len() <= LIMIT,
+        "the report is {} bytes, over the cap of {LIMIT}",
+        md.len()
+    );
+    // The golden records a known gap, #130: a rank's heading gives the
+    // rank's whole count, here bytes changed: 4, over the two of its cases
+    // shown before the details stop. Go's commits, in place of this run's,
+    // are as long, so the report is cut where Go's is.
+    golden("sheets-cut.md", &normalized(&md, &a, &b));
+}
+
+/// Go: TestMarkdownNoChange. The Markdown report of two revisions whose
+/// corpus is the same says that no case changed, and has no details but
+/// the cases the run fails, with no link where no view is given.
+#[test]
+fn test_markdown_no_change() {
+    let same = module(&[
+        ("x", "An input.\n-- out/evaluate/outcome --\npassed\n"),
+        (
+            "y",
+            "Another input.\n-- out/evaluate/error.txt --\nboom\n-- out/evaluate/outcome --\nfailed\n",
+        ),
+    ]);
+    let g = Repo::new();
+    let c = revisions(&g, &[same.clone(), same]);
+    let md = ok(&g, "", &["report", "--format", "markdown", &c[0], &c[1]]);
+    // The golden names Go's commits, which differ from this run's as
+    // normalized says, in short.
+    golden(
+        "nochange.md",
+        &md.replace(&c[0][..12], "844f9edc6d78")
+            .replace(&c[1][..12], "c19619fba042"),
+    );
+}
+
+/// Go: TestMarkdownSameName. Where both revisions go by one name, the state
+/// counts the problems the report found at each apart, though both have the
+/// name. Both are one commit here, so the counts match; that a problem
+/// found only at `<b>` counts as `<b>`'s is test_markdown_misplaced_gap's.
+/// The two labels read alike, a known gap of the same-name case, #130.
+#[test]
+fn test_markdown_same_name() {
+    let g = Repo::new();
+    let same = module(&[(
+        "x",
+        "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+    )]);
+    let c = revisions(&g, &[same.clone(), same]);
+    let md = ok(&g, "", &["report", "--format", "markdown", &c[1], &c[1]]);
+    holds(
+        "the report",
+        &md,
+        &[&format!(
+            "0 cases fail · 0 cases changed · 1 problem · 1 problem at `{}`\n",
+            &c[1][..12]
+        )],
+    );
+}
+
+/// Go: TestMarkdownMisplacedGap. A gaps line on a case that ran nothing,
+/// here one the probe skipped, which the run refuses, is a problem of the
+/// report, which the state counts and the details list, as the view lists
+/// it; the case, which appeared, is listed with the line, labelled a
+/// misplaced gaps line.
+#[test]
+fn test_markdown_misplaced_gap() {
+    let g = Repo::new();
+    let c = revisions(
+        &g,
+        &[
+            module(&[]),
+            module(&[(
+                "x",
+                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+            )]),
+        ],
+    );
+    let md = ok(&g, "", &["report", "--format", "markdown", &c[0], &c[1]]);
+    holds(
+        "the report",
+        &md,
+        &[
+            "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
+            "- `sheet/x` `calc`: `skipped no formulas`, misplaced gaps line: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
+            concat!(
+                "- `testdata/sheet/x.txtar, gaps, line 1`: ",
+                r"the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gaps line marks a case whose test fails\, so the run refuses this one\.",
+                "\n",
+            ),
+        ],
     );
 }

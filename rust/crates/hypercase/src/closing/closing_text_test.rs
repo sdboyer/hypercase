@@ -80,6 +80,9 @@ impl TextStaging {
                 a: Rc::new(no_archive()),
                 flaws: Vec::new(),
                 gaps: Vec::new(),
+                shared: Default::default(),
+                base: None,
+                seen: Default::default(),
                 state: RefCell::new(None),
                 lift_cleanups: RefCell::new(Vec::new()),
                 tr: Some(Rc::new(Perturbation {

@@ -526,6 +526,22 @@ ul.outputs { padding-left: 18px; }
 <td class="case s-stopped"><span class="outcome">stopped parse</span></td>
 </tr>
 <tr>
+<th scope="row"><span class="input">sheet/negative/variant/doubled</span><div class="desc">B1 is twice A1, so a formula refers to the negative number.</div></th>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+</tr>
+<tr>
+<th scope="row"><span class="input">sheet/negative/variant/summed</span><div class="desc">C1 adds A1 to B1, which is 4.</div></th>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads circular dangling malformed</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+<td class="case s-failed known-gap"><span class="outcome">failed; codes S101; reads malformed</span> <span class="badge">known gap</span><div class="gap"><span class="note">the base's <code>variant/*</code> line:</span> A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div></td>
+<td class="case s-stopped"><span class="outcome">stopped parse</span></td>
+</tr>
+<tr>
 <th scope="row"><span class="input">sheet/negative/perturbation/looped</span> <span class="stated-flaws"><span class="flaw given" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular <span class="how">given</span></span></span></th>
 <td class="case s-passed"><span class="outcome">passed; codes S201; reads circular dangling malformed</span></td>
 <td class="case s-stopped"><span class="outcome">stopped resolve</span></td>

@@ -728,6 +728,16 @@ impl Parsed {
             .1
             .is_some_and(|v| parse_bool(v).unwrap_or(false))
     }
+
+    /// The value of the number flag `name`. A value given is one [`set`]
+    /// took, so it parses.
+    pub(crate) fn int(&self, name: &str) -> i64 {
+        match self.flag(name) {
+            (_, Some(v)) => parse_int(v).expect("set took the value"),
+            (Kind::Int(d), None) => d,
+            _ => 0,
+        }
+    }
 }
 
 /// The help's lines of `flags`, one for each, by name: the flag, its

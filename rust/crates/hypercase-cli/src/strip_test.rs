@@ -394,7 +394,7 @@ fn strip_fails(top: &str, dir: &str, code: i32, args: &[&str], want: &[&str]) {
 }
 
 /// The archive less each section whose name matches `re`. Go: filtered.
-fn filtered(data: &str, re: &str) -> String {
+pub(crate) fn filtered(data: &str, re: &str) -> String {
     let a = archive::parse(data.as_bytes());
     let m = Regex::new(re).expect("a regexp");
     let next = Archive {

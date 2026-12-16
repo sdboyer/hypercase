@@ -406,6 +406,127 @@ fn test_known_gap_changes() {
     });
 }
 
+/// TestUndecidedCase: a case whose test passes, and whose right behavior
+/// waits on a decision, takes a gaps line once its input states a flaw its
+/// test reads, and its files are written again; the line then marks it as
+/// a known gap, and withdrawing the flaw closes the gap. A line alone, or
+/// with a flaw no test reads, is closed at once, and one on the case's
+/// files from when it passed fails as a known gap that differs.
+#[test]
+fn test_undecided_case() {
+    run("TestUndecidedCase", || {
+        let mut s = sandbox("TestUndecidedCase", "gaps");
+        let ghost = "testdata/script/ghost.txtar";
+        let comment = "A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.\n";
+        let input = "-- in/do/out/values.txt --\nA1 0\n";
+        let line = "-- gaps --\necho A reference to a missing cell is likely an error. Waits on sheets#5.\n";
+        // The root-package check fails on the fixture's other archives,
+        // whatever the harness's filter selects, so each run selects
+        // ghost's case and reads its verdict.
+        let only: &[&str] = &["script/ghost/"];
+        s.write(
+            ghost,
+            format!("{comment}{input}").as_bytes(),
+            "a case that passes, whose right behavior is undecided",
+        );
+        let r = s.update("judged", only);
+        s.result(&r, "script/ghost/echo", Status::Pass);
+        s.has_sections(
+            ghost,
+            &[("out/echo/outcome", "passed\nreads circular dangling\n")],
+            &["out/echo/failure"],
+        );
+        let passed = String::from_utf8(s.read(ghost)).expect("a UTF-8 archive");
+        let Some(files) = passed.strip_prefix(&format!("{comment}{input}")) else {
+            panic!("the update rewrote ghost's comment or input:\n{passed}");
+        };
+        let files = files.to_owned();
+
+        let closed = "gaps, line 1, marks the case, and its test passes.\nIf the gap is closed, remove the line.";
+        s.write(
+            ghost,
+            format!("{comment}{input}{line}{files}").as_bytes(),
+            "mark the case with a line alone",
+        );
+        let r = s.normal("judged", only);
+        s.fails(&r, &[closed]);
+        s.write(
+            ghost,
+            format!("{comment}{input}-- flaws --\nmalformed\n{line}{files}").as_bytes(),
+            "state a flaw echo's test doesn't read",
+        );
+        let r = s.normal("judged", only);
+        s.fails(&r, &[closed]);
+
+        // A flaw the test reads fails the case, and the line marks it as a
+        // known gap on the files from when it passed, which differ from its
+        // run.
+        let stated = format!("{comment}{input}-- flaws --\ndangling\n{line}");
+        s.write(
+            ghost,
+            format!("{stated}{files}").as_bytes(),
+            "state the flaw the decision would most likely need",
+        );
+        let known = r#"gaps, line 1, marks the case: "echo A reference to a missing cell is likely an error. Waits on sheets#5.""#;
+        let r = s.normal("judged", only);
+        s.fails(&r, &[known]);
+        let before = s.read(ghost);
+        let r = s.update("judged", only);
+        s.fails(&r, &[known]);
+        s.same(ghost, &before);
+
+        // With the case's files deleted, the update writes them, and the
+        // line marks the case.
+        s.write(ghost, stated.as_bytes(), "delete the case's files");
+        let r = s.update("judged", only);
+        s.result(&r, "script/ghost/echo", Status::Pass);
+        s.has_sections(
+            ghost,
+            &[
+                (
+                    "out/echo/failure",
+                    "no error, and the input states one of circular, dangling\n",
+                ),
+                ("out/echo/outcome", "failed\nreads circular dangling\n"),
+            ],
+            &[],
+        );
+        let r = s.normal("judged", only);
+        s.result(&r, "script/ghost/echo", Status::Pass);
+
+        // The decision goes the other way: withdrawing the flaw closes the
+        // gap, and with the line removed, the update writes the case as
+        // passed.
+        let written = String::from_utf8(s.read(ghost)).expect("a UTF-8 archive");
+        let Some(files) = written.strip_prefix(&stated) else {
+            panic!("the update rewrote ghost's hand-written sections:\n{written}");
+        };
+        let files = files.to_owned();
+        s.write(
+            ghost,
+            format!("{comment}{input}{line}{files}").as_bytes(),
+            "withdraw the flaw",
+        );
+        let r = s.normal("judged", only);
+        s.fails(&r, &[closed]);
+        s.write(
+            ghost,
+            format!("{comment}{input}{files}").as_bytes(),
+            "remove the line",
+        );
+        let r = s.update("judged", only);
+        s.result(&r, "script/ghost/echo", Status::Pass);
+        s.has_sections(
+            ghost,
+            &[("out/echo/outcome", "passed\nreads circular dangling\n")],
+            &["out/echo/failure"],
+        );
+        let r = s.normal("judged", only);
+        s.result(&r, "script/ghost/echo", Status::Pass);
+        s.done();
+    });
+}
+
 #[test]
 fn test_panic_is_never_expected() {
     run("TestPanicIsNeverExpected", || {
