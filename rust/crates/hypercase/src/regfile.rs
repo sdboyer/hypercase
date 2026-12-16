@@ -36,6 +36,12 @@ impl Runner {
                 description: p.description.clone(),
             });
         }
+        for p in &self.properties {
+            g.properties.push(registry::Property {
+                name: p.name.as_str().to_owned(),
+                description: p.description.clone(),
+            });
+        }
         for ct in &self.types {
             let mut rt = registry::Type {
                 dir: ct.dir.clone(),
@@ -97,7 +103,7 @@ impl Runner {
             .map(|c| registry::Check {
                 name: c.name.as_str().to_owned(),
                 description: c.description.clone(),
-                hypothesis: None,
+                hypothesis: c.hypothesis().map(|h| h.entry(self)),
                 cross_check: None,
             })
             .collect();

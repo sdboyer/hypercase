@@ -17,12 +17,14 @@ use crate::archive::{
     self, Archive, Base, CheckedArchive, Code, DECLINED, DELETE, Detail, GAPS, Gap, IN, InputKind,
     OUT, Outcome, Section, parse_outcome, split_input, valid_name,
 };
+use crate::checks::{CheckOf, RegisteredCheck};
 use crate::closing::{
     Claims, Closing, NoteKind, Notes, OBSERVE, report, skipped as skipped_outcome,
     stopped as stopped_outcome,
 };
-use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Range, RenderErrorFn};
+use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Property, Range, RenderErrorFn};
 use crate::harness::{self, CaseRun, NodeRun, Plan, Selection};
+use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
 use crate::internal::{diff, osfs, registry, root as introot, shell, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
@@ -37,7 +39,7 @@ use crate::toolchain::{
     REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, TEST_FILE,
     TOOLCHAIN_TEST,
 };
-use crate::{Check, Registration, RunResult, records};
+use crate::{Registration, RunResult, records};
 
 /// Runs every input through every test the registration declares, as the
 /// test harness of a corpus test target, `harness = false` in its
@@ -207,6 +209,7 @@ pub(crate) struct Runner {
     pub(crate) corpus_root: String,
     pub(crate) root_package: bool,
     pub(crate) flaws: Vec<Flaw>,
+    pub(crate) properties: Vec<Property>,
     pub(crate) types: Vec<Rc<RegisteredType>>,
     /// The lifts, owned and used.
     pub(crate) lifts: Vec<Rc<RegisteredLift>>,
@@ -224,8 +227,19 @@ pub(crate) struct Runner {
     pub(crate) owned: HashSet<*const Perturbation>,
     /// Each file lift's product's corpus type.
     pub(crate) products: HashMap<LiftKey, Rc<RegisteredType>>,
-    /// Sorted by name.
-    pub(crate) checks: Vec<Check>,
+    /// The corpus checks and the hypotheses, sorted by name.
+    pub(crate) checks: Vec<RegisteredCheck>,
+    /// Each hypothesis's predicate's corpus directories, sorted, by the
+    /// hypothesis's name.
+    pub(crate) predicate_corpora: HashMap<String, Vec<String>>,
+    /// Each hypothesis's predicate's path from each of its corpora, in
+    /// their order, by the hypothesis's name.
+    pub(crate) predicate_paths: HashMap<String, Vec<registry::Path>>,
+    /// What each predicate said of each input whose cases ran.
+    pub(crate) classified: RefCell<Classified>,
+    /// The inputs whose nodes ran, by name: the harness's filter and its
+    /// `--skip` keep the others from running.
+    pub(crate) ran: RefCell<BTreeSet<String>>,
 }
 
 /// A suite's cases, counted for the check that it applies to some input.
@@ -370,6 +384,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
     let Registrations {
         project,
         flaws,
+        properties,
         types,
         lifts,
         tests,
@@ -397,6 +412,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         root_rel: root,
         root_package,
         flaws,
+        properties,
         types,
         lifts,
         tests,
@@ -446,7 +462,8 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         ));
         return None;
     }
-    let related = r.check_relations(t, &owned_perturbations);
+    let mut related = r.check_relations(t, &owned_perturbations);
+    related = r.check_hypothesis_relations(t) && related;
     let planned = r.plan_paths(t);
     (planned && related).then_some(r)
 }
@@ -614,10 +631,32 @@ impl Runner {
                 ));
             }
         }
+        for p in &self.properties {
+            if p.description.trim().is_empty() {
+                t.error(format_args!(
+                    "the property {} has no description.\nAdd one: it says what the fact about an input is, in prose.",
+                    p.name
+                ));
+            }
+        }
         for c in &self.checks {
             if c.description.trim().is_empty() {
+                match c.of {
+                    CheckOf::Hypothesis(_) => t.error(format_args!(
+                        "the hypothesis {} has no description.\nAdd one: it says what the hypothesis claims, in prose.",
+                        c.name
+                    )),
+                    CheckOf::Corpus(_) => t.error(format_args!(
+                        "the corpus check {} has no description.\nAdd one: it says what the check asserts, in prose.",
+                        c.name
+                    )),
+                }
+            }
+            if let Some(p) = c.hypothesis().and_then(|h| h.predicate.as_ref())
+                && p.description.trim().is_empty()
+            {
                 t.error(format_args!(
-                    "the corpus check {} has no description.\nAdd one: it says what the check asserts, in prose.",
+                    "the hypothesis {}'s predicate has no description.\nAdd one: it says how the predicate classifies an input, in prose.",
                     c.name
                 ));
             }
@@ -718,14 +757,18 @@ type PlannedCorpus = (Rc<CorpusPlan>, Vec<RootMsg>, Vec<Rc<PlannedArchive>>);
 
 impl Runner {
     /// Plans the cases of each corpus type the package's tests run over,
-    /// or whose perturbations it owns. It reads every archive first, as the
+    /// whose inputs its hypotheses' predicates classify, or whose
+    /// perturbations it owns. It reads every archive first, as the
     /// run is planned, and makes each perturbation's variants, so the count of
     /// each suite's cases doesn't depend on the harness's filter. Go: the
     /// part of runCorpora before its subtests.
     fn plan_corpora(&self) -> Vec<PlannedCorpus> {
         let mut out = Vec::new();
         for p in &self.plans {
-            if p.tests.is_empty() && !p.root.perturbations.iter().any(|tr| self.owns(tr)) {
+            if p.tests.is_empty()
+                && p.predicates.is_empty()
+                && !p.root.perturbations.iter().any(|tr| self.owns(tr))
+            {
                 continue;
             }
             let mut msgs = Vec::new();
@@ -1051,7 +1094,10 @@ fn emit_archive(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedArch
         // The view copies the base's files, so it is made here, where the
         // base's cases read it.
         let (base, p, pc) = (base.clone(), p.clone(), pc.clone());
-        plan.work(move |r, _| base.set_view(r, &p, base_origin(pc.base.view())));
+        plan.work(move |r, _| {
+            r.mark_ran(&base);
+            base.set_view(r, &p, base_origin(pc.base.view()))
+        });
     }
     emit_cases(plan, &base, &p.tests, &w);
     for vi in 0..pc.variants.len() {
@@ -1069,7 +1115,8 @@ fn emit_archive(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedArch
 
 /// Plans an input's cases, one test each, named for its test, and, once
 /// they have run, the work that adds what an update writes for them to
-/// `w`. Go: runCases.
+/// `w`, and classifies the input by each predicate that reaches it. Go:
+/// runCases, and the call of classify after it.
 pub(crate) fn emit_cases(
     plan: &mut Plan<Runner>,
     c: &Rc<AnInput>,
@@ -1093,7 +1140,10 @@ pub(crate) fn emit_cases(
         });
     }
     let (c, tests, w) = (c.clone(), tests.to_vec(), w.clone());
-    plan.work(move |r, _| collect_cases(r, &c, &tests, &results.borrow(), &mut w.borrow_mut()));
+    plan.work(move |r, _| {
+        collect_cases(r, &c, &tests, &results.borrow(), &mut w.borrow_mut());
+        r.classify(&c);
+    });
 }
 
 /// Adds what an update writes for an input's cases to `w`, once they have

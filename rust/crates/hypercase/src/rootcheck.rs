@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use jenny::quote::quote;
 
 use crate::archive::{
-    self, FLAWS, GAPS, Gap, InputKind, NAME_RULE, OUT, PERTURBATION, VIA, split_input, valid_name,
+    self, FLAWS, GAPS, Gap, InputKind, NAME_RULE, OUT, PERTURBATION, PROPERTIES, Statement, VIA,
+    split_input, valid_name,
 };
 use crate::harness::NodeRun;
 use crate::internal::{cases, osfs, registry, walk};
@@ -114,6 +115,13 @@ impl Runner {
         let mut flaw_entries: BTreeMap<String, HashMap<String, Vec<String>>> = BTreeMap::new();
         // flaw → descriptions, in the order of the packages
         let mut flaw_order: HashMap<String, Vec<String>> = HashMap::new();
+        // property → description → packages
+        let mut prop_entries: BTreeMap<String, HashMap<String, Vec<String>>> = BTreeMap::new();
+        // property → descriptions, in the order of the packages
+        let mut prop_order: HashMap<String, Vec<String>> = HashMap::new();
+        // property → the hypotheses whose predicates classify it, each as
+        // "the hypothesis <name> in <package>"
+        let mut predicates: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // lift → the entries of the registries with tests that own or use
         // it, in the order of the packages
         let mut lift_entries: BTreeMap<String, Vec<LiftEntry>> = BTreeMap::new();
@@ -255,6 +263,29 @@ impl Runner {
                     .or_default()
                     .push(g.pkg.clone());
             }
+            for p in &g.reg.properties {
+                let entries = prop_entries.entry(p.name.clone()).or_default();
+                if !entries.contains_key(&p.description) {
+                    prop_order
+                        .entry(p.name.clone())
+                        .or_default()
+                        .push(p.description.clone());
+                }
+                entries
+                    .entry(p.description.clone())
+                    .or_default()
+                    .push(g.pkg.clone());
+            }
+            for c in g.reg.checks.iter().flatten() {
+                if let Some(h) = &c.hypothesis
+                    && h.predicate.is_some()
+                {
+                    predicates
+                        .entry(h.property.clone())
+                        .or_default()
+                        .push(format!("the hypothesis {} in {}", c.name, g.pkg));
+                }
+            }
         }
         if root_pkgs.len() > 1 {
             t.error(format_args!(
@@ -382,6 +413,27 @@ impl Runner {
                 lines.join("\n")
             ));
         }
+        for (name, entries) in &prop_entries {
+            if entries.len() < 2 {
+                continue;
+            }
+            let lines: Vec<String> = prop_order[name]
+                .iter()
+                .map(|d| format!("  {}: {}", and_list(&entries[d]), quote(d)))
+                .collect();
+            t.error(format_args!(
+                "the property {name} has two different entries:\n{}\nDeclare the property once, in a package the others import, and register that declaration. {stale}",
+                lines.join("\n")
+            ));
+        }
+        for (name, hs) in &predicates {
+            if hs.len() > 1 {
+                t.error(format_args!(
+                    "{} each classify inputs by a predicate for the property {name}. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements.",
+                    and_list(hs)
+                ));
+            }
+        }
         for (name, entries) in &lift_entries {
             let mut differ = Vec::new();
             let mut blocks = Vec::new();
@@ -473,6 +525,7 @@ impl Runner {
         }
 
         let flaws = |name: &str| flaw_entries.contains_key(name);
+        let properties = |name: &str| prop_entries.contains_key(name);
         // What the registries say of the file lifts over each corpus, read
         // as strip reads them, to say which gaps lines keep it from removing
         // a section. And the lifts whose entries in them, owned or used, in
@@ -511,6 +564,7 @@ impl Runner {
                         disputed: &disputed,
                         perturbations: perturbations.get(corpus).unwrap_or(&no_names),
                         flaws: &flaws,
+                        properties: &properties,
                     },
                 );
             }
@@ -850,6 +904,8 @@ struct ArchiveContext<'a> {
     perturbations: &'a BTreeSet<String>,
     /// Whether a registry lists a flaw of the name.
     flaws: &'a dyn Fn(&str) -> bool,
+    /// Whether a registry lists a property of the name.
+    properties: &'a dyn Fn(&str) -> bool,
 }
 
 /// Sections no registry claims, as [`Runner::check_archive`] groups them:
@@ -968,6 +1024,16 @@ impl Runner {
                 }
             }
         };
+        let stated_properties = |t: &mut NodeRun<'_>, section: &str, stmts: &[Statement]| {
+            for st in stmts {
+                if !(cx.properties)(&st.property) {
+                    t.error(format_args!(
+                        "{rel}: {section} states {st}, and no registry under {} lists a property of that name.\nDeclare the property, or correct the line.",
+                        self.root_name()
+                    ));
+                }
+            }
+        };
         let marked = |t: &mut NodeRun<'_>, section: &str, gaps: &[Gap]| {
             for g in gaps {
                 if !g.perturbation.is_empty() && !cx.perturbations.contains(&g.perturbation) {
@@ -984,9 +1050,11 @@ impl Runner {
             }
         };
         stated(t, FLAWS, &a.flaws());
+        stated_properties(t, PROPERTIES, &a.properties());
         marked(t, GAPS, &a.gaps());
         for v in a.variants() {
             stated(t, &format!("{}{FLAWS}", v.prefix()), &v.flaws);
+            stated_properties(t, &format!("{}{PROPERTIES}", v.prefix()), &v.properties);
             marked(t, &format!("{}{GAPS}", v.prefix()), &v.gaps);
         }
 
@@ -1145,7 +1213,7 @@ impl Runner {
 
 /// `target` relative to `base`, or `target` itself where it can't be made
 /// relative. Go: mustRel.
-fn must_rel(base: &str, target: &str) -> String {
+pub(crate) fn must_rel(base: &str, target: &str) -> String {
     osfs::rel(base, target).unwrap_or_else(|_| target.to_owned())
 }
 

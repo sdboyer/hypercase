@@ -76,12 +76,12 @@ fn every_transcript_parses() {
     }
     assert_eq!(
         (runs_n, commands, edits, removes, cats, notes),
-        (1417, 53, 552, 62, 93, 111),
+        (1413, 53, 552, 62, 93, 111),
         "runs, commands, edits, removals, files and notes"
     );
     assert_eq!(
         (messages, results, refusals),
-        (5546, 23317, 89),
+        (5513, 23199, 87),
         "the runs' messages, results and refusals"
     );
 }

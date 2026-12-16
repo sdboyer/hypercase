@@ -23,6 +23,7 @@ use jenny::fs::Fs;
 use jenny::quote::quote;
 
 pub mod chain;
+pub mod hypotheses;
 pub mod inputs;
 pub mod lifts;
 pub mod outcomes;
@@ -1150,6 +1151,7 @@ pub fn registration(name: &str) -> Option<Box<dyn FnOnce() -> Registration>> {
         chain::REGISTRATIONS,
         inputs::REGISTRATIONS,
         topology::CYCLE_REGISTRATIONS,
+        hypotheses::REGISTRATIONS,
     ]
     .into_iter()
     .flatten()
@@ -1236,6 +1238,11 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
     ("chain-twice", &[pkg(".", "chain-twice")]),
     ("chain-shared", &[pkg(".", "chain-a"), pkg("b", "chain-b")]),
     ("strip", &[pkg(".", "strip-a"), pkg("b", "strip-b")]),
+    ("hypotheses", &[pkg(".", "hyp")]),
+    (
+        "hypotheses-shared",
+        &[pkg(".", "hyp"), pkg("b", "hyp-b-stated")],
+    ),
 ];
 
 #[cfg(test)]
@@ -1270,6 +1277,7 @@ mod tests {
             .chain(chain::REGISTRATIONS)
             .chain(inputs::REGISTRATIONS)
             .chain(topology::CYCLE_REGISTRATIONS)
+            .chain(hypotheses::REGISTRATIONS)
         {
             assert!(seen.insert(*n), "two registrations are named {n}");
         }

@@ -33,8 +33,8 @@
 //! Go's sandbox also holds the helpers that other self-test files define on
 //! it: step 6's `has_sections`, step 7's `edit` with its `drop`, `set` and
 //! `insert`, step 8's `test_paths` and `want_paths`, step 10's `under`
-//! and `move`, and strip's `strip`, `settle`, `printed_strip`, `link` and
-//! `unlink`.
+//! and `move`, step 12's `git`, `commit` and `findings_diff`, and strip's
+//! `strip`, `settle`, `printed_strip`, `link` and `unlink`.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -45,7 +45,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use hypercase::archive::{self, Archive, Section};
-use hypercase::internal::{diff, osfs, registry};
+use hypercase::internal::{diff, gittest, osfs, registry};
 use hypercase::records::{self, Record, Status};
 use hypercase::testkit::{OBSERVE_ENV, REVERSE_ENV};
 use hypercase::toolchain;
@@ -843,6 +843,46 @@ impl Sandbox {
             code,
             output,
         }
+    }
+
+    /// Runs git in the sandbox, with none of the machine's configuration,
+    /// and records the command and what it wrote, which it returns. A git
+    /// that fails stops the test. Go: step 12's git.
+    pub fn git(&mut self, args: &[&str]) -> String {
+        let line = format!("git {}", args.join(" "));
+        let out = Command::new("git")
+            .args(args)
+            .current_dir(&self.dir)
+            .env_clear()
+            .envs(gittest::env().iter().filter_map(|kv| kv.split_once('=')))
+            .stdin(Stdio::null())
+            .output()
+            .unwrap_or_else(|e| panic!("running {line}: {e}"));
+        let mut output = String::from_utf8_lossy(&out.stdout).into_owned();
+        output.push_str(&String::from_utf8_lossy(&out.stderr));
+        assert!(out.status.success(), "{line}: {}\n{output}", out.status);
+        self.steps.push(Step::Command {
+            line,
+            output: output.clone(),
+            ok: true,
+        });
+        output
+    }
+
+    /// Commits everything in the sandbox, in a repository it makes on the
+    /// first commit. Go: step 12's commit.
+    pub fn commit(&mut self, msg: &str) {
+        if !self.exists(".git") {
+            self.git(&["init", "-q", "-b", "main", "--object-format=sha1"]);
+        }
+        self.git(&["add", "-A"]);
+        self.git(&["commit", "-q", "-m", msg]);
+    }
+
+    /// The diff of the findings between the last two commits. Go: step
+    /// 12's findingsDiff.
+    pub fn findings_diff(&mut self) -> String {
+        self.git(&["diff", "HEAD~1", "HEAD", "--", "testdata/checks"])
     }
 
     /// Runs the update, its packages at once, until a pass changes nothing,

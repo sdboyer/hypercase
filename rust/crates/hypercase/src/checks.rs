@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
 
 use jenny::fs::FileMode;
@@ -10,15 +10,17 @@ use jenny::quote::quote;
 
 use crate::Error;
 use crate::archive::{
-    self, CHECKS_DIR, DECLINED, Gap, InputKind, Name, OUT, OUTCOME_FILE, Outcome, VIA,
-    parse_outcome, valid_name,
+    self, CHECKS_DIR, DECLINED, Gap, InputKind, Name, OUT, OUTCOME_FILE, Outcome, PROPERTIES,
+    Statement, VIA, parse_outcome, parse_properties, valid_name, variants,
 };
 use crate::harness::{NodeRun, Plan};
-use crate::internal::{diff, osfs, registry};
+use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered};
+use crate::internal::{diff, osfs, registry, walk};
 use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
-use crate::run::{Runner, and_list, call, committed_under, problem_list};
-use crate::toolchain::TEST_FILE;
+use crate::rootcheck::must_rel;
+use crate::run::{Called, Runner, and_list, call, committed_under, problem_list};
+use crate::toolchain::{ROOT_POSSESSIVE, TEST_FILE, UPDATE_ORDER};
 
 /// A corpus check: an assertion about a group of cases, read from their
 /// committed files. It never runs a suite, a lift or a perturbation. The
@@ -44,6 +46,52 @@ pub struct Check {
 
 /// A corpus check's function: [`Check::run`].
 pub type CheckFn = Rc<dyn Fn(&[Case]) -> Result<Vec<String>, Error>>;
+
+/// A check the package registered: a corpus check, or a hypothesis, whose
+/// findings the framework computes. Their findings share
+/// `testdata/checks/`, so their names are one name space. Go: Check, whose
+/// hypothesis field a hypothesis sets.
+#[derive(Clone)]
+pub(crate) struct RegisteredCheck {
+    pub(crate) name: Name,
+    pub(crate) description: String,
+    pub(crate) of: CheckOf,
+}
+
+/// What a registered check is. Go: which of Check's Run and hypothesis
+/// is set.
+#[derive(Clone)]
+pub(crate) enum CheckOf {
+    /// A corpus check, and its function.
+    Corpus(CheckFn),
+    /// A hypothesis, which the framework evaluates.
+    Hypothesis(Rc<RegisteredHypothesis>),
+}
+
+impl RegisteredCheck {
+    /// What the check is, in a message: a corpus check or a hypothesis. Go:
+    /// Check.kind.
+    pub(crate) fn kind(&self) -> &'static str {
+        match self.of {
+            CheckOf::Corpus(_) => "corpus check",
+            CheckOf::Hypothesis(_) => "hypothesis",
+        }
+    }
+
+    /// The check in a message: the corpus check or the hypothesis, and its
+    /// name. Go: Check.what.
+    pub(crate) fn what(&self) -> String {
+        format!("the {} {}", self.kind(), self.name)
+    }
+
+    /// The hypothesis the check evaluates, if it is one.
+    pub(crate) fn hypothesis(&self) -> Option<&Rc<RegisteredHypothesis>> {
+        match &self.of {
+            CheckOf::Hypothesis(h) => Some(h),
+            CheckOf::Corpus(_) => None,
+        }
+    }
+}
 
 /// A case as a corpus check sees it, one input through one test: what the
 /// archives and the registries under the corpus root commit, read from
@@ -96,6 +144,9 @@ pub struct Case {
     /// line's bytes are read as UTF-8, each invalid sequence as U+FFFD,
     /// where Go's string holds them as they are.
     pub gap: String,
+    /// What the input states of properties, which hypotheses read, and no
+    /// corpus check.
+    pub(crate) stated: Vec<Statement>,
 }
 
 /// A test as its package's registry records it.
@@ -122,15 +173,39 @@ impl Registrations {
     /// Go: addCheck. A check's name is a Name, and its function a required
     /// field, so Go's refusals of them don't arise.
     pub(crate) fn add_check(&mut self, c: Check) {
+        self.check_check_name(&c.name, "corpus check");
+        self.checks.push(RegisteredCheck {
+            name: c.name,
+            description: c.description,
+            of: CheckOf::Corpus(c.run),
+        });
+    }
+
+    /// Refuses a second corpus check or hypothesis of one name in the
+    /// package, whose findings share testdata/checks/: `kind` says which the
+    /// new one is, as [`RegisteredCheck::kind`] does. Go: checkCheckName,
+    /// whose refusals of a cross-check's name have no counterpart, as this
+    /// port registers no cross-check.
+    pub(crate) fn check_check_name(&self, name: &Name, kind: &str) {
         for o in &self.checks {
-            if o.name == c.name {
+            if o.name != *name {
+                continue;
+            }
+            let was = o.kind();
+            if was == kind && kind == "corpus check" {
                 refuse(&format!(
-                    "two corpus checks are named {}. Check names are unique per package; rename one.",
-                    c.name
+                    "two corpus checks are named {name}. Check names are unique per package; rename one."
+                ));
+            } else if was == kind {
+                refuse(&format!(
+                    "two hypotheses are named {name}. Hypothesis names are unique per package; rename one."
+                ));
+            } else {
+                refuse(&format!(
+                    "a corpus check and a hypothesis are named {name}. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."
                 ));
             }
         }
-        self.checks.push(c);
     }
 }
 
@@ -141,15 +216,22 @@ impl Runner {
     }
 }
 
-/// What each corpus check reads, once the cases have run: the cases, or why
-/// they can't be read.
-type CheckCases = Rc<RefCell<Option<Result<Vec<Case>, CasesError>>>>;
+/// What each check reads, once the cases have run: the cases, and the
+/// other corpus roots below this one, or why they can't be read.
+type CheckCases = Rc<RefCell<Option<Result<ReadCases, CasesError>>>>;
 
-/// Plans the package's corpus checks, each the test checks/<name>, over
-/// the cases as the files on disk commit them, and, before them, the work
-/// on the run's root that fails each findings file no check of the package
-/// owns, and that reads the cases, whichever checks the harness's filter
-/// selects. Go: runChecks.
+/// The cases over the corpus root, and the other corpus roots below it, by
+/// path, as [`Runner::read_cases`] gives them.
+struct ReadCases {
+    cases: Vec<Case>,
+    others: BTreeSet<String>,
+}
+
+/// Plans the package's corpus checks and hypotheses, each the test
+/// checks/<name>, over the cases as the files on disk commit them, and,
+/// before them, the work on the run's root that fails each findings file
+/// no check of the package owns, and that reads the cases, whichever checks
+/// the harness's filter selects. Go: runChecks.
 pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
     plan.work(|r, t| r.orphan_findings(t));
     let checks = plan.state().checks.clone();
@@ -159,7 +241,12 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
     let cases: CheckCases = Rc::default();
     {
         let cases = cases.clone();
-        plan.work(move |r, _| *cases.borrow_mut() = Some(r.read_cases(&found)));
+        plan.work(move |r, _| {
+            *cases.borrow_mut() = Some(
+                r.read_cases(&found)
+                    .map(|(cases, others)| ReadCases { cases, others }),
+            )
+        });
     }
     plan.checks();
     for c in checks {
@@ -168,15 +255,15 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
             let cases = cases.borrow();
             match cases.as_ref().expect("the cases, read before any check runs") {
                 Err(CasesError::Registry(reg)) if reg.tested => t.error(format_args!(
-                    "the corpus check {} can't read its cases: {} can't be read: {}. No check runs, and an update writes no findings.\nRun {} to write it.",
-                    c.name,
+                    "{} can't read its cases: {} can't be read: {}. No check runs, and an update writes no findings.\nRun {} to write it.",
+                    c.what(),
                     reg.path,
                     reg.err,
                     r.update_cmd()
                 )),
                 Err(CasesError::Registry(reg)) => t.error(format_args!(
-                    "the corpus check {} can't read its cases: {} can't be read: {}, and {} holds no {}, so no update writes it. No check runs, and an update writes no findings.\nDelete {}.",
-                    c.name,
+                    "{} can't read its cases: {} can't be read: {}, and {} holds no {}, so no update writes it. No check runs, and an update writes no findings.\nDelete {}.",
+                    c.what(),
                     reg.path,
                     reg.err,
                     reg.dir,
@@ -184,11 +271,11 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
                     reg.path
                 )),
                 Err(CasesError::Other(err)) => t.error(format_args!(
-                    "the corpus check {} can't read its cases: {}\nFix what the message names. No check runs, and an update writes no findings.",
-                    c.name,
+                    "{} can't read its cases: {}\nFix what the message names. No check runs, and an update writes no findings.",
+                    c.what(),
                     err
                 )),
-                Ok(cases) => r.run_check(t, &c, cases),
+                Ok(read) => r.run_check(t, &c, read),
             }
         });
     }
@@ -196,42 +283,101 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
 }
 
 impl Runner {
-    /// Runs one check, and compares its findings with their golden, or
-    /// writes them in an update. The check reads the cases through a
-    /// shared reference, so no check sees what another changed, as Go's
-    /// copy of the cases for each check, cloneCases, ensures. Go: runCheck.
-    fn run_check(&self, t: &mut NodeRun<'_>, c: &Check, cases: &[Case]) {
+    /// Runs one check, a corpus check's function or a hypothesis's
+    /// evaluation, and judges what it gave. The check reads the cases
+    /// through a shared reference, so no check sees what another changed,
+    /// as Go's copy of the cases for each check, cloneCases, ensures. Go:
+    /// the body of runChecks' subtest.
+    fn run_check(&self, t: &mut NodeRun<'_>, c: &RegisteredCheck, read: &ReadCases) {
         let mut ran = None;
-        let p = call(|_| ran = Some((c.run)(cases)));
+        let p = match &c.of {
+            CheckOf::Hypothesis(h) => {
+                let missing = self.unrun_inputs(h, &read.cases);
+                if !missing.is_empty() {
+                    t.skip(format_args!(
+                        "the hypothesis {} classifies inputs by its predicate, and the cases of {} didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
+                        h.name,
+                        and_list(&missing)
+                    ));
+                    return;
+                }
+                let uncovered =
+                    |property: &str| self.uncovered_corpora(&read.others, &read.cases, property);
+                let mut got = None;
+                let p = call(|_| got = Some(self.evaluate_hypothesis(h, &read.cases, &uncovered)));
+                // The workspace's update runs packages one after another,
+                // so a package whose update runs later writes its registry
+                // after this one reads it.
+                if self.update
+                    && let Some(Err(unsettled @ HypothesisError::Unsettled(_))) = &got
+                {
+                    t.skip(format_args!(
+                        "the hypothesis {} can't be evaluated yet: {}.\nThe {} update {} the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.",
+                        h.name,
+                        unsettled,
+                        ROOT_POSSESSIVE.rust,
+                        UPDATE_ORDER.rust
+                    ));
+                    return;
+                }
+                ran = got.map(|r| r.map_err(|err| err.to_string()));
+                p
+            }
+            CheckOf::Corpus(run) => {
+                let p = call(|_| ran = Some(run(&read.cases).map_err(|err| err.to_string())));
+                p
+            }
+        };
+        self.judge_check(t, c, &p, ran);
+    }
+
+    /// Judges what one check gave, a corpus check's run or a hypothesis's
+    /// evaluation, as [`call`] caught it: it fails on a panic or an error,
+    /// and otherwise compares the findings with their golden, or writes
+    /// them in an update. Go: judgeCheck.
+    fn judge_check(
+        &self,
+        t: &mut NodeRun<'_>,
+        c: &RegisteredCheck,
+        p: &Called,
+        ran: Option<Result<Vec<String>, String>>,
+    ) {
         if p.panicked {
             t.error(format_args!(
-                "the corpus check {} panicked: {}\nFix the check. An update writes no findings.",
-                c.name, p.panic_value
+                "{} panicked: {}\nFix the check. An update writes no findings.",
+                c.what(),
+                p.panic_value
             ));
             return;
         }
         let mut findings = match ran.expect("a check that didn't panic returned") {
             Ok(findings) => findings,
             Err(err) => {
-                t.error(format_args!(
-                    "the corpus check {} fails: {err}\nThe cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
-                    c.name,
-                ));
+                match c.of {
+                    CheckOf::Hypothesis(_) => t.error(format_args!(
+                        "{} fails: {err}.\nAn update writes no findings.",
+                        c.what()
+                    )),
+                    CheckOf::Corpus(_) => t.error(format_args!(
+                        "the corpus check {} fails: {err}\nThe cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
+                        c.name,
+                    )),
+                }
                 return;
             }
         };
         for f in &findings {
             if f.is_empty() {
                 t.error(format_args!(
-                    "the corpus check {} gave an empty finding.\nFix the check: a finding says something, on one line. An update writes no findings.",
-                    c.name
+                    "{} gave an empty finding.\nFix the check: a finding says something, on one line. An update writes no findings.",
+                    c.what()
                 ));
                 return;
             }
             if f.contains('\n') {
                 t.error(format_args!(
-                    "the corpus check {} gave a finding that holds a newline: {}.\nFix the check: a finding is one line. An update writes no findings.",
-                    c.name,
+                    "{} gave a finding that holds a newline: {}.\nFix the check: a finding is one line. An update writes no findings.",
+                    c.what(),
                     quote(f)
                 ));
                 return;
@@ -269,15 +415,15 @@ impl Runner {
         }
         match got {
             None => t.error(format_args!(
-                "{}, the corpus check {}'s findings, has no golden.\nRun {} to write it, and read it before committing.",
+                "{}, {}'s findings, has no golden.\nRun {} to write it, and read it before committing.",
                 self.rel(&golden),
-                c.name,
+                c.what(),
                 self.update_cmd()
             )),
             Some(got) if got != data => t.error(format_args!(
-                "{}, the corpus check {}'s findings, differs (-golden +got):\n{}\nIf the change is intended, run {} and read the diff before committing.",
+                "{}, {}'s findings, differs (-golden +got):\n{}\nIf the change is intended, run {} and read the diff before committing.",
                 self.rel(&golden),
-                c.name,
+                c.what(),
                 trim_newline(&diff::lines(&got, &data)),
                 self.update_cmd()
             )),
@@ -312,7 +458,7 @@ impl Runner {
                 || !name.is_some_and(|name| self.checks.iter().any(|c| c.name.as_str() == name))
             {
                 t.error(format_args!(
-                    "{} is the findings of no corpus check the package registers.\nIf a check should write it, register the check. If not, delete it by hand; {} leaves it in place.",
+                    "{} is the findings of no corpus check or hypothesis the package registers.\nIf a check should write it, register the check. If not, delete it by hand; {} leaves it in place.",
                     self.rel(&p),
                     self.update_cmd()
                 ));
@@ -331,9 +477,14 @@ impl Runner {
     /// the base states, unless the archive records the decline, holding the
     /// variant's declined section and none of its inputs. A variant whose
     /// decline the archive records has no cases. A registry that
-    /// [`registry::parse`] refuses is a [`CasesError::Registry`]. Go:
-    /// readCases.
-    fn read_cases(&self, found: &[registry::Found]) -> Result<Vec<Case>, CasesError> {
+    /// [`registry::parse`] refuses is a [`CasesError::Registry`]. It gives
+    /// too the other corpus roots below this one, by path, which
+    /// registries name. Go: readCases.
+    #[allow(clippy::type_complexity)]
+    fn read_cases(
+        &self,
+        found: &[registry::Found],
+    ) -> Result<(Vec<Case>, BTreeSet<String>), CasesError> {
         /// A test over one corpus, and its path from the corpus.
         struct CorpusTest {
             entry: Entry,
@@ -346,11 +497,18 @@ impl Runner {
         // corpus → perturbation → its declaration
         let mut perturbations: HashMap<String, HashMap<String, registry::Perturbation>> =
             HashMap::new();
+        // the other corpus roots below this one, by path
+        let mut others: BTreeSet<String> = BTreeSet::new();
         for f in found {
             let data = osfs::read_file(&f.path)?;
             if let Ok(h) = registry::peek(&data)
                 && h.corpus_root != self.root_rel
             {
+                // Go's filepath.FromSlash, the identity on Unix.
+                others.insert(jenny::fs::join(&[
+                    self.workspace_root.as_str(),
+                    &h.corpus_root,
+                ]));
                 continue;
             }
             let g = registry::parse(&data).map_err(|err| {
@@ -445,6 +603,7 @@ impl Runner {
                     name: String,
                     prefix: String,
                     flaws: Vec<String>,
+                    properties: Vec<Statement>,
                     /// test → the text of the line that marks its case
                     gaps: HashMap<String, String>,
                 }
@@ -453,6 +612,7 @@ impl Runner {
                     name: String::new(),
                     prefix: String::new(),
                     flaws: stated.clone(),
+                    properties: a.properties(),
                     gaps: gap_texts("", &gaps),
                 }];
                 for v in a.variants() {
@@ -460,6 +620,7 @@ impl Runner {
                         name: v.input(),
                         prefix: v.prefix(),
                         flaws: v.flaws.clone(),
+                        properties: v.properties.clone(),
                         gaps: gap_texts("", &v.gaps),
                     };
                     if v.kind == InputKind::Perturbation {
@@ -537,12 +698,68 @@ impl Runner {
                             files,
                             product,
                             gap: c.gaps.get(&e.name).cloned().unwrap_or_default(),
+                            stated: c.properties.clone(),
                         });
                     }
                 }
             }
         }
-        Ok(cases)
+        Ok((cases, others))
+    }
+
+    /// The directories under the corpus root's testdata/ whose archives
+    /// are inputs of no case, since no registry read has a test over their
+    /// corpus, and the inputs there that state `property`, P or anti-P, in
+    /// their properties sections. `others` are the other corpus roots below
+    /// it, by path, as [`Runner::read_cases`] gives them. An archive's
+    /// statements are read whether or not [`archive::Archive::check`]
+    /// passes it, as [`archive::CheckedArchive::properties`] and
+    /// [`archive::CheckedArchive::variants`] read them. Go:
+    /// uncoveredCorpora.
+    pub(crate) fn uncovered_corpora(
+        &self,
+        others: &BTreeSet<String>,
+        cases: &[Case],
+        property: &str,
+    ) -> Uncovered {
+        let covered: BTreeSet<&str> = cases.iter().map(|c| c.r#type.as_str()).collect();
+        let td = jenny::fs::join(&[self.corpus_root.as_str(), "testdata"]);
+        let mut found: BTreeSet<String> = BTreeSet::new();
+        let mut archives = Vec::new();
+        let (_, err) = walk::testdata(&td, others, &mut |p, d| {
+            // Go's filepath.ToSlash, the identity on Unix.
+            let dir = must_rel(&td, &jenny::fs::dir(p));
+            if d.name().ends_with(".txtar") && dir != "." && !covered.contains(dir.as_str()) {
+                found.insert(dir);
+                archives.push(p.to_owned());
+            }
+        });
+        if let Some(err) = err
+            && !err.is_not_exist()
+        {
+            return Err(err);
+        }
+        let states = |stmts: &[Statement]| stmts.iter().any(|st| st.property == property);
+        let mut stating = Vec::new();
+        for p in &archives {
+            let data = osfs::read_file(p)
+                .map_err(|err| jenny::Error::new(format!("reading {}: {}", self.rel(p), err)))?;
+            let a = archive::parse(&data);
+            let rel = must_rel(&td, p);
+            let name = rel.strip_suffix(".txtar").unwrap_or(&rel);
+            let properties = a
+                .section(PROPERTIES)
+                .map_or_else(Vec::new, |data| parse_properties(data).0);
+            if states(&properties) {
+                stating.push(name.to_owned());
+            }
+            for v in variants(&a) {
+                if v.kind == InputKind::Variant && states(&v.properties) {
+                    stating.push(format!("{name}/{}", v.input()));
+                }
+            }
+        }
+        Ok((found.into_iter().collect(), stating))
     }
 }
 

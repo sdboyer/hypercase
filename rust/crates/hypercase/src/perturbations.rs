@@ -841,6 +841,13 @@ pub(crate) fn emit_variant(
     c.tr = v.tr.clone();
     let c = Rc::new(c);
     plan.variant(v.kind, &v.name);
+    // A variant whose perturbation another package owns, and failed on the
+    // base, runs none of its cases, as if the harness's filter had left
+    // them out.
+    if !matches!(v.run, VariantRun::Problem) {
+        let c = c.clone();
+        plan.work(move |r, _| r.mark_ran(&c));
+    }
     let (p, pc, w) = (p.clone(), pc.clone(), w.clone());
     let cleanups = c.clone();
     match v.run.clone() {

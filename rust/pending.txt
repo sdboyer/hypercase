@@ -1,2 +1,1 @@
 . TestLiftNoProduct form
-. TestChecks C2

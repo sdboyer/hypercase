@@ -357,6 +357,21 @@ pub struct Flaw {
     pub description: String,
 }
 
+/// A named fact about an input that a hypothesis classifies inputs by,
+/// such as circular: a sheet in which some formula refers back to itself.
+/// An input's polarity for it is P, anti-P or neither. An input states its
+/// polarity by hand in its archive's properties section, and a
+/// hypothesis's predicate may classify it too. No test reads a property:
+/// [`T::has`](crate::T::has) reads flaws, which are named apart from
+/// properties.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Property {
+    /// The property's name, as an input's properties section states it.
+    pub name: Name,
+    /// What the fact is. It is required.
+    pub description: String,
+}
+
 /// A declaration of a class of files a test writes under its directory,
 /// `out/<test>/`. Every file a case writes matches exactly one of its
 /// test's declarations: each file it writes with

@@ -103,6 +103,30 @@
 //! };
 //! ```
 //!
+//! a hypothesis that names no property, "the hypothesis circular-stated
+//! names no property":
+//!
+//! ```compile_fail,E0063
+//! # use hypercase::archive::Name;
+//! # use hypercase::Hypothesis;
+//! let stated = Hypothesis {
+//!     name: Name::new("circular-stated"),
+//!     description: "Claims.".to_owned(),
+//!     predicate: None,
+//!     predictions: Vec::new(),
+//! };
+//! ```
+//!
+//! a predicate with no Classify, "the hypothesis circular-stated's
+//! predicate has no Classify":
+//!
+//! ```compile_fail,E0063
+//! # use hypercase::Predicate;
+//! let p: Predicate<String> = Predicate {
+//!     description: "Classifies nothing.".to_owned(),
+//! };
+//! ```
+//!
 //! and an output declaration whose Inputs is none of the three Go names,
 //! as arithmetic on them makes, "with an Inputs that is none of
 //! decl.InputsFunc, decl.AllInputs and decl.FromPositions":
@@ -126,6 +150,15 @@
 //!     outputs: Vec::new(),
 //!     run: Rc::new(|_, _| Ok(None)),
 //! };
+//! ```
+//!
+//! A predicate that gives no polarity, which Go fails at run time, "gave
+//! Polarity(0), which is no polarity", has no way to: a Polarity is one of
+//! its enum's three variants, and no arithmetic makes another:
+//!
+//! ```compile_fail,E0369
+//! # use hypercase::Polarity;
+//! let none = Polarity::P + 1;
 //! ```
 //!
 //! A range of a case's input view has no negative line, which Go fails at

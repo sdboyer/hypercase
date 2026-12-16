@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The declarations a project makes to hypercase: its [`Project`], its
-//! [`Flaw`] values, its corpus types ([`Type`]) and their
+//! [`Flaw`] and [`Property`] values, its corpus types ([`Type`]) and their
 //! [`Perturbation`]s. The lifts between types are the crate root's,
 //! [`Lift`](crate::Lift) and [`FileLift`](crate::FileLift).
 //!
