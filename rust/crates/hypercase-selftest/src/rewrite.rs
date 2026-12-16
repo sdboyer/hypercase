@@ -1019,7 +1019,154 @@ pub const RULES: &[Rule] = &[
         "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package that writes the files a cross-check compares is one whose update runs later",
         5,
     ),
+    // C9d and C9e: the tutorial's steps. Their registries name the raw
+    // input view's type, in steps 3 to 5, whose suites run over the raw
+    // trees, and from step 6 each step's corpus types, Sheet and Cells,
+    // which the step's corpus test target declares in its module
+    // parse_test, as Go's package declares them in parse_test.go.
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step03/",
+        from: "io/fs.FS",
+        to: hypercase::internal::registry::RAW_INPUT,
+        why: RAW_INPUT_NAME,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step04/",
+        from: "io/fs.FS",
+        to: hypercase::internal::registry::RAW_INPUT,
+        why: RAW_INPUT_NAME,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step05/",
+        from: "io/fs.FS",
+        to: hypercase::internal::registry::RAW_INPUT,
+        why: RAW_INPUT_NAME,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step06/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step06.Sheet",
+        to: TUTORIAL_SHEET_TYPE,
+        why: TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step06/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step06.Cells",
+        to: TUTORIAL_CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 3,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step07/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Sheet",
+        to: TUTORIAL_SHEET_TYPE,
+        why: TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step07/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step07.Cells",
+        to: TUTORIAL_CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 3,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step08/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Sheet",
+        to: TUTORIAL_SHEET_TYPE,
+        why: TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step08/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step08.Cells",
+        to: TUTORIAL_CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 3,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step09/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Sheet",
+        to: TUTORIAL_SHEET_TYPE,
+        why: TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step09/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step09.Cells",
+        to: TUTORIAL_CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 3,
+    },
+    // The commits step 9's report names, as the toy's step 9's rules name
+    // them.
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
+        from: "3c5d3ff1bbc03ca46e7dc0947ef19dfd66cd69f2",
+        to: "[commit 1]",
+        why: COMMIT_HASH,
+        fires: 3,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
+        from: "3c5d3ff1bbc0",
+        to: "[commit 1, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
+        from: "c6a3f9ea6c7b",
+        to: "[commit 2, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step10/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Sheet",
+        to: TUTORIAL_SHEET_TYPE,
+        why: TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step10/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step10.Cells",
+        to: TUTORIAL_CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step11/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Sheet",
+        to: TUTORIAL_SHEET_TYPE,
+        why: TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "walkthrough/sheets/tutorial/step11/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/tutorial/step11.Cells",
+        to: TUTORIAL_CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 4,
+    },
+    // The notes of step 11's failing runs, which name the command of the
+    // workspace's update.
+    Rule::fact(
+        "walkthrough/sheets/tutorial/step11/testdata/differs-",
+        toolchain::TEST_COMMAND,
+        "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
+        3,
+    ),
 ];
+
+/// What std::any::type_name names the tutorial's corpus types from step 6
+/// on, as its registries name them: each step's are declared in the
+/// module parse_test of its corpus test target, evaluate_test.
+const TUTORIAL_SHEET_TYPE: &str = "evaluate_test::parse_test::Sheet";
+const TUTORIAL_CELLS_TYPE: &str = "evaluate_test::parse_test::Cells";
 
 /// Why a rule names the toy's corpus type of a CSV export as Rust does.
 const CSV_TYPE_NAME: &str = "a type is named as std::any::type_name names it, by its module path, where Go's registry names it by its package's import path, and Rust's naming conventions spell the acronym in a type's name as one word, Csv, where Go's spell it CSV";

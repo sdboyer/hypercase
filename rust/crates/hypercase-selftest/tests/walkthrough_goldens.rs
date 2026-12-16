@@ -1,8 +1,9 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The walkthrough's toy commits Go's goldens. In each step of the toy,
-//! crates/hypercase/walkthrough/sheets/stepNN, every file under a testdata/
-//! directory is the file of Go's toy at its path, vendored under
+//! crates/hypercase/walkthrough/sheets/stepNN, and of its tutorial,
+//! crates/hypercase/walkthrough/sheets/tutorial/stepNN, every file under a
+//! testdata/ directory is the file of Go's toy at its path, vendored under
 //! third_party/hypercase/walkthrough/sheets/, as the rewrite table rewrites
 //! it, and the step holds no other. So the toy's corpus tests, which
 //! compare what each case and each package gives with those files, pass on
@@ -23,6 +24,10 @@ use hypercase_selftest::rewrite::{RULES, apply};
 /// The toy's directory, as a slash path under crates/hypercase/ and under
 /// third_party/hypercase/.
 const TOY: &str = "walkthrough/sheets";
+
+/// The directories under the toy whose steps the toy has, as slash paths
+/// under it: the toy's own, and the tutorial's.
+const STEP_DIRS: &[&str] = &["", "tutorial"];
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -86,24 +91,37 @@ fn the_toys_goldens_are_gos() {
     compare("");
 }
 
+/// The steps of the toy, the directories named step* in each of
+/// [`STEP_DIRS`], as slash paths under the toy, sorted. Each of those
+/// directories has one at least.
+fn steps(toy: &Path) -> Vec<String> {
+    let mut steps = Vec::new();
+    for dir in STEP_DIRS {
+        let d = toy.join(dir);
+        let n = steps.len();
+        for e in fs::read_dir(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display())) {
+            let e = e.unwrap();
+            let name = e.file_name().into_string().expect("UTF-8 name");
+            if e.path().is_dir() && name.starts_with("step") {
+                steps.push(if dir.is_empty() {
+                    name
+                } else {
+                    format!("{dir}/{name}")
+                });
+            }
+        }
+        assert!(steps.len() > n, "{} has no step", d.display());
+    }
+    steps.sort();
+    steps
+}
+
 /// Compares the toy's goldens that wait on `part`, every golden that waits
 /// on none where `part` is "", with Go's.
 fn compare(part: &str) {
     let toy = workspace().join("crates/hypercase").join(TOY);
     let vendored = workspace().join("third_party/hypercase").join(TOY);
-    let mut steps: Vec<String> = fs::read_dir(&toy)
-        .unwrap_or_else(|e| panic!("{}: {e}", toy.display()))
-        .map(|e| e.unwrap())
-        .filter(|e| e.path().is_dir())
-        .map(|e| e.file_name().into_string().expect("UTF-8 name"))
-        .filter(|n| n.starts_with("step"))
-        .collect();
-    steps.sort();
-    assert!(
-        !steps.is_empty(),
-        "the toy at {} has no step",
-        toy.display()
-    );
+    let steps = steps(&toy);
     let mut fired = vec![0; RULES.len()];
     let mut problems = Vec::new();
     let mut compared = 0;
