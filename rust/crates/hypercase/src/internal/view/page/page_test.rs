@@ -1243,11 +1243,21 @@ fn test_page_as_go() {
 }
 
 /// Every kind of change the view's model gives a member has a symbol in the
-/// page's script, which is Go's page.js, so none shows as `?`. The script
-/// knows a kind by its name, which the model has to give as Go's does. Not
-/// in Go's tests.
+/// `KINDS` object of the page's script, which is Go's page.js, so none
+/// shows as `?`. The script knows a kind by its name, which the model has
+/// to give as Go's does. The test reads only that object, since the script
+/// names some kinds elsewhere too, as the to-do view does. Not in Go's
+/// tests.
 #[test]
 fn test_page_kinds() {
+    const START: &str = "const KINDS = {";
+    let symbols = SCRIPT
+        .find(START)
+        .and_then(|at| {
+            let rest = &SCRIPT[at + START.len()..];
+            rest.find("};").map(|end| &rest[..end])
+        })
+        .expect("the page's script has no `const KINDS = {`, or no `};` after it");
     for k in KINDS {
         let key = if k.contains(' ') {
             format!("'{k}': ")
@@ -1255,8 +1265,8 @@ fn test_page_kinds() {
             format!(" {k}: ")
         };
         assert!(
-            SCRIPT.contains(&key),
-            "the page's script has no symbol for the kind {k:?}"
+            symbols.contains(&key),
+            "the KINDS of the page's script have no symbol for the kind {k:?}"
         );
     }
 }
