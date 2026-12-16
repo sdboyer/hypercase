@@ -4,7 +4,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
-use super::super::hypercase::hypercase_test::{ranked, sheets};
+use super::super::hypercase::hypercase_test::{PRICES_A, ranked, sheets};
 use super::super::stages::stages_test::{grid, layouts};
 use super::super::{
     BASE, Case, CaseChange, FileChange, FindingsChange, KIND_APPEARED, KIND_BYTES,
@@ -630,6 +630,31 @@ fn test_todo_unreached() {
             );
         }
     }
+}
+
+/// Given a base, each change of a case of an input only the base has names
+/// the input as the changes' gone inputs do: csv/prices, which the head
+/// lacks, is csv/prices in each of its changes. No test of Go's gives the
+/// to-do lists a change of an input only the base has.
+#[test]
+fn test_todo_gone_input_name() {
+    let (base, mut head) = (sheets(), sheets());
+    head.corpora[0].rows = Vec::new();
+    head.archives.retain(|a| a.path != PRICES_A);
+    head.changes = Some(compare(&base, &head, &[]));
+    let td = todo_of(head);
+    let cases = td.lists.iter().flat_map(|l| &l.groups);
+    let got: Vec<(&str, &str)> = cases
+        .flat_map(|g| &g.cases)
+        .filter(|c| c.archive == PRICES_A)
+        .map(|c| (c.address.as_str(), c.name.as_str()))
+        .collect();
+    let want = [
+        ("csv/prices#import", "csv/prices"),
+        ("csv/prices#calc", "csv/prices"),
+        ("csv/prices#parse", "csv/prices"),
+    ];
+    assert_eq!(got, want, "csv/prices's changes, by address, and names");
 }
 
 /// Go: TestNatural. Runs of digits compare by value, the rest as bytes.
