@@ -1695,9 +1695,7 @@ func TestStripToysReportFirst(t *testing.T) {
 // The toy's go.mod replaces hypercase by ../.., hypercase's own module,
 // where step 9's report test also builds the hypercase command. So the
 // toy is copied to walkthrough/sheets in a copy of that module, which
-// leaves out .git, and, outside the toy, the testdata/ directories: no
-// build reads them, and the module's own tests can be writing them while
-// this one copies.
+// copyModule makes.
 func toyCopy(t *testing.T) (dir string, goCmd func(extra []string, args ...string)) {
 	t.Helper()
 	hc, err := filepath.Abs(filepath.Join("..", ".."))
@@ -1706,28 +1704,7 @@ func toyCopy(t *testing.T) (dir string, goCmd func(extra []string, args ...strin
 	}
 	toy := filepath.Join("walkthrough", "sheets")
 	top := t.TempDir()
-	err = filepath.WalkDir(hc, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(hc, p)
-		inToy := rel == toy || strings.HasPrefix(rel, toy+string(filepath.Separator))
-		switch {
-		case d.IsDir() && (d.Name() == ".git" || d.Name() == "testdata" && !inToy):
-			return filepath.SkipDir
-		case d.IsDir() || d.Name() == ".git" || d.Name() == archive.LockFile:
-			return nil
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		if err := os.MkdirAll(filepath.Join(top, filepath.Dir(rel)), 0o755); err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(top, rel), data, 0o644)
-	})
-	if err != nil {
+	if err := copyModule(hc, top, toy); err != nil {
 		t.Fatal(err)
 	}
 	dir = filepath.Join(top, toy)
@@ -1747,6 +1724,167 @@ func toyCopy(t *testing.T) (dir string, goCmd func(extra []string, args ...strin
 		}
 	}
 	return dir, goCmd
+}
+
+// copyModule copies hypercase's module at hc to top as the go command
+// reads it, with the toy at toy. Outside the toy, it leaves out what no
+// build of the module reads, any of which can change while it copies: a
+// directory or file the go command ignores, whose name starts with . or
+// _, as .git, the worktrees under .claude and an editor's swap file do; a
+// testdata directory, which the module's own tests write; a directory
+// with a go.mod of its own, another module; rust/, the Rust
+// implementation, where cargo writes its builds; and a file that isn't a
+// regular file, as a link, which may lead nowhere, as an editor's lock
+// file does. In the toy, it copies every file but a lock file, and fails
+// on one that isn't a regular file, which the strip tests couldn't
+// compare.
+func copyModule(hc, top, toy string) error {
+	ignored := func(name string) bool { return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") }
+	return filepath.WalkDir(hc, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(hc, p)
+		inToy := rel == toy || strings.HasPrefix(rel, toy+string(filepath.Separator))
+		name := d.Name()
+		if d.IsDir() {
+			switch {
+			case rel == ".":
+				return nil
+			case name == ".git":
+				return filepath.SkipDir
+			case inToy:
+				return nil
+			case ignored(name) || name == "testdata" || rel == "rust":
+				return filepath.SkipDir
+			}
+			if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		switch {
+		case name == ".git" || name == archive.LockFile:
+			return nil
+		case inToy && !d.Type().IsRegular():
+			return fmt.Errorf("%s isn't a regular file, which the toy's copy can't compare", p)
+		case !inToy && (ignored(name) || !d.Type().IsRegular()):
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Join(top, filepath.Dir(rel)), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(top, rel), data, 0o644)
+	})
+}
+
+// copyTree writes a module like hypercase's under a new temp dir, with
+// files, by slash path, and links, from slash path to where each leads,
+// and returns it.
+func copyTree(t *testing.T, files, links map[string]string) string {
+	t.Helper()
+	hc := writeTree(t, files)
+	for link, to := range links {
+		full := filepath.Join(hc, filepath.FromSlash(link))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(to, full); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return hc
+}
+
+// TestCopyModule: a copy of the module has its packages' files and every
+// file of the toy, its own . and _ directories among them, but its lock
+// file; and none of what no build of the module reads: what the go
+// command ignores, the worktrees under .claude and an editor's swap file
+// among them, the testdata outside the toy, another module, and rust/,
+// with cargo's builds; nor a link, to nothing, as an editor's lock file
+// is and a file removed as the copy reads it would be, or to a directory.
+func TestCopyModule(t *testing.T) {
+	t.Parallel()
+	hc := copyTree(t, map[string]string{
+		"go.mod":                   "module example.com/m\n",
+		"m.go":                     "package m\n",
+		".git":                     "gitdir: /elsewhere\n",
+		"internal/x/x.go":          "package x\n",
+		"internal/x/.x.go.swp":     "swap\n",
+		"internal/x/_x.go":         "package x\n",
+		"testdata/x.txt":           "x\n",
+		"_scratch/s.go":            "package s\n",
+		".claude/worktrees/w/.git": "gitdir: /elsewhere\n",
+		".claude/worktrees/w/rust/target/w.rcgu.o":        "o\n",
+		"walkthrough/site/go.mod":                         "module example.com/site\n",
+		"walkthrough/site/main.go":                        "package main\n",
+		"walkthrough/sheets/go.mod":                       "module example.com/sheets\n",
+		"walkthrough/sheets/.keep":                        "",
+		"walkthrough/sheets/_fixtures/f.txt":              "f\n",
+		"walkthrough/sheets/.hidden/h.txt":                "h\n",
+		"walkthrough/sheets/testdata/sheet.txt":           "sheet\n",
+		"walkthrough/sheets/testdata/" + archive.LockFile: "",
+		"rust/Cargo.toml":                                 "[workspace]\n",
+		"rust/target/debug/deps/built.rcgu.o":             "o\n",
+	}, map[string]string{
+		".#m.go":             "someone@host.1:2",
+		"docs":               "walkthrough",
+		"internal/x/gone.go": "removed",
+	})
+	top := t.TempDir()
+	if err := copyModule(hc, top, filepath.Join("walkthrough", "sheets")); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	err := filepath.WalkDir(top, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(top, p)
+		got[filepath.ToSlash(rel)] = string(data)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"go.mod":                                "module example.com/m\n",
+		"m.go":                                  "package m\n",
+		"internal/x/x.go":                       "package x\n",
+		"walkthrough/sheets/go.mod":             "module example.com/sheets\n",
+		"walkthrough/sheets/.keep":              "",
+		"walkthrough/sheets/_fixtures/f.txt":    "f\n",
+		"walkthrough/sheets/.hidden/h.txt":      "h\n",
+		"walkthrough/sheets/testdata/sheet.txt": "sheet\n",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("the copy is %v, want %v", got, want)
+	}
+}
+
+// TestCopyModuleToyLink: a link in the toy, which the strip tests couldn't
+// compare, fails the copy, naming it.
+func TestCopyModuleToyLink(t *testing.T) {
+	t.Parallel()
+	hc := copyTree(t, map[string]string{
+		"go.mod":                              "module example.com/m\n",
+		"walkthrough/sheets/go.mod":           "module example.com/sheets\n",
+		"walkthrough/sheets/testdata/a.txtar": "a\n",
+	}, map[string]string{
+		"walkthrough/sheets/testdata/b.txtar": "a.txtar",
+	})
+	err := copyModule(hc, t.TempDir(), filepath.Join("walkthrough", "sheets"))
+	if err == nil || !strings.Contains(err.Error(), filepath.Join("walkthrough", "sheets", "testdata", "b.txtar")+" isn't a regular file") {
+		t.Errorf("copying a toy with a link: %v, want an error naming the link", err)
+	}
 }
 
 // recordedRoots returns the corpus roots that the toy's registries record,
