@@ -27,7 +27,13 @@
 //! writes from chroma's github and github-dark styles, as fixed text,
 //! `page/chroma.css`. `page/testdata/chroma.go` writes that file, and the
 //! HTML Go gives for the inputs the tests compare with, in
-//! `page/testdata/highlight.json`.
+//! `page/testdata/highlight.json`. CI's Go job runs it and fails where
+//! either file changes, so a change to chroma's output fails there until
+//! both are written again.
+//!
+//! The tests compare the page of the sheets toy's model with Go's, the Go
+//! tree's own `cmd/hypercase/testdata/sheets-view.html`, which Go's tests
+//! keep current with the page's script and style sheet.
 //!
 //! Go's `NoMatchTimeouts` turns off the match timeouts of the regular
 //! expressions chroma's lexers match with. This module's lexers match no

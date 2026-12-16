@@ -1211,10 +1211,12 @@ fn test_csv_tokens_as_go() {
 /// The page of the sheets toy's step 11 model, as Go's view writes it to
 /// `testdata/sheets-view.json`, is Go's page of it,
 /// `testdata/sheets-view.html`, byte for byte: its title, its style sheets,
-/// the model and its files, as JSON, and its script.
+/// the model and its files, as JSON, and its script. Both are read from the
+/// Go tree, as the page's script and style sheet are, so a change that Go's
+/// page makes with its golden is one the port's page makes too.
 #[test]
 fn test_page_as_go() {
-    let dir = rust_dir().join("third_party/hypercase/cmd/hypercase/testdata");
+    let dir = rust_dir().join("../cmd/hypercase/testdata");
     let json = std::fs::read(dir.join("sheets-view.json")).unwrap();
     let m: Model = serde_json::from_slice(&json).unwrap();
     assert!(

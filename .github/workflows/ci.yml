@@ -73,6 +73,13 @@ jobs:
         # reads, so a cached pass could stand for a report that has changed.
         run: go test -count=1 ./...
 
+      # The Rust page's chroma.css and highlight.json are chroma's output,
+      # which the Rust tests compare with; the check below fails where
+      # writing them again changes either.
+      - name: Write the Rust page's chroma files
+        working-directory: rust/crates/hypercase/src/internal/view/page/testdata
+        run: go run chroma.go
+
       - name: Tests change no tracked file
         run: git diff --exit-code && test -z "$(git status --porcelain)"
 
