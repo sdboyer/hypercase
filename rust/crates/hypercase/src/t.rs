@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/t.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/t.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeSet;
@@ -74,8 +74,8 @@ use crate::decl::{Error, Flaw};
 /// T is borrowed for the run, so no thread of the test's outlives it, as
 /// Go's goroutine may, whose call then panics, "came on the T of … after
 /// its run returned". A suite's cleanups run inside the run; a lift's run
-/// once every case of its input has, after the lift's verdict, and a call
-/// of theirs that writes panics so.
+/// when its input's run ends, after the lift's verdict, and a call of
+/// theirs that writes panics so.
 pub struct T {
     archive: String,
     /// The test's name.
@@ -176,7 +176,7 @@ impl T {
                 self.test, self.archive
             );
             if self.is_lift {
-                msg.push_str(" A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes.");
+                msg.push_str(" A lift's cleanups run when its input's run ends, after the lift's verdict, so they call nothing of T's that writes.");
             }
             panic!("{msg}");
         }
@@ -399,9 +399,10 @@ impl T {
     /// runs before the case's files and verdict are made, so it may fail
     /// the case. Its `fail_now` ends only that cleanup, and the rest run.
     ///
-    /// A lift's cleanups run once every case of the input has run, since
-    /// the cases past the lift read its product. They come after the lift's
-    /// verdict, so they call nothing of T's that writes: such a call
+    /// A lift's cleanups run when its input's run ends, after every case
+    /// of the input, since the cases past the lift read its product. A base
+    /// input's run ends after its archive's variants. They come after the
+    /// lift's verdict, so they call nothing of T's that writes: such a call
     /// panics. A panic in one, that one or any other, fails the input's
     /// archive, which reports it, and the rest run. Go: Cleanup, whose
     /// functions take no T.

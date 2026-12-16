@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/diff/diff.go (368a072).
+// Ported from github.com/sdboyer/hypercase/internal/diff/diff.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::HashMap;
@@ -229,6 +229,82 @@ fn diff_lines(a: &[u8], b: &[u8], collapse: bool) -> (Vec<Line>, usize) {
         });
     }
     (lines, w.spent as usize)
+}
+
+/// A stretch of lines one side of a diff has and the other doesn't. Go:
+/// Run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Run {
+    /// `b'-'` for lines only in a, `b'+'` for lines only in b.
+    pub kind: u8,
+    /// Where the run is in a, as a line from 1. A run of a's lines is a's
+    /// lines `a` through `a+n-1`; a run of b's lines comes just before a's
+    /// line `a`, which is one past a's last at its end.
+    pub a: usize,
+    /// Where the run is in b, as a line from 1. A run of b's lines is b's
+    /// lines `b` through `b+n-1`; a run of a's lines comes just before b's
+    /// line `b`, which is one past b's last at its end.
+    pub b: usize,
+    /// How many lines the run has.
+    pub n: usize,
+}
+
+/// The runs of lines a diff from `a` to `b` removes and adds, in the order
+/// of the diff: the same edits as [`diff`]'s, with no context and nothing
+/// left out, so a stretch the diff can't align is its lines of a removed,
+/// then its lines of b added. A page that shows a file marks them on it by
+/// their numbers. It returns none when `a` and `b` are equal. Go: Changed.
+pub fn changed(a: &[u8], b: &[u8]) -> Vec<Run> {
+    if a == b {
+        return Vec::new();
+    }
+    let (x, y, _) = number(&split(a), &split(b));
+    let mut ops = Vec::new();
+    let mut w = Budget {
+        spent: 0,
+        shared: MAX_WORK,
+    };
+    edits(&x, &y, &mut w, &mut ops);
+    let mut runs: Vec<Run> = Vec::new();
+    // The next line of a and of b.
+    let (mut i, mut j) = (1, 1);
+    for o in ops {
+        match o.kind {
+            b'-' => {
+                match runs.last_mut() {
+                    Some(r) if r.kind == b'-' && r.a + r.n == i => r.n += 1,
+                    _ => runs.push(Run {
+                        kind: b'-',
+                        a: i,
+                        b: j,
+                        n: 1,
+                    }),
+                }
+                i += 1;
+            }
+            b'+' => {
+                match runs.last_mut() {
+                    Some(r) if r.kind == b'+' && r.b + r.n == j => r.n += 1,
+                    _ => runs.push(Run {
+                        kind: b'+',
+                        a: i,
+                        b: j,
+                        n: 1,
+                    }),
+                }
+                j += 1;
+            }
+            _ => (i, j) = (i + 1, j + 1),
+        }
+    }
+    runs
+}
+
+/// A file's lines as a diff numbers them: each with its newline, but a
+/// last line with none, which ends the file. Go: SplitLines, whose lines
+/// are strings of the file's bytes.
+pub fn split_lines(b: &[u8]) -> Vec<&[u8]> {
+    split(b)
 }
 
 /// A file's lines, each with its newline, the last without one if the

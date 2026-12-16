@@ -334,6 +334,13 @@ pub const RULES: &[Rule] = &[
         why: "hypercase's T has no Context, so the fixture's cleanup logs none",
         fires: 1,
     },
+    Rule {
+        scope: "testdata/transcripts/TestLiftCleanup.txt",
+        from: "input's Go test ends",
+        to: "input's run ends",
+        why: "an input's cases run in the harness as tests of their own, with no test for the input, where Go's are subtests of the input's Go test; a lift's cleanups run when the input's run ends, after its cases, and a base input's after its archive's variants, as Go's run when that Go test ends",
+        fires: 1,
+    },
     // TestPerturbationRefusals.
     Rule {
         scope: "testdata/transcripts/TestPerturbationRefusals.txt",
@@ -480,7 +487,7 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TOOLCHAIN_TEST,
         "the toolchain runs Rust tests, as Go's runs Go tests",
-        2,
+        1,
     ),
     Rule::fact(
         "testdata/transcripts/",

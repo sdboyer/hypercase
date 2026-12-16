@@ -1,11 +1,11 @@
-// Ported from github.com/sdboyer/hypercase/internal/diff/diff_test.go (368a072).
+// Ported from github.com/sdboyer/hypercase/internal/diff/diff_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
 
 use super::{
-    Budget, Line, MAX_CELLS, MAX_LINES, MAX_UNALIGNED, MAX_WORK, Op, PER_LINE, SKIP, UNALIGNED,
-    diff, edits, lines, number,
+    Budget, Line, MAX_CELLS, MAX_LINES, MAX_UNALIGNED, MAX_WORK, Op, PER_LINE, Run, SKIP,
+    UNALIGNED, changed, diff, edits, lines, number, split_lines,
 };
 
 /// A line of a diff of the kind and the text.
@@ -670,4 +670,97 @@ fn test_edits_split_no_further() {
         w.spent,
         w.shared
     );
+}
+
+/// A run of the kind, at the lines of a and of b, of n lines.
+fn run(kind: u8, a: usize, b: usize, n: usize) -> Run {
+    Run { kind, a, b, n }
+}
+
+/// Go: TestChanged. The runs a diff removes and adds number each side's
+/// lines from 1, each placed before the other side's line it comes before;
+/// the lines each side keeps are the same, in order, and each run sits
+/// where as many kept lines come before it on both sides.
+#[test]
+fn test_changed() {
+    for (a, b, want) in [
+        ("x\n", "x\n", vec![]),
+        ("", "x\ny\n", vec![run(b'+', 1, 1, 2)]),
+        ("x\ny\n", "", vec![run(b'-', 1, 1, 2)]),
+        (
+            "a\nb\nc\n",
+            "a\nB\nc\n",
+            vec![run(b'-', 2, 2, 1), run(b'+', 3, 2, 1)],
+        ),
+        (
+            "a\nc\n",
+            "a\nb\nc\nd\n",
+            vec![run(b'+', 2, 2, 1), run(b'+', 3, 4, 1)],
+        ),
+        (
+            "a\nb\nc\nd\n",
+            "b\nd\n",
+            vec![run(b'-', 1, 1, 1), run(b'-', 3, 2, 1)],
+        ),
+        (
+            "a\nb",
+            "a\nb\n",
+            vec![run(b'-', 2, 2, 1), run(b'+', 3, 2, 1)],
+        ),
+    ] {
+        let got = changed(a.as_bytes(), b.as_bytes());
+        assert_eq!(got, want, "changed({a:?}, {b:?})");
+        check_runs(a, b, &got);
+    }
+    // A long diff, with a stretch the diff can't align, is still one.
+    let (mut a, mut b) = (String::new(), String::new());
+    for i in 0..3000 {
+        a += &format!("line {i}\n");
+        b += &format!("line {}\n", (i * 7919) % 3001);
+    }
+    check_runs(&a, &b, &changed(a.as_bytes(), b.as_bytes()));
+}
+
+/// Fails the test unless the runs from a to b keep the same lines of each,
+/// in order, and each sits after as many of them on both sides. Go:
+/// checkRuns.
+fn check_runs(a: &str, b: &str, runs: &[Run]) {
+    let short = |s: &str| s.chars().take(40).collect::<String>();
+    let gone = |lines: Vec<&[u8]>, kind: u8, at: fn(&Run) -> usize| -> Vec<Vec<u8>> {
+        let mut drop = std::collections::BTreeSet::new();
+        for r in runs.iter().filter(|r| r.kind == kind) {
+            drop.extend(at(r)..at(r) + r.n);
+        }
+        lines
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !drop.contains(&(i + 1)))
+            .map(|(_, l)| l.to_vec())
+            .collect()
+    };
+    let ka = gone(split_lines(a.as_bytes()), b'-', |r| r.a);
+    let kb = gone(split_lines(b.as_bytes()), b'+', |r| r.b);
+    assert!(
+        ka == kb,
+        "changed({:?}, {:?}): the lines a keeps differ from those b keeps",
+        short(a),
+        short(b)
+    );
+    // A side's kept lines before its line n.
+    let kept_before = |kind: u8, n: usize, at: fn(&Run) -> usize| -> usize {
+        let mut k = n - 1;
+        for r in runs.iter().filter(|r| r.kind == kind && at(r) < n) {
+            k -= r.n.min(n - at(r));
+        }
+        k
+    };
+    for r in runs {
+        assert_eq!(
+            kept_before(b'-', r.a, |r| r.a),
+            kept_before(b'+', r.b, |r| r.b),
+            "changed({:?}, {:?}): the run {r:?} sits after unlike lines",
+            short(a),
+            short(b)
+        );
+    }
 }

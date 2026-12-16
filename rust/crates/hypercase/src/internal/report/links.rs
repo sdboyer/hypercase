@@ -81,9 +81,9 @@ impl Linker {
     /// Links each match in `s` to the URL its pattern's template makes from
     /// it. Where matches overlap, the one that starts first wins, then the
     /// longer, then the one whose pattern sorts first. A match of no text
-    /// links nothing. Go: linker.text, whose string is bytes here: the
-    /// patterns match bytes that aren't UTF-8 as Go's regexp matches them in
-    /// a string.
+    /// links nothing. Go: linker.text, whose string is bytes here: a byte
+    /// that isn't UTF-8 is matched by no class, `.` or `\x{FFFD}` of a
+    /// pattern, where Go's regexp matches it in a string as U+FFFD.
     pub(super) fn text(&self, s: &[u8]) -> Text {
         if s.is_empty() {
             return Text::default();

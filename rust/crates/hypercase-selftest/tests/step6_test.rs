@@ -592,10 +592,10 @@ fn test_lift_fatal() {
     });
 }
 
-/// A lift's cleanups run once every case of its input has run, past the
-/// lift's product. They come after the lift's verdict, so a failure from
-/// one panics, and says so. The panic fails the input's archive, which
-/// reports it, and the other inputs run on.
+/// A lift's cleanups run when its input's run ends, once every case past
+/// the lift has read its product. They come after the lift's verdict, so a
+/// failure from one panics, and says so. The panic fails the input's
+/// archive, which reports it, and the other inputs run on.
 ///
 /// Go's cleanup also logs whether the lift's Context is canceled, in its
 /// run and in the cleanup: hypercase's T has no Context, so the fixture
@@ -613,7 +613,7 @@ fn test_lift_cleanup() {
         let r = s.update("ladder", &[]);
         s.fails(
             &r,
-            &["A cleanup of the lift parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run once every case of its input has run, after the lift's verdict, so they call nothing of T's that writes."],
+            &["A cleanup of the lift parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run when its input's run ends, after the lift's verdict, so they call nothing of T's that writes."],
         );
         s.result(&r, "script/fine", Status::Fail);
         s.result(&r, "script/fine/format", Status::Pass);
@@ -624,6 +624,40 @@ fn test_lift_cleanup() {
         );
         s.done();
     });
+}
+
+/// A base input's run ends after its archive's variants, so the cleanups of
+/// its lifts run once the variants' cases have run too. Not in Go's tests:
+/// Go's variants are subtests of the archive's Go test, whose end runs the
+/// base input's lifts' cleanups.
+#[test]
+fn test_lift_cleanup_after_variants() {
+    let mut s = sandbox("TestLiftCleanupAfterVariants", "ladder");
+    let fine = "testdata/script/fine.txtar";
+    s.edit(
+        fine,
+        "parse registers a cleanup, and a variant drops it",
+        |a| {
+            insert("in/parse/cleanup", "yes\n", "out/")(a);
+            set(
+                "variant/plain/about",
+                "The parse/ tree registers no cleanup.\n",
+            )(a);
+            set("variant/plain/delete", "parse/cleanup\n")(a);
+        },
+    );
+    let r = s.update("ladder", &[]);
+    s.fails(
+        &r,
+        &["A cleanup of the lift parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned."],
+    );
+    s.result(&r, "script/fine", Status::Fail);
+    s.result(&r, "script/fine/variant/plain/format", Status::Pass);
+    s.contains(
+        &r,
+        &["format ran on fine\ncalc ran on fine\nparse ran on fine\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine\ncalc ran on loop\n"],
+    );
+    s.finish();
 }
 
 /// A lift's error is the one its run returns, and a lift writes no

@@ -733,10 +733,12 @@ fn test_t_concurrent() {
 /// that names both.
 ///
 /// Go's timed reads the test's Context, which hypercase's T has none of;
-/// its exitpanic, exits, exitfatal and exitskip call a runtime.Goexit T
-/// didn't make, which Rust has no counterpart of; and its tbexit calls the
-/// FailNow of the testing.TB T embeds, which hypercase's T doesn't: the
-/// rewrite table drops their cases.
+/// its exitpanic, exits, exitfailed, tbfailed, exitfail, exitfatal and
+/// exitskip call a runtime.Goexit T didn't make, which Rust has no
+/// counterpart of; its misusepanic and misusexit call T.Parallel, which
+/// hypercase's T has none of; and its tbexit, tbleak, tbskip, tbskipped and
+/// tbpanic call the FailNow, SkipNow or Errorf of the testing.TB T embeds,
+/// which hypercase's T doesn't: the rewrite table drops their cases.
 #[test]
 fn test_t_cleanup() {
     run("TestTCleanup", || {

@@ -175,9 +175,10 @@ pub fn later_type() -> Type<Later> {
 /// error.txt from where its error points, as [`steered_positions`] finds
 /// it.
 ///
-/// Go's `<tree>/skip`, given to t.Skip, `<tree>/subtest` and
-/// `<tree>/subtest-go`, given to T.Run, `<tree>/parallel`, which calls
-/// T.Parallel, and `<tree>/nil-error`, which writes a nil error, have no
+/// Go's `<tree>/skip`, given to t.Skip, `<tree>/subtest`,
+/// `<tree>/subtest-go` and `<tree>/subtest-go-stalled`, given to T.Run,
+/// `<tree>/parallel`, which calls T.Parallel, and `<tree>/nil-error`,
+/// which writes a nil error, have no
 /// counterpart: hypercase's T has no way to skip a case, run a subtest or
 /// run in parallel, and writes no missing error, as its compile_fail
 /// doctests show. So none is an instruction here, and the run fails on
@@ -419,7 +420,7 @@ fn as_test<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
 /// from a cleanup. The other cleanup- instructions register cleanups that
 /// write to stderr: cleanup-order three, which number themselves;
 /// cleanup-fatal and cleanup-panic one, before the run calls t.fatal, or
-/// panics, with its text; and cleanup-failnow two, the second to run
+/// panics, with its text; and cleanup-failnow two, the first to run
 /// calling t.fatal with its text. cleanup-panics registers a cleanup that
 /// panics, then panics, each with its text.
 ///
@@ -429,9 +430,11 @@ fn as_test<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
 /// has no counterpart, as hypercase's T documents; nor have cleanup-context,
 /// which reads the run's Context, which hypercase's T has none of,
 /// cleanup-goexit, cleanup-goexit-fatal, cleanup-goexit-skip and
-/// cleanup-goexit-panic, which call a runtime.Goexit T didn't make, and
-/// cleanup-tb-failnow-panic, which calls the FailNow of the testing.TB T
-/// embeds. Go: runSteered.
+/// cleanup-goexit-panic, which call a runtime.Goexit T didn't make,
+/// cleanup-panic-parallel, which calls T.Parallel, and
+/// cleanup-tb-failnow-panic, cleanup-tb-failnow, tb-skipnow and tb-errorf,
+/// which call the FailNow, SkipNow or Errorf of the testing.TB T embeds.
+/// Go: runSteered.
 pub fn run_steered(t: &T, tree: &str, input: &View) {
     STEERED_ERR.with(|e| *e.borrow_mut() = None);
     let mut fail_on = String::new();

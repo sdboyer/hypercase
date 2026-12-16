@@ -188,11 +188,15 @@ pub type InputsFn = Rc<dyn Fn(&View, &str) -> Result<Vec<Range>, Error>>;
 /// template makes from it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IssueLink {
-    /// A regular expression, in the syntax of Go's package regexp, that
-    /// matches text naming an issue: `sheets#(\d+)`.
+    /// A regular expression that matches text naming an issue:
+    /// `sheets#(\d+)`. Its syntax is the regex crate's, with Go's ASCII
+    /// meaning of `\d`, `\s`, `\w`, `\b` and `\B`. The module doc of
+    /// [`crate::internal::pattern`] lists where it reads a pattern
+    /// otherwise than Go's package regexp does.
     pattern: String,
     /// The template of the issue's URL. It may use the expression's groups,
-    /// as Go's Regexp.Expand does: `https://example.com/sheets/issues/$1`.
+    /// as the regex crate's `Captures::expand` does:
+    /// `https://example.com/sheets/issues/$1`.
     url: String,
 }
 

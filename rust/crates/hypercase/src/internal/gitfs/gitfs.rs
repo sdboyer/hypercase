@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/gitfs/gitfs.go (368a072).
+// Ported from github.com/sdboyer/hypercase/internal/gitfs/gitfs.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cell::RefCell;
@@ -16,7 +16,7 @@ use jenny::fs::{
 };
 use jenny::quote::quote_bytes;
 
-use crate::internal::{bytepath, dirs, exec, utf8};
+use crate::internal::{bytepath, dirs, exec, osfs, utf8};
 
 #[cfg(test)]
 mod gitfs_test;
@@ -97,6 +97,22 @@ impl Repo {
         &self.0.prefix
     }
 
+    /// The top of the working tree, as `git rev-parse --show-toplevel`
+    /// gives it, so a caller that reads the working tree itself reads it
+    /// from the top, as [`Repo::tree`] gives a revision. A top that isn't
+    /// UTF-8 is an error, where Go returns it: the paths hypercase reads
+    /// files at are `&str`s, which can't name it.
+    pub fn top(&self) -> Result<String, jenny::Error> {
+        let out = self.0.git(&["rev-parse", "--show-toplevel"])?;
+        let top = out.strip_suffix(b"\n").unwrap_or(&out);
+        String::from_utf8(top.to_vec()).map_err(|_| {
+            jenny::Error::new(format!(
+                "git rev-parse gives the top of the working tree as {}, which isn't UTF-8",
+                quote_bytes(top)
+            ))
+        })
+    }
+
     /// The commit a revision names, such as `main` or `HEAD~2`. A revision
     /// git can't resolve names no commit: `git rev-parse` exits 1, writing
     /// nothing on stderr. One that git fails on otherwise is an error that
@@ -124,6 +140,22 @@ impl Repo {
             ))),
             None => Ok(String::from_utf8_lossy(trim_space(&out)).into_owned()),
         }
+    }
+
+    /// A commit's subject: the first paragraph of its message, its lines
+    /// joined by spaces, as `git log`'s `%s` gives it, or `""` for a commit
+    /// with no message. Each byte of it that isn't UTF-8 is U+FFFD, where
+    /// Go keeps the bytes.
+    pub fn subject(&self, commit: &str) -> Result<String, jenny::Error> {
+        let out = self.0.git(&[
+            "log",
+            "-1",
+            "--no-show-signature",
+            "--format=%s",
+            "--end-of-options",
+            commit,
+        ])?;
+        Ok(utf8::to_string(out.strip_suffix(b"\n").unwrap_or(&out)))
     }
 
     /// A commit's tree as a read-only file system, whose root is the top of
@@ -541,9 +573,8 @@ struct Entry {
     hash: Vec<u8>,
 }
 
-static ERR_SYMLINK: LazyLock<jenny::Error> = LazyLock::new(|| {
-    jenny::Error::new("is a symbolic link, which a revision's tree doesn't follow")
-});
+static ERR_SYMLINK: LazyLock<jenny::Error> =
+    LazyLock::new(|| jenny::Error::new("is a symbolic link, which hypercase doesn't follow"));
 
 /// The description of a directory. Go: info, of a directory.
 fn dir_info(name: String) -> FileInfo {
@@ -826,5 +857,109 @@ impl Dir {
         let n = (n as usize).min(rest.len());
         self.off += n;
         Ok(rest[..n].to_vec())
+    }
+}
+
+/// The working tree whose top is `top`, as a read-only file system, read as
+/// a revision's [`Tree`] is: a symbolic link is a file of mode
+/// [`FileMode::SYMLINK`], which reading and [`WorkTree::open`] refuse, no
+/// path in the tree goes through one, and reading finds no file at a
+/// directory. The top is the tree's root even when `top` is reached through
+/// a link. So a clean checkout's links read as its commit's do. Its files
+/// are read from disk when they are read, untracked ones included, and each
+/// path is checked for links before it is read, so a link put in its way
+/// between the two is followed, which no test shows. Go: WorkTree,
+/// returning an `fs.FS`.
+pub fn work_tree(top: &str) -> WorkTree {
+    WorkTree {
+        top: top.to_owned(),
+    }
+}
+
+/// A working tree, as [`work_tree`] gives it. Go: workTree.
+pub struct WorkTree {
+    top: String,
+}
+
+/// err, an error of [`osfs`] on an OS path, as the error of `op` on the
+/// tree's `name`, around the same error of the operating system's. Go:
+/// `&fs.PathError{Op: op, Path: name, Err: errors.Unwrap(err)}`.
+fn on_name(op: &str, name: &str, err: jenny::Error) -> jenny::Error {
+    let inner = err
+        .downcast_ref::<PathError>()
+        .map(|e| e.err.clone())
+        .expect("osfs's errors are PathErrors");
+    PathError::new(op, name, inner).into()
+}
+
+impl WorkTree {
+    /// What is at name, without following a symbolic link in the tree:
+    /// where one of the directories on the way is a link, or no directory,
+    /// nothing is. The top is followed, as the root. Go: workTree.lstat.
+    fn lstat(&self, op: &str, name: &str) -> Result<FileInfo, jenny::Error> {
+        if !valid_path(name) {
+            return Err(PathError::new(op, name, jenny::Error::from(Invalid)).into());
+        }
+        if name == "." {
+            // The top is the tree's root, not a path in it, and is read
+            // whether or not it is reached through a link.
+            return osfs::stat(&self.top).map_err(|err| on_name(op, name, err));
+        }
+        let mut p = self.top.clone();
+        let elems: Vec<&str> = name.split('/').collect();
+        let (last, dirs) = elems.split_last().expect("a valid path has an element");
+        for e in dirs {
+            p = jenny::fs::join(&[&p, e]);
+            let fi = osfs::lstat(&p).map_err(|err| on_name(op, name, err))?;
+            if !fi.is_dir() {
+                return Err(PathError::new(op, name, jenny::Error::from(NotExist)).into());
+            }
+        }
+        osfs::lstat(&jenny::fs::join(&[&p, last])).map_err(|err| on_name(op, name, err))
+    }
+
+    /// The OS path of name, a valid path in the tree.
+    fn path(&self, name: &str) -> String {
+        jenny::fs::join(&[&self.top, name])
+    }
+
+    /// Opens a file or a directory, refusing a symbolic link. Go:
+    /// workTree.Open, which returns the *os.File.
+    pub fn open(&self, name: &str) -> Result<std::fs::File, jenny::Error> {
+        let fi = self.lstat("open", name)?;
+        if fi.mode().0 & FileMode::SYMLINK.0 != 0 {
+            return Err(PathError::new("open", name, ERR_SYMLINK.clone()).into());
+        }
+        std::fs::File::open(self.path(name))
+            .map_err(|e| PathError::new("open", name, OsError(e)).into())
+    }
+}
+
+impl Fs for WorkTree {
+    /// Go: workTree.ReadFile.
+    fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
+        let fi = self.lstat("readfile", name)?;
+        if fi.mode().0 & FileMode::SYMLINK.0 != 0 {
+            return Err(PathError::new("readfile", name, ERR_SYMLINK.clone()).into());
+        }
+        if fi.is_dir() {
+            return Err(PathError::new("readfile", name, jenny::Error::from(NotExist)).into());
+        }
+        osfs::read_file(&self.path(name)).map_err(|err| on_name("readfile", name, err))
+    }
+
+    /// Lists a directory, sorted, a symbolic link as a file of its mode. A
+    /// link is no directory, as in a revision's tree. Go: workTree.ReadDir.
+    fn read_dir(&self, name: &str) -> Result<Vec<DirEntry>, jenny::Error> {
+        let fi = self.lstat("readdir", name)?;
+        if !fi.is_dir() {
+            return Err(PathError::new("readdir", name, jenny::Error::from(NotExist)).into());
+        }
+        osfs::read_dir(&self.path(name)).map_err(|err| on_name("readdir", name, err))
+    }
+
+    /// Go: workTree.Stat.
+    fn stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
+        self.lstat("stat", name)
     }
 }

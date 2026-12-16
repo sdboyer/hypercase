@@ -1,5 +1,5 @@
 // Ported from github.com/sdboyer/hypercase/internal/gitfs/gitfs_test.go and
-// export_test.go (368a072).
+// export_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -7,11 +7,12 @@ use std::io::Write as _;
 use std::ops::Deref;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use jenny::fs::{FileMode, Fs, Step, walk_dir};
 
-use super::{Eof, File, Repo, Tree};
+use super::{Eof, File, Repo, Tree, WorkTree, work_tree};
 use crate::internal::{exec, gittest, osfs};
 
 // export_test.go's Blob, which reads an object as a tree's files do, is
@@ -342,6 +343,50 @@ fn test_prefix_and_resolve() {
         failures.push("Open outside a repository: got no error".to_owned());
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// TestSubject: a commit's subject is the first paragraph of its message,
+/// its lines joined, whichever revision names the commit.
+#[test]
+fn test_subject() {
+    let g = gittest::Repo::new();
+    g.write(&files(&[("f.txt", "f\n")]));
+    let c = g.commit("Add f\nand its line\n\nThe body, which is no part of it.");
+    g.write(&files(&[("f.txt", "g\n")]));
+    let d = g.commit("Change f");
+    let r = open(&g.dir);
+    let mut failures = Vec::new();
+    for (commit, want) in [(c.as_str(), "Add f and its line"), (&d, "Change f")] {
+        match r.subject(commit) {
+            Ok(got) if got == want => {}
+            got => failures.push(format!("Subject({commit}) = {got:?}; want {want:?}")),
+        }
+    }
+    if r.subject("nope").is_ok() {
+        failures.push("Subject of no commit: got no error".to_owned());
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+/// The top of the working tree is git's, from any directory in it: the
+/// path with every symbolic link resolved, as macOS's temp dir has one.
+/// Not in Go's tests.
+#[test]
+fn test_top() {
+    let g = gittest::Repo::new();
+    g.write(&files(&[("sub/dir/f.txt", "f\n")]));
+    g.commit("first");
+    let want = std::fs::canonicalize(&g.dir).expect("the top's real path");
+    let want = want.to_str().expect("a UTF-8 temp dir");
+    for dir in [
+        g.dir.clone(),
+        jenny::fs::join(&[g.dir.as_str(), "sub", "dir"]),
+    ] {
+        match open(&dir).top() {
+            Ok(got) if got == want => {}
+            got => panic!("Top from {dir} = {got:?}; want {want}"),
+        }
+    }
 }
 
 /// TestMissingBlob: a blob the object store has lost is an error that says
@@ -679,6 +724,15 @@ exec \"$GIT\" \"$@\"
 "
         .to_owned(),
     ));
+    // Not in Go's tests: a top of the working tree that isn't UTF-8 is an
+    // error, since no &str path names it.
+    subtests.push((
+        "top not UTF-8".to_owned(),
+        "if [ \"$1\" = rev-parse ] && [ \"$2\" = --show-toplevel ]; then printf '/top\\377\\n'; exit 0; fi
+exec \"$GIT\" \"$@\"
+"
+        .to_owned(),
+    ));
     subtests
 }
 
@@ -892,6 +946,232 @@ fn stderr_subtest(name: &str, g: &StderrRepo) {
                 got => panic!("ReadFile(dir/b.txt): got {got:?}, want {want:?}"),
             }
         }
+        "top not UTF-8" => {
+            let r = open(&g.dir);
+            let want = r#"git rev-parse gives the top of the working tree as "/top\xff", which isn't UTF-8"#;
+            match r.top() {
+                Err(err) if err.to_string() == want => {}
+                got => panic!("Top: got {got:?}, want {want:?}"),
+            }
+        }
         _ => panic!("no subtest {name}"),
     }
+}
+
+/// A file system that [`work_tree_read`] reads: a commit's tree or a
+/// working tree, each of which opens a file as its own type.
+trait Opens: Fs {
+    /// Opens name, and closes it.
+    fn opens(&self, name: &str) -> Result<(), jenny::Error>;
+}
+
+impl Opens for Tree {
+    fn opens(&self, name: &str) -> Result<(), jenny::Error> {
+        self.open(name)?.close()
+    }
+}
+
+impl Opens for WorkTree {
+    fn opens(&self, name: &str) -> Result<(), jenny::Error> {
+        self.open(name).map(drop)
+    }
+}
+
+/// A mode's type bits, as Go's FileMode.String writes them: the letter of
+/// each type bit set, or `-`, then nine `-` for the permissions, which
+/// type bits have none of.
+fn mode_type(m: FileMode) -> String {
+    let mut s = String::new();
+    for (i, c) in "dalTLDpSugct?".chars().enumerate() {
+        if m.0 & (1 << (31 - i)) != 0 {
+            s.push(c);
+        }
+    }
+    if s.is_empty() {
+        s.push('-');
+    }
+    s + "---------"
+}
+
+/// How an Fs failed: with nothing there, as a symbolic link, or otherwise.
+/// Go: failure.
+fn failure(err: &jenny::Error) -> &'static str {
+    if err.is_not_exist() {
+        "not there"
+    } else if err.to_string().contains("symbolic link") {
+        "a symbolic link"
+    } else {
+        "failed"
+    }
+}
+
+/// What the Fs gives for name: its mode type, its bytes, whether it opens,
+/// and a directory's entries, or how each fails. Go: TestWorkTreeAgrees'
+/// read.
+fn work_tree_read(fsys: &impl Opens, name: &str) -> String {
+    let mut b = String::new();
+    match fsys.stat(name) {
+        Ok(fi) => b += &format!("stat: {}; ", mode_type(fi.mode().type_bits())),
+        Err(err) => b += &format!("stat: {}; ", failure(&err)),
+    }
+    match fsys.read_file(name) {
+        Ok(data) => b += &format!("read: {}; ", jenny::quote::quote_bytes(&data)),
+        Err(err) => b += &format!("read: {}; ", failure(&err)),
+    }
+    match fsys.opens(name) {
+        Ok(()) => b += "open: ok; ",
+        Err(err) => b += &format!("open: {}; ", failure(&err)),
+    }
+    match fsys.read_dir(name) {
+        Ok(entries) => {
+            b += "readdir:";
+            for e in entries {
+                b += &format!(" {} {},", e.name(), mode_type(e.type_bits()));
+            }
+        }
+        Err(err) => b += &format!("readdir: {}", failure(&err)),
+    }
+    b
+}
+
+/// TestWorkTreeAgrees: a clean checkout's symbolic links read in its
+/// working tree as in its commit's tree: a link is a file of its mode,
+/// which open and read_file refuse and read_dir doesn't list into, and no
+/// path goes through one, to a file or to a directory. A top reached
+/// through a link is the tree's root all the same.
+#[test]
+fn test_work_tree_agrees() {
+    let g = gittest::Repo::new();
+    g.write(&files(&[
+        ("go.mod", "module x\n"),
+        ("dir/a.txt", "a\n"),
+        ("dir/sub/b.txt", "b\n"),
+    ]));
+    for (link, target) in [("link.txt", "go.mod"), ("dirlink", "dir"), ("dir/up", "..")] {
+        if let Err(err) = osfs::symlink(target, &jenny::fs::join(&[g.dir.as_str(), link])) {
+            eprintln!("skipped: no symbolic links here: {err}");
+            return;
+        }
+    }
+    let r = open(&g.dir);
+    let commit = r
+        .tree(&g.commit("links"))
+        .unwrap_or_else(|err| panic!("{err}"));
+    let work = work_tree(&g.dir);
+    let mut failures = Vec::new();
+    for name in [
+        "go.mod",
+        "dir",
+        "dir/a.txt",
+        "dir/sub",
+        "link.txt",
+        "dirlink",
+        "dirlink/a.txt",
+        "dirlink/sub/b.txt",
+        "dir/up",
+        "dir/up/go.mod",
+        "go.mod/x",
+    ] {
+        let (got, want) = (work_tree_read(&work, name), work_tree_read(&commit, name));
+        if got != want {
+            failures.push(format!(
+                "{name}: the working tree gives\n{got}\nwant the commit's\n{want}"
+            ));
+        }
+    }
+    let got = work_tree_read(&work, "dir");
+    if !got.contains("up L---------") {
+        failures.push(format!(
+            "dir: the working tree gives {got}, want the link up listed as a link"
+        ));
+    }
+    let outside = TempDir::new();
+    let top = jenny::fs::join(&[outside.0.as_str(), "top"]);
+    if let Err(err) = osfs::symlink(&g.dir, &top) {
+        panic!("{err}");
+    }
+    for name in [".", "go.mod", "dir/a.txt"] {
+        let (got, want) = (
+            work_tree_read(&work_tree(&top), name),
+            work_tree_read(&work, name),
+        );
+        if got != want {
+            failures.push(format!(
+                "{name}, through a top that is a link: the working tree gives\n{got}\nwant what it gives at the top itself\n{want}"
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// TestWorkTreeKnownGaps records where the working tree still reads unlike
+/// a commit's tree, each a gap of #123. Each check fails once its gap is
+/// closed, to be removed then.
+#[test]
+fn test_work_tree_known_gaps() {
+    let g = gittest::Repo::new();
+    g.write(&files(&[("go.mod", "module x\n")]));
+    let r = open(&g.dir);
+    let commit = r
+        .tree(&g.commit("init"))
+        .unwrap_or_else(|err| panic!("{err}"));
+    let work = work_tree(&g.dir);
+    let mut failures = Vec::new();
+
+    // The root's name: a commit's root is named ".", and the working
+    // tree's is named for its top.
+    let fi = commit.stat(".").unwrap_or_else(|err| panic!("{err}"));
+    let wi = work.stat(".").unwrap_or_else(|err| panic!("{err}"));
+    let got = [fi.name(), wi.name()];
+    let want = [".", jenny::fs::base(&g.dir)];
+    if got != want {
+        failures.push(format!(
+            "the roots of the commit and the working tree are named {got:?}, want {want:?}"
+        ));
+    }
+
+    // A named pipe: a commit has no named pipe. The working tree has one
+    // where the disk does, and opening it waits for a writer.
+    let fifo = jenny::fs::join(&[g.dir.as_str(), "pipe"]);
+    let made = Command::new("mkfifo").arg(&fifo).status();
+    if !made.as_ref().is_ok_and(|s| s.success()) {
+        eprintln!("skipped a named pipe: no named pipes here: {made:?}");
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+        return;
+    }
+    match commit.stat("pipe") {
+        Err(err) if err.is_not_exist() => {}
+        got => panic!("the commit's pipe: got {got:?}, want nothing there"),
+    }
+    match work.stat("pipe") {
+        Ok(fi) if fi.mode().type_bits() == FileMode::NAMED_PIPE => {}
+        got => failures.push(format!(
+            "the working tree's pipe: got {got:?}; want a named pipe"
+        )),
+    }
+    let (tx, rx) = mpsc::channel();
+    let dir = g.dir.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(work_tree(&dir).open("pipe").map(drop));
+    });
+    match rx.recv_timeout(Duration::from_millis(200)) {
+        Err(mpsc::RecvTimeoutError::Timeout) => {}
+        got => {
+            failures.push(format!(
+                "open of the pipe returned {got:?} with no writer, want it to wait for one"
+            ));
+            assert!(failures.is_empty(), "{}", failures.join("\n"));
+            return;
+        }
+    }
+    let w = std::fs::OpenOptions::new()
+        .write(true)
+        .open(&fifo)
+        .unwrap_or_else(|e| panic!("{}", jenny::fs::OsError(e)));
+    drop(w);
+    match rx.recv() {
+        Ok(Ok(())) => {}
+        got => failures.push(format!("open of the pipe, once it had a writer: {got:?}")),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

@@ -57,7 +57,6 @@ reason `catch-up: <part>`. The parts are:
 - `C2`: hypotheses.
 - `C3`: shared gaps.
 - `C7`: the command's flags and help.
-- `CT`: T's machinery, such as when a lift's cleanups run.
 
 ## Matching Go's output
 
