@@ -1037,8 +1037,7 @@ fn test_view_base_links() {
 /// from the base's file of its path in the same stage, as viewChanges gives
 /// it through Model.AddSince, and a file that didn't change has none: x ×
 /// calc's failure is "wrong" at the base and "worse" at the head, and its
-/// notes.txt is the same at both. Go tests AddSince on models alone, not
-/// through BuildView.
+/// notes.txt is the same at both. Not in Go's tests.
 #[test]
 fn test_view_since() {
     let rev = |failure: &str| {
@@ -1111,9 +1110,8 @@ fn test_view_since() {
 
 /// The model has its to-do lists, as BuildView gives it them with
 /// Model.AddTodo: x × calc, which failed with no gaps line, is the one case
-/// to do, a failure, which opens at its input and calc's outputs. The JSON
-/// is Go's, from BuildView over the same tree. Go tests the lists through
-/// BuildView only with the view command's golden.
+/// to do, a failure, which opens at its input and calc's outputs. Not in
+/// Go's tests.
 #[test]
 fn test_view_todo() {
     let suite = Suite {

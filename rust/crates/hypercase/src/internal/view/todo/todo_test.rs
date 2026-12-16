@@ -634,8 +634,7 @@ fn test_todo_unreached() {
 
 /// Given a base, each change of a case of an input only the base has names
 /// the input as the changes' gone inputs do: csv/prices, which the head
-/// lacks, is csv/prices in each of its changes. No test of Go's gives the
-/// to-do lists a change of an input only the base has.
+/// lacks, is csv/prices in each of its changes. Not in Go's tests.
 #[test]
 fn test_todo_gone_input_name() {
     let (base, mut head) = (sheets(), sheets());
@@ -659,7 +658,7 @@ fn test_todo_gone_input_name() {
 
 /// A misplaced gaps line that no problem names has no place: broken ×
 /// resolve, with the model's problems gone, is misplaced, with its issue
-/// and no place. No test of Go's has a misplaced case without its problem.
+/// and no place. Not in Go's tests.
 #[test]
 fn test_todo_misplaced_no_problem() {
     let mut m = sheets_todo();
@@ -674,8 +673,8 @@ fn test_todo_misplaced_no_problem() {
 
 /// Known gaps whose lines name issues of the same text, linked to two URLs,
 /// are two groups, by URL: empty's calc, of #3 at a/3, comes before
-/// divide's evaluate, of #3 at b/3, though the matrix has divide first. No
-/// test of Go's has two issues of one text.
+/// divide's evaluate, of #3 at b/3, though the matrix has divide first.
+/// Not in Go's tests.
 #[test]
 fn test_todo_gaps_same_text() {
     let mut m = sheets_todo();
@@ -741,8 +740,8 @@ fn test_natural() {
 }
 
 /// Runs of digits whose values have the same number of digits compare by
-/// value: #09 comes after #8, though its bytes come first. No test of Go's
-/// fails where natural compares such runs by their bytes.
+/// value: #09 comes after #8, though its bytes come first. Not in Go's
+/// tests.
 #[test]
 fn test_natural_same_length() {
     for (a, b, want) in [
