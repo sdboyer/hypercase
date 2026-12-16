@@ -6,7 +6,7 @@
 //! The child of the fault test, tests/fault_test.rs: a corpus test target
 //! over the throwaway corpus root the test makes, in which the test runs
 //! it. Go's child is the sheetcorpus package's own test binary, whose init
-//! registers what this registers when SHEETS_STEP11_THROWAWAY is set, and
+//! registers what this registers when SHEETS_STEP10_THROWAWAY is set, and
 //! whose TestImportFault then runs hypercase.Test; here it is a binary of
 //! its own, whose registration is the value main takes.
 
