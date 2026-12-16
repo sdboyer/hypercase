@@ -7,6 +7,10 @@
 //! it, and the step holds no other. So the toy's corpus tests, which
 //! compare what each case and each package gives with those files, pass on
 //! Go's goldens, and an update of the toy that changes one fails here.
+//!
+//! A few of Go's goldens record behavior the Rust framework doesn't have
+//! yet. [`WAITING`] lists them, each with the catch-up part that brings the
+//! behavior, and the test of that part compares them.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -63,9 +67,52 @@ fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
     }
 }
 
+/// The goldens of Go's toy that the toy doesn't match yet, by slash path
+/// under the toy, with the catch-up part each waits on.
+const WAITING: &[(&str, &str)] = &[
+    // An archive's hand-written variants, and the gaps lines of the form
+    // variant/*, which the runner reads from C3 on.
+    ("step07/testdata/sheet/negative.txtar", "C3"),
+    ("step08/testdata/sheet/negative.txtar", "C3"),
+    ("step09/testdata/sheet/negative.txtar", "C3"),
+    // The report's class names, and its order of ranks, from C5 on.
+    ("step09/testdata/report.html", "C5"),
+    ("step09/testdata/report.txt", "C5"),
+];
+
+/// The catch-up part the toy's file at `path`, a slash path under the toy,
+/// waits on, or "" for a file that doesn't wait.
+fn waits_on(path: &str) -> &'static str {
+    WAITING
+        .iter()
+        .find(|(p, _)| *p == path)
+        .map_or("", |(_, part)| part)
+}
+
+/// Every file the toy doesn't wait on is Go's.
 #[test]
-#[ignore = "catch-up: C9a"]
 fn the_toys_goldens_are_gos() {
+    compare("");
+}
+
+/// Step 7, 8 and 9's negative.txtar, with its hand-written variants, is
+/// Go's.
+#[test]
+#[ignore = "catch-up: C3"]
+fn the_toys_goldens_are_gos_after_c3() {
+    compare("C3");
+}
+
+/// Step 9's report is Go's.
+#[test]
+#[ignore = "catch-up: C5"]
+fn the_toys_goldens_are_gos_after_c5() {
+    compare("C5");
+}
+
+/// Compares the toy's goldens that wait on `part`, every golden that waits
+/// on none where `part` is "", with Go's.
+fn compare(part: &str) {
     let toy = workspace().join("crates/hypercase").join(TOY);
     let vendored = workspace().join("third_party/hypercase").join(TOY);
     let mut steps: Vec<String> = fs::read_dir(&toy)
@@ -83,9 +130,14 @@ fn the_toys_goldens_are_gos() {
     );
     let mut fired = vec![0; RULES.len()];
     let mut problems = Vec::new();
+    let mut compared = 0;
     for step in &steps {
-        let got = testdata_files(&toy.join(step));
-        let want = testdata_files(&vendored.join(step));
+        let ours = |p: &String| waits_on(&format!("{step}/{p}")) == part;
+        let mut got = testdata_files(&toy.join(step));
+        let mut want = testdata_files(&vendored.join(step));
+        got.retain(|p, _| ours(p));
+        want.retain(|p, _| ours(p));
+        compared += want.len();
         for (p, data) in &want {
             let vpath = format!("{TOY}/{step}/{p}");
             let text = std::str::from_utf8(data).unwrap_or_else(|_| panic!("{vpath} is not UTF-8"));
@@ -104,6 +156,13 @@ fn the_toys_goldens_are_gos() {
                 problems.push(format!("the toy's {step}/{p} is no golden of Go's toy"));
             }
         }
+    }
+    if !part.is_empty() {
+        let n = WAITING.iter().filter(|(_, p)| *p == part).count();
+        assert!(
+            compared == n,
+            "Go's toy has {compared} of the {n} goldens that wait on {part}"
+        );
     }
     assert!(
         problems.is_empty(),
