@@ -379,12 +379,12 @@ impl Step {
     /// the sheet crate, this crate, which the corpus root's report test
     /// depends on, and the corpus root, with the toy's manifest, which
     /// [`scratch_manifest`] rewrites, and its Cargo.lock beside it. For a
-    /// step of the tutorial, it also copies the tutorial crate's manifest
-    /// and source, which the step's packages depend on, and none of the
-    /// other steps below it; the crate is a member of the scratch workspace
-    /// as a path dependency in its directory. Go: scratch, whose copy builds
-    /// with a go.mod and go.sum outside the repository, which Cargo has no
-    /// counterpart of.
+    /// step of the tutorial, it also copies the tutorial crate, which the
+    /// step's packages depend on: the tutorial directory but its steps'
+    /// directories, of which the corpus root is the one copied. The crate
+    /// is a member of the scratch workspace as a path dependency in its
+    /// directory. Go: scratch, whose copy builds with a go.mod and go.sum
+    /// outside the repository, which Cargo has no counterpart of.
     fn scratch(&self, repo: &str) {
         let toy = self.toy();
         let dirs = ["sheet", "internal/reporttest", self.dir];
@@ -392,9 +392,7 @@ impl Step {
             copy_dir(&join(&[&toy, d]), &join(&[repo, d]));
         }
         if self.dir.starts_with("tutorial/") {
-            for f in ["Cargo.toml", "project.rs"] {
-                copy_file(&join(&[&toy, "tutorial", f]), &join(&[repo, "tutorial", f]));
-            }
+            copy_tutorial(&toy, repo).unwrap_or_else(|err| panic!("{err}"));
         }
         let manifest =
             osfs::read_file(&join(&[&toy, "Cargo.toml"])).unwrap_or_else(|err| panic!("{err}"));
@@ -713,11 +711,20 @@ fn copy_dir(from: &str, to: &str) {
 
 /// [`copy_dir`], returning the error it fails on. Go: copyTree.
 fn copy_tree(from: &str, to: &str) -> Result<(), jenny::Error> {
+    copy_tree_but(from, to, |_| false)
+}
+
+/// [`copy_tree`], but for each directory for which `skip`, given its slash
+/// path relative to `from`, returns true, and what is under it.
+fn copy_tree_but(from: &str, to: &str, skip: impl Fn(&str) -> bool) -> Result<(), jenny::Error> {
     osfs::walk_dir(from, &mut |p, d, err| {
         if let Some(err) = err {
             return Err(err);
         }
         let d = d.expect("an entry the walk read");
+        if d.is_dir() && skip(&osfs::rel(from, p)?) {
+            return Ok(Walk::SkipDir);
+        }
         if d.is_dir() || archive::is_temp(d.name()) {
             return Ok(Walk::Continue);
         }
@@ -736,6 +743,17 @@ fn copy_tree(from: &str, to: &str) -> Result<(), jenny::Error> {
 fn copy_file(from: &str, to: &str) {
     let data = osfs::read_file(from).unwrap_or_else(|err| panic!("{err}"));
     write_file(to, &data).unwrap_or_else(|err| panic!("{err}"));
+}
+
+/// Copies the tutorial crate of the toy at `toy` to the same path under
+/// `repo`, as [`copy_tree`] copies, but for the steps' directories directly
+/// under it, tutorial/step*, each a package of its own.
+fn copy_tutorial(toy: &str, repo: &str) -> Result<(), jenny::Error> {
+    copy_tree_but(
+        &join(&[toy, "tutorial"]),
+        &join(&[repo, "tutorial"]),
+        |rel| !rel.contains('/') && rel.starts_with("step"),
+    )
 }
 
 /// Writes `data` to the file at `name`, making its directory first.
