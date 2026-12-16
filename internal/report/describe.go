@@ -31,7 +31,7 @@ type Corpus struct {
 // classifier.
 type TestDescribed struct {
 	Described
-	Outputs    []OutputDescribed // by pattern
+	Outputs    []OutputDescribed // by pattern, those of one pattern as their registry lists them
 	Classifier *Described
 }
 
@@ -104,7 +104,7 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 					cd.Classifier = &Described{Name: cl.Name, Description: links.text(cl.Description), OnlyAtA: true}
 				}
 			}
-			slices.SortFunc(cd.Outputs, func(x, y OutputDescribed) int { return cmp.Compare(x.Name, y.Name) })
+			slices.SortStableFunc(cd.Outputs, func(x, y OutputDescribed) int { return cmp.Compare(x.Name, y.Name) })
 			c.Tests = append(c.Tests, cd)
 		}
 

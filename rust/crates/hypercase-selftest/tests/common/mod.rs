@@ -3,6 +3,7 @@
 //! What every self-test file shares: the sandbox, run by this package's
 //! child, and the pending baseline.
 
+use std::any::Any;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 
@@ -44,16 +45,62 @@ fn pending_reason(test: &str) -> Option<String> {
 }
 
 /// Runs `f`, the body of the Go test `test`. Where pending.txt lists the
-/// test, it is expected to fail: its panic is caught and the test passes,
-/// while a body that passes fails the test, so that its entry is removed.
+/// test, it is expected to fail as its reason allows: its panic is caught,
+/// and [`pending_verdict`] says whether the test passes.
 #[allow(dead_code)]
 pub fn run(test: &str, f: impl FnOnce()) {
     let Some(reason) = pending_reason(test) else {
         f();
         return;
     };
-    if panic::catch_unwind(AssertUnwindSafe(f)).is_ok() {
-        panic!("{test} passes, but pending.txt lists it as pending ({reason}): remove its entry");
+    let caught = panic::catch_unwind(AssertUnwindSafe(f)).err();
+    let msg = caught.as_deref().map(panic_message);
+    if let Err(e) = pending_verdict(test, &reason, msg.as_deref()) {
+        panic!("{e}");
+    }
+}
+
+/// The message of a panic, from its payload.
+fn panic_message(payload: &(dyn Any + Send)) -> String {
+    if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else if let Some(s) = payload.downcast_ref::<&str>() {
+        (*s).to_owned()
+    } else {
+        "a panic with no message".to_owned()
+    }
+}
+
+/// Whether the Go test `test`, which pending.txt lists for `reason`, fails
+/// as the reason allows: `panic` is the message its body panicked with, or
+/// None where the body passed. A test that passes fails, so that its entry
+/// is removed. A test listed as `form` must fail on its comparison with
+/// its transcript: its panic is the report of [`Sandbox::done`], and one of
+/// the report's errors is that the run differs from the transcript. The
+/// errors the test noted before it aren't checked. A test listed for a
+/// part of catching up waits on code not yet ported, which may fail
+/// anywhere, so any panic will do. The error is the message the test fails
+/// with.
+pub fn pending_verdict(test: &str, reason: &str, panic: Option<&str>) -> Result<(), String> {
+    let Some(msg) = panic else {
+        return Err(format!(
+            "{test} passes, but pending.txt lists it as pending ({reason}): remove its entry"
+        ));
+    };
+    if reason != "form" {
+        return Ok(());
+    }
+    let rel = format!("testdata/transcripts/{}.txt", test.replace('/', "-"));
+    let differs = format!("the run differs from {rel}:");
+    match msg.strip_prefix(&format!("{test}: ")) {
+        Some(errors)
+            if errors.starts_with(&differs) || errors.contains(&format!("\n\n{differs}")) =>
+        {
+            Ok(())
+        }
+        _ => Err(format!(
+            "{test} fails, but pending.txt lists it as pending ({reason}), which requires it to fail on its comparison with {rel}. It panicked with:\n{msg}"
+        )),
     }
 }
 
