@@ -1,11 +1,11 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/html_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/internal/report/html_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use super::super::{Change, Rank, Report, Segment, Text};
 use super::diff_line;
 use crate::internal::diff;
 
-/// Go: TestHTMLChangeGap. A changed cell that a gaps line marks shows the
+/// Go: TestHTMLChangeGap. A changed case that a gaps line marks shows the
 /// line under the change, marked as a known gap, with its issue linked.
 #[test]
 fn test_html_change_gap() {
@@ -16,17 +16,16 @@ fn test_html_change_gap() {
     let r = Report {
         changes: vec![Change {
             rank: Rank::OutcomeChanged,
-            case: "sheet/negative".to_owned(),
-            column: "parse".to_owned(),
+            input: "sheet/negative".to_owned(),
+            test: "parse".to_owned(),
             before: b"failed; codes S101".to_vec(),
             after: b"passed".to_vec(),
-            files: Vec::new(),
-            properties: Vec::new(),
             gap: Text(vec![
                 seg("A negative number is valid. Waits on ", ""),
                 seg("sheets#3", "https://example.com/sheets/issues/3"),
                 seg(".", ""),
             ]),
+            ..Change::default()
         }],
         ..Report::default()
     };
@@ -48,13 +47,11 @@ fn test_html_outcome_state() {
     let r = Report {
         changes: vec![Change {
             rank: Rank::OutcomeChanged,
-            case: "sheet/div".to_owned(),
-            column: "calc".to_owned(),
+            input: "sheet/div".to_owned(),
+            test: "calc".to_owned(),
             before: b"passed div-zero".to_vec(),
             after: b"failed; codes S202".to_vec(),
-            files: Vec::new(),
-            properties: Vec::new(),
-            gap: Text(Vec::new()),
+            ..Change::default()
         }],
         ..Report::default()
     };
@@ -119,6 +116,48 @@ fn test_diff_line() {
         assert!(
             got_class == class && got_text == text,
             "{line:?}: got {got_class} {got_text:?}, want {class} {text:?}"
+        );
+    }
+}
+
+/// Go: TestHTMLChangeGapLabel. A changed case's gaps line is labelled as
+/// the view labels it: a closed gap where the case's test passed, which the
+/// run fails until the line goes; a misplaced gaps line where the case ran
+/// nothing, which the run refuses; and a known gap otherwise.
+#[test]
+fn test_html_change_gap_label() {
+    for (label, after, closed, misplaced) in [
+        ("closed gap", "passed", true, false),
+        ("misplaced gaps line", "stopped import", false, true),
+        ("known gap", "failed; codes S102", false, false),
+    ] {
+        let r = Report {
+            changes: vec![Change {
+                rank: Rank::OutcomeChanged,
+                input: "sheet/negative".to_owned(),
+                test: "parse".to_owned(),
+                before: b"failed; codes S101".to_vec(),
+                after: after.as_bytes().to_vec(),
+                gap: Text(vec![Segment {
+                    text: b"A negative number is valid.".to_vec(),
+                    url: Vec::new(),
+                }]),
+                gap_closed: closed,
+                gap_misplaced: misplaced,
+                ..Change::default()
+            }],
+            ..Report::default()
+        };
+        let mut b = Vec::new();
+        r.write_html(&mut b)
+            .unwrap_or_else(|err| panic!("{label}: {err}"));
+        let page = String::from_utf8(b).expect("the page is UTF-8");
+        let want = format!(
+            "<p class=\"gap\"><span class=\"badge\">{label}</span> A negative number is valid.</p>"
+        );
+        assert!(
+            page.contains(&want),
+            "{label}: the page doesn't show the change's gap as\n{want}\nIt is:\n{page}"
         );
     }
 }

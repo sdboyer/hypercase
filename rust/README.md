@@ -56,7 +56,6 @@ as its reason, and a test outside the self-tests is ignored with the
 reason `catch-up: <part>`. The parts are:
 
 - `C2`: hypotheses.
-- `C5`: the report.
 - `C8`: the view.
 - `C9a`: the toy's steps.
 - `CT`: T's machinery, such as when a lift's cleanups run.

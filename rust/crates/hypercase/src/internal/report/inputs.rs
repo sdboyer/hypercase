@@ -1,11 +1,11 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/inputs.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/internal/report/inputs.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::FileChange;
 use super::html::lines;
-use super::load::{ArchiveKey, CaseKey, CellAt, CellKey, Kind, Snapshot, cell_map_of, cut};
+use super::load::{ArchiveKey, CaseAt, CaseKey, InputKey, Kind, Snapshot, case_map_of, cut};
 use crate::archive::{self, IN, InputKind, VIA};
 use crate::internal::{diff, registry, revmap};
 
@@ -56,12 +56,12 @@ pub struct Cut {
 pub struct Map {
     /// The revision's name.
     pub at: String,
-    /// The file depends on all of its cell's inputs.
+    /// The file depends on all of its case's inputs.
     pub all: bool,
     /// The file comes from some ranges. A file with neither `all` nor
     /// `ranges` comes from no input lines.
     pub ranges: bool,
-    /// Why the map may not be what the cell's run gives, or empty.
+    /// Why the map may not be what the case's run gives, or empty.
     pub note: String,
 }
 
@@ -88,7 +88,7 @@ pub struct Excerpt {
     /// The path of the file of the change that shows the section's diff,
     /// where an earlier file does, or empty.
     pub diff_at: String,
-    /// Why the lines may not be the ones the cell read, or empty.
+    /// Why the lines may not be the ones the case read, or empty.
     pub note: String,
 }
 
@@ -111,15 +111,15 @@ pub struct ExcerptLine {
     pub mark: String,
 }
 
-/// The input lines a changed file of a cell comes from, or `None` where the
+/// The input lines a changed file of a case comes from, or `None` where the
 /// page shows none: where no revision it shows maps the file, or each range
-/// it maps names lines the archive doesn't hold, which the problems list.
-/// `at` says whether the file is at A and at B, and `cells` are the cell at
+/// it maps names lines the archive doesn't have, which the problems list.
+/// `at` says whether the file is at A and at B, and `cases` are the case at
 /// each, `None` where it isn't. Go: inputsOf.
 pub(super) fn inputs_of(
     snaps: [&Snapshot; 2],
-    cells: [Option<&CellAt>; 2],
-    k: &CellKey,
+    cases: [Option<&CaseAt>; 2],
+    k: &CaseKey,
     fc: &FileChange,
     at: [bool; 2],
 ) -> Option<Inputs> {
@@ -128,14 +128,14 @@ pub(super) fn inputs_of(
     let mut ranges: [BTreeMap<&[u8], Vec<&revmap::Range>>; 2] = Default::default(); // by section
     for i in 0..2 {
         let m = if shown[i] {
-            cell_map_of(cells[i], &fc.path)
+            case_map_of(cases[i], &fc.path)
         } else {
             None
         };
         let Some(m) = m else {
             continue;
         };
-        let c = cells[i].expect("a cell that maps the file");
+        let c = cases[i].expect("a case that maps the file");
         inp.maps[i] = Some(Map {
             at: snaps[i].rev.name.clone(),
             all: m.all,
@@ -396,27 +396,28 @@ pub(super) fn excerpt_lines(
 }
 
 impl Snapshot {
-    /// Why lines of a section that a cell's ranges point at may not be the
-    /// ones the cell read, where the report can tell from the revision's
-    /// files, or empty: past a frozen file lift, whose product stays as
-    /// committed while the cells past it run on what the lift makes now;
-    /// and in the own inputs of a perturbation's variant that no registry
-    /// owns, which no update writes. `c` is the cell's case. The section is
-    /// named by its bytes, which are read as UTF-8: a section that isn't
-    /// is no archive's, and its note is shown nowhere. Go: snapshot.note.
-    pub(super) fn note(&self, c: &CaseKey, section: &[u8]) -> String {
+    /// Why lines of a section that a case's ranges point at may not be the
+    /// ones the case read, where the report can tell from the revision's
+    /// files, or empty: past a file lift whose case a gaps line marks while
+    /// it has committed files, whose product stays as committed while the
+    /// cases past it run on what the lift makes now; and in the own inputs
+    /// of a perturbation's variant that no registry owns, which no update
+    /// writes. `c` is the case's input. The section is named by its bytes,
+    /// which are read as UTF-8: a section that isn't is no archive's, and
+    /// its note is shown nowhere. Go: snapshot.note.
+    pub(super) fn note(&self, c: &InputKey, section: &[u8]) -> String {
         let section = String::from_utf8_lossy(section);
-        let (case, rest) = archive::split_input(&section);
+        let (input, rest) = archive::split_input(&section);
         let (top, below) = cut(rest, "/");
         if top == VIA {
             let (lift, _) = cut(below, "/");
-            let mut k = CaseKey {
+            let mut k = InputKey {
                 corpus: c.corpus.clone(),
                 archive: c.archive.clone(),
                 kind: Kind::Base,
                 name: String::new(),
             };
-            match case {
+            match input {
                 Some((InputKind::Variant, name)) => {
                     (k.kind, k.name) = (Kind::Variant, name.to_owned())
                 }
@@ -425,16 +426,16 @@ impl Snapshot {
                 }
                 None => {}
             }
-            let ck = CellKey {
+            let ck = CaseKey {
                 c: k,
-                column: lift.to_owned(),
+                test: lift.to_owned(),
             };
-            if self.gaps.contains_key(&ck) && self.cells.contains_key(&ck) {
+            if self.gaps.contains_key(&ck) && self.cases.contains_key(&ck) {
                 return format!(
-                    "The cell of {lift} that makes these lines is frozen, so they stay as committed while the cells past it run on what {lift} makes now, and they may not be the lines this cell read."
+                    "The case of {lift} that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what {lift} makes now, and they may not be the lines this case read."
                 );
             }
-        } else if let Some((InputKind::Perturbation, name)) = case
+        } else if let Some((InputKind::Perturbation, name)) = input
             && top == IN
             && !self
                 .owned
@@ -444,47 +445,42 @@ impl Snapshot {
                 .unwrap_or(false)
         {
             return format!(
-                "No registry owns the perturbation {name}, so no update writes its variant's own inputs, and these may not be the lines the cell read."
+                "No registry owns the perturbation {name}, so no update writes its variant's own inputs, and these may not be the lines the case read."
             );
         }
         String::new()
     }
 
-    /// Why a cell's committed inputs file may not be the map its run gives,
-    /// where its column's declarations tell, or empty: a file of the cell,
+    /// Why a case's committed inputs file may not be the map its run gives,
+    /// where its test's declarations tell, or empty: a file of the case,
     /// its product's among them, is of a declaration that states no source
     /// of ranges, or that takes its ranges from Positions where the project
     /// doesn't supply Positions. Such a declaration fails the run, and the
-    /// update leaves the cell's inputs file as it is. A file that more than
+    /// update leaves the case's inputs file as it is. A file that more than
     /// one declaration matches can't be judged, so no declaration decides
     /// it. Go: snapshot.kept.
-    pub(super) fn kept(&self, k: &CellKey, c: &CellAt) -> String {
-        let Some(col) = self.column(&k.c.corpus, &k.column) else {
+    pub(super) fn kept(&self, k: &CaseKey, c: &CaseAt) -> String {
+        let Some(test) = self.test(&k.c.corpus, &k.test) else {
             return String::new();
         };
         let mut files: Vec<String> = c.files.keys().cloned().collect();
         for f in c.product.keys() {
-            files.push(format!("{VIA}/{}/{f}", k.column));
+            files.push(format!("{VIA}/{}/{f}", k.test));
         }
+        let patterns: Vec<&str> = test.outputs.iter().map(|o| o.pattern.as_str()).collect();
         for f in &files {
-            // Go: path.Match.
-            let decls: Vec<&registry::Output> = col
-                .outputs
-                .iter()
-                .filter(|o| jenny::fs::r#match(&o.pattern, f).unwrap_or(false))
-                .collect();
-            if decls.len() != 1 {
+            let Some(i) = registry::one_match(&patterns, f) else {
                 continue;
-            }
-            let why = if decls[0].inputs == registry::INPUTS_NONE {
+            };
+            let why = if test.outputs[i].inputs == registry::INPUTS_NONE {
                 format!("{f}'s declaration states no source of ranges")
-            } else if decls[0].inputs == registry::INPUTS_POSITIONS && !col.positions {
+            } else if test.outputs[i].inputs == registry::INPUTS_POSITIONS && !test.positions {
                 format!("{f} takes its ranges from Positions, which the project doesn't supply")
             } else {
                 continue;
             };
             return why
-                + ", so no update writes the cell's inputs file, and its ranges may not be what the cell read.";
+                + ", so no update writes the case's inputs file, and its ranges may not be what the case read.";
         }
         String::new()
     }

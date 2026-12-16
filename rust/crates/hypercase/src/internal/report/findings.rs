@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/findings.go (6e78c84).
+// Ported from github.com/sdboyer/hypercase/internal/report/findings.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeSet;
@@ -38,6 +38,17 @@ pub(super) struct CheckKey {
 }
 
 impl Snapshot {
+    /// What a command shows of a check's findings that it can't read, whose
+    /// findings are `its`: no change in them, for a command that compares
+    /// two revisions, and none of them, for one that compares none. Go:
+    /// snapshot.noFindings.
+    fn no_findings(&self, its: &str) -> String {
+        if self.compares {
+            return format!("no change in {its} findings");
+        }
+        format!("none of {its} findings")
+    }
+
     /// Reads the findings files of each package whose registry the
     /// snapshot reads, in its `testdata/checks/`. A registry lists its
     /// package's checks, each with its description, and the report reads
@@ -76,6 +87,7 @@ impl Snapshot {
                     at: at.clone(),
                     r#where,
                     msg,
+                    ..Problem::default()
                 });
             };
             let checks = f.reg.checks.as_deref().unwrap_or_default();
@@ -112,8 +124,10 @@ impl Snapshot {
                     problem(
                         shown(),
                         format!(
-                            "{} lists the corpus check {name}, and this isn't a regular file, as the findings file an update writes for it is. So the report shows no change in its findings here.",
-                            f.path
+                            "{} lists the corpus check {name}, and this isn't a regular file, as the findings file an update writes for it is. So the {} shows {} here.",
+                            f.path,
+                            self.cmd,
+                            self.no_findings("its")
                         ),
                     );
                     irregular.insert(name);
@@ -121,8 +135,8 @@ impl Snapshot {
                     problem(
                         shown(),
                         format!(
-                            "the file is the findings of no corpus check {} lists, so the report leaves it out.",
-                            f.path
+                            "the file is the findings of no corpus check {} lists, so the {} leaves it out.",
+                            f.path, self.cmd
                         ),
                     );
                 }
@@ -139,8 +153,11 @@ impl Snapshot {
                     problem(
                         path_join(&[&dir, &format!("{}.txt", c.name)]),
                         format!(
-                            "{} lists the corpus check {}, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here.",
-                            f.path, c.name
+                            "{} lists the corpus check {}, and the package has no findings file for it, which an update writes for each check it lists. So the {} shows {} here.",
+                            f.path,
+                            c.name,
+                            self.cmd,
+                            self.no_findings("its")
                         ),
                     );
                 }
@@ -160,7 +177,9 @@ impl Snapshot {
                         problem(
                             p,
                             format!(
-                                "the findings file isn't as an update writes it: {why}. So the report shows no change in the check's findings here."
+                                "the findings file isn't as an update writes it: {why}. So the {} shows {} here.",
+                                self.cmd,
+                                self.no_findings("the check's")
                             ),
                         );
                     }

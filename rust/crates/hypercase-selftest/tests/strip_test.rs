@@ -205,7 +205,7 @@ fn test_strip_gaps() {
 }
 
 /// Once the perturbation louder is dropped, the root-package check's message
-/// for its sections names hypercase strip -perturbation louder, then the
+/// for its sections names hypercase strip --perturbation louder, then the
 /// update. Running them leaves the check passing.
 #[test]
 fn test_strip_root_check() {

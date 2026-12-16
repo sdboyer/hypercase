@@ -1,5 +1,7 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/page_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/page_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::BTreeSet;
 
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{Flaw, IssueLink, Perturbation, Registry, Type};
@@ -21,8 +23,8 @@ pub(crate) fn section<'p>(page: &'p str, start: &str, end: &str) -> &'p str {
     &page[i..i + j]
 }
 
-/// The head of a case's row in a corpus's matrix, and its cells, one per
-/// column. Go: matrixRow.
+/// The head of an input's row in a corpus's matrix, and its cases, one per
+/// test. Go: matrixRow.
 #[track_caller]
 pub(crate) fn matrix_row<'p>(page: &'p str, corpus: &str, name: &str) -> (&'p str, Vec<&'p str>) {
     let m = section(
@@ -32,7 +34,7 @@ pub(crate) fn matrix_row<'p>(page: &'p str, corpus: &str, name: &str) -> (&'p st
     );
     let row = section(
         m,
-        &format!(r#"<th scope="row"><span class="case">{name}</span>"#),
+        &format!(r#"<th scope="row"><span class="input">{name}</span>"#),
         "</tr>",
     );
     let mut parts = row.split("<td ");
@@ -40,11 +42,11 @@ pub(crate) fn matrix_row<'p>(page: &'p str, corpus: &str, name: &str) -> (&'p st
     (head, parts.collect())
 }
 
-/// A cell's entry in the ranked changes. Go: change.
+/// A case's entry in the ranked changes. Go: change.
 #[track_caller]
-pub(crate) fn change<'p>(page: &'p str, name: &str, column: &str) -> &'p str {
+pub(crate) fn change<'p>(page: &'p str, name: &str, test: &str) -> &'p str {
     let changes = section(page, r#"<section id="changes">"#, "</section>");
-    let start = format!(r#"<span class="case">{name}</span> <span class="col">{column}</span>"#);
+    let start = format!(r#"<span class="input">{name}</span> <span class="test">{test}</span>"#);
     let Some(i) = changes.find(&start) else {
         panic!("the changes don't hold {start:?}");
     };
@@ -84,7 +86,7 @@ pub(crate) fn groups<'s>(re: &str, s: &'s str) -> Vec<&'s str> {
         .collect()
 }
 
-/// Go: TestPage. Without -text, the report is one HTML page on stdout,
+/// Go: TestPage. With no --format, the report is one HTML page on stdout,
 /// which loads nothing.
 #[test]
 fn test_page() {
@@ -124,8 +126,8 @@ fn test_page() {
 }
 
 /// Go: TestPageMatrix. The page shows the matrix of each corpus at b: its
-/// columns, its cases, and each cell's outcome, with the cells that changed
-/// marked by how. A case only at a is not in it.
+/// tests, its inputs, and each case's outcome, with the cases that changed
+/// marked by how. An input only at a is not in it.
 #[test]
 fn test_page_matrix() {
     let (g, a, b) = sheets();
@@ -135,10 +137,10 @@ fn test_page_matrix() {
         r#"<section class="matrix" id="corpus-sheet">"#,
         "</section>",
     );
-    let cols = groups(r#"<th scope="col"[^>]*>([^<]*)</th>"#, m);
-    let want = ["case", "calc", "evaluate", "format", "parse", "resolve"];
-    assert_eq!(cols, want, "the matrix's columns");
-    let rows = groups(r#"<th scope="row"><span class="case">([^<]*)</span>"#, m);
+    let tests = groups(r#"<th scope="col"[^>]*>([^<]*)</th>"#, m);
+    let want = ["input", "calc", "evaluate", "format", "parse", "resolve"];
+    assert_eq!(tests, want, "the matrix's header");
+    let rows = groups(r#"<th scope="row"><span class="input">([^<]*)</span>"#, m);
     let want = [
         "sheet/div",
         "sheet/loop",
@@ -151,38 +153,38 @@ fn test_page_matrix() {
     ];
     assert_eq!(rows, want, "the matrix's rows");
 
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/loop");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/loop");
     holds(
         "loop's calc",
-        cells[0],
+        cases[0],
         &[
-            r#"class="cell s-passed bytes-changed""#,
+            r#"class="case s-passed bytes-changed""#,
             "passed; codes S201",
         ],
     );
     holds(
         "loop's evaluate",
-        cells[1],
-        &[r#"class="cell s-stopped""#, "stopped resolve"],
+        cases[1],
+        &[r#"class="case s-stopped""#, "stopped resolve"],
     );
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/div");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/div");
     holds(
         "div's evaluate",
-        cells[1],
+        cases[1],
         &[
-            r#"class="cell s-passed outcome-changed""#,
+            r#"class="case s-passed outcome-changed""#,
             "passed div-zero",
         ],
     );
-    holds("div's format", cells[2], &[r#"class="cell s-empty""#]);
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/ratio");
+    holds("div's format", cases[2], &[r#"class="case s-empty""#]);
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/ratio");
     holds(
         "ratio's parse",
-        cells[3],
-        &[r#"class="cell s-passed appeared""#],
+        cases[3],
+        &[r#"class="case s-passed appeared""#],
     );
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/twice");
-    lacks("twice's calc", cells[0], &["changed", "appeared"]);
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice");
+    lacks("twice's calc", cases[0], &["changed", "appeared"]);
     lacks("the matrix", m, &["sheet/blank"]);
     holds(
         "the matrix",
@@ -196,26 +198,26 @@ fn test_page_matrix() {
         "</section>",
     );
     holds(
-        "the columns' descriptions",
+        "the tests' descriptions",
         dl,
         &["<dt>parse</dt><dd>Parses every cell.<ul class=\"outputs\">"],
     );
 }
 
-/// Go: TestPageProperties. Each case's stated properties are shown beside
-/// it, in the matrix and in the changes, each with its description. A
-/// variant states its own.
+/// Go: TestPageFlaws. Each input's stated flaws are shown beside it, in the
+/// matrix and in the changes, each with its description. A variant states
+/// its own.
 #[test]
-fn test_page_properties() {
+fn test_page_flaws() {
     let (g, a, b) = sheets();
     let page = ok(&g, "step09", &["report", &a, &b]);
-    const CIRCULAR: &str = r#"<span class="prop" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span>"#;
+    const CIRCULAR: &str = r#"<span class="flaw" title="Some cell&#39;s formula refers back to itself, directly or through other cells.">circular</span>"#;
     let (head, _) = matrix_row(&page, "sheet", "sheet/loop");
     holds("loop's row", head, &[CIRCULAR]);
     let (head, _) = matrix_row(&page, "sheet", "sheet/twice/variant/cycle");
     holds("twice/variant/cycle's row", head, &[CIRCULAR]);
     let (head, _) = matrix_row(&page, "sheet", "sheet/twice");
-    lacks("twice's row", head, &[r#"class="prop""#]);
+    lacks("twice's row", head, &[r#"class="flaw""#]);
     holds(
         "loop calc's change",
         change(&page, "sheet/loop", "calc"),
@@ -224,7 +226,74 @@ fn test_page_properties() {
     lacks(
         "div calc's change",
         change(&page, "sheet/div", "calc"),
-        &[r#"class="prop""#],
+        &[r#"class="flaw""#],
+    );
+
+    // The wrapper of an input's flaws is styled apart from the section that
+    // describes the flaws: it shares no class with the section or its list.
+    let (head, _) = matrix_row(&page, "sheet", "sheet/loop");
+    let wrapper = Regex::new(r#"<span class="([^"]+)"><span class="flaw[ "]"#)
+        .expect("a regexp")
+        .captures(head);
+    let described =
+        Regex::new(r#"<section class="([^"]+)" id="[^"]*">\n<h3>Flaws</h3>\n<dl class="([^"]+)">"#)
+            .expect("a regexp")
+            .captures(&page);
+    let (Some(wrapper), Some(described)) = (wrapper, described) else {
+        panic!("no wrapper of loop's flaws, or no section describing the flaws");
+    };
+    let theirs = format!("{} {}", &described[1], &described[2]);
+    for c in wrapper[1].split_whitespace() {
+        assert!(
+            !theirs.split_whitespace().any(|d| d == c),
+            "the wrapper of an input's flaws has the class {c}, which the section describing the flaws or its list has too"
+        );
+    }
+}
+
+/// Go: TestPageIDs. Every id on the page is unique, where a corpus's name
+/// is one of the words the page uses for its own sections: the corpus flaws
+/// beside the corpus sheet, whose input states a flaw, so the page has both
+/// the corpus's section and the flaws section.
+#[test]
+fn test_page_ids() {
+    let mut r = module_registry();
+    r.types = vec![
+        corpus_type("sheet", "A sheet.", "example.com/m.Sheet", Vec::new()),
+        corpus_type(
+            "flaws",
+            "Flaws, as a corpus.",
+            "example.com/m.Flaws",
+            Vec::new(),
+        ),
+    ];
+    let rev = |value: &str| {
+        let mut m = module(&[(
+            "x",
+            &format!(
+                "An input.\n-- in/sheet/A1 --\n{value}\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\n"
+            ),
+        )]);
+        m.insert("testdata/hypercase.json".to_owned(), marshal(&r));
+        m
+    };
+    let g = Repo::new();
+    let c = revisions(&g, &[rev("1"), rev("2")]);
+    let page = ok(&g, "", &["report", &c[0], &c[1]]);
+    let mut seen = BTreeSet::new();
+    for id in groups(r#" id="([^"]*)""#, &page) {
+        assert!(
+            seen.insert(id),
+            "the page has two elements with the id {id}"
+        );
+    }
+    assert!(
+        seen.contains("describe-flaws"),
+        "the page doesn't describe the corpus flaws, as describe-flaws"
+    );
+    assert!(
+        seen.contains("flaws"),
+        "the page has no flaws section, as flaws"
     );
 }
 
@@ -237,7 +306,7 @@ pub(crate) fn flaw(name: &str, description: &str) -> Flaw {
 }
 
 /// A perturbation the registry owns, by name and description, giving and
-/// keeping the properties named.
+/// keeping the flaws named.
 pub(crate) fn perturbation(
     name: &str,
     description: &str,
@@ -270,24 +339,23 @@ pub(crate) fn corpus_type(
     }
 }
 
-/// Go: TestPagePerturbationProperties. A perturbation's variant states what the
-/// registries say its perturbation gives, and each property the perturbation
+/// Go: TestPagePerturbationFlaws. A perturbation's variant states what the
+/// registries say its perturbation gives, and each flaw the perturbation
 /// keeps that its base states, each marked as given or kept. A base states
-/// its own properties and a hand-written variant its own, none of the
-/// base's. A perturbation declines a base that states a property it neither
-/// gives nor keeps, and the variant's sections left in the archive state
-/// nothing.
+/// its own flaws and a hand-written variant its own, none of the base's. A
+/// perturbation declines a base that states a flaw it neither gives nor
+/// keeps, and the variant's sections left in the archive state nothing.
 #[test]
-fn test_page_perturbation_properties() {
+fn test_page_perturbation_flaws() {
     const ARCHIVE: &str = concat!(
         "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/outcome --\nfailed\n",
         "-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/flaws --\ncircular\n-- variant/v/out/calc/outcome --\nfailed\n",
         "-- perturbation/t/in/sheet/A1 --\n=A1\n-- perturbation/t/in/sheet/B1 --\n=B9\n-- perturbation/t/out/calc/outcome --\nfailed\n",
     );
-    const DANGLING: &str = r#"<span class="prop" title="A reference to nothing.">dangling</span>"#;
-    const CIRCULAR: &str = r#"<span class="prop" title="A loop.">circular</span>"#;
-    const GIVEN: &str = r#"<span class="prop given" title="A loop.">circular <span class="how">given</span></span>"#;
-    const KEPT: &str = r#"<span class="prop kept" title="A reference to nothing.">dangling <span class="how">kept</span></span>"#;
+    const DANGLING: &str = r#"<span class="flaw" title="A reference to nothing.">dangling</span>"#;
+    const CIRCULAR: &str = r#"<span class="flaw" title="A loop.">circular</span>"#;
+    const GIVEN: &str = r#"<span class="flaw given" title="A loop.">circular <span class="how">given</span></span>"#;
+    const KEPT: &str = r#"<span class="flaw kept" title="A reference to nothing.">dangling <span class="how">kept</span></span>"#;
     type Case = (
         &'static str,
         &'static [&'static str],
@@ -385,78 +453,99 @@ fn test_page_perturbation_properties() {
         "plain/perturbation/looped's row",
         head,
         &[
-            r#"<span class="prop given" title="A loop.">circular <span class="how">given</span></span>"#,
+            r#"<span class="flaw given" title="A loop.">circular <span class="how">given</span></span>"#,
         ],
     );
     let (head, _) = matrix_row(&page, "sheet", "sheet/plain/perturbation/kept");
-    lacks("plain/perturbation/kept's row", head, &[r#"class="prop"#]);
+    lacks("plain/perturbation/kept's row", head, &[r#"class="flaw"#]);
     for c in [
         "sheet/orphan/perturbation/looped",
         "sheet/gap/perturbation/looped",
     ] {
         let (head, _) = matrix_row(&page, "sheet", c);
-        lacks(&format!("{c}'s row"), head, &[r#"class="prop"#]);
+        lacks(&format!("{c}'s row"), head, &[r#"class="flaw"#]);
     }
 }
 
-/// Go: TestPageGaps. Each gaps line is shown on the cell it marks, linked
-/// to its issue, and marks a cell that exists frozen. A base's line marks
-/// the base's cell, never a variant's, and a perturbation's line, in its
-/// base's gaps, marks the perturbation's variant's cell.
+/// Go: TestPageGaps. Each gaps line is shown on the case it marks, linked
+/// to its issue, and marks as a known gap a case the run runs and judges
+/// failed, but not one whose test passed, a gap that is closed, which the
+/// page marks as one the run fails, as it marks one that panicked. A base's
+/// line marks the base's case, never a variant's, and a perturbation's
+/// line, in its base's gaps, marks the perturbation's variant's case.
 #[test]
 fn test_page_gaps() {
     let (g, a, b) = sheets();
     let page = ok(&g, "step09", &["report", &a, &b]);
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/negative");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/negative");
+    lacks("negative's evaluate", cases[1], &["fails"]);
     holds(
         "negative's evaluate",
-        cells[1],
+        cases[1],
         &[
-            "frozen",
+            "known gap",
             r#"<div class="gap">A negative number is valid, and evaluates to itself. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>"#,
         ],
     );
     holds(
         "negative's calc",
-        cells[0],
+        cases[0],
         &[
-            r#"class="cell s-empty""#,
+            r#"class="case s-empty""#,
             r#"<div class="gap">A negative number is valid. Waits on <a href="https://example.com/sheets/issues/3">sheets#3</a>.</div>"#,
         ],
     );
-    lacks("negative's calc", cells[0], &["frozen"]);
-    lacks("negative's format", cells[2], &["gap"]);
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/negative/variant/positive");
+    lacks("negative's calc", cases[0], &["known gap"]);
+    lacks("negative's format", cases[2], &["gap"]);
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/negative/variant/positive");
     holds(
         "negative/variant/positive's evaluate",
-        cells[1],
-        &[r#"class="cell s-passed""#],
+        cases[1],
+        &[r#"class="case s-passed""#],
     );
     lacks(
         "negative/variant/positive's evaluate",
-        cells[1],
-        &["frozen", "gap"],
+        cases[1],
+        &["known gap", "gap", "fails"],
+    );
+    holds(
+        "negative/variant/positive's calc",
+        cases[0],
+        &[
+            r#"class="case s-panicked fails""#,
+            r#"<span class="badge fails">fails</span>"#,
+        ],
     );
 
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/twice/perturbation/looped");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice/perturbation/looped");
     holds(
         "twice/perturbation/looped's format",
-        cells[2],
+        cases[2],
         &[
-            "frozen",
+            r#"class="case s-passed fails""#,
+            r#"<span class="badge fails">fails</span>"#,
             r#"Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>."#,
         ],
     );
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/twice");
-    lacks("twice's format", cells[2], &["frozen", "gap"]);
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/twice/variant/cycle");
-    lacks("twice/variant/cycle's format", cells[2], &["frozen", "gap"]);
+    lacks(
+        "twice/perturbation/looped's format",
+        cases[2],
+        &["known gap"],
+    );
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice");
+    lacks("twice's format", cases[2], &["known gap", "gap"]);
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice/variant/cycle");
+    lacks(
+        "twice/variant/cycle's format",
+        cases[2],
+        &["known gap", "gap"],
+    );
 }
 
-/// Go: TestPageGapWithoutCell. A gaps line is shown on the cell it marks
-/// even where the cell, or its case, has no sections.
+/// Go: TestPageGapWithoutCase. A gaps line is shown on the case it marks
+/// even where the case, or its input, has no sections.
 #[test]
-fn test_page_gap_without_cell() {
+fn test_page_gap_without_case() {
     let g = Repo::new();
     let c = revisions(
         &g,
@@ -464,21 +553,25 @@ fn test_page_gap_without_cell() {
             module(&[]),
             module(&[(
                 "x",
-                "A case.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled evaluate Waits on sheets#5.\n-- out/calc/outcome --\npassed\n",
+                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled evaluate Waits on sheets#5.\n-- out/calc/outcome --\npassed\n",
             )]),
         ],
     );
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
-    let (_, cells) = matrix_row(&page, "sheet", "sheet/x/perturbation/doubled");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/x/perturbation/doubled");
     holds(
         "x/perturbation/doubled's evaluate",
-        cells[1],
+        cases[1],
         &[
-            r#"class="cell s-empty""#,
+            r#"class="case s-empty""#,
             r#"Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>."#,
         ],
     );
-    lacks("x/perturbation/doubled's evaluate", cells[1], &["frozen"]);
+    lacks(
+        "x/perturbation/doubled's evaluate",
+        cases[1],
+        &["known gap"],
+    );
 }
 
 /// Go: TestPageLinks. Text that matches a link pattern, in a gaps line or a
@@ -545,7 +638,7 @@ fn test_page_two_trackers() {
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
-    let (head, cells) = matrix_row(&page, "sheet", "sheet/x");
+    let (head, cases) = matrix_row(&page, "sheet", "sheet/x");
     holds(
         "x's description",
         head,
@@ -555,14 +648,14 @@ fn test_page_two_trackers() {
     );
     holds(
         "x's calc",
-        cells[0],
+        cases[0],
         &[
             r#"<div class="gap">Waits on <a href="https://example.com/calc-lib/pull/4">calc-lib#4</a>.</div>"#,
         ],
     );
     holds(
         "x's evaluate",
-        cells[1],
+        cases[1],
         &[
             r#"<div class="gap">Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>, not other#6.</div>"#,
         ],
@@ -644,7 +737,7 @@ fn test_page_bad_link() {
     ));
     let mut files = module(&[(
         "x",
-        "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
+        "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
     )]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
     let g = Repo::new();

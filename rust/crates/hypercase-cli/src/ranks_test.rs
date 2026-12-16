@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/ranks_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/ranks_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -11,14 +11,14 @@ use crate::fixture_test::strings;
 use crate::main_test::{WORKSPACE_MANIFEST, cases, mapped, marshal, module, ok, revisions};
 use crate::page_test::{corpus_type, holds, lacks, section};
 
-const HEAD: &str = "A case.\n-- in/sheet/A1 --\n1\n";
-const NO_CELL: &str = "testdata/sheet/x.txtar, out/calc/: the cell has files and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.";
+const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
+const NO_CASE: &str = "testdata/sheet/x.txtar, out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
 
-/// Go: TestRanks. Changed outcomes come first, then cells that appeared,
-/// then those that disappeared, then cells whose other files changed under
-/// the same outcome, then cells whose inputs file alone changed. A cell
-/// exists where its outcome file does, a cell is listed once, at its first
-/// rank, and only the cells' files and inputs files are changes.
+/// Go: TestRanks. Changed outcomes come first, then cases that disappeared,
+/// then cases whose other files changed under the same outcome, then cases
+/// whose inputs file alone changed, then cases that appeared. A case exists
+/// where its outcome file does, a case is listed once, at its first rank,
+/// and only the cases' files and inputs files are changes.
 #[test]
 fn test_ranks() {
     struct Case {
@@ -26,7 +26,7 @@ fn test_ranks() {
         a: Vec<(&'static str, String)>,
         b: Vec<(&'static str, String)>,
         want: String,
-        // The problem -text writes at a and at b, if any.
+        // The problem the text format writes at a and at b, if any.
         text: [String; 2],
     }
     let h = |rest: &str| format!("{HEAD}{rest}");
@@ -79,31 +79,31 @@ fn test_ranks() {
             want: "bytes changed\n  sheet/x calc: passed\n    stderr.txt removed\n    tables/a.csv changed\n    values.txt added\n".to_owned(),
             text: none(),
         },
-        // A cell exists where its outcome file does, so one that gains its
+        // A case exists where its outcome file does, so one that gains its
         // outcome appears, with every file it has.
         Case {
             name: "an outcome file added",
             a: vec![("x", h("-- out/calc/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
             want: "appeared\n  sheet/x calc: passed\n    stdout.txt added\n".to_owned(),
-            text: [NO_CELL.to_owned(), String::new()],
+            text: [NO_CASE.to_owned(), String::new()],
         },
         Case {
             name: "an outcome file removed",
             a: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/stdout.txt --\n2\n"))],
             want: "disappeared\n  sheet/x calc: passed\n    stdout.txt removed\n".to_owned(),
-            text: [String::new(), NO_CELL.to_owned()],
+            text: [String::new(), NO_CASE.to_owned()],
         },
         Case {
-            name: "files with no outcome file are no cell's",
+            name: "files with no outcome file are no case's",
             a: vec![("x", h("-- out/calc/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/stdout.txt --\n2\n"))],
             want: String::new(),
-            text: [NO_CELL.to_owned(), NO_CELL.to_owned()],
+            text: [NO_CASE.to_owned(), NO_CASE.to_owned()],
         },
         Case {
-            name: "a perturbation's inputs are no cell's files",
+            name: "a perturbation's inputs are no case's files",
             a: vec![(
                 "x",
                 h("-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"),
@@ -116,7 +116,7 @@ fn test_ranks() {
             text: [unlisted("sheet", "doubled"), unlisted("sheet", "doubled")],
         },
         Case {
-            name: "a column's cell appears in a case",
+            name: "a test's case appears in an input",
             a: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
             b: vec![(
                 "x",
@@ -126,7 +126,7 @@ fn test_ranks() {
             text: none(),
         },
         Case {
-            name: "a variant's cell disappears",
+            name: "a variant's case disappears",
             a: vec![(
                 "x",
                 h(concat!(
@@ -140,7 +140,7 @@ fn test_ranks() {
             text: none(),
         },
         Case {
-            name: "a perturbation's cell changes",
+            name: "a perturbation's case changes",
             a: vec![(
                 "x",
                 h("-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"),
@@ -153,7 +153,7 @@ fn test_ranks() {
             text: [unlisted("sheet", "doubled"), unlisted("sheet", "doubled")],
         },
         Case {
-            name: "by rank, then case, then column",
+            name: "by rank, then input, then test",
             a: vec![
                 ("a", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n")),
                 (
@@ -173,16 +173,16 @@ fn test_ranks() {
             ],
             want: concat!(
                 "outcome changed\n  sheet/m evaluate: passed -> failed\n",
-                "appeared\n  sheet/z calc: passed\n  sheet/z evaluate: passed\n",
                 "disappeared\n  sheet/m calc: passed\n",
                 "bytes changed\n  sheet/a calc: passed\n    stdout.txt changed\n",
-                "ranges changed\n  sheet/b calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n"
+                "ranges changed\n  sheet/b calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+                "appeared\n  sheet/z calc: passed\n  sheet/z evaluate: passed\n"
             )
             .to_owned(),
             text: none(),
         },
         Case {
-            name: "an archive's cases sit together",
+            name: "an archive's inputs sit together",
             a: vec![],
             b: vec![
                 (
@@ -195,7 +195,7 @@ fn test_ranks() {
             text: [String::new(), unlisted("sheet", "t")],
         },
         Case {
-            name: "a case's description, inputs, properties and gaps are no cell's files",
+            name: "an input's description, inputs, flaws and gaps are no case's files",
             a: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
             b: vec![(
                 "x",
@@ -295,8 +295,8 @@ pub(crate) fn product_registry() -> Registry {
     }
 }
 
-/// The problems section -text writes, where `text[i]` is the problem at
-/// `c[i]`, if any. The report lists b's problems before a's. Go:
+/// The problems section the text format writes, where `text[i]` is the
+/// problem at `c[i]`, if any. The report lists b's problems before a's. Go:
 /// problemsText.
 pub(crate) fn problems_text(c: &[String], text: &[String; 2]) -> String {
     let mut s = String::new();
@@ -320,14 +320,14 @@ pub(crate) fn unlisted(typ: &str, perturbation: &str) -> String {
 }
 
 /// Go: TestProducts. A file lift's product, under via/<lift>/, is files of
-/// the lift's cell, each shown as via/<lift>/<path>, after the cell's own
-/// files. A change to the product alone ranks the lift's cell bytes
-/// changed, and each cell past the lift ranks on its own files.
+/// the lift's case, each shown as via/<lift>/<path>, after the case's own
+/// files. A change to the product alone ranks the lift's case bytes
+/// changed, and each case past the lift ranks on its own files.
 #[test]
 fn test_products() {
     const HEAD: &str = "A CSV.\n-- in/csv/x.csv --\n4\n";
-    const NO_CELL_PRODUCT: &str = "testdata/csv/x.txtar, via/import/: the cell has its product and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.";
-    const NO_CELL_FILES_PRODUCT: &str = "testdata/csv/x.txtar, out/import/ and via/import/: the cell has files and its product, and no outcome file. A cell exists where its outcome file does, so the report shows no cell here.";
+    const NO_CASE_PRODUCT: &str = "testdata/csv/x.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
+    const NO_CASE_FILES_PRODUCT: &str = "testdata/csv/x.txtar, out/import/ and via/import/: the case has files and its product, and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
     let passed = |product: &str| {
         format!("{HEAD}-- via/import/sheet/A1 --\n{product}\n-- out/import/outcome --\npassed\n")
     };
@@ -338,7 +338,7 @@ fn test_products() {
         want: &'static str,
         // What the page lists as b's problem, if anything.
         problem: &'static str,
-        // The problem -text writes at a and at b, if any.
+        // The problem the text format writes at a and at b, if any.
         text: [String; 2],
     }
     let none = || [String::new(), String::new()];
@@ -353,7 +353,7 @@ fn test_products() {
             text: none(),
         },
         Case {
-            name: "the product and a cell past the lift, each its own cell's",
+            name: "the product and a case past the lift, each its own case's",
             a: passed("4") + calc4,
             b: passed("5") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n5\n",
             want: "bytes changed\n  csv/x calc: passed\n    stdout.txt changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
@@ -382,7 +382,7 @@ fn test_products() {
             text: none(),
         },
         Case {
-            name: "the cell's own files, then its product's",
+            name: "the case's own files, then its product's",
             a: passed("4"),
             b: passed("5") + "-- out/import/zz.txt --\nz\n",
             want: "bytes changed\n  csv/x import: passed\n    zz.txt added\n    via/import/sheet/A1 changed\n",
@@ -402,7 +402,7 @@ fn test_products() {
             text: [unlisted("csv", "t"), unlisted("csv", "t")],
         },
         Case {
-            name: "a lift's cell appears with its product",
+            name: "a lift's case appears with its product",
             a: HEAD.to_owned(),
             b: passed("4"),
             want: "appeared\n  csv/x import: passed\n    via/import/sheet/A1 added\n",
@@ -426,28 +426,28 @@ fn test_products() {
             problem: "",
             text: [
                 String::new(),
-                "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the cell, so the report shows no ranges for it.".to_owned(),
+                "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the case, so the report shows no ranges for it.".to_owned(),
             ],
         },
-        // A cell exists where its outcome file does, its product's files
+        // A case exists where its outcome file does, its product's files
         // included.
         Case {
-            name: "a product with no outcome file is no cell's",
+            name: "a product with no outcome file is no case's",
             a: format!("{HEAD}-- via/import/sheet/A1 --\n4\n"),
             b: format!("{HEAD}-- via/import/sheet/A1 --\n5\n"),
             want: "",
-            problem: "<code>testdata/csv/x.txtar, via/import/</code>: the cell has its product and no outcome file.",
-            text: [NO_CELL_PRODUCT.to_owned(), NO_CELL_PRODUCT.to_owned()],
+            problem: "<code>testdata/csv/x.txtar, via/import/</code>: the case has its product and no outcome file.",
+            text: [NO_CASE_PRODUCT.to_owned(), NO_CASE_PRODUCT.to_owned()],
         },
         Case {
             name: "nor are files and a product",
             a: format!("{HEAD}-- out/import/error.txt --\nno\n-- via/import/sheet/A1 --\n4\n"),
             b: format!("{HEAD}-- out/import/error.txt --\nno\n-- via/import/sheet/A1 --\n5\n"),
             want: "",
-            problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the cell has files and its product, and no outcome file.",
+            problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the case has files and its product, and no outcome file.",
             text: [
-                NO_CELL_FILES_PRODUCT.to_owned(),
-                NO_CELL_FILES_PRODUCT.to_owned(),
+                NO_CASE_FILES_PRODUCT.to_owned(),
+                NO_CASE_FILES_PRODUCT.to_owned(),
             ],
         },
     ];
@@ -484,9 +484,9 @@ fn test_products() {
 
 /// Go: TestProductsLeftOut. A revision whose registries declare no file
 /// lift of a via/<lift>/ section's name leaves the section out, and the
-/// report compares no product of its cell with the other revision's, either
-/// way round, so a product only one revision places is no change of its
-/// cell. The report says so, as a problem at that revision, on the page and
+/// report compares no product of its case with the other revision's,
+/// either way round, so a product only one revision places is no change of
+/// its case. The report says so, as a problem at that revision, on the page and
 /// in the plain text.
 #[test]
 fn test_products_left_out() {
@@ -507,7 +507,7 @@ fn test_products_left_out() {
             let g = Repo::new();
             let c = revisions(&g, &mods);
             let want = format!(
-                "problems\n  at {}\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its cell's product.\n",
+                "problems\n  at {}\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n",
                 c[at]
             );
             let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
@@ -522,7 +522,7 @@ fn test_products_left_out() {
                 ps,
                 &[
                     &format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[at]),
-                    "<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its cell&#39;s product.</li>",
+                    "<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
                 ],
             );
             lacks(

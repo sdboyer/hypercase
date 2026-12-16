@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/statements_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/statements_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -11,7 +11,7 @@ use hypercase::internal::revmap::File;
 use hypercase::toolchain::MANIFEST;
 
 use crate::fixture_test::strings;
-use crate::inputs_test::{cell_of, file_map, lines};
+use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{WORKSPACE_MANIFEST, marshal, module, module_registry, ok, revisions};
 use crate::page_test::{change, corpus_type, holds, lacks, section};
 use crate::ranks_test::product_registry;
@@ -61,7 +61,7 @@ fn sheet_suite(name: &str, description: &str, consumes: &str, outputs: Vec<Outpu
 
 /// Go: TestPageStatements. The descriptions show what each output
 /// declaration states its ranges come from, and for one that takes them
-/// from Positions, whether its column's registry records that the project
+/// from Positions, whether its test's registry records that the project
 /// supplies it. A file lift's product declarations show theirs too.
 ///
 /// The declarations are generated: each statement a registry records for an
@@ -75,7 +75,7 @@ fn test_page_statements() {
     let sheet = corpus_type("sheet", "A sheet.", "example.com/m.Sheet", Vec::new());
     struct Want {
         corpus: &'static str,
-        column: String,
+        test: String,
         pattern: String,
         sentence: &'static str,
     }
@@ -111,7 +111,7 @@ fn test_page_statements() {
             suite.outputs.push(output(&pattern, "An output.", s));
             wants.push(Want {
                 corpus: "sheet",
-                column: suite.name.clone(),
+                test: suite.name.clone(),
                 pattern,
                 sentence: statement_sentence(s, supplied),
             });
@@ -122,7 +122,7 @@ fn test_page_statements() {
                 .push(output(&format!("sheet/{s}-*"), "A product file.", s));
             wants.push(Want {
                 corpus: "csv",
-                column: lift.name.clone(),
+                test: lift.name.clone(),
                 pattern: format!("via/{}/sheet/{s}-*", lift.name),
                 sentence: statement_sentence(s, supplied),
             });
@@ -140,7 +140,7 @@ fn test_page_statements() {
         let dir = if supplied { "" } else { "unsupplied/" };
         files.insert(format!("{dir}testdata/hypercase.json"), marshal(&reg));
     }
-    // A column whose error.txt only A declares, where only A's registry
+    // A test whose error.txt only A declares, where only A's registry
     // records Positions supplied.
     let moved = |positions: bool, outputs: Vec<Output>| {
         marshal(&Registry {
@@ -175,13 +175,13 @@ fn test_page_statements() {
     );
     wants.push(Want {
         corpus: "sheet",
-        column: "moved".to_owned(),
+        test: "moved".to_owned(),
         pattern: "error.txt".to_owned(),
         sentence: statement_sentence(INPUTS_POSITIONS, true),
     });
     wants.push(Want {
         corpus: "sheet",
-        column: "moved".to_owned(),
+        test: "moved".to_owned(),
         pattern: "stay.txt".to_owned(),
         sentence: statement_sentence(INPUTS_FUNC, false),
     });
@@ -196,7 +196,7 @@ fn test_page_statements() {
             "</section>",
         );
         let item = section(
-            section(desc, &format!("<dt>{}</dt>", w.column), "</dd>"),
+            section(desc, &format!("<dt>{}</dt>", w.test), "</dd>"),
             &format!("<li><code>{}</code>", w.pattern),
             "</li>",
         );
@@ -211,14 +211,14 @@ fn test_page_statements() {
     }
 }
 
-/// Go: TestInputLinesKept. A cell's map at a revision carries a note where
-/// its column's declarations there say no update writes the cell's inputs
-/// file, so its ranges may not be what the cell read: the cell has a file
+/// Go: TestInputLinesKept. A case's map at a revision carries a note where
+/// its test's declarations there say no update writes the case's inputs
+/// file, so its ranges may not be what the case read: the case has a file
 /// of a declaration that states no source of ranges, or one that takes its
 /// ranges from Positions where the project doesn't supply it. The note is
 /// shown with the map's statement, all inputs or no ranges among them, and
 /// where the map's ranges show no lines. A file lift's product file is a
-/// file of its cell. A cell with neither, an error.txt whose project
+/// file of its case. A case with neither, an error.txt whose project
 /// supplies Positions, and a file two declarations match, carry none.
 #[test]
 fn test_input_lines_kept() {
@@ -255,8 +255,8 @@ fn test_input_lines_kept() {
             (
                 "kept",
                 format!(
-                    "A case.\n{A1}{}",
-                    cell_of(
+                    "An input.\n{A1}{}",
+                    case_of(
                         "",
                         "calc",
                         "passed",
@@ -268,8 +268,8 @@ fn test_input_lines_kept() {
             (
                 "unsupplied",
                 format!(
-                    "A case.\n{A1}{}",
-                    cell_of(
+                    "An input.\n{A1}{}",
+                    case_of(
                         "",
                         "evaluate",
                         "failed",
@@ -281,8 +281,8 @@ fn test_input_lines_kept() {
             (
                 "all-kept",
                 format!(
-                    "A case.\n{A1}{}",
-                    cell_of(
+                    "An input.\n{A1}{}",
+                    case_of(
                         "",
                         "evaluate",
                         "failed",
@@ -298,8 +298,8 @@ fn test_input_lines_kept() {
             (
                 "supplied",
                 format!(
-                    "A case.\n{A1}{}",
-                    cell_of(
+                    "An input.\n{A1}{}",
+                    case_of(
                         "",
                         "calc",
                         "failed",
@@ -311,8 +311,8 @@ fn test_input_lines_kept() {
             (
                 "plain",
                 format!(
-                    "A case.\n{A1}{}",
-                    cell_of(
+                    "An input.\n{A1}{}",
+                    case_of(
                         "",
                         "evaluate",
                         "passed",
@@ -324,8 +324,8 @@ fn test_input_lines_kept() {
             (
                 "dup",
                 format!(
-                    "A case.\n{A1}{}",
-                    cell_of(
+                    "An input.\n{A1}{}",
+                    case_of(
                         "",
                         "calc",
                         "passed",
@@ -338,8 +338,8 @@ fn test_input_lines_kept() {
             (
                 "kept-bad",
                 format!(
-                    "A case.\n{A1}{}",
-                    cell_of(
+                    "An input.\n{A1}{}",
+                    case_of(
                         "",
                         "calc",
                         "passed",
@@ -361,7 +361,7 @@ fn test_input_lines_kept() {
                 "testdata/csv/product.txtar".to_owned(),
                 format!(
                     "A CSV.\n-- in/csv/data --\na\n{}-- via/import/sheet/A1 --\n{v}",
-                    cell_of(
+                    case_of(
                         "",
                         "import",
                         "passed",
@@ -379,7 +379,7 @@ fn test_input_lines_kept() {
     let c = revisions(&g, &revs);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
     let at = format!(r#"<p class="note">At <span class="rev">{}</span>: "#, c[1]);
-    const TAIL: &str = ", so no update writes the cell&#39;s inputs file, and its ranges may not be what the cell read.</p>";
+    const TAIL: &str = ", so no update writes the case&#39;s inputs file, and its ranges may not be what the case read.</p>";
 
     holds(
         "kept calc's change",
@@ -418,19 +418,19 @@ fn test_input_lines_kept() {
             "<details class=\"inputs\"><summary>input lines</summary>\n{at}kept.txt&#39;s declaration states no source of ranges{TAIL}\n</details>"
         )],
     );
-    for (name, column) in [
+    for (name, test) in [
         ("sheet/supplied", "calc"),
         ("sheet/plain", "evaluate"),
         ("sheet/dup", "calc"),
     ] {
-        let entry = change(&page, name, column);
+        let entry = change(&page, name, test);
         holds(
-            &format!("{name} {column}'s change"),
+            &format!("{name} {test}'s change"),
             entry,
             &[r#"<div class="excerpt"><code>in/sheet/A1</code>"#],
         );
         lacks(
-            &format!("{name} {column}'s change"),
+            &format!("{name} {test}'s change"),
             entry,
             &[r#"<p class="note">"#],
         );
