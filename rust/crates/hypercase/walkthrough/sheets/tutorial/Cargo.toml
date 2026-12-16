@@ -1,0 +1,20 @@
+[package]
+name = "tutorial"
+description = "The tutorial's project, which its steps from 3 on register, and the files a file lift or a perturbation makes from a sheet."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Go's tutorial package, whose one source is project.go. The steps are
+# packages of their own below it.
+[lib]
+path = "project.rs"
+
+[dependencies]
+hypercase.workspace = true
+jenny.workspace = true

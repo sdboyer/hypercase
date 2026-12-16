@@ -4,7 +4,9 @@
 # step of the walkthrough, under stepNN/, and from step 5 the step's cli/
 # and format/, each named for its path, as step05-cli. A step's
 # sheetcorpus/, the declarations its packages share, is the library of the
-# step's package, whose sources are at that path.
+# step's package, whose sources are at that path. The tutorial's packages
+# are tutorial/, the project its steps share, and one per step of the
+# tutorial, under tutorial/stepNN/, as tutorial-step01.
 [workspace]
 resolver = "3"
 members = [
@@ -36,6 +38,12 @@ members = [
     "step11",
     "step11/cli",
     "step11/format",
+    "tutorial",
+    "tutorial/step01",
+    "tutorial/step02",
+    "tutorial/step03",
+    "tutorial/step04",
+    "tutorial/step05",
 ]
 
 [workspace.package]
@@ -54,6 +62,9 @@ sheet = { path = "sheet" }
 # The report tests' scratch copies of the toy, and what a failing run
 # reports.
 reporttest = { path = "internal/reporttest" }
+
+# The tutorial's project, which its steps from 3 on register.
+tutorial = { path = "tutorial" }
 
 # The framework the steps from 3 on are tested with, and the generators of
 # step 7's perturbations, whose file systems and quoting the sheet package
