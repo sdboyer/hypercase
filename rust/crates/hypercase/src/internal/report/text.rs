@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/text.go (6e78c84).
+// Ported from github.com/sdboyer/hypercase/internal/report/text.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::io::{BufWriter, Write};
@@ -11,22 +11,23 @@ mod text_test;
 
 impl Report {
     /// Writes the problems, the changed findings and the ranked changes as
-    /// plain text. The problems, when there are any, come first, under the
-    /// heading `problems`: under it, a line per revision that has them, in
-    /// the report's order, and under that, one line per problem, its place,
-    /// where it has one, then what it is. The changed findings, when there
-    /// are any, come next, under the heading `findings changed`: under it, a
-    /// line per check whose findings changed, its package's directory, then
-    /// its name, and under that, each finding only at A, marked `-`, then
-    /// each only at B, marked `+`, each as a diff shows a line. Each rank
-    /// that has changes has a heading, in rank order. Under it is one line
-    /// per cell: its case, its column, and its outcome, or the change in it,
-    /// so the outcome file is never listed as a file, and nor is the inputs
-    /// file. Under each cell is one line per other file of the cell that was
-    /// added, changed or removed, or whose reverse map alone changed, and
-    /// under a file that both revisions map, what changed in its map: each
-    /// line of A's that B's lacks, marked `-`, then each of B's that A's
-    /// lacks, marked `+`.
+    /// plain text. Where the report read nothing at A ([`Report::unread`]),
+    /// the first line says so. The problems, when there are any, come next,
+    /// under the heading `problems`: under it, a line per revision that has
+    /// them, in the report's order, and under that, one line per problem,
+    /// its place, where it has one, then what it is. The changed findings,
+    /// when there are any, come next, under the heading `findings changed`:
+    /// under it, a line per check whose findings changed, its package's
+    /// directory, then its name, and under that, each finding only at A,
+    /// marked `-`, then each only at B, marked `+`, each as a diff shows a
+    /// line. Each rank that has changes has a heading, in rank order. Under
+    /// it is one line per case: its input, its test, and its outcome, or the
+    /// change in it, so the outcome file is never listed as a file, and nor
+    /// is the inputs file. Under each case is one line per other file of the
+    /// case that was added, changed or removed, or whose reverse map alone
+    /// changed, and under a file that both revisions map, what changed in its
+    /// map: each line of A's that B's lacks, marked `-`, then each of B's
+    /// that A's lacks, marked `+`.
     ///
     /// Go writes through a bufio.Writer, and returns the first error its
     /// writer gives, as this does; its lines' bytes are written as they
@@ -35,6 +36,9 @@ impl Report {
         // Go's bufio.Writer, of its default size, whose Flush writes what
         // it holds and doesn't flush the writer under it.
         let mut bw = BufWriter::with_capacity(4096, w);
+        if !self.unread.is_empty() {
+            bw.write_all(format!("{}\n", self.unread).as_bytes())?;
+        }
         if !self.problems.is_empty() {
             bw.write_all(b"problems\n")?;
         }
@@ -64,7 +68,7 @@ impl Report {
             if i == 0 || self.changes[i - 1].rank != ch.rank {
                 bw.write_all(format!("{}\n", ch.rank).as_bytes())?;
             }
-            let mut line = format!("  {} {}: ", ch.case, ch.column).into_bytes();
+            let mut line = format!("  {} {}: ", ch.input, ch.test).into_bytes();
             line.extend_from_slice(&ch.outcomes().join(&b" -> "[..]));
             line.push(b'\n');
             bw.write_all(&line)?;
@@ -82,8 +86,8 @@ impl Report {
 
 impl Change {
     /// The outcomes the change shows: at A and at B when the outcome
-    /// changed; at A when the cell disappeared; and at B otherwise. Each is
-    /// bytes, as the outcome file holds it.
+    /// changed; at A when the case disappeared; and at B otherwise. Each is
+    /// bytes, as the outcome file has it.
     pub fn outcomes(&self) -> Vec<&[u8]> {
         match self.rank {
             Rank::OutcomeChanged => vec![&self.before, &self.after],

@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/text_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/internal/report/text_test.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use super::super::{Change, Problem, Rank, Report};
@@ -8,6 +8,7 @@ fn problem(at: &str, r#where: &str, msg: &str) -> Problem {
         at: at.to_owned(),
         r#where: r#where.to_owned(),
         msg: msg.to_owned(),
+        ..Problem::default()
     }
 }
 
@@ -19,13 +20,10 @@ fn problem(at: &str, r#where: &str, msg: &str) -> Problem {
 fn test_write_text() {
     let changes = vec![Change {
         rank: Rank::Appeared,
-        case: "sheet/x".to_owned(),
-        column: "calc".to_owned(),
-        before: Vec::new(),
+        input: "sheet/x".to_owned(),
+        test: "calc".to_owned(),
         after: b"passed".to_vec(),
-        files: Vec::new(),
-        properties: Vec::new(),
-        gap: Default::default(),
+        ..Change::default()
     }];
     for (name, problems, want) in [
         ("none", Vec::new(), "appeared\n  sheet/x calc: passed\n"),
@@ -35,12 +33,12 @@ fn test_write_text() {
                 problem(
                     "b",
                     "testdata/sheet/x.txtar, gaps, line 1",
-                    "the line names the column y.",
+                    "the line names the test y.",
                 ),
                 problem("b", "", "two registries claim calc."),
-                problem("a", "testdata/sheet/", "the directory holds 1 cell of z."),
+                problem("a", "testdata/sheet/", "the directory holds 1 case of z."),
             ],
-            "problems\n  at b\n    testdata/sheet/x.txtar, gaps, line 1: the line names the column y.\n    two registries claim calc.\n  at a\n    testdata/sheet/: the directory holds 1 cell of z.\nappeared\n  sheet/x calc: passed\n",
+            "problems\n  at b\n    testdata/sheet/x.txtar, gaps, line 1: the line names the test y.\n    two registries claim calc.\n  at a\n    testdata/sheet/: the directory holds 1 case of z.\nappeared\n  sheet/x calc: passed\n",
         ),
     ] {
         let r = Report {

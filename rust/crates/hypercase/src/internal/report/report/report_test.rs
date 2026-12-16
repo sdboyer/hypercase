@@ -1,24 +1,172 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/report_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/internal/report/report_test.go (47c280d9).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
 
-use super::super::load::{CaseKey, CellKey, Found, Kind, Snapshot, load};
-use super::super::{Inputs, Map, new_linker};
-use super::{Change, FileChange, Rank, Rev, changes};
+use super::super::load::{CaseKey, Found, InputKey, Kind, Snapshot, load};
+use super::super::{Inputs, Map, Segment, Text, describe, new_linker};
+use super::{COMMAND, Change, FileChange, Rank, Rev, changes};
 use crate::archive::View;
 use crate::internal::diff;
-use crate::internal::registry::{IssueLink, Path, Registry, Suite, Type};
+use crate::internal::registry::{self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type};
 
-/// Go: TestChangeClosedGap. It records a known gap, #51: a changed cell
-/// that a gaps line marks at A and none marks at B shows no gap, since a
-/// change's gap is read at B. A change that closes the gap is such a
-/// change, since it removes the line as it fixes the cell. What is right is
-/// to show A's line, marked as closed, with its link. The test compares the
-/// whole change, so a fix that shows the line in a field of its own fails
-/// it too.
+/// Go: TestChangeClosedGap. A changed case that a gaps line marks at A, and
+/// that no line marks at B, whose outcome there says passed, shows A's line
+/// as the gap the change closed, with its link, and no gap at B. The test
+/// compares the whole change, so the line is in `closed` and nowhere else.
 #[test]
 fn test_change_closed_gap() {
+    let a = closing_at(
+        "a",
+        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse A negative number is valid. Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n",
+    );
+    let b = closing_at(
+        "b",
+        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n",
+    );
+    let marked = CaseKey {
+        c: InputKey {
+            corpus: "sheet".to_owned(),
+            archive: "negative".to_owned(),
+            kind: Kind::Base,
+            name: String::new(),
+        },
+        test: "parse".to_owned(),
+    };
+    assert!(
+        a.gaps.len() == 1 && a.gaps.contains_key(&marked),
+        "at a, the gaps lines mark {:?}, not negative's parse case alone",
+        a.gaps.keys().collect::<Vec<_>>()
+    );
+    let (links, bad) = new_linker(&b.links);
+    assert!(bad.is_empty(), "{bad:?}");
+    let got = changes(&a, &b, &b.flaws, &links);
+    let seg = |text: &str, url: &str| Segment {
+        text: text.as_bytes().to_vec(),
+        url: url.as_bytes().to_vec(),
+    };
+    let want = vec![Change {
+        rank: Rank::OutcomeChanged,
+        input: "sheet/negative".to_owned(),
+        test: "parse".to_owned(),
+        before: b"failed; codes S101".to_vec(),
+        after: b"passed".to_vec(),
+        files: vec![FileChange {
+            path: "error.txt".to_owned(),
+            how: "removed".to_owned(),
+            diff: vec![diff::Line {
+                kind: b'-',
+                text: r#"A1: unexpected "-""#.to_owned(),
+                ..diff::Line::default()
+            }],
+            removed: 1,
+            inputs: Some(Inputs {
+                maps: [
+                    Some(Map {
+                        at: "a".to_owned(),
+                        ..Map::default()
+                    }),
+                    None,
+                ],
+                ..Inputs::default()
+            }),
+            ..FileChange::default()
+        }],
+        inputs: "changed".to_owned(),
+        closed: Text(vec![
+            seg("A negative number is valid. Waits on ", ""),
+            seg("sheets#3", "https://example.com/sheets/issues/3"),
+            seg(".", ""),
+        ]),
+        ..Change::default()
+    }];
+    assert_eq!(got, want, "the changes differ");
+}
+
+/// Go: TestChangeNoClosedGap. A change closes no gap where a line still
+/// marks the case at B, even where its test passed there; where its outcome
+/// at B says other than passed, as when the line went and the case still
+/// fails, or the case is gone; or where A's line marked no known gap: on a
+/// case that ran nothing, on one whose test passed, a gap already closed,
+/// which the run failed, or on no case.
+#[test]
+fn test_change_no_closed_gap() {
+    const HEAD: &str = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n";
+    let failed_a = format!(
+        "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
+    );
+    for (name, a, b) in [
+        (
+            "the line reworded, the case passing",
+            failed_a.clone(),
+            format!(
+                "{HEAD}-- gaps --\nparse Still waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"
+            ),
+        ),
+        (
+            "the line reworded, the case failing",
+            failed_a.clone(),
+            format!(
+                "{HEAD}-- gaps --\nparse Still waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S102\n"
+            ),
+        ),
+        (
+            "the line gone, the case failing",
+            failed_a.clone(),
+            format!(
+                "{HEAD}-- out/parse/error.txt --\nA1: no\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
+            ),
+        ),
+        (
+            "the line gone, the case panicking",
+            failed_a.clone(),
+            format!("{HEAD}-- out/parse/inputs --\n-- out/parse/outcome --\npanicked\n"),
+        ),
+        (
+            "the case gone",
+            failed_a.clone(),
+            "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n".to_owned(),
+        ),
+        (
+            "a line on a case where lifting stopped",
+            format!(
+                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/outcome --\nstopped import\n"
+            ),
+            format!("{HEAD}-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"),
+        ),
+        (
+            "a line on a case whose test passed",
+            format!(
+                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"
+            ),
+            format!("{HEAD}-- out/parse/inputs --\n-- out/parse/outcome --\npassed\ncodes S1\n"),
+        ),
+        (
+            "a line on no case",
+            format!("{HEAD}-- gaps --\nparse Waits on sheets#3.\n"),
+            format!("{HEAD}-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"),
+        ),
+    ] {
+        let (a, b) = (closing_at("a", &a), closing_at("b", &b));
+        let (links, bad) = new_linker(&b.links);
+        assert!(bad.is_empty(), "{name}: {bad:?}");
+        let chs = changes(&a, &b, &b.flaws, &links);
+        assert!(
+            chs.len() == 1,
+            "{name}: {} changes, want 1: {chs:?}",
+            chs.len()
+        );
+        assert!(
+            chs[0].closed.0.is_empty(),
+            "{name}: the change closes the gap {:?}, want none",
+            chs[0].closed
+        );
+    }
+}
+
+/// Go: closingAt. Loads a revision of a corpus of one archive, negative,
+/// with a test, parse, over it, and fails the test on a problem.
+fn closing_at(name: &str, negative: &str) -> Snapshot {
     let reg = Registry {
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -43,80 +191,172 @@ fn test_change_closed_gap() {
         ..Registry::default()
     };
     // Go's tree is an fstest.MapFS; a View is a tree of the files given.
-    let at = |name: &str, negative: &str| -> Snapshot {
-        let tree = View::new(BTreeMap::from([(
-            "testdata/sheet/negative.txtar".to_owned(),
-            negative.as_bytes().to_vec(),
-        )]));
+    let tree = View::new(BTreeMap::from([(
+        "testdata/sheet/negative.txtar".to_owned(),
+        negative.as_bytes().to_vec(),
+    )]));
+    let regs = [Found {
+        path: "testdata/hypercase.json".to_owned(),
+        reg,
+    }];
+    let rev = Rev {
+        name: name.to_owned(),
+        ..Rev::default()
+    };
+    let s = load(COMMAND, true, &rev, &tree, b".", &regs).unwrap_or_else(|err| panic!("{err}"));
+    assert!(s.problems.is_empty(), "at {name}: {:?}", s.problems);
+    s
+}
+
+/// Go: TestDescribeOutputsOfOnePattern. A test's output declarations come
+/// by pattern, and those of one pattern as their registry lists them, since
+/// the registry's parser takes a test that declares one pattern more than
+/// once. Here B's registry lists its declarations by pattern, as an update
+/// writes them, and A's of a pattern B lacks come after them, so the
+/// declarations reach the sort out of order, and each pattern's keep their
+/// registry's order.
+#[test]
+fn test_describe_outputs_of_one_pattern() {
+    let at = |name: &str, patterns: &[&str]| -> (Snapshot, Vec<String>) {
+        let mut outputs = Vec::new();
+        let mut described = Vec::new();
+        for p in patterns {
+            for i in 0..5 {
+                let d = format!("Declaration {} of {p} at {name}.", i + 1);
+                outputs.push(Output {
+                    pattern: (*p).to_owned(),
+                    description: d.clone(),
+                    inputs: INPUTS_ALL.to_owned(),
+                });
+                described.push(format!("{p}: {d}"));
+            }
+        }
+        let reg = registry::parse(
+            &Registry {
+                types: vec![Type {
+                    dir: "sheet".to_owned(),
+                    description: "A sheet.".to_owned(),
+                    ..Type::default()
+                }],
+                suites: vec![Suite {
+                    name: "parse".to_owned(),
+                    description: "Parses the sheet.".to_owned(),
+                    corpora: vec!["sheet".to_owned()],
+                    paths: vec![Path {
+                        corpus: "sheet".to_owned(),
+                        ..Path::default()
+                    }],
+                    outputs,
+                    probe: Some(false),
+                    ..Suite::default()
+                }],
+                ..Registry::default()
+            }
+            .marshal(),
+        )
+        .unwrap_or_else(|err| panic!("{err}"));
         let regs = [Found {
             path: "testdata/hypercase.json".to_owned(),
-            reg: reg.clone(),
+            reg,
         }];
         let rev = Rev {
             name: name.to_owned(),
             ..Rev::default()
         };
-        let s = load(&rev, &tree, b".", &regs).unwrap_or_else(|err| panic!("{err}"));
-        assert!(s.problems.is_empty(), "at {name}: {:?}", s.problems);
-        s
+        let s = load(
+            COMMAND,
+            true,
+            &rev,
+            &View::new(BTreeMap::new()),
+            b".",
+            &regs,
+        )
+        .unwrap_or_else(|err| panic!("{err}"));
+        (s, described)
     };
-    let a = at(
-        "a",
-        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse A negative number is valid. Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n",
-    );
-    let b = at(
-        "b",
-        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n",
-    );
-    let marked = CellKey {
-        c: CaseKey {
-            corpus: "sheet".to_owned(),
-            archive: "negative".to_owned(),
-            kind: Kind::Base,
-            name: String::new(),
-        },
-        column: "parse".to_owned(),
-    };
-    assert!(
-        a.gaps.len() == 1 && a.gaps.contains_key(&marked),
-        "at a, the gaps lines mark {:?}, not negative's parse cell alone",
-        a.gaps.keys().collect::<Vec<_>>()
-    );
-    let (links, bad) = new_linker(&b.links);
+    let (a, only_a) = at("a", &["y.txt"]);
+    let (b, at_b) = at("b", &["x.txt", "z.txt"]);
+    let (links, bad) = new_linker(&[]);
     assert!(bad.is_empty(), "{bad:?}");
-    let got = changes(&a, &b, &b.props, &links);
-    let want = vec![Change {
-        rank: Rank::OutcomeChanged,
-        case: "sheet/negative".to_owned(),
-        column: "parse".to_owned(),
-        before: b"failed; codes S101".to_vec(),
-        after: b"passed".to_vec(),
-        files: vec![FileChange {
-            path: "error.txt".to_owned(),
-            how: "removed".to_owned(),
-            diff: vec![diff::Line {
-                kind: b'-',
-                text: r#"A1: unexpected "-""#.to_owned(),
-                ..diff::Line::default()
-            }],
-            removed: 1,
-            inputs: Some(Inputs {
-                maps: [
-                    Some(Map {
-                        at: "a".to_owned(),
-                        ..Map::default()
-                    }),
-                    None,
-                ],
-                ..Inputs::default()
-            }),
-            ..FileChange::default()
-        }],
-        properties: Vec::new(),
-        gap: Default::default(),
-    }];
-    assert_eq!(
-        got, want,
-        "the changes differ from today's: the change of outcome of negative's parse cell, with no gap (#51). If #51 is fixed, make this test show A's line, marked as closed."
+    let (corpora, _) = describe(&a, &b, &links);
+    let got: Vec<String> = corpora[0].tests[0]
+        .outputs
+        .iter()
+        .map(|o| {
+            let plain: Vec<u8> = o
+                .described
+                .description
+                .0
+                .iter()
+                .flat_map(|s| s.text.iter().copied())
+                .collect();
+            format!("{}: {}", o.described.name, String::from_utf8_lossy(&plain))
+        })
+        .collect();
+    let want: Vec<String> = [&at_b[..5], &only_a[..], &at_b[5..]].concat();
+    assert_eq!(got, want, "the output declarations differ");
+}
+
+/// Go: TestChangeGapClosed. A changed case whose test passes at B under a
+/// gaps line has the line as its gap, marked closed, as the shared
+/// judgement says; one that ran nothing at B has it marked misplaced; and
+/// one whose test fails under the line has it as a known gap, marked
+/// neither. So does one skipped under parse, which has no probe, though the
+/// run fails it, so it is no known gap: a gap of this package's, #136,
+/// which this row records.
+#[test]
+fn test_change_gap_closed() {
+    const HEAD: &str = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n";
+    let a = closing_at(
+        "a",
+        &format!(
+            "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
+        ),
     );
+    for (name, b, closed, misplaced) in [
+        (
+            "passing",
+            format!(
+                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"
+            ),
+            true,
+            false,
+        ),
+        (
+            "stopped",
+            format!(
+                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/outcome --\nstopped import\n"
+            ),
+            false,
+            true,
+        ),
+        (
+            "skipped, no probe",
+            format!(
+                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\nskipped no formulas\n"
+            ),
+            false,
+            false,
+        ),
+        (
+            "failing",
+            format!(
+                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: no\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
+            ),
+            false,
+            false,
+        ),
+    ] {
+        let b = closing_at("b", &b);
+        let (links, bad) = new_linker(&b.links);
+        assert!(bad.is_empty(), "{name}: {bad:?}");
+        let chs = changes(&a, &b, &b.flaws, &links);
+        assert!(
+            chs.len() == 1
+                && !chs[0].gap.0.is_empty()
+                && chs[0].gap_closed == closed
+                && chs[0].gap_misplaced == misplaced,
+            "{name}: the changes are {chs:?}, want one with a gap, closed {closed}, misplaced {misplaced}"
+        );
+    }
 }

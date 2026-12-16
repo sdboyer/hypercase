@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/html.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/internal/report/html.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 // Go renders one fixed html/template page. The port renders the same page
@@ -11,8 +11,8 @@ use std::io::Write;
 
 use self::escape::{attr_escaper, html_escaper, rcdata_escaper, url_filter, url_normalizer};
 use super::{
-    Change, Cut, ExcerptLine, FileChange, MAX_FILE_LINES, MAX_RANGE_LINES, OutputDescribed,
-    Problem, Property, RANGES_ONLY, RangeLine, Rank, Report, Text, class,
+    Change, Cut, ExcerptLine, FileChange, Flaw, MAX_FILE_LINES, MAX_RANGE_LINES, OutputDescribed,
+    Problem, RANGES_ONLY, RangeLine, Rank, Report, Text, class,
 };
 use crate::internal::{diff, registry};
 
@@ -25,10 +25,15 @@ impl Report {
     /// style sheet is inline, and it has no scripts. It holds the problems
     /// the report found, the corpus checks whose findings changed, the
     /// ranked changes with each changed file's line diff, what changed in
-    /// its reverse map and the input lines it comes from, then the matrix
-    /// of each corpus at B, each case with the properties it states and
-    /// each known gap on the cell it marks, then the descriptions of what
-    /// the registries declare. Text that names an issue links to it.
+    /// its reverse map and the input lines it comes from, and each change's
+    /// gaps line, labelled a closed gap where the case's test passed and a
+    /// misplaced gaps line where the case ran nothing, or the line of the
+    /// known gap it closed, then the matrix of each corpus at B, each input
+    /// with the flaws it states, each known gap on the case it marks, and
+    /// each case marked where the run fails it or it is a known gap, then
+    /// the descriptions of what the registries declare. Where the report
+    /// read nothing at A ([`Report::unread`]), what it says of A takes the
+    /// changes' place. Text that names an issue links to it.
     ///
     /// Go's template writes the page to `w` as it runs; this writes it
     /// whole once it is made, so a writer that fails is left with none of
@@ -111,8 +116,12 @@ impl Report {
             }
             p.lit("\n</ul>");
         }
-        if self.changes.is_empty() {
-            p.lit("\n<p class=\"none\">No cell changed.</p>");
+        if !self.unread.is_empty() {
+            p.lit("\n<p class=\"unread\">");
+            p.html(self.unread.as_bytes());
+            p.lit("</p>");
+        } else if self.changes.is_empty() {
+            p.lit("\n<p class=\"none\">No case changed.</p>");
         }
         for g in groups(&self.changes) {
             p.lit("\n<h3 class=\"rank ");
@@ -139,57 +148,66 @@ impl Report {
                 p.text(&m.description);
                 p.lit("</p>");
             }
-            p.lit("\n<div class=\"scroll\">\n<table>\n<thead>\n<tr><th scope=\"col\">case</th>");
-            for col in &m.columns {
+            p.lit("\n<div class=\"scroll\">\n<table>\n<thead>\n<tr><th scope=\"col\">input</th>");
+            for test in &m.tests {
                 p.lit("<th scope=\"col\" title=\"");
-                p.attr(&plain(&col.description));
+                p.attr(&plain(&test.description));
                 p.lit("\">");
-                p.html(col.name.as_bytes());
+                p.html(test.name.as_bytes());
                 p.lit("</th>");
             }
             p.lit("</tr>\n</thead>\n<tbody>");
             for row in &m.rows {
-                p.lit("\n<tr>\n<th scope=\"row\"><span class=\"case\">");
-                p.html(row.case.as_bytes());
+                p.lit("\n<tr>\n<th scope=\"row\"><span class=\"input\">");
+                p.html(row.input.as_bytes());
                 p.lit("</span>");
-                p.props(&row.properties);
+                p.flaws(&row.flaws);
                 if !row.description.is_empty() {
                     p.lit("<div class=\"desc\">");
                     p.text(&row.description);
                     p.lit("</div>");
                 }
                 p.lit("</th>");
-                for cell in &row.cells {
-                    p.lit("\n<td class=\"cell s-");
-                    if cell.present {
-                        p.attr(cell.state.as_bytes());
+                for kase in &row.cases {
+                    p.lit("\n<td class=\"case s-");
+                    if kase.present {
+                        p.attr(kase.state.as_bytes());
                     } else {
                         p.lit("empty");
                     }
-                    if cell.changed {
+                    if kase.changed {
                         p.lit(" ");
-                        p.attr(cell.change.class().as_bytes());
+                        p.attr(kase.change.class().as_bytes());
                     }
-                    if cell.frozen {
-                        p.lit(" frozen");
+                    if kase.known_gap {
+                        p.lit(" known-gap");
+                    }
+                    if kase.fails {
+                        p.lit(" fails");
                     }
                     p.lit("\">");
-                    if cell.present {
+                    if kase.present {
                         p.lit("<span class=\"outcome\">");
-                        p.html(&cell.outcome);
+                        p.html(&kase.outcome);
                         p.lit("</span>");
                     }
-                    if cell.frozen {
-                        p.lit(" <span class=\"badge\">frozen</span>");
+                    if kase.known_gap {
+                        p.lit(" <span class=\"badge\">known gap</span>");
                     }
-                    if cell.changed {
+                    if kase.fails {
+                        p.lit(" <span class=\"badge fails\">fails</span>");
+                    }
+                    if kase.changed {
                         p.lit(" <span class=\"badge\">");
-                        p.html(cell.change.to_string().as_bytes());
+                        p.html(kase.change.to_string().as_bytes());
                         p.lit("</span>");
                     }
-                    if !cell.gap.is_empty() {
+                    if !kase.gap.is_empty() {
                         p.lit("<div class=\"gap\">");
-                        p.text(&cell.gap);
+                        if kase.shared {
+                            p.shared_note();
+                        }
+                        p.text(&kase.gap);
                         p.lit("</div>");
                     }
                     p.lit("</td>");
@@ -220,20 +238,20 @@ impl Report {
                 p.text(&d.description);
                 p.lit("</p>");
             }
-            if !c.columns.is_empty() {
-                p.lit("\n<h4>Columns</h4>\n<dl class=\"columns\">");
-                for col in &c.columns {
-                    let only = col.described.only_at_a;
+            if !c.tests.is_empty() {
+                p.lit("\n<h4>Tests</h4>\n<dl class=\"tests\">");
+                for test in &c.tests {
+                    let only = test.described.only_at_a;
                     p.lit("\n<dt>");
-                    p.html(col.described.name.as_bytes());
+                    p.html(test.described.name.as_bytes());
                     if only {
                         only_at_a(&mut p);
                     }
                     p.lit("</dt><dd>");
-                    p.text(&col.described.description);
-                    if !col.outputs.is_empty() {
+                    p.text(&test.described.description);
+                    if !test.outputs.is_empty() {
                         p.lit("<ul class=\"outputs\">");
-                        for o in &col.outputs {
+                        for o in &test.outputs {
                             p.lit("<li><code>");
                             p.html(o.described.name.as_bytes());
                             p.lit("</code>");
@@ -249,7 +267,7 @@ impl Report {
                         }
                         p.lit("</ul>");
                     }
-                    if let Some(cl) = &col.classifier {
+                    if let Some(cl) = &test.classifier {
                         p.lit("<p class=\"classifier\">Its classifier, <code>");
                         p.html(cl.name.as_bytes());
                         p.lit("</code>");
@@ -274,18 +292,18 @@ impl Report {
                     }
                     p.lit("</dt><dd>");
                     p.text(&tr.described.description);
-                    for (verb, props) in [("Gives ", &tr.gives), ("Keeps ", &tr.keeps)] {
-                        if props.is_empty() {
+                    for (verb, flaws) in [("Gives ", &tr.gives), ("Keeps ", &tr.keeps)] {
+                        if flaws.is_empty() {
                             continue;
                         }
                         p.lit("<p>");
                         p.lit(verb);
-                        for (i, prop) in props.iter().enumerate() {
+                        for (i, flaw) in flaws.iter().enumerate() {
                             if i > 0 {
                                 p.lit(", ");
                             }
-                            p.lit("<span class=\"prop\">");
-                            p.html(prop.as_bytes());
+                            p.lit("<span class=\"flaw\">");
+                            p.html(flaw.as_bytes());
                             p.lit("</span>");
                         }
                         p.lit(".</p>");
@@ -294,12 +312,12 @@ impl Report {
                 }
                 p.lit("\n</dl>");
             }
-            if !c.cases.is_empty() {
-                p.lit("\n<h4>Cases only at <span class=\"rev\">");
+            if !c.inputs.is_empty() {
+                p.lit("\n<h4>Inputs only at <span class=\"rev\">");
                 p.html(a_name);
-                p.lit("</span></h4>\n<dl class=\"cases\">");
-                for k in &c.cases {
-                    p.lit("\n<dt><span class=\"case\">");
+                p.lit("</span></h4>\n<dl class=\"inputs-only\">");
+                for k in &c.inputs {
+                    p.lit("\n<dt><span class=\"input\">");
                     p.html(k.name.as_bytes());
                     p.lit("</span></dt><dd>");
                     p.text(&k.description);
@@ -309,9 +327,9 @@ impl Report {
             }
             p.lit("\n</section>");
         }
-        if !self.properties.is_empty() {
-            p.lit("\n<section class=\"properties\" id=\"describe-properties\">\n<h3>Properties</h3>\n<dl class=\"properties\">");
-            for d in &self.properties {
+        if !self.flaws.is_empty() {
+            p.lit("\n<section class=\"flaws\" id=\"flaws\">\n<h3>Flaws</h3>\n<dl class=\"flaws\">");
+            for d in &self.flaws {
                 p.lit("\n<dt>");
                 p.html(d.name.as_bytes());
                 if d.only_at_a {
@@ -375,14 +393,14 @@ impl Page {
         }
     }
 
-    /// What a case states. Go: the template "props".
-    fn props(&mut self, props: &[Property]) {
-        if props.is_empty() {
+    /// What an input states. Go: the template "flaws".
+    fn flaws(&mut self, flaws: &[Flaw]) {
+        if flaws.is_empty() {
             return;
         }
-        self.lit(" <span class=\"props\">");
-        for pr in props {
-            self.lit("<span class=\"prop");
+        self.lit(" <span class=\"stated-flaws\">");
+        for pr in flaws {
+            self.lit("<span class=\"flaw");
             if !pr.how.is_empty() {
                 self.lit(" ");
                 self.attr(pr.how.as_bytes());
@@ -401,15 +419,21 @@ impl Page {
         self.lit("</span>");
     }
 
+    /// The note that a gaps line is a `variant/*` line of the base's. Go:
+    /// the template's span of class note, before such a line.
+    fn shared_note(&mut self) {
+        self.lit("<span class=\"note\">the base's <code>variant/*</code> line:</span> ");
+    }
+
     /// One change of a rank's list. Go: the template's range over a
     /// group's Changes.
     fn change(&mut self, ch: &Change) {
         self.lit("\n<li class=\"change ");
         self.attr(ch.rank.class().as_bytes());
-        self.lit("\">\n<div class=\"line\"><span class=\"case\">");
-        self.html(ch.case.as_bytes());
-        self.lit("</span> <span class=\"col\">");
-        self.html(ch.column.as_bytes());
+        self.lit("\">\n<div class=\"line\"><span class=\"input\">");
+        self.html(ch.input.as_bytes());
+        self.lit("</span> <span class=\"test\">");
+        self.html(ch.test.as_bytes());
         self.lit("</span>");
         for (i, o) in ch.outcomes().into_iter().enumerate() {
             if i > 0 {
@@ -421,7 +445,7 @@ impl Page {
             self.html(o);
             self.lit("</span>");
         }
-        self.props(&ch.properties);
+        self.flaws(&ch.flaws);
         self.lit("</div>");
         if !ch.files.is_empty() {
             self.lit("\n<ul class=\"files\">");
@@ -431,8 +455,27 @@ impl Page {
             self.lit("\n</ul>");
         }
         if !ch.gap.is_empty() {
-            self.lit("\n<p class=\"gap\"><span class=\"badge\">known gap</span> ");
+            self.lit("\n<p class=\"gap\"><span class=\"badge\">");
+            self.lit(if ch.gap_misplaced {
+                "misplaced gaps line"
+            } else if ch.gap_closed {
+                "closed gap"
+            } else {
+                "known gap"
+            });
+            self.lit("</span> ");
+            if ch.gap_shared {
+                self.shared_note();
+            }
             self.text(&ch.gap);
+            self.lit("</p>");
+        }
+        if !ch.closed.is_empty() {
+            self.lit("\n<p class=\"gap\"><span class=\"badge\">known gap closed</span> ");
+            if ch.closed_shared {
+                self.shared_note();
+            }
+            self.text(&ch.closed);
             self.lit("</p>");
         }
         self.lit("\n</li>");
@@ -790,7 +833,7 @@ h1 { font-size: 1.5rem; margin: 24px 0 4px; }
 h2 { font-size: 1.2rem; margin: 32px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 h3 { font-size: 1rem; margin: 20px 0 6px; }
 h4 { font-size: 0.95rem; margin: 12px 0 4px; color: var(--muted); }
-code, pre, .case, .col, .pkg, .check, .outcome, .prop { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+code, pre, .input, .test, .pkg, .check, .outcome, .flaw { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 a { color: var(--link); }
 .revs { color: var(--muted); margin: 0; }
 .rev { font-weight: 600; }
@@ -804,7 +847,7 @@ ul.problems li { margin: 2px 0; overflow-wrap: anywhere; }
 ul.changes { list-style: none; padding: 0; margin: 0; }
 li.change { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .line { overflow-wrap: anywhere; }
-.col, .check { font-weight: 600; }
+.test, .check { font-weight: 600; }
 .outcome { padding: 1px 6px; border-radius: 4px; background: var(--head); }
 .s-passed .outcome, .outcome.s-passed { background: var(--passed); }
 .s-failed .outcome, .outcome.s-failed { background: var(--failed); }
@@ -825,9 +868,9 @@ details.inputs { margin: 2px 0 6px; }
 details.inputs > summary, .excerpt { color: var(--muted); }
 .excerpt { margin: 4px 0 0 16px; overflow-wrap: anywhere; }
 .map { margin: 4px 0 0 16px; }
-.props { margin-left: 6px; }
-.prop { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
-.prop.kept { border-style: dashed; }
+.stated-flaws { margin-left: 6px; }
+.flaw { display: inline-block; margin: 0 4px 0 0; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+.flaw.kept { border-style: dashed; }
 .how { font-size: 0.85em; font-style: italic; }
 .badge { display: inline-block; padding: 0 6px; border-radius: 10px; font-size: 0.8em; font-weight: normal; background: var(--head); color: var(--muted); border: 1px solid var(--line); }
 .gap { margin: 4px 0 0; font-size: 0.9em; }
@@ -837,18 +880,19 @@ th, td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; t
 thead th { background: var(--head); white-space: nowrap; }
 tbody th { font-weight: normal; min-width: 220px; }
 .desc { color: var(--muted); font-size: 0.9em; margin-top: 2px; }
-td.cell { min-width: 120px; }
+td.case { min-width: 120px; }
 td.s-passed { background: var(--passed); }
 td.s-failed { background: var(--failed); }
 td.s-panicked { background: var(--panicked); }
 td.s-stopped { background: var(--stopped); }
 td.s-skipped { background: var(--skipped); }
-td.cell .outcome { background: transparent; padding: 0; }
+td.case .outcome { background: transparent; padding: 0; }
 td.outcome-changed { box-shadow: inset 0 0 0 2px var(--changed); }
 td.appeared { box-shadow: inset 0 0 0 2px var(--appeared); }
 td.bytes-changed { box-shadow: inset 0 0 0 2px var(--bytes); }
 td.ranges-changed { box-shadow: inset 0 0 0 2px var(--ranges); }
-td.frozen { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(127,127,127,0.12) 8px 16px); }
+td.fails .badge.fails { color: var(--changed); border-color: var(--changed); }
+td.known-gap { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(127,127,127,0.12) 8px 16px); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 4px 0 0; }
 dt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
 dd { margin: 0; color: var(--muted); }
@@ -856,4 +900,5 @@ dd p, dd ul { margin: 2px 0 0; }
 ul.outputs { padding-left: 18px; }
 .statement { color: var(--muted); }
 .none, .note { color: var(--muted); }
+.unread { border-left: 3px solid var(--changed); padding-left: 8px; }
 "#;

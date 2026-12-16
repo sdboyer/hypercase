@@ -131,8 +131,10 @@ fn base_files(a: &Archive) -> BTreeMap<String, Vec<u8>> {
 }
 
 /// The archive's variants: the hand-written ones in the order written,
-/// then the perturbations' by name. Go: Archive.Variants.
-fn variants(a: &Archive) -> Vec<VariantInput> {
+/// then the perturbations' by name. Go: Archive.Variants. The report reads
+/// an archive whose form it doesn't check, as Go's does, so the crate reads
+/// any archive's variants here.
+pub(crate) fn variants(a: &Archive) -> Vec<VariantInput> {
     let mut by_input: HashMap<(InputKind, &str), VariantInput> = HashMap::new();
     let mut order = Vec::new();
     for kind in [InputKind::Variant, InputKind::Perturbation] {
