@@ -673,10 +673,12 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 	return out
 }
 
-// misplacedGaps returns a problem for each gaps line that marks a case
-// that ran nothing, which the run refuses (verdict.misplaced), by where the
-// line is: one the probe skipped, or where lifting stopped. The report and
-// the view each list them with the snapshot's problems.
+// misplacedGaps returns a problem for each case that a gaps line marks and
+// that ran nothing, which the run refuses (verdict.misplaced): one the
+// probe skipped, or where lifting stopped. They come by where the line is,
+// then by the case's address, since a variant/* line marks the cases of
+// several variants. The report and the view each list them with the
+// snapshot's problems.
 func misplacedGaps(s *snapshot) []Problem {
 	var out []Problem
 	for ck, where := range s.gapAt {
@@ -690,7 +692,7 @@ func misplacedGaps(s *snapshot) []Problem {
 		}
 		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.c.String() + "#" + ck.test})
 	}
-	slices.SortFunc(out, func(a, b Problem) int { return cmp.Compare(a.Where, b.Where) })
+	slices.SortFunc(out, func(a, b Problem) int { return cmp.Or(cmp.Compare(a.Where, b.Where), cmp.Compare(a.Case, b.Case)) })
 	return out
 }
 
