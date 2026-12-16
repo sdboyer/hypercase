@@ -1695,9 +1695,7 @@ func TestStripToysReportFirst(t *testing.T) {
 // The toy's go.mod replaces hypercase by ../.., hypercase's own module,
 // where step 9's report test also builds the hypercase command. So the
 // toy is copied to walkthrough/sheets in a copy of that module, which
-// leaves out .git, and, outside the toy, the testdata/ directories: no
-// build reads them, and the module's own tests can be writing them while
-// this one copies.
+// copyModule makes.
 func toyCopy(t *testing.T) (dir string, goCmd func(extra []string, args ...string)) {
 	t.Helper()
 	hc, err := filepath.Abs(filepath.Join("..", ".."))
@@ -1706,28 +1704,7 @@ func toyCopy(t *testing.T) (dir string, goCmd func(extra []string, args ...strin
 	}
 	toy := filepath.Join("walkthrough", "sheets")
 	top := t.TempDir()
-	err = filepath.WalkDir(hc, func(p string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(hc, p)
-		inToy := rel == toy || strings.HasPrefix(rel, toy+string(filepath.Separator))
-		switch {
-		case d.IsDir() && (d.Name() == ".git" || d.Name() == "testdata" && !inToy):
-			return filepath.SkipDir
-		case d.IsDir() || d.Name() == ".git" || d.Name() == archive.LockFile:
-			return nil
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		if err := os.MkdirAll(filepath.Join(top, filepath.Dir(rel)), 0o755); err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(top, rel), data, 0o644)
-	})
-	if err != nil {
+	if err := copyModule(hc, top, toy); err != nil {
 		t.Fatal(err)
 	}
 	dir = filepath.Join(top, toy)
@@ -1747,6 +1724,69 @@ func toyCopy(t *testing.T) (dir string, goCmd func(extra []string, args ...strin
 		}
 	}
 	return dir, goCmd
+}
+
+// copyModule copies hypercase's module at hc to top, leaving out .git,
+// rust/, and, outside the toy at toy, the testdata/ directories. No Go
+// build reads any of them, and each can change while this copies: the
+// module's own tests write its testdata/ directories, and cargo writes
+// its builds under rust/.
+func copyModule(hc, top, toy string) error {
+	return filepath.WalkDir(hc, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(hc, p)
+		inToy := rel == toy || strings.HasPrefix(rel, toy+string(filepath.Separator))
+		switch {
+		case d.IsDir() && (d.Name() == ".git" || rel == "rust" || d.Name() == "testdata" && !inToy):
+			return filepath.SkipDir
+		case d.IsDir() || d.Name() == ".git" || d.Name() == archive.LockFile:
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Join(top, filepath.Dir(rel)), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(top, rel), data, 0o644)
+	})
+}
+
+// TestCopyModule: a copy of the module has its files and the toy's, and
+// leaves out rust/, so a file there that cargo removes as the copy reads
+// it, which a link to nothing stands for here, fails nothing; and it
+// leaves out the testdata/ directories outside the toy.
+func TestCopyModule(t *testing.T) {
+	t.Parallel()
+	hc := writeTree(t, map[string]string{
+		"go.mod":                                "module example.com/m\n",
+		"m.go":                                  "package m\n",
+		"testdata/x.txt":                        "x\n",
+		"walkthrough/sheets/go.mod":             "module example.com/sheets\n",
+		"walkthrough/sheets/testdata/sheet.txt": "sheet\n",
+		"rust/Cargo.toml":                       "[workspace]\n",
+		"rust/target/debug/deps/kept.rcgu.o":    "o\n",
+	})
+	if err := os.Symlink(filepath.Join(hc, "removed"), filepath.Join(hc, "rust", "target", "debug", "deps", "gone.rcgu.o")); err != nil {
+		t.Fatal(err)
+	}
+	top := t.TempDir()
+	if err := copyModule(hc, top, filepath.Join("walkthrough", "sheets")); err != nil {
+		t.Fatal(err)
+	}
+	got := tree(t, top)
+	want := map[string]string{
+		"go.mod":                                "module example.com/m\n",
+		"m.go":                                  "package m\n",
+		"walkthrough/sheets/go.mod":             "module example.com/sheets\n",
+		"walkthrough/sheets/testdata/sheet.txt": "sheet\n",
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("the copy is %v, want %v", got, want)
+	}
 }
 
 // recordedRoots returns the corpus roots that the toy's registries record,
