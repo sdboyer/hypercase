@@ -1,0 +1,1447 @@
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! The rewrite table: the exact-string rules that turn the text of Go's
+//! hypercase, as the vendored transcripts, fixtures and walkthrough
+//! goldens hold it, into the text the Rust stack gives in its place. The
+//! self-tests apply it when they copy a fixture into a sandbox and when
+//! they compare a run with its transcript, and the walkthrough's toy
+//! commits each golden of Go's toy as the table rewrites it, so the
+//! vendored files are never changed, and each difference between the two
+//! stacks is one audited rule.
+//!
+//! A rule names the vendored files it applies to, the exact text it
+//! matches, what replaces each match, possibly nothing, why the Rust stack
+//! says it otherwise, and how many times it fires over those files. The
+//! rules apply in the table's order, each to the text the rules before it
+//! left. [`check`] fails a rule that fires otherwise than it says, and so
+//! one that never fires, so a rule can't outlive the text it was written
+//! for, nor quietly match more than it was audited for.
+
+use hypercase::toolchain::{self, Fact};
+
+use crate::fixtures;
+
+/// One rule of the rewrite table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rule {
+    /// The vendored files the rule applies to: those whose slash paths
+    /// under third_party/hypercase/ start with it, such as
+    /// `testdata/transcripts/`.
+    pub scope: &'static str,
+    /// The exact text the rule matches. It is not empty.
+    pub from: &'static str,
+    /// What replaces each match: the Rust stack's text, or nothing, for a
+    /// block of a case that can't arise in Rust.
+    pub to: &'static str,
+    /// Why the Rust stack's text differs from Go's.
+    pub why: &'static str,
+    /// How many matches the rule replaces over its scope, at least one.
+    pub fires: usize,
+}
+
+impl Rule {
+    /// The rule that rewrites a fact of Go's toolchain as what stands for
+    /// it here, from [`hypercase::toolchain`], so the table and the code
+    /// read the same fact.
+    pub const fn fact(scope: &'static str, fact: Fact, why: &'static str, fires: usize) -> Rule {
+        Rule {
+            scope,
+            from: fact.go,
+            to: fact.rust,
+            why,
+            fires,
+        }
+    }
+}
+
+/// The rewrite table.
+pub const RULES: &[Rule] = &[
+    // The rules of single transcripts, which match the vendored text, as
+    // they come before every other. TestRegistrationRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestRegistrationRefusals.txt",
+        from: "hypercase: the suite name \"Echo\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the suite.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestRegistrationRefusals.txt",
+        from: "$ go test  # no-run\npanic: hypercase: the suite echo has no Run. Give it the function that runs a case.\n[stack]\n[exit 2]\n$ go test -run=^$  # no-run\npanic: hypercase: the suite echo has no Run. Give it the function that runs a case.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "a suite's run is a field of Suite, which a suite can't leave out, as the compile_fail doctest of hypercase's Suite shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestRegistrationRefusals.txt",
+        from: "$ go test  # unknown\npanic: hypercase: Register was given a int, which is nothing hypercase registers. Pass a decl.Project, a decl.Flaw, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check, a hypercase.Hypothesis, a hypercase.CrossCheck or an option, such as hypercase.Own or hypercase.Root.\n[stack]\n[exit 2]\n$ go test -run=^$  # unknown\npanic: hypercase: Register was given a int, which is nothing hypercase registers. Pass a decl.Project, a decl.Flaw, a decl.Property, a decl.Type, a hypercase.Suite, a hypercase.Check, a hypercase.Hypothesis, a hypercase.CrossCheck or an option, such as hypercase.Own or hypercase.Root.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "Registration::register takes Items, and nothing but what hypercase registers converts into one, as the compile_fail doctest of hypercase's Registration shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestRegistrationRefusals.txt",
+        from: "$ go test  # late\n--- FAIL: TestCorpus\npanic: hypercase: Register was called after a test started. Register what the package declares from an init function, before any test runs. [recovered, repanicked]\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "main builds the registration before any test runs, so nothing registers once one started",
+        fires: 1,
+    },
+    // TestFlawRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestFlawRefusals.txt",
+        from: "hypercase: the flaw name \"Circular\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the flaw.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    // TestSuiteRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestSuiteRefusals.txt",
+        from: "$ go test  # corpus-set\npanic: hypercase: the suite echo consumes hypercase_test.Script and names the Corpus \"script\". Only a suite over the raw input view, fs.FS, names a Corpus: the type a suite consumes says which archives it runs over. Remove Corpus.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "only a Suite of the raw input view makes a RawSuite, which names a corpus, as the compile_fail doctest of hypercase's RawSuite shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestSuiteRefusals.txt",
+        from: "hypercase: the corpus type hypercase_test.Script declares the directory \"Script\", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the directory.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    // TestTAfterReturn, whose self-test can't pass.
+    Rule {
+        scope: "testdata/transcripts/TestTAfterReturn.txt",
+        from: "hypercase: a failure came on the T of echo on straggler after its run returned. Wait for the goroutines the run starts before it returns.\n",
+        to: "",
+        why: "a test's threads are scoped to its run, which borrows T for it, so none calls T once the run has returned, and the Go test whose point that call is can't be written so that it passes: pending.txt lists its self-test, by the reason form, and the transcript parses once the panic's line, printed outside any test, is gone",
+        fires: 1,
+    },
+    // TestTMisuse.
+    Rule {
+        scope: "testdata/transcripts/TestTMisuse.txt",
+        from: "$ edit testdata/script/subtest.txtar  # a case whose test misuses T, or fails with no message\n$ edit testdata/script/subtest-marked.txtar  # a case whose test misuses T, or fails with no message\n$ edit testdata/script/parallel.txtar  # a case whose test misuses T, or fails with no message\n",
+        to: "",
+        why: T_RUN_PARALLEL,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTMisuse.txt",
+        from: "$ edit testdata/script/nil-error.txtar  # a case whose test misuses T, or fails with no message\n",
+        to: "",
+        why: T_NIL_ERROR,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTMisuse.txt",
+        from: "    script/nil-error: A test that misuses T: nil-error.\n        echo: Does what the input's do/ tree says.\n        The test called WriteError with a nil error.\n        Fix the test: write the error the code under test returned, when it returned one. An update writes nothing for this case.\n",
+        to: "",
+        why: T_NIL_ERROR,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTMisuse.txt",
+        from: "    script/parallel: A test that misuses T: parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest-marked: A test that misuses T: subtest-marked.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n    script/subtest: A test that misuses T: subtest.\n        echo: Does what the input's do/ tree says.\n        The test called T.Run(\"sub\"), and a case runs no subtests: hypercase expands inputs and tests itself.\n        Fix the test. An update writes nothing for this case.\n",
+        to: "",
+        why: T_RUN_PARALLEL,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTMisuse.txt",
+        from: "        --- FAIL: TestCorpus/script/nil-error\n            --- FAIL: TestCorpus/script/nil-error/echo\n",
+        to: "",
+        why: T_NIL_ERROR,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTMisuse.txt",
+        from: "        --- FAIL: TestCorpus/script/parallel\n            --- FAIL: TestCorpus/script/parallel/echo\n        --- FAIL: TestCorpus/script/subtest-marked\n            --- FAIL: TestCorpus/script/subtest-marked/echo\n        --- FAIL: TestCorpus/script/subtest\n            --- FAIL: TestCorpus/script/subtest/echo\n",
+        to: "",
+        why: T_RUN_PARALLEL,
+        fires: 2,
+    },
+    // TestTCleanup.
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "$ edit testdata/script/timed.txtar  # a case whose test has cleanups\n",
+        to: "",
+        why: T_CONTEXT,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "$ edit testdata/script/exitpanic.txtar  # a case whose test has cleanups\n",
+        to: "",
+        why: T_GOEXIT,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "$ edit testdata/script/tbexit.txtar  # a case whose test has cleanups\n",
+        to: "",
+        why: T_TB,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "$ edit testdata/script/misusepanic.txtar  # a case whose test has cleanups\n$ edit testdata/script/misusexit.txtar  # a case whose test has cleanups\n",
+        to: "",
+        why: T_RUN_PARALLEL,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "$ edit testdata/script/tbleak.txtar  # a case whose test has cleanups\n$ edit testdata/script/tbskip.txtar  # a case whose test has cleanups\n$ edit testdata/script/tbskipped.txtar  # a case whose test has cleanups\n$ edit testdata/script/tbpanic.txtar  # a case whose test has cleanups\n",
+        to: "",
+        why: T_TB,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "    script/misusepanic: A test whose cleanup panics after the test called T.Parallel.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: bang\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n    script/misusexit: A test whose cleanup panics after the test called T.Parallel, before another cleanup calls runtime.Goexit.\n        echo: Does what the input's do/ tree says.\n        The test called T.Parallel, and a case doesn't run in parallel: hypercase runs each input's tests itself.\n        Fix the test. An update writes nothing for this case.\n        echo panicked too: crash\n        Fix the code. An update writes nothing for this case.\n    stack of the panic: [stack]\n",
+        to: "",
+        why: T_RUN_PARALLEL,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "    A cleanup of echo's run panicked: boom\n    stack of the panic: [stack]\n    A cleanup of echo's run panicked: boom\n    stack of the panic: [stack]\n    echo failed:\n        stale handle\n    A cleanup of echo's run panicked: run broke\n    stack of the panic: [stack]\n    echo failed:\n        skipped too late\n",
+        to: "",
+        why: T_TB,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "        --- PASS: TestCorpus/script/exitpanic\n            --- PASS: TestCorpus/script/exitpanic/echo\n",
+        to: "",
+        why: T_GOEXIT,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "        --- FAIL: TestCorpus/script/misusepanic\n            --- FAIL: TestCorpus/script/misusepanic/echo\n        --- FAIL: TestCorpus/script/misusexit\n            --- FAIL: TestCorpus/script/misusexit/echo\n",
+        to: "",
+        why: T_RUN_PARALLEL,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "        --- FAIL: TestCorpus/script/tbexit\n            --- FAIL: TestCorpus/script/tbexit/echo\n        --- FAIL: TestCorpus/script/tbleak\n            --- FAIL: TestCorpus/script/tbleak/echo\n        --- FAIL: TestCorpus/script/tbpanic\n            --- FAIL: TestCorpus/script/tbpanic/echo\n        --- FAIL: TestCorpus/script/tbskip\n            --- FAIL: TestCorpus/script/tbskip/echo\n        --- PASS: TestCorpus/script/tbskipped\n            --- SKIP: TestCorpus/script/tbskipped/echo\n",
+        to: "",
+        why: T_TB,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "        --- PASS: TestCorpus/script/timed\n            --- PASS: TestCorpus/script/timed/echo\n",
+        to: "",
+        why: T_CONTEXT,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestTCleanup.txt",
+        from: "$ edit testdata/script/exits.txtar  # a case whose test's cleanup calls runtime.Goexit\n$ go test -run=TestCorpus/script/exits/  # echo\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exits\n            --- FAIL: TestCorpus/script/exits/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitfailed.txtar  # a case whose test fails, and whose cleanup calls runtime.Goexit\n$ go test -run=TestCorpus/script/exitfailed/  # echo\n    echo failed:\n        wrong value\n    echo misused T: The test called WriteError with a nil error.\n        Fix the test: write the error the code under test returned, when it returned one.\n    echo wrote to stderr:\n        a diagnostic\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitfailed\n            --- FAIL: TestCorpus/script/exitfailed/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/tbfailed.txtar  # a case whose test fails through the testing.TB, and whose cleanups call runtime.Goexit and panic\n$ go test -run=TestCorpus/script/tbfailed/  # echo\n    failed around T\n    A cleanup of echo's run panicked: boom\n    stack of the panic: [stack]\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/tbfailed\n            --- FAIL: TestCorpus/script/tbfailed/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitfail.txtar  # a case whose test fails with no message, and whose cleanup calls runtime.Goexit\n$ go test -run=TestCorpus/script/exitfail/  # echo\n    echo failed, with no message.\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitfail\n            --- FAIL: TestCorpus/script/exitfail/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitfatal.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended\n$ go test -run=TestCorpus/script/exitfatal/  # echo\n    echo failed:\n        ended\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitfatal\n            --- FAIL: TestCorpus/script/exitfatal/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n$ edit testdata/script/exitskip.txtar  # a case whose test's cleanup calls runtime.Goexit after the run ended\n$ go test -run=TestCorpus/script/exitskip/  # echo\n    echo misused T: The test skipped its case: ended.\n        A test can't skip a case: a probe decides which inputs are for a suite.\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- FAIL: TestCorpus/script/exitskip\n            --- FAIL: TestCorpus/script/exitskip/echo\npanic: test executed panic(nil) or runtime.Goexit\n[stack]\n[exit 2]\n",
+        to: "",
+        why: T_GOEXIT,
+        fires: 1,
+    },
+    // TestRootCheckRegistries.
+    Rule {
+        scope: "testdata/transcripts/TestRootCheckRegistries.txt",
+        from: "$ edit b/_corpus_test.go  # a test file Go ignores, by its leading _\n$ edit b/.corpus_test.go  # a test file Go ignores, by its leading .\n$ go test  # pkg-a\n    b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.\n        Delete it, or restore the package's tests.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/script\n        --- PASS: TestCorpus/script/twice\n            --- PASS: TestCorpus/script/twice/echo\nFAIL\n[exit 1]\n$ rm b/_corpus_test.go  # remove the file Go ignores\n$ rm b/.corpus_test.go  # remove the file Go ignores\n",
+        to: "",
+        why: "Cargo ignores no file of a package's tests/ by a leading _ or ., where Go ignores a _test.go file by either",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestRootCheckRegistries.txt",
+        from: "b/x_test.go",
+        to: "b/tests/x.rs",
+        why: PACKAGE_TESTS,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestRootCheckRegistries.txt",
+        from: "a test file a build constraint excludes",
+        to: "a test file a cfg attribute excludes",
+        why: "a cfg attribute on a test file's crate is what excludes it from a build, where a build constraint excludes a Go file",
+        fires: 1,
+    },
+    // TestRawRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestRawRefusals.txt",
+        from: "hypercase: the suite echo names the corpus \"Script\", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the corpus's directory.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    // TestLiftRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestLiftRefusals.txt",
+        from: "$ go test  # lift-no-run\npanic: hypercase: the lift parse has no Run. Give it the function that makes its product.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "a lift's run is a field of Lift, which a lift can't leave out, as the compile_fail doctest of hypercase's Lift shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLiftRefusals.txt",
+        from: "hypercase: the lift name \"Parse\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the lift.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLiftRefusals.txt",
+        from: "$ go test  # bare-lift\npanic: hypercase: Register was given the lift parse. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "Registration::register takes Items, and a lift converts into none, as the compile_fail doctest of hypercase's Registration shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLiftRefusals.txt",
+        from: "$ go test  # use-suite\npanic: hypercase: hypercase.Use was given the suite calc. It takes lifts only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "r#use takes lifts only, and a suite converts into no Used, as the compile_fail doctest of hypercase's Used shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLiftRefusals.txt",
+        from: "$ go test  # own-other\npanic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "own takes tests, perturbations and checks, and nothing else converts into an Owned, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    // TestLiftFatal.
+    Rule {
+        scope: "testdata/transcripts/TestLiftFatal.txt",
+        from: "$ edit testdata/script/fine.txtar  # parse calls runtime.Goexit\n$ go test  # ladder\n    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/fine: A script every test reads, on which no lift errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\n        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no lift errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.\n    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n$ edit testdata/script/fine.txtar  # parse fails with no message, then calls runtime.Goexit\n$ go test  # ladder\n    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/fine: A script every test reads, on which no lift errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\n        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no lift errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.\n    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n",
+        to: "",
+        why: "hypercase's T models no Go testing package, so no code ends a lift's run through an unwind T didn't make, as Go's runtime.Goexit does",
+        fires: 1,
+    },
+    // TestLiftCleanup.
+    Rule {
+        scope: "testdata/transcripts/TestLiftCleanup.txt",
+        from: "        parse's context in its run on fine: <nil>\n",
+        to: "",
+        why: "hypercase's T has no Context, so the fixture's lift logs none in its run",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLiftCleanup.txt",
+        from: "        parse's cleanup ran on fine, its context: context canceled\n",
+        to: "        parse's cleanup ran on fine\n",
+        why: "hypercase's T has no Context, so the fixture's cleanup logs none",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLiftCleanup.txt",
+        from: "input's Go test ends",
+        to: "input's run ends",
+        why: "an input's cases run in the harness as tests of their own, with no test for the input, where Go's are subtests of the input's Go test; a lift's cleanups run when the input's run ends, after its cases, and a base input's after its archive's variants, as Go's run when that Go test ends",
+        fires: 1,
+    },
+    // TestPerturbationRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestPerturbationRefusals.txt",
+        from: "$ go test  # tr-bare\npanic: hypercase: Register was given the perturbation looped. List it in its corpus type's Perturbations, and pass it to hypercase.Own in the package that owns it.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "Registration::register takes Items, and a perturbation converts into none, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestPerturbationRefusals.txt",
+        from: "hypercase: the corpus type hypercase_test.Script lists a perturbation named \"Looped\", which breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the perturbation.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestPerturbationRefusals.txt",
+        from: "$ go test  # tr-use\npanic: hypercase: hypercase.Use was given the perturbation looped. It takes lifts only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "r#use takes lifts only, and a perturbation converts into no Used, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    // TestClassifierRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestClassifierRefusals.txt",
+        from: "hypercase: the suite echo's classifier name \"Steered\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the classifier.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestClassifierRefusals.txt",
+        from: "$ go test  # cl-no-classify\npanic: hypercase: the suite echo's classifier steered has no Classify. Give it the function that gives a case's detail.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "a classifier's classify is a field of Classifier, which a classifier can't leave out, as the compile_fail doctest of hypercase's Classifier shows",
+        fires: 1,
+    },
+    // TestCheckRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestCheckRefusals.txt",
+        from: "hypercase: the corpus check name \"Cases\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the check.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestCheckRefusals.txt",
+        from: "$ go test  # check-no-run\npanic: hypercase: the corpus check idle has no Run. Give it the function that reads the cases and gives its findings.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "a corpus check's run is a field of Check, which a check can't leave out, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    // TestFileLiftRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestFileLiftRefusals.txt",
+        from: "$ go test  # file-no-run\npanic: hypercase: the file lift import has no Run. Give it the function that makes its product's files.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "a file lift's run is a field of FileLift, which a file lift can't leave out, as the compile_fail doctest of hypercase's FileLift shows",
+        fires: 1,
+    },
+    // TestInputsRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestInputsRefusals.txt",
+        from: "$ go test  # inputs-other\npanic: hypercase: the suite echo declares the output \"values.txt\" with an Inputs that is none of decl.InputsFunc, decl.AllInputs and decl.FromPositions. State one of them.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: INPUTS_SHAPE,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestInputsRefusals.txt",
+        from: "$ go test  # inputs-product-other\npanic: hypercase: the lift import declares the product file \"parse/*\" with an Inputs that is none of decl.InputsFunc, decl.AllInputs and decl.FromPositions. State a decl.InputsFunc or decl.AllInputs.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: INPUTS_SHAPE,
+        fires: 1,
+    },
+    // TestUsedPathWayClosesCycle: the topologies' types, as the cycle's
+    // refusal names them, its stages by pointer in Go's.
+    Rule {
+        scope: "testdata/transcripts/TestUsedPathWayClosesCycle.txt",
+        from: "*hypercase_test.Top2N",
+        to: fixtures::topology::TOP2N_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 7,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestUsedPathWayClosesCycle.txt",
+        from: "*hypercase_test.Top3N",
+        to: fixtures::topology::TOP3N_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 5,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestUsedPathWayClosesCycle.txt",
+        from: "hypercase_test.Top0",
+        to: fixtures::topology::TOP0_TYPE,
+        why: TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestUsedPathWayClosesCycle.txt",
+        from: "hypercase_test.Top1B",
+        to: fixtures::topology::TOP1B_TYPE,
+        why: TYPE_NAME,
+        fires: 9,
+    },
+    // TestUpdateLinkNestedModule.
+    Rule::fact(
+        "testdata/transcripts/TestUpdateLinkNestedModule.txt",
+        toolchain::MANIFEST,
+        "a nested workspace's root is a directory whose Cargo.toml declares a workspace, where a nested module's root holds a go.mod",
+        2,
+    ),
+    Rule::fact(
+        "testdata/transcripts/",
+        toolchain::TEST_COMMAND,
+        "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
+        1788,
+    ),
+    Rule::fact(
+        "testdata/transcripts/",
+        toolchain::ROOT_MODIFIER,
+        "the root a test runs under is a Cargo workspace's, not a Go module's",
+        594,
+    ),
+    Rule::fact(
+        "testdata/transcripts/",
+        toolchain::ROOT,
+        "the root a test runs under is a Cargo workspace's, not a Go module's",
+        119,
+    ),
+    Rule::fact(
+        "testdata/transcripts/",
+        toolchain::ROOT_POSSESSIVE,
+        "the root a test runs under is a Cargo workspace's, not a Go module's",
+        37,
+    ),
+    Rule::fact(
+        "testdata/transcripts/",
+        toolchain::TEST_FILE,
+        "a package's tests are in the files of its tests directory, not in its _test.go files",
+        36,
+    ),
+    Rule::fact(
+        "testdata/transcripts/",
+        toolchain::TOOLCHAIN_TEST,
+        "the toolchain runs Rust tests, as Go's runs Go tests",
+        1,
+    ),
+    Rule::fact(
+        "testdata/transcripts/",
+        toolchain::REGISTRATION_SITE,
+        "a test target registers in the registration it passes to hypercase::main, not in an init function",
+        1,
+    ),
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "/corpus_test.go  # ",
+        to: "/tests/corpus.rs  # ",
+        why: PACKAGE_TESTS,
+        fires: 49,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "$ rm corpus_test.go  # ",
+        to: "$ rm tests/corpus.rs  # ",
+        why: PACKAGE_TESTS,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "io/fs.FS",
+        to: hypercase::internal::registry::RAW_INPUT,
+        why: RAW_INPUT_NAME,
+        fires: 3,
+    },
+    // The fixtures' corpus types, as a registry names them, by Go's
+    // goTypeName, and as a message does, by reflect.Type's String.
+    Rule {
+        scope: "testdata/fixtures/",
+        from: "github.com/sdboyer/hypercase_test.Script",
+        to: fixtures::SCRIPT_TYPE,
+        why: TYPE_NAME,
+        fires: 144,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: "github.com/sdboyer/hypercase_test.Other",
+        to: fixtures::OTHER_TYPE,
+        why: TYPE_NAME,
+        fires: 2,
+    },
+    // Step 6's stages, which Go's lifts make by pointer and Rust's by
+    // value, its second corpus type, the interface Go's pick makes, a
+    // struct here, and step 10's corpus type and its stage.
+    Rule {
+        scope: "testdata/fixtures/",
+        from: "*github.com/sdboyer/hypercase_test.Parsed",
+        to: fixtures::lifts::PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 33,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: "*github.com/sdboyer/hypercase_test.Graph",
+        to: fixtures::lifts::GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 20,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: "github.com/sdboyer/hypercase_test.Grid",
+        to: fixtures::lifts::GRID_TYPE,
+        why: TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: "github.com/sdboyer/hypercase_test.Picked",
+        to: fixtures::lifts::PICKED_TYPE,
+        why: TYPE_NAME,
+        fires: 3,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: "github.com/sdboyer/hypercase_test.Export",
+        to: fixtures::chain::EXPORT_TYPE,
+        why: TYPE_NAME,
+        fires: 17,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: "*github.com/sdboyer/hypercase_test.Unpacked",
+        to: fixtures::chain::UNPACKED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "github.com/sdboyer/hypercase_test.Script",
+        to: fixtures::SCRIPT_TYPE,
+        why: TYPE_NAME,
+        fires: 32,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "github.com/sdboyer/hypercase_test.Export",
+        to: fixtures::chain::EXPORT_TYPE,
+        why: TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "hypercase_test.Script",
+        to: fixtures::SCRIPT_TYPE,
+        why: TYPE_NAME,
+        fires: 43,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "hypercase_test.Other",
+        to: fixtures::OTHER_TYPE,
+        why: TYPE_NAME,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "hypercase_test.Export",
+        to: fixtures::chain::EXPORT_TYPE,
+        why: TYPE_NAME,
+        fires: 3,
+    },
+    // Step 6's stages and its second corpus type.
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "*github.com/sdboyer/hypercase_test.Parsed",
+        to: fixtures::lifts::PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 13,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "*github.com/sdboyer/hypercase_test.Graph",
+        to: fixtures::lifts::GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 8,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "github.com/sdboyer/hypercase_test.Grid",
+        to: fixtures::lifts::GRID_TYPE,
+        why: TYPE_NAME,
+        fires: 5,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "*hypercase_test.Parsed",
+        to: fixtures::lifts::PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 12,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "*hypercase_test.Graph",
+        to: fixtures::lifts::GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 9,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: "hypercase_test.Grid",
+        to: fixtures::lifts::GRID_TYPE,
+        why: TYPE_NAME,
+        fires: 3,
+    },
+    // The walkthrough toy's registries, which name its types. The raw
+    // input view's, of steps 3 to 5, whose suites run over the raw trees,
+    // and from step 6, each step's corpus type, Sheet, of the step's
+    // package, and the sheet crate's stages. The toy is a workspace of its
+    // own, whose types no test here can name; its corpus tests compare
+    // each registry it commits with what it registers, as type_name names
+    // it.
+    Rule {
+        scope: "walkthrough/sheets/step03/",
+        from: "io/fs.FS",
+        to: hypercase::internal::registry::RAW_INPUT,
+        why: RAW_INPUT_NAME,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step04/",
+        from: "io/fs.FS",
+        to: hypercase::internal::registry::RAW_INPUT,
+        why: RAW_INPUT_NAME,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step05/",
+        from: "io/fs.FS",
+        to: hypercase::internal::registry::RAW_INPUT,
+        why: RAW_INPUT_NAME,
+        fires: 3,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step06/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step06/sheetcorpus.Sheet",
+        to: "step06::types::Sheet",
+        why: TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step06/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step06/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step07/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step07/sheetcorpus.Sheet",
+        to: "step07::types::Sheet",
+        why: TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step07/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step07/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step08/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step08/sheetcorpus.Sheet",
+        to: "step08::types::Sheet",
+        why: TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step08/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step08/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step09/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step09/sheetcorpus.Sheet",
+        to: "step09::types::Sheet",
+        why: TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step09/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step09/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    // The commits step 9's report names, its merge base, in full and
+    // abbreviated, and HEAD, abbreviated, each by the name its report test
+    // gives it, in order of appearance. A rule for a commit in full comes
+    // before the rule for its abbreviation, which the full hash holds.
+    Rule {
+        scope: "walkthrough/sheets/step09/testdata/report.html",
+        from: "d5f6dc9bbc736a8dda60917571d3b526e1e8495a",
+        to: "[commit 1]",
+        why: COMMIT_HASH,
+        fires: 3,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step09/testdata/report.html",
+        from: "d5f6dc9bbc73",
+        to: "[commit 1, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step09/testdata/report.html",
+        from: "c10530ce1d2f",
+        to: "[commit 2, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    // C9b: the toy's steps 10 and 11. Their registries name each step's
+    // corpus types, Sheet and CSV, of the step's package, and the sheet
+    // crate's stages, as step 9's do.
+    Rule {
+        scope: "walkthrough/sheets/step10/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus.Sheet",
+        to: "step10::types::Sheet",
+        why: TYPE_NAME,
+        fires: 9,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step10/sheetcorpus.CSV",
+        to: "step10::types::Csv",
+        why: CSV_TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    // The commits step 10's report names, as step 9's rules name them.
+    Rule {
+        scope: "walkthrough/sheets/step10/testdata/report.html",
+        from: "1225b4f581af37fb3496a08de04fe9f4fd475e0d",
+        to: "[commit 1]",
+        why: COMMIT_HASH,
+        fires: 3,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/testdata/report.html",
+        from: "1225b4f581af",
+        to: "[commit 1, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step10/testdata/report.html",
+        from: "cf468afac8d7",
+        to: "[commit 2, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
+        to: "step11::types::Sheet",
+        why: TYPE_NAME,
+        fires: 9,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV",
+        to: "step11::types::Csv",
+        why: CSV_TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    // The commits step 11's report names, as step 9's rules name them.
+    Rule {
+        scope: "walkthrough/sheets/step11/testdata/report.html",
+        from: "133cb8325e3f897912696397fb7af407fa05a08a",
+        to: "[commit 1]",
+        why: COMMIT_HASH,
+        fires: 15,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/testdata/report.html",
+        from: "133cb8325e3f",
+        to: "[commit 1, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step11/testdata/report.html",
+        from: "1b7c1d5e1a9d",
+        to: "[commit 2, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    // C9c: the toy's step 12. Its registries name its corpus types and the
+    // sheet crate's stages as step 11's do, and its hypothesis's predicate
+    // consumes the parsed sheet, which the root package's registry names
+    // once more.
+    Rule {
+        scope: "walkthrough/sheets/step12/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step12/sheetcorpus.Sheet",
+        to: "step12::types::Sheet",
+        why: TYPE_NAME,
+        fires: 9,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step12/sheetcorpus.CSV",
+        to: "step12::types::Csv",
+        why: CSV_TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 5,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    // The commits step 12's report names, as step 9's rules name them.
+    Rule {
+        scope: "walkthrough/sheets/step12/testdata/report.html",
+        from: "ffdb75d76eecd5574762beef5bcfbbb777b90182",
+        to: "[commit 1]",
+        why: COMMIT_HASH,
+        fires: 15,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/testdata/report.html",
+        from: "ffdb75d76eec",
+        to: "[commit 1, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/testdata/report.html",
+        from: "79595e8e0df9",
+        to: "[commit 2, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    // Step 12's hypotheses, whose rules come after the rules every
+    // transcript shares, so they match the text those leave.
+    // TestHypothesisRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "hypercase: the property name \"Circular\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the property.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "hypercase: the hypothesis name \"Circular\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the hypothesis.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "hypercase: the hypothesis circular has a prediction whose test, \"\", is no test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Name the test.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "$ go test  # hyp-no-property\npanic: hypercase: the hypothesis circular-stated names no property. Give it the decl.Property it classifies inputs by.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "a hypothesis's property is a field of Hypothesis, which a hypothesis can't leave out, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "$ go test  # hyp-no-classify\npanic: hypercase: the hypothesis circular-stated's predicate has no Classify. Give it the function that gives an input's polarity.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "a predicate's classify is a field of Predicate, which a predicate can't leave out, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    // TestHypothesisFailures: hyp-predicate-no-polarity's normal run and
+    // update.
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisFailures.txt",
+        from: "$ go test  # hyp-predicate-no-polarity\n    testdata/hypercase.json differs from what the package registers (-committed +registered):\n                \"hypothesis\": {\n                  \"property\": \"circular\",\n                  \"predicate\": {\n        -           \"description\": \"Panics.\",\n        +           \"description\": \"Gives none.\",\n                    \"consumes\": \"*github.com/sdboyer/hypercase_test.hypParsed\",\n                    \"corpora\": [\n                      \"cells\"\n        Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read the diff before committing.\n    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.\n    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.\n    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/loop.txtar, out/resolve/error.txt, records the error.\n    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/loop.txtar, perturbation/looped/out/resolve/error.txt, records the error.\n    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/missing.txtar, out/resolve/error.txt, records the error.\n    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/missing.txtar, perturbation/looped/out/resolve/error.txt, records the error.\n    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.\n    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.\n    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.\n    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.\n    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.\n    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.\n    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.\n    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.\n    testdata/checks/circular-stated.txt is the findings of no corpus check or hypothesis the package registers.\n        If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.\n    the hypothesis circular fails: its predicate can't classify every input:\n          on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/interest/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/variant/cycle, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither.\n        An update writes no findings.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/cells\n        --- PASS: TestCorpus/cells/interest\n            --- SKIP: TestCorpus/cells/interest/evaluate\n            --- PASS: TestCorpus/cells/interest/format\n            --- PASS: TestCorpus/cells/interest/parse\n            --- PASS: TestCorpus/cells/interest/resolve\n            --- PASS: TestCorpus/cells/interest/perturbation/looped\n                --- SKIP: TestCorpus/cells/interest/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/format\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/loop\n            --- SKIP: TestCorpus/cells/loop/evaluate\n            --- PASS: TestCorpus/cells/loop/format\n            --- PASS: TestCorpus/cells/loop/parse\n            --- PASS: TestCorpus/cells/loop/resolve\n            --- PASS: TestCorpus/cells/loop/perturbation/looped\n                --- SKIP: TestCorpus/cells/loop/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/format\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/missing\n            --- SKIP: TestCorpus/cells/missing/evaluate\n            --- PASS: TestCorpus/cells/missing/format\n            --- PASS: TestCorpus/cells/missing/parse\n            --- PASS: TestCorpus/cells/missing/resolve\n            --- PASS: TestCorpus/cells/missing/perturbation/looped\n                --- SKIP: TestCorpus/cells/missing/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/format\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/negative\n            --- SKIP: TestCorpus/cells/negative/evaluate\n            --- SKIP: TestCorpus/cells/negative/format\n            --- PASS: TestCorpus/cells/negative/parse\n            --- SKIP: TestCorpus/cells/negative/resolve\n            --- PASS: TestCorpus/cells/negative/perturbation/looped\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/evaluate\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/format\n                --- PASS: TestCorpus/cells/negative/perturbation/looped/parse\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/twice\n            --- PASS: TestCorpus/cells/twice/evaluate\n            --- PASS: TestCorpus/cells/twice/format\n            --- PASS: TestCorpus/cells/twice/parse\n            --- PASS: TestCorpus/cells/twice/resolve\n            --- PASS: TestCorpus/cells/twice/variant/cycle\n                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate\n                --- PASS: TestCorpus/cells/twice/variant/cycle/format\n                --- PASS: TestCorpus/cells/twice/variant/cycle/parse\n                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve\n            --- PASS: TestCorpus/cells/twice/perturbation/looped\n                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/format\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve\n    --- FAIL: TestCorpus/checks\n        --- FAIL: TestCorpus/checks/circular\nFAIL\n[exit 1]\n$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-no-polarity\n    The root-package check for the workspace-root corpus runs in normal runs, so it runs after the update: cargo test --workspace\n    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.\n    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.\n    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    the hypothesis circular fails: its predicate can't classify every input:\n          on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/interest/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/variant/cycle, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither.\n        An update writes no findings.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/cells\n        --- PASS: TestCorpus/cells/interest\n            --- SKIP: TestCorpus/cells/interest/evaluate\n            --- PASS: TestCorpus/cells/interest/format\n            --- PASS: TestCorpus/cells/interest/parse\n            --- PASS: TestCorpus/cells/interest/resolve\n            --- PASS: TestCorpus/cells/interest/perturbation/looped\n                --- SKIP: TestCorpus/cells/interest/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/format\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/loop\n            --- SKIP: TestCorpus/cells/loop/evaluate\n            --- PASS: TestCorpus/cells/loop/format\n            --- PASS: TestCorpus/cells/loop/parse\n            --- PASS: TestCorpus/cells/loop/resolve\n            --- PASS: TestCorpus/cells/loop/perturbation/looped\n                --- SKIP: TestCorpus/cells/loop/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/format\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/missing\n            --- SKIP: TestCorpus/cells/missing/evaluate\n            --- PASS: TestCorpus/cells/missing/format\n            --- PASS: TestCorpus/cells/missing/parse\n            --- PASS: TestCorpus/cells/missing/resolve\n            --- PASS: TestCorpus/cells/missing/perturbation/looped\n                --- SKIP: TestCorpus/cells/missing/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/format\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/negative\n            --- SKIP: TestCorpus/cells/negative/evaluate\n            --- SKIP: TestCorpus/cells/negative/format\n            --- PASS: TestCorpus/cells/negative/parse\n            --- SKIP: TestCorpus/cells/negative/resolve\n            --- PASS: TestCorpus/cells/negative/perturbation/looped\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/evaluate\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/format\n                --- PASS: TestCorpus/cells/negative/perturbation/looped/parse\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/twice\n            --- PASS: TestCorpus/cells/twice/evaluate\n            --- PASS: TestCorpus/cells/twice/format\n            --- PASS: TestCorpus/cells/twice/parse\n            --- PASS: TestCorpus/cells/twice/resolve\n            --- PASS: TestCorpus/cells/twice/variant/cycle\n                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate\n                --- PASS: TestCorpus/cells/twice/variant/cycle/format\n                --- PASS: TestCorpus/cells/twice/variant/cycle/parse\n                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve\n            --- PASS: TestCorpus/cells/twice/perturbation/looped\n                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/format\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve\n    --- FAIL: TestCorpus/checks\n        --- FAIL: TestCorpus/checks/circular\nFAIL\n[exit 1]\n",
+        to: "",
+        why: "a Polarity is one of the three variants of its enum, and no predicate gives a value that is none of them, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisFailures.txt",
+        from: "-           \"description\": \"Gives none.\",",
+        to: "-           \"description\": \"Panics.\",",
+        why: "the registry hyp-classifies-none's normal run compares is the one the last update wrote, hyp-predicate-panics', whose predicate panics, as the update of hyp-predicate-no-polarity, whose predicate gives no polarity, has no counterpart",
+        fires: 1,
+    },
+    // Step 12's corpus type and stages, as the fixtures' registries and the
+    // transcripts name them.
+    Rule {
+        scope: "testdata/fixtures/hypotheses",
+        from: "github.com/sdboyer/hypercase_test.Cells",
+        to: fixtures::hypotheses::CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "testdata/fixtures/hypotheses",
+        from: "*github.com/sdboyer/hypercase_test.hypParsed",
+        to: fixtures::hypotheses::HYP_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 10,
+    },
+    Rule {
+        scope: "testdata/fixtures/hypotheses",
+        from: "*github.com/sdboyer/hypercase_test.hypResolved",
+        to: fixtures::hypotheses::HYP_RESOLVED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesis",
+        from: "github.com/sdboyer/hypercase_test.Cells",
+        to: fixtures::hypotheses::CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesis",
+        from: "*github.com/sdboyer/hypercase_test.hypParsed",
+        to: fixtures::hypotheses::HYP_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 5,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesis",
+        from: "*hypercase_test.hypError",
+        to: fixtures::hypotheses::HYP_ERROR_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 1,
+    },
+    // How an update's packages run, which an update's skip of a hypothesis
+    // a registry yet to be written may settle gives as its reason.
+    Rule::fact(
+        "testdata/transcripts/TestHypothesis",
+        toolchain::UPDATE_ORDER,
+        "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package whose registry settles a hypothesis is one whose update runs later",
+        8,
+    ),
+    // Cross-checks, whose rules come after the rules every transcript
+    // shares, so they match the text those leave. TestCrossCheckRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestCrossCheckRefusals.txt",
+        from: "hypercase: the cross-check name \"Same\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the cross-check.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    // How an update's packages run, which an update's skip of a
+    // cross-check over a test another package registers gives as its
+    // reason.
+    Rule::fact(
+        "testdata/transcripts/TestCrossCheck",
+        toolchain::UPDATE_ORDER,
+        "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package that writes the files a cross-check compares is one whose update runs later",
+        5,
+    ),
+];
+
+/// Why a rule names the toy's corpus type of a CSV export as Rust does.
+const CSV_TYPE_NAME: &str = "a type is named as std::any::type_name names it, by its module path, where Go's registry names it by its package's import path, and Rust's naming conventions spell the acronym in a type's name as one word, Csv, where Go's spell it CSV";
+
+/// Why a rule names a commit of a report test's scratch repository by its
+/// order of appearance.
+const COMMIT_HASH: &str = "a report test's scratch repository commits the toy's workspace manifest, Cargo.toml, where Go's commits go.mod, and the registries name Rust's types, so its commits' hashes differ from Go's, and the manifest names the crates outside the toy by absolute paths, so they differ from run to run too; the report test names each commit the report names by its order of appearance, [commit 1] in full and [commit 1, short] abbreviated, and compares and writes the report so";
+
+/// What std::any::type_name names the walkthrough toy's stages, the
+/// sheet crate's Parsed and Graph, as its registries name them, where Go's
+/// name pointers to them by the sheet package's import path.
+const SHEET_PARSED_TYPE: &str = "sheet::Parsed";
+const SHEET_GRAPH_TYPE: &str = "sheet::resolve::Graph";
+
+/// Why a rule names the raw input view's type as Rust does.
+const RAW_INPUT_NAME: &str = "a registry names the raw input view's type as std::any::type_name names it, as it names every type, where Go names fs.FS by its import path";
+
+/// Why a rule names a package's test file as a file of its tests/.
+const PACKAGE_TESTS: &str = "a package's tests are the files of its tests/, beside its manifest, so a self-test writes and removes tests/<name>.rs where Go's writes and removes <name>_test.go";
+
+/// Why a rule drops Go's refusal of an Inputs that is none of its three
+/// values.
+const INPUTS_SHAPE: &str = "an Inputs is one of the variants of its enum, and no arithmetic makes another, as a compile_fail doctest of hypercase's shapes shows";
+
+/// Why a rule gives a refusal of a name as Name::new gives it.
+const NAME_NEW: &str = "a declaration's name is an archive::Name, which Name::new refuses naming the rule, and neither the name nor what it names, where Go's Register refuses the declaration's string";
+
+/// Why a rule drops a case whose test calls T.Run or T.Parallel.
+const T_RUN_PARALLEL: &str = "hypercase's T has no run and no parallel, since hypercase expands inputs and tests itself, as the compile_fail doctests of hypercase's T show, so no test calls either, and a case whose test does has no counterpart";
+
+/// Why a rule drops a case whose test writes a nil error.
+const T_NIL_ERROR: &str = "T's write_error takes an error, never none, as a compile_fail doctest of hypercase's T shows, so no test writes a nil error, and a case whose test does has no counterpart";
+
+/// Why a rule drops a case whose test reads its Context.
+const T_CONTEXT: &str = "hypercase's T has no context, which hypercase models no Go testing package's, so no cleanup reads one, and a case whose cleanup does has no counterpart";
+
+/// Why a rule drops a case whose cleanup calls a runtime.Goexit T didn't
+/// make.
+const T_GOEXIT: &str = "Rust has no runtime.Goexit, and T's fail_now unwinds with a payload of its own, so no cleanup ends its thread but through T, and a case whose cleanup calls a runtime.Goexit T didn't make has no counterpart";
+
+/// Why a rule drops a case whose test calls the testing.TB Go's T embeds.
+const T_TB: &str = "hypercase's T embeds no testing.TB, which hypercase models no Go testing package's, so no test calls the TB's FailNow or SkipNow, and a case whose test does has no counterpart";
+
+/// Why a rule names a type as Rust does.
+const TYPE_NAME: &str = "a type is named as std::any::type_name names it, by its module path, where Go's registry names it by its package's import path and Go's messages by its package's name";
+
+/// Why a rule names a stage as Rust does: by type_name, and with no
+/// pointer, since a lift makes the stage's value and its readers get it by
+/// reference, where Go's lift returns a pointer to it.
+const STAGE_TYPE_NAME: &str = "a stage is named as std::any::type_name names it, by its module path, where Go's registry names a pointer to it by its package's import path; a Rust lift makes the stage's value, which its readers get by reference";
+
+/// How a Go run's `-run` selects what Rust's test harness selects: Go's
+/// pattern, as a transcript's command line gives it, and the arguments of
+/// the Rust run's harness, libtest-mimic's, that stand for it, with why.
+/// Go's pattern is a regular expression per level of the subtests' names,
+/// each matched unanchored; the harness's filter matches a substring of a
+/// test's whole name, and `--skip` leaves out each test whose name holds
+/// its text. Each pattern here selects, among the names its fixture's
+/// runs have, the tests the arguments do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Selection {
+    /// Go's argument, `-run=<pattern>`.
+    pub go: &'static str,
+    /// The Rust run's arguments.
+    pub rust: &'static [&'static str],
+    /// Why they select the same tests.
+    pub why: &'static str,
+}
+
+/// The selections the self-tests' runs make.
+pub const SELECTIONS: &[Selection] = &[
+    Selection {
+        go: "-run=^$",
+        rust: &["--exact", ""],
+        why: "no test is named \"\", so none runs, as no test matches ^$",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/calm/echo",
+        rust: &["script/calm/echo"],
+        why: "the case of script/calm through the test echo",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/a/",
+        rust: &["script/a/"],
+        why: "the cases of the input script/a",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/yes$/",
+        rust: &["script/yes/"],
+        why: "the cases of the input script/yes",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/no$/",
+        rust: &["script/no/"],
+        why: "the cases of the input script/no",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/twice/shout",
+        rust: &["script/twice/shout"],
+        why: "the case of script/twice through the test shout",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/negative/",
+        rust: &["script/negative/"],
+        why: "the cases of the input script/negative",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/div-zero/",
+        rust: &["script/div-zero/"],
+        why: "the cases of the input script/div-zero",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/fine/",
+        rust: &["script/fine/"],
+        why: "the cases of the input script/fine",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/gapped/",
+        rust: &["gapped/"],
+        why: "the cases of the inputs script/gapped and script/panics-gapped, whose names Go's pattern gapped matches, unanchored",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/twice/variant/cycle/echo",
+        rust: &["script/twice/variant/cycle/echo"],
+        why: "the case of script/twice's variant cycle through the test echo",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/(negative|div-zero|missed-loop)/",
+        rust: &[
+            "script/",
+            "--skip",
+            "script/other-test/",
+            "--skip",
+            "script/out-of-place/",
+            "--skip",
+            "script/unwritten/",
+        ],
+        why: "the cases of three of the fixture gaps' six inputs, by leaving out the other three",
+    },
+    Selection {
+        go: "-run=TestCorpus/(cells|checks)/(twice|circular)",
+        rust: &[
+            "--skip",
+            "cells/interest",
+            "--skip",
+            "cells/loop",
+            "--skip",
+            "cells/missing",
+            "--skip",
+            "cells/negative",
+        ],
+        why: "the cases of the input cells/twice and the checks circular and circular-stated, by leaving out the fixture hypotheses' other four inputs, as its package has no other check",
+    },
+    Selection {
+        go: "-skip=TestCorpus/cells/negative",
+        rust: &["--skip", "cells/negative"],
+        why: "every test but the cases of the input cells/negative",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/negative/variant/kept/",
+        rust: &["script/negative/variant/kept/"],
+        why: "the cases of script/negative's variant kept",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/negative/variant/doubled/echo",
+        rust: &["script/negative/variant/doubled/echo"],
+        why: "the case of script/negative's variant doubled through the test echo",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/panics/",
+        rust: &["script/panics/"],
+        why: "the cases of the input script/panics, whose name is the only one of the fixture variants' that Go's pattern panics matches",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/boom/",
+        rust: &["script/boom/"],
+        why: "the cases of the input script/boom",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/mute/",
+        rust: &["script/mute/"],
+        why: "the cases of the input script/mute",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/probed/",
+        rust: &["script/probed/"],
+        why: "the cases of the input script/probed",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/probed/variant/",
+        rust: &["script/probed/variant/"],
+        why: "the cases of script/probed's hand-written variants",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/neg/",
+        rust: &["script/neg/"],
+        why: "the cases of the input script/neg, whose name is the only one of the fixture ladder's that Go's pattern neg matches",
+    },
+    Selection {
+        go: "-run=TestCorpus/script/ghost/",
+        rust: &["script/ghost/"],
+        why: "the cases of the input script/ghost",
+    },
+];
+
+/// The Rust run's arguments that stand for a Go run's, by
+/// [`SELECTIONS`], or why there are none.
+pub fn selection(go: &[String]) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    for a in go {
+        let Some(s) = SELECTIONS.iter().find(|s| s.go == a) else {
+            return Err(format!("no selection stands for Go's argument {a}"));
+        };
+        out.extend(s.rust.iter().map(|s| s.to_string()));
+    }
+    Ok(out)
+}
+
+/// Applies `rules` to the text of the vendored file at `path`, in order,
+/// adding each rule's matches to its count in `fired`, which has one count
+/// per rule.
+pub fn apply(rules: &[Rule], path: &str, text: &str, fired: &mut [usize]) -> String {
+    assert_eq!(rules.len(), fired.len(), "one count per rule");
+    let mut text = text.to_string();
+    for (rule, n) in rules.iter().zip(fired.iter_mut()) {
+        if rule.from.is_empty() || !path.starts_with(rule.scope) {
+            continue;
+        }
+        let hits = text.matches(rule.from).count();
+        if hits > 0 {
+            *n += hits;
+            text = text.replace(rule.from, rule.to);
+        }
+    }
+    text
+}
+
+/// What is wrong with `rules` over the vendored files, each given by its
+/// slash path under third_party/hypercase/ and its text: a rule with no
+/// text to match, one that expects to fire no times, one whose scope holds
+/// no file, and one that fires otherwise than it says, a rule that never
+/// fires among them. No problem means the table holds over the files.
+pub fn check<'a>(
+    rules: &[Rule],
+    files: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Vec<String> {
+    let mut fired = vec![0; rules.len()];
+    let mut scoped = vec![false; rules.len()];
+    for (path, text) in files {
+        for (rule, s) in rules.iter().zip(scoped.iter_mut()) {
+            *s |= path.starts_with(rule.scope);
+        }
+        apply(rules, path, text, &mut fired);
+    }
+    let mut problems = Vec::new();
+    for (i, rule) in rules.iter().enumerate() {
+        let at = format!("rule {} ({:?} in {})", i + 1, rule.from, rule.scope);
+        if rule.from.is_empty() {
+            problems.push(format!("{at} matches no text"));
+        } else if rule.fires == 0 {
+            problems.push(format!("{at} expects to fire no times"));
+        } else if !scoped[i] {
+            problems.push(format!("{at} applies to no vendored file"));
+        } else if fired[i] == 0 {
+            problems.push(format!("{at} never fires, and expects {}", rule.fires));
+        } else if fired[i] != rule.fires {
+            problems.push(format!(
+                "{at} fires {} times, and expects {}",
+                fired[i], rule.fires
+            ));
+        }
+    }
+    problems
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FILES: &[(&str, &str)] = &[
+        (
+            "testdata/transcripts/A.txt",
+            "go test ./...\nX=1 go test ./...\n",
+        ),
+        ("testdata/transcripts/B.txt", "a go.mod\n"),
+        ("testdata/fixtures/f/x.txtar", "go test ./...\n"),
+    ];
+
+    const T: &str = "testdata/transcripts/";
+
+    fn rule(from: &'static str, to: &'static str, fires: usize) -> Rule {
+        Rule {
+            scope: T,
+            from,
+            to,
+            why: "a test's",
+            fires,
+        }
+    }
+
+    #[test]
+    fn exact_counts_pass() {
+        let rules = [
+            rule("go test ./...", "cargo test", 2),
+            rule("go.mod", "Cargo.toml", 1),
+        ];
+        assert_eq!(check(&rules, FILES.iter().copied()), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_rule_that_never_fires_fails() {
+        let rules = [rule("go vet", "cargo clippy", 1)];
+        assert_eq!(
+            check(&rules, FILES.iter().copied()),
+            [r#"rule 1 ("go vet" in testdata/transcripts/) never fires, and expects 1"#]
+        );
+    }
+
+    #[test]
+    fn other_counts_fail() {
+        let rules = [rule("go test ./...", "cargo test", 3)];
+        assert_eq!(
+            check(&rules, FILES.iter().copied()),
+            [r#"rule 1 ("go test ./..." in testdata/transcripts/) fires 2 times, and expects 3"#]
+        );
+    }
+
+    #[test]
+    fn rules_apply_in_order_to_what_earlier_rules_left() {
+        // The second rule's text is gone once the first has fired.
+        let rules = [
+            rule("X=1 go test", "X=1 cargo test", 1),
+            rule("X=1 go", "Y", 1),
+        ];
+        assert_eq!(
+            check(&rules, FILES.iter().copied()),
+            [r#"rule 2 ("X=1 go" in testdata/transcripts/) never fires, and expects 1"#]
+        );
+        let mut fired = [0, 0];
+        let got = apply(&rules, "testdata/transcripts/A.txt", FILES[0].1, &mut fired);
+        assert_eq!(got, "go test ./...\nX=1 cargo test ./...\n");
+        assert_eq!(fired, [1, 0]);
+    }
+
+    #[test]
+    fn malformed_rules_fail() {
+        let rules = [
+            rule("", "x", 1),
+            rule("go.mod", "Cargo.toml", 0),
+            Rule {
+                scope: "testdata/nowhere/",
+                ..rule("go.mod", "Cargo.toml", 1)
+            },
+        ];
+        assert_eq!(
+            check(&rules, FILES.iter().copied()),
+            [
+                r#"rule 1 ("" in testdata/transcripts/) matches no text"#,
+                r#"rule 2 ("go.mod" in testdata/transcripts/) expects to fire no times"#,
+                r#"rule 3 ("go.mod" in testdata/nowhere/) applies to no vendored file"#,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_fact_rule_reads_both_sides() {
+        let r = Rule::fact(T, hypercase::toolchain::TEST_COMMAND, "a test's", 2);
+        assert_eq!((r.from, r.to), ("go test ./...", "cargo test --workspace"));
+        assert_eq!(check(&[r], FILES.iter().copied()), Vec::<String>::new());
+    }
+}

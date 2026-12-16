@@ -1,0 +1,140 @@
+$ go test  # lift-only
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # calc-only
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.
+        A suite that applies to no input checks nothing. Add an input it applies to.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+FAIL
+[exit 1]
+$ cat testdata/hypercase.json
+{
+  "format": 15,
+  "updateVar": "FIXTURE_UPDATE_GOLDEN",
+  "corpusRoot": ".",
+  "rootPackage": true,
+  "codes": false,
+  "positions": true,
+  "issueLinks": [],
+  "flaws": [
+    {
+      "name": "malformed",
+      "description": "Some cell holds neither a number nor a formula."
+    }
+  ],
+  "properties": [],
+  "types": [
+    {
+      "dir": "script",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
+      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "perturbations": []
+    }
+  ],
+  "lifts": [],
+  "suites": [
+    {
+      "name": "calc",
+      "description": "Does what the input's calc/ tree says.",
+      "consumes": "github.com/sdboyer/hypercase_test.Script",
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "lifts": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "?.txt",
+          "description": "A file the input's instructions name with one letter.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "archive.txt",
+          "description": "The archive's name, as the run received it.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "dir.txt",
+          "description": "The path of a temp dir the run made.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "error.txt",
+          "description": "The error the input's instructions give.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "What the input's instructions write to stderr.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "stdout.txt",
+          "description": "What the input's instructions write to stdout.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "values.txt",
+          "description": "The values the input's instructions give.",
+          "inputs": "func"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}
+$ edit testdata/script/fine.txtar  # an archive parse runs on
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # lift-only
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        parse ran on fine
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/fine
+            --- PASS: TestCorpus/script/fine/parse
+PASS
+$ go test  # lift-reads-unregistered
+    testdata/hypercase.json differs from what the package registers (-committed +registered):
+            "codes": false,
+            "positions": true,
+            "issueLinks": [],
+        -   "flaws": [
+        -     {
+        -       "name": "malformed",
+        -       "description": "Some cell holds neither a number nor a formula."
+        -     }
+        -   ],
+        +   "flaws": [],
+            "properties": [],
+            "types": [
+              {
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    script/fine: A script parse reads.
+        parse: Parses the script, as its parse/ tree says.
+        The test called Has with the flaw malformed, and the package registers no flaw of that name.
+        Register the flaw, or fix the test. An update writes nothing for this case.
+    what ran, in order:
+        parse ran on fine
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/fine
+            --- FAIL: TestCorpus/script/fine/parse
+FAIL
+[exit 1]
+$ go test  # lift-reads-later
+    what ran, in order:
+        parse ran on fine
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/fine
+            --- PASS: TestCorpus/script/fine/parse
+PASS

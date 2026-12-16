@@ -1,0 +1,397 @@
+// Ported from github.com/sdboyer/hypercase/decl/decl.go (95db1046).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::rc::Rc;
+
+use jenny::Jenny;
+use jenny::quote::quote;
+
+use super::CorpusView;
+use crate::archive::{Name, View};
+
+/// hypercase's error: what the code under test returns, which a test
+/// writes with [`T::write_error`](crate::T::write_error), what a lift's run
+/// returns when its input has no product, and what a classifier, an inputs
+/// map or a corpus check returns when it fails. Any Rust error converts
+/// into it, with `?` or `into`, and so does a string. Its `Display` is its
+/// text: a case's error.txt holds it, as Go's holds what the error's
+/// `Error` method gives. The crate root re-exports it, as
+/// `hypercase::Error`.
+///
+/// A perturbation's jenny returns jenny's error type.
+pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
+
+/// What a project supplies to hypercase. Every package that registers
+/// with hypercase registers its project.
+///
+/// Its hooks, `render_error`, `codes` and `positions`, each receive an
+/// error that a test wrote with [`T::write_error`](crate::T::write_error),
+/// or that a lift's run returned, as it was given: an [`Error`]. A hook
+/// finds an error type of its own with `downcast_ref`, and in the errors an
+/// error wraps through `source`, where Go's uses errors.As or errors.Is. A
+/// file lift's run that returns jenny's error, a [`jenny::Error`],
+/// returns what its jenny's generator returned inside jenny's wrapping,
+/// which Go's errors.As follows through Unwrap: there,
+/// `downcast_ref::<jenny::Error>()` gives it, and [`jenny::Error::find`] is
+/// Go's errors.As over it.
+///
+/// ```
+/// # use std::rc::Rc;
+/// # use hypercase::decl::CodesFn;
+/// #[derive(Debug)]
+/// struct Coded(String);
+///
+/// impl std::fmt::Display for Coded {
+///     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+///         write!(f, "an error with the code {}", self.0)
+///     }
+/// }
+///
+/// impl std::error::Error for Coded {}
+///
+/// let codes: CodesFn = Rc::new(|err| {
+///     let mut at = Some(err);
+///     while let Some(e) = at {
+///         if let Some(c) = e.downcast_ref::<Coded>() {
+///             return vec![c.0.clone()];
+///         }
+///         at = e.source();
+///     }
+///     Vec::new()
+/// });
+/// let err: hypercase::Error = Box::new(Coded("C101".to_owned()));
+/// assert_eq!(codes(&*err), ["C101"]);
+/// ```
+#[derive(Clone)]
+pub struct Project {
+    /// The environment variable that runs an update. Set to 1, it makes
+    /// the corpus tests write the goldens instead of comparing them. One
+    /// variable covers every corpus in the project, and an update is the
+    /// whole workspace's: `<UpdateVar>=1 cargo test`, at the workspace
+    /// root.
+    pub update_var: UpdateVar,
+    /// Renders an error that a test wrote with
+    /// [`T::write_error`](crate::T::write_error), or that a lift's run
+    /// returned, for the case's error.txt. It receives the case's input
+    /// view, so it can quote the input the error points at, and the error,
+    /// and what it returns ends with a newline. Without it, error.txt is
+    /// the error's text and a newline. A panic's error.txt is never
+    /// rendered: it is the panic value.
+    pub render_error: Option<RenderErrorFn>,
+    /// The codes of an error that a test wrote or a lift returned, for the
+    /// codes line of the case's outcome, sorted, each once. A code is not
+    /// empty, and has no space, semicolon, carriage return or newline.
+    /// Without it, an outcome has no codes line.
+    pub codes: Option<CodesFn>,
+    /// Where in the case's input view an error that a test wrote or a lift
+    /// returned points: the ranges of an error.txt whose declaration states
+    /// [`Inputs::FromPositions`]. It receives that view, the one
+    /// `render_error` receives, so it can read what turns a position into a
+    /// path in the view, such as a file that names the root the error's
+    /// positions are under. It may be called for such an error.txt on any
+    /// run of its case, so it is a function of its arguments alone. Every
+    /// package that registers such a declaration, owned or used, supplies
+    /// it. A panic's error.txt has no error to give it, and so no ranges.
+    pub positions: Option<PositionsFn>,
+    /// Links from the text that names an issue, in a gaps line or a
+    /// description, to the issue: one per issue tracker the project's gaps
+    /// lines name. The registry records them, and `hypercase report` reads
+    /// them from there.
+    pub issue_links: Vec<IssueLink>,
+}
+
+/// A project's error renderer: [`Project::render_error`].
+pub type RenderErrorFn = Rc<dyn Fn(&View, &(dyn std::error::Error + 'static)) -> Vec<u8>>;
+/// A project's error codes: [`Project::codes`].
+pub type CodesFn = Rc<dyn Fn(&(dyn std::error::Error + 'static)) -> Vec<String>>;
+/// A project's error positions: [`Project::positions`].
+pub type PositionsFn = Rc<dyn Fn(&View, &(dyn std::error::Error + 'static)) -> Vec<Range>>;
+
+/// The name of a project's update variable: an environment variable's
+/// name, uppercase ASCII letters, digits and underscores, starting with a
+/// letter. Go checks the name at registration; here its constructor does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateVar(String);
+
+impl UpdateVar {
+    /// The variable `name`. It panics with hypercase's refusal when `name`
+    /// is not an environment variable's name, as Go's Register does.
+    pub fn new(name: &str) -> UpdateVar {
+        if !env_var_name(name) {
+            panic!(
+                "hypercase: the project's UpdateVar, {}, is not an environment variable's name: uppercase ASCII letters, digits and underscores, starting with a letter. Name the variable that runs an update, such as RECIPES_UPDATE_GOLDEN.",
+                quote(name)
+            );
+        }
+        UpdateVar(name.to_owned())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Whether `s` matches Go's updateVarRE, `^[A-Z][A-Z0-9_]*$`, read by its
+/// bytes.
+fn env_var_name(s: &str) -> bool {
+    let b = s.as_bytes();
+    !b.is_empty()
+        && b[0].is_ascii_uppercase()
+        && b[1..]
+            .iter()
+            .all(|&c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+}
+
+/// A span of lines in one file of a case's input view: the view
+/// [`Project::render_error`] receives, the input's view with its variant's
+/// overlay laid over it, or, past a file lift, the last one's product.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Range {
+    /// The file's slash path in the view: sheet/A1.
+    pub path: String,
+    /// The span's first line, counted from 1. Start and end both 0 is the
+    /// whole file.
+    pub start: usize,
+    /// The span's last line, included.
+    pub end: usize,
+}
+
+/// Where an output declaration's files come from, in the case's input
+/// view. Go: the sealed interface Inputs, which InputsFunc and the
+/// constants AllInputs and FromPositions implement.
+#[derive(Clone)]
+pub enum Inputs {
+    /// A map of each file to its ranges. It receives one output file, by
+    /// its path under the test's directory, or, for a file lift's
+    /// product, by its path in the product, and the case's input view, the
+    /// one [`Project::render_error`] receives, which past a file lift is
+    /// the last one's product; for a file lift's own declarations, it is
+    /// the lift's input view. It is called for each file of each run of
+    /// the case, so it is a function of its arguments alone. An error.txt
+    /// declaration takes none. Go: InputsFunc.
+    Func(InputsFn),
+    /// Each of the declaration's files depends on the whole input view. It
+    /// is the explicit escape from a map, and the case's inputs file says
+    /// so of each file. Go: AllInputs.
+    All,
+    /// An error.txt's ranges are where the project's
+    /// [`Project::positions`] says the error points. Only a declaration
+    /// whose pattern is exactly error.txt states it. Go: FromPositions.
+    FromPositions,
+}
+
+/// A map of an output's files to their ranges: [`Inputs::Func`].
+pub type InputsFn = Rc<dyn Fn(&View, &str) -> Result<Vec<Range>, Error>>;
+
+/// A link from text that names an issue to the issue. Each match of the
+/// pattern, in a gaps line or a description, links to the URL that the
+/// template makes from it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IssueLink {
+    /// A regular expression that matches text naming an issue:
+    /// `sheets#(\d+)`. Its syntax is the regex crate's, with Go's ASCII
+    /// meaning of `\d`, `\s`, `\w`, `\b` and `\B`. The module doc of
+    /// [`crate::internal::pattern`] lists where it reads a pattern
+    /// otherwise than Go's package regexp does.
+    pattern: String,
+    /// The template of the issue's URL. It may use the expression's groups,
+    /// as the regex crate's `Captures::expand` does:
+    /// `https://example.com/sheets/issues/$1`.
+    url: String,
+}
+
+impl IssueLink {
+    /// The link from matches of `pattern` to `url`. It panics with
+    /// hypercase's refusal when `pattern` is not a regular expression or
+    /// `url` is blank, as Go's Register does.
+    pub fn new(pattern: &str, url: &str) -> IssueLink {
+        if let Err(err) = crate::internal::pattern::compile(pattern) {
+            panic!(
+                "hypercase: the project's issue link pattern {} is not a regular expression: {err}. Fix the pattern.",
+                quote(pattern)
+            );
+        }
+        if url.trim().is_empty() {
+            panic!(
+                "hypercase: the project's issue link pattern {} has no URL. Give the template of the issue's URL, such as https://example.com/sheets/issues/$1.",
+                quote(pattern)
+            );
+        }
+        IssueLink {
+            pattern: pattern.to_owned(),
+            url: url.to_owned(),
+        }
+    }
+
+    pub fn pattern(&self) -> &str {
+        &self.pattern
+    }
+
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+}
+
+/// A corpus type: the type a directory of archives gives an input view,
+/// everything under its archive's in/, with the trees as its top-level
+/// directories. A test that consumes the type receives the raw trees.
+///
+/// Its value holds a [`CorpusView`], which only hypercase makes, from an
+/// archive, so every value of a corpus type wraps an archive's input view.
+/// Go: a struct type whose one field is an embedded fs.FS,
+/// `T ~struct{ fs.FS }`.
+pub trait CorpusType: 'static {
+    /// The value that wraps the input view hypercase read.
+    fn from_view(view: CorpusView) -> Self;
+
+    /// The input view the value wraps.
+    fn view(&self) -> &View;
+}
+
+/// A corpus type's declaration: its directory of archives, and its
+/// perturbations.
+pub struct Type<T: CorpusType> {
+    /// The directory of the type's archives, `testdata/<dir>/` under the
+    /// corpus root. Nothing in an archive names its type.
+    pub dir: Name,
+    /// What the type's inputs are. It is required.
+    pub description: String,
+    /// The type's perturbations. Each makes a variant of every archive's base
+    /// it doesn't decline, so every package that runs the type runs them.
+    /// One package owns each, by giving it to [`own`](crate::own), and
+    /// writes and judges its variants' inputs.
+    pub perturbations: Vec<Perturbation<T>>,
+}
+
+/// A perturbation makes a variant of an input from its base: one
+/// mechanical change, such as a cycle added, that makes a useful input from
+/// most bases of its corpus type. An update writes the variant's in/ files,
+/// under `perturbation/<name>/` in the base's archive, and every test runs
+/// on it. Where the perturbation declines the base, the update writes why
+/// instead, as `perturbation/<name>/declined`.
+///
+/// ```
+/// # use hypercase::archive::{Name, View};
+/// # use hypercase::decl::{CorpusType, CorpusView, Perturbation};
+/// # struct Sheet(CorpusView);
+/// # impl CorpusType for Sheet {
+/// #     fn from_view(v: CorpusView) -> Sheet { Sheet(v) }
+/// #     fn view(&self) -> &View { self.0.view() }
+/// # }
+/// let looped: Perturbation<Sheet> = Perturbation {
+///     name: Name::new("looped"),
+///     description: "Adds a cycle.".to_owned(),
+///     gives: Vec::new(),
+///     keeps: Vec::new(),
+///     probe: None,
+///     jenny: jenny::r#for::<Sheet>([])
+///         .new("looped", |_: &Sheet| -> Result<jenny::Files, jenny::Error> { Ok(jenny::Files::default()) }),
+/// };
+/// ```
+///
+/// A perturbation gives its jenny. Go's Register refuses one that has none,
+/// "the perturbation looped, of the corpus type …, has no Jenny"; here it
+/// doesn't compile:
+///
+/// ```compile_fail,E0063
+/// # use hypercase::archive::{Name, View};
+/// # use hypercase::decl::{CorpusType, CorpusView, Perturbation};
+/// # struct Sheet(CorpusView);
+/// # impl CorpusType for Sheet {
+/// #     fn from_view(v: CorpusView) -> Sheet { Sheet(v) }
+/// #     fn view(&self) -> &View { self.0.view() }
+/// # }
+/// let looped: Perturbation<Sheet> = Perturbation {
+///     name: Name::new("looped"),
+///     description: "Adds a cycle.".to_owned(),
+///     gives: Vec::new(),
+///     keeps: Vec::new(),
+///     probe: None,
+/// };
+/// ```
+pub struct Perturbation<T: CorpusType> {
+    /// The perturbation's name, and that of its variant's sections,
+    /// `perturbation/<name>/`. Names are unique per corpus type.
+    pub name: Name,
+    /// What the perturbation changes. It is required, and it is the
+    /// description of each variant the perturbation makes.
+    pub description: String,
+    /// The flaws every variant has. A variant's flaws are `gives`, and each
+    /// flaw of `keeps` its base states.
+    pub gives: Vec<Flaw>,
+    /// The flaws a variant has when its base states them. A base that
+    /// states a flaw the perturbation neither gives nor keeps is declined,
+    /// with that as the reason.
+    pub keeps: Vec<Flaw>,
+    /// Decides from the base's input view alone whether the perturbation
+    /// makes a variant of it. When it says no, it gives the reason: one
+    /// line, not empty, with no space at either end, and not shaped like an
+    /// archive's section marker, such as "-- x --". A perturbation with no
+    /// probe makes a variant of every base it doesn't decline for its
+    /// flaws.
+    pub probe: Option<ProbeFn<T>>,
+    /// Makes the variant's input view from the base's: the files it
+    /// generates are the variant's whole input view, by their paths in it,
+    /// with the trees as their top-level directories. The zero Jenny,
+    /// [`Jenny::default`], is none, and registration refuses the perturbation
+    /// as having no Jenny.
+    pub jenny: Jenny<'static, T>,
+}
+
+/// A probe: whether a case is for what probes it, from the value it
+/// consumes alone. `Ok(())` is yes; `Err(why)` is no, and why. Go: `func(in
+/// T) (why string, ok bool)`.
+pub type ProbeFn<T> = Rc<dyn Fn(&T) -> Result<(), String>>;
+
+/// A named fact about an input that the code under test should refuse it
+/// for, such as circular: a sheet in which some formula refers back to
+/// itself. An input states the flaws it has in its archive's flaws section,
+/// or, for a case whose right behavior is undecided, the flaw its pending
+/// decision would most likely need, and a test reads them with
+/// [`T::has`](crate::T::has).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Flaw {
+    /// The flaw's name, as an input's flaws section states it.
+    pub name: Name,
+    /// What the fact is. It is required.
+    pub description: String,
+}
+
+/// A named fact about an input that a hypothesis classifies inputs by,
+/// such as circular: a sheet in which some formula refers back to itself.
+/// An input's polarity for it is P, anti-P or neither. An input states its
+/// polarity by hand in its archive's properties section, and a
+/// hypothesis's predicate may classify it too. No test reads a property:
+/// [`T::has`](crate::T::has) reads flaws, which are named apart from
+/// properties.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Property {
+    /// The property's name, as an input's properties section states it.
+    pub name: Name,
+    /// What the fact is. It is required.
+    pub description: String,
+}
+
+/// A declaration of a class of files a test writes under its directory,
+/// `out/<test>/`. Every file a case writes matches exactly one of its
+/// test's declarations: each file it writes with
+/// [`T::write_file`](crate::T::write_file), and stdout.txt, stderr.txt and
+/// error.txt, which the framework writes for it.
+#[derive(Clone)]
+pub struct Output {
+    /// Matches the files' slash paths under the test's directory, in the
+    /// syntax of Go's path.Match: values.txt, or tables/*.csv. A `*`
+    /// doesn't match a slash.
+    pub pattern: String,
+    /// What the files hold. It is required.
+    pub description: String,
+    /// Where in the case's input view the files come from: a map,
+    /// [`Inputs::Func`]; [`Inputs::All`]; or, for error.txt,
+    /// [`Inputs::FromPositions`] or [`Inputs::All`]. It is required: a
+    /// declaration that states none fails the run. The case's inputs file,
+    /// `out/<test>/inputs`, records what it gives for each file.
+    pub inputs: Option<Inputs>,
+}
+
+#[cfg(test)]
+mod decl_test;

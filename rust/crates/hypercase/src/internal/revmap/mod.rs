@@ -1,0 +1,25 @@
+// Ported from github.com/sdboyer/hypercase/internal/revmap/revmap.go (368a072).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! A case's inputs file, `out/<test>/inputs`: its reverse maps, which
+//! give, for each of the case's output files, the archive sections and
+//! lines it comes from, or that it depends on all of the case's inputs. The
+//! framework writes it with [`format`](fn@format), and tests and the report
+//! read it back with [`parse`]. Nothing here is harness-related.
+//!
+//! The file holds, for each output file, in path order, bytewise, a line
+//! holding the file's path, then one line per range, indented two spaces:
+//! the range's section alone for the whole section, as `in/sheet/A1`, or
+//! the section and its lines, as `in/sheet/A1:1-3`. A file that depends on
+//! all of the case's inputs has the one line `  all inputs` in their place,
+//! and a file with no ranges is its path line alone. A path or a section
+//! that isn't plain is written as a Go string literal, `"like this"`, so
+//! that no name an archive holds reads back otherwise: a name is plain when
+//! it is printable ASCII, holds no colon, double quote or backslash,
+//! neither starts nor ends with a space, doesn't start with a hyphen, which
+//! a section's marker line starts with, and isn't `all inputs`.
+
+#[allow(clippy::module_inception)]
+mod revmap;
+
+pub use revmap::*;

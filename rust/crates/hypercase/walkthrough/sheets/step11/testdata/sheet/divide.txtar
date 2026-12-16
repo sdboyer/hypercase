@@ -1,0 +1,169 @@
+A1 divides B1 by C1, which is zero.
+-- in/sheet/A1 --
+=B1/C1
+-- in/sheet/B1 --
+1
+-- in/sheet/C1 --
+0
+-- out/calc/inputs --
+stderr.txt
+  all inputs
+stdout.txt
+  all inputs
+-- out/calc/outcome --
+passed
+reads circular dangling malformed
+-- out/calc/stderr.txt --
+A1: divides by zero
+-- out/calc/stdout.txt --
+#DIV/0!,1,0
+-- out/evaluate/inputs --
+values.txt
+  in/sheet/A1
+  in/sheet/B1
+  in/sheet/C1
+-- out/evaluate/outcome --
+passed div-zero
+-- out/evaluate/values.txt --
+A1 #DIV/0!
+B1 1
+C1 0
+-- out/format/formulas.txt --
+A1 =B1 / C1
+-- out/format/inputs --
+formulas.txt
+  in/sheet/A1
+-- out/format/outcome --
+passed
+-- out/parse/inputs --
+parsed.txt
+  in/sheet/A1
+  in/sheet/B1
+  in/sheet/C1
+-- out/parse/outcome --
+passed
+reads malformed
+-- out/parse/parsed.txt --
+A1 =B1 / C1
+B1 1
+C1 0
+-- out/resolve/inputs --
+order.txt
+  in/sheet/A1
+  in/sheet/B1
+  in/sheet/C1
+-- out/resolve/order.txt --
+B1
+C1
+A1
+-- out/resolve/outcome --
+passed
+reads circular dangling
+-- perturbation/looped/in/sheet/A1 --
+=A1
+-- perturbation/looped/out/calc/error.txt --
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+-- perturbation/looped/out/calc/inputs --
+error.txt
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/calc/outcome --
+passed
+codes S201
+reads circular dangling malformed
+-- perturbation/looped/out/evaluate/outcome --
+stopped resolve
+-- perturbation/looped/out/format/formulas.txt --
+A1 =A1
+-- perturbation/looped/out/format/inputs --
+formulas.txt
+  perturbation/looped/in/sheet/A1
+-- perturbation/looped/out/format/outcome --
+passed
+-- perturbation/looped/out/parse/inputs --
+parsed.txt
+  in/sheet/B1
+  in/sheet/C1
+  perturbation/looped/in/sheet/A1
+-- perturbation/looped/out/parse/outcome --
+passed
+reads malformed
+-- perturbation/looped/out/parse/parsed.txt --
+A1 =A1
+B1 1
+C1 0
+-- perturbation/looped/out/resolve/error.txt --
+A1 -> A1: cycle
+  sheet/A1:1: =A1
+-- perturbation/looped/out/resolve/inputs --
+error.txt
+  perturbation/looped/in/sheet/A1:1-1
+-- perturbation/looped/out/resolve/outcome --
+passed
+codes S201
+reads circular dangling
+-- perturbation/renamed/in/sheet/A2 --
+=B2/C2
+-- perturbation/renamed/in/sheet/B2 --
+1
+-- perturbation/renamed/in/sheet/C2 --
+0
+-- perturbation/renamed/delete --
+sheet/A1
+sheet/B1
+sheet/C1
+-- perturbation/renamed/out/calc/inputs --
+stderr.txt
+  all inputs
+stdout.txt
+  all inputs
+-- perturbation/renamed/out/calc/outcome --
+passed
+reads circular dangling malformed
+-- perturbation/renamed/out/calc/stderr.txt --
+A2: divides by zero
+-- perturbation/renamed/out/calc/stdout.txt --
+,,
+#DIV/0!,1,0
+-- perturbation/renamed/out/evaluate/inputs --
+values.txt
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
+-- perturbation/renamed/out/evaluate/outcome --
+passed div-zero
+-- perturbation/renamed/out/evaluate/values.txt --
+A2 #DIV/0!
+B2 1
+C2 0
+-- perturbation/renamed/out/format/formulas.txt --
+A2 =B2 / C2
+-- perturbation/renamed/out/format/inputs --
+formulas.txt
+  perturbation/renamed/in/sheet/A2
+-- perturbation/renamed/out/format/outcome --
+passed
+-- perturbation/renamed/out/parse/inputs --
+parsed.txt
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
+-- perturbation/renamed/out/parse/outcome --
+passed
+reads malformed
+-- perturbation/renamed/out/parse/parsed.txt --
+A2 =B2 / C2
+B2 1
+C2 0
+-- perturbation/renamed/out/resolve/inputs --
+order.txt
+  perturbation/renamed/in/sheet/A2
+  perturbation/renamed/in/sheet/B2
+  perturbation/renamed/in/sheet/C2
+-- perturbation/renamed/out/resolve/order.txt --
+B2
+C2
+A2
+-- perturbation/renamed/out/resolve/outcome --
+passed
+reads circular dangling

@@ -1,0 +1,39 @@
+{
+  "format": 15,
+  "updateVar": "SHEETS_UPDATE_GOLDEN",
+  "corpusRoot": "step03",
+  "rootPackage": true,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [],
+  "properties": [],
+  "types": [],
+  "lifts": [],
+  "suites": [
+    {
+      "name": "evaluate",
+      "description": "Evaluates every cell of the sheet.",
+      "consumes": "hypercase::archive::fs::View",
+      "corpora": [
+        "sheet"
+      ],
+      "paths": [
+        {
+          "corpus": "sheet",
+          "lifts": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "values.txt",
+          "description": "Each cell's value, one per line, in cell order.",
+          "inputs": "func"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

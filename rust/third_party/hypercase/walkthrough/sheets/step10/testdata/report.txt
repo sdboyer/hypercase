@@ -1,0 +1,24 @@
+outcome changed
+  sheet/divide calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
+  sheet/divide/perturbation/renamed calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
+disappeared
+  sheet/blank calc: passed; codes S101; reads circular dangling malformed
+    error.txt removed
+  sheet/blank evaluate: stopped parse
+  sheet/blank format: stopped parse
+  sheet/blank parse: passed; codes S101; reads malformed
+    error.txt removed
+  sheet/blank resolve: stopped parse
+bytes changed
+  sheet/notes calc: passed; codes S101; reads circular dangling malformed
+    error.txt changed
+  sheet/notes parse: passed; codes S101; reads malformed
+    error.txt changed
+appeared
+  sheet/empty calc: passed; codes S101; reads circular dangling malformed
+    error.txt added
+  sheet/empty evaluate: stopped parse
+  sheet/empty format: stopped parse
+  sheet/empty parse: passed; codes S101; reads malformed
+    error.txt added
+  sheet/empty resolve: stopped parse

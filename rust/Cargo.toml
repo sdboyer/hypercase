@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.dependencies]
+hypercase = { path = "crates/hypercase" }
+jenny = { path = "crates/jenny" }
+
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "=1.0.154", features = ["arbitrary_precision", "float_roundtrip", "raw_value"] }
+sha2 = { version = "0.11.3", default-features = false }
+libtest-mimic = "=0.8.2"
+proc-macro2 = "1.0.107"
+syn = "=3.0.10"
+regex = "1.13"
+regex-syntax = "0.8"
+signal-hook = { version = "=0.4.6", default-features = false }

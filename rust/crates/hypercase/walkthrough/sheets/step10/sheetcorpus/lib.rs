@@ -1,0 +1,16 @@
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! The sheets toy's declarations at step 10, which the step's three
+//! packages share: its project, with the codes of its errors and its issue
+//! links, its flaws, its corpus types, the sheet with its perturbations and
+//! the CSV export, the file lift from an export to a sheet, the lifts from
+//! a sheet, and the maps of a case's outputs to the files they come from.
+//! Go: the package step10/sheetcorpus.
+
+mod inputs;
+mod project;
+mod types;
+
+pub use inputs::*;
+pub use project::*;
+pub use types::*;

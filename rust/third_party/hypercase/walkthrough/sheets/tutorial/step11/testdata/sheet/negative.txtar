@@ -1,0 +1,49 @@
+A1 is a negative number.
+-- in/sheet/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | -3      |         |
+2 |         |         |
+-- gaps --
+parse A negative number is valid, and parses as a number. Waits on sheets#3.
+-- out/evaluate-iterative/outcome --
+stopped parse
+-- out/evaluate/outcome --
+stopped parse
+-- out/parse/error.txt --
+parse: A1: unexpected "-"
+-- out/parse/failure --
+can't parse the sheet: parse: A1: unexpected "-"
+-- out/parse/inputs --
+error.txt
+  all inputs
+-- out/parse/outcome --
+failed
+-- perturbation/looped/in/sheet/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | =A1     |         |
+2 |         |         |
+-- perturbation/looped/via/parse/cells/A1 --
+=A1
+-- perturbation/looped/out/evaluate-iterative/error.txt --
+A1 -> A1: cycle
+-- perturbation/looped/out/evaluate-iterative/inputs --
+error.txt
+  all inputs
+-- perturbation/looped/out/evaluate-iterative/outcome --
+passed
+reads circular
+-- perturbation/looped/out/evaluate/error.txt --
+A1 -> A1: cycle
+-- perturbation/looped/out/evaluate/inputs --
+error.txt
+  all inputs
+-- perturbation/looped/out/evaluate/outcome --
+passed
+reads circular
+-- perturbation/looped/out/parse/inputs --
+via/parse/cells/A1
+  all inputs
+-- perturbation/looped/out/parse/outcome --
+passed

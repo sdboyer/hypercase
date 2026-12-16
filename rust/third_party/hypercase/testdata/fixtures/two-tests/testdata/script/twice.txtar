@@ -1,0 +1,19 @@
+A1 is twice B1, which both tests print.
+-- in/do/out/values.txt --
+A1 6
+-- in/shout/out/values.txt --
+A1 SIX
+-- out/echo/inputs --
+values.txt
+  in/do/out/values.txt
+-- out/echo/outcome --
+passed
+-- out/echo/values.txt --
+A1 6
+-- out/shout/inputs --
+values.txt
+  in/shout/out/values.txt
+-- out/shout/outcome --
+passed
+-- out/shout/values.txt --
+A1 SIX
