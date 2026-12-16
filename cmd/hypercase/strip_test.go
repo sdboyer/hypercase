@@ -1726,11 +1726,16 @@ func toyCopy(t *testing.T) (dir string, goCmd func(extra []string, args ...strin
 	return dir, goCmd
 }
 
-// copyModule copies hypercase's module at hc to top, leaving out .git,
-// rust/, and, outside the toy at toy, the testdata/ directories. No Go
-// build reads any of them, and each can change while this copies: the
-// module's own tests write its testdata/ directories, and cargo writes
-// its builds under rust/.
+// copyModule copies hypercase's module at hc to top as the go command
+// reads it, and the toy at toy whole. Outside the toy, it leaves out what
+// no build of the module reads, any of which can change while it copies:
+// a directory the go command ignores, whose name starts with . or _, as
+// .git and the worktrees under .claude do, or is testdata, which the
+// module's own tests write; a directory with a go.mod of its own, another
+// module; and rust/, the Rust implementation, where cargo writes its
+// builds. Anywhere, it copies only regular files, but .git and the lock
+// file: a link may lead nowhere, as an editor's lock file does, or to a
+// directory.
 func copyModule(hc, top, toy string) error {
 	return filepath.WalkDir(hc, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -1738,10 +1743,24 @@ func copyModule(hc, top, toy string) error {
 		}
 		rel, _ := filepath.Rel(hc, p)
 		inToy := rel == toy || strings.HasPrefix(rel, toy+string(filepath.Separator))
-		switch {
-		case d.IsDir() && (d.Name() == ".git" || rel == "rust" || d.Name() == "testdata" && !inToy):
-			return filepath.SkipDir
-		case d.IsDir() || d.Name() == ".git" || d.Name() == archive.LockFile:
+		name := d.Name()
+		if d.IsDir() {
+			switch {
+			case rel == ".":
+				return nil
+			case name == ".git":
+				return filepath.SkipDir
+			case inToy:
+				return nil
+			case strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") || name == "testdata" || rel == "rust":
+				return filepath.SkipDir
+			}
+			if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() || name == ".git" || name == archive.LockFile {
 			return nil
 		}
 		data, err := os.ReadFile(p)
@@ -1755,23 +1774,38 @@ func copyModule(hc, top, toy string) error {
 	})
 }
 
-// TestCopyModule: a copy of the module has its files and the toy's, and
-// leaves out rust/, so a file there that cargo removes as the copy reads
-// it, which a link to nothing stands for here, fails nothing; and it
-// leaves out the testdata/ directories outside the toy.
+// TestCopyModule: a copy of the module has its packages' files and the
+// toy's, and none of what no build of the module reads: the directories
+// the go command ignores, the worktrees under .claude among them, another
+// module, and rust/, with cargo's builds; nor a link, to nothing, as an
+// editor's lock file is and a file cargo removes as the copy reads it
+// would be, or to a directory.
 func TestCopyModule(t *testing.T) {
 	t.Parallel()
 	hc := writeTree(t, map[string]string{
-		"go.mod":                                "module example.com/m\n",
-		"m.go":                                  "package m\n",
-		"testdata/x.txt":                        "x\n",
-		"walkthrough/sheets/go.mod":             "module example.com/sheets\n",
-		"walkthrough/sheets/testdata/sheet.txt": "sheet\n",
-		"rust/Cargo.toml":                       "[workspace]\n",
-		"rust/target/debug/deps/kept.rcgu.o":    "o\n",
+		"go.mod":                   "module example.com/m\n",
+		"m.go":                     "package m\n",
+		".git":                     "gitdir: /elsewhere\n",
+		"internal/x/x.go":          "package x\n",
+		"testdata/x.txt":           "x\n",
+		"_scratch/s.go":            "package s\n",
+		".claude/worktrees/w/.git": "gitdir: /elsewhere\n",
+		".claude/worktrees/w/rust/target/w.rcgu.o": "o\n",
+		"walkthrough/site/go.mod":                  "module example.com/site\n",
+		"walkthrough/site/main.go":                 "package main\n",
+		"walkthrough/sheets/go.mod":                "module example.com/sheets\n",
+		"walkthrough/sheets/testdata/sheet.txt":    "sheet\n",
+		"rust/Cargo.toml":                          "[workspace]\n",
+		"rust/target/debug/deps/built.rcgu.o":      "o\n",
 	})
-	if err := os.Symlink(filepath.Join(hc, "removed"), filepath.Join(hc, "rust", "target", "debug", "deps", "gone.rcgu.o")); err != nil {
-		t.Fatal(err)
+	for link, to := range map[string]string{
+		".#m.go":                             "someone@host.1:2",
+		"docs":                               "walkthrough",
+		"rust/target/debug/deps/gone.rcgu.o": "removed",
+	} {
+		if err := os.Symlink(to, filepath.Join(hc, filepath.FromSlash(link))); err != nil {
+			t.Fatal(err)
+		}
 	}
 	top := t.TempDir()
 	if err := copyModule(hc, top, filepath.Join("walkthrough", "sheets")); err != nil {
@@ -1781,6 +1815,7 @@ func TestCopyModule(t *testing.T) {
 	want := map[string]string{
 		"go.mod":                                "module example.com/m\n",
 		"m.go":                                  "package m\n",
+		"internal/x/x.go":                       "package x\n",
 		"walkthrough/sheets/go.mod":             "module example.com/sheets\n",
 		"walkthrough/sheets/testdata/sheet.txt": "sheet\n",
 	}
