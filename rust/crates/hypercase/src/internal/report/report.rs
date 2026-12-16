@@ -43,8 +43,8 @@ pub struct Options {
     pub b: String,
 }
 
-/// A revision: the name it was given by, and its commit.
-/// Go's view also reads the working tree, a revision with no commit.
+/// A revision: the name it was given by, and its commit, or, for the
+/// working tree, which only the view reads, an empty commit.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Rev {
     pub name: String,
@@ -261,7 +261,7 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
         unreachable!("both trees are read");
     };
     let trees = [&ta, &tb];
-    let root = corpus_root(COMMAND, &opts.root, repo.prefix(), &revs, trees)?;
+    let root = corpus_root(COMMAND, &opts.root, repo.prefix(), &revs, &[&ta, &tb])?;
     let mut regs: [Vec<Found>; 2] = Default::default();
     let mut unread: Option<UnreadRegistry> = None;
     for i in 0..2 {
@@ -327,13 +327,13 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
 }
 
 /// Names the report, in what it says. Go: command.
-const COMMAND: &str = "report";
+pub(super) const COMMAND: &str = "report";
 
 impl Snapshot {
     /// The linker of the snapshot's link patterns. It records a problem for
     /// each pattern that isn't a regular expression, which links no text in
     /// what the snapshot's command shows. Go: snapshot.linker.
-    fn linker(&mut self) -> Linker {
+    pub(super) fn linker(&mut self) -> Linker {
         let (links, bad) = new_linker(&self.links);
         for bl in bad {
             let regs = self.link_regs.get(&bl.pattern).cloned().unwrap_or_default();
@@ -354,17 +354,17 @@ impl Snapshot {
 /// The corpus root, as a slash path from the top of the repository. Given
 /// one, it is relative to the directory the command runs in, whose path
 /// from the top is `prefix`. Without one, it is found as a test finds it,
-/// at B, or at A when B has no workspace there: the corpus root that the
-/// registry of the package in that directory records, or else the
-/// workspace root. `cmd` names the command, in what it says. The paths are
-/// bytes, as git names directories. Go: corpusRoot, whose root is the
-/// module root.
-fn corpus_root(
+/// at the last of `revs` that has a workspace there, each read from its
+/// tree in `trees`: the corpus root that the registry of the package in
+/// that directory records, or else the workspace root. `cmd` names the
+/// command, in what it says. The paths are bytes, as git names
+/// directories. Go: corpusRoot, whose root is the module root.
+pub(super) fn corpus_root(
     cmd: &str,
     given: &str,
     prefix: &[u8],
-    revs: &[Rev; 2],
-    trees: [&Tree; 2],
+    revs: &[Rev],
+    trees: &[&dyn Fs],
 ) -> Result<Vec<u8>, jenny::Error> {
     if !given.is_empty() {
         if jenny::fs::is_abs(given) {
@@ -381,7 +381,7 @@ fn corpus_root(
         }
         return Ok(root);
     }
-    for i in [1, 0] {
+    for i in (0..revs.len()).rev() {
         let Some(module) = find_module(trees[i], prefix) else {
             continue;
         };
@@ -398,19 +398,19 @@ fn corpus_root(
         let h = registry::peek(&data).map_err(|err| unreadable(cmd, &shown, &revs[i], err))?;
         return Ok(bytepath::join(&[&module, h.corpus_root.as_bytes()]));
     }
+    let names: Vec<&str> = revs.iter().map(|r| r.name.as_str()).collect();
     Err(jenny::Error::new(format!(
-        "no {} is in {} or any directory above it, at {} or at {}",
+        "no {} is in {} or any directory above it, at {}",
         MANIFEST.rust,
         String::from_utf8_lossy(prefix),
-        revs[0].name,
-        revs[1].name
+        names.join(" or at ")
     )))
 }
 
 /// Whether stating the name in a tree fails because nothing has it. Go:
 /// errors.Is(err, fs.ErrNotExist) of fs.Stat, which a tree refuses with
 /// fs.ErrInvalid on a name that isn't UTF-8.
-fn stat_not_exist(tree: &Tree, name: &[u8]) -> bool {
+fn stat_not_exist(tree: &dyn Fs, name: &[u8]) -> bool {
     match std::str::from_utf8(name) {
         Ok(name) => Fs::stat(tree, name).is_err_and(|err| err.is_not_exist()),
         Err(_) => false,
@@ -424,7 +424,7 @@ fn stat_not_exist(tree: &Tree, name: &[u8]) -> bool {
 /// the nearest whose manifest is a regular file. A manifest that can't be
 /// stated or read marks no root. Go: findModule, the nearest directory that
 /// holds a go.mod, which is always a module's root.
-fn find_module(tree: &Tree, dir: &[u8]) -> Option<Vec<u8>> {
+pub(super) fn find_module(tree: &dyn Fs, dir: &[u8]) -> Option<Vec<u8>> {
     let mut nearest = None;
     let mut d = dir.to_vec();
     loop {

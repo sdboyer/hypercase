@@ -792,7 +792,7 @@ pub const RULES: &[Rule] = &[
         why: COMMIT_HASH,
         fires: 1,
     },
-    // C9b: the toy's steps 10 and 11. Their registries name each step's
+    // The toy's steps 10 and 11. Their registries name each step's
     // corpus types, Sheet and CSV, of the step's package, and the sheet
     // crate's stages, as step 9's do.
     Rule {
@@ -895,7 +895,7 @@ pub const RULES: &[Rule] = &[
         why: COMMIT_HASH,
         fires: 1,
     },
-    // C9c: the toy's step 12. Its registries name its corpus types and the
+    // The toy's step 12. Its registries name its corpus types and the
     // sheet crate's stages as step 11's do, and its hypothesis's predicate
     // consumes the parsed sheet, which the root package's registry names
     // once more.
@@ -1073,7 +1073,7 @@ pub const RULES: &[Rule] = &[
         "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package that writes the files a cross-check compares is one whose update runs later",
         5,
     ),
-    // C9d and C9e: the tutorial's steps. Their registries name the raw
+    // The tutorial's steps. Their registries name the raw
     // input view's type, in steps 3 to 5, whose suites run over the raw
     // trees, and from step 6 each step's corpus types, Sheet and Cells,
     // which the step's corpus test target declares in its module

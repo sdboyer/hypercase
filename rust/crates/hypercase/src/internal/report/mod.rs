@@ -15,10 +15,13 @@
 //! change closed, where it closed one. It shows the matrix of each corpus
 //! at the second revision, each input with the flaws it states, each known
 //! gap on the case it marks, linked to its issue, and each case as the run
-//! judges it; the descriptions of what the registries and archives declare;
-//! and the problems it found, where it doesn't pick. It writes the report
-//! as an HTML page, as plain text, or as Markdown for a comment on a pull
-//! or merge request.
+//! judges it, as the view does; the descriptions of what the registries and
+//! archives declare; and the problems it found, where it doesn't pick. It
+//! writes the report as an HTML page, as plain text, or as Markdown for a
+//! comment on a pull or merge request.
+//!
+//! It also builds the model of `hypercase view`, [`build_view`]: one
+//! revision, the working tree or a commit, read through the same loader.
 
 mod describe;
 mod findings;
@@ -41,3 +44,4 @@ pub use load::*;
 pub use markdown::*;
 pub use matrix::*;
 pub use report::*;
+pub use view::*;
