@@ -1221,7 +1221,7 @@
     approve: ['to approve', 'What changed since before. Each case opens with the left pane on what its test received and the right on its output, to judge the one against the other.'],
     unplaced: ['changed, in no hypercase', 'Cases the report ranks as changed that no hypercase places: of an input neither revision has, or under a test their corpus doesn’t reach. No case opens; each shows the files that changed.'],
     findings: ['findings to approve', 'The corpus checks whose committed findings changed since before.'],
-    failed: ['failing', 'The run fails these cases as they are committed. Fix the code, or record a known gap.'],
+    failed: ['failing', 'The run fails these cases as they are committed. Fix the code, or record a known gap in the archive’s gaps.'],
     closed: ['closed gaps', 'A gap marks each, and its test passed, so the gap is closed. The run fails the case until the gap is removed.'],
     misplaced: ['misplaced gaps', 'Each case ran nothing, so no gap belongs on it, and the run refuses the gap.'],
     nooutcome: ['no outcome', 'An update writes these, unless their test is gone.'],
