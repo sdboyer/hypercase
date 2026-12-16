@@ -24,6 +24,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	"github.com/sdboyer/hypercase/internal/view"
+	"github.com/sdboyer/hypercase/internal/view/page"
 )
 
 // toyDir is the sheets toy's module, in this repository's working tree.
@@ -100,35 +101,61 @@ func TestViewModel(t *testing.T) {
 
 // TestViewPageGolden: the page of the sheets toy's step 11, read from the
 // working tree, is the same on every run, and testdata/sheets-view.html
-// records it. Its files include a .txt file, a .csv file and a file without
-// an extension, so the golden has the highlighted markup of each.
+// records it. The golden has the markup of chroma's CSV lexer, for a .csv
+// file, and of its plaintext lexer, for a .txt file or a file without an
+// extension, and no file of the page fell back to plain text.
 func TestViewPageGolden(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
-	page := ok(t, g, "step11", "view")
-	if again := ok(t, g, "step11", "view"); again != page {
+	got := ok(t, g, "step11", "view")
+	if again := ok(t, g, "step11", "view"); again != got {
 		t.Error("two runs over the same working tree wrote different pages")
 	}
-	golden(t, "sheets-view.html", page)
-	_, embedded, found := strings.Cut(page, `<script type="application/json" id="files">`)
+	golden(t, "sheets-view.html", got)
+	_, embedded, found := strings.Cut(got, `<script type="application/json" id="`+page.FilesID+`">`)
 	if !found {
 		t.Fatal("the page has no files")
 	}
 	embedded, _, _ = strings.Cut(embedded, "</script>")
-	var files map[string]map[string]json.RawMessage
+	var files map[string]map[string]page.File
 	if err := json.Unmarshal([]byte(embedded), &files); err != nil {
 		t.Fatalf("the page's files don't decode: %v", err)
 	}
-	exts := map[string]bool{}
-	for _, sections := range files {
-		for name := range sections {
-			exts[path.Ext(name)] = true
+	data := map[[2]string]string{}
+	for _, a := range model(t, g, "step11").Archives {
+		for _, s := range a.Sections {
+			data[[2]string{a.Path, s.Name}] = s.Data
 		}
 	}
-	for _, kind := range []struct{ ext, file string }{{".txt", ".txt file"}, {".csv", ".csv file"}, {"", "file without an extension"}} {
-		if !exts[kind.ext] {
-			t.Errorf("the page shows no %s, so the golden lacks its markup", kind.file)
+	var csv, plaintext bool
+	for archive, sections := range files {
+		for name, f := range sections {
+			if f.Plain != "" {
+				t.Errorf("%s: %s shows as plain text: %s", archive, name, f.Plain)
+			}
+			d, found := data[[2]string{archive, name}]
+			if !found {
+				t.Errorf("%s: the model has no section %s, which the page shows", archive, name)
+				continue
+			}
+			// chroma's plaintext lexer highlights a name without an extension.
+			plain, err := page.Highlight("plain", d)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch ext := path.Ext(name); {
+			case ext == ".csv" && f.HTML != plain.HTML:
+				csv = true
+			case (ext == ".txt" || ext == "") && f.HTML == plain.HTML:
+				plaintext = true
+			}
 		}
+	}
+	if !csv {
+		t.Error("no .csv file of the page has markup other than chroma's plaintext lexer's, so the golden lacks its CSV lexer's markup")
+	}
+	if !plaintext {
+		t.Error("no .txt file or file without an extension of the page has chroma's plaintext lexer's markup, so the golden lacks it")
 	}
 }
 
