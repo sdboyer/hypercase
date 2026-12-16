@@ -128,7 +128,7 @@ type runner struct {
 	stats       map[string]*testStats
 	owned       map[*perturbation]bool // the types' perturbations the package owns
 	products    map[*lift]*corpusType  // each file lift's product's corpus type
-	checks      []Check                // corpus checks and hypotheses, sorted by name
+	checks      []Check                // corpus checks, hypotheses and cross-checks, sorted by name
 	// predicateCorpora and predicatePaths are each hypothesis's
 	// predicate's corpus directories, sorted, and its path from each, by
 	// the hypothesis's name. classified is what each predicate said of each
@@ -356,6 +356,8 @@ func (r *runner) checkDescriptions(t *testing.T) {
 		case strings.TrimSpace(c.Description) != "":
 		case c.hypothesis != nil:
 			t.Errorf("the hypothesis %s has no description.\nAdd one: it says what the hypothesis claims, in prose.", c.Name)
+		case c.crossCheck != nil:
+			t.Errorf("the cross-check %s has no description.\nAdd one: it says what the cross-check's tests have in common, in prose.", c.Name)
 		default:
 			t.Errorf("the corpus check %s has no description.\nAdd one: it says what the check asserts, in prose.", c.Name)
 		}

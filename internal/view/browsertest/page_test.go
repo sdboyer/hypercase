@@ -3,6 +3,7 @@ package browsertest
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/url"
 	"os"
@@ -93,6 +94,43 @@ func eval[T any](t *testing.T, ctx context.Context, js string) T {
 		t.Fatalf("%s: %v", js, err)
 	}
 	return v
+}
+
+// until waits until a script's value on the page is true, for at most 5s,
+// and reports whether it came true; an error evaluating the script fails
+// the test, which goes on, and until reports false. Like eval, it
+// evaluates the script in the document the tab shows, where chromedp's
+// Poll names the execution context chromedp has recorded for the tab.
+// With chromedp made to update that record late, Poll failed just after
+// a load with "Cannot find context with specified id", and until didn't
+// (#184).
+func until(t testing.TB, ctx context.Context, js string) bool {
+	t.Helper()
+	ok, err := within(ctx, js, 5*time.Second)
+	if err != nil {
+		t.Errorf("waiting for %s: %v", js, err)
+		return false
+	}
+	return ok
+}
+
+// within evaluates a script on the page until its value is true or a
+// limit passes, and reports whether it came true. The script is the body
+// of a function defined outside the loop, so it sees none of the loop's
+// names, and a // comment at its end ends with its line. Each wait ends
+// at the next frame or after 20ms, whichever comes first, so the limit
+// applies on a page that draws no frames.
+func within(ctx context.Context, js string, limit time.Duration) (bool, error) {
+	return chromedp.Run(ctx, chromedp.Evaluate[bool](`(async (ok) => {
+  const end = Date.now() + `+strconv.FormatInt(limit.Milliseconds(), 10)+`;
+  while (!ok()) {
+    if (Date.now() > end) return false;
+    await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 20); });
+  }
+  return true;
+})(() => (
+`+js+`
+))`, chromedp.EvalAwaitPromise))
 }
 
 // jsString is s as a JavaScript string's literal.
@@ -221,7 +259,7 @@ func TestOpenFromMatrix(t *testing.T) {
 	}
 	// A dialog's close event comes as a task of its own, after the key's.
 	do(t, ctx, chromedp.KeyEvent(kb.Escape))
-	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](`!document.getElementById('case').open && !new URLSearchParams(location.hash.slice(1)).has('case')`, chromedp.WithPollingTimeout(5*time.Second))); err != nil {
+	if !until(t, ctx, `!document.getElementById('case').open && !new URLSearchParams(location.hash.slice(1)).has('case')`) {
 		t.Errorf("after Escape, the modal shows %+v, want it closed and the hash naming no case", shown(t, ctx))
 	}
 }
@@ -1007,7 +1045,7 @@ func TestTodoOpens(t *testing.T) {
 		t.Fatalf("after a click on its line, the modal shows %+v, want it open on %s at l=%s and r=%s", got, c.Address, c.L, c.R)
 	}
 	do(t, ctx, chromedp.KeyEvent(kb.Escape))
-	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](`!document.getElementById('case').open && document.activeElement && document.activeElement.matches(`+jsString(todoLine(c.Address))+`)`, chromedp.WithPollingTimeout(5*time.Second))); err != nil {
+	if !until(t, ctx, `!document.getElementById('case').open && document.activeElement && document.activeElement.matches(`+jsString(todoLine(c.Address))+`)`) {
 		t.Errorf("after Escape, the modal shows %+v and the focus is on %q, want it closed and the focus on the case's line", shown(t, ctx), eval[string](t, ctx, `document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : ''`))
 	}
 	do(t, ctx, chromedp.Click(chromedp.CSS(`[data-set="view"][data-v="matrix"]`)))
@@ -1289,8 +1327,8 @@ func TestTodoLinkHandles(t *testing.T) {
 		t.Fatalf("a link to %s opens %+v, want the modal open on it", other.Address, got)
 	}
 	do(t, ctx, chromedp.KeyEvent(kb.Escape))
-	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](`!document.getElementById('case').open && document.activeElement && document.activeElement.matches('#todo button[data-todo]')`, chromedp.WithPollingTimeout(5*time.Second))); err != nil {
-		t.Errorf("after Escape on %s, a case of no list (%v), the focus is on %q, want a line of the lists", other.Address, err, eval[string](t, ctx, `document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : ''`))
+	if !until(t, ctx, `!document.getElementById('case').open && document.activeElement && document.activeElement.matches('#todo button[data-todo]')`) {
+		t.Errorf("after Escape on %s, a case of no list, the modal shows %+v and the focus is on %q, want it closed and the focus on a line of the lists", other.Address, shown(t, ctx), eval[string](t, ctx, `document.activeElement ? document.activeElement.outerHTML.slice(0, 120) : ''`))
 	}
 }
 
@@ -1625,4 +1663,583 @@ func TestMatrixLayout(t *testing.T) {
 			t.Errorf("at %dpx, the legend is %.1fpx below the matrix, under a rule of %s, want 32px at least, under a rule of 1px", width, b.Gap, b.Rule)
 		}
 	}
+}
+
+// rowState is what the matrix shows of one input's row, and what the
+// page's hash keeps of its open axes.
+type rowState struct {
+	// Variants is how many rows of variants follow the input's row.
+	Variants int `json:"variants"`
+	// Spans is how many rows the row's entry under each test covers, and
+	// Totals whether that entry is a total over the rows below it, each in
+	// the matrix's order of tests, leaving out its first.
+	Spans  []int  `json:"spans"`
+	Totals []bool `json:"totals"`
+	// Handle is whether the row's handle for its variants shows them open.
+	Handle bool `json:"handle"`
+	// Vo is the inputs whose variants the hash says are open, and Keys the
+	// keys of the hash's matrix state.
+	Vo   []string `json:"vo"`
+	Keys []string `json:"keys"`
+	// HTML is the whole matrix.
+	HTML string `json:"html"`
+}
+
+// TestEntryOpensRow: a click on a hypercase's entry opens its input's
+// variants for every test, as the handle beside the input's name does: the
+// input's row then has a row for each variant below it, each test's entry
+// in it is a total over those rows and covers its own row alone, the handle
+// shows the variants open, and the hash names the input among those whose
+// variants are open and keeps nothing for the one hypercase. The matrix is
+// then the one a click on the handle makes. A click on any test's total in
+// the open row closes it again, whichever of the two opened it.
+func TestEntryOpensRow(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	archive := rowOf(t, m, "sheet/prices").Archive
+	// nv is how many variants the input has, its base among them.
+	nv := 0
+	for _, c := range m.Corpora {
+		for _, r := range c.Rows {
+			if r.Archive == archive {
+				nv++
+			}
+		}
+	}
+	if nv < 2 {
+		t.Fatalf("sheet/prices has %d variants, and the test needs two at least", nv)
+	}
+	// The matrix's first test, import, reaches no input of the row's group,
+	// so its entry stands for every row of the group and is in none of
+	// these.
+	tests := m.Matrix.Tests[1:]
+	pop, _ := json.Marshal([]string{"input", archive})
+	row := `document.querySelector(` + jsString(`#matrix tr:has(th.rh button.name[data-pop='`+string(pop)+`'])`) + `)`
+	const under = `((tr, j) => [...tr.querySelectorAll('td.c')].find(td => { const c = Number(td.dataset.rc.split(',')[1]); return c <= j && j < c + td.colSpan; }))`
+	ctx := tab(t)
+	state := func() rowState {
+		t.Helper()
+		return eval[rowState](t, ctx, `(() => {
+			const tr = `+row+`, tds = Array.from({ length: `+strconv.Itoa(len(tests))+` }, (_, j) => `+under+`(tr, j + 1));
+			let variants = 0;
+			for (let n = tr.nextElementSibling; n && n.classList.contains('r-variant'); n = n.nextElementSibling) variants++;
+			const st = JSON.parse(new URLSearchParams(location.hash.slice(1)).get('m') || '{}');
+			return {
+				variants, spans: tds.map(td => td ? td.rowSpan : 0), totals: tds.map(td => !!td && td.classList.contains('sub')),
+				handle: tr.querySelector('button[data-act="vo"]').classList.contains('open'),
+				vo: st.vo || [], keys: Object.keys(st).sort(), html: document.getElementById('matrix').innerHTML,
+			};
+		})()`)
+	}
+	click := func(test string) {
+		t.Helper()
+		eval[bool](t, ctx, `(`+under+`(`+row+`, `+strconv.Itoa(slices.Index(m.Matrix.Tests, test))+`).click(), true)`)
+	}
+	handle := func() {
+		t.Helper()
+		k, _ := json.Marshal(archive)
+		do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+	}
+	ones, all, none := make([]int, len(tests)), make([]bool, len(tests)), make([]bool, len(tests))
+	for i := range tests {
+		ones[i], all[i] = 1, true
+	}
+	check := func(what string, got rowState, open bool) {
+		t.Helper()
+		variants, totals, vo := 0, none, []string{}
+		if open {
+			variants, totals, vo = nv, all, []string{archive}
+		}
+		if got.Variants != variants || !slices.Equal(got.Spans, ones) || !slices.Equal(got.Totals, totals) || got.Handle != open {
+			t.Errorf("%s, the input's row has %d rows of variants below it, its entries under %q cover %v rows and are totals over the rows below: %v, and its handle shows the variants open: %v; want %d rows, each entry over 1 row, totals: %v, and the handle open: %v",
+				what, got.Variants, tests, got.Spans, got.Totals, got.Handle, variants, totals, open)
+		}
+		if !slices.Equal(got.Vo, vo) || slices.Contains(got.Keys, "ho") {
+			t.Errorf("%s, the hash says the variants of %q are open, in a state with the keys %q; want %q, and no key for one hypercase", what, got.Vo, got.Keys, vo)
+		}
+	}
+
+	do(t, ctx, load(page))
+	shut := state()
+	check("as the page opens", shut, false)
+	handle()
+	byHandle := state()
+	check("after a click on the row's handle", byHandle, true)
+	if byHandle.HTML == shut.HTML {
+		t.Fatal("the row's handle changes nothing of the matrix, and the test needs it to")
+	}
+
+	do(t, ctx, load(page))
+	click("evaluate")
+	byEntry := state()
+	check("after a click on the row's entry under evaluate", byEntry, true)
+	if byEntry.HTML != byHandle.HTML {
+		t.Errorf("after a click on the row's entry under evaluate, the matrix isn't the one a click on the row's handle makes: %d bytes, want the handle's %d", len(byEntry.HTML), len(byHandle.HTML))
+	}
+	click("calc")
+	if got := state(); got.HTML != shut.HTML {
+		check("after a click on the open row's total under calc", got, false)
+		t.Errorf("after a click on the open row's total under calc, the matrix isn't the one the page opened with: %d bytes, want %d", len(got.HTML), len(shut.HTML))
+	}
+	handle()
+	click("evaluate")
+	if got := state(); got.HTML != shut.HTML {
+		check("after a click on the total under evaluate of a row its handle opened", got, false)
+		t.Errorf("after a click on the total under evaluate of a row its handle opened, the matrix isn't the one the page opened with: %d bytes, want %d", len(got.HTML), len(shut.HTML))
+	}
+}
+
+// groups is what the matrix draws of its groups of rows: an input's row
+// and the rows open under it.
+type groups struct {
+	// Bad lists each header and entry whose indent or whose line below is
+	// not the one its place in a group asks for.
+	Bad []string `json:"bad"`
+	// Dotted is how many entries have a dotted line below, Indented how
+	// many are indented, Wide how many of the indented ones stand under
+	// more than one test, and Tall how many entries cover an input's row
+	// and rows under it.
+	Dotted   int `json:"dotted"`
+	Indented int `json:"indented"`
+	Wide     int `json:"wide"`
+	Tall     int `json:"tall"`
+	// Pad is the left padding of an entry in an input's row.
+	Pad string `json:"pad"`
+}
+
+// groupsJS reads the groups against the row headers' own levels, which
+// the page had before it drew groups: a row is under an input where its
+// header is of level 1 or 2.
+const groupsJS = `(() => {
+  const trs = [...document.querySelectorAll('#matrix tbody tr')];
+  const head = tr => tr.querySelector('th.rh');
+  const lvl = tr => { const th = head(tr); return th && th.classList.contains('lvl2') ? 2 : th && th.classList.contains('lvl1') ? 1 : 0; };
+  const inner = n => n + 1 < trs.length && lvl(trs[n + 1]) > 0;
+  const css = (e, p) => getComputedStyle(e)[p];
+  const out = { bad: [], dotted: 0, indented: 0, wide: 0, tall: 0, pad: '' };
+  const top = trs.find(tr => lvl(tr) === 0 && tr.querySelector('td.c'));
+  out.pad = css(top.querySelector('td.c'), 'paddingLeft');
+  trs.forEach((tr, i) => {
+    const th = head(tr);
+    if (th && css(th, 'borderBottomStyle') !== (inner(i) ? 'dotted' : 'solid')) out.bad.push('row ' + i + ' header: the line below is ' + css(th, 'borderBottomStyle'));
+    for (const td of tr.querySelectorAll('td.c')) {
+      const line = inner(i + td.rowSpan - 1) ? 'dotted' : 'solid', pad = lvl(tr) ? css(th, 'paddingLeft') : out.pad;
+      const at = 'row ' + i + ' entry ' + td.dataset.rc + ' over ' + td.rowSpan + ' rows';
+      if (css(td, 'borderBottomStyle') !== line) out.bad.push(at + ': the line below is ' + css(td, 'borderBottomStyle') + ', want ' + line);
+      if (css(td, 'paddingLeft') !== pad) out.bad.push(at + ': the indent is ' + css(td, 'paddingLeft') + ', want ' + pad);
+      if (css(td, 'borderBottomStyle') === 'dotted') out.dotted++;
+      if (css(td, 'paddingLeft') !== out.pad) { out.indented++; if (td.colSpan > 1) out.wide++; }
+      if (lvl(tr) === 0 && td.rowSpan > 1 && lvl(trs[i + 1]) > 0) out.tall++;
+    }
+  });
+  return out;
+})()`
+
+// TestRowGroups: an input's row and the rows open under it show as one
+// group. An entry in a variant's row is indented as far as that row's
+// header is, an entry under several tests as one included, and an entry in
+// an input's row is not. The line below a header or an entry is dotted
+// where the row below it is under the same input, and solid elsewhere: so
+// the group's last row ends in a solid line, and an entry that covers the
+// rows of several inputs, as the entry of a test that reaches none of them
+// does, takes the line of the last row it covers. With no input open, no
+// line is dotted and no entry indented. An entry a click acts on has no
+// mark in it.
+func TestRowGroups(t *testing.T) {
+	t.Parallel()
+	page, m := serve(t, toy(t), "")
+	ctx := tab(t)
+	do(t, ctx, load(page))
+	if got := eval[groups](t, ctx, groupsJS); len(got.Bad) > 0 || got.Dotted != 0 || got.Indented != 0 {
+		t.Errorf("with no input open, %d entries have a dotted line below and %d are indented, want none: %q", got.Dotted, got.Indented, got.Bad)
+	}
+	// stray has a variant whose entry stands under three tests as one, and
+	// twice is the last input of its row group, which import's one entry
+	// covers every row of.
+	for _, input := range []string{"sheet/stray", "sheet/twice"} {
+		k, _ := json.Marshal(rowOf(t, m, input).Archive)
+		do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+	}
+	got := eval[groups](t, ctx, groupsJS)
+	if len(got.Bad) > 0 {
+		t.Errorf("with stray and twice open, %d headers and entries are not drawn as their group asks:\n%s", len(got.Bad), strings.Join(got.Bad, "\n"))
+	}
+	if got.Dotted == 0 || got.Indented == 0 || got.Wide == 0 || got.Tall == 0 {
+		t.Errorf("with stray and twice open, %d entries have a dotted line below, %d are indented, %d of those under several tests, and %d cover an input's row and rows under it; the test needs one of each at least", got.Dotted, got.Indented, got.Wide, got.Tall)
+	}
+	if mark := eval[string](t, ctx, `getComputedStyle(document.querySelector('#matrix td.act'), '::after').content`); mark != "none" {
+		t.Errorf("an entry a click acts on has a mark in it, of the content %s, want none", mark)
+	}
+}
+
+// TestCrossCheckGroups: a cross-check by pattern pairs its tests in groups,
+// and the page draws each group as it draws a cross-check of the group's
+// tests. Each test's header has the cross-check with its own group's
+// counts, each entry of a group's test carries the group's sign for its
+// row, the pointer on an entry outlines its own group's tests and entries
+// alone, and the cross-check's popover from either group lists its
+// patterns and that group's tests. The model gives the groups: which tests
+// a pattern pairs is crosscheck.Pairs's to say, in TestPairs, and the toy's
+// tests have no names a pattern pairs, so these groups are of its tests,
+// under patterns of the form a project would give.
+func TestCrossCheckGroups(t *testing.T) {
+	t.Parallel()
+	_, m := serve(t, toy(t), "")
+	const (
+		divide = "step11/testdata/sheet/divide.txtar"
+		prices = "step11/testdata/sheet/prices.txtar"
+	)
+	tests := slices.Clone(m.Matrix.Tests)
+	if want := []string{"import", "calc", "parse", "format", "resolve", "evaluate"}; !slices.Equal(tests, want) {
+		t.Fatalf("the matrix's tests are %q, want %q", tests, want)
+	}
+	m.CrossChecks = []view.CrossCheck{{
+		Name: "twins", Description: view.Text{{Text: "Each test commits its twin's files."}}, Package: "step11",
+		Tests: []string{"*-twin", "*"}, Files: []string{},
+		Groups: []view.CrossCheckGroup{
+			{Tests: []string{"calc", "parse"}, Inputs: []view.CrossCheckInput{
+				{Input: "sheet/divide", Standing: "differs", Detail: []string{"values.txt"}},
+				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
+			}},
+			{Tests: []string{"format", "resolve"}, Inputs: []view.CrossCheckInput{
+				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
+			}},
+		},
+	}}
+	ctx := tab(t)
+	do(t, ctx, load(servePage(t, m)))
+
+	lines := eval[map[string][]string](t, ctx, `Object.fromEntries([...document.querySelectorAll('#matrix th.test')].map(th => [th.querySelector('button.name').textContent, [...th.querySelectorAll('.crosscheck')].map(x => x.textContent)]))`)
+	const first, second = "cross-check twins = 1 ≠ 1", "cross-check twins = 1"
+	for test, want := range map[string][]string{"import": {}, "calc": {first}, "parse": {first}, "format": {second}, "resolve": {second}, "evaluate": {}} {
+		if got := lines[test]; !slices.Equal(got, want) {
+			t.Errorf("under %s's name, the cross-checks are %q, want %q", test, got, want)
+		}
+	}
+	rowJS := func(archive string) string {
+		pop, _ := json.Marshal([]string{"input", archive})
+		return `document.querySelector(` + jsString(`#matrix tr:has(th.rh button.name[data-pop='`+string(pop)+`'])`) + `)`
+	}
+	const under = `((tr, j) => [...tr.querySelectorAll('td.c')].find(td => { const c = Number(td.dataset.rc.split(',')[1]); return c <= j && j < c + td.colSpan; }))`
+	entry := func(archive, test string) string {
+		return under + `(` + rowJS(archive) + `, ` + strconv.Itoa(slices.Index(tests, test)) + `)`
+	}
+	signs := func(archive string) string {
+		return eval[string](t, ctx, `(() => {
+			const names = `+jsString(strings.Join(tests, " "))+`.split(' '), tr = `+rowJS(archive)+`;
+			return [...tr.querySelectorAll('td.c')].filter(td => td.dataset.rc.split(',')[1] !== '0').map(td => {
+				const c = Number(td.dataset.rc.split(',')[1]);
+				return names.slice(c, c + td.colSpan).join('+') + ':' + [...td.querySelectorAll('.lks > .lk')].map(x => x.textContent).join('');
+			}).join(' ');
+		})()`)
+	}
+	for archive, want := range map[string]string{prices: "calc:= parse:= format:= resolve:= evaluate:", divide: "calc:≠ parse:≠ format: resolve: evaluate:"} {
+		if got := signs(archive); got != want {
+			t.Errorf("in %s's row, the signs are %q, want %q", archive, got, want)
+		}
+	}
+	outlined := func(js string) []string {
+		eval[bool](t, ctx, `(`+js+`).dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))`)
+		return eval[[]string](t, ctx, `(() => {
+			const names = `+jsString(strings.Join(tests, " "))+`.split(' ');
+			return [...document.querySelectorAll('#matrix .lk-on')].map(x => x.tagName === 'TH' ? 'test ' + x.querySelector('button.name').textContent : names[Number(x.dataset.rc.split(',')[1])]);
+		})()`)
+	}
+	if got, want := outlined(entry(prices, "calc")), []string{"test calc", "test parse", "calc", "parse"}; !slices.Equal(got, want) {
+		t.Errorf("with the pointer over calc's entry of prices, the page outlines %q, want calc's group alone, %q", got, want)
+	}
+	if got, want := outlined(entry(prices, "resolve")), []string{"test format", "test resolve", "format", "resolve"}; !slices.Equal(got, want) {
+		t.Errorf("with the pointer over resolve's entry of prices, the page outlines %q, want resolve's group alone, %q", got, want)
+	}
+	for _, test := range []string{"calc", "format"} {
+		do(t, ctx, chromedp.Click(`#matrix th.test:has(button.name[data-pop='["test","`+test+`"]']) .crosscheck button.name`))
+		got := eval[map[string]string](t, ctx, `Object.fromEntries([...document.querySelectorAll('#pop dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent]))`)
+		want := map[string]string{"patterns": "*-twin, *", "tests": map[string]string{"calc": "calc, parse", "format": "format, resolve"}[test]}
+		if got["patterns"] != want["patterns"] || got["tests"] != want["tests"] {
+			t.Errorf("the popover of the cross-check under %s's name says %q, want the patterns %q and the tests %q", test, got, want["patterns"], want["tests"])
+		}
+		eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
+	}
+}
+
+// TestCrossCheckSigns: a cross-check moves no test of the matrix. Each test a cross-check
+// names has the cross-check under its name, with how many inputs have each
+// standing, and a test two cross-checks name has both. In an input's row, the
+// entry of each of a cross-check's tests carries the cross-check's sign for the
+// input: = where the tests commit the same files, ≠ where a file differs,
+// and ? where only some of them have a case. So the signs show for tests
+// in different test groups with other tests between them, for a cross-check of
+// three tests, and in an entry that stands for several tests as one. An
+// entry under a test of two cross-checks carries a sign for each that covers
+// its row. An input's row shows the standing of its variants together,
+// and each variant's row its own. A row a cross-check covers nothing of has no
+// sign of it.
+// Under the pointer, or with the keyboard's focus, an entry outlines the
+// entries of its cross-checks' tests in its row and those tests' headers, one
+// of its signs those of its cross-check alone, and a cross-check's line in a header
+// the cross-check's tests and every entry with its sign. An entry's outline is
+// in the color of its sign. Where the entry under the pointer is of two
+// cross-checks, the second cross-check's entries and headers have a dashed line.
+// The cross-check's name opens a popover that lists the inputs that differ,
+// with the files, and those that are unpaired, with the test that has no
+// case. A case's panel has one section, cross-checks, whether its test is of
+// one cross-check or of several, with a line for each cross-check of its test that
+// covers its input, where each other test of the cross-check opens its own
+// case of the input. The legend names the signs. A page with no cross-check
+// has none of these.
+func TestCrossCheckSigns(t *testing.T) {
+	t.Parallel()
+	_, m := serve(t, toy(t), "")
+	const (
+		divide = "step11/testdata/sheet/divide.txtar"
+		loop   = "step11/testdata/sheet/loop.txtar"
+		prices = "step11/testdata/sheet/prices.txtar"
+		blank  = "step11/testdata/sheet/blank.txtar"
+		stray  = "step11/testdata/sheet/stray.txtar"
+	)
+	ctx := tab(t)
+	count := func(sel string) int {
+		return eval[int](t, ctx, `document.querySelectorAll(`+jsString(sel)+`).length`)
+	}
+	legend := func() bool {
+		return eval[bool](t, ctx, `[...document.querySelectorAll('#legend h4')].some(x => x.textContent === 'in the entries of a cross-check’s tests')`)
+	}
+	do(t, ctx, load(servePage(t, m)))
+	if n := count(`#matrix .crosscheck`) + count(`#matrix .lk`) + count(`#matrix [data-lk]`); n != 0 || legend() {
+		t.Errorf("a page with no cross-check has %d cross-check lines, signs and entries of a cross-check, and a legend group of the signs: %v; want none", n, legend())
+	}
+
+	// same is over two tests of different test groups, with three tests
+	// between them. also is over three tests, one of which same names.
+	tests := slices.Clone(m.Matrix.Tests)
+	if want := []string{"import", "calc", "parse", "format", "resolve", "evaluate"}; !slices.Equal(tests, want) {
+		t.Fatalf("the matrix's tests are %q, want %q", tests, want)
+	}
+	m.CrossChecks = []view.CrossCheck{
+		{
+			Name: "same", Description: view.Text{{Text: "calc and evaluate commit the same files."}}, Package: "step11",
+			Tests: []string{"evaluate", "calc"}, Files: []string{},
+			Groups: []view.CrossCheckGroup{{Tests: []string{"evaluate", "calc"}, Inputs: []view.CrossCheckInput{
+				{Input: "sheet/blank", Standing: "agrees", Detail: []string{}},
+				{Input: "sheet/divide", Standing: "agrees", Detail: []string{}},
+				{Input: "sheet/divide/perturbation/looped", Standing: "differs", Detail: []string{"values.txt"}},
+				{Input: "sheet/loop", Standing: "unpaired", Detail: []string{"evaluate"}},
+			}}},
+		},
+		{
+			Name: "also", Description: view.Text{{Text: "calc, format and resolve print the same values."}}, Package: "step11",
+			Tests: []string{"calc", "format", "resolve"}, Files: []string{"values.txt"},
+			Groups: []view.CrossCheckGroup{{Tests: []string{"calc", "format", "resolve"}, Inputs: []view.CrossCheckInput{
+				{Input: "sheet/divide", Standing: "differs", Detail: []string{"values.txt"}},
+				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
+			}}},
+		},
+	}
+	m.Matrix = view.NewMatrix(m)
+	if !slices.Equal(m.Matrix.Tests, tests) {
+		t.Fatalf("with the cross-checks, the matrix's tests are %q, want them as they were, %q", m.Matrix.Tests, tests)
+	}
+	do(t, ctx, load(servePage(t, m)))
+
+	// Each test's header has its cross-checks, and no other's.
+	lines := eval[map[string][]string](t, ctx, `Object.fromEntries([...document.querySelectorAll('#matrix th.test')].map(th => [th.querySelector('button.name').textContent, [...th.querySelectorAll('.crosscheck')].map(x => x.textContent)]))`)
+	const same, also = "cross-check same = 2 ≠ 1 ? 1", "cross-check also = 1 ≠ 1"
+	for test, want := range map[string][]string{"import": {}, "calc": {same, also}, "parse": {}, "format": {also}, "resolve": {also}, "evaluate": {same}} {
+		if got := lines[test]; !slices.Equal(got, want) {
+			t.Errorf("under %s's name, the cross-checks are %q, want %q", test, got, want)
+		}
+	}
+	if !legend() {
+		t.Error("the legend has no group of a cross-check's signs")
+	}
+
+	// rowJS finds the row of an input, or the nth row after it, and
+	// under finds the row's entry that stands under a test, which may
+	// stand under the tests beside it too.
+	rowJS := func(archive string, n int) string {
+		pop, _ := json.Marshal([]string{"input", archive})
+		return `(() => {
+			let tr = document.querySelector(` + jsString(`#matrix tr:has(th.rh button.name[data-pop='`+string(pop)+`'])`) + `);
+			for (let n = 0; tr && n < ` + strconv.Itoa(n) + `; n++) tr = tr.nextElementSibling;
+			return tr;
+		})()`
+	}
+	const under = `((tr, j) => [...tr.querySelectorAll('td.c')].find(td => { const c = Number(td.dataset.rc.split(',')[1]); return c <= j && j < c + td.colSpan; }))`
+	at := func(test string) string { return strconv.Itoa(slices.Index(tests, test)) }
+	// signs is the signs of each test's entry in a row, in the matrix's
+	// order, the tests of one entry joined by a +. It leaves out import,
+	// which reaches no input of these rows, so its entry stands for all
+	// of them and starts in the first.
+	signs := func(archive string, n int) string {
+		return eval[string](t, ctx, `(() => {
+			const tr = `+rowJS(archive, n)+`;
+			if (!tr) return 'no row';
+			const names = `+jsString(strings.Join(tests, " "))+`.split(' ');
+			return [...tr.querySelectorAll('td.c')].filter(td => td.dataset.rc.split(',')[1] !== '0').map(td => {
+				const c = Number(td.dataset.rc.split(',')[1]);
+				return names.slice(c, c + td.colSpan).join('+') + ':' + [...td.querySelectorAll('.lks > .lk')].map(x => x.textContent).join('');
+			}).join(' ');
+		})()`)
+	}
+	open := func(archive string) {
+		k, _ := json.Marshal(archive)
+		do(t, ctx, chromedp.Click(chromedp.CSS(`#matrix button[data-act="vo"][data-k='`+string(k)+`']`)))
+	}
+	for _, tt := range []struct {
+		what, archive string
+		row           int
+		want          string
+	}{
+		{"an input with a variant that differs under one cross-check, and that differs under the other", divide, 0, "calc:≠≠ parse: format:≠ resolve:≠ evaluate:≠"},
+		{"an input that is unpaired", loop, 0, "calc:? parse: format: resolve: evaluate:?"},
+		{"an input that one cross-check covers", prices, 0, "calc:= parse: format:= resolve:= evaluate:"},
+		{"an input whose entries under three tests show as one", blank, 0, "calc:= parse: format+resolve+evaluate:="},
+		{"an input no cross-check covers", stray, 0, "calc: parse: format+resolve+evaluate:"},
+	} {
+		if got := signs(tt.archive, tt.row); got != tt.want {
+			t.Errorf("%s: the signs are %q, want %q", tt.what, got, tt.want)
+		}
+	}
+	open(divide)
+	for _, tt := range []struct {
+		what string
+		row  int
+		want string
+	}{
+		{"the input's row, over its variants", 0, "calc:≠≠ parse: format:≠ resolve:≠ evaluate:≠"},
+		{"the base, which agrees under one cross-check and differs under the other", 1, "calc:=≠ parse: format:≠ resolve:≠ evaluate:="},
+		{"the variant that differs", 2, "calc:≠ parse: format: resolve: evaluate:≠"},
+		{"a variant no cross-check covers", 3, "calc: parse: format: resolve: evaluate:"},
+	} {
+		if got := signs(divide, tt.row); got != tt.want {
+			t.Errorf("%s: the signs are %q, want %q", tt.what, got, tt.want)
+		}
+	}
+
+	// outlined is what the page outlines: each test's header, and each
+	// entry by its row and the first test it stands under, with the
+	// standing whose color it is outlined in. A dashed line is said.
+	outlined := func() []string {
+		return eval[[]string](t, ctx, `(() => {
+			const names = `+jsString(strings.Join(tests, " "))+`.split(' ');
+			const line = x => x.classList.contains('lk-n1') ? ' dashed' : x.classList.contains('lk-n2') ? ' dotted' : '';
+			const standing = x => ['agrees', 'differs', 'unpaired'].filter(st => x.classList.contains('lk-on-' + st)).join('+');
+			const row = tr => (tr.querySelector('th.rh button.name') || tr.querySelector('th.rh')).textContent.trim().replace(/\s+/g, ' ');
+			return [...document.querySelectorAll('#matrix .lk-on')].map(x => x.tagName === 'TH' ? 'test ' + x.querySelector('button.name').textContent + line(x)
+				: row(x.parentElement) + ' × ' + names[Number(x.dataset.rc.split(',')[1])] + ' ' + standing(x) + line(x));
+		})()`)
+	}
+	point := func(what, js string, want []string) {
+		t.Helper()
+		eval[bool](t, ctx, `(`+js+`).dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))`)
+		if got := outlined(); !slices.Equal(got, want) {
+			t.Errorf("with the pointer over %s, the page outlines %q, want %q", what, got, want)
+		}
+	}
+	entry := func(archive string, n int, test string) string {
+		return under + `(` + rowJS(archive, n) + `, ` + at(test) + `)`
+	}
+	point("calc's entry of loop, which one cross-check covers", entry(loop, 0, "calc"),
+		[]string{"test calc", "test evaluate", "loop × calc unpaired", "loop × evaluate unpaired"})
+	point("the corner, which is of no cross-check", `document.querySelector('#matrix th.corner')`, []string{})
+	point("calc's entry of divide, which both cross-checks cover", entry(divide, 0, "calc"),
+		[]string{"test calc", "test format dashed", "test resolve dashed", "test evaluate", "divide × calc differs", "divide × format differs dashed", "divide × resolve differs dashed", "divide × evaluate differs"})
+	point("the second sign of calc's entry of divide", entry(divide, 0, "calc")+`.querySelectorAll('.lk')[1]`,
+		[]string{"test calc dashed", "test format dashed", "test resolve dashed", "divide × calc differs dashed", "divide × format differs dashed", "divide × resolve differs dashed"})
+	point("calc's entry of divide's base, which agrees under one cross-check and differs under the other", entry(divide, 1, "calc"),
+		[]string{"test calc", "test format dashed", "test resolve dashed", "test evaluate", "base × calc agrees", "base × format differs dashed", "base × resolve differs dashed", "base × evaluate agrees"})
+	// The outline is drawn as its classes say: in the color of the
+	// entry's sign, and dashed for the second cross-check.
+	if got, want := eval[[]bool](t, ctx, `(() => {
+		const css = (x, p) => getComputedStyle(x)[p];
+		const calc = `+entry(divide, 1, "calc")+`, format = `+entry(divide, 1, "format")+`;
+		return [css(calc, 'outlineColor') === css(calc.querySelector('.lk-agrees'), 'color'), css(calc, 'outlineStyle') === 'solid',
+			css(format, 'outlineColor') === css(format.querySelector('.lk-differs'), 'color'), css(format, 'outlineStyle') === 'dashed'];
+	})()`), []bool{true, true, true, true}; !slices.Equal(got, want) {
+		t.Errorf("calc's entry of the base is outlined in its sign's color with a solid line, and format's in its sign's color with a dashed line: %v, want %v", got, want)
+	}
+	point("the entry of blank under three tests", entry(blank, 0, "evaluate"),
+		[]string{"test calc", "test evaluate", "blank × calc agrees", "blank × format agrees"})
+	point("the corner", `document.querySelector('#matrix th.corner')`, []string{})
+	eval[bool](t, ctx, `(`+entry(loop, 0, "evaluate")+`.focus(), true)`)
+	if got, want := outlined(), []string{"test calc", "test evaluate", "loop × calc unpaired", "loop × evaluate unpaired"}; !slices.Equal(got, want) {
+		t.Errorf("with the keyboard's focus on evaluate's entry of loop, the page outlines %q, want %q", got, want)
+	}
+	eval[bool](t, ctx, `document.querySelector('#matrix th.test[data-lk="0"] .crosscheck').dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))`)
+	if got, want := eval[[]int](t, ctx, `[document.querySelectorAll('#matrix th.lk-on').length, document.querySelectorAll('#matrix td.lk-on').length, document.querySelectorAll('#matrix td[data-lk~="0"]').length, document.querySelectorAll('#matrix td[data-lk="1"].lk-on').length]`), []int{2, 0, 0, 0}; got[0] != want[0] || got[1] == 0 || got[1] != got[2] || got[3] != 0 {
+		t.Errorf("with the pointer over the cross-check under evaluate's name, the page outlines %d headers and %d entries, %d of them of the other cross-check alone, of %d entries with the cross-check's sign; want its two tests' headers and every entry with its sign", got[0], got[1], got[3], got[2])
+	}
+
+	// The cross-check's name opens its popover.
+	do(t, ctx, chromedp.Click(`#matrix th.test[data-lk="0"] .crosscheck button.name`))
+	got := eval[[]string](t, ctx, `[...document.querySelectorAll('#pop h3, #pop ul.drill li')].map(x => x.textContent)`)
+	want := []string{"same cross-check", "≠ sheet/divide/perturbation/looped in values.txtevaluate calc", "? sheet/loop no case under evaluate"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the cross-check's popover lists %q, want %q", got, want)
+	}
+	eval[bool](t, ctx, `(document.getElementById('pop').hidePopover(), true)`)
+
+	// The base's case under calc has one section of cross-checks, with a line
+	// for each, and evaluate's name in the first opens evaluate's case of
+	// the base, whose section has its one cross-check.
+	crossCheckLines := func() []string {
+		return eval[[]string](t, ctx, `[...document.querySelectorAll('#case .chead .dim')].filter(x => /^cross-checks?$/.test(x.querySelector('.lab').textContent)).flatMap(x => ['section ' + x.querySelector('.lab').textContent, ...[...x.querySelectorAll('.val .cl')].map(c => c.textContent)])`)
+	}
+	eval[bool](t, ctx, `(`+entry(divide, 1, "calc")+`.click(), true)`)
+	if got, want := crossCheckLines(), []string{"section cross-checks", "= same the same files as evaluate", "≠ also values.txt differs among this test and format, resolve"}; !slices.Equal(got, want) {
+		t.Errorf("the panel of calc's case of the base has the cross-check lines %q, want %q", got, want)
+	}
+	do(t, ctx, chromedp.Click(`#case .chead .dim .val button.link[data-open]`))
+	if got, want := crossCheckLines(), []string{"section cross-checks", "= same the same files as calc"}; !slices.Equal(got, want) {
+		t.Errorf("after a click on evaluate in the cross-check's line, the panel has the cross-check lines %q, want those of evaluate's case, %q", got, want)
+	}
+}
+
+// failures is a testing.TB that records what fails it, and goes on.
+type failures struct {
+	testing.TB
+	errors, fatals []string
+}
+
+func (f *failures) Errorf(format string, args ...any) {
+	f.errors = append(f.errors, fmt.Sprintf(format, args...))
+}
+
+func (f *failures) Fatalf(format string, args ...any) {
+	f.fatals = append(f.fatals, fmt.Sprintf(format, args...))
+}
+
+// TestUntil: until's wait ends at its limit on a page that draws no
+// frames; its script sees none of the wait's own names, and can end in a
+// // comment; and a script that throws fails the test, which goes on,
+// with the script and its error, and until reports false.
+func TestUntil(t *testing.T) {
+	t.Parallel()
+	t.Run("no frames", func(t *testing.T) {
+		ctx := tab(t)
+		eval[bool](t, ctx, `window.requestAnimationFrame = () => 0, true`)
+		if ok, err := within(ctx, `false`, 100*time.Millisecond); ok || err != nil {
+			t.Errorf("on a page that draws no frames, within of false gives %v, %v; want false, and no error", ok, err)
+		}
+	})
+	t.Run("names", func(t *testing.T) {
+		ctx := tab(t)
+		eval[bool](t, ctx, `globalThis.end = true`)
+		for _, js := range []string{`end === true`, `true // the script's own comment`} {
+			if ok, err := within(ctx, js, 100*time.Millisecond); !ok || err != nil {
+				t.Errorf("within of %q gives %v, %v; want true, and no error", js, ok, err)
+			}
+		}
+	})
+	t.Run("throws", func(t *testing.T) {
+		ctx := tab(t)
+		const js = `(() => { throw new Error('no such state'); })()`
+		f := &failures{TB: t}
+		if until(f, ctx, js) {
+			t.Errorf("until of a script that throws reports true, want false")
+		}
+		if len(f.fatals) != 0 || len(f.errors) != 1 || !strings.Contains(f.errors[0], js) || !strings.Contains(f.errors[0], "no such state") {
+			t.Errorf("until of a script that throws fails the test with errors %q and fatal errors %q; want one error, with the script and its error, and no fatal one", f.errors, f.fatals)
+		}
+	})
 }

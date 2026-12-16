@@ -1,0 +1,25 @@
+[package]
+name = "step04"
+description = "Step 4 of the walkthrough: properties and positions."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Go's step04/sheetcorpus package: the project's declarations, which every
+# package over the step's corpus root shares.
+[lib]
+path = "sheetcorpus/lib.rs"
+
+[[test]]
+name = "evaluate_test"
+harness = false
+
+[dependencies]
+hypercase.workspace = true
+jenny.workspace = true
+sheet.workspace = true

@@ -30,7 +30,8 @@ const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "root
 // names it; and what is no registry is refused as none. Marshal sorts a
 // test's paths by corpus, and keeps each path's lifts in their order,
 // the nearest to the test first, writing none as [], sorts the corpus
-// checks by name, and records whether each suite has a probe. A registry
+// checks by name, keeps a cross-check's tests, by name or by pattern, in
+// their order and sorts its files, and records whether each suite has a probe. A registry
 // the update couldn't have written is refused: one whose paths it
 // couldn't have planned, that records an Inputs registration refuses,
 // that lists a corpus check twice, or that doesn't say whether a suite
@@ -52,8 +53,19 @@ func TestParse(t *testing.T) {
 	for _, c := range got.Checks {
 		names = append(names, c.Name)
 	}
-	if want := []string{"circular", "codes", "failed"}; !slices.Equal(names, want) || got.Checks[1].Hypothesis != nil || got.Checks[2].Hypothesis != nil {
-		t.Errorf("the corpus checks and hypotheses are written as %+v, want %q, the last two with no hypothesis", got.Checks, want)
+	if want := []string{"circular", "codes", "failed", "same"}; !slices.Equal(names, want) || got.Checks[1].Hypothesis != nil || got.Checks[2].Hypothesis != nil || got.Checks[3].Hypothesis != nil {
+		t.Errorf("the corpus checks, hypotheses and cross-checks are written as %+v, want %q, the last three with no hypothesis", got.Checks, want)
+	}
+	// Marshal keeps a cross-check's tests in the order declared, and sorts the
+	// files it compares. No other check has a cross-check.
+	if c := got.Checks[3].CrossCheck; c == nil || !slices.Equal(c.Tests, []string{"evaluate", "calc"}) || !slices.Equal(c.Files, []string{"error.txt", "values.txt"}) || got.Checks[0].CrossCheck != nil || got.Checks[1].CrossCheck != nil {
+		t.Errorf("the cross-check same is written as %+v, and the checks as %+v", c, got.Checks)
+	}
+	// A cross-check that gives its tests by pattern reads back as written.
+	patterned := parseNow()
+	patterned.Checks[3].CrossCheck.Tests = []string{"*-iterative", "*", "go-*"}
+	if p, err := Parse(patterned.Marshal()); err != nil || !slices.Equal(p.Checks[3].CrossCheck.Tests, []string{"*-iterative", "*", "go-*"}) {
+		t.Errorf("a cross-check by pattern reads back as %+v, %v; want its patterns in their order", p, err)
 	}
 	// Marshal sorts a hypothesis's predictions by test, and its
 	// predicate's corpora and paths by corpus.
@@ -165,7 +177,7 @@ func parseNow() Registry {
 			Predicate: &Predicate{Description: "Finds a cycle.", Consumes: "*example.com/m.Parsed", Corpora: []string{"sheet", "csv"},
 				Paths: []Path{{Corpus: "sheet", Lifts: []string{"parse"}}, {Corpus: "csv", Lifts: []string{"parse", "import"}}}},
 			Predictions: []Prediction{{Test: "resolve", P: "passed; codes S201", AntiP: "passed"}, {Test: "evaluate", P: "stopped resolve"}},
-		}}},
+		}}, {Name: "same", Description: "evaluate and calc give the same files.", CrossCheck: &CrossCheck{Tests: []string{"evaluate", "calc"}, Files: []string{"values.txt", "error.txt"}}}},
 	}
 }
 
@@ -219,18 +231,25 @@ var byHand = []struct {
 	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths = nil }, "the predicate of the hypothesis circular runs over testdata/csv/ and testdata/sheet/, and has paths from none, where a registry gives each predicate one path from each corpus it runs over, in the same order"},
 	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths[1].Lifts = []string{"nosuch"} }, "the predicate of the hypothesis circular's path from testdata/sheet/ names nosuch, and the registry lists no lift of that name, where every lift on a predicate's path is one its package registers"},
 	{func(r *Registry) { r.Checks[0].Hypothesis.Predicate.Paths[1].Lifts = []string{"parse", "parse"} }, "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each lift before it once"},
+	{func(r *Registry) { r.Checks[0].CrossCheck = r.Checks[3].CrossCheck }, "the check circular is both a hypothesis and a cross-check, where a check is one or the other, or neither"},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests = r.Checks[3].CrossCheck.Tests[:1] }, "the cross-check same names fewer than two tests, where a cross-check relates two tests or more"},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "" }, `the cross-check same gives the test "", which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other`},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "ca*" }, `the cross-check same gives the test "ca*", which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other`},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "evaluate" }, "the cross-check same gives the test evaluate twice, where a cross-check gives each of its tests once"},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests[1] = "*-iterative" }, "the cross-check same gives evaluate and *-iterative, a name and a pattern, where a cross-check gives every test by name or every test by pattern"},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Tests = []string{"*", "*-iterative"} }, "the cross-check same gives * first, where the first pattern picks the tests the cross-check pairs and * would pick every test"},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Files[1] = "" }, "the cross-check same lists a file with no name, where each file a cross-check compares has a path"},
+	{func(r *Registry) { r.Checks[3].CrossCheck.Files[1] = "error.txt" }, "the cross-check same lists the file error.txt twice, where a cross-check lists each file it compares once"},
 }
 
 // TestParseAny: a registry of today's format reads in today's form; one
 // with a key no format has, without a corpus root or with a null one, is
 // no registry; and a format older than Oldest or newer than Format is a
-// FormatError that names it. Oldest is Format, so no test here gives
-// ParseAny a registry of an older format it reads, with or without a key
-// a later format added: none exists until a format after Oldest adds one.
-// Parse still reads Format alone. ParseAny refuses what Parse refuses:
-// each of byHand's edits breaks one of Parse's checks, each check is
-// broken by one of them, and an edited registry, given at each format, is
-// refused with the check's error.
+// FormatError that names it. Parse still reads Format alone. ParseAny
+// refuses what Parse refuses: each of byHand's edits breaks one of Parse's
+// checks, each check is broken by one of them, and an edited registry,
+// given at each format that has the key the check reads, is refused with
+// the check's error.
 func TestParseAny(t *testing.T) {
 	now := Registry{CorpusRoot: ".", Codes: true, Positions: true, Suites: []Suite{{Name: "evaluate", Classifier: &Classifier{Name: "div-zero", Description: "Divides by zero."},
 		Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv", Lifts: []string{"import"}}}, Probe: new(true),
@@ -317,7 +336,7 @@ func TestParseAny(t *testing.T) {
 		check := parseChecks[by[0]]
 		broken[by[0]] = true
 		want := check(r).Error()
-		for f := Oldest; f <= Format; f++ {
+		for f := max(Oldest, checkSince[checkName(check)]); f <= Format; f++ {
 			if _, err := ParseAny(at(r, f)); err == nil || err.Error() != want {
 				t.Errorf("a format %d registry, edited by hand to break %s: got %v, want %q", f, checkName(check), err, want)
 			}
@@ -329,6 +348,11 @@ func TestParseAny(t *testing.T) {
 		}
 	}
 }
+
+// checkSince is the format that added the key one of Parse's checks reads,
+// for each check of a key a format after Oldest added. A registry of an
+// older format has no such key, so no edit of it breaks the check.
+var checkSince = map[string]int{"checkCrossChecks": 15}
 
 // checkName names one of Parse's checks.
 func checkName(check func(*Registry) error) string {
@@ -368,6 +392,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // the person changing them knows, so no update rewrites the sum.
 var keySums = map[int]string{
 	14: "3b648d6e7e2a93fb10ba9c69ea9181f1a1d08625aa72f3dffa0ce2c38ca9bdc4",
+	15: "9d4917c37dc1461f571778ca4e80ed5baff73f5633979fc321a37cb7a65915fe",
 }
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
@@ -378,8 +403,7 @@ var keySums = map[int]string{
 // it holds, is in added, at that format. A registry of each format, holding
 // every key its format holds, reads, and with any key a later format
 // added, null or not, is refused as no registry, by that key and the
-// format that added it. Oldest is Format, so added is empty and that last
-// refusal runs for no key, until a format after Oldest adds one.
+// format that added it.
 // HYPERCASE_UPDATE_GOLDEN=1 writes today's format's keys.
 func TestFormatKeys(t *testing.T) {
 	now := []byte(strings.Join(registrytest.KeyPaths(t, reflect.TypeFor[Registry]()), "\n") + "\n")
@@ -443,8 +467,9 @@ func TestFormatKeys(t *testing.T) {
 	// A registry that holds every key, and that the update could have
 	// written, so that ParseAny's checks of what it holds pass: its lift is
 	// named apart from its suite, the suite's path and the hypothesis's
-	// predicate's pass through the lift, and each output declaration
-	// records one of the statements of Inputs.
+	// predicate's pass through the lift, each output declaration records
+	// one of the statements of Inputs, and the cross-check is a check of its own,
+	// of two tests, since no check is both a hypothesis and a cross-check.
 	g := registrytest.Populated(t, reflect.TypeFor[Registry]()).Interface().(Registry)
 	g.Lifts[0].Name = "y"
 	g.Lifts[0].Paths[0].Lifts = []string{}
@@ -453,6 +478,8 @@ func TestFormatKeys(t *testing.T) {
 	for _, o := range []*Output{&g.Suites[0].Outputs[0], &g.Lifts[0].Outputs[0], &g.Lifts[0].ProductFiles[0]} {
 		o.Inputs = InputsAll
 	}
+	g.Checks[0].CrossCheck = nil
+	g.Checks = append(g.Checks, Check{Name: "z", Description: "x", CrossCheck: &CrossCheck{Tests: []string{"x", "y"}, Files: []string{"x"}}})
 	var full any
 	if err := json.Unmarshal(g.Marshal(), &full); err != nil {
 		t.Fatal(err)

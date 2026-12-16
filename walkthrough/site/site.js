@@ -111,6 +111,13 @@
   document.addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+    // A reference in the prose is a span with the role of a button, so that
+    // it wraps with its sentence. The keys that press a button press it.
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('span.ref')) {
+      e.preventDefault();
+      e.target.click();
+      return;
+    }
     const rel = e.key === 'ArrowLeft' ? 'prev' : e.key === 'ArrowRight' ? 'next' : null;
     if (!rel) return;
     const a = document.querySelector(`a[rel="${rel}"]`);

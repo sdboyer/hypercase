@@ -1,0 +1,28 @@
+The script states malformed, and parse accepts it.
+-- in/calc/error --
+D1: not a number
+-- flaws --
+malformed
+-- out/calc/error.txt --
+D1: not a number
+-- out/calc/inputs --
+error.txt
+-- out/calc/outcome --
+passed
+reads malformed
+-- out/evaluate/inputs --
+-- out/evaluate/outcome --
+passed
+-- out/format/inputs --
+trail.txt
+-- out/format/outcome --
+passed
+-- out/format/trail.txt --
+parse
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed
+-- out/resolve/inputs --
+-- out/resolve/outcome --
+passed
+reads circular dangling

@@ -114,6 +114,55 @@
   const sections = new Map(M.archives.map(a => [a.path, new Map(a.sections.map(s => [s.name, s]))]));
   const caseOf = (c, test) => { const r = rows.get(c); return r ? r.cases.find(x => x.test === test) : undefined; };
   const hkey = (archive, test) => archive + '\u0000' + test;
+  // ---- cross-checks ----
+  // A cross-check says that the cases of each group of tests it pairs, of
+  // each input, commit the same files. So it states one relation for each
+  // group and each input the group covers, between the hypercases of the
+  // group's tests, with a standing. CROSS has a cross-check's groups each
+  // as a cross-check of its own, with the group's tests and inputs, and the
+  // tests as the cross-check gives them, by name or by pattern, as given;
+  // the page draws and counts a group as it would a cross-check of those
+  // tests. crossCheckAt is the list of the relations, each group's by the
+  // input, and crossChecksOf the groups that have a test, by the test.
+  const CROSS = M.crossChecks.flatMap(cl => cl.groups.map(g => ({ ...cl, given: cl.tests, tests: g.tests, inputs: g.inputs })));
+  const crossCheckAt = CROSS.map(cl => new Map(cl.inputs.map(x => [x.input, x])));
+  const crossChecksOf = new Map();
+  CROSS.forEach((cl, ci) => cl.tests.forEach(t => crossChecksOf.set(t, [...(crossChecksOf.get(t) || []), ci])));
+  // LINK is the sign of a cross-check's standing. The matrix draws it in the
+  // entry of each of the cross-check's tests, wherever the test stands.
+  const LINK = { agrees: '=', differs: '≠', unpaired: '?' };
+  const LINK_WORDS = { agrees: 'the tests commit the same files', differs: 'some file differs', unpaired: 'only some of the tests have a case' };
+  const linkMark = (standing, title, ci) => `<span class="lk lk-${standing}"${ci === undefined ? '' : ` data-ci="${ci}"`}${title ? ` title="${esc(title)}"` : ''}>${LINK[standing]}</span>`;
+  const andList = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+  // crossCheckStanding is a cross-check's standing over rows: a variant's row gives
+  // its variant, and an input's row every variant of the input. Over one
+  // variant, it is the variant's own. Over more, it is theirs together,
+  // which differs where one differs, is unpaired where one is and none
+  // differs, and otherwise agrees. It is null where the cross-check covers
+  // none of them.
+  function crossCheckStanding(rs, ci) {
+    const at = crossCheckAt[ci], cl = CROSS[ci];
+    const ins = new Set(rs.flatMap(r => r.kind === 'variant' ? [r.input.variants[r.v].input] : r.kind === 'input' ? r.input.variants.map(v => v.input) : []));
+    const got = [...ins].map(i => at.get(i)).filter(Boolean);
+    if (!got.length) return null;
+    const n = st => got.filter(x => x.standing === st).length;
+    const standing = n('differs') ? 'differs' : n('unpaired') ? 'unpaired' : 'agrees';
+    let title;
+    if (got.length > 1) title = `of ${plural(got.length, 'variant')}: ${[n('agrees') && `${n('agrees')} agree`, n('differs') && `${n('differs')} differ`, n('unpaired') && `${n('unpaired')} unpaired`].filter(Boolean).join(', ')}`;
+    else if (standing === 'agrees') title = `${andList(cl.tests)} commit the same files for ${got[0].input}`;
+    else if (standing === 'differs') title = `${andList(cl.tests)} differ for ${got[0].input}: ${got[0].detail.join(', ')}`;
+    else title = `${andList(got[0].detail)} ${got[0].detail.length === 1 ? 'has' : 'have'} no case of ${got[0].input}`;
+    return { standing, title: `cross-check ${cl.name}: ${title}` };
+  }
+  // crossCheckMarks is the relations an entry is in, and their signs: for each
+  // cross-check that names a test the entry is under, the test itself and not a
+  // variant of it, the cross-check's standing over the entry's rows. rel is
+  // those relations, each a cross-check and its standing.
+  function crossCheckMarks(sp) {
+    const cis = [...new Set(sp.dtests.filter(d => d.tv === null && !d.fold && !d.gone).flatMap(d => crossChecksOf.get(d.test) || []))].sort((a, b) => a - b);
+    const marks = cis.map(ci => ({ ci, st: crossCheckStanding(sp.rows, ci) })).filter(x => x.st);
+    return { rel: marks.map(x => ({ ci: x.ci, standing: x.st.standing })), html: marks.length ? `<span class="lks">${marks.map(x => linkMark(x.st.standing, x.st.title, x.ci)).join('')}</span>` : '' };
+  }
   const changes = new Map();
   const memberChanges = new Map(); // archive, test, input → member change
   if (C) for (const h of C.hypercases) {
@@ -266,7 +315,7 @@
   // view is the view the page shows, todo or matrix; tp are the to-do
   // items whose prose shows, by key, and tw the to-do lists whose
   // explanation does.
-  const S = { view: 'matrix', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), ho: new Map(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
+  const S = { view: 'matrix', mode: 'expand', click: 'expand', vo: new Set(), po: new Set(), to: new Set(), align: '', sel: null, l: null, r: null, dm: '', pop: null, ui: false, ut: false, uv: new Set(), tp: new Set(), tw: new Set() };
   let act = null; // a click the hash asks the page to make once, as it loads
   // The hash is a query: view, matrix where the page shows the matrix;
   // case, the modal's case by its address, l and r its handles' stages, dm
@@ -285,13 +334,6 @@
       // An axis is kept open only where it opens: for an input or a test
       // the revision has, whose axis has more than one member.
       for (const [k, axis] of [['vo', 'v'], ['po', 'p'], ['to', 't']]) if (Array.isArray(h[k])) S[k] = new Set(h[k].filter(x => expandable(axis, x)));
-      // A hypercase's clicks are kept only for an input and a test the
-      // revision has, each axis once, and only of the axes it expands, so
-      // the rows and the handles agree.
-      if (Array.isArray(h.ho)) for (const x of h.ho) {
-        const o = Array.isArray(x) && x.length === 3 && inputs.has(x[0]) && testAt.has(x[1]) ? [...new Set(String(x[2]))].filter(a => expands.get(hkey(x[0], x[1])).has(a)).join('') : '';
-        if (o) S.ho.set(hkey(x[0], x[1]), o);
-      }
       if (typeof h.align === 'string') S.align = h.align;
       if (Array.isArray(h.pop)) S.pop = h.pop;
       if (h.act && Array.isArray(h.act.hypercase)) act = h.act;
@@ -315,7 +357,7 @@
   }
   if (!isShown(S.sel)) S.sel = null;
   const remember = () => {
-    const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], ho: [...S.ho].map(([k, o]) => [...k.split('\u0000'), o]), align: S.align, pop: S.pop };
+    const h = { mode: S.mode, click: S.click, vo: [...S.vo], po: [...S.po], to: [...S.to], align: S.align, pop: S.pop };
     if (C) Object.assign(h, { ui: S.ui, ut: S.ut, uv: [...S.uv] });
     const q = [];
     if (S.view === 'todo') q.push('view=todo');
@@ -404,7 +446,7 @@
         `<option value="${esc(o.k)}"${o.k === S.align ? ' selected' : ''}>${esc(o.v.kind === 'base' ? 'base' : `${KIND[o.v.kind]} ${o.v.name}`)} (${o.made}${o.declined || o.missing || o.unrecorded ? `, ${noVariantN(o.declined, o.missing, o.unrecorded)}` : ''}${o.gone ? `, ${o.gone} only before` : ''})</option>`).join('') + '</select></label>';
     } else {
       html += `<span class="ctl">${fw('a click on a hypercase')} ${seg('click', S.click, [
-        ['expand', 'expand', 'Expands the hypercase’s axes that have more than one member, for it alone.'],
+        ['expand', 'expand', 'Opens or closes the input’s variants and paths, for every test, and the test’s variants, for every input.'],
         ['drill', 'cases', 'As a pivot table does: headers expand, and a click on a hypercase lists its cases.'],
       ])}</span>`;
       // A level control is there for each axis that opens somewhere.
@@ -416,37 +458,19 @@
 
   // ---- the layout: the rows and the display tests the matrix shows ----
   // openAxes returns the axes open for one hypercase: of those it
-  // expands, those its input's or its test's header opens, and those a
-  // click on the hypercase opened for it alone. What another hypercase
-  // opens is never among them, so what a hypercase shows depends on its
-  // own clicks and the headers. An axis of one member is never open, even
-  // under a header that opens it for others: an input can have two paths
-  // to one test's group and one to another's.
+  // expands, those open for its input, its variants and its paths, and for
+  // its test, its variants. An input's axis is open or closed for every
+  // hypercase of the input at once, and a test's for every hypercase of the
+  // test: the header's handle, the level control and a click on any one of
+  // their entries all open and close the same thing. An axis of one member
+  // is never open, even where it is open for others: an input can have two
+  // paths to one test's group and one to another's.
   function openAxes(archive, test) {
-    const o = S.ho.get(hkey(archive, test)) || '', ex = expands.get(hkey(archive, test));
-    return { v: ex.has('v') && (S.vo.has(archive) || o.includes('v')), p: ex.has('p') && (S.po.has(archive) || o.includes('p')), t: ex.has('t') && (S.to.has(test) || o.includes('t')) };
-  }
-  // ofAxis reports whether a hypercase's key is of an input's axis, its
-  // variants or paths, or of a test's, its variants.
-  const ofAxis = (hk, axis, k) => axis === 't' ? hk.endsWith('\u0000' + k) : hk.startsWith(k + '\u0000');
-  // axisShown reports whether some hypercase opens an axis of an input or
-  // a test, so its rows or its display tests show.
-  function axisShown(axis, k) {
-    if ({ v: S.vo, p: S.po, t: S.to }[axis].has(k)) return true;
-    for (const [hk, o] of S.ho) if (o.includes(axis) && ofAxis(hk, axis, k) && testShown(hk.slice(hk.indexOf('\u0000') + 1))) return true;
-    return false;
-  }
-  // closeAxis closes an axis of an input or a test where clicks opened it
-  // for one hypercase, or, with no k, every one's.
-  function closeAxis(axis, k) {
-    for (const [hk, o] of [...S.ho]) {
-      if (!o.includes(axis) || (k !== undefined && !ofAxis(hk, axis, k))) continue;
-      const n = o.replace(axis, '');
-      if (n) S.ho.set(hk, n); else S.ho.delete(hk);
-    }
+    const ex = expands.get(hkey(archive, test));
+    return { v: ex.has('v') && S.vo.has(archive), p: ex.has('p') && S.po.has(archive), t: ex.has('t') && S.to.has(test) };
   }
   // A display test is what the matrix shows across: a test, or, where a
-  // hypercase opens its variant axis, its total and each of its variants.
+  // test's variants are open, its total and each of its variants.
   // Each is in a group, tg, of groups,
   // the groups of tests the matrix shows: the model's, or, given a base,
   // those with a test the page shows, as the model orders them, each with
@@ -455,13 +479,12 @@
   // test only the base has shows on its own, gone.
   // testShown reports whether the matrix shows a test's display test: given a
   // base, one that changed or only one revision has, or, where ut shows
-  // them, any. A click that opened a hypercase of a test the fold hides
-  // opens nothing until the fold opens.
+  // them, any.
   const testShown = name => { if (!C) return true; const to = testOrder.get(name); return !!to && !!(to.mark || to.gone || to.new || S.ut); };
   function displayTests() {
     const out = [], groups = [];
     const push = (tg, gi, t) => {
-      if (axisShown('t', t.name)) {
+      if (S.to.has(t.name)) {
         out.push({ tg, g: gi, test: t.name, tv: null, total: true });
         t.variants.forEach((v, vi) => out.push({ tg, g: gi, test: t.name, tv: vi }));
       } else out.push({ tg, g: gi, test: t.name, tv: null });
@@ -510,7 +533,7 @@
           // the base's.
           const gin = goneInputs.get(io.archive);
           const input = { archive: gin.archive, corpus: gin.corpus, name: gin.name, variants: gin.variants };
-          const vOpen = expandable('v', io.archive) && axisShown('v', io.archive);
+          const vOpen = expandable('v', io.archive) && S.vo.has(io.archive);
           if (S.mode === 'align') {
             const gv = gin.variants.find(x => alignKey(x) === S.align);
             if (gv) out.push({ kind: 'gone', g: gi, input, gi: gin, gone: gv, aligned: true });
@@ -959,7 +982,9 @@
         span[i][j] = { rs: hgt, cs: w, row: drows[i], rows: drows.slice(i, i + hgt), dtests: dtests.slice(j, j + w) };
       }
     }
-    layout = { dtests, drows, grid, span, tgroups };
+    // rel is the relations each entry is in, by the entry's row and
+    // display test, for the pointer to find.
+    layout = { dtests, drows, grid, span, tgroups, rel: new Map() };
 
     let html = '<table class="hx"><thead><tr>';
     const hrows = anyTV ? 3 : 2;
@@ -981,21 +1006,31 @@
       }
       const t = tests.find(x => x.t.name === dtest.test).t;
       const c = decls.get(t.name) || {};
-      const open = axisShown('t', t.name), shown = open;
+      const open = S.to.has(t.name), shown = open;
       const tag = c.kind === 'lift' ? ' ' + fw('converter') : '';
       // A test's variants have a handle where they have more than one
       // member.
       const toggle = expandable('t', t.name) ? `<div><button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button></div>` : '';
       const added = to && to.new ? only('after') : { cls: '', title: '' };
+      // Each cross-check that names the test is under its name, with how many
+      // inputs have each standing. The cross-check's name opens the cross-check.
+      const cis = crossChecksOf.get(t.name) || [];
+      const lines = cis.map(ci => {
+        const cl = CROSS[ci];
+        const n = st => cl.inputs.filter(x => x.standing === st).length;
+        const counts = ['agrees', 'differs', 'unpaired'].filter(st => n(st)).map(st => `${linkMark(st, LINK_WORDS[st])} ${n(st)}`).join(' ');
+        return `<div class="crosscheck" data-ci="${ci}" title="${esc(`cross-check ${cl.name}: ${andList(cl.tests)} commit the same files for each input`)}">${fw('cross-check')} <button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button> <span class="lkn">${counts}</span></div>`;
+      }).join('');
+      const lk = cis.length ? ` data-lk="${cis.join(' ')}"` : '';
       html += shown
-        ? `<th class="test${added.cls}"${added.title} colspan="${1 + t.variants.length}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}</th>`
-        : `<th class="test${added.cls}"${added.title} rowspan="${anyTV ? 2 : 1}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}</th>`;
+        ? `<th class="test${added.cls}"${added.title}${lk} colspan="${1 + t.variants.length}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}${lines}</th>`
+        : `<th class="test${added.cls}"${added.title}${lk} rowspan="${anyTV ? 2 : 1}">${dot}<button class="name" ${data('pop', ['test', t.name])}>${esc(t.name)}</button>${tag}${toggle}${lines}</th>`;
     }
     html += '</tr>';
     if (anyTV) {
       html += '<tr>';
       for (const dtest of shownTests) {
-        if (dtest.gone || !axisShown('t', dtest.test)) continue;
+        if (dtest.gone || !S.to.has(dtest.test)) continue;
         const t = tests.find(x => x.t.name === dtest.test).t;
         const j = dtests.findIndex(c => c.test === t.name && c.total);
         html += `<th class="tv${subtotals(j) ? ' total' : ''}" title="every variant of ${esc(t.name)}">${fw('total')}</th>` + t.variants.map(v => `<th class="tv">${v === t.name ? fw('base') : nm(v)}</th>`).join('');
@@ -1006,9 +1041,16 @@
     // The variants whose rows show, by input, those only the base has
     // among them.
     const shownInputs = new Set(drows.map(x => x.kind === 'variant' ? x.input.variants[x.v].input : x.kind === 'gone' ? x.gone.input : null));
+    // An input's row and the rows open under it are one group. depth is
+    // how far a row is under its input, as its header's indent has it: a
+    // variant's row, or a path's under the input, 1, and a path's under a
+    // variant, 2. inner reports whether the line under a row is inside a
+    // group: the row below it is under the same input.
+    const depth = r => r.aligned || !['variant', 'gone', 'vfold', 'path'].includes(r.kind) ? 0 : r.kind === 'path' && r.v !== null ? 2 : 1;
+    const inner = i => i + 1 < drows.length && depth(drows[i + 1]) > 0;
     drows.forEach((r, i) => {
       if (r.kind === 'group') { html += groupRow(r, dtests, tgroups); return; }
-      html += `<tr class="r-${r.kind}${grid[i].some(c => c.subRow) ? ' total' : ''}">${rowHeader(r)}`;
+      html += `<tr class="r-${r.kind}${grid[i].some(c => c.subRow) ? ' total' : ''}${inner(i) ? ' within' : ''}">${rowHeader(r)}`;
       dtests.forEach((dtest, j) => {
         const sp = span[i][j];
         if (!sp) return;
@@ -1023,7 +1065,14 @@
         const acts = !!clickAction(r, dtest, c, sp.dtests);
         // A total's tint gives way to an unreached or absent entry's look.
         const sub = c.sub && !/^(u|abs)\b/.test(cls) ? ' sub' : '';
-        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}</td>`;
+        // An entry under a test of a cross-check carries the cross-check's sign for
+        // its rows, whatever stands beside it.
+        const lk = crossCheckMarks(sp);
+        if (lk.rel.length) layout.rel.set(`${i},${j}`, lk.rel);
+        // An entry is indented as its row's header is, and the line under
+        // it is the one under the last row it covers.
+        const grp = `${depth(r) ? ` child${depth(r)}` : ''}${inner(i + sp.rs - 1) ? ' within' : ''}`;
+        html += `<td class="c ${cls}${sub}${sel}${acts ? ' act' : ''}${grp}"${sp.rs > 1 ? ` rowspan="${sp.rs}"` : ''}${sp.cs > 1 ? ` colspan="${sp.cs}"` : ''} data-rc="${i},${j}"${lk.rel.length ? ` data-lk="${lk.rel.map(x => x.ci).join(' ')}"` : ''}${acts ? ' tabindex="0"' : ''} title="${esc(title)}">${body}${lk.html}</td>`;
       });
       html += '</tr>';
     });
@@ -1097,7 +1146,7 @@
     if (r.kind === 'input') {
       const nv = input.variants.length, nd = input.variants.filter(v => v.declined).length, nmiss = input.variants.filter(v => v.missing).length, nu = input.variants.filter(v => v.unrecorded).length;
       const np = pathExtent(r.g);
-      const vo = axisShown('v', input.archive), po = axisShown('p', input.archive);
+      const vo = S.vo.has(input.archive), po = S.po.has(input.archive);
       // Each of the input's axes has a handle where it has more than one
       // member.
       const ng = C ? (gone.get(input.archive) || []).length : 0;
@@ -1144,7 +1193,12 @@
       item('<b class="sub-key">n</b>', 'total', 'the total of the entries below it or beside it'),
       ...(C ? [item('<span class="cb">n</span>', 'unchanged', 'nothing changed')] : []),
     ]);
-    document.getElementById('legend').innerHTML = marks + deltas.join('') + shows;
+    // The signs of a cross-check show where the revision has one.
+    const links = CROSS.length ? group('in the entries of a cross-check’s tests', [
+      ...['agrees', 'differs', 'unpaired'].map(st => item(linkMark(st), st, LINK_WORDS[st] + ' for the input')),
+      item('<span class="lk-key"></span>', 'outlined', 'with the pointer on an entry, the entries the cross-check relates to it, in the sign’s color'),
+    ]) : '';
+    document.getElementById('legend').innerHTML = marks + deltas.join('') + shows + links;
   }
 
   // ---- the to-do view: what to do about the revision, or the change ----
@@ -1405,6 +1459,28 @@
     return `<h3>${nm(name)} × ${nm(test)}</h3><p>${totalChange(h)} ${esc(totalWords(h))}</p><ul class="drill">` +
       [...h.members].sort((a, b) => order.indexOf(a.input) - order.indexOf(b.input)).map(m => `<li>${markDot(m.mark)}${glyphs(m.kinds)} ${vlabel(m, data('open', [archive, m.input, test]))} ${fromHTML(m)}<div class="since">${changeHTML(m)}</div></li>`).join('') + '</ul>';
   }
+  // crossCheckPop says what a cross-check relates and compares, how many inputs
+  // have each standing, and which inputs differ or are unpaired, each
+  // with the files that differ or the tests that have no case. A test's
+  // name beside an input that differs opens its case.
+  function crossCheckPop(i) {
+    const cl = CROSS[i];
+    if (!cl) return '';
+    const of = st => cl.inputs.filter(x => x.standing === st);
+    const counts = ['agrees', 'differs', 'unpaired'].map(st => `${linkMark(st)} ${of(st).length} ${fw(st, '', LINK_WORDS[st])}`).join(' · ');
+    const cases = x => { const r = rows.get(x.input); return r ? cl.tests.map(t => `<button class="link" ${data('open', [r.archive, x.input, t])}>${esc(t)}</button>`).join(' ') : ''; };
+    return `<h3>${nm(cl.name)} ${fw('cross-check', '', 'tests whose cases of each input commit the same files')}</h3>` +
+      (plain(cl.description) ? `<p>${prose(text(cl.description))}</p>` : '') +
+      dl([
+        ['owner', nm(cl.package)],
+        ...(cl.given[0].includes('*') ? [['patterns', cl.given.map(nm).join(', ')]] : []),
+        ['tests', cl.tests.map(nm).join(', ')],
+        ['compares', cl.files.length ? cl.files.map(nm).join(', ') : fw('every file', '', 'each file a case commits, its outcome and its inputs file among them')],
+        ['inputs', counts],
+      ]) +
+      (of('differs').length ? `<h4>${fw('differs')}</h4><ul class="drill">` + of('differs').map(x => `<li>${linkMark('differs')} ${nm(x.input)} ${fw('in')} ${x.detail.map(nm).join(', ')}<div class="since">${cases(x)}</div></li>`).join('') + '</ul>' : '') +
+      (of('unpaired').length ? `<h4>${fw('unpaired')}</h4><ul class="drill">` + of('unpaired').map(x => `<li>${linkMark('unpaired')} ${nm(x.input)} ${fw('no case under')} ${x.detail.map(nm).join(', ')}</li>`).join('') + '</ul>' : '');
+  }
   // findingsPop lists the corpus checks whose findings changed, each with
   // its findings only at the base and only at the head.
   function findingsPop() {
@@ -1426,7 +1502,7 @@
   }
   const POPS = {
     input: k => inputPop(k[0]), test: k => testPop(k[0]), drill: k => drillPop(k[0], k.slice(1)), problems: k => problemsPop(k[0]),
-    findings: () => C ? findingsPop() : '', unplaced: () => C ? unplacedPop() : '',
+    findings: () => C ? findingsPop() : '', unplaced: () => C ? unplacedPop() : '', crosscheck: k => crossCheckPop(k[0]),
   };
   function openPop(key, anchor) {
     const pop = document.getElementById('pop');
@@ -1696,6 +1772,7 @@
       inputLine(inputLabel(f.input), v),
       ['test', nm(test)],
       ['outcome', outcomeWords(kase, ran, test)],
+      crossCheckLines(archive, row.input, test),
       kase.gap && (kase.misplaced
         ? ['misplaced gap', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gap belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
         : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
@@ -1703,6 +1780,25 @@
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);
+  }
+  // crossCheckLines is the section of a case's cross-checks, one section whether
+  // it has one cross-check or several: a line for each cross-check that names the
+  // case's test and covers its input, with the cross-check's standing for the
+  // input and the cross-check's other tests. Each of those that has a case of
+  // the input opens it. It is null for a case of no cross-check.
+  function crossCheckLines(archive, input, test) {
+    const lines = (crossChecksOf.get(test) || []).map(ci => {
+      const cl = CROSS[ci], x = crossCheckAt[ci].get(input);
+      if (!x) return '';
+      const link = t => caseOf(input, t) ? `<button class="link" ${data('open', [archive, input, t])}>${esc(t)}</button>` : nm(t);
+      const others = cl.tests.filter(t => t !== test);
+      const has = others.filter(t => !x.detail.includes(t));
+      const says = x.standing === 'agrees' ? `${fw('the same files as')} ${others.map(link).join(', ')}`
+        : x.standing === 'differs' ? `${x.detail.map(nm).join(', ')} ${fw(others.length === 1 ? 'differs from' : 'differs among this test and')} ${others.map(link).join(', ')}`
+        : `${fw('no case under')} ${x.detail.map(nm).join(', ')}` + (has.length ? ` ${fw('a case under')} ${has.map(link).join(', ')}` : '');
+      return `<span class="cl">${linkMark(x.standing, LINK_WORDS[x.standing], ci)} <button class="name" ${data('pop', ['crosscheck', ci])}>${esc(cl.name)}</button> ${says}</span>`;
+    }).filter(Boolean);
+    return lines.length ? ['cross-checks', lines.join('')] : null;
   }
   // compassHTML is the four nearest cases the view opens, each a button,
   // which the arrow keys press too.
@@ -1977,7 +2073,7 @@
     const names = [...new Set(dtests.map(x => x.test))];
     // only is the hypercase's one member whose case the panel shows, where
     // it has one.
-    const open = c.h.members.filter(opens).length;
+    const cases = c.h.members.filter(opens).length;
     const only = c.h.members.findIndex(opens);
     const openOnly = () => openCase([archive, r.input.variants[only].input, dtest.test]);
     if (S.click === 'drill') {
@@ -1985,32 +2081,28 @@
       // variant the probe skipped, every other variant stopped or making
       // none, opens it; one that changed lists its members, to show the
       // changes.
-      const lone = open === 1 && ['case', 'na'].includes(c.h.members[only].standing) &&
+      const lone = cases === 1 && ['case', 'na'].includes(c.h.members[only].standing) &&
         c.h.members.every(m => opens(m) || ['stopped', 'declined', 'missing', 'unrecorded'].includes(m.standing));
       if (lone && !c.change) return openOnly;
       return () => openPop(['drill', archive, ...names], entryElement(r, dtest));
     }
-    // A click opens or closes the axes of the entry's hypercases alone, of
-    // each the axes it expands, those with more than one member; an axis a
-    // header opens for every hypercase is none a click toggles.
-    const byHeader = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
-    const hs = names.map(test => ({ test, want: [...expands.get(hkey(archive, test))].filter(a => !byHeader(a, test)) }));
+    // A click opens or closes the axes the entry's hypercases expand,
+    // those with more than one member, as the handles in the headers do:
+    // the input's variants and paths, for every test, and each test's
+    // variants, for every input.
+    const open = (a, test) => a === 't' ? S.to.has(test) : (a === 'v' ? S.vo : S.po).has(archive);
+    const axes = names.flatMap(test => [...expands.get(hkey(archive, test))].map(a => ({ a, test })));
     // With no axis to expand, a hypercase that changed lists its members,
     // as the other switch does, to show the changes, and one that didn't
     // opens its one member's case, where the panel shows it.
-    if (!hs.some(x => x.want.length) && c.change) return () => openPop(['drill', archive, ...names], entryElement(r, dtest));
-    if (!hs.some(x => x.want.length)) return open === 1 ? openOnly : null;
+    if (!axes.length && c.change) return () => openPop(['drill', archive, ...names], entryElement(r, dtest));
+    if (!axes.length) return cases === 1 ? openOnly : null;
     return () => {
-      // It toggles the clicks of the hypercases it picks axes of alone: it
-      // opens those axes, or, where they are all open, closes every axis a
-      // click opened for them. One it picks no axis of keeps its clicks.
-      const picked = hs.filter(x => x.want.length);
-      const shut = picked.every(x => x.want.every(a => (S.ho.get(hkey(archive, x.test)) || '').includes(a)));
-      for (const x of picked) {
-        const k = hkey(archive, x.test);
-        let o = S.ho.get(k) || '';
-        for (const a of x.want) if (!o.includes(a)) o += a;
-        if (shut) S.ho.delete(k); else S.ho.set(k, o);
+      // It opens those axes, or, where they are all open, closes them.
+      const shut = axes.every(x => open(x.a, x.test));
+      for (const { a, test } of axes) {
+        const set = { v: S.vo, p: S.po, t: S.to }[a], k = a === 't' ? test : archive;
+        if (shut) set.delete(k); else set.add(k);
       }
       render();
     };
@@ -2088,7 +2180,6 @@
     if (lv) {
       const set = S[lv.dataset.level], axis = { vo: 'v', po: 'p', to: 't' }[lv.dataset.level];
       set.clear();
-      if (lv.dataset.v !== '1') closeAxis(axis);
       // It opens the axis of each input or test where it has more than
       // one member.
       if (lv.dataset.v === '1') for (const k of axis === 't' ? X.tests : [...X.rows.flatMap(g => g.inputs.map(i => i.archive)), ...goneInputs.keys()]) if (expandable(axis, k)) set.add(k);
@@ -2097,10 +2188,8 @@
     }
     const a = t.closest('[data-act]');
     if (a) {
-      const k = JSON.parse(a.dataset.k), axis = { vo: 'v', po: 'p', to: 't' }[a.dataset.act];
-      // A handle shows its axis open wherever some hypercase opens it, and
-      // closes it there too.
-      if (axisShown(axis, k)) { S[a.dataset.act].delete(k); closeAxis(axis, k); } else S[a.dataset.act].add(k);
+      const k = JSON.parse(a.dataset.k), set = S[a.dataset.act];
+      if (set.has(k)) set.delete(k); else set.add(k);
       render();
       return;
     }
@@ -2225,6 +2314,42 @@
   };
   document.addEventListener('mouseover', e => point(e.target));
   document.addEventListener('focusin', e => { if (dlg.contains(e.target)) point(e.target); });
+  // relate outlines the relations of the matrix's entry or test under
+  // the pointer, or with the keyboard's focus. From an entry, that is the
+  // entries of its cross-checks' tests in the entry's rows, and those tests'
+  // headers; from a test's header, the cross-check's tests and every entry in
+  // a relation of the cross-check. A sign, or a cross-check's line in a header,
+  // gives its own cross-check alone, and anything else in the entry or header
+  // every cross-check of it. An entry is outlined in the color of its
+  // relation's standing, as its sign is. The line tells the cross-checks of
+  // the entry or header apart: solid for the first, dashed for the
+  // second, dotted for the third, and so on around.
+  const RELATED = ['lk-on', 'lk-on-agrees', 'lk-on-differs', 'lk-on-unpaired', 'lk-n1', 'lk-n2'];
+  let relAt = null, relOne = null;
+  const relate = el => {
+    const at = el && el.closest ? el.closest('#matrix [data-lk]') : null;
+    const one = at ? el.closest('[data-ci]') : null;
+    if (at === relAt && one === relOne) return;
+    relAt = at; relOne = one;
+    document.querySelectorAll('#matrix .lk-on').forEach(x => x.classList.remove(...RELATED));
+    if (!at) return;
+    const mine = at.dataset.lk.split(' ');
+    const cis = one && at.contains(one) ? [one.dataset.ci] : mine;
+    const rowsOf = td => { const i = Number(td.dataset.rc.split(',')[0]); return [i, i + td.rowSpan]; };
+    const rows = at.tagName === 'TD' ? rowsOf(at) : null;
+    for (const x of document.querySelectorAll('#matrix [data-lk]')) {
+      const of = x.dataset.lk.split(' ');
+      const ci = cis.find(c => of.includes(c));
+      if (ci === undefined) continue;
+      const entry = x.tagName === 'TD';
+      if (rows && entry) { const [a, b] = rowsOf(x); if (a >= rows[1] || b <= rows[0]) continue; }
+      const n = mine.indexOf(ci) % 3;
+      x.classList.add('lk-on', ...(n ? ['lk-n' + n] : []));
+      if (entry) x.classList.add('lk-on-' + layout.rel.get(x.dataset.rc).find(r => String(r.ci) === ci).standing);
+    }
+  };
+  document.addEventListener('mouseover', e => relate(e.target));
+  document.addEventListener('focusin', e => relate(e.target));
 
   render();
   // inputRow and displayTest are an input's row and a test's display test, an input

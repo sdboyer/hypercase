@@ -1,0 +1,24 @@
+[package]
+name = "tutorial-step07"
+description = "Step 7 of the tutorial: variants."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+# The step's one test target is its corpus test, evaluate_test.rs, of which
+# parse_test.rs is a module, as Go's package step07 is two test files.
+autotests = false
+
+[lints]
+workspace = true
+
+[[test]]
+name = "evaluate_test"
+harness = false
+
+[dev-dependencies]
+hypercase.workspace = true
+jenny.workspace = true
+sheet.workspace = true
+tutorial.workspace = true

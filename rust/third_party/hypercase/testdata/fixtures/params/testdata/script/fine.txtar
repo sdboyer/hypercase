@@ -1,0 +1,11 @@
+A script every test reads.
+-- in/calc/out/values.txt --
+calc 1
+-- out/calc/inputs --
+values.txt
+  in/calc/out/values.txt
+-- out/calc/outcome --
+passed
+reads malformed
+-- out/calc/values.txt --
+calc 1

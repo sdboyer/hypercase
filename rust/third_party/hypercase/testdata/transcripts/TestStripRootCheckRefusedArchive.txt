@@ -1,0 +1,419 @@
+# the update, run until a pass changes nothing; that pass:
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        parse ran on plain
+        resolve ran on plain
+        parse ran on plain
+        resolve ran on plain
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/import
+                --- PASS: TestCorpus/export/prices/variant/doubled/parse
+                --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/parse
+            --- PASS: TestCorpus/script/plain/resolve
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/parse
+                --- PASS: TestCorpus/script/plain/variant/more/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/cases
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- PASS: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
+                --- PASS: TestCorpus/export/prices/variant/doubled/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/evaluate
+            --- PASS: TestCorpus/script/plain/list
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/evaluate
+                --- PASS: TestCorpus/script/plain/variant/more/list
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/products
+PASS
+$ edit testdata/export/Bad.txtar  # a copy of prices, under a name that breaks the naming rule
+$ edit testdata/export/Bad.txtar  # a removed test's outcome
+$ go test  # strip-a
+    testdata/export/Bad.txtar is no archive a run reads: the archive's name, "Bad", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
+        Rename the archive.
+    testdata/export/Bad.txtar: the archive's name breaks the naming rule, so none of its cases run. The root-package check reports it.
+    the corpus check cases can't read its cases: testdata/export/Bad.txtar: the archive's name breaks the naming rule
+        Fix what the message names. No check runs, and an update writes no findings.
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        parse ran on plain
+        resolve ran on plain
+        parse ran on plain
+        resolve ran on plain
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/import
+                --- PASS: TestCorpus/export/prices/variant/doubled/parse
+                --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/parse
+            --- PASS: TestCorpus/script/plain/resolve
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/parse
+                --- PASS: TestCorpus/script/plain/variant/more/resolve
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/cases
+FAIL
+[exit 1]
+$ hypercase strip --root . --test nobody
+hypercase strip: --test nobody matches no section that strip removes under the module-root corpus. Only archives that it leaves as they are hold out/nobody/… or via/nobody/…, at any level, or can't be read:
+testdata/export/Bad.txtar: the archive's name, "Bad", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it. Rename the archive.
+Fix them, then run hypercase strip --test nobody again.
+[exit 1]
+$ edit testdata/export/copy.txtar  # the archive renamed, as the message says
+$ rm testdata/export/Bad.txtar  # 
+$ go test  # strip-a
+    testdata/export/copy.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
+        + export/copy evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
+        + export/copy import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]
+        + export/copy list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
+        + export/copy parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
+        + export/copy resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+        + export/copy/perturbation/louder evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
+        + export/copy/perturbation/louder import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]
+        + export/copy/perturbation/louder list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
+        + export/copy/perturbation/louder parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
+        + export/copy/perturbation/louder resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+        + export/copy/variant/doubled evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
+        + export/copy/variant/doubled import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]
+        + export/copy/variant/doubled list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
+        + export/copy/variant/doubled parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
+        + export/copy/variant/doubled resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+          export/prices evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
+          export/prices import: passed; reads unterminated; the lift import of .; states []; files [inputs outcome]
+          export/prices list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+    what ran, in order:
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        parse ran on plain
+        resolve ran on plain
+        parse ran on plain
+        resolve ran on plain
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/copy
+            --- PASS: TestCorpus/export/copy/import
+            --- PASS: TestCorpus/export/copy/parse
+            --- PASS: TestCorpus/export/copy/resolve
+            --- PASS: TestCorpus/export/copy/variant/doubled
+                --- PASS: TestCorpus/export/copy/variant/doubled/import
+                --- PASS: TestCorpus/export/copy/variant/doubled/parse
+                --- PASS: TestCorpus/export/copy/variant/doubled/resolve
+            --- PASS: TestCorpus/export/copy/perturbation/louder
+                --- PASS: TestCorpus/export/copy/perturbation/louder/import
+                --- PASS: TestCorpus/export/copy/perturbation/louder/parse
+                --- PASS: TestCorpus/export/copy/perturbation/louder/resolve
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/import
+                --- PASS: TestCorpus/export/prices/variant/doubled/parse
+                --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/parse
+            --- PASS: TestCorpus/script/plain/resolve
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/parse
+                --- PASS: TestCorpus/script/plain/variant/more/resolve
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/cases
+FAIL
+[exit 1]
+$ hypercase strip --root . --test nobody
+testdata/export/copy.txtar: removed 1 section
+Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
+# the update, run until a pass changes nothing; that pass:
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        parse ran on plain
+        resolve ran on plain
+        parse ran on plain
+        resolve ran on plain
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/copy
+            --- PASS: TestCorpus/export/copy/import
+            --- PASS: TestCorpus/export/copy/parse
+            --- PASS: TestCorpus/export/copy/resolve
+            --- PASS: TestCorpus/export/copy/variant/doubled
+                --- PASS: TestCorpus/export/copy/variant/doubled/import
+                --- PASS: TestCorpus/export/copy/variant/doubled/parse
+                --- PASS: TestCorpus/export/copy/variant/doubled/resolve
+            --- PASS: TestCorpus/export/copy/perturbation/louder
+                --- PASS: TestCorpus/export/copy/perturbation/louder/import
+                --- PASS: TestCorpus/export/copy/perturbation/louder/parse
+                --- PASS: TestCorpus/export/copy/perturbation/louder/resolve
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/import
+                --- PASS: TestCorpus/export/prices/variant/doubled/parse
+                --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/parse
+            --- PASS: TestCorpus/script/plain/resolve
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/parse
+                --- PASS: TestCorpus/script/plain/variant/more/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/cases
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
+    what ran, in order:
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        evaluate's probe ran
+        evaluate ran on copy
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        evaluate's probe ran
+        evaluate ran on copy
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        evaluate's probe ran
+        evaluate ran on copy
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        evaluate's probe ran
+        evaluate ran on prices
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+        parse ran on plain
+        resolve ran on plain
+        evaluate's probe ran
+        evaluate ran on plain
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/copy
+            --- PASS: TestCorpus/export/copy/evaluate
+            --- PASS: TestCorpus/export/copy/list
+            --- PASS: TestCorpus/export/copy/variant/doubled
+                --- PASS: TestCorpus/export/copy/variant/doubled/evaluate
+                --- PASS: TestCorpus/export/copy/variant/doubled/list
+            --- PASS: TestCorpus/export/copy/perturbation/louder
+                --- PASS: TestCorpus/export/copy/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/copy/perturbation/louder/list
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/evaluate
+            --- PASS: TestCorpus/export/prices/list
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
+                --- PASS: TestCorpus/export/prices/variant/doubled/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/evaluate
+            --- PASS: TestCorpus/script/plain/list
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/evaluate
+                --- PASS: TestCorpus/script/plain/variant/more/list
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/products
+PASS
+$ go test  # strip-a
+    what ran, in order:
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        import ran
+        parse ran on copy
+        resolve ran on copy
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        parse ran on plain
+        resolve ran on plain
+        parse ran on plain
+        resolve ran on plain
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/copy
+            --- PASS: TestCorpus/export/copy/import
+            --- PASS: TestCorpus/export/copy/parse
+            --- PASS: TestCorpus/export/copy/resolve
+            --- PASS: TestCorpus/export/copy/variant/doubled
+                --- PASS: TestCorpus/export/copy/variant/doubled/import
+                --- PASS: TestCorpus/export/copy/variant/doubled/parse
+                --- PASS: TestCorpus/export/copy/variant/doubled/resolve
+            --- PASS: TestCorpus/export/copy/perturbation/louder
+                --- PASS: TestCorpus/export/copy/perturbation/louder/import
+                --- PASS: TestCorpus/export/copy/perturbation/louder/parse
+                --- PASS: TestCorpus/export/copy/perturbation/louder/resolve
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/variant/doubled
+                --- PASS: TestCorpus/export/prices/variant/doubled/import
+                --- PASS: TestCorpus/export/prices/variant/doubled/parse
+                --- PASS: TestCorpus/export/prices/variant/doubled/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder
+                --- PASS: TestCorpus/export/prices/perturbation/louder/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/plain
+            --- PASS: TestCorpus/script/plain/parse
+            --- PASS: TestCorpus/script/plain/resolve
+            --- PASS: TestCorpus/script/plain/variant/more
+                --- PASS: TestCorpus/script/plain/variant/more/parse
+                --- PASS: TestCorpus/script/plain/variant/more/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/cases
+PASS

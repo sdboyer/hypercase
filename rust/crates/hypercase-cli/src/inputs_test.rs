@@ -1,0 +1,609 @@
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/inputs_test.go (95db1046).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::collections::BTreeMap;
+
+use hypercase::internal::gittest::Repo;
+use hypercase::internal::revmap::{self, File, Range};
+use hypercase::toolchain::MANIFEST;
+
+use crate::main_test::{WORKSPACE_MANIFEST, marshal, ok, revisions};
+use crate::page_test::{change, holds, lacks, perturbation};
+use crate::ranks_test::product_registry;
+
+/// A case's sections, under the input prefix given: its inputs file, with
+/// the maps given, its outcome, and its files. Go: caseOf.
+pub(crate) fn case_of(
+    prefix: &str,
+    test: &str,
+    outcome: &str,
+    files: &[(&str, &str)],
+    maps: &[File],
+) -> String {
+    let dir = format!("-- {prefix}out/{test}/");
+    let mut s = format!(
+        "{dir}{} --\n{}{dir}outcome --\n{outcome}\n",
+        revmap::NAME,
+        String::from_utf8(revmap::format(maps)).expect("UTF-8 paths")
+    );
+    for (name, data) in files {
+        s += &format!("{dir}{name} --\n{data}");
+    }
+    s
+}
+
+/// The range of a section's lines from start to end, or the whole section
+/// where both are 0. Go: lines.
+pub(crate) fn lines(section: &str, start: usize, end: usize) -> Range {
+    Range {
+        section: section.as_bytes().to_vec(),
+        start,
+        end,
+    }
+}
+
+/// A file's map, by its path and ranges.
+pub(crate) fn file_map(path: &str, ranges: Vec<Range>) -> File {
+    File {
+        path: path.as_bytes().to_vec(),
+        ranges,
+        ..File::default()
+    }
+}
+
+/// Go: TestInputLines. Beside each changed file, folded under "input
+/// lines", the page shows the lines its ranges point at, each numbered as
+/// its revision's section numbers it, with a line that stands for those
+/// left out between two lines apart: over B's map for a file at B, and over
+/// A's for a file only at A. Where the file's map changed, it shows both
+/// revisions' ranges, one excerpt marking whose ranges hold each line where
+/// the section and its note are the same at both, and each revision's over
+/// its own lines where they aren't. A section whose bytes changed shows its
+/// line diff, folded, after its last excerpt. A map of all inputs, or of no
+/// ranges, is shown as such. Ranges are shown into a hand variant's
+/// overlay, a perturbation's variant's own inputs, a file lift's product and
+/// a variant's product.
+///
+/// Lines that may not be the ones the case read carry a note: past a file
+/// lift whose case a gaps line marks while it has committed files, in the
+/// base, a variant or a perturbation's variant, and in the own inputs of a
+/// perturbation's variant no registry owns. A gaps line that marks a lift's
+/// case the revision doesn't have gives no note. A range into a section the
+/// archive doesn't contain, or past its last line, is a problem at its
+/// revision, and the page shows no lines of it. The text list shows no
+/// lines.
+#[test]
+fn test_input_lines() {
+    let mut reg = product_registry();
+    reg.types[0].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
+    let mut unowned = perturbation("u", "Owned by no registry.", &[], &[]);
+    unowned.owned = false;
+    reg.types[1].perturbations = vec![perturbation("t", "Owned.", &[], &[]), unowned];
+    const W4: &str = "-- in/sheet/A1 --\nw\nx\ny\nz\n";
+    let out = |data: &'static str| [("stdout.txt", data)];
+    let std = |rs: Vec<Range>| file_map("stdout.txt", rs);
+    let a1 = |start, end| lines("in/sheet/A1", start, end);
+    // An archive at each revision, with V replaced by 1 at A and 2 at B.
+    let both = |s: String| [s.replace('V', "1"), s.replace('V', "2")];
+    let all = |path: &str| File {
+        path: path.as_bytes().to_vec(),
+        all: true,
+        ..File::default()
+    };
+    let sheet: Vec<(&str, [String; 2])> = vec![
+        (
+            "later",
+            both(format!(
+                "An input.\n{W4}{}",
+                case_of(
+                    "",
+                    "calc",
+                    "passed",
+                    &out("V\n"),
+                    &[std(vec![a1(1, 1), a1(3, 3)])]
+                )
+            )),
+        ),
+        (
+            "gone",
+            [
+                format!(
+                    "An input.\n{W4}{}",
+                    case_of(
+                        "",
+                        "calc",
+                        "passed",
+                        &[("stderr.txt", "w\n"), ("stdout.txt", "1\n")],
+                        &[file_map("stderr.txt", vec![a1(2, 2)]), std(vec![])]
+                    )
+                ),
+                format!(
+                    "An input.\n{W4}{}",
+                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![])])
+                ),
+            ],
+        ),
+        (
+            "edited",
+            [
+                format!(
+                    "An input.\n-- in/sheet/A1 --\n1\n2\n{}",
+                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])])
+                ),
+                format!(
+                    "An input.\n-- in/sheet/A1 --\n1\n3\n{}",
+                    case_of("", "calc", "passed", &out("2\n"), &[std(vec![a1(0, 0)])])
+                ),
+            ],
+        ),
+        (
+            "marked",
+            [
+                format!(
+                    "An input.\n{W4}{}",
+                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(1, 2)])])
+                ),
+                format!(
+                    "An input.\n{W4}{}",
+                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(2, 3)])])
+                ),
+            ],
+        ),
+        (
+            "shifted",
+            [
+                format!(
+                    "An input.\n-- in/sheet/A1 --\nw\nx\n{}",
+                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(2, 2)])])
+                ),
+                format!(
+                    "An input.\n-- in/sheet/A1 --\nv\nw\nx\n{}",
+                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(3, 3)])])
+                ),
+            ],
+        ),
+        (
+            "all",
+            both(format!(
+                "An input.\n{W4}{}",
+                case_of("", "calc", "passed", &out("V\n"), &[all("stdout.txt")])
+            )),
+        ),
+        (
+            "allerr",
+            both(format!(
+                "An input.\n{W4}{}",
+                case_of(
+                    "",
+                    "calc",
+                    "failed\ncodes S201",
+                    &[("error.txt", "V\n")],
+                    &[all("error.txt")]
+                )
+            )),
+        ),
+        (
+            "none",
+            both(format!(
+                "An input.\n{W4}{}",
+                case_of("", "calc", "passed", &out("V\n"), &[std(vec![])])
+            )),
+        ),
+        (
+            "overlay",
+            both(format!(
+                "An input.\n-- in/sheet/A1 --\n1\n{}-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n{}",
+                case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
+                case_of(
+                    "variant/v/",
+                    "calc",
+                    "passed",
+                    &out("V\n"),
+                    &[std(vec![lines("variant/v/in/sheet/A1", 0, 0)])]
+                )
+            )),
+        ),
+        (
+            "owned",
+            both(format!(
+                "An input.\n-- in/sheet/A1 --\n1\n{}-- perturbation/t/in/sheet/A1 --\n=A1\n{}",
+                case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
+                case_of(
+                    "perturbation/t/",
+                    "calc",
+                    "passed",
+                    &out("V\n"),
+                    &[std(vec![lines("perturbation/t/in/sheet/A1", 0, 0)])]
+                )
+            )),
+        ),
+        (
+            "unowned",
+            both(format!(
+                "An input.\n-- in/sheet/A1 --\n1\n{}-- perturbation/u/in/sheet/A1 --\n=A1\n{}",
+                case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
+                case_of(
+                    "perturbation/u/",
+                    "calc",
+                    "passed",
+                    &out("V\n"),
+                    &[std(vec![lines("perturbation/u/in/sheet/A1", 0, 0)])]
+                )
+            )),
+        ),
+        (
+            "bad",
+            [
+                format!(
+                    "An input.\n{W4}{}",
+                    case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(1, 1)])])
+                ),
+                format!(
+                    "An input.\n{W4}{}",
+                    case_of(
+                        "",
+                        "calc",
+                        "passed",
+                        &out("2\n"),
+                        &[std(vec![a1(1, 1), a1(3, 9), lines("in/sheet/Z9", 0, 0)])]
+                    )
+                ),
+            ],
+        ),
+    ];
+    // A CSV's case past its import reads the product import makes.
+    let csv = |prefix: &str, gap: &str| {
+        let via = format!("{prefix}via/import/sheet/A1");
+        format!(
+            "-- {prefix}in/csv/data --\na\n{gap}{}-- {via} --\n4\n{}",
+            case_of(
+                prefix,
+                "import",
+                "passed",
+                &[],
+                &[file_map("via/import/sheet/A1", vec![])]
+            ),
+            case_of(
+                prefix,
+                "calc",
+                "passed",
+                &out("V\n"),
+                &[std(vec![lines(&via, 0, 0)])]
+            )
+        )
+    };
+    const VARIANT: &str = "-- variant/v/about --\nA variant.\n";
+    let csvs: Vec<(&str, [String; 2])> = vec![
+        ("via", both(format!("A CSV.\n{}", csv("", "")))),
+        (
+            "gapped",
+            both(format!(
+                "A CSV.\n{}",
+                csv("", "-- gaps --\nimport Waits on sheets#4.\n")
+            )),
+        ),
+        (
+            "vgapped",
+            both(format!(
+                "A CSV.\n{}{VARIANT}{}",
+                csv("", ""),
+                csv(
+                    "variant/v/",
+                    "-- variant/v/gaps --\nimport Waits on sheets#4.\n"
+                )
+            )),
+        ),
+        (
+            "vproduct",
+            both(format!(
+                "A CSV.\n{}{VARIANT}{}",
+                csv("", ""),
+                csv("variant/v/", "")
+            )),
+        ),
+        // A gaps line of the base marks import in perturbation t's variant.
+        (
+            "tgapped",
+            both(format!(
+                "A CSV.\n{}{}",
+                csv("", "-- gaps --\nperturbation/t import Waits on sheets#4.\n"),
+                csv("perturbation/t/", "")
+            )),
+        ),
+        // A gaps line marks import's case, and the archive has its product
+        // but no outcome, so no such case.
+        (
+            "unborn",
+            both(format!(
+                "A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport Waits on sheets#4.\n-- via/import/sheet/A1 --\n4\n{}",
+                case_of(
+                    "",
+                    "calc",
+                    "passed",
+                    &out("V\n"),
+                    &[std(vec![lines("via/import/sheet/A1", 0, 0)])]
+                )
+            )),
+        ),
+        // A gaps line marks import at B alone, and calc's map changes.
+        (
+            "newgap",
+            [
+                both(format!("A CSV.\n{}", csv("", "")))[0].clone(),
+                both(format!(
+                    "A CSV.\n{}",
+                    csv("", "-- gaps --\nimport Waits on sheets#4.\n")
+                ))[1]
+                    .replacen("  via/import/sheet/A1\n", "  via/import/sheet/A1:1-1\n", 1),
+            ],
+        ),
+    ];
+    let mut revs: [BTreeMap<String, String>; 2] = Default::default();
+    for (i, rev) in revs.iter_mut().enumerate() {
+        rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
+        rev.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+        for (name, a) in &sheet {
+            rev.insert(format!("testdata/sheet/{name}.txtar"), a[i].clone());
+        }
+        for (name, a) in &csvs {
+            rev.insert(format!("testdata/csv/{name}.txtar"), a[i].clone());
+        }
+    }
+    let g = Repo::new();
+    let c = revisions(&g, &revs);
+    let page = ok(&g, "", &["report", &c[0], &c[1]]);
+    let at = |i: usize| format!(r#"<span class="rev">{}</span>"#, c[i]);
+    let excerpt = |section: &str, revs: &[usize]| {
+        let mut s = format!(
+            r#"<div class="excerpt"><code>{section}</code> at {}"#,
+            at(revs[0])
+        );
+        for &i in &revs[1..] {
+            s += &format!(" and {}", at(i));
+        }
+        s + "\n" + r#"<pre class="lines">"#
+    };
+    const FOLD: &str = r#"<details class="inputs"><summary>input lines</summary>"#;
+
+    let later = change(&page, "sheet/later", "calc");
+    holds(
+        "later calc's change",
+        later,
+        &[&format!(
+            "{FOLD}\n{}{}\n</details></li>",
+            excerpt("in/sheet/A1", &[1]),
+            r#"<span class="ctx">   1  w</span><span class="skip">  ...</span><span class="ctx">   3  y</span></pre></div>"#
+        )],
+    );
+    lacks("later calc's change", later, &[&at(0)]);
+
+    holds(
+        "gone calc's change",
+        change(&page, "sheet/gone", "calc"),
+        &[
+            r#"<li class="removed">"#,
+            &format!(
+                "{}{}",
+                excerpt("in/sheet/A1", &[0]),
+                r#"<span class="ctx">   2  x</span></pre></div>"#
+            ),
+        ],
+    );
+
+    let edited = change(&page, "sheet/edited", "calc");
+    holds(
+        "edited calc's change",
+        edited,
+        &[&format!(
+            "{}{}\n{}\n{}",
+            excerpt("in/sheet/A1", &[1]),
+            r#"<span class="ctx">   1  1</span><span class="ctx">   2  3</span></pre>"#,
+            r#"<details><summary><code>in/sheet/A1</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-1</span></span></summary>"#,
+            r#"<pre class="diff"><span class="ctx">  1</span><span class="del">- 2</span><span class="add">&#43; 3</span></pre></details></div>"#
+        )],
+    );
+    lacks(
+        "edited calc's change",
+        edited,
+        &[&excerpt("in/sheet/A1", &[0])],
+    );
+
+    holds(
+        "marked calc's change",
+        change(&page, "sheet/marked", "calc"),
+        &[
+            r#"<li class="ranges-changed">"#,
+            &format!(
+                "{}{}",
+                excerpt("in/sheet/A1", &[0, 1]),
+                r#"<span class="del">-    1  w</span><span class="ctx">     2  x</span><span class="add">&#43;    3  y</span></pre></div>"#
+            ),
+        ],
+    );
+    let shifted = change(&page, "sheet/shifted", "calc");
+    holds(
+        "shifted calc's change",
+        shifted,
+        &[&format!(
+            "{}{}\n{}{}\n{}",
+            excerpt("in/sheet/A1", &[0]),
+            r#"<span class="ctx">   2  x</span></pre></div>"#,
+            excerpt("in/sheet/A1", &[1]),
+            r#"<span class="ctx">   3  x</span></pre>"#,
+            r#"<details><summary><code>in/sheet/A1</code> changed <span class="stat"><span class="add">+1</span> <span class="del">-0</span></span></summary>"#
+        )],
+    );
+
+    holds(
+        "all calc's change",
+        change(&page, "sheet/all", "calc"),
+        &[&format!(
+            "{FOLD}\n<p class=\"map\">At {}: all inputs.</p>\n</details>",
+            at(1)
+        )],
+    );
+    holds(
+        "allerr calc's change",
+        change(&page, "sheet/allerr", "calc"),
+        &[
+            "<code>error.txt</code> changed",
+            &format!("<p class=\"map\">At {}: all inputs.</p>", at(1)),
+        ],
+    );
+    holds(
+        "none calc's change",
+        change(&page, "sheet/none", "calc"),
+        &[&format!(
+            "{FOLD}\n<p class=\"map\">At {}: no ranges.</p>\n</details>",
+            at(1)
+        )],
+    );
+
+    holds(
+        "overlay calc's change",
+        change(&page, "sheet/overlay/variant/v", "calc"),
+        &[&format!(
+            "{}{}",
+            excerpt("variant/v/in/sheet/A1", &[1]),
+            r#"<span class="ctx">   1  2</span></pre></div>"#
+        )],
+    );
+    let owned = change(&page, "sheet/owned/perturbation/t", "calc");
+    holds(
+        "owned calc's change",
+        owned,
+        &[&format!(
+            "{}{}",
+            excerpt("perturbation/t/in/sheet/A1", &[1]),
+            r#"<span class="ctx">   1  =A1</span></pre></div>"#
+        )],
+    );
+    lacks("owned calc's change", owned, &[r#"<p class="note">"#]);
+    holds(
+        "unowned calc's change",
+        change(&page, "sheet/unowned/perturbation/u", "calc"),
+        &[&format!(
+            "{}{}\n{}",
+            excerpt("perturbation/u/in/sheet/A1", &[1]),
+            r#"<span class="ctx">   1  =A1</span></pre>"#,
+            r#"<p class="note">No registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the case read.</p></div>"#
+        )],
+    );
+
+    let gap_note = |lift: &str| {
+        format!(
+            r#"<p class="note">The case of {lift} that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what {lift} makes now, and they may not be the lines this case read.</p></div>"#
+        )
+    };
+    let one4 = r#"<span class="ctx">   1  4</span></pre>"#;
+    let via = change(&page, "csv/via", "calc");
+    holds(
+        "via calc's change",
+        via,
+        &[&format!(
+            "{}{one4}</div>",
+            excerpt("via/import/sheet/A1", &[1])
+        )],
+    );
+    lacks("via calc's change", via, &[r#"<p class="note">"#]);
+    holds(
+        "gapped calc's change",
+        change(&page, "csv/gapped", "calc"),
+        &[&format!(
+            "{}{one4}\n{}",
+            excerpt("via/import/sheet/A1", &[1]),
+            gap_note("import")
+        )],
+    );
+    let vproduct = change(&page, "csv/vproduct/variant/v", "calc");
+    holds(
+        "vproduct's variant's calc's change",
+        vproduct,
+        &[&format!(
+            "{}{one4}</div>",
+            excerpt("variant/v/via/import/sheet/A1", &[1])
+        )],
+    );
+    lacks(
+        "vproduct's variant's calc's change",
+        vproduct,
+        &[r#"<p class="note">"#],
+    );
+    holds(
+        "vgapped's variant's calc's change",
+        change(&page, "csv/vgapped/variant/v", "calc"),
+        &[&format!(
+            "{}{one4}\n{}",
+            excerpt("variant/v/via/import/sheet/A1", &[1]),
+            gap_note("import")
+        )],
+    );
+    lacks(
+        "vgapped calc's change",
+        change(&page, "csv/vgapped", "calc"),
+        &[r#"<p class="note">"#],
+    );
+    holds(
+        "tgapped's perturbation's calc's change",
+        change(&page, "csv/tgapped/perturbation/t", "calc"),
+        &[&format!(
+            "{}{one4}\n{}",
+            excerpt("perturbation/t/via/import/sheet/A1", &[1]),
+            gap_note("import")
+        )],
+    );
+    lacks(
+        "tgapped calc's change",
+        change(&page, "csv/tgapped", "calc"),
+        &[r#"<p class="note">"#],
+    );
+    let unborn = change(&page, "csv/unborn", "calc");
+    holds(
+        "unborn calc's change",
+        unborn,
+        &[&format!(
+            "{}{one4}</div>",
+            excerpt("via/import/sheet/A1", &[1])
+        )],
+    );
+    lacks("unborn calc's change", unborn, &[r#"<p class="note">"#]);
+    holds(
+        "newgap calc's change",
+        change(&page, "csv/newgap", "calc"),
+        &[&format!(
+            "{}{one4}</div>\n{}{one4}\n{}",
+            excerpt("via/import/sheet/A1", &[0]),
+            excerpt("via/import/sheet/A1", &[1]),
+            gap_note("import")
+        )],
+    );
+
+    let bad = change(&page, "sheet/bad", "calc");
+    holds(
+        "bad calc's change",
+        bad,
+        &[&format!(
+            "{}{}",
+            excerpt("in/sheet/A1", &[0, 1]),
+            r#"<span class="ctx">     1  w</span></pre></div>"#
+        )],
+    );
+    lacks(
+        "bad calc's change",
+        bad,
+        &["<code>in/sheet/Z9</code>", "  3  y"],
+    );
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    const X: &str =
+        "testdata/sheet/bad.txtar, out/calc/inputs: the inputs file maps stdout.txt to ";
+    const UNBORN_CASE: &str = "    testdata/csv/unborn.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n";
+    let want = format!(
+        "problems\n  at {}\n{UNBORN_CASE}    {X}in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n    {X}in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n  at {}\n{UNBORN_CASE}",
+        c[1], c[0]
+    );
+    assert!(
+        text.starts_with(&format!("{want}bytes changed\n")),
+        "the text list is\n{text}\nwant it to start with\n{want}"
+    );
+    lacks("the text list", &text, &["   1  w", "input lines"]);
+}

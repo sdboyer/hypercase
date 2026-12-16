@@ -19,11 +19,14 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/crosscheck"
 )
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 14
+const Format = 15
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -57,8 +60,9 @@ type Registry struct {
 	Types      []Type     `json:"types"`
 	Lifts      []Lift     `json:"lifts"`
 	Suites     []Suite    `json:"suites"`
-	// Checks are the corpus checks and hypotheses the package registers,
-	// sorted by name: an empty list for a package that registers none.
+	// Checks are the corpus checks, hypotheses and cross-checks the package
+	// registers, sorted by name: an empty list for a package that registers
+	// none.
 	Checks []Check `json:"checks"`
 }
 
@@ -191,14 +195,31 @@ type Path struct {
 	Lifts []string `json:"lifts"`
 }
 
-// A Check is a corpus check or a hypothesis the package registers. Their
-// findings share testdata/checks/, so their names are one name space.
+// A Check is a corpus check, a hypothesis or a cross-check the package
+// registers. Their findings share testdata/checks/, so their names are one
+// name space.
 type Check struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	// Hypothesis is the hypothesis the check evaluates, or nil for a
-	// corpus check.
+	// corpus check or a cross-check.
 	Hypothesis *Hypothesis `json:"hypothesis"`
+	// CrossCheck is the cross-check the check evaluates, or nil for a corpus check
+	// or a hypothesis. A registry of a format before 15 records none.
+	CrossCheck *CrossCheck `json:"crossCheck"`
+}
+
+// A CrossCheck is what a registered cross-check declares: that the cases of
+// the tests it pairs commit the same files for every input.
+type CrossCheck struct {
+	// Tests gives the tests the cross-check relates, two or more, in the
+	// order the cross-check gives them: all by name, or all by pattern, as
+	// crosscheck.Pairs reads them.
+	Tests []string `json:"tests"`
+	// Files lists the files the cross-check compares, by path under
+	// out/<test>/, sorted. When it is empty, the cross-check compares every
+	// file.
+	Files []string `json:"files"`
 }
 
 // A Hypothesis is what a registered hypothesis declares.
@@ -352,6 +373,12 @@ func (r Registry) Marshal() []byte {
 			}
 			checks[i].Hypothesis = &hc
 		}
+		if cl := c.CrossCheck; cl != nil {
+			checks[i].CrossCheck = &CrossCheck{
+				Tests: append(make([]string, 0, len(cl.Tests)), cl.Tests...),
+				Files: sorted(cl.Files, func(n string) string { return n }),
+			}
+		}
 	}
 	r.Checks = checks
 	var buf bytes.Buffer
@@ -439,6 +466,7 @@ var parseChecks = []func(*Registry) error{
 	(*Registry).checkSuiteProbes,
 	(*Registry).checkPropertyNames,
 	(*Registry).checkHypotheses,
+	(*Registry).checkCrossChecks,
 }
 
 // check reports the first of parseChecks that refuses the registry.
@@ -744,22 +772,74 @@ func decode(data []byte) (*Registry, error) {
 	return &r, nil
 }
 
+// checkCrossChecks reports the first cross-check the update couldn't have written:
+// one that is also a hypothesis, one that gives fewer than two tests, a
+// test that is neither a name nor a pattern, a test twice, names and
+// patterns together or * first, and one that lists an empty file name or a
+// file twice.
+func (r *Registry) checkCrossChecks() error {
+	for _, c := range r.Checks {
+		cl := c.CrossCheck
+		if cl == nil {
+			continue
+		}
+		if c.Hypothesis != nil {
+			return fmt.Errorf("the check %s is both a hypothesis and a cross-check, where a check is one or the other, or neither", c.Name)
+		}
+		if len(cl.Tests) < 2 {
+			return fmt.Errorf("the cross-check %s names fewer than two tests, where a cross-check relates two tests or more", c.Name)
+		}
+		for i, t := range cl.Tests {
+			switch {
+			case !archive.ValidName(t) && !crosscheck.IsPattern(t):
+				return fmt.Errorf("the cross-check %s gives the test %q, which is neither a test's name nor a pattern, where a cross-check gives each of its tests by one or the other", c.Name, t)
+			case slices.Contains(cl.Tests[:i], t):
+				return fmt.Errorf("the cross-check %s gives the test %s twice, where a cross-check gives each of its tests once", c.Name, t)
+			case crosscheck.IsPattern(t) != crosscheck.IsPattern(cl.Tests[0]):
+				return fmt.Errorf("the cross-check %s gives %s and %s, a name and a pattern, where a cross-check gives every test by name or every test by pattern", c.Name, cl.Tests[0], t)
+			}
+		}
+		if cl.Tests[0] == crosscheck.Star {
+			return fmt.Errorf("the cross-check %s gives * first, where the first pattern picks the tests the cross-check pairs and * would pick every test", c.Name)
+		}
+		for i, f := range cl.Files {
+			switch {
+			case f == "":
+				return fmt.Errorf("the cross-check %s lists a file with no name, where each file a cross-check compares has a path", c.Name)
+			case slices.Contains(cl.Files[:i], f):
+				return fmt.Errorf("the cross-check %s lists the file %s twice, where a cross-check lists each file it compares once", c.Name, f)
+			}
+		}
+	}
+	return nil
+}
+
 // Oldest is the oldest format version [ParseAny] reads.
 const Oldest = 14
 
 // added is what each format version after Oldest added to the one before
-// it, by its key, which a registry of an older format doesn't have. No
-// format after Oldest adds a key yet. Each format's keys are in
-// testdata/keys-<N>.txt, which TestFormatKeys checks the table against.
+// it, by its key, which a registry of an older format doesn't have. Each
+// format's keys are in testdata/keys-<N>.txt, which TestFormatKeys checks
+// the table against.
 var added = []struct {
 	format int
 	key    string
 	holds  func(presence) bool
-}{}
+}{
+	{15, "checks[].crossCheck", func(p presence) bool {
+		return slices.ContainsFunc(p.Checks, func(c checkPresence) bool { return c.CrossCheck != nil })
+	}},
+}
 
 // presence records which of added's keys a registry has, a key given as
 // null included. It has a field for each key in added.
-type presence struct{}
+type presence struct {
+	Checks []checkPresence `json:"checks"`
+}
+
+type checkPresence struct {
+	CrossCheck json.RawMessage `json:"crossCheck"`
+}
 
 // ParseAny parses a registry of any format version from [Oldest] to
 // [Format], as a tool reads the registries that other revisions committed.

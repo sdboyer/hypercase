@@ -1,0 +1,25 @@
+[package]
+name = "step06"
+description = "Step 6 of the walkthrough: a corpus type and its lifts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Go's step06/sheetcorpus package: the project's declarations, which every
+# package over the step's corpus root shares.
+[lib]
+path = "sheetcorpus/lib.rs"
+
+[[test]]
+name = "corpus_test"
+harness = false
+
+[dependencies]
+hypercase.workspace = true
+jenny.workspace = true
+sheet.workspace = true

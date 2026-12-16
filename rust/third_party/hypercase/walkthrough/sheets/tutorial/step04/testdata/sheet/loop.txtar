@@ -1,0 +1,16 @@
+A1 and B1 refer to each other.
+-- in/sheet/table.txt --
+  |    A    |    B    |
+--+---------+---------+
+1 | =B1     | =A1     |
+2 |         |         |
+-- flaws --
+circular
+-- out/evaluate/error.txt --
+A1 -> B1 -> A1: cycle
+-- out/evaluate/inputs --
+error.txt
+  all inputs
+-- out/evaluate/outcome --
+passed
+reads circular

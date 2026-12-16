@@ -1,0 +1,304 @@
+$ go test  # file-value-lift
+panic: hypercase: the lift import is a hypercase.Lift, and its product, hypercase_test.Script, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.
+[stack]
+[exit 2]
+$ go test  # file-no-run
+panic: hypercase: the file lift import has no Run. Give it the function that makes its product's files.
+[stack]
+[exit 2]
+$ go test  # file-no-product
+panic: hypercase: the file lift import declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.
+[stack]
+[exit 2]
+$ go test  # file-product-flat
+panic: hypercase: the lift import declares a product file with the pattern "*", which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.
+[stack]
+[exit 2]
+$ go test  # file-product-params
+panic: hypercase: the lift import declares a product file with the pattern "params/*", in the tree params, which every input view reserves. Fix the pattern.
+[stack]
+[exit 2]
+$ go test  # file-product-pattern
+panic: hypercase: the lift import declares a product file with the pattern "parse/[", which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.
+[stack]
+[exit 2]
+$ go test  # file-unregistered
+    the file lift import's product, hypercase_test.Script, is a corpus type the package doesn't register.
+        Register the corpus type, whose input view the lift's product is.
+    No case runs until the registrations agree.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ go test  # file-product-nodesc
+    the lift import declares the product file parse/* with no description.
+        Add one: it says what the files hold, in prose.
+    testdata/hypercase.json differs from what the package registers (-committed +registered):
+            "issueLinks": [],
+            "flaws": [
+              {
+        -       "name": "circular",
+        -       "description": "Some cell's formula refers back to itself, directly or through other cells."
+        -     },
+        -     {
+        -       "name": "dangling",
+        -       "description": "Some formula refers to a cell the sheet doesn't have."
+        -     },
+        -     {
+        -       "name": "malformed",
+        -       "description": "Some cell holds neither a number nor a formula."
+        -     },
+        -     {
+                "name": "unterminated",
+                "description": "The export holds a quoted field it never closes."
+              }
+          ...
+                "dir": "export",
+                "description": "Exports, whose import/ tree says what the importer makes of them.",
+                "goType": "github.com/sdboyer/hypercase_test.Export",
+        -       "perturbations": [
+        -         {
+        -           "name": "louder",
+        -           "description": "Uppercases every file under import/out/evaluate/out/.",
+        -           "gives": [],
+        -           "keeps": [
+        -             "unterminated"
+        -           ],
+        -           "probe": true,
+        -           "owned": true
+        -         }
+        -       ]
+        +       "perturbations": []
+              },
+              {
+                "dir": "script",
+          ...
+                ],
+                "productFiles": [
+                  {
+        -           "pattern": "evaluate/*",
+        -           "description": "What evaluate does, as a script's evaluate/ tree says.",
+        -           "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "evaluate/out/*",
+        -           "description": "An output evaluate returns.",
+        -           "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "inputs/*",
+        -           "description": "A tree named as a case's inputs file is.",
+        -           "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "list/*",
+        -           "description": "What list does, as a script's list/ tree says.",
+        -           "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "names/*",
+        -           "description": "Files named as a case's own files are.",
+        -           "inputs": "func"
+        -         },
+        -         {
+                    "pattern": "parse/*",
+        -           "description": "What parse does, as a script's parse/ tree says.",
+        +           "description": " ",
+                    "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "quote/*",
+        -           "description": "What a renderer of errors quotes.",
+        -           "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "resolve/*",
+        -           "description": "What resolve does, as a script's resolve/ tree says.",
+        -           "inputs": "func"
+                  }
+                ]
+        -     },
+        -     {
+        -       "name": "parse",
+        -       "description": "Parses the script, as its parse/ tree says.",
+        -       "input": "github.com/sdboyer/hypercase_test.Script",
+        -       "product": "*github.com/sdboyer/hypercase_test.Parsed",
+        -       "owned": true,
+        -       "file": false,
+        -       "corpora": [
+        -         "export",
+        -         "script"
+        -       ],
+        -       "paths": [
+        -         {
+        -           "corpus": "export",
+        -           "lifts": [
+        -             "import"
+        -           ]
+        -         },
+        -         {
+        -           "corpus": "script",
+        -           "lifts": []
+        -         }
+        -       ],
+        -       "outputs": [
+        -         {
+        -           "pattern": "error.txt",
+        -           "description": "Why the lift has no product for the input.",
+        -           "inputs": "positions"
+        -         },
+        -         {
+        -           "pattern": "stderr.txt",
+        -           "description": "What the lift writes to stderr.",
+        -           "inputs": "all"
+        -         }
+        -       ],
+        -       "productFiles": []
+        -     },
+        -     {
+        -       "name": "resolve",
+        -       "description": "Resolves the parsed script, as its resolve/ tree says.",
+        -       "input": "*github.com/sdboyer/hypercase_test.Parsed",
+        -       "product": "*github.com/sdboyer/hypercase_test.Graph",
+        -       "owned": true,
+        -       "file": false,
+        -       "corpora": [
+        -         "export",
+        -         "script"
+        -       ],
+        -       "paths": [
+        -         {
+        -           "corpus": "export",
+        -           "lifts": [
+        -             "parse",
+        -             "import"
+        -           ]
+        -         },
+        -         {
+        -           "corpus": "script",
+        -           "lifts": [
+        -             "parse"
+        -           ]
+        -         }
+        -       ],
+        -       "outputs": [
+        -         {
+        -           "pattern": "error.txt",
+        -           "description": "Why the lift has no product for the input.",
+        -           "inputs": "positions"
+        -         },
+        -         {
+        -           "pattern": "stderr.txt",
+        -           "description": "What the lift writes to stderr.",
+        -           "inputs": "all"
+        -         }
+        -       ],
+        -       "productFiles": []
+              }
+            ],
+        -   "suites": [
+        -     {
+        -       "name": "evaluate",
+        -       "description": "Does what the input's evaluate/ tree says, from the stage it consumes.",
+        -       "consumes": "*github.com/sdboyer/hypercase_test.Graph",
+        -       "corpora": [
+        -         "export",
+        -         "script"
+        -       ],
+        -       "paths": [
+        -         {
+        -           "corpus": "export",
+        -           "lifts": [
+        -             "resolve",
+        -             "parse",
+        -             "import"
+        -           ]
+        -         },
+        -         {
+        -           "corpus": "script",
+        -           "lifts": [
+        -             "resolve",
+        -             "parse"
+        -           ]
+        -         }
+        -       ],
+        -       "probe": true,
+        -       "outputs": [
+        -         {
+        -           "pattern": "?.txt",
+        -           "description": "A file the input's instructions name with one letter.",
+        -           "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "archive.txt",
+        -           "description": "The archive's name, as the run received it.",
+        -           "inputs": "func"
+        -         },
+        -         {
+        -           "pattern": "dir.txt",
+          ... (60 more lines of diff)
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
+        import: Imports the export as a script, as its import/ tree says.
+        out/import/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/import/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    export/looped: import makes a script with a cycle, on which resolve errs, and the export states.
+        import: Imports the export as a script, as its import/ tree says.
+        via/import/resolve/error is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+    export/names: import makes files named as a case's own files are, which list reads.
+        import: Imports the export as a script, as its import/ tree says.
+        via/import/inputs/x is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        via/import/names/error.txt is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        via/import/names/outcome is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+    export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
+        import: Imports the export as a script, as its import/ tree says.
+        via/import/evaluate/out/values.txt is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        via/import/quote/A1 is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        via/import/quote/B1 is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+    export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
+        import: Imports the export as a script, as its import/ tree says.
+        variant/unclosed/out/import/error.txt has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        variant/unclosed/out/import/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        variant/unclosed/out/import/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
+        import: Imports the export as a script, as its import/ tree says.
+        variant/doubled/via/import/evaluate/out/values.txt is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        variant/doubled/via/import/quote/A1 is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+        variant/doubled/via/import/quote/B1 is not declared.
+        Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
+    what ran, in order:
+        import ran
+        import ran
+        import ran
+        import ran
+        import ran
+        import ran
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/export
+        --- FAIL: TestCorpus/export/empty
+            --- FAIL: TestCorpus/export/empty/import
+        --- FAIL: TestCorpus/export/looped
+            --- FAIL: TestCorpus/export/looped/import
+        --- FAIL: TestCorpus/export/names
+            --- FAIL: TestCorpus/export/names/import
+        --- FAIL: TestCorpus/export/prices
+            --- FAIL: TestCorpus/export/prices/import
+            --- FAIL: TestCorpus/export/prices/variant/unclosed
+                --- FAIL: TestCorpus/export/prices/variant/unclosed/import
+            --- FAIL: TestCorpus/export/prices/variant/doubled
+                --- FAIL: TestCorpus/export/prices/variant/doubled/import
+FAIL
+[exit 1]

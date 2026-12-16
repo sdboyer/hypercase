@@ -1,0 +1,15 @@
+A script every test reads, on which no lift errs.
+-- in/calc/out/values.txt --
+calc 1
+-- in/evaluate/archive --
+yes
+-- in/evaluate/out/values.txt --
+evaluate 1
+-- in/format/out/values.txt --
+format 1
+-- in/parse/archive --
+yes
+-- out/resolve/inputs --
+-- out/resolve/outcome --
+passed
+reads circular dangling

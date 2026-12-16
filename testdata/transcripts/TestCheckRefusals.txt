@@ -22,7 +22,8 @@ $ go test  # check-no-description
         +     {
         +       "name": "none",
         +       "description": "\n",
-        +       "hypothesis": null
+        +       "hypothesis": null,
+        +       "crossCheck": null
         +     }
         +   ]
           }

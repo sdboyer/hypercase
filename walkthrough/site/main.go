@@ -1084,7 +1084,10 @@ func writeProse(b *strings.Builder, d *doc, n ast.Node, files []*file, focus map
 			case inLink:
 				b.WriteString("<code>" + html.EscapeString(code) + "</code>")
 			case f != nil:
-				fmt.Fprintf(b, `<button class="ref" data-file="%s"%s><code>%s</code></button>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(code))
+				// A span, not a button: a button is laid out as one box,
+				// so a path too long for the rest of its line leaves the
+				// sentence, where a span wraps with the text around it.
+				fmt.Fprintf(b, `<span class="ref" role="button" tabindex="0" data-file="%s"%s><code>%s</code></span>`, html.EscapeString(f.rel), focus[f.rel], html.EscapeString(code))
 			case names[code]:
 				fmt.Fprintf(b, `<button class="handle" data-name="%s"><code>%s</code></button>`, html.EscapeString(code), html.EscapeString(code))
 			default:
@@ -1540,7 +1543,7 @@ func (g *gen) registry(dir string) (*registry.Registry, error) {
 // registry r declares, or none where r is nil, each as the doc names a
 // name of its kind: "corpus", for the directory of a corpus type's
 // archives or a suite's raw input under testdata/; "test", for a suite;
-// "value lift" or "file lift", for a lift; and "hypothesis". A lift's
+// "value lift" or "file lift", for a lift; "hypothesis"; and "cross-check". A lift's
 // corpora are corpus types', since only a suite runs on raw input. A
 // corpus check, a flaw, a property and a perturbation are none.
 func nameKinds(r *registry.Registry) map[string][]string {
@@ -1572,6 +1575,9 @@ func nameKinds(r *registry.Registry) map[string][]string {
 	for _, c := range r.Checks {
 		if c.Hypothesis != nil {
 			add(c.Name, "hypothesis")
+		}
+		if c.CrossCheck != nil {
+			add(c.Name, "cross-check")
 		}
 	}
 	return kinds

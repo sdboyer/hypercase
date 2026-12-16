@@ -1,0 +1,38 @@
+[package]
+name = "step10"
+description = "Step 10 of the walkthrough: chaining, through a file lift from a CSV export to a sheet."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Go's step10/sheetcorpus package: the project's declarations, which every
+# package over the step's corpus root shares.
+[lib]
+path = "sheetcorpus/lib.rs"
+
+[[test]]
+name = "corpus_test"
+harness = false
+
+# The child of the fault test, tests/fault_test.rs: a corpus test target
+# over a throwaway corpus root, which the test makes. Go's child is the
+# sheetcorpus package's own test binary, run again.
+[[bin]]
+name = "step10-throwaway"
+path = "tests/fault/throwaway.rs"
+doc = false
+test = false
+
+[dependencies]
+hypercase.workspace = true
+jenny.workspace = true
+sheet.workspace = true
+
+# Go's internal/reporttest package, which the report test imports.
+[dev-dependencies]
+reporttest.workspace = true

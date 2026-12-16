@@ -1,0 +1,215 @@
+{
+  "format": 15,
+  "updateVar": "FIXTURE_UPDATE_GOLDEN",
+  "corpusRoot": ".",
+  "rootPackage": true,
+  "codes": false,
+  "positions": true,
+  "issueLinks": [],
+  "flaws": [
+    {
+      "name": "circular",
+      "description": "Some cell's formula refers back to itself, directly or through other cells."
+    },
+    {
+      "name": "dangling",
+      "description": "Some formula refers to a cell the sheet doesn't have."
+    },
+    {
+      "name": "malformed",
+      "description": "Some cell holds neither a number nor a formula."
+    }
+  ],
+  "properties": [],
+  "types": [
+    {
+      "dir": "script",
+      "description": "Trees of instructions, under in/<tree>/, that the fixtures' tests follow.",
+      "goType": "github.com/sdboyer/hypercase_test.Script",
+      "perturbations": []
+    }
+  ],
+  "lifts": [
+    {
+      "name": "pick",
+      "description": "Picks the script's view, as its pick/ tree says.",
+      "input": "github.com/sdboyer/hypercase_test.Script",
+      "product": "github.com/sdboyer/hypercase_test.Picked",
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "lifts": []
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the lift has no product for the input.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "What the lift writes to stderr.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": []
+    },
+    {
+      "name": "unpick",
+      "description": "Parses the picked view.",
+      "input": "github.com/sdboyer/hypercase_test.Picked",
+      "product": "*github.com/sdboyer/hypercase_test.Parsed",
+      "owned": true,
+      "file": false,
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "lifts": [
+            "pick"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "pattern": "error.txt",
+          "description": "Why the lift has no product for the input.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "What the lift writes to stderr.",
+          "inputs": "all"
+        }
+      ],
+      "productFiles": []
+    }
+  ],
+  "suites": [
+    {
+      "name": "format",
+      "description": "Does what the input's format/ tree says, from the stage it consumes.",
+      "consumes": "*github.com/sdboyer/hypercase_test.Parsed",
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "lifts": [
+            "unpick",
+            "pick"
+          ]
+        }
+      ],
+      "probe": true,
+      "outputs": [
+        {
+          "pattern": "?.txt",
+          "description": "A file the input's instructions name with one letter.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "archive.txt",
+          "description": "The archive's name, as the run received it.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "dir.txt",
+          "description": "The path of a temp dir the run made.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "error.txt",
+          "description": "The error the input's instructions give.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "What the input's instructions write to stderr.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "stdout.txt",
+          "description": "What the input's instructions write to stdout.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "trail.txt",
+          "description": "The trail of the parsed script, as the suite received it.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "values.txt",
+          "description": "The values the input's instructions give.",
+          "inputs": "func"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "walk",
+      "description": "Does what the input's walk/ tree says, from the stage it consumes.",
+      "consumes": "github.com/sdboyer/hypercase_test.Picked",
+      "corpora": [
+        "script"
+      ],
+      "paths": [
+        {
+          "corpus": "script",
+          "lifts": [
+            "pick"
+          ]
+        }
+      ],
+      "probe": true,
+      "outputs": [
+        {
+          "pattern": "?.txt",
+          "description": "A file the input's instructions name with one letter.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "archive.txt",
+          "description": "The archive's name, as the run received it.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "dir.txt",
+          "description": "The path of a temp dir the run made.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "error.txt",
+          "description": "The error the input's instructions give.",
+          "inputs": "positions"
+        },
+        {
+          "pattern": "stderr.txt",
+          "description": "What the input's instructions write to stderr.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "stdout.txt",
+          "description": "What the input's instructions write to stdout.",
+          "inputs": "func"
+        },
+        {
+          "pattern": "values.txt",
+          "description": "The values the input's instructions give.",
+          "inputs": "func"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}

@@ -1,0 +1,85 @@
+# The sheets toy: the walkthrough's example project, a workspace of its own.
+# Its domain crate, sheet, and its command, calc, know nothing of hypercase.
+# Each Go package of the toy is a package here, at the same path: one per
+# step of the walkthrough, under stepNN/, and from step 5 the step's cli/
+# and format/, each named for its path, as step05-cli. A step's
+# sheetcorpus/, the declarations its packages share, is the library of the
+# step's package, whose sources are at that path. The tutorial's packages
+# are tutorial/, the project its steps share, and one per step of the
+# tutorial, under tutorial/stepNN/, as tutorial-step01.
+[workspace]
+resolver = "3"
+members = [
+    "cmd/calc",
+    "internal/reporttest",
+    "sheet",
+    "step01",
+    "step02",
+    "step03",
+    "step04",
+    "step05",
+    "step05/cli",
+    "step05/format",
+    "step06",
+    "step06/cli",
+    "step06/format",
+    "step07",
+    "step07/cli",
+    "step07/format",
+    "step08",
+    "step08/cli",
+    "step08/format",
+    "step09",
+    "step09/cli",
+    "step09/format",
+    "step10",
+    "step10/cli",
+    "step10/format",
+    "step11",
+    "step11/cli",
+    "step11/format",
+    "step12",
+    "step12/cli",
+    "step12/format",
+    "tutorial",
+    "tutorial/step01",
+    "tutorial/step02",
+    "tutorial/step03",
+    "tutorial/step04",
+    "tutorial/step05",
+    "tutorial/step06",
+    "tutorial/step07",
+    "tutorial/step08",
+    "tutorial/step09",
+    "tutorial/step10",
+    "tutorial/step11",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.dependencies]
+sheet = { path = "sheet" }
+
+# The report tests' scratch copies of the toy, and what a failing run
+# reports.
+reporttest = { path = "internal/reporttest" }
+
+# The tutorial's project, which its steps from 3 on register.
+tutorial = { path = "tutorial" }
+
+# The framework the steps from 3 on are tested with, and the generators of
+# step 7's perturbations, whose file systems and quoting the sheet package
+# and calc use too.
+hypercase = { path = "../.." }
+jenny = { path = "../../../jenny" }
+
+# calc's end by SIGPIPE when it writes to a pipe whose reader has gone.
+signal-hook = { version = "=0.4.6", default-features = false }

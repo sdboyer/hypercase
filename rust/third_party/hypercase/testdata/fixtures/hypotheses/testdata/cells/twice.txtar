@@ -1,0 +1,13 @@
+B1 doubles A1, a number. Its variant cycle has A1 refer to B1, which closes a cycle.
+-- in/c/A1 --
+3
+-- in/c/B1 --
+=A1+A1
+-- properties --
+anti circular
+-- variant/cycle/about --
+A1 refers to B1, which refers back to A1.
+-- variant/cycle/in/c/A1 --
+=B1
+-- variant/cycle/properties --
+circular

@@ -1,0 +1,5 @@
+An input that states malformed, which no perturbation gives or keeps.
+-- in/do/out/values.txt --
+x
+-- flaws --
+malformed

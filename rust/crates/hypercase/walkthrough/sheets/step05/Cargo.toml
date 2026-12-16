@@ -1,0 +1,25 @@
+[package]
+name = "step05"
+description = "Step 5 of the walkthrough: packages that share a corpus."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Go's step05/sheetcorpus package: the project's declarations, which every
+# package over the step's corpus root shares.
+[lib]
+path = "sheetcorpus/lib.rs"
+
+[[test]]
+name = "corpus_test"
+harness = false
+
+[dependencies]
+hypercase.workspace = true
+jenny.workspace = true
+sheet.workspace = true

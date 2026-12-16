@@ -89,6 +89,9 @@ func (r *runner) ownRegistry() registry.Registry {
 		if c.hypothesis != nil {
 			e.Hypothesis = c.hypothesis.entry(r)
 		}
+		if cl := c.crossCheck; cl != nil {
+			e.CrossCheck = &registry.CrossCheck{Tests: cl.tests, Files: cl.files}
+		}
 		g.Checks = append(g.Checks, e)
 	}
 	return g

@@ -1,0 +1,22 @@
+$ go test -run=TestCorpus/script/no$/  # probe-none
+    testdata/hypercase.json differs from what the package registers (-committed +registered):
+                    "lifts": []
+                  }
+                ],
+        -       "probe": true,
+        +       "probe": false,
+                "outputs": [
+                  {
+                    "pattern": "?.txt",
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
+    script/no: The probe says no, and the case is skipped, though the input states a flaw echo's test reads.
+        echo: Does what the input's do/ tree says.
+        echo failed:
+          no error, and the input states one of circular
+        Fix the code or the test. An update writes nothing for this case.
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/no
+            --- FAIL: TestCorpus/script/no/echo
+FAIL
+[exit 1]

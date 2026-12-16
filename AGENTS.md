@@ -1,8 +1,7 @@
 # Working in hypercase
 
-hypercase is a Go test framework, specified by a walkthrough that is
-committed whole and then built one step at a time. Every change follows the
-rules below.
+hypercase is a Go test framework. Its tutorial, `TUTORIAL.md`, shows how it
+works. Every change follows the rules below.
 
 ## Rules
 
@@ -40,8 +39,13 @@ rules below.
    outputs record today's behavior until a person removes the gap. Where
    there is no corpus yet, the test records today's behavior and names the
    issue.
-7. **The walkthrough is the spec.** `WALKTHROUGH.md` is committed whole
-   before the code (#2). A step's PR adds the runnable example under
-   `walkthrough/` that the step's snippets come from, and corrects the doc
-   where the implementation differs. From then on, CI fails when one of
-   those snippets differs from its example; #3 adds that check.
+7. **The tutorial shows the behavior. The walkthrough is no spec.**
+   `TUTORIAL.md` shows hypercase working, a step at a time, and each step's
+   snippets come from its runnable example under
+   `walkthrough/sheets/tutorial/`. A change to something the tutorial shows
+   changes the step and its example with it. `WALKTHROUGH.md` is kept for
+   its material, and specifies nothing: don't add to it, don't correct its
+   text, don't cite it for how hypercase should behave, and don't ask about
+   it. CI fails when a snippet of either document differs from its example,
+   so the update rewrites the walkthrough's snippets that a change moves,
+   and nothing else changes it.

@@ -1,0 +1,35 @@
+[package]
+name = "hypercase-cli"
+description = "The hypercase command: reports of what changed in a corpus between two revisions, and stripping what an update writes. Go: github.com/sdboyer/hypercase/cmd/hypercase."
+version.workspace = true
+edition.workspace = true
+rust-version = "1.89"
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+hypercase.workspace = true
+jenny.workspace = true
+# Ending the process by SIGPIPE when a write to stdout or stderr finds the
+# pipe's reader gone, as Go's runtime ends a Go program: Rust's runtime
+# ignores SIGPIPE, and putting back its default action takes code that is
+# unsafe, which signal-hook holds and this workspace forbids.
+signal-hook.workspace = true
+
+# The binary shares its name with the hypercase library, so only one of them
+# can be documented.
+[[bin]]
+name = "hypercase"
+path = "src/main.rs"
+doc = false
+
+[dev-dependencies]
+# The test support of Go's internal/gittest, which the testkit feature builds.
+hypercase = { workspace = true, features = ["testkit"] }
+# The regular expressions the tests read the command's output with.
+regex.workspace = true
+# Reading a registry's JSON as Go's `any`, as the tests that edit one do.
+serde_json.workspace = true

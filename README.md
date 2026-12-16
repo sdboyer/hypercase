@@ -8,7 +8,7 @@ them say together.
 
 ## The tutorial
 
-The tutorial follows one Go test from a table test to a matrix, in nine steps,
+The tutorial follows one Go test from a table test to a matrix, in eleven steps,
 on the API as built. Read it
 at <https://sdboyer.github.io/hypercase/>, where each step stands beside
 its files as they are at that step and the page `hypercase view` writes of
@@ -72,11 +72,18 @@ are stored, not the point.
 Each one's reference is the command's package documentation,
 `go doc ./cmd/hypercase`, and `hypercase <command> --help` lists its flags.
 
+## The Rust implementation
+
+`rust/` holds a Rust implementation of hypercase, ported from an earlier
+revision of this one. Its [README](rust/README.md) says how far it has come
+and how to run its tests.
+
 ## Status
 
-In design. The spec is a walkthrough, [WALKTHROUGH.md](WALKTHROUGH.md),
-committed whole before the code (#2). Every step is built: its snippets come
-from a runnable example, which CI runs.
+In design. [WALKTHROUGH.md](WALKTHROUGH.md) is a longer account of the
+design, with features the tutorial doesn't reach. It is kept for its
+material, and is no spec. Its snippets come from runnable examples, which CI
+runs.
 
 ## License
 
