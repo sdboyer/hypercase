@@ -50,9 +50,31 @@ reason `form` marks a Go case that Rust's types make impossible to write,
 or that they write differently. The self-tests expect a listed test to
 fail, and fail it when it passes, so that its line is removed.
 
+Each self-test replays the transcript of Go's test of the same name: it
+compares its run with `testdata/transcripts/<test>.txt`, where a subtest's
+name has `-` in place of `/`. A transcript that no self-test replays would
+fail nothing, so `unreplayed.txt` lists those transcripts, one per line, as
+`<transcript> <reason>`, each named by its file's name without `.txt`.
+The reason is a part of catching up, or `form` followed by why. A
+transcript whose test `pending.txt` lists needs no line, since a pending
+test may fail before it compares. The `replayed` test of
+`hypercase-selftest` fails on a transcript that no self-test replays and
+neither list accounts for, and on a listed transcript that a self-test
+replays or whose test `pending.txt` lists, so that its line is removed. It
+learns which transcripts were replayed from a run of the workspace's tests,
+which records them in the directory `HYPERCASE_SELFTEST_REPLAYED` names, so
+it is ignored by default. CI runs it after that run, as here, with a new,
+empty directory:
+
+```
+HYPERCASE_SELFTEST_REPLAYED=<dir> cargo test --workspace
+HYPERCASE_SELFTEST_REPLAYED=<dir> cargo test -p hypercase-selftest --test replayed -- --ignored
+```
+
 The goldens are newer than the port, so some tests wait on the part of
-catching up that makes them pass. A line of `pending.txt` gives that part
-as its reason, and a test outside the self-tests is ignored with the
+catching up that makes them pass, and some transcripts on the part that
+ports their tests. A line of `pending.txt` or `unreplayed.txt` gives that
+part as its reason, and a test outside the self-tests is ignored with the
 reason `catch-up: <part>`. The parts are:
 
 - `C3`: shared gaps.
