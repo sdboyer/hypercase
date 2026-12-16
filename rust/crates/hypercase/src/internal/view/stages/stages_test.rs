@@ -526,6 +526,33 @@ fn test_stage_sources() {
     }
 }
 
+/// A file of a file lift's own stage that comes from all of its case's input
+/// view comes from the input view the lift reads, the one before its
+/// product: layout's error.txt comes from the whole of each of divide's
+/// input files, and meets parse's parsed.txt there, but comes from no file
+/// of layout's product. No test of Go's fails where inputOf's case for a
+/// file lift's own files is lost.
+#[test]
+fn test_stage_file_lift_own_sources() {
+    let mut m = layouts();
+    let layout = &mut m.corpora[0].rows[0].cases[1];
+    layout.files = strs(&["error.txt"]);
+    layout.inputs.get_or_insert_default().push(Map {
+        all: true,
+        ..map_of("error.txt", vec![])
+    });
+    m.archives[0]
+        .sections
+        .push(section("out/layout/error.txt", "no grid\n"));
+    m.add_stages();
+    let got = from_of(stage_of(&m.corpora[0].rows[0], "out/layout"), "error.txt");
+    let want = from(&[
+        ("in", vec![src(0, &[]), src(1, &[]), src(2, &[])]),
+        ("out/parse", vec![met(0, "in")]),
+    ]);
+    assert_eq!(got, Some(want), "divide's out/layout's error.txt: from");
+}
+
 /// Go: TestStageSame. A stage records how its files differ from each
 /// earlier stage's of its layout, an input view's with the archive's input,
 /// and none from a stage of another. A file that isn't text, whose bytes
