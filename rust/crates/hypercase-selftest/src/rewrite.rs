@@ -895,8 +895,9 @@ pub const RULES: &[Rule] = &[
         why: COMMIT_HASH,
         fires: 1,
     },
-    // Step 12's hypotheses, whose rules come after every other, so they
-    // match the text the rules before them leave. TestHypothesisRefusals.
+    // Step 12's hypotheses, whose rules come after the rules every
+    // transcript shares, so they match the text those leave.
+    // TestHypothesisRefusals.
     Rule {
         scope: "testdata/transcripts/TestHypothesisRefusals.txt",
         from: "hypercase: the property name \"Circular\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the property.",
@@ -1000,8 +1001,8 @@ pub const RULES: &[Rule] = &[
         "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package whose registry settles a hypothesis is one whose update runs later",
         8,
     ),
-    // Cross-checks, whose rules come after every other, so they match the
-    // text the rules before them leave. TestCrossCheckRefusals.
+    // Cross-checks, whose rules come after the rules every transcript
+    // shares, so they match the text those leave. TestCrossCheckRefusals.
     Rule {
         scope: "testdata/transcripts/TestCrossCheckRefusals.txt",
         from: "hypercase: the cross-check name \"Same\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the cross-check.",
