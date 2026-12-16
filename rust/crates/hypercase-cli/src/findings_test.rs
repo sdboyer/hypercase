@@ -104,7 +104,7 @@ fn test_findings_generated() {
             want += &format!("  . {}\n{}\n", p.name, lines.join("\n"));
         }
     }
-    let text = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     let w = format!("findings changed\n{want}");
     assert!(text == w, "got:\n{text}\nwant:\n{w}");
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -214,7 +214,7 @@ fn test_findings_problems() {
     }
     let g = Repo::new();
     let c = revisions(&g, &[a, b]);
-    let text = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+    let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
 
     const MISSING: &str = "testdata/hypercase.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows no change in its findings here.";
     const ORPHAN: &str = "the file is the findings of no corpus check testdata/hypercase.json lists, so the report leaves it out.";

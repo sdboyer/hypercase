@@ -63,7 +63,7 @@ fn test_root_check_removed_suite() {
 }
 
 /// Under a corpus root other than the workspace root, the message names it
-/// with -root, as the workspace root sees it, and the command it names,
+/// with --root, as the workspace root sees it, and the command it names,
 /// run there, strips that corpus root alone.
 #[test]
 fn test_root_check_removed_suite_root() {

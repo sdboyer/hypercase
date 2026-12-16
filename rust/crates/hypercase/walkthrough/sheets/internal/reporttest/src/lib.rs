@@ -148,7 +148,12 @@ impl Step {
             .collect();
         let dir = join(&[&repo, self.dir]);
         let mut errs = Vec::new();
-        let text = report(&mut errs, &hypercase, &dir, &["-text", &base, "HEAD"]);
+        let text = report(
+            &mut errs,
+            &hypercase,
+            &dir,
+            &["--format", "text", &base, "HEAD"],
+        );
         self.golden(
             &mut errs,
             update,

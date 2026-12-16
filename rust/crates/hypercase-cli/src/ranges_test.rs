@@ -271,7 +271,7 @@ fn test_ranges_rank() {
                 ],
             );
             let want = problems_text(&c, &tt.text) + tt.want;
-            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             assert!(got == want, "got:\n{got}\nwant:\n{want}");
             let page = ok(&g, "", &["report", &c[0], &c[1]]);
             lacks(
@@ -327,7 +327,7 @@ fn test_ranges_no_probe_skipped() {
                 &[ranges_module(&[("x", &a)]), ranges_module(&[("x", &b)])],
             );
             let want = problems_text(&c, &text) + want;
-            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             assert!(got == want, "got:\n{got}\nwant:\n{want}");
         });
         (name.to_owned(), f)
@@ -522,10 +522,10 @@ fn test_ranges_generated() {
     let (a0, a1) = (pairs(&arch[0]), pairs(&arch[1]));
     let g = Repo::new();
     let c = revisions(&g, &[ranges_module(&a0), ranges_module(&a1)]);
-    let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     let w = want(&names, &at[0], &at[1]);
     assert!(got == w, "from a to b, the report is:\n{got}\nwant:\n{w}");
-    let got = ok(&g, "", &["report", "-text", &c[1], &c[0]]);
+    let got = ok(&g, "", &["report", "--format", "text", &c[1], &c[0]]);
     let w = want(&names, &at[1], &at[0]);
     assert!(got == w, "from b to a, the report is:\n{got}\nwant:\n{w}");
 }

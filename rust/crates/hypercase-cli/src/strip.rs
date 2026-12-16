@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,130 +15,92 @@ use jenny::Error;
 use jenny::fs::{FileMode, is_abs, join, valid_path};
 use jenny::quote::quote;
 
-use crate::STRIP_USAGE;
-use crate::flag::{self, Flags, Stop, Value};
+use crate::cobra::{Cmd, Command, Flag, Kind, Parsed, Refusal, Tree};
+use crate::{Context, Failure, Runner, usagef};
 
-/// A flag that may be given once. Go: once.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct Once {
-    pub(crate) value: String,
-    pub(crate) set: bool,
+/// The strip command. Go: stripCommand.
+pub(crate) const STRIP: Command<Runner> = Command {
+    use_line: "strip [--root dir] [--test name] [--perturbation name] [--gaps]",
+    short: "Remove update-written sections from a corpus root's archives",
+    flags: &[
+        Flag {
+            name: "root",
+            usage: "the corpus root, at `dir` relative to the current directory, or absolute",
+            kind: Kind::Once,
+        },
+        Flag {
+            name: "test",
+            usage: "strip only the sections of test `name`, at every level",
+            kind: Kind::Once,
+        },
+        Flag {
+            name: "perturbation",
+            usage: "strip only the sections under the variant of perturbation `name`",
+            kind: Kind::Once,
+        },
+        Flag {
+            name: "gaps",
+            usage: "strip the sections of cases a gaps line marks too",
+            kind: Kind::OnceBool,
+        },
+    ],
+    args: strip_args,
+    run: run_strip,
+};
+
+/// Checks strip's command line: it takes no arguments. Go:
+/// stripCommand.args.
+fn strip_args(tree: &Tree<Runner>, cmd: Cmd, parsed: &Parsed) -> Result<(), Refusal> {
+    if parsed.args.is_empty() {
+        return Ok(());
+    }
+    Err(Refusal::Usage(format!(
+        "{} takes no arguments, and was given {}: {}.",
+        tree.path(cmd),
+        parsed.args.len(),
+        parsed.args.join(" ")
+    )))
 }
 
-impl Value for Once {
-    /// Sets the flag, and refuses a second setting. Go: once.Set.
-    fn set(&mut self, v: &str) -> Result<(), Error> {
-        if self.set {
-            return Err(Error::new(
-                "the flag is given twice, and each flag may be given once",
+/// Runs `hypercase strip`, refusing an empty name and an ill-formed test or
+/// perturbation. Go: stripCommand.run.
+fn run_strip(ctx: &mut Context<'_>, path: &str, parsed: &Parsed) -> Result<(), Failure> {
+    for (name, what) in [
+        ("root", "the corpus root"),
+        ("test", "a test"),
+        ("perturbation", "a perturbation"),
+    ] {
+        let value = parsed.string(name);
+        if parsed.changed(name) && value.is_empty() {
+            return Err(usagef(
+                path,
+                &format!("--{name} names {what}, and was given an empty name."),
             ));
         }
-        self.value = v.to_owned();
-        self.set = true;
-        Ok(())
-    }
-}
-
-/// A boolean flag that may be given once. Go: onceBool, which embeds once.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct OnceBool(pub(crate) Once);
-
-impl Value for OnceBool {
-    /// Sets the flag from a value [`flag::parse_bool`] reads, once. Go:
-    /// onceBool.Set.
-    fn set(&mut self, v: &str) -> Result<(), Error> {
-        flag::parse_bool(v)?;
-        self.0.set(v)
-    }
-
-    /// It is a boolean flag, which takes no value after it. Go:
-    /// onceBool.IsBoolFlag.
-    fn is_bool_flag(&self) -> bool {
-        true
-    }
-}
-
-impl OnceBool {
-    /// Whether the flag is on. Go: onceBool.on.
-    pub(crate) fn on(&self) -> bool {
-        flag::parse_bool(&self.0.value).unwrap_or(false)
-    }
-}
-
-/// Runs `hypercase strip` in `dir` with the arguments after the command's
-/// name, and returns its exit code. Go: runStrip.
-pub(crate) fn run_strip(
-    dir: &str,
-    args: &[String],
-    stdout: &mut dyn Write,
-    stderr: &mut dyn Write,
-) -> i32 {
-    let mut root_flag = Once::default();
-    let mut column = Once::default();
-    let mut perturbation = Once::default();
-    let mut frozen = OnceBool::default();
-    // The flag set holds the flags' values until it is done.
-    let rest = {
-        let mut set = Flags::new(STRIP_USAGE);
-        set.var(
-            &mut root_flag,
-            "root",
-            "the corpus root `dir`, relative to the current directory or by an absolute path",
-        );
-        set.var(
-            &mut column,
-            "column",
-            "strip only the sections of the column `name`, at every level",
-        );
-        set.var(
-            &mut perturbation,
-            "perturbation",
-            "strip only the sections under the variant of the perturbation `name`",
-        );
-        set.var(&mut frozen, "frozen", "strip frozen cells' sections too");
-        match set.parse(args, &mut *stderr) {
-            Ok(rest) => rest,
-            Err(Stop::Help) => return 0,
-            Err(Stop::Invalid(_)) => return 2,
-        }
-    };
-    if !rest.is_empty() {
-        let _ = write!(
-            stderr,
-            "hypercase strip takes no arguments, and was given {}: {}.\nusage: {STRIP_USAGE}\n",
-            rest.len(),
-            rest.join(" ")
-        );
-        return 2;
-    }
-    for (name, what, o) in [
-        ("root", "the corpus root", &root_flag),
-        ("column", "a column", &column),
-        ("perturbation", "a perturbation", &perturbation),
-    ] {
-        if o.set && o.value.is_empty() {
-            let _ = write!(
-                stderr,
-                "hypercase strip: -{name} names {what}, and was given an empty name.\nusage: {STRIP_USAGE}\n"
-            );
-            return 2;
-        }
-        if name != "root" && !o.value.is_empty() && !valid_name(&o.value) {
-            let _ = write!(
-                stderr,
-                "hypercase strip: -{name} {} is no {name}'s name, which is {NAME_RULE}.\nusage: {STRIP_USAGE}\n",
-                o.value
-            );
-            return 2;
+        if name != "root" && !value.is_empty() && !valid_name(&value) {
+            return Err(usagef(
+                path,
+                &format!("--{name} {value} is no {name}'s name, which is {NAME_RULE}."),
+            ));
         }
     }
     let sel = Selection {
-        test: column.value,
-        perturbation: perturbation.value,
-        gaps: frozen.on(),
+        test: parsed.string("test"),
+        perturbation: parsed.string("perturbation"),
+        gaps: parsed.bool("gaps"),
         file_lifts: None,
     };
-    strip_root(dir, &root_flag.value, &sel, stdout, stderr)
+    if strip_root(
+        ctx.dir,
+        &parsed.string("root"),
+        &sel,
+        ctx.stdout,
+        ctx.stderr,
+    ) != 0
+    {
+        return Err(Failure::Silent);
+    }
+    Ok(())
 }
 
 /// What strip did to one file: a line of its output, which names the file
@@ -195,10 +157,10 @@ pub(crate) fn strip_root(
             );
         }
     };
-    // The testdata/ strip reads first, -root's or else the current
+    // The testdata/ strip reads first, --root's or else the current
     // directory's, where it finds the registry that records the corpus
     // root: a symbolic link there fails strip before it reads anything
-    // through it. With -root, the current directory's is a package's
+    // through it. With --root, the current directory's is a package's
     // testdata/ like any other, which strip reads for its registry, through
     // a link too.
     let mut first = dir.clone();
@@ -213,14 +175,14 @@ pub(crate) fn strip_root(
         let (reason, it) = walk::link_reason(&link, std::slice::from_ref(&link), &|p| {
             root::rel(&first, p)
         });
-        // Run again with no -root inside a workspace, away from its root,
+        // Run again with no --root inside a workspace, away from its root,
         // strip finds the corpus root only by a registry in testdata/,
         // which the fix may leave out. Outside a workspace, a registry is
         // no help, and strip run again says what is.
         let mut more = String::new();
         if given.is_empty() && root::workspace(&dir).is_ok_and(|m| m != dir) {
             more = format!(
-                " If the current directory then holds no registry, testdata/{}, name the corpus root with -root, relative to the current directory or by an absolute path.",
+                " If the current directory then holds no registry, testdata/{}, name the corpus root with --root, relative to the current directory or by an absolute path.",
                 registry::NAME
             );
         }
@@ -246,7 +208,7 @@ pub(crate) fn strip_root(
             return fail(
                 stderr,
                 format!(
-                    "{corpus_root} holds no testdata/ directory, so it is no corpus root.\nName the corpus root with -root, relative to the current directory or by an absolute path."
+                    "{corpus_root} holds no testdata/ directory, so it is no corpus root.\nName the corpus root with --root, relative to the current directory or by an absolute path."
                 ),
             );
         }
@@ -257,7 +219,7 @@ pub(crate) fn strip_root(
             return fail(
                 stderr,
                 format!(
-                    "finding the {} of {corpus_root} failed: {err}.\nName a corpus root inside a {} with -root, relative to the current directory or by an absolute path.",
+                    "finding the {} of {corpus_root} failed: {err}.\nName a corpus root inside a {} with --root, relative to the current directory or by an absolute path.",
                     ROOT.rust, NAMED_WORKSPACE.rust
                 ),
             );
@@ -270,8 +232,8 @@ pub(crate) fn strip_root(
         format!("the corpus root {root_rel}")
     };
     let rel = |p: &str| root::rel(&corpus_root, p);
-    // A line that says to run strip again names the root with -root,
-    // unless strip run again from dir with no -root finds the same root
+    // A line that says to run strip again names the root with --root,
+    // unless strip run again from dir with no --root finds the same root
     // whether or not this run removes the registry there: dir is the
     // workspace root, the corpus root the workspace-root corpus, and the
     // registry there, if any, records it.
@@ -343,10 +305,10 @@ pub(crate) fn strip_root(
         if !h.update_var.is_empty() {
             vars.entry(h.update_var).or_default().push(rel(&f.path));
         }
-        // The columns it registers over each corpus, so that strip can
-        // tell a file lift's via/ from a section of no cell. A registry
-        // of another format holds them in a form this strip doesn't read,
-        // and tells it of no column.
+        // The tests it registers over each corpus, so that strip can
+        // tell a file lift's via/ from a section of no case. A registry
+        // of another format stores them in a form this strip doesn't
+        // read, and tells it of no test.
         match registry::parse(&data) {
             Ok(reg) => regs.push(reg),
             Err(err) if err.find::<FormatError>().is_some() => continue,
@@ -354,14 +316,14 @@ pub(crate) fn strip_root(
                 return fail(
                     stderr,
                     format!(
-                        "{} can't be read as a registry: {err}. So strip can't tell which of the columns it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run {again} again.",
+                        "{} can't be read as a registry: {err}. So strip can't tell which of the tests it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run {again} again.",
                         rel(&f.path)
                     ),
                 );
             }
         }
     }
-    let lifts = registry::file_lifts(&regs); // corpus → column → whether it is a file lift
+    let lifts = registry::file_lifts(&regs); // corpus → test → whether it is a file lift
     if vars.len() > 1 {
         let each: Vec<String> = vars
             .iter()
@@ -410,7 +372,7 @@ pub(crate) fn strip_root(
             return fail(
                 stderr,
                 format!(
-                    "{} matches no section under {root_name}: no archive holds {}.\nName a column or perturbation whose sections an archive holds.",
+                    "{} matches no section under {root_name}: no archive holds {}.\nName a test or perturbation whose sections an archive holds.",
                     flags(sel),
                     what(sel)
                 ),
@@ -467,33 +429,33 @@ pub(crate) fn strip_root(
             1 => add(p, "removed 1 section".to_owned(), false),
             n => add(p, format!("removed {n} sections"), false),
         }
-        for f in &r.gaps {
-            // The command that strips the cell: its column's sections,
-            // under its perturbation for a perturbation's variant's cell.
+        for g in &r.gaps {
+            // The command that strips the case: its test's sections,
+            // under its perturbation for a perturbation's variant's case.
             // No flag limits strip to one archive or to a hand-written
-            // variant, so it strips the column's other frozen cells too.
-            let mut name = f.test.clone();
-            let mut thaw = Selection {
-                test: f.test.clone(),
+            // variant, so it strips the test's other marked cases too.
+            let mut name = g.test.clone();
+            let mut gap_sel = Selection {
+                test: g.test.clone(),
                 gaps: true,
                 ..Selection::default()
             };
-            let mut reach = format!("{}'s other frozen cells", f.test);
-            if !f.input.is_empty() {
-                name = format!("{}/{}", f.input, f.test);
-                let (kind, t) = f.input.split_once('/').unwrap_or((&f.input, ""));
+            let mut reach = format!("{}'s other marked cases", g.test);
+            if !g.input.is_empty() {
+                name = format!("{}/{}", g.input, g.test);
+                let (kind, t) = g.input.split_once('/').unwrap_or((&g.input, ""));
                 if kind == PERTURBATION {
-                    thaw.perturbation = t.to_owned();
+                    gap_sel.perturbation = t.to_owned();
                     reach.push_str(&format!(" under {PERTURBATION}/{t}/"));
                 }
             }
             add(
                 p,
                 format!(
-                    "left the cell {name}, frozen by its known gap, {} line {}; {} strips it, and {reach}",
-                    f.gaps,
-                    f.line,
-                    rerun(&dir, &corpus_root, named, &thaw)
+                    "left the case {name}, which {} line {} marks; {} strips it, and {reach}",
+                    g.gaps,
+                    g.line,
+                    rerun(&dir, &corpus_root, named, &gap_sel)
                 ),
                 false,
             );
@@ -591,12 +553,12 @@ pub(crate) fn strip_root(
 }
 
 /// The command that strips `sel` from the corpus root again, run from
-/// `dir`, naming the root with `-root` when `named` says to. It quotes the
+/// `dir`, naming the root with `--root` when `named` says to. It quotes the
 /// root's path for a shell where the path needs it. Go: rerun.
 pub(crate) fn rerun(dir: &str, corpus_root: &str, named: bool, sel: &Selection) -> String {
     let mut cmd = vec!["hypercase".to_owned(), "strip".to_owned()];
     if named {
-        cmd.push("-root".to_owned());
+        cmd.push("--root".to_owned());
         cmd.push(shell::quote(&root::rel(dir, corpus_root)));
     }
     let f = flags(sel);
@@ -604,7 +566,7 @@ pub(crate) fn rerun(dir: &str, corpus_root: &str, named: bool, sel: &Selection) 
         cmd.push(f);
     }
     if sel.gaps {
-        cmd.push("-frozen".to_owned());
+        cmd.push("--gaps".to_owned());
     }
     cmd.join(" ")
 }
@@ -612,7 +574,7 @@ pub(crate) fn rerun(dir: &str, corpus_root: &str, named: bool, sel: &Selection) 
 /// The corpus root, from `dir`, an absolute path: `given`, relative to `dir`;
 /// or else the one that the registry of the package in `dir` records; or else,
 /// when `dir` is the workspace root, the workspace root. Anywhere else with no
-/// registry, strip can't tell the package's corpus root, and asks for `-root`.
+/// registry, strip can't tell the package's corpus root, and asks for `--root`.
 /// A registry's corpus root inside another workspace, one nested in the
 /// package's, is refused: strip reads a corpus root's registries in its own
 /// workspace, and the package's is another. Go: findCorpusRoot.
@@ -624,14 +586,14 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
         }
         if !osfs::stat(&p).is_ok_and(|fi| fi.is_dir()) {
             return Err(Error::new(format!(
-                "-root {given} names no directory.\nName the corpus root relative to the current directory or by an absolute path."
+                "--root {given} names no directory.\nName the corpus root relative to the current directory or by an absolute path."
             )));
         }
         return Ok(p);
     }
     let module = root::workspace(dir).map_err(|err| {
         Error::new(format!(
-            "finding the {} failed: {err}.\nRun strip inside a {}, or name the corpus root with -root, relative to the current directory or by an absolute path.",
+            "finding the {} failed: {err}.\nRun strip inside a {}, or name the corpus root with --root, relative to the current directory or by an absolute path.",
             ROOT.rust, NAMED_WORKSPACE.rust
         ))
     })?;
@@ -641,7 +603,7 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
         Err(err) if err.is_not_exist() && dir == module => return Ok(module),
         Err(err) if err.is_not_exist() => {
             return Err(Error::new(format!(
-                "the current directory holds no registry, testdata/{}, to say which corpus root its package's tests read, and it isn't the {}, {}, where strip finds the {} corpus.\nName the corpus root with -root, relative to the current directory or by an absolute path, or run strip at the {}.",
+                "the current directory holds no registry, testdata/{}, to say which corpus root its package's tests read, and it isn't the {}, {}, where strip finds the {} corpus.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the {}.",
                 registry::NAME,
                 ROOT.rust,
                 root::rel(dir, &module),
@@ -651,20 +613,20 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
         }
         Err(err) => {
             return Err(Error::new(format!(
-                "reading {} failed: {err}, so strip can't tell which corpus root it records.\nFix what failed, or name the corpus root with -root, relative to the current directory or by an absolute path.",
+                "reading {} failed: {err}, so strip can't tell which corpus root it records.\nFix what failed, or name the corpus root with --root, relative to the current directory or by an absolute path.",
                 root::rel(dir, &p)
             )));
         }
     };
     let h = registry::peek(&data).map_err(|err| {
         Error::new(format!(
-            "{} can't be read as a registry: {err}, so strip can't tell which corpus root it records.\nName the corpus root with -root, relative to the current directory or by an absolute path.",
+            "{} can't be read as a registry: {err}, so strip can't tell which corpus root it records.\nName the corpus root with --root, relative to the current directory or by an absolute path.",
             root::rel(dir, &p)
         ))
     })?;
     if !valid_path(&h.corpus_root) {
         return Err(Error::new(format!(
-            "{} records the corpus root {}, which isn't a slash path relative to the {}.\nName the corpus root with -root, relative to the current directory or by an absolute path.",
+            "{} records the corpus root {}, which isn't a slash path relative to the {}.\nName the corpus root with --root, relative to the current directory or by an absolute path.",
             root::rel(dir, &p),
             quote(&h.corpus_root),
             ROOT.rust
@@ -676,7 +638,7 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
     {
         let w = WORKSPACE.rust;
         return Err(Error::new(format!(
-            "{} records the corpus root {}, which lies inside the {w} at {}, and not in the {w} at {}, the package's.\nMove the corpus root out of the {w} at {}, or name it with -root, relative to the current directory or by an absolute path, to strip it as a corpus root of that {w}.",
+            "{} records the corpus root {}, which lies inside the {w} at {}, and not in the {w} at {}, the package's.\nMove the corpus root out of the {w} at {}, or name it with --root, relative to the current directory or by an absolute path, to strip it as a corpus root of that {w}.",
             root::rel(dir, &p),
             h.corpus_root,
             root::rel(dir, &m),
@@ -730,10 +692,10 @@ pub(crate) fn matches(
 pub(crate) fn flags(sel: &Selection) -> String {
     let mut given = Vec::new();
     if !sel.test.is_empty() {
-        given.push(format!("-column {}", sel.test));
+        given.push(format!("--test {}", sel.test));
     }
     if !sel.perturbation.is_empty() {
-        given.push(format!("-perturbation {}", sel.perturbation));
+        given.push(format!("--perturbation {}", sel.perturbation));
     }
     given.join(" ")
 }

@@ -27,7 +27,7 @@ fn files(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 #[test]
 fn test_object_store() {
     let (g, a, b) = sheets();
-    let want = ok(&g, "step09", &["report", "-text", &a, &b]);
+    let want = ok(&g, "step09", &["report", "--format", "text", &a, &b]);
     g.write(&files(&[
         (
             &format!("{SHEET_DIR}loop.txtar"),
@@ -41,13 +41,13 @@ fn test_object_store() {
         ("step09/cli/testdata/hypercase.json", "not json"),
     ]));
     g.remove(&[&format!("{SHEET_DIR}div.txtar"), "step09/format"]);
-    let got = ok(&g, "step09", &["report", "-text", &a, &b]);
+    let got = ok(&g, "step09", &["report", "--format", "text", &a, &b]);
     assert!(
         got == want,
         "with the working tree changed, the report is:\n{got}\nwant:\n{want}"
     );
     // HEAD is b, whatever the working tree holds.
-    let got = ok(&g, "step09", &["report", "-text", &a, "HEAD"]);
+    let got = ok(&g, "step09", &["report", "--format", "text", &a, "HEAD"]);
     assert!(got == want, "to HEAD, the report is:\n{got}\nwant:\n{want}");
 }
 
@@ -58,7 +58,7 @@ fn test_object_store() {
 #[test]
 fn test_root() {
     let (g, a, b) = sheets();
-    let want = ok(&g, "step09", &["report", "-text", &a, &b]);
+    let want = ok(&g, "step09", &["report", "--format", "text", &a, &b]);
     for (dir, root) in [
         ("", "step09"),
         ("step09", ""),
@@ -66,7 +66,7 @@ fn test_root() {
         ("step09/cli", ""),
         ("step09/format", ".."),
     ] {
-        let mut args = vec!["report", "-text"];
+        let mut args = vec!["report", "--format", "text"];
         if !root.is_empty() {
             args.extend(["--root", root]);
         }
@@ -131,7 +131,7 @@ fn test_nested_module() {
     let c = revisions(&g, &[nest(module(&[])), nest(module(&arch))]);
     let want = "appeared\n  sheet/x calc: passed\n";
     for (dir, root) in [("tools", ""), ("", "tools"), ("tools/testdata", "..")] {
-        let mut args = vec!["report", "-text"];
+        let mut args = vec!["report", "--format", "text"];
         if !root.is_empty() {
             args.extend(["--root", root]);
         }
@@ -221,7 +221,7 @@ fn test_unread_base() {
                 )
             };
             let missing = "testdata/hypercase.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here.";
-            let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+            let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             let want = format!(
                 "{}\nproblems\n  at {}\n    testdata/checks/missing.txt: {missing}\n",
                 says("report", &c[1]),
@@ -368,7 +368,7 @@ fn test_unread_base_only_format() {
             let want = want
                 .replacen("{}", &c[0], 1)
                 .replacen("{}", &format.to_string(), 1);
-            let r = hypercase(&g, "", &["report", "-text", &c[0], &c[1]]);
+            let r = hypercase(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
             let got = if code == 1 { &r.stderr } else { &r.stdout };
             assert!(
                 r.code == code && got.contains(&want),
@@ -449,7 +449,7 @@ fn test_formats() {
         ],
     );
     let (got, want) = (
-        ok(&g, "", &["report", "-text", &c[0], &c[1]]),
+        ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]),
         "appeared\n  sheet/x calc: passed\n",
     );
     assert!(
@@ -491,7 +491,7 @@ fn test_formats() {
         }
         for args in [
             ["report", c[0].as_str(), &c[1]].as_slice(),
-            ["report", "-text", &c[0], &c[1]].as_slice(),
+            ["report", "--format", "text", &c[0], &c[1]].as_slice(),
         ] {
             let r = hypercase(&g, "", args);
             assert!(
@@ -599,7 +599,7 @@ fn test_declined_section() {
     )];
     let g = Repo::new();
     let c = revisions(&g, &[at(&arch), at(&gone)]);
-    let got = ok(&g, "", &["report", "-text", &c[0], &c[0]]);
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[0]]);
     assert!(
         got.is_empty(),
         "with a declined section, the report is:\n{got}\nwant nothing"
@@ -618,7 +618,7 @@ fn test_declined_section() {
         "problems\n  at {}\n    testdata/sheet/x.txtar, perturbation/gone/: no corpus type of testdata/sheet/ lists the perturbation gone, and the archive records that it declines the base.\n",
         c[1]
     );
-    let got = ok(&g, "", &["report", "-text", &c[0], &c[1]]);
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     assert!(
         got == want,
         "with a declined section of a perturbation no corpus type lists, the report is:\n{got}\nwant:\n{want}"
