@@ -36,6 +36,9 @@ members = [
     "step11",
     "step11/cli",
     "step11/format",
+    "step12",
+    "step12/cli",
+    "step12/format",
 ]
 
 [workspace.package]

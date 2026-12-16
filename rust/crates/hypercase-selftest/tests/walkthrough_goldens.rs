@@ -77,12 +77,18 @@ const WAITING: &[(&str, &str)] = &[
     ("step09/testdata/sheet/negative.txtar", "C3"),
     ("step10/testdata/sheet/negative.txtar", "C3"),
     ("step11/testdata/sheet/negative.txtar", "C3"),
-    // Step 9, 10 and 11's report pages, whose matrices have a row for each
+    ("step12/testdata/sheet/negative.txtar", "C3"),
+    // Step 9 to 12's report pages, whose matrices have a row for each
     // hand-written variant of negative.txtar. Each needs its step's slow
     // report test's update once the step has Go's negative.txtar.
     ("step09/testdata/report.html", "C3"),
     ("step10/testdata/report.html", "C3"),
     ("step11/testdata/report.html", "C3"),
+    ("step12/testdata/report.html", "C3"),
+    // The findings of step 12's hypothesis circular, which has a polarity
+    // line for each hand-written variant of negative.txtar. It needs the
+    // step's update once the step has Go's negative.txtar.
+    ("step12/testdata/checks/circular.txt", "C3"),
 ];
 
 /// The catch-up part the toy's file at `path`, a slash path under the toy,
@@ -100,8 +106,9 @@ fn the_toys_goldens_are_gos() {
     compare("");
 }
 
-/// Step 7 to 11's negative.txtar, with its hand-written variants, is Go's,
-/// and so are step 9, 10 and 11's report pages, which show them.
+/// Step 7 to 12's negative.txtar, with its hand-written variants, is Go's,
+/// and so are step 9 to 12's report pages and step 12's findings of
+/// circular, which show them.
 #[test]
 #[ignore = "catch-up: C3"]
 fn the_toys_goldens_are_gos_after_c3() {

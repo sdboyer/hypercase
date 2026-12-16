@@ -1,0 +1,45 @@
+A price and a formula the export wrapped onto a second line, in a quoted field.
+-- in/csv/wrapped.csv --
+4,"=A1*
+2"
+-- flaws --
+malformed
+-- via/import/sheet/A1 --
+4
+-- via/import/sheet/B1 --
+=A1*
+2
+-- out/calc/error.txt --
+B1: more than one line
+  sheet/B1:2: 2
+-- out/calc/inputs --
+error.txt
+  via/import/sheet/B1:2-2
+-- out/calc/outcome --
+passed
+codes S101
+reads circular dangling malformed
+-- out/evaluate/outcome --
+stopped parse
+-- out/format/outcome --
+stopped parse
+-- out/import/inputs --
+via/import/sheet/A1
+  in/csv/wrapped.csv:1-1
+via/import/sheet/B1
+  in/csv/wrapped.csv:1-2
+-- out/import/outcome --
+passed
+reads out-of-range stray-quote unterminated
+-- out/parse/error.txt --
+B1: more than one line
+  sheet/B1:2: 2
+-- out/parse/inputs --
+error.txt
+  via/import/sheet/B1:2-2
+-- out/parse/outcome --
+passed
+codes S101
+reads malformed
+-- out/resolve/outcome --
+stopped parse

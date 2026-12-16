@@ -546,6 +546,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "step12"
+version = "0.0.0"
+dependencies = [
+ "hypercase",
+ "jenny",
+ "reporttest",
+ "sheet",
+]
+
+[[package]]
+name = "step12-cli"
+version = "0.0.0"
+dependencies = [
+ "hypercase",
+ "sheet",
+ "step12",
+]
+
+[[package]]
+name = "step12-format"
+version = "0.0.0"
+dependencies = [
+ "hypercase",
+ "sheet",
+ "step12",
+]
+
+[[package]]
 name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

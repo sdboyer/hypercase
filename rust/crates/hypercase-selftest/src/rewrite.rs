@@ -895,6 +895,60 @@ pub const RULES: &[Rule] = &[
         why: COMMIT_HASH,
         fires: 1,
     },
+    // C9c: the toy's step 12. Its registries name its corpus types and the
+    // sheet crate's stages as step 11's do, and its hypothesis's predicate
+    // consumes the parsed sheet, which the root package's registry names
+    // once more.
+    Rule {
+        scope: "walkthrough/sheets/step12/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step12/sheetcorpus.Sheet",
+        to: "step12::types::Sheet",
+        why: TYPE_NAME,
+        fires: 9,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/",
+        from: "github.com/sdboyer/hypercase/walkthrough/sheets/step12/sheetcorpus.CSV",
+        to: "step12::types::Csv",
+        why: CSV_TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Parsed",
+        to: SHEET_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 5,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/",
+        from: "*github.com/sdboyer/hypercase/walkthrough/sheets/sheet.Graph",
+        to: SHEET_GRAPH_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 2,
+    },
+    // The commits step 12's report names, as step 9's rules name them.
+    Rule {
+        scope: "walkthrough/sheets/step12/testdata/report.html",
+        from: "ffdb75d76eecd5574762beef5bcfbbb777b90182",
+        to: "[commit 1]",
+        why: COMMIT_HASH,
+        fires: 15,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/testdata/report.html",
+        from: "ffdb75d76eec",
+        to: "[commit 1, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "walkthrough/sheets/step12/testdata/report.html",
+        from: "79595e8e0df9",
+        to: "[commit 2, short]",
+        why: COMMIT_HASH,
+        fires: 1,
+    },
     // Step 12's hypotheses, whose rules come after every other, so they
     // match the text the rules before them leave. TestHypothesisRefusals.
     Rule {

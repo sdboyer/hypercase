@@ -1,0 +1,46 @@
+A1 refers to B1048576, on the sheet's last row, which the sheet lacks.
+-- in/sheet/A1 --
+=B1048576
+-- flaws --
+dangling
+-- out/calc/error.txt --
+A1: B1048576 doesn't exist
+  sheet/A1:1: =B1048576
+-- out/calc/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- out/calc/outcome --
+passed
+codes S202
+reads circular dangling malformed
+-- out/evaluate/outcome --
+stopped resolve
+-- out/format/formulas.txt --
+A1 =B1048576
+-- out/format/inputs --
+formulas.txt
+  in/sheet/A1
+-- out/format/outcome --
+passed
+-- out/parse/inputs --
+parsed.txt
+  in/sheet/A1
+-- out/parse/outcome --
+passed
+reads malformed
+-- out/parse/parsed.txt --
+A1 =B1048576
+-- out/resolve/error.txt --
+A1: B1048576 doesn't exist
+  sheet/A1:1: =B1048576
+-- out/resolve/inputs --
+error.txt
+  in/sheet/A1:1-1
+-- out/resolve/outcome --
+passed
+codes S202
+reads circular dangling
+-- perturbation/looped/declined --
+the base states dangling, which looped neither gives nor keeps
+-- perturbation/renamed/declined --
+A1: B1048576 is on the last row, so it can't move down
