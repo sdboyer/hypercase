@@ -23,6 +23,7 @@ use std::error::Error as StdError;
 use std::fmt;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, Read, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 
 use jenny::Error;
@@ -184,11 +185,22 @@ const READDIR_OP: &str = if cfg!(target_os = "macos") {
 /// described by its type alone, and an entry gone before its type is read
 /// is left out.
 pub fn read_dir(name: &str) -> Result<Vec<DirEntry>, Error> {
+    let mut entries: Vec<DirEntry> = read_dir_bytes(name)?.into_iter().map(|(_, e)| e).collect();
+    entries.sort_by(|a, b| a.name().cmp(b.name()));
+    Ok(entries)
+}
+
+/// The entries of the named directory, as [`read_dir`] gives them, each
+/// with its name's bytes, sorted by those. An entry's name has U+FFFD in
+/// place of bytes that aren't UTF-8; the bytes are the name as the
+/// operating system gives it, as Go's `os.ReadDir` gives it.
+pub fn read_dir_bytes(name: &str) -> Result<Vec<(Vec<u8>, DirEntry)>, Error> {
     let rd = std::fs::read_dir(name).map_err(|e| path_error("open", name, e))?;
     let mut entries = Vec::new();
     for ent in rd {
         let ent = ent.map_err(|e| path_error(READDIR_OP, name, e))?;
-        let fname = ent.file_name().to_string_lossy().into_owned();
+        let raw = ent.file_name().as_bytes().to_vec();
+        let fname = String::from_utf8_lossy(&raw).into_owned();
         let typ = match ent.file_type() {
             Ok(t) => mode_of_type(&t),
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
@@ -198,9 +210,9 @@ pub fn read_dir(name: &str) -> Result<Vec<DirEntry>, Error> {
             Ok(md) => file_info(&fname, &md),
             Err(_) => FileInfo::new(fname, 0, typ),
         };
-        entries.push(DirEntry::from(info));
+        entries.push((raw, DirEntry::from(info)));
     }
-    entries.sort_by(|a, b| a.name().cmp(b.name()));
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(entries)
 }
 

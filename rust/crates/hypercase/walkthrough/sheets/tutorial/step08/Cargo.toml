@@ -1,0 +1,25 @@
+[package]
+name = "tutorial-step08"
+description = "Step 8 of the tutorial: perturbations."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+# The step's one test target is its corpus test, evaluate_test.rs, of which
+# parse_test.rs and looped_test.rs are modules, as Go's package step08 is
+# three test files.
+autotests = false
+
+[lints]
+workspace = true
+
+[[test]]
+name = "evaluate_test"
+harness = false
+
+[dev-dependencies]
+hypercase.workspace = true
+jenny.workspace = true
+sheet.workspace = true
+tutorial.workspace = true

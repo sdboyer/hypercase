@@ -397,7 +397,7 @@ fn test_conflict_kind() {
         &regs,
         &[("testdata/sheet/x.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
     );
-    let (tests, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
+    let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
     for (name, want) in [("mixed", SUITE), ("lifted", LIFT)] {
         let c = &tests[name];
         assert!(
@@ -781,7 +781,7 @@ fn test_no_probe_agrees() {
             "A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n",
         )],
     );
-    let (tests, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
+    let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
     let want = BTreeMap::from([
         ("owned", true),
         ("used", true),
@@ -1242,6 +1242,58 @@ fn test_view_work_tree_links() {
     }
 }
 
+/// An archive whose name isn't UTF-8 fails the view of the working tree as
+/// it fails the view of a commit that has it: Go's fs.ValidPath refuses the
+/// name at either, and the working tree reads no other file in its place.
+/// A file system that refuses such a name, as macOS's does, can't have
+/// one, so the test skips there.
+#[test]
+fn test_view_work_tree_name_not_utf8() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let reg = root_registry(vec![Suite {
+        name: "calc".to_owned(),
+        description: "Runs calc.".to_owned(),
+        consumes: RAW_INPUT.to_owned(),
+        corpora: strs(&["sheet"]),
+        paths: vec![Path {
+            corpus: "sheet".to_owned(),
+            ..Path::default()
+        }],
+        probe: Some(false),
+        ..Suite::default()
+    }]);
+    let x =
+        "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n";
+    let g = gittest::Repo::new();
+    g.write(&workspace(&[
+        ("testdata/hypercase.json", reg),
+        ("testdata/sheet/x.txtar", x.to_owned()),
+    ]));
+    let p = [g.dir.as_bytes(), b"/testdata/sheet/\xff.txtar"].concat();
+    if let Err(err) = std::fs::write(std::ffi::OsStr::from_bytes(&p), x) {
+        eprintln!("skipped: the file system here refuses a name that isn't UTF-8: {err}");
+        return;
+    }
+    g.commit("an archive whose name isn't UTF-8");
+    // read gives the view's error, less the revision's name.
+    let read = |rev: &str, rev_name: &str| {
+        let opts = ViewOptions {
+            dir: g.dir.clone(),
+            env: Some(gittest::env()),
+            rev: rev.to_owned(),
+            ..ViewOptions::default()
+        };
+        match build_view(&opts) {
+            Err(err) => err.to_string().replace(rev_name, "<rev>"),
+            Ok(_) => panic!("the view at {rev_name}: got no error"),
+        }
+    };
+    let want = "reading testdata/sheet/\u{fffd}.txtar at <rev>: readfile testdata/sheet/\u{fffd}.txtar: invalid argument";
+    assert_eq!(read("HEAD", "HEAD"), want, "the view of HEAD");
+    assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
+}
+
 /// Gives a directory back its permissions when it is dropped, so that the
 /// repository it is in can be removed. Go: the test's t.Cleanup.
 struct Unlock(String);
@@ -1380,6 +1432,98 @@ fn test_view_archives() {
         row.cases[0].files,
         ["inputs", "values.txt"],
         "the files of the case that didn't run"
+    );
+}
+
+/// The model of a registry whose corpus type, a::Sheet, a lift, parse,
+/// takes to raw::Sheet, a type of a crate or module named raw, which a
+/// suite, calc, consumes over `corpora`.
+fn raw_path_model(corpora: &[&str]) -> view::Model {
+    let reg = Registry {
+        format: registry::FORMAT,
+        types: vec![Type {
+            go_type: "a::Sheet".to_owned(),
+            ..sheet_type()
+        }],
+        lifts: vec![Lift {
+            name: "parse".to_owned(),
+            description: "Parses.".to_owned(),
+            input: "a::Sheet".to_owned(),
+            product: "raw::Sheet".to_owned(),
+            owned: true,
+            corpora: strs(&["sheet"]),
+            paths: vec![Path {
+                corpus: "sheet".to_owned(),
+                ..Path::default()
+            }],
+            ..Lift::default()
+        }],
+        suites: vec![Suite {
+            name: "calc".to_owned(),
+            description: "Calculates.".to_owned(),
+            consumes: "raw::Sheet".to_owned(),
+            corpora: strs(corpora),
+            paths: corpora
+                .iter()
+                .map(|c| Path {
+                    corpus: c.to_string(),
+                    lifts: strs(&["parse"]),
+                })
+                .collect(),
+            ..Suite::default()
+        }],
+        ..Registry::default()
+    };
+    let regs = [found("testdata/hypercase.json", reg)];
+    let mut s = load_at(VIEW_COMMAND, false, &regs, &[]);
+    let links = s.linker();
+    new_model(&s, &regs, &links)
+}
+
+/// The model's type nodes: each one's ID, type, corpus, and whether it is
+/// a raw input view.
+fn type_nodes(m: &view::Model) -> Vec<(&str, &str, &str, bool)> {
+    m.types
+        .iter()
+        .map(|t| (t.id.as_str(), t.go_type.as_str(), t.corpus.as_str(), t.raw))
+        .collect()
+}
+
+/// A suite over a corpus that consumes a type whose path starts `raw::`
+/// consumes that type, not the corpus's raw input view: its type node is
+/// the type, which comes after the corpus type the lift goes from.
+#[test]
+fn test_view_raw_path_type() {
+    let m = raw_path_model(&["sheet"]);
+    assert_eq!(
+        type_nodes(&m),
+        [
+            ("a::Sheet", "a::Sheet", "sheet", false),
+            ("raw::Sheet", "raw::Sheet", "", false),
+        ],
+        "the model's type nodes"
+    );
+    let calc = m.tests.iter().find(|c| c.name == "calc").expect("calc");
+    assert_eq!(calc.consumes, "raw::Sheet", "the type calc consumes");
+    assert_eq!(
+        m.matrix.expect("a matrix").order,
+        ["a::Sheet", "raw::Sheet"],
+        "lift order"
+    );
+}
+
+/// A suite over no corpus that consumes a type whose path starts `raw::`
+/// consumes that type too.
+#[test]
+fn test_view_raw_path_type_no_corpus() {
+    let m = raw_path_model(&[]);
+    assert_eq!(
+        type_nodes(&m),
+        [
+            ("a::Sheet", "a::Sheet", "sheet", false),
+            ("raw::Sheet", "raw::Sheet", "", false),
+        ],
+        "the model's type nodes"
     );
 }
 

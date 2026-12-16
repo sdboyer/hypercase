@@ -508,6 +508,8 @@ struct Graph {
     /// lift, of which the model has no edge, so what they reach past it
     /// isn't known.
     unknown: BTreeSet<String>,
+    /// Each raw input view's type node, by ID, with its corpus.
+    raw: BTreeMap<String, String>,
 }
 
 impl Graph {
@@ -523,12 +525,14 @@ impl Graph {
     /// has. Where a test two registries claim runs over the corpus, it is
     /// true for every test whose type the model knows: that test may be a
     /// lift, and what the corpus reaches past it isn't known. Go:
-    /// graph.byType.
+    /// graph.byType, which tells the corpus's raw input view by its ID,
+    /// `raw:<corpus>`; here the model's raw flag tells it, since a Rust type
+    /// path such as `raw::Sheet` is that ID for a corpus named `:Sheet`.
     fn by_type(&self, c: &Corpus, test: &str) -> bool {
         let t = self.consumes_of(test);
         !t.is_empty()
             && (self.reaches.get(&c.r#type).is_some_and(|r| r.contains(t))
-                || t == raw_id(&c.name)
+                || self.raw.get(t).is_some_and(|corpus| *corpus == c.name)
                 || t == RAW_INPUT
                 || self.unknown.contains(&c.name))
     }
@@ -541,6 +545,12 @@ fn new_graph(m: &Model) -> Graph {
         consumes: BTreeMap::new(),
         reaches: BTreeMap::new(),
         unknown: BTreeSet::new(),
+        raw: m
+            .types
+            .iter()
+            .filter(|t| t.raw)
+            .map(|t| (t.id.clone(), t.corpus.clone()))
+            .collect(),
     };
     let known: BTreeSet<&str> = m.types.iter().map(|t| t.id.as_str()).collect();
     let ids: Vec<&str> = known.iter().copied().collect();
@@ -665,11 +675,6 @@ fn visit<'a>(id: &'a str, lifts: &BTreeMap<&'a str, Vec<&'a str>>, r: &mut BTree
             visit(n, lifts, r);
         }
     }
-}
-
-/// The ID of the type node of a corpus's raw input view. Go: rawID.
-fn raw_id(corpus: &str) -> String {
-    format!("raw:{corpus}")
 }
 
 /// What the corpora of one type reach of a test group. `none` is the zero
