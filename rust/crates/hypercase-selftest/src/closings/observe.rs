@@ -55,7 +55,7 @@ use std::rc::Rc;
 
 use hypercase::testkit::Observed;
 
-use super::{CellKey, Indexed, LiftKey, NoteCheck};
+use super::{CaseKey, Indexed, LiftKey, NoteCheck};
 
 /// A claim's check: what is wrong with the claim, by what the runs did,
 /// or that it holds. Go: claimCheck's check, whose unobserved has no
@@ -75,12 +75,12 @@ impl Verdict {
     }
 }
 
-/// What the runs did, which a claim's check observes: every cell's record
-/// in the update, and the note's cell's, the archive after it, the lifts
+/// What the runs did, which a claim's check observes: every case's record
+/// in the update, and the note's case's, the archive after it, the lifts
 /// whose functions it ran, the perturbations the registries it wrote record a
-/// package owns, and each cell's record in the normal run after it, where
-/// the scenario runs one; and of the normal run before it, each cell's
-/// record and the lifts whose functions it ran, in its staging of a case as
+/// package owns, and each case's record in the normal run after it, where
+/// the scenario runs one; and of the normal run before it, each case's
+/// record and the lifts whose functions it ran, in its staging of an input as
 /// its update stages it too. Go: updated.
 ///
 /// Its private field keeps code outside this module from building one:
@@ -89,31 +89,31 @@ impl Verdict {
 #[allow(clippy::manual_non_exhaustive)]
 #[derive(Clone, Debug)]
 pub struct Updated {
-    pub cell: Observed,
-    pub cells: BTreeMap<CellKey, Observed>,
+    pub case: Observed,
+    pub cases: BTreeMap<CaseKey, Observed>,
     pub after: Rc<Indexed>,
     pub lifts: BTreeSet<LiftKey>,
     pub owners: BTreeSet<String>,
-    pub post: BTreeMap<CellKey, Observed>,
-    pub normal: BTreeMap<CellKey, Observed>,
+    pub post: BTreeMap<CaseKey, Observed>,
+    pub normal: BTreeMap<CaseKey, Observed>,
     pub normal_lifts: BTreeSet<LiftKey>,
     /// Keeps code outside this module from building one.
     seal: (),
 }
 
 impl Updated {
-    /// What the runs of a case did, with no note's cell.
+    /// What the runs of a case did, with no note's case.
     pub(in crate::closings) fn new(
         after: Rc<Indexed>,
         owners: BTreeSet<String>,
-        cells: BTreeMap<CellKey, Observed>,
+        cases: BTreeMap<CaseKey, Observed>,
         lifts: BTreeSet<LiftKey>,
-        normal: BTreeMap<CellKey, Observed>,
+        normal: BTreeMap<CaseKey, Observed>,
         normal_lifts: BTreeSet<LiftKey>,
     ) -> Updated {
         Updated {
-            cell: Observed::default(),
-            cells,
+            case: Observed::default(),
+            cases,
             after,
             lifts,
             owners,

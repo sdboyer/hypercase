@@ -79,7 +79,7 @@ fn test_create() {
     );
 }
 
-/// create refuses an existing case, naming it, leaves it byte-identical,
+/// create refuses an existing input, naming it, leaves it byte-identical,
 /// and leaves no temp file beside it. Go: TestCreateExisting.
 #[test]
 fn test_create_existing() {
@@ -88,14 +88,16 @@ fn test_create_existing() {
     let before = read_file(&path);
     fails(
         create(&corp, &project(), &sheet_type(), "twice", &cells_sections()),
-        &[&format!("{path} exists, and Create never replaces a case.")],
+        &[&format!(
+            "{path} exists, and Create never replaces an input."
+        )],
     );
     same(&path, &before);
     no_temps(&jenny::fs::dir(&path));
 }
 
 /// Of eight creates of one name at once, exactly one succeeds, the others
-/// say the case exists, and no temp file is left. Go:
+/// say the input exists, and no temp file is left. Go:
 /// TestCreateConcurrent.
 #[test]
 fn test_create_concurrent() {
@@ -118,7 +120,7 @@ fn test_create_concurrent() {
             Some(err)
                 if !err
                     .to_string()
-                    .contains("exists, and Create never replaces a case") =>
+                    .contains("exists, and Create never replaces an input") =>
             {
                 panic!("a create that lost failed otherwise: {err}");
             }
@@ -158,19 +160,19 @@ fn test_create_refuses() {
             "a/b",
             sheet_type(),
             ss.clone(),
-            r#"the case's name, "a/b", breaks the naming rule"#,
+            r#"the input's name, "a/b", breaks the naming rule"#,
         ),
         (
             "..",
             sheet_type(),
             ss.clone(),
-            r#"the case's name, "..", breaks the naming rule"#,
+            r#"the input's name, "..", breaks the naming rule"#,
         ),
         (
             "Open_Quote",
             sheet_type(),
             ss.clone(),
-            r#"the case's name, "Open_Quote", breaks the naming rule"#,
+            r#"the input's name, "Open_Quote", breaks the naming rule"#,
         ),
         (
             "twice",
@@ -181,14 +183,14 @@ fn test_create_refuses() {
         (
             "twice",
             sheet_type(),
-            with(section("properties", "circular\n")),
-            "the section properties isn't under in/",
+            with(section("flaws", "circular\n")),
+            "the section flaws isn't under in/",
         ),
         (
             "twice",
             sheet_type(),
             Vec::new(),
-            "there are no sections for the case twice",
+            "there are no sections for the input twice",
         ),
         (
             "twice",
@@ -250,7 +252,7 @@ fn test_create_refuses() {
             &ss,
         ),
         &[&format!(
-            "the corpus root {missing} doesn't exist, and a registry records it, so its package's tests read cases under it.\nMake the directory, and create the case again."
+            "the corpus root {missing} doesn't exist, and a registry records it, so its package's tests read inputs under it.\nMake the directory, and create the input again."
         )],
     );
     absent(&missing);
@@ -300,7 +302,7 @@ fn test_create_unrecorded_root() {
         ),
         &[
             &format!(
-                r#"no registry under the workspace root {module} records the corpus root ".", so no package's tests would read the case: its registries record "corp"."#
+                r#"no registry under the workspace root {module} records the corpus root ".", so no package's tests would read the input: its registries record "corp"."#
             ),
             "Pass root.Find the path a package passes to hypercase.Root",
         ],
@@ -330,9 +332,9 @@ fn test_create_unrecorded_root() {
             &ss,
         ),
         &[
-            r#"records the corpus root ".", so no package's tests would read the case: no registry of a package with tests is under it."#,
+            r#"records the corpus root ".", so no package's tests would read the input: no registry of a package with tests is under it."#,
             &format!(
-                "A new package's first update, {UPDATE_VAR}=1 cargo test --workspace, writes its registry: with no case yet, it fails for each suite the package registers, which applies to no case, and writes the registry still."
+                "A new package's first update, {UPDATE_VAR}=1 cargo test --workspace, writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still."
             ),
         ],
     );
@@ -392,7 +394,7 @@ fn test_create_stale_registry() {
     fails(
         create(&corp, &project(), &sheet_type(), "twice", &ss),
         &[&format!(
-            r#"the corpus root "corp" is recorded only by a registry in a package with no tests/*.rs file, testdata/hypercase.json, so no test reads cases under it.{from_module}Restore the package's tests, or pass root.Find the corpus root of a package that has them."#
+            r#"the corpus root "corp" is recorded only by a registry in a package with no tests/*.rs file, testdata/hypercase.json, so no test reads inputs under it.{from_module}Restore the package's tests, or pass root.Find the corpus root of a package that has them."#
         )],
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
@@ -407,7 +409,7 @@ fn test_create_stale_registry() {
     fails(
         create(&corp, &project(), &sheet_type(), "twice", &ss),
         &[&format!(
-            r#"the corpus root "corp" is recorded only by registries in packages with no tests/*.rs file, testdata/hypercase.json, old/testdata/hypercase.json, so no test reads cases under it.{from_module}Restore the tests of one of those packages and restore or delete the others' registries, or pass root.Find the corpus root of a package that has them."#
+            r#"the corpus root "corp" is recorded only by registries in packages with no tests/*.rs file, testdata/hypercase.json, old/testdata/hypercase.json, so no test reads inputs under it.{from_module}Restore the tests of one of those packages and restore or delete the others' registries, or pass root.Find the corpus root of a package that has them."#
         )],
     );
     write_registry(&join(&module, "pkg"), "corp");
@@ -540,7 +542,7 @@ fn test_create_registry_read_fails() {
     fails(
         r,
         &[&format!(
-            "reading testdata/hypercase.json: open testdata/hypercase.json: permission denied. Each path is from the workspace root, {}.\nFix what stopped the read, and create the case again.",
+            "reading testdata/hypercase.json: open testdata/hypercase.json: permission denied. Each path is from the workspace root, {}.\nFix what stopped the read, and create the input again.",
             corp.workspace()
         )],
     );
@@ -600,7 +602,7 @@ fn test_create_undeclared_dir() {
     fails(
         create(&corp, &project(), &of("undeclared"), "twice", &ss),
         &[&format!(
-            r#"no registry of the corpus root "corp" declares the directory corp/testdata/undeclared/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the case: the registries in packages with tests declare corp/testdata/sheet/.{from_module}Pass the corpus type a package of the corpus root registers."#
+            r#"no registry of the corpus root "corp" declares the directory corp/testdata/undeclared/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries in packages with tests declare corp/testdata/sheet/.{from_module}Pass the corpus type a package of the corpus root registers."#
         )],
     );
     let got = dirs(&corp.dir());
@@ -625,7 +627,7 @@ fn test_create_undeclared_dir() {
         false,
     );
     let declare = format!(
-        "so no test would read the case: the registries in packages with tests declare corp/testdata/sheet/, corp/testdata/undeclared/.{from_module}"
+        "so no test would read the input: the registries in packages with tests declare corp/testdata/sheet/, corp/testdata/undeclared/.{from_module}"
     );
     fails(
         create(&corp, &project(), &of("loose"), "twice", &ss),
@@ -689,7 +691,7 @@ fn test_create_none_declared() {
     fails(
         create(&corp, &project(), &sheet_type(), "twice", &ss),
         &[&format!(
-            r#"no registry of the corpus root "corp" declares the directory corp/testdata/sheet/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the case: the registries in packages with tests declare none.{from_module}Pass the corpus type a package of the corpus root registers."#
+            r#"no registry of the corpus root "corp" declares the directory corp/testdata/sheet/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries in packages with tests declare none.{from_module}Pass the corpus type a package of the corpus root registers."#
         )],
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
@@ -702,7 +704,7 @@ fn test_create_none_declared() {
     fails(
         create(&corp, &project(), &sheet_type(), "twice", &ss),
         &[&format!(
-            r#"the directory corp/testdata/sheet/, of the corpus root "corp", is declared only by a registry in a package with no tests/*.rs file, stale/testdata/hypercase.json, so no test would read the case: the registries in packages with tests declare none.{from_module}Restore the package's tests, or pass the corpus type a package with tests registers."#
+            r#"the directory corp/testdata/sheet/, of the corpus root "corp", is declared only by a registry in a package with no tests/*.rs file, stale/testdata/hypercase.json, so no test would read the input: the registries in packages with tests declare none.{from_module}Restore the package's tests, or pass the corpus type a package with tests registers."#
         )],
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
@@ -723,7 +725,7 @@ impl CorpusType for Grid {
 
 /// Of the corpus type, create checks the directory, not the Rust type. A
 /// type of another Rust type, with the directory a registry's corpus type
-/// declares, passes, and the case is written there. Go:
+/// declares, passes, and the input is written there. Go:
 /// TestCreateChecksTheDirectoryAlone, whose types are Go's.
 #[test]
 fn test_create_checks_the_directory_alone() {
@@ -768,11 +770,11 @@ fn test_create_mkdir_fails() {
     for (file, want) in [
         (
             "testdata/sheet",
-            "creating $DIR/testdata/sheet: mkdir $DIR/testdata/sheet: not a directory.\nFix what stopped it, and create the case again.",
+            "creating $DIR/testdata/sheet: mkdir $DIR/testdata/sheet: not a directory.\nFix what stopped it, and create the input again.",
         ),
         (
             "testdata",
-            "finding the registries under the workspace root $MODULE: stat corp/testdata/hypercase.json: not a directory.\nFix what stopped the walk, and create the case again.",
+            "finding the registries under the workspace root $MODULE: stat corp/testdata/hypercase.json: not a directory.\nFix what stopped the walk, and create the input again.",
         ),
     ] {
         let corp = new_corpus(&t);
@@ -812,16 +814,16 @@ fn test_create_during_update() {
     fails(
         create(&corp, &project(), &sheet_type(), "twice", &cells_sections()),
         &[&format!(
-            "{UPDATE_VAR} is set, so this may be an update, and no update creates a case.\nCreate the case from the project's command, or from a test run without {UPDATE_VAR}."
+            "{UPDATE_VAR} is set, so this may be an update, and no update creates an input.\nCreate the input from the project's command, or from a test run without {UPDATE_VAR}."
         )],
     );
     let got = dirs(&corp.dir());
     assert!(got.is_empty(), "a refused create wrote {got:?}");
 }
 
-/// create writes the case to a temp file beside it, whose name no run
-/// reads as an archive, and gives the file the case's name only once every
-/// byte is written and synced: a reader at that moment finds no case,
+/// create writes the input to a temp file beside it, whose name no run
+/// reads as an archive, and gives the file the input's name only once every
+/// byte is written and synced: a reader at that moment finds no input,
 /// never part of one. No temp file is left after. Go:
 /// TestCreateNoPartialFile.
 #[test]
@@ -837,7 +839,7 @@ fn test_create_no_partial_file() {
         *tp.borrow_mut() = tmp.to_owned();
         if !is_temp(tmp) || tmp.ends_with(".txtar") || jenny::fs::dir(tmp) != jenny::fs::dir(&p) {
             pr.borrow_mut().push(format!(
-                "the temp file is {tmp}, which a run may read as an archive, or which isn't beside the case"
+                "the temp file is {tmp}, which a run may read as an archive, or which isn't beside the input"
             ));
         }
         let got = read_file(tmp);
@@ -865,7 +867,7 @@ fn test_create_no_partial_file() {
 }
 
 /// A create whose write fails once the temp file is written leaves neither
-/// the case nor the temp file, and keeps testdata/sheet/, whether it made
+/// the input nor the temp file, and keeps testdata/sheet/, whether it made
 /// the directories or found them: from an empty corpus root, with
 /// testdata/ there, and with both there. The corpus root's lock file
 /// stays, as an update leaves it. The next create completes. Go:
@@ -895,7 +897,7 @@ fn test_create_fails_part_way() {
         fails(
             r,
             &[&format!(
-                "creating {path}: the disk is full.\nFix what stopped the write, and create the case again."
+                "creating {path}: the disk is full.\nFix what stopped the write, and create the input again."
             )],
         );
         assert!(!temp.borrow().is_empty(), "create wrote no temp file");
@@ -911,7 +913,7 @@ fn test_create_fails_part_way() {
 }
 
 /// A create whose temp file can't be opened, here because the temp file's
-/// name, longer than the case's, is longer than the filesystem holds,
+/// name, longer than the input's, is longer than the filesystem holds,
 /// writes no file, and keeps the directories it made and the corpus root's
 /// lock file. A filesystem that holds a name of 300 bytes skips it, since
 /// there the open doesn't fail. Go: TestCreateOpenFails.
@@ -951,10 +953,10 @@ fn test_create_open_fails() {
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A create, A, that fails after another, B, has run to the end in the
-/// directories A made leaves B's case as B wrote it. A's after-mkdir hook
+/// directories A made leaves B's input as B wrote it. A's after-mkdir hook
 /// runs B, once A has made the directories and before A takes the corpus
 /// root's lock, and waits for B to return; then A's write fails. The
-/// directories hold B's case by then, so this holds even of a create that
+/// directories hold B's input by then, so this holds even of a create that
 /// removes its directories when they are empty;
 /// test_create_beside_a_removal is the race that removal loses. A's hook
 /// stops waiting for B after a timeout, so a B that can't finish there, as

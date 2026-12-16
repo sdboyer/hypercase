@@ -5,7 +5,7 @@
 //! then does. Each grid takes a fixture whose archive one update has
 //! written, and runs scenarios on it: an edit of what a lift or the case
 //! makes now (the code's side, F) crossed with an edit of what the archive
-//! commits for a file lift, a perturbation's variant or a cell (the committed
+//! commits for a file lift, a perturbation's variant or a case (the committed
 //! side, C). The hand-picked grids, [`closing_grids`], each take one
 //! fixture's chain of lifts and its packages. The topology grids,
 //! [`topology::topology_grids`], take every chain of up to
@@ -20,12 +20,12 @@
 //!
 //! Each scenario runs a normal run, then an update, of each of the grid's
 //! packages, as `cargo test --workspace` runs them, in children that record
-//! each cell's fate and files and whether its test failed, each run of a
+//! each case's fate and files and whether its test failed, each run of a
 //! lift's function, and each note's closing and what it claims, in both
 //! runs ([`hypercase::testkit::Observed`]). A packed grid's scenarios,
 //! every topology grid's but the perturbation grid's, are variants of one
-//! archive, which each run reads at once. Where a note is of a frozen cell
-//! with cells past it, or its closing claims what normal runs after the
+//! archive, which each run reads at once. Where a note is of a known gap
+//! with cases past it, or its closing claims what normal runs after the
 //! update do, the scenario runs one. Then a [`Judge`] checks every note's
 //! closing holds, and each claim it makes ([`crate::claim_checks`]).
 
@@ -146,23 +146,23 @@ pub fn edits_of(l: &[GridEdit], prefixes: &[&str]) -> Vec<GridEdit> {
         .collect()
 }
 
-/// A gap marks a column's cell of a grid's base with a gaps line, in the
-/// grid's prep, before the first update, which writes the cell, frozen:
-/// its test fails on the base, through the fail-on instruction at the
+/// A gap marks a test's case of a grid's base with a gaps line, in the
+/// grid's prep, before the first update, which writes the case, a known
+/// gap: its test fails on the base, through the fail-on instruction at the
 /// section `at`, whose text a file the test reads contains. The
 /// instruction goes before the first section whose name starts with
 /// `before`. A variant that changes what the text is found in passes the
 /// test. Go: gap.
 #[derive(Clone, Copy, Debug)]
 pub struct Gap {
-    pub col: &'static str,
+    pub test: &'static str,
     pub at: &'static str,
     pub text: &'static str,
     pub before: &'static str,
 }
 
 impl Gap {
-    /// The grid's prep that marks the cell, in `archive`, after `first`,
+    /// The grid's prep that marks the case, in `archive`, after `first`,
     /// if it is some. Go: gap.prep.
     pub fn prep(self, archive: &str, first: Option<Prep>) -> Prep {
         let archive = archive.to_owned();
@@ -175,7 +175,7 @@ impl Gap {
                     "gaps",
                     &format!(
                         "{} The importer reads quoted fields. Waits on sheets#9.\n",
-                        self.col
+                        self.test
                     ),
                     "in/",
                 ),
@@ -183,7 +183,7 @@ impl Gap {
             ]);
             s.edit(
                 &archive,
-                &format!("mark {}'s cell, whose test fails on the base", self.col),
+                &format!("mark {}'s case, whose test fails on the base", self.test),
                 |a| f(a),
             );
         })
@@ -213,7 +213,7 @@ pub type Prep = Arc<dyn Fn(&mut Sandbox) + Send + Sync>;
 
 /// A fixture, the packages that run over it, and the scenarios run on its
 /// archive. A packed grid's scenarios are hand-written variants of its
-/// archive, which its prep writes and the first update writes the cells
+/// archive, which its prep writes and the first update writes the cases
 /// of, each named for its scenario and then edited by it, so that each run
 /// reads them all at once, and each update writes the archive once: an
 /// update's every write of an archive syncs it to disk. Go: closingGrid.
@@ -229,8 +229,8 @@ pub struct ClosingGrid {
     pub archive: String,
     /// The packages, as `cargo test --workspace` runs them.
     pub pkgs: Vec<GridPkg>,
-    /// In a package that doesn't own a file lift: each column past it,
-    /// "`<pkg>` `<column>`", and the lift.
+    /// In a package that doesn't own a file lift: each test past it,
+    /// "`<pkg>` `<test>`", and the lift.
     pub unowned: BTreeMap<String, String>,
     pub scenarios: Vec<GridScenario>,
     pub packed: bool,
@@ -353,14 +353,14 @@ impl ClosingGrid {
         let u = Updated::new(
             after,
             self.owners(&s),
-            cells(&update),
+            cases(&update),
             lift_runs(&update, false),
-            cells(&normal),
+            cases(&normal),
             lift_runs(&normal, true),
         );
         let mut j = Judge::new(self, before, normal, update, u);
         if j.needs_post() {
-            j.u.post = cells(&runs("post", false));
+            j.u.post = cases(&runs("post", false));
         }
         j.judge();
         let mut errors = j.errors;
@@ -453,29 +453,29 @@ impl ClosingGrid {
                     .push((name.to_owned(), self.pkgs[i].registration.clone(), r));
                 obs.extend(got);
             }
-            by_case(obs)
+            by_input(obs)
         };
         let normal = runs("normal", false);
         let update = runs("update", true);
         let after = Rc::new(index(archive::parse(&s.read(&self.archive))));
         let owners = self.owners(&s);
         let mut errors = Vec::new();
-        // The cases judged: the base, and each scenario's variant. Every
+        // The inputs judged: the base, and each scenario's variant. Every
         // record is of one of them.
         let base = self
             .archive
             .strip_prefix("testdata/")
             .unwrap_or(&self.archive);
         let base = base.strip_suffix(".txtar").unwrap_or(base).to_owned();
-        let mut cases = vec![base.clone()];
+        let mut input_names = vec![base.clone()];
         for sc in &self.scenarios {
-            cases.push(format!("{base}/{}", packed_prefix(&sc.name)));
+            input_names.push(format!("{base}/{}", packed_prefix(&sc.name)));
         }
         for run in [&normal, &update] {
             for (c, obs) in run {
-                if !cases.contains(c) {
+                if !input_names.contains(c) {
                     errors.push(format!(
-                        "the runs record the case {c}, which no judge reads: {:?}",
+                        "the runs record the input {c}, which no judge reads: {:?}",
                         obs[0]
                     ));
                 }
@@ -484,15 +484,15 @@ impl ClosingGrid {
         let empty = Vec::new();
         let mut judges = Vec::new();
         let mut post = false;
-        for c in &cases {
+        for c in &input_names {
             let n = normal.get(c).unwrap_or(&empty).clone();
             let up = update.get(c).unwrap_or(&empty).clone();
             let u = Updated::new(
                 after.clone(),
                 owners.clone(),
-                cells(&up),
+                cases(&up),
                 lift_runs(&up, false),
-                cells(&n),
+                cases(&n),
                 lift_runs(&n, true),
             );
             let j = Judge::new(self, before.clone(), n, up, u);
@@ -501,8 +501,8 @@ impl ClosingGrid {
         }
         if post {
             let obs = runs("post", false);
-            for (j, c) in judges.iter_mut().zip(&cases) {
-                j.u.post = cells(obs.get(c).unwrap_or(&empty));
+            for (j, c) in judges.iter_mut().zip(&input_names) {
+                j.u.post = cases(obs.get(c).unwrap_or(&empty));
             }
         }
         // The base is judged as each scenario is, and what its notes reach
@@ -551,11 +551,11 @@ pub fn packed_prefix(scenario: &str) -> String {
     format!("variant/{scenario}")
 }
 
-/// Records by their case. Go: byCase.
-pub fn by_case(obs: Vec<Observed>) -> BTreeMap<String, Vec<Observed>> {
+/// Records by their input. Go: byInput.
+pub fn by_input(obs: Vec<Observed>) -> BTreeMap<String, Vec<Observed>> {
     let mut out: BTreeMap<String, Vec<Observed>> = BTreeMap::new();
     for o in obs {
-        out.entry(o.case.clone()).or_default().push(o);
+        out.entry(o.input.clone()).or_default().push(o);
     }
     out
 }
@@ -577,7 +577,7 @@ pub fn read_observed(path: &Path) -> Vec<Observed> {
 /// A note's kind, and the form of its closing: default, cantTell, or, for
 /// a staged closing, the first word of the update's fate, and
 /// runs-another for a fate of runs on another value than the normal
-/// run's, which ran the cell on one. Go: closingPair, ordered as
+/// run's, which ran the case on one. Go: closingPair, ordered as
 /// comparePairs orders them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClosingPair {
@@ -611,32 +611,32 @@ pub fn closing_pairs() -> (Vec<ClosingPair>, Vec<String>) {
         (
             "fault",
             vec!["runs"],
-            "a fault is of a cell the normal run ran on a value, which the update doesn't run as a cell that ran nothing",
+            "a fault is of a case the normal run ran on a value, which the update doesn't run as a case that ran nothing",
         ),
         (
             "file",
             vec!["runs"],
-            "a file is one the normal run's run of the cell made, so the cell ran on a value",
+            "a file is one the normal run's run of the case made, so the case ran on a value",
         ),
         (
-            "frozen",
+            "knownGap",
             vec!["runs"],
-            "a frozen cell's note is of its run on a value, or its committed files, which a cell that ran nothing has none of",
+            "a known gap's note is of its run on a value, or its committed files, which a case that ran nothing has none of",
         ),
         (
             "closed",
             vec!["runs"],
-            "a closed gap's note is of a cell whose test ran on a value and passed, which the update doesn't run as a cell that ran nothing",
+            "a closed gap's note is of a case whose test ran on a value and passed, which the update doesn't run as a case that ran nothing",
         ),
         (
             "gap",
             vec!["runs-another"],
-            "a gaps line's note is of a cell that ran nothing, which the update never runs on another value",
+            "a gaps line's note is of a case that ran nothing, which the update never runs on another value",
         ),
         (
             "probeFault",
             vec!["runs-another"],
-            "a probe's fault is of a cell that ran nothing, which the update never runs on another value",
+            "a probe's fault is of a case that ran nothing, which the update never runs on another value",
         ),
         (
             "productOrphan",
@@ -646,7 +646,7 @@ pub fn closing_pairs() -> (Vec<ClosingPair>, Vec<String>) {
         (
             "inputs",
             staged,
-            "a note of a variant's inputs is about no one cell, so it closes on its default",
+            "a note of a variant's inputs is about no one case, so it closes on its default",
         ),
     ];
     let mut names: Vec<&str> = NOTE_KINDS.to_vec();
@@ -706,7 +706,7 @@ pub fn claim_fields(cl: &Claims) -> [(&'static str, bool); 23] {
         differs,
         panic,
         nothing,
-        frozen,
+        marked_with_files,
         writes,
         only_adds,
         leaves,
@@ -731,7 +731,7 @@ pub fn claim_fields(cl: &Claims) -> [(&'static str, bool); 23] {
         ("Differs", *differs),
         ("Panic", *panic),
         ("Nothing", *nothing),
-        ("Frozen", *frozen),
+        ("MarkedWithFiles", *marked_with_files),
         ("Writes", !writes.is_empty()),
         // Go's IsZero of a slice is whether it is nil: the claims a run
         // records give an empty OnlyAdds as none.
@@ -749,7 +749,7 @@ pub fn claim_fields(cl: &Claims) -> [(&'static str, bool); 23] {
 /// the fields of the claims some note sets, and some note leaves unset,
 /// and whether a normal run's closing says the update stages a perturbation's
 /// variant on what the perturbation makes and lifting stops at a lift before
-/// every file lift on the cell's path, where it names no file lift:
+/// every file lift on the case's path, where it names no file lift:
 /// restaged. Go: reach.
 #[derive(Clone, Debug, Default)]
 pub struct Reach {
@@ -759,52 +759,52 @@ pub struct Reach {
     pub restaged: bool,
 }
 
-/// A cell of a run: its package, its case, its case's prefix, and its
-/// column, ordered as Go's compareCells orders them, by package, case and
-/// column. Go: cellKey.
+/// A case of a run: its package, its input, its input's prefix, and its
+/// test, ordered as Go's compareCases orders them, by package, input and
+/// test. Go: caseKey.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CellKey {
+pub struct CaseKey {
     pub pkg: String,
     pub c: String,
     pub prefix: String,
-    pub col: String,
+    pub test: String,
 }
 
-impl CellKey {
-    /// The cell a record is of.
-    pub fn of(o: &Observed) -> CellKey {
-        CellKey {
+impl CaseKey {
+    /// The case a record is of.
+    pub fn of(o: &Observed) -> CaseKey {
+        CaseKey {
             pkg: o.pkg.clone(),
-            c: o.case.clone(),
+            c: o.input.clone(),
             prefix: o.prefix.clone(),
-            col: o.column.clone(),
+            test: o.test.clone(),
         }
     }
 }
 
-impl Ord for CellKey {
-    fn cmp(&self, other: &CellKey) -> Ordering {
-        format!("{} {} {}", self.pkg, self.c, self.col)
-            .cmp(&format!("{} {} {}", other.pkg, other.c, other.col))
+impl Ord for CaseKey {
+    fn cmp(&self, other: &CaseKey) -> Ordering {
+        format!("{} {} {}", self.pkg, self.c, self.test)
+            .cmp(&format!("{} {} {}", other.pkg, other.c, other.test))
             .then_with(|| self.prefix.cmp(&other.prefix))
     }
 }
 
-impl PartialOrd for CellKey {
-    fn partial_cmp(&self, other: &CellKey) -> Option<Ordering> {
+impl PartialOrd for CaseKey {
+    fn partial_cmp(&self, other: &CaseKey) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-/// Each cell's record of a run. Go: cells.
-pub fn cells(obs: &[Observed]) -> BTreeMap<CellKey, Observed> {
+/// Each case's record of a run. Go: cases.
+pub fn cases(obs: &[Observed]) -> BTreeMap<CaseKey, Observed> {
     obs.iter()
-        .filter(|o| o.record == "cell")
-        .map(|o| (CellKey::of(o), o.clone()))
+        .filter(|o| o.record == "case")
+        .map(|o| (CaseKey::of(o), o.clone()))
         .collect()
 }
 
-/// A lift whose function ran on a case, in a package. Go: liftKey.
+/// A lift whose function ran on an input, in a package. Go: liftKey.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LiftKey {
     pub pkg: String,
@@ -822,23 +822,23 @@ impl LiftKey {
     }
 }
 
-/// The lifts whose functions a run ran, on each case, in each package,
-/// but, where `as_update` is false, in a normal run's staging of a case as
+/// The lifts whose functions a run ran, on each input, in each package,
+/// but, where `as_update` is false, in a normal run's staging of an input as
 /// its update stages it. Go: liftRuns.
 pub fn lift_runs(obs: &[Observed], as_update: bool) -> BTreeSet<LiftKey> {
     obs.iter()
         .filter(|o| o.record == "lift" && (as_update || !o.as_update))
-        .map(|o| LiftKey::new(&o.pkg, &o.case, &o.lift))
+        .map(|o| LiftKey::new(&o.pkg, &o.input, &o.lift))
         .collect()
 }
 
-/// The cells past a note's cell, in its package and case, by the update's
-/// records: those whose path holds the cell's column. Go: past.
-pub fn past(cells: &BTreeMap<CellKey, Observed>, n: &Observed) -> Vec<CellKey> {
-    cells
+/// The cases past a note's case, in its package and input, by the update's
+/// records: those whose path holds the case's test. Go: past.
+pub fn past(cases: &BTreeMap<CaseKey, Observed>, n: &Observed) -> Vec<CaseKey> {
+    cases
         .iter()
         .filter(|(k, o)| {
-            !n.column.is_empty() && k.pkg == n.pkg && k.c == n.case && o.path.contains(&n.column)
+            !n.test.is_empty() && k.pkg == n.pkg && k.c == n.input && o.path.contains(&n.test)
         })
         .map(|(k, _)| k.clone())
         .collect()
@@ -867,17 +867,17 @@ fn run_name(update: bool) -> &'static str {
 
 /// What a claim's check reads of the run that gave the note: the note,
 /// what its closing claims, the note's kind, as [`NOTE_KINDS`] names it,
-/// the archive before the runs, and, for a note of a cell, this run's
-/// record of the cell: the normal run's, or, for an update's note, the
+/// the archive before the runs, and, for a note of a case, this run's
+/// record of the case: the normal run's, or, for an update's note, the
 /// update's. What the runs did, the update and the normal run's records of
-/// the cells and lifts, is the check's other argument, an
+/// the cases and lifts, is the check's other argument, an
 /// [`Updated`]. Go: noteCheck.
 pub struct NoteCheck<'a> {
     pub g: &'a ClosingGrid,
     pub n: Observed,
     pub cl: Claims,
     pub kind: String,
-    pub cell: bool,
+    pub case: bool,
     pub this: Observed,
     pub before: Rc<Indexed>,
 }
@@ -889,10 +889,10 @@ impl NoteCheck<'_> {
         !self.cl.does.is_empty() || !self.cl.cant_tell.is_empty()
     }
 
-    /// Names a file of the note's cell, by its path under `out/<column>/`.
+    /// Names a file of the note's case, by its path under `out/<test>/`.
     /// Go: out.
     pub fn out(&self, p: &str) -> String {
-        format!("{}out/{}/{p}", self.n.prefix, self.n.column)
+        format!("{}out/{}/{p}", self.n.prefix, self.n.test)
     }
 }
 
@@ -942,19 +942,19 @@ impl<'a> Judge<'a> {
     }
 
     /// Whether the scenario's claims need a normal run after the update:
-    /// for a frozen note of a cell with cells past it, whose closing says
+    /// for a known gap's note of a case with cases past it, whose closing says
     /// whether they fail in normal runs, or a note that claims they do.
     /// Go: needsPost.
     fn needs_post(&self) -> bool {
         self.normal.iter().chain(&self.update).any(|n| {
             n.record == "note"
                 && (n.claims.as_ref().is_some_and(|cl| cl.past_fresh)
-                    || Judge::kind(n) == Some("frozen") && !past(&self.u.cells, n).is_empty())
+                    || Judge::kind(n) == Some("knownGap") && !past(&self.u.cases, n).is_empty())
         })
     }
 
     fn judge(&mut self) {
-        let nc = cells(&self.normal);
+        let nc = cases(&self.normal);
         self.reach.set.clear();
         self.reach.unset.clear();
         let notes: Vec<Observed> = self
@@ -965,7 +965,7 @@ impl<'a> Judge<'a> {
             .cloned()
             .collect();
         for n in notes {
-            let key = CellKey::of(&n);
+            let key = CaseKey::of(&n);
             let mut u = self.u.clone();
             let cl = n
                 .claims
@@ -976,26 +976,26 @@ impl<'a> Judge<'a> {
                 n: n.clone(),
                 cl: cl.clone(),
                 kind: Judge::kind(&n).unwrap_or("").to_owned(),
-                cell: false,
+                case: false,
                 this: Observed::default(),
                 before: self.before.clone(),
             };
             let mut nr = Observed::default();
-            let bad = |errors: &mut Vec<String>, nr: &Observed, ucell: &Observed, msg: String| {
+            let bad = |errors: &mut Vec<String>, nr: &Observed, ucase: &Observed, msg: String| {
                 errors.push(format!(
-                    "{}, {}, in {}, in the {}: {msg}\nthe note: {}\n{}\nits claims: {cl:?}\nthe normal run's cell: {nr:?}\nthe update's: {ucell:?}",
-                    n.case,
-                    n.column,
+                    "{}, {}, in {}, in the {}: {msg}\nthe note: {}\n{}\nits claims: {cl:?}\nthe normal run's case: {nr:?}\nthe update's: {ucase:?}",
+                    n.input,
+                    n.test,
                     n.pkg,
                     run_name(n.update),
                     n.body,
                     n.closing
                 ));
             };
-            if !n.column.is_empty() {
-                // A normal run's note is of a cell both runs record, and an
+            if !n.test.is_empty() {
+                // A normal run's note is of a case both runs record, and an
                 // update's of one the update records: a normal run that
-                // finds a variant's inputs invalid runs none of its cells.
+                // finds a variant's inputs invalid runs none of its cases.
                 let nok = match nc.get(&key) {
                     Some(r) => {
                         nr = r.clone();
@@ -1003,13 +1003,13 @@ impl<'a> Judge<'a> {
                     }
                     None => false,
                 };
-                let uok = match self.u.cells.get(&key) {
+                let uok = match self.u.cases.get(&key) {
                     Some(r) => {
-                        u.cell = r.clone();
+                        u.case = r.clone();
                         true
                     }
                     None => {
-                        u.cell = Observed::default();
+                        u.case = Observed::default();
                         false
                     }
                 };
@@ -1017,20 +1017,20 @@ impl<'a> Judge<'a> {
                     bad(
                         &mut self.errors,
                         &nr,
-                        &u.cell,
-                        format!("the normal run recorded the cell: {nok}, the update: {uok}"),
+                        &u.case,
+                        format!("the normal run recorded the case: {nok}, the update: {uok}"),
                     );
                     continue;
                 }
-                c.cell = true;
-                c.this = if n.update { u.cell.clone() } else { nr.clone() };
+                c.case = true;
+                c.this = if n.update { u.case.clone() } else { nr.clone() };
                 if c.this.fate != n.this {
                     bad(
                         &mut self.errors,
                         &nr,
-                        &u.cell,
+                        &u.case,
                         format!(
-                            "the note's staging has this run's fate as {:?}, and the cell's is {:?}",
+                            "the note's staging has this run's fate as {:?}, and the case's is {:?}",
                             n.this, c.this.fate
                         ),
                     );
@@ -1041,7 +1041,7 @@ impl<'a> Judge<'a> {
                 bad(
                     &mut self.errors,
                     &nr,
-                    &u.cell,
+                    &u.case,
                     format!(
                         "the note's body mentions the update, by {how}, which is its closing's to name"
                     ),
@@ -1061,7 +1061,7 @@ impl<'a> Judge<'a> {
                         bad(
                             &mut self.errors,
                             &nr,
-                            &u.cell,
+                            &u.case,
                             "the closing is the default, and differs from it".to_owned(),
                         );
                     }
@@ -1080,14 +1080,14 @@ impl<'a> Judge<'a> {
                 _ => bad(
                     &mut self.errors,
                     &nr,
-                    &u.cell,
+                    &u.case,
                     format!("the note's form is {form:?}"),
                 ),
             }
             for (name, check) in CLAIM_CHECKS {
                 let msg = check(&c, &u).message();
                 if !msg.is_empty() {
-                    bad(&mut self.errors, &nr, &u.cell, format!("{name}: {msg}"));
+                    bad(&mut self.errors, &nr, &u.case, format!("{name}: {msg}"));
                 }
             }
             if n.update {
@@ -1097,38 +1097,38 @@ impl<'a> Judge<'a> {
                     bad(
                         &mut self.errors,
                         &nr,
-                        &u.cell,
+                        &u.case,
                         format!("an update's note has a {form} closing"),
                     );
                 }
                 continue;
             }
-            if n.column.is_empty() && form != "default" {
+            if n.test.is_empty() && form != "default" {
                 bad(
                     &mut self.errors,
                     &nr,
-                    &u.cell,
-                    format!("a variant's note about no one cell has a {form} closing"),
+                    &u.case,
+                    format!("a variant's note about no one case has a {form} closing"),
                 );
             }
             if !c.cl.variant.is_empty()
                 && c.cl.does.starts_with("stopped ")
                 && c.cl.reruns.is_empty()
-                && !u.cell.path.is_empty()
+                && !u.case.path.is_empty()
             {
                 self.reach.restaged = true;
             }
             if n.declined {
                 // The update declines the variant too.
-                for k in self.u.cells.keys() {
-                    if k.pkg == n.pkg && k.c == n.case {
+                for k in self.u.cases.keys() {
+                    if k.pkg == n.pkg && k.c == n.input {
                         bad(
                             &mut self.errors,
                             &nr,
-                            &u.cell,
+                            &u.case,
                             format!(
-                                "the update runs {}'s cell of the variant the normal run finds declined",
-                                k.col
+                                "the update runs {}'s case of the variant the normal run finds declined",
+                                k.test
                             ),
                         );
                     }
@@ -1139,7 +1139,7 @@ impl<'a> Judge<'a> {
                 bad(
                     &mut self.errors,
                     &nr,
-                    &u.cell,
+                    &u.case,
                     format!("the note's kind is {}, which no noteKind is", n.kind),
                 );
             }
@@ -1152,34 +1152,34 @@ impl<'a> Judge<'a> {
         self.failed_with_notes();
     }
 
-    /// Checks that, in each run, a cell's test fails where the run gives
-    /// notes of the cell, which report closes, and only there. Go:
+    /// Checks that, in each run, a case's test fails where the run gives
+    /// notes of the case, which report closes, and only there. Go:
     /// failedWithNotes.
     fn failed_with_notes(&mut self) {
         for run in [&self.normal, &self.update] {
-            let noted: BTreeSet<CellKey> = run
+            let noted: BTreeSet<CaseKey> = run
                 .iter()
-                .filter(|o| o.record == "note" && !o.column.is_empty())
-                .map(CellKey::of)
+                .filter(|o| o.record == "note" && !o.test.is_empty())
+                .map(CaseKey::of)
                 .collect();
             for o in run {
-                if o.record != "cell" {
+                if o.record != "case" {
                     continue;
                 }
-                let k = CellKey::of(o);
+                let k = CaseKey::of(o);
                 if o.failed && !noted.contains(&k) {
                     self.errors.push(format!(
-                        "{}, {}, in {}: the cell's test fails in the {} with no note of the cell: {o:?}",
-                        o.case,
-                        o.column,
+                        "{}, {}, in {}: the case's test fails in the {} with no note of the case: {o:?}",
+                        o.input,
+                        o.test,
                         o.pkg,
                         run_name(o.update)
                     ));
                 } else if !o.failed && noted.contains(&k) {
                     self.errors.push(format!(
-                        "{}, {}, in {}: the {} gives notes of the cell, and its test passes: {o:?}",
-                        o.case,
-                        o.column,
+                        "{}, {}, in {}: the {} gives notes of the case, and its test passes: {o:?}",
+                        o.input,
+                        o.test,
                         o.pkg,
                         run_name(o.update)
                     ));
@@ -1188,44 +1188,44 @@ impl<'a> Judge<'a> {
         }
     }
 
-    /// Checks each cell the update records against the archive after it: a
-    /// cell it wrote holds its files, and a file lift's its product, and a
-    /// cell it didn't write is as it was. Each range of an inputs file it
-    /// wrote names a section of the cell's view's directories, which holds
+    /// Checks each case the update records against the archive after it: a
+    /// case it wrote holds its files, and a file lift's its product, and a
+    /// case it didn't write is as it was. Each range of an inputs file it
+    /// wrote names a section of the case's view's directories, which holds
     /// the bytes the view had at the range's path, and lines of them
     /// ([`inputs_held`]). Go: written.
     fn written(&mut self) {
-        let mut keys: Vec<&CellKey> = self.u.cells.keys().collect();
-        keys.sort_by(|a, b| format!("{} {}", a.c, a.col).cmp(&format!("{} {}", b.c, b.col)));
+        let mut keys: Vec<&CaseKey> = self.u.cases.keys().collect();
+        keys.sort_by(|a, b| format!("{} {}", a.c, a.test).cmp(&format!("{} {}", b.c, b.test)));
         let mut errors = Vec::new();
         for k in keys {
-            let ur = &self.u.cells[k];
+            let ur = &self.u.cases[k];
             let prefix = &ur.prefix;
             if !ur.ran || !ur.writable {
-                if cell_sections(&self.before, prefix, &k.col)
-                    != cell_sections(&self.u.after, prefix, &k.col)
+                if case_sections(&self.before, prefix, &k.test)
+                    != case_sections(&self.u.after, prefix, &k.test)
                 {
-                    errors.push(format!("{}, {}, in {}: the update records it wrote nothing for the cell, and the cell changed: {ur:?}", k.c, k.col, k.pkg));
+                    errors.push(format!("{}, {}, in {}: the update records it wrote nothing for the case, and the case changed: {ur:?}", k.c, k.test, k.pkg));
                 }
                 continue;
             }
-            let msg = holds_cell(&self.u.after, ur);
+            let msg = case_written(&self.u.after, ur);
             if !msg.is_empty() {
-                errors.push(format!("{}, {}, in {}: {msg}", k.c, k.col, k.pkg));
+                errors.push(format!("{}, {}, in {}: {msg}", k.c, k.test, k.pkg));
             }
             if ur.files.contains_key("inputs") {
-                let msg = inputs_held(&self.u.after, ur, self.frozen_on_path(ur), self.unowned(ur));
+                let msg = inputs_held(&self.u.after, ur, self.gap_on_path(ur), self.unowned(ur));
                 if !msg.is_empty() {
-                    errors.push(format!("{}, {}, in {}: {msg}", k.c, k.col, k.pkg));
+                    errors.push(format!("{}, {}, in {}: {msg}", k.c, k.test, k.pkg));
                 }
             }
         }
         self.errors.extend(errors);
     }
 
-    /// Whether a cell is of a perturbation's variant that no package owns: no
+    /// Whether a case is of a perturbation's variant that no package owns: no
     /// update rewrites the variant's inputs, so its own sections keep the
-    /// bytes they had, and the update ran the cell on what the perturbation
+    /// bytes they had, and the update ran the case on what the perturbation
     /// makes. Go: unowned.
     fn unowned(&self, ur: &Observed) -> bool {
         match archive::split_input(&ur.prefix) {
@@ -1234,30 +1234,30 @@ impl<'a> Judge<'a> {
         }
     }
 
-    /// Whether the last file lift on a cell's path, the one whose product
-    /// the cell's ranges name, has a frozen cell in the update, in any
-    /// package: the archive then keeps the lift's committed product, and
-    /// the cell's view is what the lift made. Go: frozenOnPath.
-    fn frozen_on_path(&self, ur: &Observed) -> bool {
+    /// Whether the last file lift on a case's path, the one whose product
+    /// the case's ranges name, has a case that a gaps line marks and that
+    /// has committed files in the update, in any package: the archive then
+    /// keeps the lift's committed product, and the case's view is what the
+    /// lift made. Go: gapOnPath.
+    fn gap_on_path(&self, ur: &Observed) -> bool {
         let Some(last) = ur.path.first() else {
             return false;
         };
-        self.u
-            .cells
-            .iter()
-            .any(|(k, o)| k.c == ur.case && k.prefix == ur.prefix && k.col == *last && o.frozen)
+        self.u.cases.iter().any(|(k, o)| {
+            k.c == ur.input && k.prefix == ur.prefix && k.test == *last && o.marked_with_files
+        })
     }
 }
 
-/// Whether the update did with a cell what the normal run did: the same
+/// Whether the update did with a case what the normal run did: the same
 /// fate, files and product, written alike, and where both ran it, on the
-/// same input view. A probe that fails the cell in both, alike, fails it
-/// alike on any value. An update writes a frozen cell only to add
+/// same input view. A probe that fails the case in both, alike, fails it
+/// alike on any value. An update writes a known gap only to add
 /// framework files it lacks, [`UPGRADED`], which the normal run says, as
-/// the normal run made them. Go: sameCell.
-pub fn same_cell(n: &Observed, u: &Observed) -> bool {
+/// the normal run made them. Go: sameCase.
+pub fn same_case(n: &Observed, u: &Observed) -> bool {
     if n.fate != u.fate
-        || n.frozen != u.frozen
+        || n.marked_with_files != u.marked_with_files
         || n.product != u.product
         || n.via != u.via
         || n.ran != u.ran
@@ -1267,7 +1267,7 @@ pub fn same_cell(n: &Observed, u: &Observed) -> bool {
     if n.fate == "runs" && n.on_value && u.on_value && n.view != u.view {
         return false;
     }
-    if u.frozen && u.writable {
+    if u.marked_with_files && u.writable {
         for (p, data) in &u.files {
             match n.files.get(p) {
                 Some(made) if made == data && UPGRADED.contains(&p.as_str()) => {}
@@ -1279,11 +1279,11 @@ pub fn same_cell(n: &Observed, u: &Observed) -> bool {
     n.writable == u.writable && n.files == u.files
 }
 
-/// The framework's files the upgrade adds to a frozen cell that lacks
-/// them, by path under its column's directory. Go: upgraded.
+/// The framework's files the upgrade adds to a known gap that lacks
+/// them, by path under its test's directory. Go: upgraded.
 pub const UPGRADED: [&str; 2] = ["outcome", "inputs"];
 
-/// An archive whose sections are indexed once: by name, by the cell whose
+/// An archive whose sections are indexed once: by name, by the case whose
 /// files or product each is, and by the perturbation whose variant's inputs
 /// each is. A packed grid's judges read its one archive for each of its
 /// scenarios, so a scan of every section at each look would be quadratic
@@ -1292,22 +1292,22 @@ pub const UPGRADED: [&str; 2] = ["outcome", "inputs"];
 pub struct Indexed {
     pub a: Archive,
     pub by_name: BTreeMap<String, String>,
-    /// Each cell's `out/<column>/` and `via/<column>/` sections, by name, under
-    /// its case's prefix and its column.
-    pub cells: BTreeMap<CellAt, BTreeMap<String, String>>,
-    /// Each file lift's cell's `via/<column>/` files, by their paths below
+    /// Each case's `out/<test>/` and `via/<test>/` sections, by name, under
+    /// its input's prefix and its test.
+    pub cases: BTreeMap<CaseAt, BTreeMap<String, String>>,
+    /// Each file lift's case's `via/<test>/` files, by their paths below
     /// it.
-    pub products: BTreeMap<CellAt, BTreeMap<String, String>>,
+    pub products: BTreeMap<CaseAt, BTreeMap<String, String>>,
     /// Each perturbation's variant's in/ and delete sections, by name, under
     /// the perturbation's name.
     pub inputs: BTreeMap<String, BTreeMap<String, String>>,
 }
 
-/// A cell of an archive: its case's prefix, and its column. Go: cellAt.
+/// A case of an archive: its input's prefix, and its test. Go: caseAt.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct CellAt {
+pub struct CaseAt {
     pub prefix: String,
-    pub col: String,
+    pub test: String,
 }
 
 /// Indexes an archive's sections. Go: index.
@@ -1315,28 +1315,28 @@ pub fn index(a: Archive) -> Indexed {
     let mut x = Indexed {
         a: Archive::default(),
         by_name: BTreeMap::new(),
-        cells: BTreeMap::new(),
+        cases: BTreeMap::new(),
         products: BTreeMap::new(),
         inputs: BTreeMap::new(),
     };
     for s in &a.sections {
         let data = String::from_utf8_lossy(&s.data).into_owned();
         x.by_name.insert(s.name.clone(), data.clone());
-        let (case, rest) = archive::split_input(&s.name);
-        let prefix = match case {
+        let (input, rest) = archive::split_input(&s.name);
+        let prefix = match input {
             Some((kind, name)) => format!("{}/{name}/", kind.as_str()),
             None => String::new(),
         };
         let (top, below) = rest.split_once('/').unwrap_or((rest, ""));
-        let col_file = below.split_once('/');
-        if let Some((col, file)) = col_file
+        let test_file = below.split_once('/');
+        if let Some((test, file)) = test_file
             && (top == archive::OUT || top == archive::VIA)
         {
-            let at = CellAt {
+            let at = CaseAt {
                 prefix: prefix.clone(),
-                col: col.to_owned(),
+                test: test.to_owned(),
             };
-            x.cells
+            x.cases
                 .entry(at.clone())
                 .or_default()
                 .insert(s.name.clone(), data.clone());
@@ -1346,7 +1346,7 @@ pub fn index(a: Archive) -> Indexed {
                     .or_default()
                     .insert(file.to_owned(), data);
             }
-        } else if let Some((InputKind::Perturbation, name)) = case
+        } else if let Some((InputKind::Perturbation, name)) = input
             && (top == archive::IN && !below.is_empty() || rest == archive::DELETE)
         {
             x.inputs
@@ -1359,20 +1359,20 @@ pub fn index(a: Archive) -> Indexed {
     x
 }
 
-/// A cell's files and product in an archive, by section. Go:
-/// cellSections.
-pub fn cell_sections(x: &Indexed, prefix: &str, col: &str) -> BTreeMap<String, String> {
-    x.cells
-        .get(&cell_at(prefix, col))
+/// A case's files and product in an archive, by section. Go:
+/// caseSections.
+pub fn case_sections(x: &Indexed, prefix: &str, test: &str) -> BTreeMap<String, String> {
+    x.cases
+        .get(&case_at(prefix, test))
         .cloned()
         .unwrap_or_default()
 }
 
-/// A file lift's cell's product in an archive, by its files' paths below
-/// `via/<column>/`. Go: product.
-pub fn product(x: &Indexed, prefix: &str, col: &str) -> BTreeMap<String, String> {
+/// A file lift's case's product in an archive, by its files' paths below
+/// `via/<test>/`. Go: product.
+pub fn product(x: &Indexed, prefix: &str, test: &str) -> BTreeMap<String, String> {
     x.products
-        .get(&cell_at(prefix, col))
+        .get(&case_at(prefix, test))
         .cloned()
         .unwrap_or_default()
 }
@@ -1383,25 +1383,25 @@ pub fn inputs(x: &Indexed, tr: &str) -> BTreeMap<String, String> {
     x.inputs.get(tr).cloned().unwrap_or_default()
 }
 
-fn cell_at(prefix: &str, col: &str) -> CellAt {
-    CellAt {
+fn case_at(prefix: &str, test: &str) -> CaseAt {
+    CaseAt {
         prefix: prefix.to_owned(),
-        col: col.to_owned(),
+        test: test.to_owned(),
     }
 }
 
-/// Whether a gaps line marks a cell, by its case's prefix and its column,
+/// Whether a gaps line marks a case, by its input's prefix and its test,
 /// as the judge reads the gaps itself, apart from the archive package: the
-/// base's gaps marks the base's cells and, with lines that start with
+/// base's gaps marks the base's cases and, with lines that start with
 /// `perturbation/<name>`, a perturbation's variant's, and a hand-written
-/// variant's own gaps mark its cells. Go: marked.
-pub fn marked(x: &Indexed, prefix: &str, col: &str) -> bool {
+/// variant's own gaps mark its cases. Go: marked.
+pub fn marked(x: &Indexed, prefix: &str, test: &str) -> bool {
     let mut section = "gaps".to_owned();
-    let mut lead = format!("{col} ");
+    let mut lead = format!("{test} ");
     let trimmed = prefix.strip_suffix('/').unwrap_or(prefix);
     let (kind, name) = trimmed.split_once('/').unwrap_or((trimmed, ""));
     match kind {
-        "perturbation" => lead = format!("perturbation/{name} {col} "),
+        "perturbation" => lead = format!("perturbation/{name} {test} "),
         "variant" => section = format!("{prefix}gaps"),
         _ => {}
     }
@@ -1421,16 +1421,16 @@ pub fn view_files(view: &View) -> Result<BTreeMap<String, String>, String> {
     Ok(out)
 }
 
-/// Says how the inputs file an update wrote for a cell doesn't map it into
-/// the cell's view, or "". Each range names a section under the directory
+/// Says how the inputs file an update wrote for a case doesn't map it into
+/// the case's view, or "". Each range names a section under the directory
 /// that commits the view's files: past a file lift, the last one's
-/// product's, `<prefix>via/<lift>/`; otherwise in/, or the case's own
+/// product's, `<prefix>via/<lift>/`; otherwise in/, or the input's own
 /// `<prefix>in/`. The section holds the bytes the view had at its path, and
 /// the range's lines are lines of them, unless the update left the section
-/// as it was: past a file lift whose cell is frozen, `frozen`, or in the
-/// own in/ of a perturbation's variant no package owns, `unowned`. Go:
-/// inputsHeld.
-pub fn inputs_held(x: &Indexed, ur: &Observed, frozen: bool, unowned: bool) -> String {
+/// as it was: past a file lift whose case a gaps line marks while it has
+/// committed files, `gap_past`, or in the own in/ of a perturbation's
+/// variant no package owns, `unowned`. Go: inputsHeld.
+pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) -> String {
     let data = ur.files.get("inputs").map_or("", String::as_str);
     let files = match revmap::parse(data.as_bytes()) {
         Ok(files) => files,
@@ -1448,10 +1448,10 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, frozen: bool, unowned: bool) -> S
             let sec = String::from_utf8_lossy(&r.section).into_owned();
             let Some(p) = dirs.iter().find_map(|d| sec.strip_prefix(d.as_str())) else {
                 return format!(
-                    "the inputs file maps {path} to the section {sec}, under none of {dirs:?}, which commit the files of the cell's view"
+                    "the inputs file maps {path} to the section {sec}, under none of {dirs:?}, which commit the files of the case's view"
                 );
             };
-            if frozen
+            if gap_past
                 || unowned && !ur.prefix.is_empty() && sec.starts_with(&format!("{}in/", ur.prefix))
             {
                 continue;
@@ -1465,12 +1465,12 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, frozen: bool, unowned: bool) -> S
             }
             if view.is_none() {
                 return format!(
-                    "the inputs file maps {path} to the section {sec}, and the cell's view has no file {p}"
+                    "the inputs file maps {path} to the section {sec}, and the case's view has no file {p}"
                 );
             }
             if !held || got != v {
                 return format!(
-                    "the inputs file maps {path} to the section {sec}, which holds {got:?}, and the cell's view had {v:?} at {p}"
+                    "the inputs file maps {path} to the section {sec}, which holds {got:?}, and the case's view had {v:?} at {p}"
                 );
             }
             if r.end > lines {
@@ -1485,9 +1485,9 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, frozen: bool, unowned: bool) -> S
 }
 
 /// Says how an archive doesn't hold what an update records it wrote for a
-/// cell: its files, and a file lift's product, or "". Go: holdsCell.
-pub fn holds_cell(x: &Indexed, ur: &Observed) -> String {
-    let out = format!("{}out/{}/", ur.prefix, ur.column);
+/// case: its files, and a file lift's product, or "". Go: caseWritten.
+pub fn case_written(x: &Indexed, ur: &Observed) -> String {
+    let out = format!("{}out/{}/", ur.prefix, ur.test);
     for (p, data) in &ur.files {
         let (got, ok) = section(x, &format!("{out}{p}"));
         if !ok || got != *data {
@@ -1497,7 +1497,7 @@ pub fn holds_cell(x: &Indexed, ur: &Observed) -> String {
         }
     }
     if ur.via {
-        let got = product(x, &ur.prefix, &ur.column);
+        let got = product(x, &ur.prefix, &ur.test);
         if got != ur.product {
             return format!(
                 "the update records it wrote the product {:?}, and the archive has {got:?}",
@@ -1508,12 +1508,12 @@ pub fn holds_cell(x: &Indexed, ur: &Observed) -> String {
     String::new()
 }
 
-/// Checks that `r`, a normal run's record of a cell with no file lift
+/// Checks that `r`, a normal run's record of a case with no file lift
 /// between it and the file lift `l` on its path, took what the archive
 /// before the runs commits for `l`. At an outcome other than passed or
-/// failed, or one with an error.txt, lifting stops before the cell, at the
+/// failed, or one with an error.txt, lifting stops before the case, at the
 /// lift a stopped one names, or at `l` itself. Any other gives its
-/// product, which is the cell's input view, or which a lift past `l` fails
+/// product, which is the case's input view, or which a lift past `l` fails
 /// on: one that isn't a file lift on `path`, and whose stop isn't the fate
 /// `not_fate`. It returns what is wrong, or "". Go: readsCommitted.
 pub fn reads_committed(
@@ -1539,7 +1539,7 @@ pub fn reads_committed(
     if !gives && r.fate != want_fate {
         return format!(
             "the closing says a normal run reads {l}'s outcome, which the archive commits as {data:?}, and the normal run's fate of {} is {:?}",
-            r.column, r.fate
+            r.test, r.fate
         );
     }
     if !gives {
@@ -1548,11 +1548,11 @@ pub fn reads_committed(
     match stopped_at {
         None if r.view != product(before, prefix, l) => format!(
             "the closing says a normal run reads {l}'s product, whose committed outcome gives it, and the normal run's input view of {} isn't the committed product: {:?}",
-            r.column, r.view
+            r.test, r.view
         ),
         Some(at) if path.iter().any(|p| p == at) || r.fate == not_fate => format!(
             "the closing says a normal run reads {l}'s product, whose committed outcome gives it, and lifting stops before {} in the normal run at {at}, a file lift on its path or the lift the update fails",
-            r.column
+            r.test
         ),
         _ => String::new(),
     }
@@ -1761,7 +1761,7 @@ fn chain_c() -> Vec<GridEdit> {
 }
 
 /// The edits of louder's variant of prices: its committed inputs, and
-/// what its cells commit. Go: louderC.
+/// what its cases commit. Go: louderC.
 fn louder_c() -> Vec<GridEdit> {
     vec![
         edit("V0 none", none()),
@@ -2161,35 +2161,35 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             louder_c.clone(),
         ]),
     );
-    // frozen-<column>: a gaps line freezes a cell of import, or past it,
+    // gap-<test>: a gaps line marks a case of import, or past it,
     // whose test fails on the base's b1, which the doubled variant and
     // louder's change.
-    let chain_gaps = |col: &str| match col {
+    let chain_gaps = |test: &str| match test {
         "import" => Gap {
-            col: "import",
+            test: "import",
             at: "in/import/fail-on",
             text: "b1 6",
             before: "in/import/out/",
         },
         "evaluate" => Gap {
-            col: "evaluate",
+            test: "evaluate",
             at: "in/import/out/evaluate/fail-on",
             text: "b1 6",
             before: "in/import/out/evaluate/out/",
         },
         "list" => Gap {
-            col: "list",
+            test: "list",
             at: "in/import/out/list/fail-on",
             text: "b1 6",
             before: "in/import/out/quote/",
         },
-        _ => unreachable!("no gap of {col}"),
+        _ => unreachable!("no gap of {test}"),
     };
-    for col in ["import", "evaluate", "list"] {
+    for test in ["import", "evaluate", "list"] {
         let mut g = chain.clone();
-        g.prep = Some(chain_gaps(col).prep(PRICES, None));
+        g.prep = Some(chain_gaps(test).prep(PRICES, None));
         add(
-            &format!("frozen-{col}"),
+            &format!("gap-{test}"),
             g,
             cross(&[
                 edits_of(&chain_f, &["F0", "F1", "F2", "F3", "F5", "F8", "F9", "F12"]),
@@ -2200,23 +2200,23 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             ]),
         );
     }
-    // frozen-outcome-<column>: a gaps line freezes a cell that commits no
+    // gap-outcome-<test>: a gaps line marks a case that commits no
     // outcome.
-    for col in ["evaluate", "import"] {
+    for test in ["evaluate", "import"] {
         let mut g = chain.clone();
-        g.prep = Some(chain_gaps(col).prep(PRICES, None));
+        g.prep = Some(chain_gaps(test).prep(PRICES, None));
         add(
-            &format!("frozen-outcome-{col}"),
+            &format!("gap-outcome-{test}"),
             g,
             cross(&[
-                vec![edit("no outcome", drop(&format!("out/{col}/outcome")))],
+                vec![edit("no outcome", drop(&format!("out/{test}/outcome")))],
                 edits_of(&chain_f, &["F0", "F9"]),
             ]),
         );
     }
     // chain-render: import errs on quoted, and the project's RenderError
-    // panics on its error, so the update writes nothing for import's cell,
-    // or for the cells past it.
+    // panics on its error, so the update writes nothing for import's case,
+    // or for the cases past it.
     let render = ClosingGrid {
         fixture: "chain-render".to_owned(),
         archive: "testdata/export/quoted.txtar".to_owned(),
@@ -2245,34 +2245,34 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         twice.clone(),
         cross(&[twice_f.clone(), twice_c.clone()]),
     );
-    // chain-twice-frozen-<column>: a gaps line freezes a cell of export,
+    // chain-twice-gap-<test>: a gaps line marks a case of export,
     // or past it, whose test fails on the grid's A1, which T7 changes.
-    let twice_gaps = |col: &str| match col {
+    let twice_gaps = |test: &str| match test {
         "export" => Gap {
-            col: "export",
+            test: "export",
             at: "in/export/fail-on",
             text: "3",
             before: "in/export/out/",
         },
         "import" => Gap {
-            col: "import",
+            test: "import",
             at: "in/export/out/import/fail-on",
             text: "3",
             before: "in/export/out/import/out/",
         },
         "list" => Gap {
-            col: "list",
+            test: "list",
             at: "in/export/out/import/out/list/fail-on",
             text: "3",
             before: "in/export/out/import/out/quote/",
         },
-        _ => unreachable!("no gap of {col}"),
+        _ => unreachable!("no gap of {test}"),
     };
-    for col in ["export", "import", "list"] {
+    for test in ["export", "import", "list"] {
         let mut g = twice.clone();
-        g.prep = Some(twice_gaps(col).prep(SHEET, None));
+        g.prep = Some(twice_gaps(test).prep(SHEET, None));
         add(
-            &format!("chain-twice-frozen-{col}"),
+            &format!("chain-twice-gap-{test}"),
             g,
             cross(&[
                 edits_of(&twice_f, &["T0", "T1", "T3", "T7"]),
@@ -2300,11 +2300,11 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         shared.clone(),
         cross(&[twice_f.clone(), shared_c.clone()]),
     );
-    for col in ["import", "list"] {
+    for test in ["import", "list"] {
         let mut g = shared.clone();
-        g.prep = Some(twice_gaps(col).prep(SHEET, Some(write_b.clone())));
+        g.prep = Some(twice_gaps(test).prep(SHEET, Some(write_b.clone())));
         add(
-            &format!("chain-twice-shared-frozen-{col}"),
+            &format!("chain-twice-shared-gap-{test}"),
             g,
             cross(std::slice::from_ref(&shared_c)),
         );
@@ -2329,23 +2329,19 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         cs.clone(),
         cross(&[cs_f.clone(), cs_c.clone()]),
     );
-    // chain-shared-frozen-evaluate: a gaps line freezes evaluate's cell,
+    // chain-shared-gap-evaluate: a gaps line marks evaluate's case,
     // whose test fails on the base's a1.
-    let mut cs_frozen = cs;
-    cs_frozen.prep = Some(
+    let mut cs_gap = cs;
+    cs_gap.prep = Some(
         Gap {
-            col: "evaluate",
+            test: "evaluate",
             at: "in/import/out/evaluate/fail-on",
             text: "a1 3",
             before: "in/import/out/evaluate/out/",
         }
         .prep(PRICES, None),
     );
-    add(
-        "chain-shared-frozen-evaluate",
-        cs_frozen,
-        cross(&[cs_f, cs_c]),
-    );
+    add("chain-shared-gap-evaluate", cs_gap, cross(&[cs_f, cs_c]));
     // perturbations: upper's variant, with no file lift on any path.
     let tr_remove = strs(&[
         "testdata/script/errs.txtar",

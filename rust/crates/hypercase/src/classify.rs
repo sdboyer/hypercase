@@ -72,7 +72,7 @@ impl RunResult {
         self.err.as_deref().map(|err| err as _)
     }
 
-    /// Whether the test failed on the case. Go: the Result's Failed.
+    /// Whether the test failed on the input. Go: the Result's Failed.
     pub fn failed(&self) -> bool {
         self.failed
     }

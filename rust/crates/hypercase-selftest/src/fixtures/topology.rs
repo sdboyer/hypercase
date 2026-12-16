@@ -7,11 +7,11 @@
 //! of testdata/top0/, each a file lift (B) or a stage (N), then the suite
 //! list over the type the chain ends in, and the package that owns each of
 //! them: the workspace's root package, a, or ./b, with a owning one at
-//! least, and every stage. A package uses the lifts on its columns' paths
+//! least, and every stage. A package uses the lifts on its tests' paths
 //! that it doesn't own.
 //!
 //! The lift at position k is lk, whose test passes where it errs just on
-//! a case that states the property pk. It follows its input view's lk/
+//! an input that states the flaw pk. It follows its input view's lk/
 //! tree: a file lift as [`steer_import`] does, making its lk/out/ tree its
 //! product, and a stage as [`steer_lift`] does, passing its input view on.
 //! So the base's data, data/A1 and data/B1, sits below the out/ tree of
@@ -40,12 +40,12 @@ use super::lifts::{lift_outputs, steer_lift};
 use super::{Registered, project};
 use super::{judge_err, judge_result};
 
-/// The longest chain a topology has. On a cell's path, a closing tells
+/// The longest chain a topology has. On a case's path, a closing tells
 /// apart the lift that fails, F, the last file lift at or before it, R,
 /// which the update reruns, the file lift whose committed product the
-/// scenario edits, E, the last file lift, L, and the last one the cell's
+/// scenario edits, E, the last file lift, L, and the last one the case's
 /// package doesn't own, U. Chains of up to four lifts stand them, and the
-/// cell, in every order but the eight that ORDERS_PAST_MAX_CHAIN lists,
+/// case, in every order but the eight that ORDERS_PAST_MAX_CHAIN lists,
 /// which take five lifts, and the self-test of the orders checks that the
 /// grids give each of the others. Go: maxChain.
 pub const MAX_CHAIN: usize = 4;
@@ -187,7 +187,7 @@ impl Topology {
         self.starts[(pkg - b'a') as usize].max(1)
     }
 
-    /// The position of the last column the package `pkg` owns: for c,
+    /// The position of the last test the package `pkg` owns: for c,
     /// listc's, past the chain. Go: last.
     pub fn last(&self, pkg: u8) -> usize {
         if pkg == b'c' {
@@ -221,7 +221,7 @@ impl Topology {
         format!("{}-{}", self.name(), pkg as char)
     }
 
-    /// The topology's packages: a, b where it owns a column, and c where
+    /// The topology's packages: a, b where it owns a test, and c where
     /// third is set. Go: pkgs.
     pub fn pkgs(&self) -> Vec<u8> {
         let mut pkgs = vec![b'a'];
@@ -247,10 +247,10 @@ impl Topology {
         out
     }
 
-    /// The registration of the package `pkg`, a, b or c: the properties of
+    /// The registration of the package `pkg`, a, b or c: the flaws of
     /// its chain, the corpus type it starts from and each file lift's
-    /// product past it, the columns it owns, and the lifts it uses, those
-    /// on its columns' paths from its start that it doesn't own, but for b
+    /// product past it, the tests it owns, and the lifts it uses, those
+    /// on its tests' paths from its start that it doesn't own, but for b
     /// the stage its shadow replaces, whose copy it owns. c owns listc. Go:
     /// register.
     pub fn register(&self, pkg: u8) -> Registration {
@@ -269,7 +269,7 @@ impl Topology {
             items.push(root_package().into());
         }
         for k in 1..=self.kinds.len() {
-            items.push(topology_property(k).into());
+            items.push(topology_flaw(k).into());
             if k >= start && self.kind(k) == b'B' {
                 items.push(topology_type(k));
             }
@@ -279,13 +279,13 @@ impl Topology {
         let (mut owned, mut used): (Vec<Owned>, Vec<Used>) = (Vec::new(), Vec::new());
         for i in 0..self.owners.len() {
             if pkg == b'c' && i == n {
-                owned.push(self.column(i, Some("listc")).owned());
+                owned.push(self.test(i, Some("listc")).owned());
             } else if self.owner_at(i) == pkg {
-                owned.push(self.column(i, None).owned());
+                owned.push(self.test(i, None).owned());
             } else if pkg == b'b' && i + 1 == self.shadow {
-                owned.push(self.column(i, Some(&format!("l{}x", i + 1))).owned());
+                owned.push(self.test(i, Some(&format!("l{}x", i + 1))).owned());
             } else if (i as isize) < last && i + 1 >= start {
-                used.push(self.column(i, None).used());
+                used.push(self.test(i, None).used());
             }
         }
         if self.perturbation && pkg == b'a' {
@@ -300,10 +300,10 @@ impl Topology {
         r
     }
 
-    /// The topology's column at index `i`: the lift at position i+1, or
-    /// list, past the chain, named `name` where it is given. Go: column,
+    /// The topology's test at index `i`: the lift at position i+1, or
+    /// list, past the chain, named `name` where it is given. Go: test,
     /// and renamed of what it gives.
-    pub fn column(&self, i: usize, name: Option<&str>) -> Column {
+    pub fn test(&self, i: usize, name: Option<&str>) -> Test {
         let n = self.kinds.len();
         if i == n {
             return topology_list(&self.kinds, name);
@@ -333,7 +333,7 @@ impl Topology {
     }
 
     /// The positions of the corpus types from which the package `pkg`
-    /// reaches the column at position `j`: its start's, and each file
+    /// reaches the test at position `j`: its start's, and each file
     /// lift's past it, before j. Go: corpora.
     pub fn corpora(&self, pkg: u8, j: usize) -> Vec<usize> {
         let start = self.start(pkg);
@@ -346,8 +346,8 @@ impl Topology {
         out
     }
 
-    /// The lifts the package `pkg` reaches the column at position `j`
-    /// through from the corpus type at position `c`, nearest the column
+    /// The lifts the package `pkg` reaches the test at position `j`
+    /// through from the corpus type at position `c`, nearest the test
     /// first. Go: lifts.
     pub fn lifts(&self, pkg: u8, j: usize, c: usize) -> Vec<String> {
         let mut out = Vec::new();
@@ -364,7 +364,7 @@ impl Topology {
         out
     }
 
-    /// Whether each package starts at or before the first column it owns,
+    /// Whether each package starts at or before the first test it owns,
     /// listc for c, and each lift a package uses has an owner that starts
     /// at or before it. Go: usesOwned.
     pub fn uses_owned(&self) -> bool {
@@ -454,24 +454,24 @@ impl Topology {
     }
 
     /// Checks that the registry of each package of the topology, in the
-    /// sandbox at `read`, records each column's paths as the chain gives
+    /// sandbox at `read`, records each test's paths as the chain gives
     /// them, and returns what is wrong. Go: checkPaths.
     pub fn check_paths(&self, read: &dyn Fn(&str) -> Vec<u8>) -> Vec<String> {
         let mut errs = Vec::new();
         let n = self.kinds.len();
         for p in self.pkgs() {
-            let got = registry_columns(read, &pkg_dir(p));
+            let got = registry_tests(read, &pkg_dir(p));
             if got.is_empty() {
-                errs.push(format!("{}'s registry records no column", pkg_dir(p)));
+                errs.push(format!("{}'s registry records no test", pkg_dir(p)));
             }
             for j in 1..=n + 1 {
-                let mut col = format!("l{j}");
+                let mut test = format!("l{j}");
                 if j == n + 1 && p == b'c' {
-                    col = "listc".to_owned();
+                    test = "listc".to_owned();
                 } else if j == n + 1 {
-                    col = "list".to_owned();
+                    test = "list".to_owned();
                 } else if j == self.shadow && self.owner(p, j) == b'b' {
-                    col.push('x');
+                    test.push('x');
                 }
                 let want: Vec<registry::Path> = self
                     .corpora(p, j)
@@ -481,11 +481,11 @@ impl Topology {
                         lifts: self.lifts(p, j, c),
                     })
                     .collect();
-                if let Some(ps) = got.iter().find(|(name, _)| *name == col).map(|(_, ps)| ps)
+                if let Some(ps) = got.iter().find(|(name, _)| *name == test).map(|(_, ps)| ps)
                     && *ps != want
                 {
                     errs.push(format!(
-                        "{}'s registry records {col}'s paths as {ps:?}, and the chain gives {want:?}",
+                        "{}'s registry records {test}'s paths as {ps:?}, and the chain gives {want:?}",
                         pkg_dir(p)
                     ));
                 }
@@ -498,11 +498,11 @@ impl Topology {
 /// Every chain of one to [`MAX_CHAIN`] lifts, crossed with every
 /// assignment of its file lifts and list to a and b in which a owns one at
 /// least, with a owning every stage. A stage's owner moves only the
-/// stage's own cell: a package runs the stages on its columns' paths in
+/// stage's own case: a package runs the stages on its tests' paths in
 /// both runs, owned or used, where it reads a file lift's committed
 /// product in a normal run unless it owns the lift. And where b owns a
 /// stage, swapping a and b gives a topology here in which a does, whose
-/// cells stand to the file lifts' owners as the stage's did. Go:
+/// cases stand to the file lifts' owners as the stage's did. Go:
 /// topologies.
 pub fn topologies() -> Vec<Topology> {
     let mut chains = vec![String::new()];
@@ -543,10 +543,10 @@ pub const MAX_USED_CHAIN: usize = 3;
 
 /// The topologies, of chains of one to [`MAX_USED_CHAIN`] lifts, in which
 /// packages reach the lifts they use in every way the root-package check
-/// tells apart, and [`topologies`] doesn't give: a and b each own a column,
+/// tells apart, and [`topologies`] doesn't give: a and b each own a test,
 /// a package starts from Top0 or from the product of any file lift before
-/// the first column it owns, owns or uses each lift past its start up to
-/// its last column, and finds the owner of each lift it uses starting at
+/// the first test it owns, owns or uses each lift past its start up to
+/// its last test, and finds the owner of each lift it uses starting at
 /// or before it; and b may register, in place of a stage a owns that b
 /// would use, a copy of it it owns, its shadow. So a package uses a lift
 /// from a corpus its owner doesn't run it over where the user starts
@@ -723,11 +723,11 @@ pub fn pkg_dir(pkg: u8) -> String {
     format!("./{}", pkg as char)
 }
 
-/// The columns, suites and lifts, owned or used, that the registry of the
+/// The tests, suites and lifts, owned or used, that the registry of the
 /// package in the directory `dir` records, by name, with their paths, in
 /// the order the registry lists them: lifts, then suites. `read` reads a
-/// file of the sandbox. Go: registryColumns.
-pub fn registry_columns(
+/// file of the sandbox. Go: registryTests.
+pub fn registry_tests(
     read: &dyn Fn(&str) -> Vec<u8>,
     dir: &str,
 ) -> Vec<(String, Vec<registry::Path>)> {
@@ -748,16 +748,16 @@ pub fn registry_columns(
     got
 }
 
-/// A column of a topology or a branching, made for its registration: a
+/// A test of a topology or a branching, made for its registration: a
 /// lift, which a package owns or uses, or a suite, which a package owns
 /// and none uses.
-pub struct Column {
+pub struct Test {
     owned: Owned,
     used: Option<Used>,
 }
 
-impl Column {
-    /// The column as its package owns it.
+impl Test {
+    /// The test as its package owns it.
     pub fn owned(self) -> Owned {
         self.owned
     }
@@ -768,8 +768,8 @@ impl Column {
             .unwrap_or_else(|| panic!("selftest: a package uses a suite"))
     }
 
-    fn suite(owned: Owned) -> Column {
-        Column { owned, used: None }
+    fn suite(owned: Owned) -> Test {
+        Test { owned, used: None }
     }
 }
 
@@ -814,12 +814,12 @@ pub fn topology_perturbation() -> Perturbation<Top0> {
     }
 }
 
-/// The property pk, which the lift at position k errs on. Go:
-/// topologyProperty.
-pub fn topology_property(k: usize) -> Flaw {
+/// The flaw pk, which the lift at position k errs on. Go:
+/// topologyFlaw.
+pub fn topology_flaw(k: usize) -> Flaw {
     Flaw {
-        name: Name::parse(&format!("p{k}")).expect("a property's name"),
-        description: format!("The case is one the lift l{k} errs on."),
+        name: Name::parse(&format!("p{k}")).expect("a flaw's name"),
+        description: format!("The input is one the lift l{k} errs on."),
     }
 }
 
@@ -857,17 +857,17 @@ pub fn topology_type(k: usize) -> Item {
 
 /// The lift at position k of a chain, on `In`, the type the lift before
 /// it makes, named `name` where it is given. Go: topologyLift.
-fn topology_lift<In: TopologyValue>(kinds: &str, k: usize, name: Option<&str>) -> Column {
+fn topology_lift<In: TopologyValue>(kinds: &str, k: usize, name: Option<&str>) -> Test {
     let b = kinds.as_bytes()[k - 1] == b'B';
     match (k, b) {
-        (1, true) => lift_column(topology_bytes::<In, Top1B>(kinds, k), name),
-        (1, false) => lift_column(topology_stage::<In, Top1N>(k), name),
-        (2, true) => lift_column(topology_bytes::<In, Top2B>(kinds, k), name),
-        (2, false) => lift_column(topology_stage::<In, Top2N>(k), name),
-        (3, true) => lift_column(topology_bytes::<In, Top3B>(kinds, k), name),
-        (3, false) => lift_column(topology_stage::<In, Top3N>(k), name),
-        (_, true) => lift_column(topology_bytes::<In, Top4B>(kinds, k), name),
-        (_, false) => lift_column(topology_stage::<In, Top4N>(k), name),
+        (1, true) => lift_test(topology_file::<In, Top1B>(kinds, k), name),
+        (1, false) => lift_test(topology_stage::<In, Top1N>(k), name),
+        (2, true) => lift_test(topology_file::<In, Top2B>(kinds, k), name),
+        (2, false) => lift_test(topology_stage::<In, Top2N>(k), name),
+        (3, true) => lift_test(topology_file::<In, Top3B>(kinds, k), name),
+        (3, false) => lift_test(topology_stage::<In, Top3N>(k), name),
+        (_, true) => lift_test(topology_file::<In, Top4B>(kinds, k), name),
+        (_, false) => lift_test(topology_stage::<In, Top4N>(k), name),
     }
 }
 
@@ -898,19 +898,19 @@ impl<T: 'static> Named for Suite<T> {
 /// `l` named `name` where it is given.
 fn renamed<L: Named>(mut l: L, name: Option<&str>) -> L {
     if let Some(name) = name {
-        l.set_name(Name::parse(name).expect("a column's name"));
+        l.set_name(Name::parse(name).expect("a test's name"));
     }
     l
 }
 
-/// A lift as a column, made twice by `l`: as its package owns it, and as
+/// A lift as a test, made twice by `l`: as its package owns it, and as
 /// another uses it.
-fn lift_column<L: Named>(l: impl Fn() -> L, name: Option<&str>) -> Column
+fn lift_test<L: Named>(l: impl Fn() -> L, name: Option<&str>) -> Test
 where
     Owned: From<L>,
     Used: From<L>,
 {
-    Column {
+    Test {
         owned: renamed(l(), name).into(),
         used: Some(renamed(l(), name).into()),
     }
@@ -918,7 +918,7 @@ where
 
 /// Where the tree of the lift at position `j` sits, or the data, for j
 /// past the chain, in the input view the lift at position `from` makes, or
-/// in the case's, for from 0: below the out/ tree of each file lift
+/// in the input's, for from 0: below the out/ tree of each file lift
 /// between them. Go: topologyTree.
 pub fn topology_tree(kinds: &str, from: usize, j: usize) -> String {
     let mut b = String::new();
@@ -934,8 +934,8 @@ pub fn topology_tree(kinds: &str, from: usize, j: usize) -> String {
 }
 
 /// The file lift at position k of a chain of `kinds`: its product holds
-/// the trees of the lifts past it, up to the data. Go: topologyBytes.
-fn topology_bytes<In: TopologyValue, Out: CorpusType>(
+/// the trees of the lifts past it, up to the data. Go: topologyFile.
+fn topology_file<In: TopologyValue, Out: CorpusType>(
     kinds: &str,
     k: usize,
 ) -> impl Fn() -> FileLift<In, Out> {
@@ -950,13 +950,13 @@ fn topology_bytes<In: TopologyValue, Out: CorpusType>(
         format!("{}*", topology_tree(kinds, k, kinds.len() + 1)),
         "The data list lists.".to_owned(),
     ));
-    topology_bytes_of::<In, Out>(k, product)
+    topology_file_of::<In, Out>(k, product)
 }
 
 /// The file lift at position k, whose product holds the files `product`
 /// declares, by pattern and description, each from what the lift's tree
-/// makes. Go: topologyBytesOf.
-fn topology_bytes_of<In: TopologyValue, Out: CorpusType>(
+/// makes. Go: topologyFileOf.
+fn topology_file_of<In: TopologyValue, Out: CorpusType>(
     k: usize,
     product: Vec<(String, String)>,
 ) -> impl Fn() -> FileLift<In, Out> {
@@ -972,7 +972,7 @@ fn topology_bytes_of<In: TopologyValue, Out: CorpusType>(
             ),
             outputs: vec![Output {
                 pattern: "error.txt".to_owned(),
-                description: "Why the lift errs on the case.".to_owned(),
+                description: "Why the lift errs on the input.".to_owned(),
                 inputs: Some(Inputs::FromPositions),
             }],
             product: product
@@ -988,7 +988,7 @@ fn topology_bytes_of<In: TopologyValue, Out: CorpusType>(
                 judge_err(
                     t,
                     made.as_ref().err().map(|e| e as &dyn std::fmt::Display),
-                    &[topology_property(k)],
+                    &[topology_flaw(k)],
                 );
                 Ok(made?)
             }),
@@ -1009,7 +1009,7 @@ fn topology_stage<In: TopologyValue, Out: From<View> + 'static>(
         outputs: lift_outputs(),
         run: Rc::new(move |t, input: &In| {
             let err = steer_lift(t, name, input.topology_view());
-            judge_result(t, &err, &[topology_property(k)]);
+            judge_result(t, &err, &[topology_flaw(k)]);
             err?;
             Ok(Out::from(input.topology_view().clone()))
         }),
@@ -1018,7 +1018,7 @@ fn topology_stage<In: TopologyValue, Out: From<View> + 'static>(
 
 /// list over the type a chain of `kinds` ends in, named `name` where it is
 /// given. Go: topologyList.
-fn topology_list(kinds: &str, name: Option<&str>) -> Column {
+fn topology_list(kinds: &str, name: Option<&str>) -> Test {
     let b = kinds.as_bytes()[kinds.len() - 1] == b'B';
     let owned = match (kinds.len(), b) {
         (1, true) => renamed(topology_suite::<Top1B>(), name).into(),
@@ -1030,7 +1030,7 @@ fn topology_list(kinds: &str, name: Option<&str>) -> Column {
         (_, true) => renamed(topology_suite::<Top4B>(), name).into(),
         (_, false) => renamed(topology_suite::<Top4N>(), name).into(),
     };
-    Column::suite(owned)
+    Test::suite(owned)
 }
 
 /// list: the files of the input view the chain ends in, with their bytes.
@@ -1066,32 +1066,32 @@ pub fn topology_suite<In: TopologyValue>() -> Suite<In> {
 /// A topology of two branches from Top0, where [`topologies`] gives chains
 /// alone: the file lifts l1 and l2 take Top0 and make Top1B and Top2B, the
 /// stages l3 and l4 take those, and the suites list3 and list4 list what l3
-/// and l4 make. `owners` gives the owner, a or b, of the columns of
-/// [`BRANCH_COLS`], in their order, and `late`, for a and then b, that the
+/// and l4 make. `owners` gives the owner, a or b, of the tests of
+/// [`BRANCH_TESTS`], in their order, and `late`, for a and then b, that the
 /// package starts from Top1B and Top2B, and not from Top0. A package
-/// registers the columns it owns, the lifts before them on their branch,
+/// registers the tests it owns, the lifts before them on their branch,
 /// from its start, that it doesn't own, as used, and the corpus type of
-/// each branch it registers a column of. Go: branching.
+/// each branch it registers a test of. Go: branching.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Branching {
     pub owners: String,
     pub late: [bool; 2],
 }
 
-/// A branching's columns: l1 and l2, then l3 and l4, then list3 and list4.
-/// The column at index i is on branch i%2+1, at depth i/2. Go: branchCols.
-pub const BRANCH_COLS: [&str; 6] = ["l1", "l2", "l3", "l4", "list3", "list4"];
+/// A branching's tests: l1 and l2, then l3 and l4, then list3 and list4.
+/// The test at index i is on branch i%2+1, at depth i/2. Go: branchTests.
+pub const BRANCH_TESTS: [&str; 6] = ["l1", "l2", "l3", "l4", "list3", "list4"];
 
-/// Every branching in which a and b each own a column, and a package that
+/// Every branching in which a and b each own a test, and a package that
 /// starts late owns neither file lift: one starts from Top0. A package
 /// uses a lift from a corpus its owner doesn't run it over where it starts
 /// early and the owner late, and two such uses on two branches are two
-/// failures; every package reaches a column from a corpus by one path, so
+/// failures; every package reaches a test from a corpus by one path, so
 /// none uses a lift by another. Go: branchings.
 pub fn branchings() -> Vec<Branching> {
     let mut out = Vec::new();
-    for mask in 0..(1usize << BRANCH_COLS.len()) {
-        let owners: String = (0..BRANCH_COLS.len())
+    for mask in 0..(1usize << BRANCH_TESTS.len()) {
+        let owners: String = (0..BRANCH_TESTS.len())
             .map(|i| if mask >> i & 1 == 1 { 'b' } else { 'a' })
             .collect();
         if !owners.contains('a') || !owners.contains('b') {
@@ -1131,10 +1131,10 @@ impl Branching {
         self.owners.as_bytes()[i]
     }
 
-    /// The indices in [`BRANCH_COLS`] of the columns the package `pkg`
-    /// owns, and of the lifts it uses. Go: columns.
-    pub fn columns(&self, pkg: u8) -> (Vec<usize>, Vec<usize>) {
-        let owned: Vec<usize> = (0..BRANCH_COLS.len())
+    /// The indices in [`BRANCH_TESTS`] of the tests the package `pkg`
+    /// owns, and of the lifts it uses. Go: tests.
+    pub fn tests(&self, pkg: u8) -> (Vec<usize>, Vec<usize>) {
+        let owned: Vec<usize> = (0..BRANCH_TESTS.len())
             .filter(|&i| self.owner_at(i) == pkg)
             .collect();
         let mut used = Vec::new();
@@ -1149,19 +1149,19 @@ impl Branching {
         (owned, used)
     }
 
-    /// The paths by which the package `pkg` reaches the column at index `i`
-    /// in [`BRANCH_COLS`], as a registry records them: from Top0, where the
-    /// package starts there, through the lifts before the column on its
+    /// The paths by which the package `pkg` reaches the test at index `i`
+    /// in [`BRANCH_TESTS`], as a registry records them: from Top0, where the
+    /// package starts there, through the lifts before the test on its
     /// branch, and from the product of the branch's file lift, past it,
     /// through the stage, for a suite. Go: paths.
     pub fn paths(&self, pkg: u8, i: usize) -> Vec<registry::Path> {
         let (branch, depth) = (i % 2 + 1, i / 2);
-        let (stage, bytes) = (format!("l{}", branch + 2), format!("l{branch}"));
+        let (value, file) = (format!("l{}", branch + 2), format!("l{branch}"));
         let mut out = Vec::new();
         if !self.late[(pkg - b'a') as usize] {
             let lifts = match depth {
-                1 => vec![bytes.clone()],
-                2 => vec![stage.clone(), bytes.clone()],
+                1 => vec![file.clone()],
+                2 => vec![value.clone(), file.clone()],
                 _ => Vec::new(),
             };
             out.push(registry::Path {
@@ -1170,7 +1170,7 @@ impl Branching {
             });
         }
         if depth > 0 {
-            let lifts = if depth == 2 { vec![stage] } else { Vec::new() };
+            let lifts = if depth == 2 { vec![value] } else { Vec::new() };
             out.push(registry::Path {
                 corpus: format!("top{branch}"),
                 lifts,
@@ -1179,8 +1179,8 @@ impl Branching {
         out
     }
 
-    /// The branching's column at index `i` in [`BRANCH_COLS`]. Go: column.
-    pub fn column(&self, i: usize) -> Column {
+    /// The branching's test at index `i` in [`BRANCH_TESTS`]. Go: test.
+    pub fn test(&self, i: usize) -> Test {
         // The product of the file lift at position j, which holds the tree
         // of the stage at position k.
         let product = |k: usize| {
@@ -1193,18 +1193,18 @@ impl Branching {
             ]
         };
         match i {
-            0 => lift_column(topology_bytes_of::<Top0, Top1B>(1, product(3)), None),
-            1 => lift_column(topology_bytes_of::<Top0, Top2B>(2, product(4)), None),
-            2 => lift_column(topology_stage::<Top1B, Top3N>(3), None),
-            3 => lift_column(topology_stage::<Top2B, Top4N>(4), None),
-            4 => Column::suite(renamed(topology_suite::<Top3N>(), Some("list3")).into()),
-            _ => Column::suite(renamed(topology_suite::<Top4N>(), Some("list4")).into()),
+            0 => lift_test(topology_file_of::<Top0, Top1B>(1, product(3)), None),
+            1 => lift_test(topology_file_of::<Top0, Top2B>(2, product(4)), None),
+            2 => lift_test(topology_stage::<Top1B, Top3N>(3), None),
+            3 => lift_test(topology_stage::<Top2B, Top4N>(4), None),
+            4 => Test::suite(renamed(topology_suite::<Top3N>(), Some("list3")).into()),
+            _ => Test::suite(renamed(topology_suite::<Top4N>(), Some("list4")).into()),
         }
     }
 
     /// The registration of the package `pkg`, a or b. Go: register.
     pub fn register(&self, pkg: u8) -> Registration {
-        let (owned, used) = self.columns(pkg);
+        let (owned, used) = self.tests(pkg);
         let mut items: Vec<Item> = vec![project().into()];
         if !self.late[(pkg - b'a') as usize] {
             items.push(topology_top0().into());
@@ -1218,13 +1218,13 @@ impl Branching {
             items.push(root_package().into());
         }
         for k in 1..=4 {
-            items.push(topology_property(k).into());
+            items.push(topology_flaw(k).into());
         }
-        let owned_cols: Vec<Owned> = owned.iter().map(|&i| self.column(i).owned()).collect();
-        let used_cols: Vec<Used> = used.iter().map(|&i| self.column(i).used()).collect();
-        items.push(own(owned_cols).into());
-        if !used_cols.is_empty() {
-            items.push(r#use(used_cols).into());
+        let owned_tests: Vec<Owned> = owned.iter().map(|&i| self.test(i).owned()).collect();
+        let used_tests: Vec<Used> = used.iter().map(|&i| self.test(i).used()).collect();
+        items.push(own(owned_tests).into());
+        if !used_tests.is_empty() {
+            items.push(r#use(used_tests).into());
         }
         let mut r = Registration::new();
         r.register(items);
@@ -1238,9 +1238,9 @@ impl Branching {
     pub fn refusals(&self) -> Vec<UsedRefusal> {
         let mut out = Vec::new();
         for u in *b"ab" {
-            let (_, used) = self.columns(u);
+            let (_, used) = self.tests(u);
             for i in used {
-                let (o, lift) = (self.owner_at(i), BRANCH_COLS[i]);
+                let (o, lift) = (self.owner_at(i), BRANCH_TESTS[i]);
                 let theirs = self.paths(o, i);
                 for p in self.paths(u, i) {
                     let mut r = UsedRefusal {
@@ -1266,24 +1266,24 @@ impl Branching {
     }
 
     /// Checks that the registry of each package of the branching, in the
-    /// sandbox at `read`, records the columns it owns and the lifts it
+    /// sandbox at `read`, records the tests it owns and the lifts it
     /// uses, and each one's paths as [`Branching::paths`] gives them, and
     /// returns what is wrong. Go: checkPaths.
     pub fn check_paths(&self, read: &dyn Fn(&str) -> Vec<u8>) -> Vec<String> {
         let mut errs = Vec::new();
         for p in *b"ab" {
-            let mut got = registry_columns(read, &pkg_dir(p));
+            let mut got = registry_tests(read, &pkg_dir(p));
             got.sort_by(|a, b| a.0.cmp(&b.0));
-            let (owned, used) = self.columns(p);
+            let (owned, used) = self.tests(p);
             let mut want: Vec<(String, Vec<registry::Path>)> = owned
                 .iter()
                 .chain(&used)
-                .map(|&i| (BRANCH_COLS[i].to_owned(), self.paths(p, i)))
+                .map(|&i| (BRANCH_TESTS[i].to_owned(), self.paths(p, i)))
                 .collect();
             want.sort_by(|a, b| a.0.cmp(&b.0));
             if got != want {
                 errs.push(format!(
-                    "{}'s registry records the columns and paths\n{got:?}\nand the branching gives\n{want:?}",
+                    "{}'s registry records the tests and paths\n{got:?}\nand the branching gives\n{want:?}",
                     pkg_dir(p)
                 ));
             }
@@ -1372,14 +1372,14 @@ pub const CYCLE_REGISTRATIONS: &[(&str, Registered)] = &[
     }),
 ];
 
-/// Registers `items`, then the project, Top1B and the properties p1 to p3.
+/// Registers `items`, then the project, Top1B and the flaws p1 to p3.
 fn cycle_register(mut items: Vec<Item>) -> Registration {
     items.extend([
         project().into(),
         topology_type(1),
-        topology_property(1).into(),
-        topology_property(2).into(),
-        topology_property(3).into(),
+        topology_flaw(1).into(),
+        topology_flaw(2).into(),
+        topology_flaw(3).into(),
     ]);
     let mut r = Registration::new();
     r.register(items);
@@ -1395,7 +1395,7 @@ fn cycle_l3() -> Lift<Top2N, Top3N> {
 }
 
 fn cycle_l1() -> FileLift<Top3N, Top1B> {
-    topology_bytes_of::<Top3N, Top1B>(
+    topology_file_of::<Top3N, Top1B>(
         1,
         vec![("data/*".to_owned(), "The data list lists.".to_owned())],
     )()

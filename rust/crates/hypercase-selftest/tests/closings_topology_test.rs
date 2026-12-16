@@ -31,8 +31,8 @@ fn report(errors: Vec<String>) {
 
 /// TestTopologyOrders: the topology grids give each order, as path_order
 /// words it, in which a chain of up to MAX_CHAIN lifts stands the lifts a
-/// closing tells apart on a cell's path, and the cell: some scenario of
-/// some topology gives a cell whose path stands them so.
+/// closing tells apart on a case's path, and the case: some scenario of
+/// some topology gives a case whose path stands them so.
 /// ORDERS_PAST_MAX_CHAIN lists the orders only a longer chain gives. An
 /// order labels five lifts, and a lift no label names can be dropped from
 /// a chain with the order kept, so chains of six lifts give every order any
@@ -42,7 +42,7 @@ fn test_topology_orders() {
     const LONGEST: usize = 6;
     let mut errors = Vec::new();
     let possible = chain_orders(LONGEST);
-    // Each order, and the first scenario and cell that gives it.
+    // Each order, and the first scenario and case that gives it.
     let mut realized: BTreeMap<String, String> = BTreeMap::new();
     for tp in topologies() {
         let owners = tp.owners.as_bytes();
@@ -53,7 +53,7 @@ fn test_topology_orders() {
                 });
                 realized.entry(o).or_insert_with(|| {
                     format!(
-                        "{}, {}, the cell of the column at {}",
+                        "{}, {}, the case of the test at {}",
                         tp.name(),
                         sc.name,
                         i + 1
@@ -77,7 +77,7 @@ fn test_topology_orders() {
                 ));
             }
         } else if !ok {
-            errors.push(format!("no scenario of the topology grids gives a cell whose path stands the lifts in the order {o}, which a chain of {n} lifts gives: {ch:?}"));
+            errors.push(format!("no scenario of the topology grids gives a case whose path stands the lifts in the order {o}, which a chain of {n} lifts gives: {ch:?}"));
         }
     }
     for (o, at) in &realized {
@@ -140,21 +140,21 @@ fn test_third_package_signatures() {
 
 /// TestTopologyPaths: over every topology, the perturbation grid's, the used
 /// paths' topologies, the third package's and the branchings', the
-/// registry of each package records each column's paths as the topology
+/// registry of each package records each test's paths as the topology
 /// gives them: one from the corpus type the package starts from, and one
-/// from the product of each file lift past it before the column, each
-/// naming the lifts between, nearest the column first, with b's shadow for
+/// from the product of each file lift past it before the test, each
+/// naming the lifts between, nearest the test first, with b's shadow for
 /// the stage it replaces. And after the first update, the root-package
 /// check fails exactly where refusals, worked out from the topology alone,
 /// says: the failures name the users, owners, corpora, lifts and paths it
 /// gives, each once. Every other run of a topology it accepts passes. In
-/// one it refuses, a package's run may fail in its cells too, each a cell
-/// of a case of a corpus refusals gives the package, past a lift refusals
-/// gives it from that corpus, whose cell of the case no package writes:
+/// one it refuses, a package's run may fail in its cases too, each a case
+/// of an input of a corpus refusals gives the package, past a lift refusals
+/// gives it from that corpus, whose case of the input no package writes:
 /// the run reads the lift's committed outcome. A run fails in nothing
 /// else, but the root package's, where the root-package check fails on
 /// used lifts, and a package's run other than the root package's that
-/// fails, fails in such a cell.
+/// fails, fails in such a case.
 #[test]
 fn test_topology_paths() {
     let mut tps: Vec<Box<dyn PathTopology>> = Vec::new();
@@ -261,26 +261,26 @@ fn topology_paths(tp: &dyn PathTopology) -> Vec<String> {
         }
         let mut failed = BTreeSet::new();
         for o in read_observed(&dir.join(format!("normal-{i}.jsonl"))) {
-            if o.record != "cell" || !o.failed {
+            if o.record != "case" || !o.failed {
                 continue;
             }
-            failed.insert(format!("{}/{}", o.case, o.column));
-            let corpus = o.case.split_once('/').map_or(o.case.as_str(), |(c, _)| c);
+            failed.insert(format!("{}/{}", o.input, o.test));
+            let corpus = o.input.split_once('/').map_or(o.input.as_str(), |(c, _)| c);
             if !want
                 .iter()
                 .any(|w| w.user == user && w.corpus == corpus && o.path.contains(&w.lift))
             {
-                errors.push(format!("{user}'s cell {} of {} failed, past the file lifts {:?}, of which refusals gives it none from testdata/{corpus}/:\n{}", o.column, o.case, o.path, shown()));
+                errors.push(format!("{user}'s case {} of {} failed, past the file lifts {:?}, of which refusals gives it none from testdata/{corpus}/:\n{}", o.test, o.input, o.path, shown()));
             }
         }
         if i > 0 && failed.is_empty() {
             errors.push(format!(
-                "the run of {user} failed in none of its cells:\n{}",
+                "the run of {user} failed in none of its cases:\n{}",
                 shown()
             ));
         }
         if let Some((test, msg)) = failure_outside(r, &failed, i == 0) {
-            errors.push(format!("the run of {user} fails in {test}, which is none of its failed cells, and not on a used lift: {msg}\n{}", shown()));
+            errors.push(format!("the run of {user} fails in {test}, which is none of its failed cases, and not on a used lift: {msg}\n{}", shown()));
         }
     }
     errors.extend(tp.check_paths(&s));
@@ -294,7 +294,7 @@ fn topology_paths(tp: &dyn PathTopology) -> Vec<String> {
 /// testdata/top0/ through l1, where . doesn't run l2. The root-package
 /// check fails once, and applying the second way the failure states ends
 /// it: ./c no longer reaches l2 from testdata/top0/, starting from Top1B,
-/// and its cells of top0's base, which no package writes then, are
+/// and its cases of top0's base, which no package writes then, are
 /// deleted. Every run passes then. TestChainRootCheckUsedPath applies the
 /// first way, and TestRootCheckUsedPath both ways a failure over a path
 /// other than the owner's states.
@@ -324,7 +324,7 @@ fn test_topology_used_path_left() {
         }
         let (mut s, _) = PathTopology::sandbox(&tp, CHILD, "TestTopologyUsedPathLeft");
         let r = s.normal(&tp.registration(b'a'), &[]);
-        s.fails(&r, &["the lift l2 is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cells of that corpus's cases, which ./c's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."]);
+        s.fails(&r, &["the lift l2 is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cases of that corpus's inputs, which ./c's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."]);
         let n = messages(&r).matches(" is used by ").count();
         if n != 1 {
             s.error(format!(
@@ -336,7 +336,7 @@ fn test_topology_used_path_left() {
         left.third = 2;
         s.edit(
             "testdata/top0/base.txtar",
-            "delete ./c's cells of top0's base, which no package writes now",
+            "delete ./c's cases of top0's base, which no package writes now",
             drop_sections("out/listc/"),
         );
         let r = s.run("c", &left.registration(b'c'), true, &[]);
@@ -367,7 +367,7 @@ fn test_topology_used_path_left() {
 /// may need other registrations to change. Taking the first way alone, .
 /// using l2b to run l3 over testdata/top1/ as ./b does, closes the cycle
 /// l3, l1, l2b, which the update refuses. Giving up l1 too, and deleting
-/// its cells, which no package writes then, makes every run pass.
+/// its cases, which no package writes then, makes every run pass.
 #[test]
 fn test_used_path_way_closes_cycle() {
     run("TestUsedPathWayClosesCycle", || {
@@ -375,12 +375,12 @@ fn test_used_path_way_closes_cycle() {
         s.write_package_tests("b", "./b is a package with tests");
         s.write(
             "testdata/top0/base.txtar",
-            b"A case for l2, l3 and l1.\n-- in/l1/out/data/A1 --\n1\n",
+            b"An input for l2, l3 and l1.\n-- in/l1/out/data/A1 --\n1\n",
             "a base at Top0",
         );
         s.write(
             "testdata/top1/base.txtar",
-            b"A case for l2b.\n-- in/data/A1 --\n1\n",
+            b"An input for l2b.\n-- in/data/A1 --\n1\n",
             "a base at Top1B",
         );
         let r = s.run("b", "cycle-b", true, &[]);
@@ -388,7 +388,7 @@ fn test_used_path_way_closes_cycle() {
         let r = s.update("cycle-a", &[]);
         s.passes(&r);
         let r = s.normal("cycle-a", &[]);
-        s.fails(&r, &["the lift l3 is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cells of that corpus's cases, which ./b's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."]);
+        s.fails(&r, &["the lift l3 is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."]);
         let n = messages(&r).matches(" is used by ").count();
         if n != 1 {
             s.error(format!(
@@ -402,7 +402,7 @@ fn test_used_path_way_closes_cycle() {
         );
         s.edit(
             "testdata/top0/base.txtar",
-            "delete l1's cells, which no package writes now",
+            "delete l1's cases, which no package writes now",
             |a| {
                 drop_sections("out/l1/")(a);
                 drop_sections("via/l1/")(a);

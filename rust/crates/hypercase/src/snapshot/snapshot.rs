@@ -32,7 +32,7 @@ use crate::toolchain::{ROOT, TEST_COMMAND, TEST_FILE};
 pub fn serialize(trees: &BTreeMap<String, &dyn Fs>) -> Result<Vec<Section>, jenny::Error> {
     if trees.is_empty() {
         return Err(jenny::Error::new(
-            "there are no trees to serialize, and a case holds at least one.\nPass the case's input trees, by name.",
+            "there are no trees to serialize, and an input holds at least one.\nPass the input's trees, by name.",
         ));
     }
     let mut ss = Vec::new();
@@ -49,7 +49,7 @@ pub fn serialize(trees: &BTreeMap<String, &dyn Fs>) -> Result<Vec<Section>, jenn
                     None => (String::new(), err),
                 };
                 return Err(jenny::Error::new(format!(
-                    "the tree {name}{at}: {err}.\nFix the file, or leave it out of the tree: the project's command chooses which files make the case."
+                    "the tree {name}{at}: {err}.\nFix the file, or leave it out of the tree: the project's command chooses which files make the input."
                 )));
             }
         };
@@ -76,7 +76,7 @@ fn check_tree(name: &str) -> Result<(), jenny::Error> {
     }
     if name == PARAMS_TREE {
         return Err(jenny::Error::new(
-            "the tree name params is reserved: a column's parameters are fixed in Go, or derived from the archive's name, and an archive carries none.\nName the tree otherwise.",
+            "the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none.\nName the tree otherwise.",
         ));
     }
     if let Err(err) = holds_name(&format!("{IN}/{name}/")) {
@@ -88,9 +88,9 @@ fn check_tree(name: &str) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// Refuses to run a primitive that writes a case's inputs while the
-/// variable the project's update variable names is set: no update writes a
-/// case's inputs. `what` is what the primitive does, as "creates a case",
+/// Refuses to run a primitive that writes an archive's inputs while the
+/// variable the project's update variable names is set: no update writes an
+/// archive's inputs. `what` is what the primitive does, as "creates an input",
 /// and `fix` how a person does it otherwise.
 ///
 /// Go first refuses a project whose UpdateVar is empty: "%s has no update
@@ -165,7 +165,7 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// The comment is left empty, since the description is for a person to
 /// write: until they do, the root-package check fails on the archive, and
 /// an update still writes its outputs. Nor does the new input state any
-/// property: an input states its properties by hand.
+/// flaw: an input states its flaws by hand.
 pub fn create<T: CorpusType>(
     c: &Corpus,
     project: &Project,
@@ -173,13 +173,13 @@ pub fn create<T: CorpusType>(
     name: &str,
     sections: &[Section],
 ) -> Result<String, jenny::Error> {
-    not_during_update(project, "creates a case", "Create the case")?;
+    not_during_update(project, "creates an input", "Create the input")?;
     if *c == Corpus::default() {
         return Err(no_corpus("Create"));
     }
     if !valid_name(name) {
         return Err(jenny::Error::new(format!(
-            "the case's name, {}, breaks the naming rule: {NAME_RULE}. A case's name is its archive's file name, less .txtar, and never a path.\nName the case by the rule.",
+            "the input's name, {}, breaks the naming rule: {NAME_RULE}. An input's name is its archive's file name, less .txtar, and never a path.\nName the input by the rule.",
             quote(name)
         )));
     }
@@ -189,7 +189,7 @@ pub fn create<T: CorpusType>(
     match osfs::stat(&dir) {
         Err(err) if err.is_not_exist() => {
             return Err(jenny::Error::new(format!(
-                "the corpus root {dir} doesn't exist, and a registry records it, so its package's tests read cases under it.\nMake the directory, and create the case again."
+                "the corpus root {dir} doesn't exist, and a registry records it, so its package's tests read inputs under it.\nMake the directory, and create the input again."
             )));
         }
         Err(err) => {
@@ -208,13 +208,13 @@ pub fn create<T: CorpusType>(
     }
     if sections.is_empty() {
         return Err(jenny::Error::new(format!(
-            "there are no sections for the case {name}, and a new case holds its inputs.\nPass the sections Serialize makes from the case's trees."
+            "there are no sections for the input {name}, and a new archive holds its inputs.\nPass the sections Serialize makes from the input's trees."
         )));
     }
     for s in sections {
         if !s.name.starts_with(&format!("{IN}/")) {
             return Err(jenny::Error::new(format!(
-                "the section {} isn't under in/, and a new case holds only inputs: the update writes its outputs, and a person its other sections.\nPass the case's inputs alone.",
+                "the section {} isn't under in/, and a new archive holds only inputs: the update writes its outputs, and a person its other sections.\nPass the archive's inputs alone.",
                 s.name
             )));
         }
@@ -225,19 +225,19 @@ pub fn create<T: CorpusType>(
     };
     if let Err(ps) = a.check() {
         return Err(jenny::Error::new(format!(
-            "the sections for the case {name} have problems of form, so none of its cells would run:\n{}\nFix the sections.",
+            "the sections for the input {name} have problems of form, so none of its cases would run:\n{}\nFix the sections.",
             problem_list(&ps)
         )));
     }
     let data = a.read_back().map_err(|err| {
         jenny::Error::new(format!(
-            "the sections for the case {name} can't be written: {err}.\nFix the section, or leave it out."
+            "the sections for the input {name} can't be written: {err}.\nFix the section, or leave it out."
         ))
     })?;
     let corpus_dir = jenny::fs::join(&[dir.as_str(), "testdata", typ.dir.as_str()]);
     if let Err(err) = osfs::mkdir_all(&corpus_dir, FileMode(0o755)) {
         return Err(jenny::Error::new(format!(
-            "creating {corpus_dir}: {err}.\nFix what stopped it, and create the case again."
+            "creating {corpus_dir}: {err}.\nFix what stopped it, and create the input again."
         )));
     }
     let after_mkdir = hooks::AFTER_MKDIR.with(|h| h.borrow().clone());
@@ -248,11 +248,11 @@ pub fn create<T: CorpusType>(
     if let Err(err) = archive::create_file(&lock_path(&dir), &file, &data) {
         if err.is_exist() {
             return Err(jenny::Error::new(format!(
-                "{file} exists, and Create never replaces a case.\nName the new case otherwise, or remove the archive first."
+                "{file} exists, and Create never replaces an input.\nName the new input otherwise, or remove the archive first."
             )));
         }
         return Err(jenny::Error::new(format!(
-            "creating {file}: {err}.\nFix what stopped the write, and create the case again."
+            "creating {file}: {err}.\nFix what stopped the write, and create the input again."
         )));
     }
     Ok(file)
@@ -291,7 +291,7 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
     let (found, err) = registry::find(workspace);
     if let Some(err) = err {
         return Err(jenny::Error::new(format!(
-            "finding the registries under the {} {workspace}: {err}.\nFix what stopped the walk, and create the case again.",
+            "finding the registries under the {} {workspace}: {err}.\nFix what stopped the walk, and create the input again.",
             ROOT.rust
         )));
     }
@@ -333,7 +333,7 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
         let reg = rel(&f.path);
         let data = module.read_file(&reg).map_err(|err| {
             jenny::Error::new(format!(
-                "reading {reg}: {err}.{from_module}\nFix what stopped the read, and create the case again."
+                "reading {reg}: {err}.{from_module}\nFix what stopped the read, and create the input again."
             ))
         })?;
         let tested = registry::has_test_file(&f.pkg);
@@ -374,7 +374,7 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
     if !roots.contains(c.rel()) && !stale.is_empty() {
         let (who, restore) = stale_only(&stale);
         return Err(jenny::Error::new(format!(
-            "the corpus root {} is recorded only by {who}, so no test reads cases under it.{from_module}\n{restore}, or pass root.Find the corpus root of a package that has them.",
+            "the corpus root {} is recorded only by {who}, so no test reads inputs under it.{from_module}\n{restore}, or pass root.Find the corpus root of a package that has them.",
             quote(c.rel())
         )));
     }
@@ -385,7 +385,7 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
             format!("its registries record {}", quoted_list(&roots))
         };
         return Err(jenny::Error::new(format!(
-            "no registry under the {} {workspace} records the corpus root {}, so no package's tests would read the case: {have}.\nPass root.Find the path a package passes to hypercase.Root, or . for one that passes none. A new package's first update, {update_var}=1 {}, writes its registry: with no case yet, it fails for each suite the package registers, which applies to no case, and writes the registry still.",
+            "no registry under the {} {workspace} records the corpus root {}, so no package's tests would read the input: {have}.\nPass root.Find the path a package passes to hypercase.Root, or . for one that passes none. A new package's first update, {update_var}=1 {}, writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still.",
             ROOT.rust,
             quote(c.rel()),
             TEST_COMMAND.rust
@@ -394,14 +394,14 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
     if !declared.contains(dir) && !stale_here.is_empty() {
         let (who, restore) = stale_only(stale_here);
         return Err(jenny::Error::new(format!(
-            "the directory {}, of the corpus root {}, is declared only by {who}, so no test would read the case: {tested_declare}.{from_module}\n{restore}, or pass the corpus type a package with tests registers.",
+            "the directory {}, of the corpus root {}, is declared only by {who}, so no test would read the input: {tested_declare}.{from_module}\n{restore}, or pass the corpus type a package with tests registers.",
             dir_path(dir),
             quote(c.rel())
         )));
     }
     if !declared.contains(dir) {
         return Err(jenny::Error::new(format!(
-            "no registry of the corpus root {} declares the directory {}, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the case: {tested_declare}.{from_module}\nPass the corpus type a package of the corpus root registers.",
+            "no registry of the corpus root {} declares the directory {}, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: {tested_declare}.{from_module}\nPass the corpus type a package of the corpus root registers.",
             quote(c.rel()),
             dir_path(dir)
         )));
@@ -476,7 +476,7 @@ pub fn load<T: CorpusType>(typ: &Type<T>, path: &str) -> Result<T, jenny::Error>
     let dir = jenny::fs::base(&parent);
     if dir != typ.dir.as_str() {
         return Err(jenny::Error::new(format!(
-            "{path} is in testdata/{dir}/, and the corpus type's directory is {}, so no run reads it as a case of that type.\nLoad it through the corpus type of its directory.",
+            "{path} is in testdata/{dir}/, and the corpus type's directory is {}, so no run reads it as an input of that type.\nLoad it through the corpus type of its directory.",
             typ.dir
         )));
     }
@@ -498,12 +498,12 @@ fn read(path: &str) -> Result<(Result<CheckedArchive, Vec<Problem>>, String), je
     Ok((archive::parse(&data).check(), abs))
 }
 
-/// Refuses a path the runner reads no case from, by the rule of an archive
+/// Refuses a path the runner reads no input from, by the rule of an archive
 /// of a corpus root, [`walk::archive_path`]: a file
 /// `testdata/<corpus>/<name>.txtar`, where the corpus's directory isn't
 /// testdata/checks/ and each name follows the naming rule. It isn't given
 /// the corpus root, so it judges the path's last three elements when the
-/// first of them is testdata, as a case's are, corpus testdata/'s among
+/// first of them is testdata, as an input's are, corpus testdata/'s among
 /// them, and otherwise the path from its nearest directory named testdata,
 /// whose refusal says where the archive is. It returns the path made
 /// absolute, which names the directories a relative path, such as a bare
@@ -511,11 +511,11 @@ fn read(path: &str) -> Result<(Result<CheckedArchive, Vec<Problem>>, String), je
 fn check_path(path: &str) -> Result<String, jenny::Error> {
     if path.is_empty() {
         return Err(jenny::Error::new(
-            "the archive's path is empty.\nPass the path of the case's archive.",
+            "the archive's path is empty.\nPass the path of the input's archive.",
         ));
     }
     let abs = osfs::abs(path).map_err(|err| {
-        jenny::Error::new(format!("finding {path}: {err}.\nName the case's archive."))
+        jenny::Error::new(format!("finding {path}: {err}.\nName the input's archive."))
     })?;
     // Go's filepath.ToSlash, the identity on Unix.
     let slashed = &abs;
@@ -529,7 +529,7 @@ fn check_path(path: &str) -> Result<String, jenny::Error> {
     }
     if let Some(e) = walk::archive_path(&rel) {
         return Err(jenny::Error::new(format!(
-            "{path}: {}, so no run reads it as a case.\n{}.",
+            "{path}: {}, so no run reads it as an input.\n{}.",
             e.reason, e.fix
         )));
     }
@@ -538,7 +538,7 @@ fn check_path(path: &str) -> Result<String, jenny::Error> {
 
 fn form_error(path: &str, ps: &[Problem]) -> jenny::Error {
     jenny::Error::new(format!(
-        "{path} has problems of form, so none of its cells run:\n{}\nFix the archive by hand.",
+        "{path} has problems of form, so none of its cases run:\n{}\nFix the archive by hand.",
         problem_list(ps)
     ))
 }
@@ -570,7 +570,7 @@ pub fn extract(path: &str, variant: &str, dir: &str) -> Result<(), jenny::Error>
         Err(ps) => {
             if !variant.is_empty() && ps.iter().any(|p| in_variant(&p.section, variant)) {
                 return Err(jenny::Error::new(format!(
-                    "{path}: the variant {variant} defines no case, and the archive has problems of form:\n{}\nFix the archive by hand.",
+                    "{path}: the variant {variant} defines no input, and the archive has problems of form:\n{}\nFix the archive by hand.",
                     problem_list(&ps)
                 )));
             }
@@ -597,7 +597,7 @@ pub fn extract(path: &str, variant: &str, dir: &str) -> Result<(), jenny::Error>
         let fix = if err.find::<ReadBack>().is_some() {
             "Extract to a filesystem that keeps each name and each byte as written."
         } else {
-            "Fix what stopped the write, and extract the case again."
+            "Fix what stopped the write, and extract the input again."
         };
         if let Err(rerr) = osfs::remove_all(dir) {
             return Err(jenny::Error::new(format!(
@@ -611,14 +611,14 @@ pub fn extract(path: &str, variant: &str, dir: &str) -> Result<(), jenny::Error>
     Ok(())
 }
 
-/// Marks the failure of what [`extract`] wrote to read back as the case's
-/// input view. Go: errReadBack.
+/// Marks the failure of what [`extract`] wrote to read back as the
+/// input's view. Go: errReadBack.
 #[derive(Debug)]
 struct ReadBack;
 
 impl fmt::Display for ReadBack {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("what was written doesn't read back as the case's input view")
+        f.write_str("what was written doesn't read back as the input's view")
     }
 }
 
@@ -679,9 +679,9 @@ fn write_view(view: &View, dir: &str) -> Result<(), jenny::Error> {
     // Go's Paths, which can't fail for a view.
     let paths = view.paths();
     for p in &paths {
-        let data = view.read_file(p).map_err(|err| {
-            jenny::Error::new(format!("reading {p} of the case's input view: {err}"))
-        })?;
+        let data = view
+            .read_file(p)
+            .map_err(|err| jenny::Error::new(format!("reading {p} of the input's view: {err}")))?;
         // Go's filepath.FromSlash, the identity on Unix.
         let dst = jenny::fs::join(&[dir, p.as_str()]);
         let writing = |err: jenny::Error| jenny::Error::new(format!("writing {dst}: {err}"));
@@ -756,7 +756,7 @@ pub fn rewrite_inputs(
     variant: &str,
     sections: &[Section],
 ) -> Result<(), jenny::Error> {
-    not_during_update(project, "changes a case's inputs", "Rewrite the inputs")?;
+    not_during_update(project, "changes an archive's inputs", "Rewrite the inputs")?;
     if *c == Corpus::default() {
         return Err(no_corpus("RewriteInputs"));
     }
@@ -769,7 +769,7 @@ pub fn rewrite_inputs(
     for s in sections {
         if !s.name.starts_with(&format!("{IN}/")) {
             return Err(jenny::Error::new(format!(
-                "the section {} isn't under in/, and RewriteInputs rewrites only a case's inputs.\nPass in/ sections alone, a variant's by their in/ names too.",
+                "the section {} isn't under in/, and RewriteInputs rewrites only an archive's inputs.\nPass in/ sections alone, a variant's by their in/ names too.",
                 s.name
             )));
         }
@@ -823,14 +823,14 @@ pub fn rewrite_inputs(
             let name = format!("{prefix}{}", s.name);
             let Some(i) = next.sections.iter().position(|x| x.name == name) else {
                 return refuse(jenny::Error::new(format!(
-                    "{path} has no section {name}, and RewriteInputs replaces only inputs the case has.\nName a section the case has, or add the input by hand."
+                    "{path} has no section {name}, and RewriteInputs replaces only inputs the archive has.\nName a section the archive has, or add the input by hand."
                 )));
             };
             next.sections[i].data = s.data.clone();
         }
         if let Err(ps) = next.check() {
             return refuse(jenny::Error::new(format!(
-                "{path} would have problems of form once rewritten, so none of its cells would run:\n{}\nChange what the sections hold.",
+                "{path} would have problems of form once rewritten, so none of its cases would run:\n{}\nChange what the sections hold.",
                 problem_list(&ps)
             )));
         }
@@ -864,7 +864,7 @@ fn check_under(dir: &str, path: &str) -> Result<(), jenny::Error> {
             "reading {path}: {err}.\nName an archive that exists, and that can be read."
         ))),
         Ok(fi) if !fi.mode().is_regular() => Err(jenny::Error::new(format!(
-            "{path} isn't a file, and an archive is one.\nName the case's archive."
+            "{path} isn't a file, and an archive is one.\nName the input's archive."
         ))),
         Ok(_) => Ok(()),
     }

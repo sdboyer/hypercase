@@ -41,7 +41,7 @@ fn test_root_check_removed_suite() {
         let before = s.read(TWICE);
         let r = s.run("b", "pkg-b-gone", true, &[]);
         s.passes(&r);
-        let want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no column named shout runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root . -column shout at the workspace root. It removes shout's sections from every archive under the workspace-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
+        let want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the workspace root. It removes shout's sections from every archive under the workspace-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[want]);
         let r = s.update("pkg-a", &[]);
@@ -51,7 +51,7 @@ fn test_root_check_removed_suite() {
         s.fails(&r, &[want]);
         // The command the message names, then the update, leave the check
         // passing.
-        strip_printed(&mut s, &r, &["-column", "shout"]);
+        strip_printed(&mut s, &r, &["--test", "shout"]);
         for r in s.settle(&[child("", "pkg-a"), child("b", "pkg-b-gone")]) {
             s.passes(&r);
         }
@@ -81,10 +81,10 @@ fn test_root_check_removed_suite_root() {
         let r = s.normal("corp-a", &[]);
         s.fails(
             &r,
-            &[&format!("{corp}: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no column named shout runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root corp -column shout at the workspace root.")],
+            &[&format!("{corp}: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root corp --test shout at the workspace root.")],
         );
         let before = s.read(TWICE);
-        strip_printed(&mut s, &r, &["-column", "shout"]);
+        strip_printed(&mut s, &r, &["--test", "shout"]);
         for r in s.settle(&[child("", "corp-a")]) {
             s.passes(&r);
         }
@@ -114,14 +114,14 @@ fn test_root_check_removed_suite_spaced() {
         let r = s.normal("spaced-a", &[]);
         s.fails(
             &r,
-            &[&format!("{corp}: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no column named shout runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root 'my corp' -column shout at the workspace root.")],
+            &[&format!("{corp}: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root 'my corp' --test shout at the workspace root.")],
         );
         s.done();
     });
 }
 
-/// A removed suite's sections, in a cell a gaps line marks. Strip leaves a
-/// marked cell's sections, so the message says to remove the line before
+/// A removed suite's sections, in a case a gaps line marks. Strip leaves a
+/// marked case's sections, so the message says to remove the line before
 /// the strip. Strip run with the line still there leaves the sections, and
 /// the check still fails on them; once the line is gone, strip and the
 /// update leave the check passing.
@@ -133,18 +133,18 @@ fn test_root_check_removed_suite_marked() {
         s.passes(&r);
         s.edit(
             TWICE,
-            "a gaps line marks shout's cell",
+            "a gaps line marks shout's case",
             insert(
                 "gaps",
                 "shout Prints A1 as SIX. Waits on sheets#15.\n",
                 "out/",
             ),
         );
-        let line = "testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a column of that name over the corpus script.\nRegister the column, or remove the line.";
-        let want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no column named shout runs over the corpus script.\nIf a column should write them, register the column. If not, remove gaps line 1, which marks a cell of theirs, so that strip removes them; then run hypercase strip -root . -column shout at the workspace root. It removes shout's sections from every archive under the workspace-root corpus, but a frozen cell's, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
+        let line = "testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line.";
+        let want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the workspace root. It removes shout's sections from every archive under the workspace-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
-        let cmd = s.printed_strip(&r, &["-column", "shout"]);
+        let cmd = s.printed_strip(&r, &["--test", "shout"]);
         let args: Vec<&str> = cmd.iter().map(String::as_str).collect();
 
         // Strip, with the line still there, leaves the sections.
@@ -152,7 +152,7 @@ fn test_root_check_removed_suite_marked() {
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/script/twice.txtar: left the cell shout, frozen by its known gap, gaps line 1; hypercase strip -column shout -frozen strips it, and shout's other frozen cells\n"],
+            &["testdata/script/twice.txtar: left the case shout, which gaps line 1 marks; hypercase strip --test shout --gaps strips it, and shout's other marked cases\n"],
         );
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
@@ -174,9 +174,9 @@ fn test_root_check_removed_suite_marked() {
     });
 }
 
-/// A via/ of no column, in a cell a gaps line marks. No registry says the
-/// column is no file lift, so strip reads the via/ as part of the marked
-/// cell and leaves it, and the message says to remove the line before the
+/// A via/ of no test, in a case a gaps line marks. No registry says the
+/// test is no file lift, so strip reads the via/ as part of the marked
+/// case and leaves it, and the message says to remove the line before the
 /// strip, as for a removed suite's sections. Once the line is gone, strip
 /// and the update leave the check passing.
 #[test]
@@ -185,7 +185,7 @@ fn test_root_check_via_marked() {
         let mut s = sandbox("TestRootCheckViaMarked", "shared");
         s.edit(
             TWICE,
-            "a product no file lift makes, in a cell a gaps line marks",
+            "a product no file lift makes, in a case a gaps line marks",
             |a| {
                 insert(
                     "gaps",
@@ -195,11 +195,11 @@ fn test_root_check_via_marked() {
                 insert("via/nobody/script/A1", "3\n", "out/")(a);
             },
         );
-        let line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a column of that name over the corpus script.\nRegister the column, or remove the line.";
-        let want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a cell of theirs, so that strip removes them; then run hypercase strip -root . -column nobody at the workspace root.";
+        let line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line.";
+        let want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the workspace root.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
-        let cmd = s.printed_strip(&r, &["-column", "nobody"]);
+        let cmd = s.printed_strip(&r, &["--test", "nobody"]);
         let args: Vec<&str> = cmd.iter().map(String::as_str).collect();
 
         // Strip, with the line still there, leaves the section.
@@ -207,7 +207,7 @@ fn test_root_check_via_marked() {
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/script/twice.txtar: left the cell nobody, frozen by its known gap, gaps line 1; "],
+            &["testdata/script/twice.txtar: left the case nobody, which gaps line 1 marks; "],
         );
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
@@ -239,7 +239,7 @@ fn test_root_check_test_twice() {
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,
-            &["the column echo is owned by . and ./b, each as a suite. Column names are unique per corpus root, and one package owns each column.\nRename one of the suites, or remove one."],
+            &["the test echo is owned by . and ./b, each as a suite. Test names are unique per corpus root, and one package owns each test.\nRename one of the suites, or remove one."],
         );
         s.lacks(&r, &["hypercase.Use"]);
 
@@ -248,7 +248,7 @@ fn test_root_check_test_twice() {
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,
-            &["the column echo is owned by ., ./b and ./c, each as a suite. Column names are unique per corpus root, and one package owns each column.\nRename or remove all but one of the suites."],
+            &["the test echo is owned by ., ./b and ./c, each as a suite. Test names are unique per corpus root, and one package owns each test.\nRename or remove all but one of the suites."],
         );
         s.lacks(&r, &["hypercase.Use"]);
         s.done();
@@ -268,7 +268,7 @@ fn test_root_check_flaw_entries() {
         s.passes(&r);
         let r = s.run("b", "pkg-b-circular", true, &[]);
         s.passes(&r);
-        // One property declared once and registered by both is one property.
+        // One flaw declared once and registered by both is one flaw.
         let r = s.normal("pkg-a-circular", &[]);
         s.passes(&r);
         let r = s.run("b", "pkg-b-loop", true, &[]);
@@ -276,13 +276,13 @@ fn test_root_check_flaw_entries() {
         let r = s.normal("pkg-a-circular", &[]);
         s.fails(
             &r,
-            &[&format!("the property circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the property once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
+            &[&format!("the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
         );
         s.done();
     });
 }
 
-/// Two registries whose entries of a corpus type or a property differ fail
+/// Two registries whose entries of a corpus type or a flaw differ fail
 /// the root-package check, though the packages register one declaration,
 /// when one registry is stale, as after a hand edit. The fix says so, and
 /// the workspace's update, which rewrites the registries, ends it.
@@ -317,14 +317,14 @@ fn test_root_check_stale_entries() {
                 "the corpus type script's description",
                 |g| g.types[0].description = "Scripts.".to_owned(),
                 format!(
-                    "the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' columns follow.\"\n  ./b: {SCRIPT_TYPE}: \"Scripts.\"\nAn archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
+                    "the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: {SCRIPT_TYPE}: \"Scripts.\"\nAn archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
                 ),
             ),
             (
-                "the property circular's description",
+                "the flaw circular's description",
                 |g| g.flaws[0].description = "A loop.".to_owned(),
                 format!(
-                    "the property circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the property once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
+                    "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
                 ),
             ),
         ];
@@ -347,8 +347,8 @@ fn test_root_check_stale_entries() {
     });
 }
 
-/// A package checks its cells against the properties a case states and the
-/// gaps lines naming its own columns, and leaves the rest to the package
+/// A package checks its cases against the flaws an input states and the
+/// gaps lines naming its own tests, and leaves the rest to the package
 /// that registers them.
 #[test]
 fn test_statements_of_another_package() {
@@ -357,22 +357,22 @@ fn test_statements_of_another_package() {
         s.write(
             "testdata/script/loop.txtar",
             b"A1 refers to itself, and only b's shout reads circular.\n-- in/do/out/values.txt --\nA1 0\n-- in/shout/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 0\n-- out/shout/error.txt --\nA1 -> A1: cycle\n-- out/shout/outcome --\npassed\nreads circular\n",
-            "a case that states a property only b registers",
+            "an input that states a flaw only b registers",
         );
         s.write(
             "testdata/script/gapped.txtar",
-            b"shout prints A1 wrongly, which its test finds, a known gap in b's cell.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n",
-            "a gaps line naming b's column, whose cell now differs",
+            b"shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n",
+            "a gaps line naming b's test, whose case now differs",
         );
-        // b's update writes loop's cell, and fails on its frozen one, as
+        // b's update writes loop's case, and fails on its known gap, as
         // committed.
         let r = s.run("b", "pkg-b-circular", true, &[]);
-        s.fails(&r, &["The cell is frozen by its known gap"]);
+        s.fails(&r, &["marks the case: \""]);
         s.cat("testdata/script/gapped.txtar");
         let r = s.normal("pkg-a", &[]);
         s.passes(&r);
         let r = s.run("b", "pkg-b-circular", false, &[]);
-        s.fails(&r, &["The cell is frozen by its known gap"]);
+        s.fails(&r, &["marks the case: \""]);
         s.result(&r, "script/loop/shout", Status::Pass);
         s.result(&r, "script/gapped/shout", Status::Fail);
         s.done();
@@ -380,7 +380,7 @@ fn test_statements_of_another_package() {
 }
 
 /// The problems of an archive as a whole fail the root-package check
-/// alone, and no package's cells.
+/// alone, and no package's cases.
 #[test]
 fn test_root_check_archives() {
     run("TestRootCheckArchives", || {
@@ -394,8 +394,8 @@ fn test_root_check_archives() {
         );
         s.write(
             "testdata/script/loopy.txtar",
-            b"A case that states a property nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n",
-            "a case with a property and a gaps line nothing declares",
+            b"An input that states a flaw nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n",
+            "an input with a flaw and a gaps line nothing declares",
         );
         s.write(
             "testdata/script/typo.txtar",
@@ -422,16 +422,16 @@ fn test_root_check_archives() {
         s.passes(&b);
         s.contains(
             &b,
-            &["testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them."],
+            &["testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them."],
         );
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,
             &[
                 "testdata/script/nameless.txtar: the archive has no description",
-                "testdata/script/loopy.txtar: properties states loopy, and no registry under the workspace-root corpus lists a property of that name.",
-                "testdata/script/loopy.txtar: gaps, line 1, names format, and no registry has a column of that name over the corpus script.",
-                "testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
+                "testdata/script/loopy.txtar: flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.",
+                "testdata/script/loopy.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.",
+                "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
                 "testdata/script/old/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.",
                 "testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.",
                 "testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.",
@@ -542,7 +542,7 @@ fn test_root_check_other_roots() {
             (
                 "its registry, in format 1",
                 concat!(
-                    r#"{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true, "properties": [],"#,
+                    r#"{"format": 1, "updateVar": "FIXTURE_UPDATE_GOLDEN", "corpusRoot": "sib", "rootPackage": true, "flaws": [],"#,
                     r#" "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "judged": []}]}"#,
                     "\n"
                 )
@@ -569,7 +569,7 @@ fn test_root_check_other_roots() {
 fn test_root_check_required() {
     run("TestRootCheckRequired", || {
         let mut s = sandbox("TestRootCheckRequired", "shared");
-        let want = "no registry records a root-package check for the workspace-root corpus, so nothing reports what no column there owns.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in the package's registry.";
+        let want = "no registry records a root-package check for the workspace-root corpus, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in the package's registry.";
         let r = s.update("pkg-a-noroot", &[]);
         s.passes(&r);
         let r = s.normal("pkg-a-noroot", &[]);
@@ -596,7 +596,7 @@ fn test_root_check_required() {
             &["no registry records a root-package check for the corpus root other"],
         );
         // a's root has its check. What it reports is b's sections, which no
-        // column over it claims now.
+        // test over it claims now.
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,
@@ -625,7 +625,7 @@ fn test_root_check_stale() {
         let r = s.run("b", "pkg-b", false, &[]);
         s.fails(
             &r,
-            &["testdata/hypercase.json records the root-package check for the workspace-root corpus, and . holds no tests/*.rs file, so no test runs the check, and nothing reports what no column there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in that package's registry."],
+            &["testdata/hypercase.json records the root-package check for the workspace-root corpus, and . holds no tests/*.rs file, so no Rust test runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in that package's registry."],
         );
         s.done();
     });

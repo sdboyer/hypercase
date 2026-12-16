@@ -3,7 +3,7 @@
 
 //! The strip self-tests' declarations, over the fixture strip: a workspace
 //! of two packages over one corpus root. The root package owns import,
-//! parse and resolve, and the check cells; ./b uses them, and owns
+//! parse and resolve, and the check cases; ./b uses them, and owns
 //! evaluate, list, the perturbation louder and the check products. Its
 //! archives hold only hand-written sections: an export, prices, with the
 //! hand-written variant doubled, which import makes a script of, and a
@@ -13,11 +13,11 @@ use hypercase::decl::Type;
 use hypercase::{Item, Owned, RegisterOption, Registration, Used, root, root_package, r#use};
 
 use super::chain::{
-    Export, chain, chain_props, export_check, export_type, import_lift, list, louder,
+    Export, chain, chain_flaws, export_check, export_type, import_lift, list, louder,
     plain_export_type,
 };
 use super::lifts::{evaluate, parse, resolve};
-use super::outcomes::cells_check;
+use super::outcomes::cases_check;
 use super::{Registered, echo, project, script_type};
 
 /// The strip self-tests' declaration sets, by name. Go:
@@ -56,18 +56,18 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
 ];
 
 /// What the root package owns: import, parse, resolve and the check
-/// cells. Go: strip-a's own(importLift, parse, resolve, cellsCheck).
+/// cases. Go: strip-a's own(importLift, parse, resolve, casesCheck).
 fn owned_a() -> RegisterOption {
     hypercase::own([
         Owned::from(import_lift()),
         parse().into(),
         resolve().into(),
-        cells_check().into(),
+        cases_check().into(),
     ])
 }
 
 /// Registers ./b of the fixture strip, with the export type `export` and
-/// the columns it owns. Go: stripB.
+/// the tests it owns. Go: stripB.
 fn strip_b(export: Type<Export>, owned: RegisterOption) -> Registration {
     let mut r = Registration::new();
     r.register(
@@ -79,7 +79,7 @@ fn strip_b(export: Type<Export>, owned: RegisterOption) -> Registration {
             owned.into(),
         ]
         .into_iter()
-        .chain(chain_props().into_iter().map(Item::from)),
+        .chain(chain_flaws().into_iter().map(Item::from)),
     );
     r
 }

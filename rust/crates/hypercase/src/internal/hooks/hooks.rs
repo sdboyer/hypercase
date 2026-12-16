@@ -31,8 +31,8 @@ thread_local! {
     pub static AFTER_TEMP: RefCell<Option<FailHook>> = const { RefCell::new(None) };
 
     /// When set, runs in `snapshot::create` once it has made or found the
-    /// case's directory, and before it takes the corpus root's lock to
-    /// write the case there. Go: AfterMkdir.
+    /// input's directory, and before it takes the corpus root's lock to
+    /// write the input there. Go: AfterMkdir.
     pub static AFTER_MKDIR: RefCell<Option<StepHook>> = const { RefCell::new(None) };
 
     /// When set, runs in `snapshot::extract` once each file is written. An

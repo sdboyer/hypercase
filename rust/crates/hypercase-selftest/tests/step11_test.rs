@@ -74,12 +74,12 @@ fn test_inputs_refusals() {
 // nothing in Inputs, naming it and what it may state, beside the check of
 // descriptions: a suite's, a lift's, owned or used, and a product file's,
 // owned or used; and, at once, on the declarations that state
-// FromPositions in a project with no Positions. The cells still run: the
-// update still writes their outputs. A cell with a file of such a
+// FromPositions in a project with no Positions. The cases still run: the
+// update still writes their outputs. A case with a file of such a
 // declaration, a product file among them, gets no inputs file, and every
-// other cell gets its own. The update leaves an inputs file such a cell
+// other case gets its own. The update leaves an inputs file such a case
 // has as it is, as it leaves any output it doesn't write, while it
-// rewrites the cell's other files.
+// rewrites the case's other files.
 
 const TWICE: &str = "testdata/script/twice.txtar";
 
@@ -159,7 +159,7 @@ fn test_inputs_required_lift() {
         s.write(
             noisy,
             b"parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n",
-            "a case whose parse cell has a file of a declaration that states nothing",
+            "an input whose parse case has a file of a declaration that states nothing",
         );
         let r = s.update("inputs-none-lift-a", &[]);
         s.fails(&r, &want);
@@ -283,27 +283,27 @@ fn test_inputs_faults_suite() {
             (
                 "range",
                 "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
-                "The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this cell.",
+                "The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case.",
             ),
             (
                 "failing",
                 "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
-                "The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this cell.",
+                "The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case.",
             ),
             (
                 "panicking",
                 "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
-                "The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this cell.",
+                "The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case.",
             ),
             (
                 "finder",
                 "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- flaws --\ncircular\n",
-                "The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.",
+                "The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.",
             ),
             (
                 "pointing",
                 "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- flaws --\ncircular\n",
-                "The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this cell.",
+                "The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case.",
             ),
         ];
         let mut want = Vec::new();
@@ -311,7 +311,7 @@ fn test_inputs_faults_suite() {
             s.write(
                 &format!("testdata/script/{name}.txtar"),
                 archive.as_bytes(),
-                "a case whose echo cell has a fault in its inputs",
+                "an input whose echo case has a fault in its inputs",
             );
             want.push(w);
         }
@@ -343,9 +343,9 @@ fn test_inputs_faults_lift() {
         s.write(
             finder,
             b"A Positions that panics on parse's error.\n-- in/calc/error --\nD1: not a number\n-- in/parse/error --\nD1: not a number\nat panic the finder panicked\n-- flaws --\nmalformed\n",
-            "a case whose parse cell's Positions panics",
+            "an input whose parse case's Positions panics",
         );
-        let want = "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell.";
+        let want = "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.";
         let r = s.update("ladder", &[]);
         s.fails(&r, &[want]);
         s.has_sections(
@@ -357,7 +357,7 @@ fn test_inputs_faults_lift() {
             &[],
         );
         if holds(&s.read(finder), "-- out/parse/") {
-            s.error("the update wrote parse's cell, whose Positions panicked");
+            s.error("the update wrote parse's case, whose Positions panicked");
         }
         let r = s.normal("ladder", &[]);
         s.fails(&r, &[want]);
@@ -383,7 +383,7 @@ fn test_inputs_faults_product() {
             ),
         );
         let before = s.read(prices);
-        let want = "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this cell.";
+        let want = "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case.";
         let r = s.update("chain", &[]);
         s.fails(&r, &[want]);
         s.same(prices, &before);
@@ -393,31 +393,31 @@ fn test_inputs_faults_product() {
     });
 }
 
-/// A frozen cell that ran and lacks its inputs file, as a cell frozen
-/// before inputs files were written does, fails each normal run, which
-/// says to run the update; when the cell's other files match the run, the
-/// update adds it, as the run made it, and changes nothing else. A cell
-/// that lacks the outcome too gains both in one update. A frozen cell whose
-/// inputs file differs from the run's, as one does when an edit moves the
-/// lines it maps, fails as a frozen cell whose files differ does, and gains
-/// nothing, until a person deletes its files.
+/// A known gap that ran and lacks its inputs file, as a case a gaps line
+/// marked before inputs files were written does, fails each normal run,
+/// which says to run the update; when the case's other files match the
+/// run, the update adds it, as the run made it, and changes nothing else.
+/// A case that lacks the outcome too gains both in one update. A known gap
+/// whose inputs file differs from the run's, as one does when an edit moves
+/// the lines it maps, fails as a known gap whose files differ does, and
+/// gains nothing, until a person deletes its files.
 #[test]
 fn test_known_gap_inputs() {
     run("TestKnownGapInputs", || {
         let mut s = sandbox("TestKnownGapInputs", "gaps");
         let r#loop = "testdata/script/missed-loop.txtar";
-        let head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"echo A cycle is an error. Waits on sheets#4.\"\n    ";
+        let head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo A cycle is an error. Waits on sheets#4.\"\n    ";
         let before = s.read(r#loop);
 
         s.edit(
             r#loop,
-            "drop the frozen cell's inputs, as before inputs files were written",
+            "drop the known gap's inputs, as before inputs files were written",
             drop_sections("out/echo/inputs"),
         );
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{head}Its committed files match the run, and it has no out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -425,7 +425,7 @@ fn test_known_gap_inputs() {
 
         s.edit(
             r#loop,
-            "drop the frozen cell's outcome and inputs, as before outcomes were written",
+            "drop the known gap's outcome and inputs, as before outcomes were written",
             |a| {
                 drop_sections("out/echo/inputs")(a);
                 drop_sections("out/echo/outcome")(a);
@@ -434,7 +434,7 @@ fn test_known_gap_inputs() {
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{head}Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every cell that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -451,7 +451,7 @@ fn test_known_gap_inputs() {
         );
         let edited = s.read(r#loop);
         let want = format!(
-            "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files."
+            "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
         );
         let r = s.normal("judged", &[]);
         s.fails(&r, &[&want]);
@@ -460,7 +460,7 @@ fn test_known_gap_inputs() {
         s.same(r#loop, &edited);
         s.edit(
             r#loop,
-            "delete the frozen cell's files",
+            "delete the known gap's files",
             drop_sections("out/echo/"),
         );
         let r = s.update("judged", &[]);
@@ -480,15 +480,15 @@ fn test_known_gap_inputs() {
     });
 }
 
-/// Each package's update writes the inputs files of its own columns' cells
+/// Each package's update writes the inputs files of its own tests' cases
 /// in an archive both run over, and leaves the other's; each normal run
-/// fails on its own cells' missing inputs alone.
+/// fails on its own cases' missing inputs alone.
 #[test]
 fn test_inputs_two_packages() {
     run("TestInputsTwoPackages", || {
         let mut s = sandbox("TestInputsTwoPackages", "shared");
         let before = s.read(TWICE);
-        s.edit(TWICE, "drop both cells' inputs", |a| {
+        s.edit(TWICE, "drop both cases' inputs", |a| {
             drop_sections("out/echo/inputs")(a);
             drop_sections("out/shout/inputs")(a);
         });
@@ -517,7 +517,7 @@ fn test_inputs_two_packages() {
 }
 
 /// One output declaration, of a lift and of a suite, maps each one's files
-/// against the view its own cell ran on: the base's in/, and a variant's
+/// against the view its own case ran on: the base's in/, and a variant's
 /// own in/ where it replaces the file.
 #[test]
 fn test_inputs_shared() {
@@ -530,7 +530,7 @@ fn test_inputs_shared() {
         s.write(
             shared,
             b"parse and chatty each write parse/stderr to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- variant/quiet/about --\nAnother warning.\n-- variant/quiet/in/parse/stderr --\nparse: another warning\n",
-            "a case whose parse/ tree writes to stderr, and a variant with another warning",
+            "an input whose parse/ tree writes to stderr, and a variant with another warning",
         );
         let r = s.update("inputs-shared", &[]);
         s.passes(&r);
@@ -556,11 +556,11 @@ fn test_inputs_shared() {
     });
 }
 
-/// A package that uses a file lift holds the cells past it back on what
-/// keeps the update from writing the lift's cell under any Project, and its
+/// A package that uses a file lift holds the cases past it back on what
+/// keeps the update from writing the lift's case under any Project, and its
 /// own Positions is no part of that. Here Positions panics on import's
 /// error in both packages: the owner's update writes nothing for import's
-/// cell, whose committed outcome stays accepted, and b's writes its cells
+/// case, whose committed outcome stays accepted, and b's writes its cases
 /// past import as stopped at it, as it does when the owner's renderer
 /// panics.
 #[test]
@@ -597,12 +597,12 @@ fn test_inputs_positions_of_another_package() {
         let r = s.update("chain-a", &[]);
         s.fails(
             &r,
-            &["The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this cell."],
+            &["The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."],
         );
         let r = s.run("b", "chain-b", true, &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the case."],
+            &["out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the input."],
         );
         s.has_sections(
             prices,
@@ -617,11 +617,11 @@ fn test_inputs_positions_of_another_package() {
     });
 }
 
-/// Positions receives the cell's input view, and can read it to turn where
+/// Positions receives the case's input view, and can read it to turn where
 /// an error points into a path in the view. Here the error names its file
 /// by an absolute path, under the root that the view's file loader/root
 /// names, and a variant that moves the root overlays a root of its own,
-/// which its cell's Positions reads.
+/// which its case's Positions reads.
 #[test]
 fn test_inputs_positions_read_the_view() {
     let mut s = sandbox("TestInputsPositionsReadTheView", "basic");
@@ -649,16 +649,16 @@ fn test_inputs_positions_read_the_view() {
     s.done();
 }
 
-/// Positions receives the cell's input view, the one RenderError receives,
-/// at every cell of the chain, variant and perturbation fixtures. It runs each
+/// Positions receives the case's input view, the one RenderError receives,
+/// at every case of the chain, variant and perturbation fixtures. It runs each
 /// under recording_views, in an update and then a normal run, and requires
-/// the calls of Positions and the cells whose error.txt takes its ranges
-/// from Positions to match one to one: each cell has a call whose error,
-/// rendered on the view the call received, is the cell's error.txt, and
-/// whose view is the cell's input view, as its Observed records them. It
+/// the calls of Positions and the cases whose error.txt takes its ranges
+/// from Positions to match one to one: each case has a call whose error,
+/// rendered on the view the call received, is the case's error.txt, and
+/// whose view is the case's input view, as its Observed records them. It
 /// doesn't check RenderError's view: TestChainRenderError finds RenderError
 /// alone receiving another view past a file lift, and at a variant's or a
-/// perturbation's cells no test does (#77). Among the cells it checks are a
+/// perturbation's cases no test does (#77). Among the cases it checks are a
 /// base's, a hand-written variant's, a perturbation's variant's, one past a
 /// file lift, and a file lift's own.
 ///
@@ -693,25 +693,25 @@ fn test_inputs_positions_view() {
                     r.text(),
                     r.output
                 );
-                let cells: Vec<Observed> = read_observed(&observed)
+                let cases: Vec<Observed> = read_observed(&observed)
                     .into_iter()
-                    .filter(|o| o.record == "cell" && positioned(o))
+                    .filter(|o| o.record == "case" && positioned(o))
                     .collect();
-                let (uncalled, unclaimed) = unmatched(&read_view_records(&hooks), &cells);
+                let (uncalled, unclaimed) = unmatched(&read_view_records(&hooks), &cases);
                 for o in uncalled {
                     errors.push(format!(
-                        "{fixture}: in the {run} run, {}: no call of Positions received the cell's error.txt and input view",
-                        cell_name(&o)
+                        "{fixture}: in the {run} run, {}: no call of Positions received the case's error.txt and input view",
+                        case_name(&o)
                     ));
                 }
                 for rec in unclaimed {
                     errors.push(format!(
-                        "{fixture}: the {run} run called Positions on the error {}, on the view {}, which no cell checked has with that error.txt",
+                        "{fixture}: the {run} run called Positions on the error {}, on the view {}, which no case checked has with that error.txt",
                         quote(&rec.error),
                         rec.positions.chars().take(12).collect::<String>()
                     ));
                 }
-                for o in &cells {
+                for o in &cases {
                     for k in view_kinds(o) {
                         checked.insert(k, true);
                     }
@@ -727,32 +727,32 @@ fn test_inputs_positions_view() {
             "a file lift's own",
         ] {
             if !checked.get(k).copied().unwrap_or(false) {
-                errors.push(format!("no cell checked is {k}"));
+                errors.push(format!("no case checked is {k}"));
             }
         }
         assert!(errors.is_empty(), "{}", errors.join("\n"));
     });
 }
 
-/// Matches the calls of Positions the records give to the cells, each to
+/// Matches the calls of Positions the records give to the cases, each to
 /// one with its rendered error.txt and its input view's digest. It gives
-/// the cells left with no call of their own, in order of package, case,
-/// prefix and column, the order the cells take the calls in; and the
-/// records of the calls no cell takes, in order of what they rendered, then
+/// the cases left with no call of their own, in order of package, input,
+/// prefix and test, the order the cases take the calls in; and the
+/// records of the calls no case takes, in order of what they rendered, then
 /// of their view. Go: unmatched.
-fn unmatched(records: &[ViewRecord], cells: &[Observed]) -> (Vec<Observed>, Vec<ViewRecord>) {
+fn unmatched(records: &[ViewRecord], cases: &[Observed]) -> (Vec<Observed>, Vec<ViewRecord>) {
     let mut calls: HashMap<(String, String), usize> = HashMap::new();
     for rec in records {
         *calls
             .entry((rec.rendered.clone(), rec.positions.clone()))
             .or_default() += 1;
     }
-    let mut cells = cells.to_vec();
-    cells.sort_by(|a, b| {
-        (&a.pkg, &a.case, &a.prefix, &a.column).cmp(&(&b.pkg, &b.case, &b.prefix, &b.column))
+    let mut cases = cases.to_vec();
+    cases.sort_by(|a, b| {
+        (&a.pkg, &a.input, &a.prefix, &a.test).cmp(&(&b.pkg, &b.input, &b.prefix, &b.test))
     });
     let mut uncalled = Vec::new();
-    for o in cells {
+    for o in cases {
         let c = (
             o.files.get("error.txt").cloned().unwrap_or_default(),
             view_digest(&o.view),
@@ -777,17 +777,17 @@ fn unmatched(records: &[ViewRecord], cells: &[Observed]) -> (Vec<Observed>, Vec<
     (uncalled, unclaimed)
 }
 
-/// A cell, by its Observed, in a message. Go: cellName.
-fn cell_name(o: &Observed) -> String {
+/// A case, by its Observed, in a message. Go: caseName.
+fn case_name(o: &Observed) -> String {
     format!(
         "{} {}{}, in the package {}",
-        o.case, o.prefix, o.column, o.pkg
+        o.input, o.prefix, o.test, o.pkg
     )
 }
 
-/// Of two cells with one error.txt on one view, and one call of Positions
-/// on them, the second, in order of case, takes no call; and a call on
-/// another view is taken by no cell.
+/// Of two cases with one error.txt on one view, and one call of Positions
+/// on them, the second, in order of input, takes no call; and a call on
+/// another view is taken by no case.
 #[test]
 fn test_unmatched() {
     let files = |pairs: &[(&str, &str)]| -> BTreeMap<String, String> {
@@ -798,10 +798,10 @@ fn test_unmatched() {
     };
     let view = files(&[("do/error", "boom\n")]);
     let other = files(&[("do/error", "boom\n"), ("do/x", "x\n")]);
-    let cell = |c: &str| Observed {
+    let case = |c: &str| Observed {
         pkg: ".".to_owned(),
-        case: c.to_owned(),
-        column: "echo".to_owned(),
+        input: c.to_owned(),
+        test: "echo".to_owned(),
         files: files(&[("error.txt", "boom\n")]),
         view: view.clone(),
         ..Observed::default()
@@ -818,13 +818,13 @@ fn test_unmatched() {
             positions: view_digest(&other),
         },
     ];
-    let (uncalled, unclaimed) = unmatched(&records, &[cell("script/b"), cell("script/a")]);
+    let (uncalled, unclaimed) = unmatched(&records, &[case("script/b"), case("script/a")]);
     assert!(
-        uncalled.len() == 1 && uncalled[0].case == "script/b",
-        "the cells with no call are {:?}, want script/b's alone",
-        uncalled.iter().map(cell_name).collect::<Vec<_>>()
+        uncalled.len() == 1 && uncalled[0].input == "script/b",
+        "the cases with no call are {:?}, want script/b's alone",
+        uncalled.iter().map(case_name).collect::<Vec<_>>()
     );
-    assert_eq!(unclaimed, records[1..2], "the calls no cell takes");
+    assert_eq!(unclaimed, records[1..2], "the calls no case takes");
 }
 
 /// recording_views records each call of Positions with the error, the
@@ -880,7 +880,7 @@ fn test_recording_views() {
     s.finish();
 }
 
-/// Whether a cell's Observed records a call of Positions: the cell has an
+/// Whether a case's Observed records a call of Positions: the case has an
 /// error.txt, which no panic gave it, and an inputs file, which doesn't map
 /// error.txt to all inputs. Go: positioned.
 fn positioned(o: &Observed) -> bool {
@@ -893,15 +893,15 @@ fn positioned(o: &Observed) -> bool {
         return false;
     }
     let files = revmap::parse(inputs.as_bytes())
-        .unwrap_or_else(|e| panic!("{} {}{}: its inputs file: {e}", o.case, o.prefix, o.column));
+        .unwrap_or_else(|e| panic!("{} {}{}: its inputs file: {e}", o.input, o.prefix, o.test));
     files
         .iter()
         .find(|f| f.path == b"error.txt")
         .is_some_and(|f| !f.all)
 }
 
-/// The kinds of input view a cell's Observed records, as
-/// TestInputsPositionsView requires some cell of each. Go: viewKinds.
+/// The kinds of input view a case's Observed records, as
+/// TestInputsPositionsView requires some case of each. Go: viewKinds.
 fn view_kinds(o: &Observed) -> Vec<&'static str> {
     let mut kinds = Vec::new();
     if o.prefix.starts_with("variant/") {
@@ -953,8 +953,8 @@ fn read_observed(path: &Path) -> Vec<Observed> {
         .collect()
 }
 
-/// A column's output under inputs/ is one no archive can hold beside the
-/// cell's inputs file, as one under outcome/ is beside its outcome
+/// A test's output under inputs/ is one no archive can hold beside the
+/// case's inputs file, as one under outcome/ is beside its outcome
 /// (TestOutcomeClash).
 #[test]
 fn test_inputs_clash() {
@@ -969,7 +969,7 @@ fn test_inputs_clash() {
         let r = s.update("nested", &[]);
         s.fails(
             &r,
-            &["script/clash: echo writes a file under inputs/.\n    echo: Does what the case's do/ tree says.\n    out/echo/inputs can't be held in an archive: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this cell."],
+            &["script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be held in an archive: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case."],
         );
         s.has_sections(clash, &[], &["out/"]);
         s.done();

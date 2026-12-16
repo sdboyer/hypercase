@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use hypercase::archive::{Name, Outcome};
 use hypercase::decl::Output;
-use hypercase::{Cell, Check, Classifier, Registration, RunResult, Suite, T};
+use hypercase::{Case, Check, Classifier, Registration, RunResult, Suite, T};
 
 fn registration() -> Registration {
     let mut r = Registration::new();
@@ -65,9 +65,9 @@ fn codes() -> Check {
         name: Name::new("codes"),
         description: "Every code the formula evaluator defines is the code of some case's error."
             .to_owned(),
-        run: Rc::new(|cells: &[Cell]| {
+        run: Rc::new(|cases: &[Case]| {
             let mut seen = BTreeSet::new();
-            for c in cells {
+            for c in cases {
                 // empty unless the case's test wrote an error
                 for code in c.outcome.iter().filter_map(Outcome::codes).flatten() {
                     seen.insert(code.as_bytes());

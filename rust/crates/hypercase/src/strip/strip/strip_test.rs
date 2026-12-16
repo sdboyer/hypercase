@@ -148,10 +148,10 @@ fn test_recognition() {
             r.removed
         ));
     }
-    if !r.frozen.is_empty() {
+    if !r.gaps.is_empty() {
         problems.push(format!(
-            "archive left frozen cells, and no gaps line marks one: {:?}",
-            r.frozen
+            "archive left cases as marked, and no gaps line marks one: {:?}",
+            r.gaps
         ));
     }
     if let Err(err) = stripped(&before, &read(&p), TRICKY_UPDATE_WRITTEN) {
@@ -179,7 +179,7 @@ fn test_recognition() {
 
 /// A perturbation's declined section is update-written, so strip removes it
 /// with no selection and with its perturbation's, and leaves it for a
-/// column's. Go: TestDeclined.
+/// test's. Go: TestDeclined.
 #[test]
 fn test_declined() {
     const DATA: &str = "A1 refers to B1048576, on the sheet's last row.
@@ -210,7 +210,7 @@ A1: B1048576 is on the last row, so it can't move down
         ),
         (
             Selection {
-                column: "evaluate".to_owned(),
+                test: "evaluate".to_owned(),
                 ..Selection::default()
             },
             &["out/evaluate/outcome"],
@@ -285,7 +285,7 @@ fn test_plan_writes_nothing() {
     let hand = without(&a, &owned(TRICKY_UPDATE_WRITTEN));
     let hand = hand.check().unwrap_or_else(|ps| panic!("{ps:?}"));
     let r = plan(&hand, &Selection::default());
-    if !r.removed.is_empty() || !r.frozen.is_empty() {
+    if !r.removed.is_empty() || !r.gaps.is_empty() {
         problems.push(format!(
             "plan of an archive with only hand-written sections = {r:?}"
         ));
@@ -363,7 +363,7 @@ fn test_remove() {
 
 /// archive and remove refuse an archive with problems of form, and a path
 /// that is no archive of the corpus root, naming why, and write nothing. A
-/// selection that names no column or perturbation by the naming rule is
+/// selection that names no test or perturbation by the naming rule is
 /// refused too. Go: TestRefusals.
 #[test]
 fn test_refusals() {
@@ -398,7 +398,7 @@ fn test_refusals() {
         ),
         (
             "sheet/old/y.txtar",
-            "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no case.",
+            "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input.",
         ),
         (
             "checks/z.txtar",
@@ -451,10 +451,10 @@ fn test_refusals() {
     for (sel, want) in [
         (
             Selection {
-                column: "out/evaluate".to_owned(),
+                test: "out/evaluate".to_owned(),
                 ..Selection::default()
             },
-            r#"the column "out/evaluate" is no column's name, which is lowercase ASCII letters"#,
+            r#"the test "out/evaluate" is no test's name, which is lowercase ASCII letters"#,
         ),
         (
             Selection {
@@ -474,28 +474,28 @@ fn test_refusals() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The file lifts, by column, from pairs.
+/// The file lifts, by test, from pairs.
 fn lifts(ls: &[(&str, bool)]) -> Option<BTreeMap<String, bool>> {
     Some(ls.iter().map(|&(c, b)| (c.to_owned(), b)).collect())
 }
 
-/// A case of test_frozen_via.
+/// A case of test_gap_via.
 struct ViaCase {
     name: &'static str,
     lifts: Option<BTreeMap<String, bool>>,
     /// The sections plan removes.
     removed: &'static [&'static str],
-    /// resolve's frozen cell's sections.
+    /// The sections of resolve's marked case.
     resolve: &'static [&'static str],
 }
 
-/// A via/<column>/… section is part of a frozen cell when file_lifts says
-/// the column is a file lift, or doesn't know the column, and of no cell
-/// when file_lifts says it is no file lift: then the section is removed,
-/// and the cell's out/<column>/… is left. Go: TestFrozenVia, whose cases
-/// are subtests, named here in each failure.
+/// A via/<test>/… section is part of a marked case when file_lifts says
+/// the test is a file lift, or doesn't know the test, and of no case when
+/// file_lifts says it is no file lift: then the section is removed, and
+/// the case's out/<test>/… is left. Go: TestGapVia, whose cases are
+/// subtests, named here in each failure.
 #[test]
-fn test_frozen_via() {
+fn test_gap_via() {
     let a = parse(
         b"A CSV that import makes a sheet of, with a via/ for resolve too.
 -- in/csv/prices.csv --
@@ -516,7 +516,7 @@ accepted
     let a = a
         .check()
         .unwrap_or_else(|ps| panic!("the archive has problems of form: {ps:?}"));
-    let import_cell = owned(&["via/import/sheet/A1", "out/import/outcome"]);
+    let import_case = owned(&["via/import/sheet/A1", "out/import/outcome"]);
     let cases = [
         ViaCase {
             name: "known",
@@ -551,7 +551,7 @@ accepted
                 ..Selection::default()
             },
             Selection {
-                column: "resolve".to_owned(),
+                test: "resolve".to_owned(),
                 file_lifts: lifts.clone(),
                 ..Selection::default()
             },
@@ -563,28 +563,28 @@ accepted
                     r.removed
                 ));
             }
-            let frozen: BTreeMap<String, Vec<String>> = r
-                .frozen
+            let gaps: BTreeMap<String, Vec<String>> = r
+                .gaps
                 .iter()
-                .map(|f| (f.column.clone(), f.sections.clone()))
+                .map(|g| (g.test.clone(), g.sections.clone()))
                 .collect();
-            let got = frozen.get("resolve").cloned().unwrap_or_default();
+            let got = gaps.get("resolve").cloned().unwrap_or_default();
             if got != resolve {
                 problems.push(format!(
-                    "{name}: plan({sel:?}) leaves resolve's frozen cell {got:?}, not {resolve:?}"
+                    "{name}: plan({sel:?}) leaves resolve's marked case {got:?}, not {resolve:?}"
                 ));
             }
-            if !sel.column.is_empty() {
-                if frozen.contains_key("import") {
+            if !sel.test.is_empty() {
+                if gaps.contains_key("import") {
                     problems.push(format!(
-                        "{name}: plan({sel:?}) leaves import's cell, which the selection doesn't select"
+                        "{name}: plan({sel:?}) leaves import's case, which the selection doesn't select"
                     ));
                 }
             } else {
-                let got = frozen.get("import").cloned().unwrap_or_default();
-                if got != import_cell {
+                let got = gaps.get("import").cloned().unwrap_or_default();
+                if got != import_case {
                     problems.push(format!(
-                        "{name}: plan({sel:?}) leaves import's frozen cell {got:?}, not {import_cell:?}"
+                        "{name}: plan({sel:?}) leaves import's marked case {got:?}, not {import_case:?}"
                     ));
                 }
             }
@@ -593,14 +593,14 @@ accepted
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// A cell's inputs file is one of its update-written sections: a frozen
-/// cell keeps it with its other sections, and lists it among them, and a
-/// selection that strips frozen cells removes it, as one of a cell that
-/// isn't frozen is removed. Go: TestFrozenInputs.
+/// A case's inputs file is one of its update-written sections: a marked
+/// case keeps it with its other sections, and lists it among them, and a
+/// selection that strips marked cases removes it, as one of a case no gaps
+/// line marks is removed. Go: TestGapInputs.
 #[test]
-fn test_frozen_inputs() {
+fn test_gap_inputs() {
     let a = parse(
-        b"A sheet whose evaluate cell a gaps line freezes.
+        b"A sheet whose evaluate case a gaps line marks.
 -- in/sheet/A1 --
 3
 -- gaps --
@@ -635,7 +635,7 @@ accepted
         (Selection::default(), &list, &evaluate),
         (
             Selection {
-                column: "evaluate".to_owned(),
+                test: "evaluate".to_owned(),
                 ..Selection::default()
             },
             &[],
@@ -643,8 +643,8 @@ accepted
         ),
         (
             Selection {
-                column: "evaluate".to_owned(),
-                frozen: true,
+                test: "evaluate".to_owned(),
+                gaps: true,
                 ..Selection::default()
             },
             &evaluate,
@@ -652,7 +652,7 @@ accepted
         ),
         (
             Selection {
-                frozen: true,
+                gaps: true,
                 ..Selection::default()
             },
             &both,
@@ -660,7 +660,7 @@ accepted
         ),
     ];
     let mut problems = Vec::new();
-    for (sel, removed, frozen) in &cases {
+    for (sel, removed, gaps) in &cases {
         let r = plan(&a, sel);
         if r.removed != *removed {
             problems.push(format!(
@@ -668,10 +668,10 @@ accepted
                 r.removed
             ));
         }
-        let got: Vec<String> = r.frozen.iter().flat_map(|f| f.sections.clone()).collect();
-        if got != *frozen {
+        let got: Vec<String> = r.gaps.iter().flat_map(|g| g.sections.clone()).collect();
+        if got != *gaps {
             problems.push(format!(
-                "plan({sel:?}) leaves the frozen sections {got:?}, not {frozen:?}"
+                "plan({sel:?}) leaves the marked cases' sections {got:?}, not {gaps:?}"
             ));
         }
     }

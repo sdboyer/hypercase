@@ -20,11 +20,11 @@
 //! - one of an archive's variants: `[<corpus>, <archive>,
 //!   "variant/<name>"]` for a hand-written variant, and
 //!   `"perturbation/<name>"` for a perturbation's;
-//! - a cell: the path of its case, the archive or the variant, then its
-//!   column's name;
+//! - a case: the path of its input, the archive or the variant, then its
+//!   test's name;
 //! - the corpus checks, `["checks"]`, and each check, `["checks", <name>]`.
 //!
-//! A cell and a check are each a test of the harness, whose name is its
+//! A case and a check are each a test of the harness, whose name is its
 //! path's segments joined with slashes: `script/twice/echo`,
 //! `script/twice/variant/cycle/echo`, `checks/coverage`.
 //!
@@ -38,7 +38,7 @@
 //!   once the node is over, so after those of the nodes below it. The
 //!   status is `fail` for a node that failed or below which one failed,
 //!   `skip` for one that skipped and didn't fail, and `pass` for any other.
-//!   A node the run didn't reach, such as a cell the harness's filter
+//!   A node the run didn't reach, such as a case the harness's filter
 //!   leaves out, has none.
 //! - `{"record":"refusal","text":"hypercase: ..."}`: hypercase refused what
 //!   the package registered, and the run panics with the text. A refusal
@@ -214,7 +214,7 @@ mod tests {
                 status: Status::Fail,
             },
             Record::Refusal {
-                text: "hypercase: two columns are named echo".to_string(),
+                text: "hypercase: two tests are named echo".to_string(),
             },
         ];
         let lines: Vec<String> = rs
@@ -226,7 +226,7 @@ mod tests {
             [
                 "{\"record\":\"message\",\"path\":[\"script\",\"twice\",\"variant/cycle\",\"echo\"],\"text\":\"script/twice: <a> & \\\"b\\\"\\n  c\"}\n",
                 "{\"record\":\"result\",\"path\":[],\"status\":\"fail\"}\n",
-                "{\"record\":\"refusal\",\"text\":\"hypercase: two columns are named echo\"}\n",
+                "{\"record\":\"refusal\",\"text\":\"hypercase: two tests are named echo\"}\n",
             ]
         );
         assert_eq!(parse(&lines.concat()).unwrap(), rs);

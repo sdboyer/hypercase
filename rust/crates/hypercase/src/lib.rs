@@ -52,7 +52,7 @@ pub use classify::*;
 // Public only so that choke_points' compile-fail checks can name it: no
 // public function takes or returns one.
 #[doc(hidden)]
-pub use closing::CellFailure;
+pub use closing::CaseFailure;
 pub use decl::Error;
 pub use lift::*;
 pub use register::*;

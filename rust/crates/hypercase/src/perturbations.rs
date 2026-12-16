@@ -16,11 +16,11 @@ use crate::decl::Flaw;
 use crate::harness::{NodeRun, Plan};
 use crate::inputs::{made_origin, overlay_origin};
 use crate::internal::{diff, erase, registry};
-use crate::regfile::property_names;
+use crate::regfile::flaw_names;
 use crate::register::{Registrations, check_listed, refuse};
 use crate::run::{
-    ACase, CaseWrites, PlannedCase, Runner, and_list, call, check_registered, emit_cells, new_case,
-    problem_list,
+    AnInput, ArchiveWrites, PlannedArchive, Runner, and_list, call, check_registered, emit_cases,
+    new_input, problem_list,
 };
 use crate::stages::CorpusPlan;
 use crate::suite::{RegisteredType, Ty};
@@ -93,7 +93,7 @@ pub(crate) fn check_perturbations(t: &RegisteredType) {
             for q in &tr.keeps {
                 if p.name == q.name {
                     refuse(&format!(
-                        "the perturbation {} both gives and keeps {}. Every variant has a property the perturbation gives: list it in Gives alone.",
+                        "the perturbation {} both gives and keeps {}. Every variant has a flaw the perturbation gives: list it in Gives alone.",
                         tr.name, p.name
                     ));
                 }
@@ -121,7 +121,7 @@ impl Registrations {
 impl Runner {
     /// Checks what relates a perturbation to the rest of the registration,
     /// once it is complete: each perturbation the package owns is one a corpus
-    /// type it registers lists, and each property a perturbation gives or
+    /// type it registers lists, and each flaw a perturbation gives or
     /// keeps is registered. It records which of the types' perturbations the
     /// package owns. Go: checkPerturbationRelations.
     pub(crate) fn check_perturbation_relations(
@@ -167,7 +167,7 @@ impl Runner {
                     tr.name, ct.go_type
                 );
                 ok = check_registered(
-                    &self.properties,
+                    &self.flaws,
                     t,
                     &what,
                     "gives",
@@ -175,7 +175,7 @@ impl Runner {
                     &tr.gives,
                 ) && ok;
                 ok = check_registered(
-                    &self.properties,
+                    &self.flaws,
                     t,
                     &what,
                     "keeps",
@@ -193,16 +193,16 @@ impl Runner {
     }
 }
 
-/// A variant of an archive's base, with what its cells run on. A
+/// A variant of an archive's base, with what its cases run on. A
 /// perturbation's is made when its archive is planned, so a perturbation runs
-/// once per base, outside the cells. Go: plannedVariant.
+/// once per base, outside the cases. Go: plannedVariant.
 pub(crate) struct PlannedVariant {
     pub(crate) kind: InputKind,
     pub(crate) name: String,
     pub(crate) about: Vec<u8>,
     /// The section that holds the variant's gaps lines.
     pub(crate) gaps_at: String,
-    pub(crate) properties: Vec<String>,
+    pub(crate) flaws: Vec<String>,
     pub(crate) gaps: Vec<Gap>,
     /// What the archive holds of the variant. Go: the zero VariantInput for
     /// a perturbation's variant the archive holds nothing of.
@@ -223,39 +223,39 @@ pub(crate) struct PlannedVariant {
     pub(crate) run: VariantRun,
 }
 
-/// How a variant runs, which Go's runVariant decides as the variant's test
-/// runs. A cell is a test the harness takes whole, before the run, so here
-/// it is decided as the variant is planned, from what the archive holds
-/// and the perturbation made, which the run doesn't change.
+/// How a variant runs, which Go's runVariant decides as the variant's Go
+/// test runs. A case is a test the harness takes whole, before the run, so
+/// here it is decided as the variant is planned, from what the archive
+/// holds and the perturbation made, which the run doesn't change.
 #[derive(Clone)]
 pub(crate) enum VariantRun {
-    /// A hand-written variant: its cells run on its committed inputs.
+    /// A hand-written variant: its cases run on its committed inputs.
     HandWritten,
     /// The perturbation failed on the base, in the package that owns it: the
-    /// variant fails, and no cell runs.
+    /// variant fails, and no case runs.
     OwnerProblem,
     /// The perturbation failed on the base, in a package that doesn't own it:
     /// the variant skips.
     Problem,
-    /// The perturbation declines the base: no cell runs.
+    /// The perturbation declines the base: no case runs.
     Declined { owner: bool },
-    /// The cells run on what the perturbation makes: in an update, and where
+    /// The cases run on what the perturbation makes: in an update, and where
     /// the archive holds none of the variant's inputs.
     Made { owner: bool },
-    /// The archive's inputs for the variant are invalid, and no cell runs
+    /// The archive's inputs for the variant are invalid, and no case runs
     /// on them.
     Invalid(Vec<archive::Problem>),
-    /// A normal run's cells run on the inputs the archive holds.
+    /// A normal run's cases run on the inputs the archive holds.
     Committed { owner: bool },
 }
 
 impl PlannedVariant {
     /// The variant's case: `<kind>/<name>`.
-    pub(crate) fn case_name(&self) -> String {
+    pub(crate) fn input_name(&self) -> String {
         format!("{}/{}", self.kind.as_str(), self.name)
     }
 
-    /// Whether the variant's cells run.
+    /// Whether the variant's cases run.
     pub(crate) fn runs(&self) -> bool {
         self.tr.is_none() || self.declined.is_empty() && self.problem.is_empty()
     }
@@ -271,7 +271,7 @@ impl Perturbation {
     /// them states.
     pub(crate) fn states(&self) -> String {
         format!(
-            "The variant states what {} gives, and each property it keeps that the base states.",
+            "The variant states what {} gives, and each flaw it keeps that the base states.",
             self.name
         )
     }
@@ -281,7 +281,7 @@ impl Runner {
     /// Plans an archive's variants: its hand-written ones, in the order
     /// written, then one per perturbation of its corpus type, by name. Each
     /// perturbation runs here, on the base's input view, since whether its
-    /// variant has cells sets the count of each suite's cells, which
+    /// variant has cases sets the count of each suite's cases, which
     /// doesn't depend on the harness's filter. Go: planVariants, and the
     /// part of runVariant that decides how each runs.
     pub(crate) fn plan_variants(
@@ -302,7 +302,7 @@ impl Runner {
                 name: v.name.clone(),
                 about: v.about.clone(),
                 gaps_at: format!("{}{GAPS}", v.prefix()),
-                properties: v.flaws.clone(),
+                flaws: v.flaws.clone(),
                 gaps: v.gaps.clone(),
                 committed: Some(v),
                 tr: None,
@@ -324,7 +324,7 @@ impl Runner {
                 name: tr.name.clone(),
                 about: tr.description.clone().into_bytes(),
                 gaps_at: GAPS.to_owned(),
-                properties: Vec::new(),
+                flaws: Vec::new(),
                 gaps: gaps
                     .iter()
                     .filter(|g| g.perturbation == tr.name)
@@ -339,12 +339,9 @@ impl Runner {
                 sections: Vec::new(),
                 run: VariantRun::HandWritten,
             };
-            let (properties, neither) = registry::variant_flaws(
-                &property_names(&tr.gives),
-                &property_names(&tr.keeps),
-                &stated,
-            );
-            v.properties = properties;
+            let (flaws, neither) =
+                registry::variant_flaws(&flaw_names(&tr.gives), &flaw_names(&tr.keeps), &stated);
+            v.flaws = flaws;
             if !neither.is_empty() {
                 v.declined = format!(
                     "the base states {}, which {} neither gives nor keeps",
@@ -611,10 +608,10 @@ impl Runner {
     fn judge_inputs(
         &self,
         t: &mut NodeRun<'_>,
-        c: &ACase,
-        pc: &PlannedCase,
+        c: &AnInput,
+        pc: &PlannedArchive,
         v: &PlannedVariant,
-        w: &RefCell<CaseWrites>,
+        w: &RefCell<ArchiveWrites>,
     ) {
         if self.update {
             w.borrow_mut().replace_inputs(&v.name, &v.sections);
@@ -670,23 +667,23 @@ impl Runner {
     }
 
     /// Finishes a perturbation's variant that the perturbation declines: no
-    /// cell runs. Its owner's update replaces the variant's inputs with its
+    /// case runs. Its owner's update replaces the variant's inputs with its
     /// declined section, which says why, and its owner's normal run
     /// compares the section as it does an outcome. What is left under
-    /// perturbation/<name>/out/ is each column's orphan. A file lift has
+    /// perturbation/<name>/out/ is each test's orphan. A file lift has
     /// no product on the variant, so its owner's update removes the
-    /// committed one, which other cells read, unless a gaps line marks its
-    /// cell.
+    /// committed one, which other cases read, unless a gaps line marks its
+    /// case.
     #[allow(clippy::too_many_arguments)]
     fn declined(
         &self,
         t: &mut NodeRun<'_>,
-        c: &ACase,
+        c: &AnInput,
         p: &CorpusPlan,
-        pc: &PlannedCase,
+        pc: &PlannedArchive,
         v: &PlannedVariant,
         owner: bool,
-        w: &RefCell<CaseWrites>,
+        w: &RefCell<ArchiveWrites>,
     ) {
         let a = pc.a.archive();
         let mut ns = Notes::default();
@@ -746,13 +743,13 @@ impl Runner {
                 Some(_) => {}
             }
         }
-        for col in &p.cols {
-            let gap = c.gap(&col.name);
+        for test in &p.tests {
+            let gap = c.gap(&test.name);
             if let Some(g) = gap {
                 ns.add(
                     NoteKind::Gap,
                     format!(
-                        "{} marks the cell of {}, and {} declines the base: {}",
+                        "{} marks the case of {}, and {} declines the base: {}",
                         c.gap_at(g),
                         g.case(),
                         v.name,
@@ -761,8 +758,8 @@ impl Runner {
                     Closing::advice("Remove the line, or fix the perturbation."),
                 );
             }
-            for f in c.goldens(&col.name).keys() {
-                let out = c.out(&col.name, f);
+            for f in c.goldens(&test.name).keys() {
+                let out = c.out(&test.name, f);
                 ns.add_file(
                     NoteKind::Orphan,
                     out.clone(),
@@ -779,7 +776,7 @@ impl Runner {
                     ),
                 );
             }
-            let Some(l) = col.lift.as_ref().filter(|l| l.file) else {
+            let Some(l) = test.lift.as_ref().filter(|l| l.file) else {
                 continue;
             };
             if gap.is_some() {
@@ -820,25 +817,25 @@ fn is_are(n: usize) -> &'static str {
     if n == 1 { "is" } else { "are" }
 }
 
-/// Plans one variant's node: its work and cells, as it runs, and, in the
+/// Plans one variant's node: its work and cases, as it runs, and, in the
 /// package that owns its perturbation, the judging of its inputs. Go:
-/// runVariant, as the variant's test runs it.
+/// runVariant, as the variant's Go test runs it.
 pub(crate) fn emit_variant(
     plan: &mut Plan<Runner>,
     p: &Rc<CorpusPlan>,
-    pc: &Rc<PlannedCase>,
+    pc: &Rc<PlannedArchive>,
     vi: usize,
-    w: &Rc<RefCell<CaseWrites>>,
+    w: &Rc<RefCell<ArchiveWrites>>,
 ) {
     let v = &pc.variants[vi];
-    let prefix = format!("{}/", v.case_name());
-    let mut c = new_case(
+    let prefix = format!("{}/", v.input_name());
+    let mut c = new_input(
         p,
         pc,
         &prefix,
         v.about.clone(),
         &v.gaps_at,
-        v.properties.clone(),
+        v.flaws.clone(),
         v.gaps.clone(),
     );
     c.tr = v.tr.clone();
@@ -857,7 +854,7 @@ pub(crate) fn emit_variant(
                     c.set_view(r, &p, overlay_origin(view, &c.prefix, &committed.overlay));
                 });
             }
-            emit_cells(plan, &c, &p.cols, &w);
+            emit_cases(plan, &c, &p.tests, &w);
         }
         VariantRun::OwnerProblem => plan.work(move |r, t| {
             let v = &pc.variants[vi];
@@ -880,7 +877,7 @@ pub(crate) fn emit_variant(
                 let (c, p, pc, w) = (c.clone(), p.clone(), pc.clone(), w.clone());
                 plan.work(move |r, t| {
                     let v = &pc.variants[vi];
-                    // An update runs the cells on what the perturbation makes,
+                    // An update runs the cases on what the perturbation makes,
                     // in every package: what it writes depends on the inputs
                     // and the code alone, never on sections an update wrote.
                     if owner {
@@ -889,7 +886,7 @@ pub(crate) fn emit_variant(
                     c.set_view(r, &p, made_origin(v, &c.prefix));
                 });
             }
-            emit_cells(plan, &c, &p.cols, &w);
+            emit_cases(plan, &c, &p.tests, &w);
         }
         VariantRun::Invalid(invalid) => plan.work(move |r, t| {
             let v = &pc.variants[vi];
@@ -900,7 +897,7 @@ pub(crate) fn emit_variant(
             ns.add(
                 NoteKind::Inputs,
                 format!(
-                    "The archive's inputs for {}'s variant are invalid, and no cell runs on them:\n{}",
+                    "The archive's inputs for {}'s variant are invalid, and no case runs on them:\n{}",
                     v.name,
                     problem_list(&invalid)
                 ),
@@ -910,7 +907,7 @@ pub(crate) fn emit_variant(
         }),
         VariantRun::Committed { owner } => {
             // The differences of the committed inputs from what the
-            // perturbation makes, where a failing cell may be one the
+            // perturbation makes, where a failing case may be one the
             // workspace's update fixes: another package's normal run reads
             // committed inputs that may differ from what the perturbation
             // makes.
@@ -928,11 +925,11 @@ pub(crate) fn emit_variant(
                     }
                     let made = holds_exactly(&view, &v.made);
                     c.set_view(r, &p, overlay_origin(view, &c.prefix, &committed.overlay));
-                    // A cell before which lifting stops on the inputs may
+                    // A case before which lifting stops on the inputs may
                     // be one the update, which stages the variant on what
                     // the perturbation makes, runs. Inputs that differ only in
                     // a delete line naming a path the base lacks give the
-                    // same view, on which the update runs each cell as this
+                    // same view, on which the update runs each case as this
                     // run does, so no failure is theirs.
                     let diffs = v.input_diffs(pc.a.archive());
                     if !diffs.is_empty() && !made {
@@ -943,7 +940,7 @@ pub(crate) fn emit_variant(
                     }
                 });
             }
-            emit_cells(plan, &c, &p.cols, &w);
+            emit_cases(plan, &c, &p.tests, &w);
             plan.work(move |r, t| {
                 let Some(diffs) = stale.borrow_mut().take() else {
                     return;
@@ -951,8 +948,8 @@ pub(crate) fn emit_variant(
                 if !t.failed() {
                     return;
                 }
-                // However its cells failed, the failures may be the
-                // inputs'. Each cell's notes say what the update does with
+                // However its cases failed, the failures may be the
+                // inputs'. Each case's notes say what the update does with
                 // it.
                 let v = &pc.variants[vi];
                 let tr = v.tr.as_ref().expect("a perturbation's variant");
@@ -960,7 +957,7 @@ pub(crate) fn emit_variant(
                 ns.add(
                     NoteKind::Inputs,
                     format!(
-                        "A cell of the variant failed, and the archive's inputs for {}'s variant, which a normal run reads, differ from what {} makes now:\n{diffs}",
+                        "A case of the variant failed, and the archive's inputs for {}'s variant, which a normal run reads, differ from what {} makes now:\n{diffs}",
                         v.name, v.name
                     ),
                     Closing::claims(r.rewrites_inputs(tr)),

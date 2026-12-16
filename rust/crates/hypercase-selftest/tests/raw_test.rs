@@ -130,7 +130,7 @@ fn raw_form_pair(p: &Pair) {
     let update = format!("{FIXTURE_UPDATE}=1");
     let update: &[&str] = &[&update];
     let mut errors = Vec::new();
-    // The raw form's registries: an update that runs no cell writes them,
+    // The raw form's registries: an update that runs no case writes them,
     // and nothing else.
     for pkg in &p.raw {
         raw.exec(pkg.dir, pkg.registration, update, &["--exact", ""]);
@@ -284,7 +284,7 @@ fn test_raw_refusals() {
             ),
             (
                 "raw-two-names",
-                "hypercase: two columns are named echo: the suite echo, over the raw input views of testdata/script/, and the suite echo, over the raw input views of testdata/script/. Column names are unique; rename one.",
+                "hypercase: two tests are named echo: the suite echo, over the raw input views of testdata/script/, and the suite echo, over the raw input views of testdata/script/. Test names are unique; rename one.",
             ),
         ] {
             let r = s.normal(reg, &[]);

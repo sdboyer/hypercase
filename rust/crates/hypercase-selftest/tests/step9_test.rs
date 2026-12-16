@@ -31,7 +31,7 @@ fn test_issue_links() {
 }
 
 /// A link whose pattern doesn't compile, or that has no URL, is refused at
-/// registration, whichever cells the harness's filter selects.
+/// registration, whichever cases the harness's filter selects.
 #[test]
 fn test_issue_link_refusals() {
     let mut s = sandbox("TestIssueLinkRefusals", "basic");

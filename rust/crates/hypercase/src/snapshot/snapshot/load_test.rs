@@ -66,7 +66,7 @@ fn test_load() {
     .unwrap_or_else(|err| panic!("{err}"));
     let s = load(&sheet_type(), &path).unwrap_or_else(|err| panic!("{err}"));
     same_files(
-        "the loaded case",
+        "the loaded input",
         &files(s.view()),
         &want(&[("sheet/A1", "=B1*2\n"), ("sheet/B1", "3\n")]),
     );
@@ -123,7 +123,7 @@ fn test_relative_path() {
 }
 
 /// A corpus whose directory is named testdata, which the naming rule
-/// admits, holds cases at testdata/testdata/<name>.txtar, and load,
+/// admits, holds inputs at testdata/testdata/<name>.txtar, and load,
 /// extract and rewrite_inputs each take one, by its absolute path and by
 /// relative ones. It changes the working directory, so it runs in a
 /// process of its own. Go: TestTestdataCorpus.
@@ -196,7 +196,7 @@ fn test_load_refuses() {
         (
             at(
                 "testdata/sheet/params.txtar",
-                "A case with parameters.\n-- in/sheet/A1 --\n1\n-- in/params/x --\n2\n",
+                "An input with parameters.\n-- in/sheet/A1 --\n1\n-- in/params/x --\n2\n",
             ),
             vec![
                 "has problems of form",
@@ -227,7 +227,7 @@ fn test_load_refuses() {
         (
             at("testdata/sheet/twice.txt", "A1.\n-- in/sheet/A1 --\n1\n"),
             vec![
-                "an archive's file name ends in .txtar, and twice.txt doesn't, so no run reads it as a case.",
+                "an archive's file name ends in .txtar, and twice.txt doesn't, so no run reads it as an input.",
             ],
         ),
         (
@@ -274,7 +274,7 @@ fn test_load_refuses() {
     );
     fails(
         load(&sheet_type(), ""),
-        &["the archive's path is empty.\nPass the path of the case's archive."],
+        &["the archive's path is empty.\nPass the path of the input's archive."],
     );
 }
 
@@ -393,7 +393,7 @@ fn test_extract_refuses() {
     absent(&dir);
     fails(
         extract("", "", &dir),
-        &["the archive's path is empty.\nPass the path of the case's archive."],
+        &["the archive's path is empty.\nPass the path of the input's archive."],
     );
     absent(&dir);
     for rel in ["testdata/checks/twice.txtar", "testdata/Grid/twice.txtar"] {
@@ -401,7 +401,7 @@ fn test_extract_refuses() {
         write_file(&p, &twice());
         fails(
             extract(&p, "", &dir),
-            &[&format!("{p}: "), "so no run reads it as a case."],
+            &[&format!("{p}: "), "so no run reads it as an input."],
         );
         absent(&dir);
     }
@@ -445,7 +445,7 @@ fn test_extract_undefined_variant() {
     fails(
         extract(&path, "gone", &dir),
         &[
-            &format!("{path}: the variant gone defines no case"),
+            &format!("{path}: the variant gone defines no input"),
             "variant/gone/delete, line 1: the base has no sheet/Q1 to remove",
         ],
     );
@@ -513,7 +513,7 @@ fn test_extract_remove_fails() {
     fails(
         r,
         &[&format!(
-            "writing {}: the disk is full, and removing {dir}: unlinkat {dir}: permission denied.\nRemove the directory. Fix what stopped the write, and extract the case again.",
+            "writing {}: the disk is full, and removing {dir}: unlinkat {dir}: permission denied.\nRemove the directory. Fix what stopped the write, and extract the input again.",
             join(&dir, "sheet/A1")
         )],
     );
@@ -552,7 +552,7 @@ fn test_extract_reads_back() {
         fails(
             r,
             &[
-                "doesn't read back as the case's input view",
+                "doesn't read back as the input's view",
                 want,
                 &format!(
                     "{dir} is removed.\nExtract to a filesystem that keeps each name and each byte as written."

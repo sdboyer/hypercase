@@ -44,8 +44,8 @@ use super::{
 use crate::{own, register};
 
 /// A stage: the case's view, and the trail of the lifts that made it and
-/// of the columns that changed it. Go: Parsed, held by a pointer, so a
-/// column that reads it can change it; here its readers get it by
+/// of the tests that changed it. Go: Parsed, held by a pointer, so a
+/// test that reads it can change it; here its readers get it by
 /// reference, and its trail is a RefCell, so mutate changes it as Go's
 /// does.
 pub struct Parsed {
@@ -128,7 +128,7 @@ pub fn lift_outputs() -> Vec<Output> {
     vec![
         Output {
             pattern: "error.txt".to_owned(),
-            description: "Why the lift has no product for the case.".to_owned(),
+            description: "Why the lift has no product for the input.".to_owned(),
             inputs: Some(Inputs::FromPositions),
         },
         Output {
@@ -357,7 +357,7 @@ pub fn grid_parse() -> Lift<Grid, Parsed> {
     }
 }
 
-/// A suite over a stage that the case's `<tree>/` steers, as
+/// A suite over a stage that the input's `<tree>/` steers, as
 /// [`steered`]'s does, and that logs its probe and its run. Go: staged.
 pub fn staged<In: 'static>(
     name: &'static str,
@@ -366,7 +366,9 @@ pub fn staged<In: 'static>(
 ) -> Suite<In> {
     Suite {
         name: Name::new(name),
-        description: format!("Does what the case's {tree}/ tree says, from the stage it consumes."),
+        description: format!(
+            "Does what the input's {tree}/ tree says, from the stage it consumes."
+        ),
         probe: Some(Rc::new(move |input: &In| {
             log_run(format!("{name}'s probe ran"));
             steered_probe(view(input), tree)
@@ -393,7 +395,7 @@ fn picked_view(p: &Picked) -> &View {
 }
 
 /// Go: pick, whose run returns no product and no error, nil and nil, when
-/// the case's pick/none says so. A lift's run here has no way to return
+/// the input's pick/none says so. A lift's run here has no way to return
 /// neither, as hypercase's shapes doctests show, so this one returns the
 /// product there too, and the self-tests of a lift with no product are
 /// pending.
@@ -494,7 +496,7 @@ pub fn logged<In: 'static>(mut s: Suite<In>) -> Suite<In> {
 }
 
 /// The project that renders errors: "rendered: " and the error's text,
-/// then the case's quote/text, quoted. The view's render/ tree steers it:
+/// then the input's quote/text, quoted. The view's render/ tree steers it:
 /// render/panic is panicked with, and render/nonl leaves off the newline.
 /// Go: projectRender, a project of its own, whose positions are
 /// steered_positions.
@@ -529,13 +531,13 @@ pub fn parse2() -> Lift<Script, Parsed> {
 }
 
 /// The ladder's registration: the project, the root-package check, Script,
-/// the columns, owned, and malformed, circular and dangling. Go: ladder.
-pub fn ladder(p: Project, columns: RegisterOption) -> Registration {
+/// the tests, owned, and malformed, circular and dangling. Go: ladder.
+pub fn ladder(p: Project, tests: RegisterOption) -> Registration {
     register![
         p,
         root_package(),
         script_type(),
-        columns,
+        tests,
         malformed(),
         circular(),
         dangling(),
@@ -563,7 +565,7 @@ fn grid_twice() -> Type<Grid> {
 /// Step 6's declaration sets, by name. Go: liftRegistrations.
 ///
 /// Go's lift-no-run gives a lift no Run, its bare-lift a lift to Register, its
-/// use-suite a suite to Use, and its own-other a property to Own: none of
+/// use-suite a suite to Use, and its own-other a flaw to Own: none of
 /// those compiles here, as hypercase's doctests show, and the transcripts'
 /// runs of them are rules of the rewrite table that drop them. Go tells a
 /// corpus type by its shape, and here only the type's registration tells,

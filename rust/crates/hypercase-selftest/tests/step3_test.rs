@@ -74,12 +74,12 @@ fn test_changed_output() {
                 "If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing.",
             ],
         );
-        // The message names the case and the column, with both descriptions.
+        // The message names the input and the test, with both descriptions.
         s.contains(
             &r,
             &[
                 "script/twice: A1 is twice B1, and the code now prints B1 as a decimal.\n",
-                "echo: Does what the case's do/ tree says.\n",
+                "echo: Does what the input's do/ tree says.\n",
             ],
         );
         // The message reads the same in another process.
@@ -149,7 +149,7 @@ fn test_panic_fails_its_case() {
         let r = s.update("echo", &[]);
         s.fails(
             &r,
-            &["echo panicked: index out of range\nFix the code. An update writes nothing for this cell."],
+            &["echo panicked: index out of range\nFix the code. An update writes nothing for this case."],
         );
         s.same("testdata/script/boom.txtar", &boom);
         // Marked as a known gap, the case is written: its error.txt is the
@@ -208,7 +208,7 @@ fn test_framework_names_fail() {
                 )],
             );
         }
-        // No update writes the cell, so no file of it is one to write.
+        // No update writes the case, so no file of it is one to write.
         s.lacks(&r, &["has no golden"]);
         let r = s.update("echo", &[]);
         s.fails(&r, &[]);
@@ -217,18 +217,18 @@ fn test_framework_names_fail() {
     });
 }
 
-/// A cell whose outputs an update won't write, for any of the reasons the
+/// A case whose outputs an update won't write, for any of the reasons the
 /// run gives, fails on that reason first. A file of it with no golden isn't
 /// asked for, and one that differs from its golden says to fix the
-/// problems above first, and that an update writes nothing for the cell.
-/// An orphan is reported as in any other cell.
+/// problems above first, and that an update writes nothing for the case.
+/// An orphan is reported as in any other case.
 #[test]
 fn test_unwritable_case() {
     run("TestUnwritableCase", || {
         let mut s = sandbox("TestUnwritableCase", "basic");
         s.remove(
             "testdata/script/twice.txtar",
-            "leave only the unwritable cells",
+            "leave only the unwritable cases",
         );
         let causes: &[(&str, &str, &str, &str)] = &[
             (
@@ -245,7 +245,7 @@ fn test_unwritable_case() {
             ),
             (
                 "up",
-                "The run returns an output outside its cell's directory.",
+                "The run returns an output outside its case's directory.",
                 "-- in/do/up/b.txt --\nx\n",
                 r#"The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/."#,
             ),
@@ -291,10 +291,10 @@ fn test_unwritable_case() {
             s.write(
                 &format!("testdata/script/{name}.txtar"),
                 format!("{comment}\n{input}-- in/do/out/values.txt --\nA1 6\n").as_bytes(),
-                "a cell the run can't write, which also gives values.txt",
+                "a case the run can't write, which also gives values.txt",
             );
             want.push(format!(
-                "script/{name}: {comment}\n    echo: Does what the case's do/ tree says."
+                "script/{name}: {comment}\n    echo: Does what the input's do/ tree says."
             ));
             want.push(w.to_string());
         }
@@ -311,7 +311,7 @@ fn test_unwritable_case() {
             }
         };
         let mut kept = committed(&s);
-        // The update writes the registry, and nothing for these cells.
+        // The update writes the registry, and nothing for these cases.
         let r = s.update("unwritable", &[]);
         s.fails(&r, &want);
         same(&mut s, &kept);
@@ -326,13 +326,13 @@ fn test_unwritable_case() {
             );
         }
         kept = committed(&s);
-        let differs = "out/echo/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this cell.";
+        let differs = "out/echo/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this case.";
         let r = s.normal("unwritable", &[]);
         s.fails(&r, &want);
         let n = r.count(differs);
         if n != causes.len() {
             s.error(format!(
-                "{n} cells say their values.txt differs, and the update writes nothing for them, want {}:\n{}",
+                "{n} cases say their values.txt differs, and the update writes nothing for them, want {}:\n{}",
                 causes.len(),
                 r.text()
             ));
@@ -342,7 +342,7 @@ fn test_unwritable_case() {
         s.fails(&r, &want);
         same(&mut s, &kept);
         // An orphan is still reported, in every run: no update removes a file,
-        // so a person deletes it, whatever keeps the update from the cell.
+        // so a person deletes it, whatever keeps the update from the case.
         for (name, ..) in causes {
             s.edit(
                 &format!("testdata/script/{name}.txtar"),
@@ -358,7 +358,7 @@ fn test_unwritable_case() {
             let n = r.count(orphan);
             if n != causes.len() {
                 s.error(format!(
-                    "{n} cells say g.txt is an output the run no longer produces, want {}:\n{}",
+                    "{n} cases say g.txt is an output the run no longer produces, want {}:\n{}",
                     causes.len(),
                     r.text()
                 ));
@@ -379,7 +379,7 @@ fn test_failed_test_writes_nothing() {
         let r = s.update("echo", &[]);
         s.fails(
             &r,
-            &["echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this cell."],
+            &["echo failed:\n  the fixture's database won't start\nFix the code or the test. An update writes nothing for this case."],
         );
         s.same("testdata/script/fatal.txtar", &before);
         s.done();
@@ -412,9 +412,9 @@ fn test_orphans() {
             "out/echo/stderr.txt records output, but the run wrote nothing to stderr.",
             "If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
         ];
-        // A section under a column nothing registers is the root-package
+        // A section under a test nothing registers is the root-package
         // check's to report, in a normal run.
-        let unclaimed = "testdata/script/gone.txtar: no registry claims out/other/values.txt: no column named other runs over the corpus script.\nIf a column should write them, register the column. If not, run hypercase strip -root . -column other at the workspace root.";
+        let unclaimed = "testdata/script/gone.txtar: no registry claims out/other/values.txt: no test named other runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test other at the workspace root.";
         let r = s.normal("echo", &[]);
         let mut all = want.to_vec();
         all.push(unclaimed);
@@ -501,7 +501,7 @@ fn test_descriptions() {
                 r#"testdata/script/key-value.txtar: line 2 of the comment is a key: value line, and the comment is prose: "cells: 1""#,
             ],
         );
-        // An update writes the cells, and the root-package check, which
+        // An update writes the cases, and the root-package check, which
         // reports the descriptions, runs in the normal run after it.
         let r = s.update("echo", &[]);
         s.passes(&r);
@@ -538,7 +538,7 @@ fn test_problems_of_form() {
             .map(|n| s.read(&format!("testdata/script/{n}.txtar")))
             .collect();
         let want = [
-            "testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it:\n",
+            "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n",
             "ni/do/out/values.txt: ni is not one of the framework's top-level names",
             "via/A1: a product belongs under its lift, as via/<lift>/<tree>/<file>",
             "via/import/A1: a product's file belongs in a tree, as via/import/<tree>/<file>",
@@ -547,20 +547,20 @@ fn test_problems_of_form() {
             "in/../x: the name is not a valid slash path",
             "in//x: the name is not a valid slash path",
             "in/A1: an input belongs in a tree",
-            "out/values.txt: an output belongs under its column",
+            "out/values.txt: an output belongs under its test",
             "in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x",
         ];
         let r = s.normal("echo", &[]);
         s.fails(&r, &want);
         s.no_result(&r, "script/typo/echo");
         s.lacks(&r, &["script/typo/echo"]);
-        // The package runs no cell of an archive with a problem of form, and
+        // The package runs no case of an archive with a problem of form, and
         // leaves the report to the root-package check.
         let u = s.update("echo", &[]);
         s.passes(&u);
         s.contains(
             &u,
-            &["testdata/script/typo.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them."],
+            &["testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them."],
         );
         for (n, data) in names.iter().zip(&before) {
             s.same(&format!("testdata/script/{n}.txtar"), data);
@@ -590,7 +590,7 @@ fn test_outputs_an_archive_cant_hold() {
     });
 }
 
-/// A cell's files, the framework's included, can't hold a file that is
+/// A case's files, the framework's included, can't hold a file that is
 /// also the directory of another, which no archive can hold.
 #[test]
 fn test_outputs_file_and_directory() {
@@ -599,8 +599,8 @@ fn test_outputs_file_and_directory() {
         let stream = s.read("testdata/script/stream.txtar");
         let outputs = s.read("testdata/script/outputs.txtar");
         let want = [
-            "out/echo/stdout.txt can't be held in an archive: the section is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this cell.",
-            "out/echo/a.txt can't be held in an archive: the section is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this cell.",
+            "out/echo/stdout.txt can't be held in an archive: the section is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
+            "out/echo/a.txt can't be held in an archive: the section is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this case.",
         ];
         let r = s.normal("nested", &[]);
         s.fails(&r, &want);
@@ -615,7 +615,7 @@ fn test_outputs_file_and_directory() {
     });
 }
 
-/// A test that writes two errors, or asks Has of no property, misuses T, a
+/// A test that writes two errors, or asks Has of no flaw, misuses T, a
 /// fault of its case; and one that fails through Fail fails with no
 /// message, which says so. Each fails its case, and the update writes
 /// nothing for it. A test that fails and misuses T has its failure reported
@@ -633,27 +633,27 @@ fn test_t_misuse() {
             (
                 "error-twice",
                 "-- in/do/error-twice --\nA1: unexpected \"-\"\n",
-                "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this cell.",
+                "The test called WriteError twice, and a case has one error.txt.\nFix the test: write the error the code under test returned, once. An update writes nothing for this case.",
             ),
             (
                 "has-none",
                 "-- in/do/has-none --\nyes\n",
-                "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.",
+                "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case.",
             ),
             (
                 "fail",
                 "-- in/do/fail --\nyes\n",
-                "echo failed, with no message.\nFix the code or the test. An update writes nothing for this cell.",
+                "echo failed, with no message.\nFix the code or the test. An update writes nothing for this case.",
             ),
             (
                 "fail-and-misuse",
                 "-- in/do/errorf --\nwrong value\n-- in/do/has-none --\nyes\n",
-                "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this cell.",
+                "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case.\necho failed too:\n  wrong value\nFix the code or the test. An update writes nothing for this case.",
             ),
             (
                 "fail-only-and-misuse",
                 "-- in/do/fail --\nyes\n-- in/do/has-none --\nyes\n",
-                "The test called Has with no property.\nFix the test: give Has the properties it reads. An update writes nothing for this cell.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this cell.",
+                "The test called Has with no flaw.\nFix the test: give Has the flaws it reads. An update writes nothing for this case.\necho failed too, with no message.\nFix the code or the test. An update writes nothing for this case.",
             ),
         ];
         let mut want = Vec::new();
@@ -685,7 +685,7 @@ fn test_t_misuse() {
     });
 }
 
-/// The description of test_t_misuse's case of an instruction.
+/// The description of test_t_misuse's input of an instruction.
 fn misuse_about(name: &str) -> String {
     match name {
         "fail" => "A test that fails with no message.\n".to_owned(),
@@ -696,8 +696,8 @@ fn misuse_about(name: &str) -> String {
     }
 }
 
-/// A test may fail, read properties and write to stderr from threads it
-/// starts: T takes each call whole. A frozen case records every failure,
+/// A test may fail, read flaws and write to stderr from threads it
+/// starts: T takes each call whole. A known gap records every failure,
 /// and its stderr.txt every write.
 #[test]
 fn test_t_concurrent() {
@@ -784,8 +784,8 @@ fn test_t_cleanup() {
         s.fails(
             &r,
             &[
-                "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this cell.",
-                "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this cell.",
+                "echo failed:\n  leaked\nFix the code or the test. An update writes nothing for this case.",
+                "A cleanup of echo's run panicked, after an earlier panic: cleanup: boom\nFix the code. An update writes nothing for this case.",
                 "echo panicked too: boom\nFix the code.",
             ],
         );
@@ -902,7 +902,7 @@ fn test_registration_refusals() {
             ),
             (
                 "two-names",
-                "hypercase: two columns are named echo: the suite echo, over hypercase_selftest::fixtures::Script, and the suite echo, over hypercase_selftest::fixtures::Script. Column names are unique; rename one.",
+                "hypercase: two tests are named echo: the suite echo, over hypercase_selftest::fixtures::Script, and the suite echo, over hypercase_selftest::fixtures::Script. Test names are unique; rename one.",
             ),
             (
                 "two-projects",

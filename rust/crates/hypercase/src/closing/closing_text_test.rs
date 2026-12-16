@@ -7,8 +7,8 @@ use std::rc::Rc;
 use super::{Claims, Closing, FATE_BROKEN, FATE_RUNS, FATE_VERBS, Note, NoteKind, Staging};
 use crate::archive::{self, Archive};
 use crate::perturbations::Perturbation;
-use crate::run::{ACase, RAN_FILES, Runner, call};
-use crate::suite::{Column, Ty};
+use crate::run::{AnInput, RAN_FILES, Runner, call};
+use crate::suite::{Test, Ty};
 
 /// TestJoinedClaims: a claim's sentence that goes on from advice ending
 /// with a comma reads in its joined form, which keeps the update command,
@@ -53,14 +53,14 @@ fn test_joined_claims() {
     }
 }
 
-/// What a staging that renders a closing's claims as a cell's note reads:
-/// a package with the update variable v, and a case that is a variant of
-/// the perturbation tr, which the package doesn't own, with the column col.
+/// What a staging that renders a closing's claims as a case's note reads:
+/// a package with the update variable v, and the test echo, in a variant
+/// of the perturbation tr, which the package doesn't own.
 /// Go: textStaging, whose staging holds them.
 struct TextStaging {
     r: Runner,
-    c: ACase,
-    col: Column,
+    c: AnInput,
+    test: Test,
 }
 
 impl TextStaging {
@@ -70,15 +70,15 @@ impl TextStaging {
                 update_var: v.to_owned(),
                 ..Runner::default()
             },
-            c: ACase {
-                name: "corpus/case/perturbation/tr".to_owned(),
+            c: AnInput {
+                name: "corpus/twice/perturbation/tr".to_owned(),
                 archive: String::new(),
                 path: String::new(),
                 prefix: "perturbation/tr/".to_owned(),
                 about: Vec::new(),
                 gaps_at: String::new(),
                 a: Rc::new(no_archive()),
-                properties: Vec::new(),
+                flaws: Vec::new(),
                 gaps: Vec::new(),
                 state: RefCell::new(None),
                 lift_cleanups: RefCell::new(Vec::new()),
@@ -92,8 +92,8 @@ impl TextStaging {
                     generate: None,
                 })),
             },
-            col: Column {
-                name: "col".to_owned(),
+            test: Test {
+                name: "echo".to_owned(),
                 description: String::new(),
                 corpus: String::new(),
                 outputs: Vec::new(),
@@ -107,11 +107,11 @@ impl TextStaging {
     }
 
     fn staging(&self) -> Staging<'_> {
-        Staging::new(&self.r, &self.c, Some(&self.col))
+        Staging::new(&self.r, &self.c, Some(&self.test))
     }
 }
 
-/// An archive of no sections, which the staging never reads. Go's aCase
+/// An archive of no sections, which the staging never reads. Go's anInput
 /// holds none.
 fn no_archive() -> archive::CheckedArchive {
     Archive::default()
@@ -158,7 +158,7 @@ fn claims_alone() -> Vec<ClaimAlone> {
         differs: _,
         panic: _,
         nothing: _,
-        frozen: _,
+        marked_with_files: _,
         writes: _,
         only_adds: _,
         leaves: _,
@@ -285,9 +285,9 @@ fn claims_alone() -> Vec<ClaimAlone> {
         },
     );
     add(
-        "Frozen",
+        "KnownGap",
         Claims {
-            frozen: true,
+            marked_with_files: true,
             ..Claims::default()
         },
     );
@@ -380,7 +380,7 @@ fn test_broken_claims() {
         unwritten: "l2".to_owned(),
         ..Claims::default()
     });
-    let want = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for col: it reruns l2, whose outcome and product a normal run reads from the archive, and it writes nothing for the cell of the lift l2, on col's path.";
+    let want = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for echo: it reruns l2, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift l2, on echo's path.";
     assert_eq!(got, want, "a broken fate's sentence");
     for cl in [
         Claims {

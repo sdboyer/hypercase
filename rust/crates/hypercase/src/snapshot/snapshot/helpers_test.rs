@@ -67,7 +67,7 @@ pub(super) fn sheet_type() -> Type<Sheet> {
 }
 
 /// The archive the tests work on, testdata/sheet/twice.txtar: a base with
-/// its comment, properties, gaps and outputs; the hand-written variants
+/// its comment, flaws, gaps and outputs; the hand-written variants
 /// cycle, which replaces B1, adds C1 and deletes D1, and missing; and the
 /// perturbation looped's variant. It is vendored under third_party/hypercase/.
 pub(super) fn twice() -> Vec<u8> {

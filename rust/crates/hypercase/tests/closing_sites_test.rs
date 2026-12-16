@@ -1,8 +1,8 @@
 // Ported from github.com/sdboyer/hypercase/closing_sites_test.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! TestOneClosing: `report` is the one way a cell's notes fail its test, so
-//! `close` gives every closing of a message about a cell; every other
+//! TestOneClosing: `report` is the one way a case's notes fail its test, so
+//! `close` gives every closing of a message about a case; every other
 //! message the runner writes is a site MESSAGE_SITES lists, saying what it
 //! reports; and no note's body gives its closing's advice or names the
 //! update.
@@ -10,7 +10,7 @@
 //! Go's test finds, with the type checker, every use of a testing value in
 //! the package's non-test source. Here the types do part of that work: the
 //! handles a node reports through, [`HANDLES`], are the crate's own, so no
-//! code outside it holds one; a cell fails only with a CellFailure, which
+//! code outside it holds one; a case fails only with a CaseFailure, which
 //! only `report` makes (choke_points' compile-fail checks show it from
 //! outside the crate, and this test that within it no other code makes
 //! one); and the handles' message methods take `fmt::Arguments`, so each
@@ -40,9 +40,9 @@ use source::{File, Func, Source, TempCrate, cfg_holds, load_source, stmt_holds, 
 use source::{type_name, type_names};
 
 /// The handles through which the runner's nodes report: a node that is no
-/// cell, and a cell. Go: *testing.T and testing.TB, and the types that
+/// case, and a case. Go: *testing.T and testing.TB, and the types that
 /// implement TB.
-const HANDLES: &[&str] = &["NodeRun", "CellRun"];
+const HANDLES: &[&str] = &["NodeRun", "CaseRun"];
 
 /// The methods of the handles, as the harness declares them for the rest
 /// of the crate, that fail a node, write to its log or skip it, and those
@@ -50,7 +50,7 @@ const HANDLES: &[&str] = &["NodeRun", "CellRun"];
 const MESSAGE_METHODS: &[&str] = &["error", "fail", "log", "skip"];
 const QUIET_METHODS: &[&str] = &["failed"];
 
-/// Of the message methods, those whose message is a CellFailure, which
+/// Of the message methods, those whose message is a CaseFailure, which
 /// only `report` makes: each call gives report's notes, as Go's report's
 /// one t.Errorf does, so no call is a site.
 const REPORT_METHODS: &[&str] = &["fail"];
@@ -70,7 +70,7 @@ struct Site {
 }
 
 /// A site MESSAGE_SITES lists: what it is, as a site names it, its
-/// message, and what it reports, which is no cell's note. Go: messageSite.
+/// message, and what it reports, which is no case's note. Go: messageSite.
 type Row = (&'static str, &'static str, &'static str);
 
 /// TestOneClosing.
@@ -130,7 +130,7 @@ fn test_one_closing() {
             let n = listed.get(k).map_or(0, Vec::len);
             for st in sts.iter().skip(n) {
                 errs.push(format!(
-                    "{}: {name} uses {}, with the message {:?}, a site MESSAGE_SITES doesn't list.\nA message about a cell is a list of notes, which report fails its test with, so close gives its closings. If it is about no cell, list it in MESSAGE_SITES, under {name}, by what it is and its message, saying what it reports.",
+                    "{}: {name} uses {}, with the message {:?}, a site MESSAGE_SITES doesn't list.\nA message about a case is a list of notes, which report fails its test with, so close gives its closings. If it is about no case, list it in MESSAGE_SITES, under {name}, by what it is and its message, saying what it reports.",
                     st.at, st.what, st.msg
                 ));
             }
@@ -153,10 +153,10 @@ fn test_one_closing() {
     assert!(errs.is_empty(), "{}", errs.join("\n\n"));
 }
 
-/// report is the one way a cell's notes fail its test: a CellFailure is
-/// what a cell fails with, and only report makes one. Go checks that
+/// report is the one way a case's notes fail its test: a CaseFailure is
+/// what a case fails with, and only report makes one. Go checks that
 /// report's one use of a testing value is its t.Errorf; here report holds
-/// no handle, and returns the CellFailure a handle's REPORT_METHODS take.
+/// no handle, and returns the CaseFailure a handle's REPORT_METHODS take.
 /// Outside closing::choke the compiler refuses to make one, as its field
 /// is private to it.
 fn one_report(s: &Source, errs: &mut Vec<String>) {
@@ -164,7 +164,7 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
     for f in s.files.iter().filter(|f| !f.test) {
         visit_items(&f.ast.items, &f.module, &mut |module, item| {
             if let Item::Struct(st) = item
-                && st.ident == "CellFailure"
+                && st.ident == "CaseFailure"
             {
                 fields = Some((module.join("::"), st.fields.clone()));
             }
@@ -175,16 +175,16 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
             for fd in fields.iter() {
                 if !matches!(fd.vis, Visibility::Inherited) {
                     errs.push(format!(
-                        "CellFailure's field {} is visible outside closing::choke, so code there may make a CellFailure, and fail a cell with what no note says.",
+                        "CaseFailure's field {} is visible outside closing::choke, so code there may make a CaseFailure, and fail a case with what no note says.",
                         fd.ident.as_ref().map_or("0".to_string(), |i| i.to_string())
                     ));
                 }
             }
         }
         Some((module, _)) => errs.push(format!(
-            "CellFailure is declared in {module}, and report's module is closing::choke."
+            "CaseFailure is declared in {module}, and report's module is closing::choke."
         )),
-        None => errs.push("the crate declares no CellFailure".to_string()),
+        None => errs.push("the crate declares no CaseFailure".to_string()),
     }
     let report = s.func("closing::choke::report");
     for arg in &report.sig.inputs {
@@ -192,7 +192,7 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
             && type_names(&pt.ty, HANDLES)
         {
             errs.push(format!(
-                "{}: report takes a handle, {}, and the boundary is the CellFailure it returns.",
+                "{}: report takes a handle, {}, and the boundary is the CaseFailure it returns.",
                 report.file.at(pt.span()),
                 report.file.src(&*pt.ty)
             ));
@@ -201,7 +201,7 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
     let mut makers = Vec::new();
     for f in s.funcs() {
         let mut v = StructLits {
-            name: "CellFailure",
+            name: "CaseFailure",
             found: Vec::new(),
         };
         v.visit_block(f.block);
@@ -211,7 +211,7 @@ fn one_report(s: &Source, errs: &mut Vec<String>) {
     }
     if makers.len() != 1 || !makers[0].ends_with(" in closing::choke::report") {
         errs.push(format!(
-            "the CellFailures the crate makes are {makers:?}, and report makes the one."
+            "the CaseFailures the crate makes are {makers:?}, and report makes the one."
         ));
     }
 }
@@ -847,7 +847,7 @@ fn test_message_sites_followed() {
 /// and a function that gives a closure a handle.
 const HARNESS: &str = r#"
 pub(crate) struct NodeRun<'a>(&'a mut Vec<String>);
-pub(crate) struct CellRun<'a>(&'a mut Vec<String>);
+pub(crate) struct CaseRun<'a>(&'a mut Vec<String>);
 
 impl NodeRun<'_> {
     pub(crate) fn log(&mut self, msg: std::fmt::Arguments<'_>) {}
@@ -966,7 +966,7 @@ fn starred(t: &mut NodeRun<'_>, n: usize, msg: &str) { t.error(format_args!("{:>
 
 fn named(t: &mut NodeRun<'_>, msg: &str) { t.error(format_args!("{msg}")) }
 
-fn worded(t: &mut NodeRun<'_>, msg: &str) { t.error(format_args!("the cell {msg} fails")) }
+fn worded(t: &mut NodeRun<'_>, msg: &str) { t.error(format_args!("the case {msg} fails")) }
 "#;
 
 // ---------------------------------------------------------------------------
@@ -980,7 +980,7 @@ fn worded(t: &mut NodeRun<'_>, msg: &str) { t.error(format_args!("the cell {msg}
 /// claims' to say, which the self-tests' closings check: no literal of its
 /// advice names an update. And no note's body mentions the update, which
 /// is its closing's to name: no literal of a body says "update", in any
-/// case, or holds the literals update_cmd formats the update command with.
+/// input, or holds the literals update_cmd formats the update command with.
 /// The rest of Go's TestOneClosing.
 fn closing_words_checks(s: &Source, errs: &mut Vec<String>) {
     let consts = Consts::of(s);
@@ -2264,7 +2264,7 @@ const STARTS: &[(&str, &[&str])] = &[
 // MESSAGE_SITES.
 
 /// The sites of each function but report, each by what it is and its
-/// message, with what it reports, which is no cell's note. Their order is
+/// message, with what it reports, which is no case's note. Their order is
 /// free. A function is named as [`Func::key`] names it, and a message as
 /// [`message`] gives it. Go: messageSites, each of whose rows is one here,
 /// under the function that ports the one Go lists it under, but those of
@@ -2272,11 +2272,11 @@ const STARTS: &[(&str, &[&str])] = &[
 /// a testing.TB, or a T, which embeds one, and runT's report of a
 /// cleanup's panic past a Goexit through that embedded testing.TB: a T
 /// here holds no handle, so none of these is a site. And Go's
-/// runner.stopped skips a cell past a lift that returned no product and no
+/// runner.stopped skips a case past a lift that returned no product and no
 /// error, which a Rust lift can't: its run returns one or the other.
 const MESSAGE_SITES: &[(&str, &[Row])] = &[
     (
-        "ACase::run_lift_cleanups",
+        "AnInput::run_lift_cleanups",
         &[
             (
                 "error",
@@ -2287,17 +2287,17 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
-        "Runner::applies_to_no_case",
+        "Runner::applies_to_no_input",
         &[
             (
                 "error",
-                "the suite {} applies to no case: {what} no archive whose cells run. A suite that applies to no case checks nothing. Add a case it applies to.",
-                "a suite with no archive whose cells run",
+                "the suite {} applies to no input: {what} no archive whose cases run. A suite that applies to no input checks nothing. Add an input it applies to.",
+                "a suite with no archive whose cases run",
             ),
             (
                 "error",
-                "the suite {} applies to no case: its probe says no to every case of {}. A suite that applies to no case checks nothing. Add a case it applies to, or fix the probe.",
-                "a suite whose probe says no to every case",
+                "the suite {} applies to no input: its probe says no to every input of {}. A suite that applies to no input checks nothing. Add an input it applies to, or fix the probe.",
+                "a suite whose probe says no to every input",
             ),
         ],
     ),
@@ -2316,12 +2316,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel} has problems of form, so none of its cells run, and no update writes it: {} Fix the archive by hand.",
+                "{rel} has problems of form, so none of its cases run, and no update writes it: {} Fix the archive by hand.",
                 "an archive's problems of form, in the root-package check",
             ),
             (
                 "error",
-                "{rel}: {} Write the case's description, in prose, as the archive's comment, the text before its first section.",
+                "{rel}: {} Write the input's description, in prose, as the archive's comment, the text before its first section.",
                 "an archive with no description, in the root-package check",
             ),
             (
@@ -2336,8 +2336,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: {section} states {name}, and no registry under {} lists a property of that name. Declare the property, or correct the line.",
-                "a properties line naming no registered property, in the root-package check",
+                "{rel}: {section} states {name}, and no registry under {} lists a flaw of that name. Declare the flaw, or correct the line.",
+                "a flaws line naming no registered flaw, in the root-package check",
             ),
             (
                 "error",
@@ -2346,13 +2346,13 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: {section}, line {}, names {}, and no registry has a column of that name over the corpus {corpus}. Register the column, or remove the line.",
-                "a gaps line naming no column, in the root-package check",
+                "{rel}: {section}, line {}, names {}, and no registry has a test of that name over the corpus {corpus}. Register the test, or remove the line.",
+                "a gaps line naming no test, in the root-package check",
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes, from every archive under {} but a frozen cell's, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
-                "sections no registry claims, of a column whose name hypercase strip refuses, in the root-package check",
+                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check",
             ),
             (
                 "error",
@@ -2361,7 +2361,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but a frozen cell's, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gaps line marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                 "sections no registry claims, in the root-package check",
             ),
         ],
@@ -2371,8 +2371,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the property {} has no description. Add one: it says what the fact about a case is, in prose.",
-                "a property with no description",
+                "the flaw {} has no description. Add one: it says what the fact about an input is, in prose.",
+                "a flaw with no description",
             ),
             (
                 "error",
@@ -2544,14 +2544,14 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "log",
-                "{}: the archive's name breaks the naming rule, so none of its cells run. The root-package check reports it.",
-                "an archive whose name keeps its cells from running, which the root-package check reports",
+                "{}: the archive's name breaks the naming rule, so none of its cases run. The root-package check reports it.",
+                "an archive whose name keeps its cases from running, which the root-package check reports",
             ),
             ("error", "reading {}: {}", "an archive that can't be read"),
             (
                 "log",
-                "{} has problems of form, so none of its cells run, and no update writes it. The root-package check reports them.",
-                "an archive whose problems of form keep its cells from running, which the root-package check reports",
+                "{} has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.",
+                "an archive whose problems of form keep its cases from running, which the root-package check reports",
             ),
         ],
     ),
@@ -2560,13 +2560,13 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}: {} There must be exactly one path to each type a column consumes. Remove a lift, or give the paths distinct product types.",
+                "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}: {} There must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.",
                 "a type reached by more than one path, before any case runs",
             ),
             (
                 "error",
                 "{} fs.FS, which no corpus type is. A lift consumes a corpus type, for the raw trees, or a stage another lift reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.",
-                "a column that consumes fs.FS, before any case runs",
+                "a test that consumes fs.FS, before any case runs",
             ),
             (
                 "error",
@@ -2575,7 +2575,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "log",
-                "No case runs until each type a column consumes is reached by one path.",
+                "No case runs until each type a test consumes is reached by one path.",
                 "that no case runs until each type has one path",
             ),
         ],
@@ -2600,12 +2600,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "no registry records a root-package check for {}, so nothing reports what no column there owns. Register hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
+                "no registry records a root-package check for {}, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
                 "a corpus root no registry records the root-package check of",
             ),
             (
                 "error",
-                "{} records the root-package check for {}, and {} holds no tests/*.rs file, so no test runs the check, and nothing reports what no column there owns. Restore the package's tests, or register hypercase.RootPackage() in another package over it, then run {} to record it in that package's registry.",
+                "{} records the root-package check for {}, and {} holds no tests/*.rs file, so no Rust test runs the check, and nothing reports what no test there owns. Restore the package's tests, or register hypercase.RootPackage() in another package over it, then run {} to record it in that package's registry.",
                 "a root-package check recorded in a directory with no tests",
             ),
         ],
@@ -2640,8 +2640,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the column {name} is {holders}. {why} {fix}",
-                "a column two registrations hold, in the root-package check",
+                "the test {name} is {holders}. {why} {fix}",
+                "a test two registrations hold, in the root-package check",
             ),
             (
                 "error",
@@ -2665,8 +2665,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the property {name} has two different entries: {} Declare the property once, in a package the others import, and register that declaration. {stale}",
-                "a property's differing entries, in the root-package check",
+                "the flaw {name} has two different entries: {} Declare the flaw once, in a package the others import, and register that declaration. {stale}",
+                "a flaw's differing entries, in the root-package check",
             ),
             (
                 "error",
@@ -2701,7 +2701,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
-        "Runner::run_cell",
+        "Runner::run_case",
         &[(
             "log",
             "stack of the panic: {}",
@@ -2718,7 +2718,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the corpus check {} fails: {err} The cells violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
+                "the corpus check {} fails: {err} The cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
                 "a corpus check that failed",
             ),
             (
@@ -2762,8 +2762,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         "Runner::skipped",
         &[(
             "skip",
-            "{}: {}'s probe says the case isn't for it: {why}",
-            "a cell whose probe says the case isn't for it, with no note, which it skips: it fails nothing",
+            "{}: {}'s probe says the input isn't for it: {why}",
+            "a case whose probe says the input isn't for it, with no note, which it skips: it fails nothing",
         )],
     ),
     (
@@ -2771,43 +2771,43 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where {} holds no {}, the lift's outcome, which the cells past it read in a normal run.",
-                "a cell before which lifting stopped at a lift with no committed outcome, which it skips: it fails nothing",
+                "{}: lifting stopped at {}, on {}'s path, where {} holds no {}, the lift's outcome, which the cases past it read in a normal run.",
+                "a case before which lifting stopped at a lift with no committed outcome, which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: the lift {}, on {}'s path, has the committed outcome {}, in {}, {}, which records that lifting stopped at {}.",
-                "a cell past a file lift whose committed outcome records that lifting stopped at another lift, which it skips: it fails nothing",
+                "a case past a file lift whose committed outcome records that lifting stopped at another lift, which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: lifting stopped at {}, on {}'s path, where {}, {}, records the lift's outcome as {}.",
-                "a cell before which lifting stopped at a file lift by its committed outcome, which it skips: it fails nothing",
+                "a case before which lifting stopped at a file lift by its committed outcome, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where the lift returned an error, so it has no product for the case, and {}, {}, records the error.",
-                "a cell before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing",
+                "{}: lifting stopped at {}, on {}'s path, where the lift returned an error, so it has no product for the input, and {}, {}, records the error.",
+                "a case before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where the lift returned an error, so it has no product for the case.",
-                "a cell before which lifting stopped at a lift that returned an error no section records yet, as in an update, which it skips: it fails nothing",
+                "{}: lifting stopped at {}, on {}'s path, where the lift returned an error, so it has no product for the input.",
+                "a case before which lifting stopped at a lift that returned an error no section records yet, as in an update, which it skips: it fails nothing",
             ),
             (
                 "skip",
                 "{}: lifting stopped at {}, on {}'s path, where {}, {}, records the lift's error.",
-                "a cell before which lifting stopped at a file lift by its committed error, which it skips: it fails nothing",
+                "a case before which lifting stopped at a file lift by its committed error, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where the lift has no product for the case: its run ended before it returned.",
-                "a cell before which lifting stopped at a lift whose run ended through FailNow, which the lift's own case reports, and which it skips: it fails nothing",
+                "{}: lifting stopped at {}, on {}'s path, where the lift has no product for the input: its run ended before it returned.",
+                "a case before which lifting stopped at a lift whose run ended through FailNow, which the lift's own case reports, and which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where the lift panicked on the case.",
-                "a cell before which lifting stopped at a lift that panicked, which the lift's own case reports, and which it skips: it fails nothing",
+                "{}: lifting stopped at {}, on {}'s path, where the lift panicked on the input.",
+                "a case before which lifting stopped at a lift that panicked, which the lift's own case reports, and which it skips: it fails nothing",
             ),
         ],
     ),
@@ -2816,12 +2816,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the lift {name} is used by {} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cells of that corpus's cases, which {}'s cells past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the lift {name} is used by {} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {}'s cases past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                 "a lift used from a corpus its owner doesn't run it over, in the root-package check",
             ),
             (
                 "error",
-                "the lift {name} is used by {} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cells of {name} that {}'s cells past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either {} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {}'s. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the lift {name} is used by {} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {}'s cases past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either {} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {}'s. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                 "a lift used by a path other than its owner's, in the root-package check",
             ),
         ],
@@ -2831,7 +2831,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "{rel} changed while the update ran: its comment or hand-written sections differ from those its cells ran on, so the update wrote nothing to it. Run {} again.",
+                "{rel} changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it. Run {} again.",
                 "an archive that changed while the update ran, which it doesn't write",
             ),
             (
@@ -2846,33 +2846,33 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the corpus check {} can't read its cells: {} can't be read: {}. No check runs, and an update writes no findings. Run {} to write it.",
+                "the corpus check {} can't read its cases: {} can't be read: {}. No check runs, and an update writes no findings. Run {} to write it.",
                 "a corpus check that can't read a registry in a package with tests",
             ),
             (
                 "error",
-                "the corpus check {} can't read its cells: {} can't be read: {}, and {} holds no tests/*.rs file, so no update writes it. No check runs, and an update writes no findings. Delete {}.",
+                "the corpus check {} can't read its cases: {} can't be read: {}, and {} holds no tests/*.rs file, so no update writes it. No check runs, and an update writes no findings. Delete {}.",
                 "a corpus check that can't read a registry in a package with no tests",
             ),
             (
                 "error",
-                "the corpus check {} can't read its cells: {} Fix what the message names. No check runs, and an update writes no findings.",
-                "a corpus check that can't read its cells",
+                "the corpus check {} can't read its cases: {} Fix what the message names. No check runs, and an update writes no findings.",
+                "a corpus check that can't read its cases",
             ),
         ],
     ),
     (
-        "run::check_column_descriptions",
+        "run::check_test_descriptions",
         &[
             (
                 "error",
                 "the {kind} {name} has no description. Add one: it says what the {kind} does, in prose.",
-                "a column with no description",
+                "a test with no description",
             ),
             (
                 "error",
                 "the {kind} {name} declares the output {} with no description. Add one: it says what the files hold, in prose.",
-                "a column's output declared with no description",
+                "a test's output declared with no description",
             ),
         ],
     ),
@@ -2881,13 +2881,13 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "{what} {verb} {}, and the package registers no property of that name. Register the property, or remove it from {list}.",
-                "a property a registration names that the package doesn't register",
+                "{what} {verb} {}, and the package registers no flaw of that name. Register the flaw, or remove it from {list}.",
+                "a flaw a registration names that the package doesn't register",
             ),
             (
                 "error",
-                "{what} {verb} a property named {}, which the package registers with another description. Keep one declaration of {}, with one description: register it, and list it in {list}.",
-                "a property registered with two descriptions",
+                "{what} {verb} a flaw named {}, which the package registers with another description. Keep one declaration of {}, with one description: register it, and list it in {list}.",
+                "a flaw registered with two descriptions",
             ),
         ],
     ),

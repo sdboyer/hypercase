@@ -46,12 +46,12 @@ macro_rules! register {
     }};
 }
 
-/// The option that gives the package each column, perturbation or check:
+/// The option that gives the package each test, perturbation or check:
 /// Go's Own.
 #[macro_export]
 macro_rules! own {
-    ($($column:expr),* $(,)?) => {
-        ::hypercase::own([$(::hypercase::Owned::from($column)),*])
+    ($($test:expr),* $(,)?) => {
+        ::hypercase::own([$(::hypercase::Owned::from($test)),*])
     };
 }
 
@@ -75,7 +75,7 @@ pub fn project() -> Project {
 }
 
 /// The archives of testdata/script/: trees of instructions, under in/,
-/// that the fixtures' columns follow. Go: Script.
+/// that the fixtures' tests follow. Go: Script.
 pub struct Script(CorpusView);
 
 /// A corpus type of another directory. Go: Other.
@@ -113,7 +113,7 @@ pub const LATER_TYPE: &str = "hypercase_selftest::fixtures::Later";
 pub fn script_type() -> Type<Script> {
     Type {
         dir: Name::new("script"),
-        description: "Trees of instructions, under in/<tree>/, that the fixtures' columns follow."
+        description: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
             .to_owned(),
         perturbations: Vec::new(),
     }
@@ -156,7 +156,7 @@ pub fn later_type() -> Type<Later> {
 /// <tree>/errorf          given to t.error, less its final newline
 /// <tree>/fail            calls t.fail, which gives no text
 /// <tree>/error-twice     written as the error twice, less its final newline
-/// <tree>/has-none        calls t.has with no property
+/// <tree>/has-none        calls t.has with no flaw
 /// <tree>/tempdir         written as dir.txt: the path of a temp dir
 /// <tree>/archive         written as archive.txt: the archive's name
 /// <tree>/edit            names a section of the archive, or "comment", then
@@ -185,7 +185,7 @@ pub fn later_type() -> Type<Later> {
 pub fn steered<In: CorpusType>(name: &'static str, tree: &'static str) -> Suite<In> {
     Suite {
         name: Name::new(name),
-        description: format!("Does what the case's {tree}/ tree says."),
+        description: format!("Does what the input's {tree}/ tree says."),
         probe: None,
         outputs: steered_outputs(tree),
         run: Rc::new(move |t, input: &In| {
@@ -195,7 +195,7 @@ pub fn steered<In: CorpusType>(name: &'static str, tree: &'static str) -> Suite<
     }
 }
 
-/// The output declarations of a suite that follows the case's `<tree>/`
+/// The output declarations of a suite that follows the input's `<tree>/`
 /// tree. Go: steeredOutputs.
 pub fn steered_outputs(tree: &'static str) -> Vec<Output> {
     let decl = |pattern: &str, description: &str, inputs| Output {
@@ -207,12 +207,12 @@ pub fn steered_outputs(tree: &'static str) -> Vec<Output> {
     vec![
         decl(
             "values.txt",
-            "The values the case's instructions give.",
+            "The values the input's instructions give.",
             input(),
         ),
         decl(
             "?.txt",
-            "A file the case's instructions name with one letter.",
+            "A file the input's instructions name with one letter.",
             input(),
         ),
         decl("dir.txt", "The path of a temp dir the run made.", input()),
@@ -223,17 +223,17 @@ pub fn steered_outputs(tree: &'static str) -> Vec<Output> {
         ),
         decl(
             "error.txt",
-            "The error the case's instructions give.",
+            "The error the input's instructions give.",
             Inputs::FromPositions,
         ),
         decl(
             "stdout.txt",
-            "What the case's instructions write to stdout.",
+            "What the input's instructions write to stdout.",
             input(),
         ),
         decl(
             "stderr.txt",
-            "What the case's instructions write to stderr.",
+            "What the input's instructions write to stderr.",
             input(),
         ),
     ]
@@ -408,13 +408,13 @@ fn as_test<R>(name: &'static str, f: impl FnOnce() -> R) -> R {
     f()
 }
 
-/// Runs the instructions of a case's tree, by the file under it each is
+/// Runs the instructions of an input's tree, by the file under it each is
 /// in: out/<path> writes <path>, error writes the error, errorf fails the
 /// case with its text, and fail-on fails it where a file that out/ writes
 /// contains its text, as a perturbation's variant may where the base
 /// doesn't; fail-on/<test> does so only in that test's case. concurrent
 /// fails with its text, reads circular and writes to stderr from threads
-/// of the run's own, 1024 times in all; has asks t.has of a property named
+/// of the run's own, 1024 times in all; has asks t.has of a flaw named
 /// by its text, which no package registers; and cleanup fails with its text
 /// from a cleanup. The other cleanup- instructions register cleanups that
 /// write to stderr: cleanup-order three, which number themselves;
@@ -528,11 +528,11 @@ pub fn run_steered(t: &T, tree: &str, input: &View) {
             }
             "has" => {
                 let Some(name) = Name::parse(&text) else {
-                    t.fatal(format!("{tree}: {} is no property's name", quote(&text)));
+                    t.fatal(format!("{tree}: {} is no flaw's name", quote(&text)));
                 };
                 t.has(&[Flaw {
                     name,
-                    description: "A property no package registers.".to_owned(),
+                    description: "A flaw no package registers.".to_owned(),
                 }]);
             }
             "concurrent" => {
@@ -622,7 +622,7 @@ pub fn judge_err(t: &T, err: Option<&dyn std::fmt::Display>, ps: &[Flaw]) {
 pub const TEMP_DIR_PREFIX: &str = "hypercase-selftest-tempdir-";
 
 /// A new temp dir's path, which differs on every run. Go's t.TempDir makes
-/// one, which testing removes once the cell's test is over; the run only
+/// one, which testing removes once the case's test is over; the run only
 /// returns the path, so this removes the dir at once.
 fn temp_dir() -> String {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -751,7 +751,7 @@ pub fn with_outputs<In>(mut s: Suite<In>, os: Vec<Output>) -> Suite<In> {
 // Go's withCorpus, which names a suite's Corpus, is RawSuite's: only a
 // suite over the raw input view names one (raw::raw_steered).
 
-fn property(name: &'static str, description: &str) -> Flaw {
+fn flaw(name: &'static str, description: &str) -> Flaw {
     Flaw {
         name: Name::new(name),
         description: description.to_owned(),
@@ -760,7 +760,7 @@ fn property(name: &'static str, description: &str) -> Flaw {
 
 /// Go: circular.
 pub fn circular() -> Flaw {
-    property(
+    flaw(
         "circular",
         "Some cell's formula refers back to itself, directly or through other cells.",
     )
@@ -768,7 +768,7 @@ pub fn circular() -> Flaw {
 
 /// Go: dangling.
 pub fn dangling() -> Flaw {
-    property(
+    flaw(
         "dangling",
         "Some formula refers to a cell the sheet doesn't have.",
     )
@@ -777,7 +777,7 @@ pub fn dangling() -> Flaw {
 /// Registered, and no test of the step 3 to 5 fixtures judges by it. Go:
 /// malformed.
 pub fn malformed() -> Flaw {
-    property(
+    flaw(
         "malformed",
         "Some cell holds neither a number nor a formula.",
     )
@@ -785,7 +785,7 @@ pub fn malformed() -> Flaw {
 
 /// circular, declared again with another description. Go: loop.
 pub fn loop_() -> Flaw {
-    property("circular", "A loop.")
+    flaw("circular", "A loop.")
 }
 
 /// An output declaration of the do/ tree's instructions.
@@ -869,7 +869,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![with_judge(echo(), vec![circular()])],
         ]
     }),
-    ("property-nodesc", || {
+    ("flaw-nodesc", || {
         let p = || Flaw {
             name: Name::new("circular"),
             description: String::new(),
@@ -882,11 +882,9 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![with_judge(echo(), vec![p()])],
         ]
     }),
-    ("two-properties", || {
-        register![project(), circular(), circular()]
-    }),
-    ("bad-property-name", || {
-        register![project(), property("Circular", "A loop.")]
+    ("two-flaws", || register![project(), circular(), circular()]),
+    ("bad-flaw-name", || {
+        register![project(), flaw("Circular", "A loop.")]
     }),
     ("echo-shout", || {
         register![
@@ -904,7 +902,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             script_type(),
             own![echo(), shout()],
             outcomes::steered_check("none", Vec::new(), None),
-            outcomes::cells_check(),
+            outcomes::cases_check(),
         ]
     }),
     ("two-corpora", || {
@@ -1195,19 +1193,19 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
     ("orphans", &[pkg(".", "echo")]),
     ("panic", &[pkg(".", "echo")]),
     ("panic-states", &[pkg(".", "judged")]),
-    ("properties-form", &[pkg(".", "judged")]),
+    ("flaws-form", &[pkg(".", "judged")]),
     ("regen", &[pkg(".", "echo")]),
     ("skip", &[pkg(".", "echo")]),
     ("temp-left", &[pkg(".", "echo")]),
     ("tempdir", &[pkg(".", "echo")]),
     ("unexpected", &[pkg(".", "judged")]),
-    ("unknown-property", &[pkg(".", "judged")]),
-    ("unread-property", &[pkg(".", "judged")]),
+    ("unknown-flaw", &[pkg(".", "judged")]),
+    ("unread-flaw", &[pkg(".", "judged")]),
     ("weakness", &[pkg(".", "judged")]),
-    ("two-columns", &[pkg(".", "echo-shout")]),
+    ("two-tests", &[pkg(".", "echo-shout")]),
     ("two-corpora", &[pkg(".", "two-corpora")]),
     ("probes", &[pkg(".", "probe")]),
-    ("no-case", &[pkg(".", "probe")]),
+    ("no-input", &[pkg(".", "probe")]),
     ("empty-corpus", &[pkg(".", "echo")]),
     ("outputs", &[pkg(".", "narrow")]),
     ("file-dir", &[pkg(".", "nested")]),

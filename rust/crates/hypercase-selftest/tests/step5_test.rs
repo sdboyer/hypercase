@@ -10,10 +10,10 @@ use common::*;
 #[test]
 fn test_two_tests() {
     run("TestTwoTests", || {
-        let mut s = sandbox("TestTwoTests", "two-columns");
+        let mut s = sandbox("TestTwoTests", "two-tests");
         let r = s.normal("echo-shout", &[]);
         s.passes(&r);
-        // A change to what one column writes fails only its cell.
+        // A change to what one test writes fails only its case.
         let twice =
             String::from_utf8(s.read("testdata/script/twice.txtar")).expect("a UTF-8 archive");
         s.write(
@@ -38,10 +38,10 @@ fn test_two_tests() {
 #[test]
 fn test_gap_marks_one_case() {
     run("TestGapMarksOneCase", || {
-        let mut s = sandbox("TestGapMarksOneCase", "two-columns");
-        let frozen =
-            String::from_utf8(s.read("testdata/script/frozen.txtar")).expect("a UTF-8 archive");
-        let frozen = frozen
+        let mut s = sandbox("TestGapMarksOneCase", "two-tests");
+        let marked =
+            String::from_utf8(s.read("testdata/script/gap.txtar")).expect("a UTF-8 archive");
+        let marked = marked
             .replacen(
                 "-- in/do/out/values.txt --\nA1 6\n",
                 "-- in/do/out/values.txt --\nA1 7\n",
@@ -53,31 +53,32 @@ fn test_gap_marks_one_case() {
                 1,
             );
         s.write(
-            "testdata/script/frozen.txtar",
-            frozen.as_bytes(),
-            "both columns now print something else",
+            "testdata/script/gap.txtar",
+            marked.as_bytes(),
+            "both tests now print something else",
         );
-        let gap = r#"The cell is frozen by its known gap, gaps line 1: "shout A1 is SIX, not SIX!. Waits on sheets#11.""#;
+        let gap =
+            r#"gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11.""#;
         let r = s.normal("echo-shout", &[]);
         s.fails(&r, &["out/echo/values.txt differs (-golden +got):", gap]);
-        s.result(&r, "script/frozen/echo", Status::Fail);
-        s.result(&r, "script/frozen/shout", Status::Fail);
-        // The update writes echo's cell, and leaves shout's as committed.
+        s.result(&r, "script/gap/echo", Status::Fail);
+        s.result(&r, "script/gap/shout", Status::Fail);
+        // The update writes echo's case, and leaves shout's as committed.
         let r = s.update("echo-shout", &[]);
         s.fails(&r, &[gap]);
-        s.cat("testdata/script/frozen.txtar");
-        let got = s.read("testdata/script/frozen.txtar");
+        s.cat("testdata/script/gap.txtar");
+        let got = s.read("testdata/script/gap.txtar");
         if !holds(&got, "-- out/echo/values.txt --\nA1 7\n")
             || !holds(&got, "-- out/shout/values.txt --\nA1 SIX!\n")
         {
             s.error(
-                "the update should write echo's cell and leave shout's frozen one as committed",
+                "the update should write echo's case and leave shout's, a known gap, as committed",
             );
         }
         let r = s.normal("echo-shout", &[]);
         s.fails(&r, &[]);
-        s.result(&r, "script/frozen/echo", Status::Pass);
-        s.result(&r, "script/frozen/shout", Status::Fail);
+        s.result(&r, "script/gap/echo", Status::Pass);
+        s.result(&r, "script/gap/shout", Status::Fail);
         s.done();
     });
 }
@@ -86,7 +87,7 @@ fn test_gap_marks_one_case() {
 fn test_input_names() {
     run("TestInputNames", || {
         let mut s = sandbox("TestInputNames", "two-corpora");
-        // Two archives with one name in two corpora are two cases.
+        // Two archives with one name in two corpora are two inputs.
         let r = s.normal("two-corpora", &[]);
         s.passes(&r);
         s.result(&r, "script/twice/echo", Status::Pass);
@@ -104,15 +105,15 @@ fn test_probes() {
         let stale = s.read("testdata/script/stale.txtar");
         let no = s.read("testdata/script/no.txtar");
         let want = [
-            "echo's probe says the case isn't for it: already serves 4",
-            "echo's probe said the case isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
-            "out/echo/values.txt is recorded, and echo's probe says the case isn't for it: no formulas\nIf the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
-            "gaps, line 1, marks the cell, and echo's probe says the case isn't for it: no formulas\nRemove the line, or fix the probe.",
-            "echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this cell.",
+            "echo's probe says the input isn't for it: already serves 4",
+            "echo's probe said the input isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
+            "out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
+            "gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\nRemove the line, or fix the probe.",
+            "echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this case.",
         ];
         // A skipped case isn't run, so its test can't fail: no states
         // circular, which echo's test reads, and echo didn't run to err.
-        let cells = |s: &mut Sandbox, r: &Run| {
+        let cases = |s: &mut Sandbox, r: &Run| {
             s.result(r, "script/no/echo", Status::Skip);
             s.result(r, "script/noreason/echo", Status::Fail);
         };
@@ -120,10 +121,10 @@ fn test_probes() {
         let r = s.normal("probe", &[]);
         s.fails(&r, &want);
         s.result(&r, "script/yes/echo", Status::Pass);
-        cells(&mut s, &r);
+        cases(&mut s, &r);
         let r = s.update("probe", &[]);
         s.fails(&r, &want);
-        cells(&mut s, &r);
+        cases(&mut s, &r);
         s.same("testdata/script/stale.txtar", &stale);
         s.same("testdata/script/no.txtar", &no);
         s.same("testdata/script/panics.txtar", &panics);
@@ -136,7 +137,7 @@ fn test_probes() {
         s.write(
             "testdata/script/panics.txtar",
             &marked,
-            "mark the cell as a known gap",
+            "mark the case as a known gap",
         );
         let r = s.update("probe", &[]);
         s.result(&r, "script/panics/echo", Status::Pass);
@@ -188,7 +189,7 @@ fn test_probe_registry() {
     });
 }
 
-/// Without the probe, the test runs on the case the probe skipped, and fails
+/// Without the probe, the test runs on the input the probe skipped, and fails
 /// it for not erring.
 #[test]
 fn test_probe_skips_the_check() {
@@ -207,25 +208,25 @@ fn test_probe_skips_the_check() {
 #[test]
 fn test_applies_to_no_input() {
     run("TestAppliesToNoInput", || {
-        let mut s = sandbox("TestAppliesToNoInput", "no-case");
-        let want = "the suite echo applies to no case: its probe says no to every case of script.\nA suite that applies to no case checks nothing. Add a case it applies to, or fix the probe.";
+        let mut s = sandbox("TestAppliesToNoInput", "no-input");
+        let want = "the suite echo applies to no input: its probe says no to every input of script.\nA suite that applies to no input checks nothing. Add an input it applies to, or fix the probe.";
         let r = s.normal("probe", &[]);
         s.fails(&r, &[want]);
         s.result(&r, "script/a/echo", Status::Skip);
         s.result(&r, "script/b/echo", Status::Skip);
         let r = s.update("probe", &[]);
         s.fails(&r, &[want]);
-        // With the harness's filter leaving a cell out, the verdict isn't
+        // With the harness's filter leaving a case out, the verdict isn't
         // given.
         let r = s.normal("probe", &["script/a/"]);
         s.passes(&r);
-        s.lacks(&r, &["applies to no case"]);
+        s.lacks(&r, &["applies to no input"]);
 
         let mut empty = sandbox("TestAppliesToNoInput", "empty-corpus");
         let r = empty.normal("echo", &[]);
         empty.fails(
             &r,
-            &["the suite echo applies to no case: its corpus, testdata/script/, holds no archive whose cells run.\nA suite that applies to no case checks nothing. Add a case it applies to."],
+            &["the suite echo applies to no input: its corpus, testdata/script/, holds no archive whose cases run.\nA suite that applies to no input checks nothing. Add an input it applies to."],
         );
         s.take_steps(empty);
         s.done();
@@ -242,11 +243,11 @@ fn test_declared_outputs() {
             .map(|n| s.read(&format!("testdata/script/{n}.txtar")))
             .collect();
         let want = [
-            "out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this cell.",
+            "out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
             "out/echo/stdout.txt, which holds what the run wrote to stdout, is not declared.",
             "out/echo/stderr.txt, which holds what the run wrote to stderr, is not declared.",
             "out/echo/error.txt, which holds the error the test wrote, is not declared.",
-            "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this cell.",
+            "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
         ];
         let r = s.normal("narrow", &[]);
         s.fails(&r, &want);
@@ -347,7 +348,7 @@ fn test_registry() {
             &r,
             &["testdata/hypercase.json is missing. It records what the package registers, for tools and for the root-package check.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."],
         );
-        // The registry holds what was registered, whichever cells the
+        // The registry holds what was registered, whichever cases the
         // harness's filter selects.
         let r = s.update("echo-shout", &["script/twice/shout"]);
         s.passes(&r);
@@ -375,7 +376,7 @@ fn test_registry() {
             &r,
             &[
                 "testdata/hypercase.json differs from what the package registers (-committed +registered):",
-                "+       \"name\": \"cells\",\n        +       \"description\": \"Lists every cell,",
+                "+       \"name\": \"cases\",\n        +       \"description\": \"Lists every case,",
                 "+       \"name\": \"none\",\n        +       \"description\": \"Gives the findings it was declared with.\"",
             ],
         );

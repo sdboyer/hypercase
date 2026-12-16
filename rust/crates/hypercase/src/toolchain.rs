@@ -88,6 +88,13 @@ pub const TEST_FILE: Fact = Fact {
     rust: "tests/*.rs file",
 };
 
+/// A test as the toolchain runs it, apart from the tests a package
+/// registers with hypercase: the root-package check runs in one.
+pub const TOOLCHAIN_TEST: Fact = Fact {
+    go: "Go test",
+    rust: "Rust test",
+};
+
 /// The directory of a package whose files hold its tests. Go has none: a
 /// test file sits beside the package's other files.
 pub const TESTS_DIR: &str = "tests";

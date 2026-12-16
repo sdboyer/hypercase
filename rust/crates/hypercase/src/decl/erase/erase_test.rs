@@ -35,7 +35,7 @@ fn view(files: &[(&str, &str)]) -> View {
     )
 }
 
-fn property(name: &'static str) -> Flaw {
+fn flaw(name: &'static str) -> Flaw {
     Flaw {
         name: Name::new(name),
         description: "A fact.".to_owned(),
@@ -48,8 +48,8 @@ fn doubled() -> Perturbation<Sheet> {
     Perturbation {
         name: Name::new("doubled"),
         description: "Doubles A1.".to_owned(),
-        gives: vec![property("doubled")],
-        keeps: vec![property("circular")],
+        gives: vec![flaw("doubled")],
+        keeps: vec![flaw("circular")],
         probe: Some(Rc::new(|s: &Sheet| match s.view().read_file("sheet/A1") {
             Ok(_) => Ok(()),
             Err(_) => Err("it has no A1".to_owned()),
@@ -92,8 +92,8 @@ fn test_erased_type() {
     assert_eq!(tr.name.as_str(), "doubled");
     assert_eq!(tr.type_id, TypeId::of::<Sheet>());
     assert_eq!(tr.type_name, type_name::<Sheet>());
-    assert_eq!(tr.gives, vec![property("doubled")]);
-    assert_eq!(tr.keeps, vec![property("circular")]);
+    assert_eq!(tr.gives, vec![flaw("doubled")]);
+    assert_eq!(tr.keeps, vec![flaw("circular")]);
     let probe = tr.probe.as_ref().expect("the perturbation's probe");
     assert_eq!(probe(&view(&[("sheet/A1", "1\n")])), Ok(()));
     assert_eq!(

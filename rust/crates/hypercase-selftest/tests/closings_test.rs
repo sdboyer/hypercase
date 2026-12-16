@@ -21,7 +21,7 @@ use hypercase_selftest::closings::{
 /// Each grid takes a fixture whose archive one update has written, and runs
 /// scenarios on it: an edit of what a lift or the case makes now (the
 /// code's side, F) crossed with an edit of what the archive commits for a
-/// file lift, a perturbation's variant or a cell (the committed side, C).
+/// file lift, a perturbation's variant or a case (the committed side, C).
 /// The hand-picked grids each take one fixture's chain of lifts and its
 /// packages; the topology grids take every chain of up to four lifts, with
 /// each assignment of its lifts and its suite to two packages that the
@@ -33,51 +33,51 @@ use hypercase_selftest::closings::{
 ///
 /// Each scenario runs a normal run, then an update, of each of the grid's
 /// packages, as `cargo test --workspace` runs them, in children that
-/// record each cell's fate and files and whether its test failed, each run
+/// record each case's fate and files and whether its test failed, each run
 /// of a lift's function, and each note's closing and what it claims, in
 /// both runs. A packed grid's scenarios, every topology grid's but the
 /// perturbation grid's, are variants of one archive, which each run reads at
-/// once. Where a note is of a frozen cell with cells past it, or its
+/// once. Where a note is of a known gap with cases past it, or its
 /// closing claims what normal runs after the update do, the scenario runs
 /// one. Then every note's closing must hold:
 ///
 /// - In a normal run, a default closing, the note's own, only where the
-///   update does with the cell what the normal run does: its fate, its
+///   update does with the case what the normal run does: its fate, its
 ///   files and its product are the normal run's, and it writes them or
 ///   doesn't alike.
 /// - In a normal run, a staged closing, which says what the update does,
 ///   only where the update does otherwise, with the fate the update then
-///   has, in words that name it: it runs the cell, on another value than
+///   has, in words that name it: it runs the case, on another value than
 ///   the normal run's or not, stops lifting before it at the lift that
-///   fails, writes nothing for it past a lift whose cell it writes nothing
+///   fails, writes nothing for it past a lift whose case it writes nothing
 ///   for, skips it for the probe's reason, or fails it with the probe's
 ///   fault.
 /// - In a normal run, a closing that says the package can't tell only in a
-///   package that doesn't own a file lift on the cell's path, where every
-///   closing of such a cell says so.
+///   package that doesn't own a file lift on the case's path, where every
+///   closing of such a case says so.
 /// - Each of its claims, which give every sentence it says of the update,
 ///   holds of what the update did (the claim checks): the outcome it
 ///   writes, a file it writes, removes or leaves in place, nothing for the
-///   cell, the lift it reruns, the cells past a frozen lift that then fail,
-///   a variant's inputs it writes, rewrites or removes. An update's own
+///   case, the lift it reruns, the cases past a known gap's lift that then
+///   fail, a variant's inputs it writes, rewrites or removes. An update's own
 ///   notes close on their defaults, and each claim one of them makes is
 ///   checked as a normal run's is.
-/// - A note of a variant about no one cell closes on its default.
+/// - A note of a variant about no one case closes on its default.
 /// - No note's body mentions the update, which is its closing's to name:
 ///   not the update command, its variable, or the word "update", in any
-///   case. This reads only the bodies the grids' fixtures give, which are
+///   input. This reads only the bodies the grids' fixtures give, which are
 ///   made for the grids, and it would fail a body that quotes what a corpus
 ///   holds where that holds the word: hypercase's own source checks check
 ///   the constants that make every body.
 ///
-/// In each run, a cell's test fails just where the run gives notes of the
-/// cell. What each update record says it wrote is checked against the
+/// In each run, a case's test fails just where the run gives notes of the
+/// case. What each update record says it wrote is checked against the
 /// archive after the update, and what it didn't write is unchanged. The
 /// grids together must reach every pair of a note's kind and the form of
 /// its closing that a note can give (closing pairs), every field of a
 /// closing's claims, set in some note and unset in another, and a closing
 /// in which the update stages a perturbation's variant on what the perturbation
-/// makes and lifting stops at a lift before every file lift on the cell's
+/// makes and lifting stops at a lift before every file lift on the case's
 /// path, where the closing names no file lift.
 #[test]
 fn test_closings() {
@@ -231,10 +231,10 @@ fn test_closings() {
             }
         }
         if restaged.is_empty() {
-            errors.push("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every file lift on the cell's path.\nAdd a scenario that does to the perturbation grid.".to_owned());
+            errors.push("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every file lift on the case's path.\nAdd a scenario that does to the perturbation grid.".to_owned());
         } else {
             println!(
-                "the update stages a perturbation's variant, and lifting stops at a lift before every file lift on a cell's path, first in {restaged}"
+                "the update stages a perturbation's variant, and lifting stops at a lift before every file lift on a case's path, first in {restaged}"
             );
         }
         report(errors);

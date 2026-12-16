@@ -30,7 +30,7 @@ impl Runner {
                 url: l.url().to_owned(),
             });
         }
-        for p in &self.properties {
+        for p in &self.flaws {
             g.flaws.push(registry::Flaw {
                 name: p.name.as_str().to_owned(),
                 description: p.description.clone(),
@@ -47,8 +47,8 @@ impl Runner {
                 rt.perturbations.push(registry::Perturbation {
                     name: tr.name.clone(),
                     description: tr.description.clone(),
-                    gives: property_names(&tr.gives),
-                    keeps: property_names(&tr.keeps),
+                    gives: flaw_names(&tr.gives),
+                    keeps: flaw_names(&tr.keeps),
                     probe: tr.probe.is_some(),
                     owned: self.owns(tr),
                 });
@@ -69,7 +69,7 @@ impl Runner {
                 product_files: registry_outputs(&l.product),
             });
         }
-        for c in &self.columns {
+        for c in &self.tests {
             if c.lift.is_some() {
                 continue;
             }
@@ -107,7 +107,7 @@ impl Runner {
     }
 }
 
-/// A column's output declarations, as its registry records them. Go:
+/// A test's output declarations, as its registry records them. Go:
 /// registryOutputs.
 fn registry_outputs(os: &[Output]) -> Vec<registry::Output> {
     os.iter()
@@ -131,8 +131,8 @@ fn recorded_inputs(s: Statement) -> &'static str {
     }
 }
 
-/// The names of properties, in order. Go: propertyNames.
-pub(crate) fn property_names(ps: &[Flaw]) -> Vec<String> {
+/// The names of flaws, in order. Go: flawNames.
+pub(crate) fn flaw_names(ps: &[Flaw]) -> Vec<String> {
     ps.iter().map(|p| p.name.as_str().to_owned()).collect()
 }
 

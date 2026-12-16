@@ -310,7 +310,7 @@ fn test_corpus_missing() {
 /// cell with files and no outcome; and a perturbation's variant no corpus type
 /// lists.
 #[test]
-#[ignore = "catch-up: C1b"]
+#[ignore = "catch-up: C5"]
 fn test_problems() {
     let mut reg = module_registry();
     reg.types = vec![corpus_type(

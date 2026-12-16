@@ -32,7 +32,7 @@
 //!
 //! Go's sandbox also holds the helpers that other self-test files define on
 //! it: step 6's `has_sections`, step 7's `edit` with its `drop`, `set` and
-//! `insert`, step 8's `column_paths` and `want_paths`, step 10's `under`
+//! `insert`, step 8's `test_paths` and `want_paths`, step 10's `under`
 //! and `move`, and strip's `strip`, `settle`, `printed_strip`, `link` and
 //! `unlink`.
 
@@ -781,8 +781,8 @@ impl Sandbox {
     }
 
     /// Checks an archive holds each section, with its bytes, and lacks each
-    /// section whose name starts with one in `lacking`, but a cell's
-    /// outcome, which every cell has, and the sections `want` names. Go:
+    /// section whose name starts with one in `lacking`, but a case's
+    /// outcome, which every case has, and the sections `want` names. Go:
     /// step6_test.go's hasSections.
     pub fn has_sections(&mut self, rel: &str, want: &[(&str, &str)], lacking: &[&str]) {
         let data = self.read(rel);
@@ -938,9 +938,9 @@ impl Sandbox {
         self.note(&format!("{rel} moves back, in place of the link"));
     }
 
-    /// The paths a registry records for its column of the given kind, suite
-    /// or lift, and name. Go: step8_test.go's columnPaths.
-    pub fn column_paths(&self, reg: &str, kind: &str, name: &str) -> Vec<registry::Path> {
+    /// The paths a registry records for its test of the given kind, suite
+    /// or lift, and name. Go: step8_test.go's testPaths.
+    pub fn test_paths(&self, reg: &str, kind: &str, name: &str) -> Vec<registry::Path> {
         let g = registry::parse(&self.read(reg)).unwrap_or_else(|e| panic!("{reg}: {e}"));
         let found = if kind == "lift" {
             g.lifts
@@ -956,17 +956,17 @@ impl Sandbox {
         found.unwrap_or_else(|| panic!("{reg} records no {kind} {name}"))
     }
 
-    /// Checks the paths a registry records for each column, by its kind and
+    /// Checks the paths a registry records for each test, by its kind and
     /// name, as `<kind> <name>`. Go: step8_test.go's wantPaths.
     pub fn want_paths(&mut self, reg: &str, want: &[(&str, Vec<registry::Path>)]) {
         let mut want = want.to_vec();
         want.sort_by(|a, b| a.0.cmp(b.0));
-        for (col, paths) in want {
-            let (kind, name) = col.split_once(' ').unwrap_or((col, ""));
-            let got = self.column_paths(reg, kind, name);
+        for (test, paths) in want {
+            let (kind, name) = test.split_once(' ').unwrap_or((test, ""));
+            let got = self.test_paths(reg, kind, name);
             if got != paths {
                 self.error(format!(
-                    "{reg} records the paths of the {col} as {got:?}, want {paths:?}"
+                    "{reg} records the paths of the {test} as {got:?}, want {paths:?}"
                 ));
             }
         }
@@ -1029,15 +1029,15 @@ fn moved(rel: &str) -> String {
     format!("shared/{}.d", jenny::fs::base(rel))
 }
 
-/// Whether a section is a cell's outcome: `out/<column>/outcome`, under a
-/// case's prefix. Go: step6_test.go's isOutcome.
+/// Whether a section is a case's outcome: `out/<test>/outcome`, under an
+/// input's prefix. Go: step6_test.go's isOutcome.
 pub fn is_outcome(section: &str) -> bool {
     let (_, rest) = archive::split_input(section);
     let Some(under) = rest.strip_prefix(&format!("{}/", archive::OUT)) else {
         return false;
     };
-    let (col, file) = under.split_once('/').unwrap_or((under, ""));
-    !col.is_empty() && file == archive::OUTCOME_FILE
+    let (test, file) = under.split_once('/').unwrap_or((under, ""));
+    !test.is_empty() && file == archive::OUTCOME_FILE
 }
 
 /// Removes the sections whose names start with `prefix`. Go:

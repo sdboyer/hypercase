@@ -8,12 +8,12 @@ use std::rc::Rc;
 
 use hypercase::archive::{Name, Outcome};
 use hypercase::decl::{CorpusType, Project};
-use hypercase::{Cell, Check, Classifier, ColumnKind, Item, Registration, Suite, root_package};
+use hypercase::{Case, Check, Classifier, Item, Registration, Suite, TestKind, root_package};
 use jenny::fs::Fs;
 
 use super::lifts::{calc, evaluate, format, grid_parse, grid_type, ladder, parse, resolve};
 use super::perturbations::{
-    echo_judged, looped, perturbation_type, perturbations, sheets_props, upper,
+    echo_judged, looped, perturbation_type, perturbations, sheets_flaws, upper,
 };
 use super::{
     Registered, Script, circular, dangling, echo, malformed, project, script_type, steered_err,
@@ -21,7 +21,7 @@ use super::{
 };
 use crate::{own, register};
 
-/// A project's Codes that its cases steer: an error that reads
+/// A project's Codes that its inputs steer: an error that reads
 /// `codes <a>,<b>` has the codes a and b, as written; one that reads
 /// codes-panic panics; any other has none. Go: steeredCodes.
 pub fn steered_codes(err: &(dyn std::error::Error + 'static)) -> Vec<String> {
@@ -44,11 +44,11 @@ pub fn project_codes() -> Project {
     }
 }
 
-/// A classifier its cases steer, through the input view's cl/ tree:
+/// A classifier its inputs steer, through the input view's cl/ tree:
 ///
 /// ```text
 /// cl/detail  its bytes, less a final newline, are the detail
-/// cl/file    names a cell's file, whose bytes, trimmed, are the detail
+/// cl/file    names a case's file, whose bytes, trimmed, are the detail
 /// cl/err     the detail says whether the run returned an error
 /// cl/failed  the detail says whether the test failed
 /// cl/error   the classifier fails with what it holds
@@ -59,7 +59,7 @@ pub fn project_codes() -> Project {
 pub fn steered_classifier() -> Classifier<Script> {
     Classifier {
         name: Name::new("steered"),
-        description: "Gives the detail the case's cl/ tree says.".to_owned(),
+        description: "Gives the detail the input's cl/ tree says.".to_owned(),
         classify: Rc::new(|input: &Script, got| {
             let read = |p: &str| {
                 input.view().read_file(&format!("cl/{p}")).ok().map(|data| {
@@ -115,42 +115,44 @@ pub fn classified() -> Suite<Script> {
     )
 }
 
-/// A cell's case: its corpus, its archive, and the variant, if any. Go:
-/// cellCase.
-pub fn cell_case(c: &Cell) -> String {
+/// A case's input: its corpus, its archive, and the variant, if any. Go:
+/// inputOf.
+pub fn input_of(c: &Case) -> String {
     let mut name = format!("{}/{}", c.r#type, c.archive);
-    if !c.case.is_empty() {
+    if !c.input.is_empty() {
         name.push('/');
-        name.push_str(&c.case);
+        name.push_str(&c.input);
     }
     name
 }
 
-/// A check that lists every cell, with what a check reads of it. Go:
-/// cellsCheck.
-pub fn cells_check() -> Check {
+/// A check that lists every case, with what a check reads of it. Go:
+/// casesCheck.
+pub fn cases_check() -> Check {
     Check {
-        name: Name::new("cells"),
-        description: "Lists every cell, with its outcome, its column's entry, its case's properties and its files.".to_owned(),
-        run: Rc::new(|cells| {
+        name: Name::new("cases"),
+        description:
+            "Lists every case, with its outcome, its test's entry, its input's flaws and its files."
+                .to_owned(),
+        run: Rc::new(|cases| {
             let mut out = Vec::new();
-            for c in cells {
+            for c in cases {
                 let outcome = match &c.outcome {
                     None => "no outcome".to_owned(),
                     Some(o) => String::from_utf8_lossy(&o.line()).into_owned(),
                 };
                 let kind = match c.entry.kind {
-                    ColumnKind::Suite => "suite",
-                    ColumnKind::Lift => "lift",
+                    TestKind::Suite => "suite",
+                    TestKind::Lift => "lift",
                 };
                 let files: Vec<&str> = c.files.keys().map(String::as_str).collect();
                 out.push(format!(
                     "{} {}: {outcome}; the {kind} {} of {}; states [{}]; files [{}]",
-                    cell_case(c),
-                    c.column,
+                    input_of(c),
+                    c.test,
                     c.entry.name,
                     c.entry.package,
-                    c.properties.join(" "),
+                    c.flaws.join(" "),
                     files.join(" "),
                 ));
             }
@@ -186,18 +188,18 @@ pub fn unsorted_check() -> Check {
     )
 }
 
-/// Changes the cells it reads, which no other check sees. Its name sorts
+/// Changes the cases it reads, which no other check sees. Its name sorts
 /// first, so it runs before the others. Go: mutatingCheck, which changes
-/// the copy of the cells it is given; a check here reads the cells by
+/// the copy of the cases it is given; a check here reads the cases by
 /// reference, so it changes a copy of its own.
 pub fn mutating_check() -> Check {
     Check {
         name: Name::new("alters"),
-        description: "Changes the cells it reads, and finds nothing.".to_owned(),
-        run: Rc::new(|cells| {
-            let mut cells = cells.to_vec();
-            for c in &mut cells {
-                c.column = "changed".to_owned();
+        description: "Changes the cases it reads, and finds nothing.".to_owned(),
+        run: Rc::new(|cases| {
+            let mut cases = cases.to_vec();
+            for c in &mut cases {
+                c.test = "changed".to_owned();
                 for data in c.files.values_mut() {
                     data.clear();
                 }
@@ -207,9 +209,9 @@ pub fn mutating_check() -> Check {
     }
 }
 
-/// Whether Go's cellLead, `^[A-Z]+[0-9]+: `, matches `data`: a cell's name,
+/// Whether Go's refLead, `^[A-Z]+[0-9]+: `, matches `data`: a case's name,
 /// then a colon and a space, at its start.
-fn cell_lead(data: &[u8]) -> bool {
+fn ref_lead(data: &[u8]) -> bool {
     let letters = data.iter().take_while(|b| b.is_ascii_uppercase()).count();
     let digits = data[letters..]
         .iter()
@@ -218,22 +220,22 @@ fn cell_lead(data: &[u8]) -> bool {
     letters > 0 && digits > 0 && data[letters + digits..].starts_with(b": ")
 }
 
-/// Requires every error.txt to start with the cell it is about, as "A1: ". A cell a gaps line marks is excused. Each such cell
+/// Requires every error.txt to start with the cell it is about, as "A1: ". A case a gaps line marks is excused. Each such case
 /// is a finding, with its gap, whatever its outcome, so the findings
-/// record every cell's Gap. Go: locatedCheck.
+/// record every case's Gap. Go: locatedCheck.
 pub fn located_check() -> Check {
     Check {
         name: Name::new("located"),
         description:
-            "Every cell's error starts with the cell it is about, but a known gap's.".to_owned(),
-        run: Rc::new(|cells| {
+            "Every case's error starts with the cell it is about, but a known gap's.".to_owned(),
+        run: Rc::new(|cases| {
             let (mut findings, mut unlocated) = (Vec::new(), Vec::new());
-            for c in cells {
-                let name = format!("{} {}", cell_case(c), c.column);
+            for c in cases {
+                let name = format!("{} {}", input_of(c), c.test);
                 if !c.gap.is_empty() {
                     findings.push(format!("{name} is a known gap: {}", c.gap));
                 } else if let Some(err) = c.files.get("error.txt")
-                    && !cell_lead(err)
+                    && !ref_lead(err)
                 {
                     unlocated.push(name);
                 }
@@ -251,14 +253,14 @@ pub fn located_check() -> Check {
 }
 
 /// echo_judged, which also fails a case whose error starts with no cell,
-/// which is what located requires of the cells it checks. Go: locatedEcho.
+/// which is what located requires of the cases it checks. Go: locatedEcho.
 pub fn located_echo() -> Suite<Script> {
     let mut s = echo_judged();
     let run = s.run;
     s.run = Rc::new(move |t, input: &Script| {
         run(t, input);
         if let Some(err) = steered_err()
-            && !cell_lead(err.as_bytes())
+            && !ref_lead(err.as_bytes())
         {
             t.error(format!("the error starts with no cell: {err}"));
         }
@@ -266,21 +268,21 @@ pub fn located_echo() -> Suite<Script> {
     s
 }
 
-/// Lists the path of each column from each corpus, as each of its cells
-/// gives it, so a cell whose path differs from its column's others' adds a
-/// finding. So does each lift on a cell's path that has no cell of the
-/// case, and a nearest lift whose cell of the case is built through other
-/// lifts than the rest of the cell's path, so it isn't the cell the cell
+/// Lists the path of each test from each corpus, as each of its cases
+/// gives it, so a case whose path differs from its test's others' adds a
+/// finding. So does each lift on a case's path that has no case of the
+/// input, and a nearest lift whose case of the input is built through other
+/// lifts than the rest of the case's path, so it isn't the case the case
 /// is built through. Go: pathsCheck.
 pub fn paths_check() -> Check {
     Check {
         name: Name::new("paths"),
-        description: "Lists the lifts each column's cells are built through, from each corpus, each lift on a cell's path with no cell of the case, and each nearest lift whose cell is built otherwise.".to_owned(),
-        run: Rc::new(|cells| {
-            // "<case> <column>" → its cell's path.
+        description: "Lists the lifts each test's cases are built through, from each corpus, each lift on a case's path with no case of the input, and each nearest lift whose case is built otherwise.".to_owned(),
+        run: Rc::new(|cases| {
+            // "<input> <test>" → its case's path.
             let mut paths: HashMap<String, &[String]> = HashMap::new();
-            for c in cells {
-                paths.insert(format!("{} {}", cell_case(c), c.column), &c.path);
+            for c in cases {
+                paths.insert(format!("{} {}", input_of(c), c.test), &c.path);
             }
             let show = |path: &[String]| {
                 if path.is_empty() {
@@ -290,26 +292,26 @@ pub fn paths_check() -> Check {
                 }
             };
             let mut findings = Vec::new();
-            for c in cells {
+            for c in cases {
                 findings.push(format!(
                     "{} {}: through {}",
                     c.r#type,
-                    c.column,
+                    c.test,
                     show(&c.path)
                 ));
                 for (i, l) in c.path.iter().enumerate() {
-                    match paths.get(&format!("{} {l}", cell_case(c))) {
+                    match paths.get(&format!("{} {l}", input_of(c))) {
                         None => findings.push(format!(
-                            "{} {}: {l} has no cell of {}",
+                            "{} {}: {l} has no case of {}",
                             c.r#type,
-                            c.column,
-                            cell_case(c)
+                            c.test,
+                            input_of(c)
                         )),
                         Some(p) if i == 0 && *p != &c.path[1..] => findings.push(format!(
-                            "{} {}: {l}'s cell of {} is built through {}, and the cell through {} past it",
+                            "{} {}: {l}'s case of {} is built through {}, and the case through {} past it",
                             c.r#type,
-                            c.column,
-                            cell_case(c),
+                            c.test,
+                            input_of(c),
                             show(p),
                             show(&c.path[1..])
                         )),
@@ -322,18 +324,18 @@ pub fn paths_check() -> Check {
     }
 }
 
-/// Changes the paths of the cells it reads, which no other check sees. Its
+/// Changes the paths of the cases it reads, which no other check sees. Its
 /// name sorts before paths_check's, so it runs first. Go:
-/// pathMutatingCheck, which changes the copy of the cells it is given; a
-/// check here reads the cells by reference, so it changes a copy of its
+/// pathMutatingCheck, which changes the copy of the cases it is given; a
+/// check here reads the cases by reference, so it changes a copy of its
 /// own.
 pub fn path_mutating_check() -> Check {
     Check {
         name: Name::new("alters-paths"),
-        description: "Changes the paths of the cells it reads, and finds nothing.".to_owned(),
-        run: Rc::new(|cells| {
-            let mut cells = cells.to_vec();
-            for c in &mut cells {
+        description: "Changes the paths of the cases it reads, and finds nothing.".to_owned(),
+        run: Rc::new(|cases| {
+            let mut cases = cases.to_vec();
+            for c in &mut cases {
                 for l in &mut c.path {
                     *l = "changed".to_owned();
                 }
@@ -345,46 +347,46 @@ pub fn path_mutating_check() -> Check {
 
 /// Lists what a page made of evaluate's cases that ran shows. It leaves out
 /// each case a gaps line marks, and each case built through a lift's case
-/// a gaps line marks: the line freezes the lift's case, and the lift's
+/// a gaps line marks: the line marks the lift's case, and the lift's
 /// product still reaches the cases past it, which may be built on what the
 /// gap says is wrong. Go: pageCheck.
 pub fn page_check() -> Check {
     Check {
         name: Name::new("page"),
         description: "Lists what a page of evaluate's cases that ran shows, leaving out each known gap and each case built through one.".to_owned(),
-        run: Rc::new(|cells| {
-            // A cell, by its case and its column.
+        run: Rc::new(|cases| {
+            // A case, by its input and its test.
             let mut gapped = HashSet::new();
-            for c in cells {
+            for c in cases {
                 if !c.gap.is_empty() {
-                    gapped.insert(format!("{} {}", cell_case(c), c.column));
+                    gapped.insert(format!("{} {}", input_of(c), c.test));
                 }
             }
             let mut findings = Vec::new();
-            for c in cells {
+            for c in cases {
                 let ran = matches!(
                     c.outcome,
                     Some(Outcome::Passed { .. } | Outcome::Failed { .. })
                 );
-                if c.column != "evaluate" || !ran {
+                if c.test != "evaluate" || !ran {
                     continue;
                 }
                 let through: Vec<&str> = c
                     .path
                     .iter()
-                    .filter(|l| gapped.contains(&format!("{} {l}", cell_case(c))))
+                    .filter(|l| gapped.contains(&format!("{} {l}", input_of(c))))
                     .map(String::as_str)
                     .collect();
                 if !c.gap.is_empty() {
-                    findings.push(format!("{}: left out, a known gap", cell_case(c)));
+                    findings.push(format!("{}: left out, a known gap", input_of(c)));
                 } else if !through.is_empty() {
                     findings.push(format!(
                         "{}: left out, built through the known gaps of {}",
-                        cell_case(c),
+                        input_of(c),
                         through.join(", ")
                     ));
                 } else {
-                    findings.push(format!("{}: shown", cell_case(c)));
+                    findings.push(format!("{}: shown", input_of(c)));
                 }
             }
             Ok(findings)
@@ -460,7 +462,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         perturbations([
             perturbation_type().into(),
             own![echo_judged(), looped(), upper()].into(),
-            cells_check().into(),
+            cases_check().into(),
             unsorted_check().into(),
             mutating_check().into(),
         ])
@@ -505,9 +507,9 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         let mut r = register![
             project(),
             perturbation_type(),
-            own![with_name(echo_judged(), "copy"), cells_check()],
+            own![with_name(echo_judged(), "copy"), cases_check()],
         ];
-        r.register(sheets_props());
+        r.register(sheets_flaws());
         r
     }),
     ("check-error", || {
@@ -548,7 +550,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("check-bad-name", || {
         checks([
             own![echo()].into(),
-            steered_check("Cells", Vec::new(), None).into(),
+            steered_check("Cases", Vec::new(), None).into(),
         ])
     }),
     ("check-twice", || {

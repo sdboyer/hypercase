@@ -1,23 +1,23 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The harness: a run of [`main`](crate::main) as libtest-mimic's tests,
-//! one per cell and one per corpus check, and the record stream of what it
+//! one per case and one per corpus check, and the record stream of what it
 //! did ([`records`](crate::records)). It ports no Go file: Go's hypercase
-//! runs its cells as subtests of a `testing.T`.
+//! runs its inputs and cases as subtests of a `testing.T`.
 //!
 //! The runner plans the whole run before any of it runs, since libtest-mimic
 //! takes its tests whole. A [`Plan`] is a tree of nodes: the run itself, its
 //! corpora, their archives, the archives' variants and the corpus checks,
-//! whose leaves are the tests, the cells and the checks. The work of a node
+//! whose leaves are the tests, the cases and the checks. The work of a node
 //! that is no test, such as an archive's writes in an update, has its place
 //! among the tests. libtest-mimic runs the tests in order, on the main
-//! thread, and each test, once its cell has run, runs the work that comes
+//! thread, and each test, once its case has run, runs the work that comes
 //! before the next test the harness runs. So the run does what it would do
 //! node by node, whichever tests the harness's filter leaves out.
 //!
-//! A node reports through its handle, a [`CellRun`] for a cell and a
-//! [`NodeRun`] for any other: it logs a message, fails, or skips. A cell
-//! fails only with a [`CellFailure`], which only `report` makes. A test
+//! A node reports through its handle, a [`CaseRun`] for a case and a
+//! [`NodeRun`] for any other: it logs a message, fails, or skips. A case
+//! fails only with a [`CaseFailure`], which only `report` makes. A test
 //! fails, skips or passes as its node does, and carries its node's
 //! messages; another node's messages print as the run gives them. A failed
 //! node fails the run, so the process exits as libtest-mimic's does when a
@@ -31,7 +31,7 @@ use std::panic::{self, AssertUnwindSafe};
 use libtest_mimic::{Arguments, Completion, Failed, Trial};
 
 use crate::archive::{self, InputKind};
-use crate::closing::CellFailure;
+use crate::closing::CaseFailure;
 use crate::records::{Record, Status, Stream};
 
 /// What the harness's arguments select: Go's `-run`, here the filter,
@@ -63,29 +63,30 @@ enum Kind {
     /// The run itself. Go: the testing.T that Test gets.
     Root,
     /// A corpus, by its directory under testdata/. Go: runCorpora's
-    /// t.Run(p.root.dir) (run.go:411).
+    /// t.Run(p.root.dir) (run.go:451).
     Corpus,
     /// An archive, by its name. Go: runCorpora's t.Run(pc.name)
-    /// (run.go:413).
+    /// (run.go:453).
     Archive,
     /// One of an archive's variants, as `variant/<name>` or
-    /// `perturbation/<name>`. Go: runCase's t.Run(v.caseName()) (run.go:568).
+    /// `perturbation/<name>`. Go: runArchive's t.Run(v.inputName())
+    /// (run.go:698).
     Variant,
-    /// A cell, by its column's name. Go: runCells' t.Run(col.name)
-    /// (run.go:593).
-    Cell,
+    /// A case, by its test's name. Go: runCases' t.Run(test.name)
+    /// (run.go:777).
+    Case,
     /// The corpus checks. Go: runChecks' t.Run(archive.ChecksDir)
-    /// (checks.go:138).
+    /// (checks.go:192).
     Checks,
     /// A corpus check, by its name. Go: runChecks' t.Run(c.Name)
-    /// (checks.go:140).
+    /// (checks.go:194).
     Check,
 }
 
 impl Kind {
     /// Whether the node is a test of the harness.
     fn is_test(self) -> bool {
-        matches!(self, Kind::Cell | Kind::Check)
+        matches!(self, Kind::Case | Kind::Check)
     }
 
     /// The kinds of node a node of this kind may be below.
@@ -95,7 +96,7 @@ impl Kind {
             Kind::Corpus | Kind::Checks => &[Kind::Root],
             Kind::Archive => &[Kind::Corpus],
             Kind::Variant => &[Kind::Archive],
-            Kind::Cell => &[Kind::Archive, Kind::Variant],
+            Kind::Case => &[Kind::Archive, Kind::Variant],
             Kind::Check => &[Kind::Checks],
         }
     }
@@ -109,18 +110,18 @@ struct Info {
     path: Vec<String>,
 }
 
-/// What runs on a node that is no cell: its work, or a corpus check.
+/// What runs on a node that is no case: its work, or a corpus check.
 type NodeFn<S> = Box<dyn FnOnce(&mut S, &mut NodeRun<'_>)>;
 
-/// What runs as a cell.
-type CellFn<S> = Box<dyn FnOnce(&mut S, &mut CellRun<'_>)>;
+/// What runs as a case.
+type CaseFn<S> = Box<dyn FnOnce(&mut S, &mut CaseRun<'_>)>;
 
 /// One step of a run, in the order the run takes them.
 enum Entry<S> {
     /// Work on a node that is no test.
     Work(usize, NodeFn<S>),
-    /// A cell's test.
-    Cell(usize, CellFn<S>),
+    /// A case's test.
+    Case(usize, CaseFn<S>),
     /// A corpus check's test.
     Check(usize, NodeFn<S>),
     /// The end of a node that is no test, which gives its result.
@@ -204,15 +205,11 @@ impl<S: 'static> Plan<S> {
         self.entries.push(Entry::Work(self.current, Box::new(f)));
     }
 
-    /// Adds the cell of the column `column` of the case entered last, an
+    /// Adds the case of the test `test` of the input entered last, an
     /// archive's base or a variant, as a test.
-    pub(crate) fn cell(
-        &mut self,
-        column: &str,
-        f: impl FnOnce(&mut S, &mut CellRun<'_>) + 'static,
-    ) {
-        let id = self.node(Kind::Cell, segment(column));
-        self.entries.push(Entry::Cell(id, Box::new(f)));
+    pub(crate) fn case(&mut self, test: &str, f: impl FnOnce(&mut S, &mut CaseRun<'_>) + 'static) {
+        let id = self.node(Kind::Case, segment(test));
+        self.entries.push(Entry::Case(id, Box::new(f)));
     }
 
     /// Adds the corpus check `name`, in the corpus checks, as a test.
@@ -326,7 +323,7 @@ impl RunState {
     }
 }
 
-/// The handle through which a node that is no cell reports: the run
+/// The handle through which a node that is no case reports: the run
 /// itself, a corpus, an archive, a variant, the corpus checks, or a corpus
 /// check. Go: the node's testing.T, of which it has the methods that write
 /// a message, fail or skip, and Failed.
@@ -341,7 +338,7 @@ impl NodeRun<'_> {
         self.run.message(self.id, msg.to_string());
     }
 
-    /// Fails the node with a message, which is no cell's note: an error
+    /// Fails the node with a message, which is no case's note: an error
     /// of the run, an archive's or a check's. Go: t.Errorf.
     pub(crate) fn error(&mut self, msg: fmt::Arguments<'_>) {
         self.run.message(self.id, msg.to_string());
@@ -350,7 +347,7 @@ impl NodeRun<'_> {
 
     /// Fails the node with notes that [`report`](crate::closing::report)
     /// words, as a variant's are. Go: report, through the node's t.Errorf.
-    pub(crate) fn fail(&mut self, f: CellFailure) {
+    pub(crate) fn fail(&mut self, f: CaseFailure) {
         self.run.message(self.id, f.text().to_string());
         self.run.fail(self.id);
     }
@@ -368,36 +365,36 @@ impl NodeRun<'_> {
     }
 }
 
-/// The handle through which a cell reports. Its one way to fail is a
-/// [`CellFailure`], so a cell fails only with notes that
-/// [`report`](crate::closing::report) words. Go: the cell's testing.T, of
+/// The handle through which a case reports. Its one way to fail is a
+/// [`CaseFailure`], so a case fails only with notes that
+/// [`report`](crate::closing::report) words. Go: the case's testing.T, of
 /// which it has report's t.Errorf, t.Logf, t.Skipf and t.Failed.
-pub(crate) struct CellRun<'a> {
+pub(crate) struct CaseRun<'a> {
     run: &'a mut RunState,
     id: usize,
 }
 
-impl CellRun<'_> {
-    /// Fails the cell with notes that report words. Go: report, through the
-    /// cell's t.Errorf.
-    pub(crate) fn fail(&mut self, f: CellFailure) {
+impl CaseRun<'_> {
+    /// Fails the case with notes that report words. Go: report, through the
+    /// case's t.Errorf.
+    pub(crate) fn fail(&mut self, f: CaseFailure) {
         self.run.message(self.id, f.text().to_string());
         self.run.fail(self.id);
     }
 
-    /// Logs a message about the cell. Go: t.Logf.
+    /// Logs a message about the case. Go: t.Logf.
     pub(crate) fn log(&mut self, msg: fmt::Arguments<'_>) {
         self.run.message(self.id, msg.to_string());
     }
 
-    /// Skips the cell, saying why. What does the skipping returns at once.
+    /// Skips the case, saying why. What does the skipping returns at once.
     /// Go: t.Skipf.
     pub(crate) fn skip(&mut self, reason: fmt::Arguments<'_>) {
         self.run.message(self.id, reason.to_string());
         self.run.nodes[self.id].skipped = true;
     }
 
-    /// Whether the cell failed. Go: t.Failed.
+    /// Whether the case failed. Go: t.Failed.
     pub(crate) fn failed(&self) -> bool {
         self.run.nodes[self.id].failed
     }
@@ -483,7 +480,7 @@ impl<S: 'static> Session<S> {
         let mut tests = Vec::new();
         let mut trials = Vec::new();
         for (i, e) in entries.iter().enumerate() {
-            if let Entry::Cell(id, _) | Entry::Check(id, _) = e {
+            if let Entry::Case(id, _) | Entry::Check(id, _) = e {
                 let k = tests.len();
                 tests.push(i);
                 trials.push(Trial::ignorable_test(
@@ -515,7 +512,7 @@ impl<S: 'static> Session<S> {
             .copied()
             .find(|&e| {
                 let id = match &self.entries[e] {
-                    Some(Entry::Cell(id, _) | Entry::Check(id, _)) => *id,
+                    Some(Entry::Case(id, _) | Entry::Check(id, _)) => *id,
                     _ => return false,
                 };
                 self.run.nodes[id].selected
@@ -551,7 +548,7 @@ impl<S: 'static> Session<S> {
 
 impl<S: 'static> Driver for Session<S> {
     /// Runs the `k`th test: first what the run reaches before it, then its
-    /// cell or check, and then, unless it panicked, what comes before the
+    /// case or check, and then, unless it panicked, what comes before the
     /// next test the harness runs.
     fn test(&mut self, k: usize) -> Result<Completion, Failed> {
         let e = self.tests[k];
@@ -559,13 +556,13 @@ impl<S: 'static> Driver for Session<S> {
         self.cursor = e + 1;
         let entry = self.entries[e].take().expect("a test runs once");
         let id = match &entry {
-            Entry::Cell(id, _) | Entry::Check(id, _) => *id,
-            _ => unreachable!("a test's entry is a cell's or a check's"),
+            Entry::Case(id, _) | Entry::Check(id, _) => *id,
+            _ => unreachable!("a test's entry is a case's or a check's"),
         };
         self.run.test = Some((id, Vec::new()));
         let (state, run) = (&mut self.state, &mut self.run);
         let ran = panic::catch_unwind(AssertUnwindSafe(|| match entry {
-            Entry::Cell(id, f) => f(state, &mut CellRun { run, id }),
+            Entry::Case(id, f) => f(state, &mut CaseRun { run, id }),
             Entry::Check(id, f) => f(state, &mut NodeRun { run, id }),
             _ => unreachable!(),
         }));
@@ -620,7 +617,7 @@ fn drive(k: usize) -> Result<Completion, Failed> {
 /// the process with its status.
 ///
 /// `plan` plans the run: it reports on the run's root, through the
-/// [`NodeRun`] it is given, what it finds before any cell runs, and returns
+/// [`NodeRun`] it is given, what it finds before any case runs, and returns
 /// the plan of the rest.
 pub(crate) fn main<S: 'static>(plan: impl FnOnce(&mut NodeRun<'_>, &Selection) -> Plan<S>) -> ! {
     let code = execute(Arguments::from_args(), Stream::from_env(), plan);
@@ -809,11 +806,11 @@ mod tests {
     /// What ran, in order, as the plans below record it.
     type Steps = Vec<String>;
 
-    /// A plan over two corpora: script, whose archive twice has a cell per
-    /// column, echo and shout, and a variant with an echo cell, and whose
-    /// archive blank has none; and grid, whose archive sheet has one cell.
+    /// A plan over two corpora: script, whose archive twice has a case per
+    /// test, echo and shout, and a variant with an echo case, and whose
+    /// archive blank has none; and grid, whose archive sheet has one case.
     /// Then the corpus check coverage. Each step pushes its name onto the
-    /// state, and the cells act as their names say.
+    /// state, and the cases act as their names say.
     fn matrix(_: &mut NodeRun<'_>, _: &Selection) -> Plan<Steps> {
         let mut p = Plan::new(Vec::new());
         p.work(|s: &mut Steps, root| {
@@ -822,13 +819,13 @@ mod tests {
         });
         p.corpus("script");
         p.archive("twice");
-        p.cell("echo", |s: &mut Steps, c| {
+        p.case("echo", |s: &mut Steps, c| {
             s.push("echo".into());
             c.log(format_args!("echo ran"));
         });
-        p.cell("shout", |s: &mut Steps, c| {
+        p.case("shout", |s: &mut Steps, c| {
             s.push("shout".into());
-            c.fail(CellFailure::of_text("script/twice: shout fails"));
+            c.fail(CaseFailure::of_text("script/twice: shout fails"));
             c.log(format_args!("stack of the panic:\nat shout"));
         });
         p.variant(InputKind::Variant, "cycle");
@@ -836,15 +833,15 @@ mod tests {
             s.push("cycle before".into());
             assert!(!v.failed());
         });
-        p.cell("echo", |s: &mut Steps, c| {
+        p.case("echo", |s: &mut Steps, c| {
             s.push("cycle echo".into());
             c.skip(format_args!(
-                "script/twice/variant/cycle: echo's probe says the case isn't for it: no"
+                "script/twice/variant/cycle: echo's probe says the input isn't for it: no"
             ));
         });
         p.work(|s: &mut Steps, v| {
             s.push("cycle after".into());
-            assert!(!v.failed(), "a skipped cell fails no variant");
+            assert!(!v.failed(), "a skipped case fails no variant");
         });
         p.end();
         p.work(|s: &mut Steps, a| {
@@ -862,7 +859,7 @@ mod tests {
         });
         p.corpus("grid");
         p.archive("sheet");
-        p.cell("echo", |s: &mut Steps, _| s.push("grid echo".into()));
+        p.case("echo", |s: &mut Steps, _| s.push("grid echo".into()));
         p.end();
         p.end();
         p.work(|s: &mut Steps, root| {
@@ -879,7 +876,7 @@ mod tests {
         p
     }
 
-    /// The plan's cells and checks are tests named by their paths, as Go
+    /// The plan's cases and checks are tests named by their paths, as Go
     /// names its subtests below TestCorpus, and in the order of the run.
     #[test]
     fn tests_are_named_by_their_paths() {
@@ -947,7 +944,7 @@ mod tests {
                 res("script twice shout", Fail),
                 msg(
                     "script twice variant/cycle echo",
-                    "script/twice/variant/cycle: echo's probe says the case isn't for it: no"
+                    "script/twice/variant/cycle: echo's probe says the input isn't for it: no"
                 ),
                 res("script twice variant/cycle echo", Skip),
                 res("script twice variant/cycle", Pass),
@@ -973,7 +970,7 @@ mod tests {
         for want in [
             "test script/twice/echo ... ok",
             "test script/twice/shout ... FAILED",
-            "test script/twice/variant/cycle/echo ... ignored (script/twice/variant/cycle: echo's probe says the case isn't for it: no)",
+            "test script/twice/variant/cycle/echo ... ignored (script/twice/variant/cycle: echo's probe says the input isn't for it: no)",
             "test checks/coverage ... FAILED",
             "---- script/twice/shout ----\nscript/twice: shout fails\nstack of the panic:\nat shout\n",
             "test result: FAILED. 2 passed; 2 failed; 1 ignored; 0 measured; 0 filtered out;",
@@ -989,7 +986,7 @@ mod tests {
             let mut p = Plan::new(());
             p.corpus("script");
             p.archive("twice");
-            p.cell("echo", |_, _| {});
+            p.case("echo", |_, _| {});
             p.work(|_, a| {
                 a.error(format_args!(
                     "writing testdata/script/twice.txtar: the disk is full"
@@ -1024,7 +1021,7 @@ mod tests {
     }
 
     /// A run with no test runs its work and ends, and so does one whose
-    /// planning finds the run fails before any cell.
+    /// planning finds the run fails before any case.
     #[test]
     fn a_run_without_tests_runs_its_work() {
         let plan = |root: &mut NodeRun<'_>, _: &Selection| {
@@ -1102,7 +1099,7 @@ mod tests {
                 msg("", "planned script"),
                 msg(
                     "script twice variant/cycle echo",
-                    "script/twice/variant/cycle: echo's probe says the case isn't for it: no"
+                    "script/twice/variant/cycle: echo's probe says the input isn't for it: no"
                 ),
                 res("script twice variant/cycle echo", Skip),
                 res("script twice variant/cycle", Pass),
@@ -1180,7 +1177,7 @@ mod tests {
             p.work(|_, _| panic!("a listing runs no work"));
             p.corpus("script");
             p.archive("twice");
-            p.cell("echo", |_, _| panic!("a listing runs no test"));
+            p.case("echo", |_, _| panic!("a listing runs no test"));
             p.end();
             p.end();
             p.work(|_, _| panic!("a listing runs nothing after"));
@@ -1201,14 +1198,14 @@ mod tests {
             let mut p = Plan::new(());
             p.corpus("script");
             p.archive("a");
-            p.cell("echo", |_, c| {
+            p.case("echo", |_, c| {
                 c.log(format_args!("before the panic"));
                 panic!("not yet implemented");
             });
             p.work(|_, a| a.log(format_args!("a's work")));
             p.end();
             p.archive("b");
-            p.cell("echo", |_, _| panic!("again"));
+            p.case("echo", |_, _| panic!("again"));
             p.work(|_, b| b.log(format_args!("b's work")));
             p.end();
             p.end();
@@ -1239,11 +1236,11 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "the plan puts the Cell script/echo in a Corpus")]
-    fn a_cell_belongs_to_a_case() {
+    #[should_panic(expected = "the plan puts the Case script/echo in a Corpus")]
+    fn a_case_belongs_to_an_input() {
         let mut p = Plan::new(());
         p.corpus("script");
-        p.cell("echo", |_, _| {});
+        p.case("echo", |_, _| {});
     }
 
     #[test]
@@ -1252,8 +1249,8 @@ mod tests {
         let mut p = Plan::new(());
         p.corpus("script");
         p.archive("twice");
-        p.cell("echo", |_, _| {});
-        p.cell("echo", |_, _| {});
+        p.case("echo", |_, _| {});
+        p.case("echo", |_, _| {});
     }
 
     #[test]

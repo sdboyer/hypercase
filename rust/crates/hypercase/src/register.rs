@@ -12,19 +12,19 @@ use crate::inputs::{check_inputs, check_product_inputs};
 use crate::internal::erase;
 use crate::perturbations::{self, check_perturbations};
 use crate::run::STDOUT_FILE;
-use crate::suite::{Column, RegisteredLift, RegisteredType, Ty, fs_type, lift_column};
+use crate::suite::{RegisteredLift, RegisteredType, Test, Ty, fs_type, lift_test};
 use crate::toolchain::ROOT;
 use crate::{Check, FileLift, Lift, RawSuite, Suite};
 
 /// What a package declares to hypercase, which its corpus test target
 /// builds in the function it passes to [`main`](crate::main): its project,
-/// its properties, its corpus types, its suites, its corpus checks and its
+/// its flaws, its corpus types, its suites, its corpus checks and its
 /// options, among them the tests it owns and the lifts it uses. A suite
 /// registered directly is one the package owns, as one given to [`own`] is.
 ///
 /// A refusal, such as two tests with one name, panics with the message
 /// the framework would otherwise print, so no case runs. A check that needs
-/// the whole set, such as a perturbation's gives naming a property, or the
+/// the whole set, such as a perturbation's gives naming a flaw, or the
 /// paths from the corpus types to the types the tests consume, waits until
 /// the registration is complete, and fails the run before any case runs.
 ///
@@ -58,15 +58,15 @@ impl Registration {
     /// Registers each item, in order. Go: Register, which a package calls
     /// from its init functions; here the registration is built in the
     /// function the test target passes to [`main`](crate::main), before any
-    /// cell runs, so Go's refusal of a Register once a test started has no
+    /// case runs, so Go's refusal of a Register once a test started has no
     /// counterpart.
     pub fn register(&mut self, items: impl IntoIterator<Item = Item>) -> &mut Registration {
         for item in items {
             match item.0 {
                 ItemKind::Project(p) => self.reg.add_project(p),
-                ItemKind::Flaw(p) => self.reg.add_property(p),
+                ItemKind::Flaw(p) => self.reg.add_flaw(p),
                 ItemKind::Option(o) => (o.apply)(&mut self.reg),
-                ItemKind::Suite(c) => self.reg.add_column(c),
+                ItemKind::Suite(c) => self.reg.add_test(c),
                 ItemKind::Check(c) => self.reg.add_check(c),
                 ItemKind::Type(e) => self.reg.add_type(e),
             }
@@ -89,7 +89,7 @@ enum ItemKind {
     Project(Project),
     Flaw(Flaw),
     Type(erase::Type),
-    Suite(Column),
+    Suite(Test),
     Check(Check),
     Option(RegisterOption),
 }
@@ -114,13 +114,13 @@ impl<T: CorpusType> From<Type<T>> for Item {
 
 impl<T: 'static> From<Suite<T>> for Item {
     fn from(s: Suite<T>) -> Item {
-        Item(ItemKind::Suite(s.column()))
+        Item(ItemKind::Suite(s.test()))
     }
 }
 
 impl From<RawSuite> for Item {
     fn from(s: RawSuite) -> Item {
-        Item(ItemKind::Suite(s.column()))
+        Item(ItemKind::Suite(s.test()))
     }
 }
 
@@ -150,7 +150,7 @@ pub struct RegisterOption {
 pub struct Owned(OwnedKind);
 
 enum OwnedKind {
-    Suite(Column),
+    Suite(Test),
     Lift(RegisteredLift),
     Perturbation(erase::Perturbation),
     Check(Check),
@@ -158,13 +158,13 @@ enum OwnedKind {
 
 impl<T: 'static> From<Suite<T>> for Owned {
     fn from(s: Suite<T>) -> Owned {
-        Owned(OwnedKind::Suite(s.column()))
+        Owned(OwnedKind::Suite(s.test()))
     }
 }
 
 impl From<RawSuite> for Owned {
     fn from(s: RawSuite) -> Owned {
-        Owned(OwnedKind::Suite(s.column()))
+        Owned(OwnedKind::Suite(s.test()))
     }
 }
 
@@ -243,13 +243,13 @@ impl<In: 'static, Out: CorpusType> From<FileLift<In, Out>> for Used {
 /// those inputs differs from what the update wrote, until the workspace's
 /// update rewrites them. A corpus type the package registers lists each,
 /// and one package owns each perturbation. Go: Own.
-pub fn own(columns: impl IntoIterator<Item = Owned>) -> RegisterOption {
-    let columns: Vec<Owned> = columns.into_iter().collect();
+pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
+    let tests: Vec<Owned> = tests.into_iter().collect();
     RegisterOption {
         apply: Box::new(move |r: &mut Registrations| {
-            for item in columns {
+            for item in tests {
                 match item.0 {
-                    OwnedKind::Suite(c) => r.add_column(c),
+                    OwnedKind::Suite(c) => r.add_test(c),
                     OwnedKind::Check(c) => r.add_check(c),
                     OwnedKind::Lift(mut l) => {
                         l.owned = true;
@@ -317,9 +317,9 @@ pub fn root(dir: &str) -> RegisterOption {
 /// The option that registers the root-package check for the package's
 /// corpus root. One package per corpus root registers it: for the
 /// workspace-root corpus, the workspace's root package. [`main`](crate::main)
-/// runs the check first, before the package's cells. It reads every
+/// runs the check first, before the package's cases. It reads every
 /// package's registry and every archive under the root, and reports what
-/// no column owns. Go: RootPackage.
+/// no test owns. Go: RootPackage.
 pub fn root_package() -> RegisterOption {
     RegisterOption {
         apply: Box::new(|r: &mut Registrations| {
@@ -338,12 +338,12 @@ pub fn root_package() -> RegisterOption {
 /// mutex and no "started" flag.
 pub(crate) struct Registrations {
     pub(crate) project: Option<Project>,
-    pub(crate) properties: Vec<Flaw>,
+    pub(crate) flaws: Vec<Flaw>,
     pub(crate) types: Vec<Rc<RegisteredType>>,
     /// The lifts, owned and used.
     pub(crate) lifts: Vec<Rc<RegisteredLift>>,
     /// The owned suites and lifts.
-    pub(crate) columns: Vec<Rc<Column>>,
+    pub(crate) tests: Vec<Rc<Test>>,
     /// The perturbations given to [`own`].
     pub(crate) owned_perturbations: Vec<Rc<perturbations::Perturbation>>,
     pub(crate) checks: Vec<Check>,
@@ -357,10 +357,10 @@ impl Default for Registrations {
     fn default() -> Registrations {
         Registrations {
             project: None,
-            properties: Vec::new(),
+            flaws: Vec::new(),
             types: Vec::new(),
             lifts: Vec::new(),
-            columns: Vec::new(),
+            tests: Vec::new(),
             owned_perturbations: Vec::new(),
             checks: Vec::new(),
             root: ".".to_owned(),
@@ -382,24 +382,24 @@ impl Registrations {
         self.project = Some(p);
     }
 
-    /// Go: addProperty, whose check of the name is Name's.
-    fn add_property(&mut self, p: Flaw) {
-        for o in &self.properties {
+    /// Go: addFlaw, whose check of the name is Name's.
+    fn add_flaw(&mut self, p: Flaw) {
+        for o in &self.flaws {
             if o.name == p.name {
                 refuse(&format!(
-                    "two properties are named {}. Register each property once.",
+                    "two flaws are named {}. Register each flaw once.",
                     p.name
                 ));
             }
         }
-        self.properties.push(p);
+        self.flaws.push(p);
     }
 
-    /// Go: addColumn. A suite's name, its corpus's and its classifier's are
+    /// Go: addTest. A suite's name, its corpus's and its classifier's are
     /// Names, its run and its classifier's function are required fields, and
     /// only a suite over the raw input view names a corpus, so Go's refusals
     /// of those don't arise.
-    pub(crate) fn add_column(&mut self, c: Column) {
+    pub(crate) fn add_test(&mut self, c: Test) {
         if c.consumes == fs_type() && c.corpus.is_empty() {
             refuse(&format!(
                 "the suite {} consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a corpus type.",
@@ -419,8 +419,8 @@ impl Registrations {
         }
         check_patterns("suite", &c.name, &c.outputs);
         check_inputs("suite", &c.name, &c.outputs);
-        self.check_column_name("suite", &c.name, &c.describe());
-        self.columns.push(Rc::new(c));
+        self.check_test_name("suite", &c.name, &c.describe());
+        self.tests.push(Rc::new(c));
     }
 
     /// Go: addLift. A lift's name is a Name, and its run a required field,
@@ -471,24 +471,24 @@ impl Registrations {
                 ));
             }
         }
-        self.check_column_name("lift", &l.name, &l.describe());
+        self.check_test_name("lift", &l.name, &l.describe());
         let l = Rc::new(l);
         self.lifts.push(l.clone());
         if l.owned {
-            self.columns.push(Rc::new(lift_column(&l)));
+            self.tests.push(Rc::new(lift_test(&l)));
         }
     }
 
-    fn check_column_name(&self, kind: &str, name: &str, what: &str) {
+    fn check_test_name(&self, kind: &str, name: &str, what: &str) {
         if name == VARIANT || name == PERTURBATION {
             refuse(&format!(
-                "the {kind} name {name} is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the {kind}."
+                "the {kind} name {name} is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the {kind}."
             ));
         }
-        for c in &self.columns {
+        for c in &self.tests {
             if c.name == name {
                 refuse(&format!(
-                    "two columns are named {name}: {}, and {what}. Column names are unique; rename one.",
+                    "two tests are named {name}: {}, and {what}. Test names are unique; rename one.",
                     c.describe()
                 ));
             }
@@ -496,7 +496,7 @@ impl Registrations {
         for l in &self.lifts {
             if l.name == name {
                 refuse(&format!(
-                    "two columns are named {name}: {}, and {what}. Column names are unique; rename one.",
+                    "two tests are named {name}: {}, and {what}. Test names are unique; rename one.",
                     l.describe()
                 ));
             }
@@ -553,7 +553,7 @@ impl Registrations {
                 ));
             }
         }
-        for c in &self.columns {
+        for c in &self.tests {
             if c.corpus == t.dir {
                 refuse_corpus_of_type(c, &t);
             }
@@ -577,7 +577,7 @@ pub(crate) fn check_listed(what: &str, field: &str, ps: &[Flaw]) {
         for q in &ps[..i] {
             if p.name == q.name {
                 refuse(&format!(
-                    "{what} {} {} twice. List each property once.",
+                    "{what} {} {} twice. List each flaw once.",
                     field.to_lowercase(),
                     p.name
                 ));
@@ -632,7 +632,7 @@ fn valid_pattern(p: &str) -> bool {
     jenny::fs::r#match(p, "").is_ok() && valid_path(p) && p != "."
 }
 
-fn refuse_corpus_of_type(c: &Column, t: &RegisteredType) -> ! {
+fn refuse_corpus_of_type(c: &Test, t: &RegisteredType) -> ! {
     refuse(&format!(
         "the suite {} names the Corpus {}, and the corpus type {} declares that directory. An archive's directory gives its type: make the suite consume {}, or a stage it reaches, and remove Corpus.",
         c.name, t.dir, t.go_type, t.go_type
@@ -646,7 +646,7 @@ pub(crate) fn refuse(msg: &str) -> ! {
 }
 
 // Go's inTest, the stack walk that refuses a Register once a test started,
-// has no counterpart: a registration is complete before main runs a cell.
+// has no counterpart: a registration is complete before main runs a case.
 // Go's updateVarRE is decl::UpdateVar's constructor's, and nameRule and
 // validName are archive's NAME_RULE and valid_name.
 

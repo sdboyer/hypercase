@@ -14,10 +14,10 @@ use crate::internal::revmap;
 use crate::perturbations::PlannedVariant;
 use crate::register::refuse;
 use crate::run::{
-    ACase, Called, ERROR_FILE, FAILURE_FILE, Hooks, OUTCOME_FILE, Runner, and_list, call,
+    AnInput, Called, ERROR_FILE, FAILURE_FILE, Hooks, OUTCOME_FILE, Runner, and_list, call,
 };
 use crate::stages::{LiftRun, nothing};
-use crate::suite::{Column, RegisteredLift};
+use crate::suite::{RegisteredLift, Test};
 
 /// What an output declaration's Inputs states. Go: statement, whose
 /// statesOther, a value of decl.Inputs' kind that is none of its
@@ -42,8 +42,8 @@ pub(crate) fn stated(i: Option<&Inputs>) -> Statement {
     }
 }
 
-/// Refuses the Inputs of a column's output declarations that break a rule
-/// of their own, as the column is registered.
+/// Refuses the Inputs of a test's output declarations that break a rule
+/// of their own, as the test is registered.
 pub(crate) fn check_inputs(kind: &str, name: &str, outputs: &[Output]) {
     for o in outputs {
         let matches = jenny::fs::r#match(&o.pattern, ERROR_FILE).unwrap_or(false);
@@ -136,7 +136,7 @@ impl Runner {
                 }
             }
         }
-        for c in &self.columns {
+        for c in &self.tests {
             check(t, c.kind(), &c.name, &c.outputs);
         }
         if self.hooks.positions.is_none() && !positioned.is_empty() {
@@ -153,8 +153,8 @@ impl Runner {
     }
 }
 
-/// Where the files of a cell's input view are committed: each in `dir`,
-/// less those the case lays over its base, in `over`. Go: origin.
+/// Where the files of a case's input view are committed: each in `dir`,
+/// less those the input lays over its base, in `over`. Go: origin.
 pub(crate) struct Origin {
     pub(crate) view: View,
     /// The section prefix of the view's files: the base's in/, or a bytes
@@ -228,7 +228,7 @@ pub(crate) fn via_origin(l: &RegisteredLift, prefix: &str, product: &BTreeMap<St
     }
 }
 
-/// What is wrong with a range of a cell's input view. Go: rangeFault, whose
+/// What is wrong with a range of a case's input view. Go: rangeFault, whose
 /// rangeNegative has no counterpart: a decl::Range's lines are unsigned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RangeFault {
@@ -260,11 +260,11 @@ impl RangeFault {
                 quote(&r.path)
             ),
             RangeFault::Dir => format!(
-                "{} is a directory of the input view the cell ran on, not a file",
+                "{} is a directory of the input view the case ran on, not a file",
                 r.path
             ),
             RangeFault::Absent => {
-                format!("the input view the cell ran on has no file {}", r.path)
+                format!("the input view the case ran on has no file {}", r.path)
             }
             RangeFault::Half => format!(
                 "its Start is {} and its End {}: Start and End both 0 is the whole file, and lines count from 1",
@@ -349,7 +349,7 @@ pub(crate) fn line_count(data: &[u8]) -> usize {
     n
 }
 
-/// A file a cell's inputs file maps: its path under out/<column>/, or in a
+/// A file a case's inputs file maps: its path under out/<test>/, or in a
 /// file lift's product, its section, and its declaration.
 struct Mapped<'a> {
     rel: String,
@@ -359,11 +359,11 @@ struct Mapped<'a> {
 }
 
 impl Runner {
-    /// A cell's inputs file, which maps each file of the cell but its
+    /// A case's inputs file, which maps each file of the case but its
     /// outcome and its failure to the lines
     /// of its input view it comes from: the file's data, whether it has
-    /// one, and whether a fault of the cell's Inputs or the project's
-    /// Positions keeps it from having one. A cell with a file no one judged,
+    /// one, and whether a fault of the case's Inputs or the project's
+    /// Positions keeps it from having one. A case with a file no one judged,
     /// or a declaration that states no Inputs, has none, with no fault. Go:
     /// mapInputs.
     #[allow(clippy::too_many_arguments)]
@@ -371,8 +371,8 @@ impl Runner {
         &self,
         hooks: &Hooks,
         ns: &mut Notes,
-        c: &ACase,
-        col: &Column,
+        c: &AnInput,
+        test: &Test,
         from: &Origin,
         files: &BTreeMap<String, Vec<u8>>,
         unjudged: &BTreeSet<String>,
@@ -389,13 +389,13 @@ impl Runner {
             }
             each.push(Mapped {
                 rel: p.clone(),
-                section: c.out(&col.name, p),
+                section: c.out(&test.name, p),
                 product: false,
-                decl: declaration(&col.outputs, p),
+                decl: declaration(&test.outputs, p),
             });
         }
         if let Some(lr) = lr {
-            let l = col.lift.as_ref().expect("a lift's column");
+            let l = test.lift.as_ref().expect("a lift's test");
             for p in lr.product.keys() {
                 each.push(Mapped {
                     rel: p.clone(),
@@ -423,15 +423,15 @@ impl Runner {
                 ranges: Vec::new(),
             };
             if f.product {
-                let l = col.lift.as_ref().expect("a lift's column");
+                let l = test.lift.as_ref().expect("a lift's test");
                 m.path = format!("{}{}", l.via_dir(""), f.rel).into_bytes();
             }
             let mut ranges = Vec::new();
-            let mut says = format!("The Inputs of {}'s output {}", col.name, f.decl.pattern);
+            let mut says = format!("The Inputs of {}'s output {}", test.name, f.decl.pattern);
             if f.product {
                 says = format!(
                     "The Inputs of {}'s product file {}",
-                    col.name, f.decl.pattern
+                    test.name, f.decl.pattern
                 );
             }
             let mut fix = Closing::new(format!("Fix {}'s Inputs.", f.decl.pattern), nothing());
@@ -439,7 +439,7 @@ impl Runner {
                 Some(Inputs::All) => m.all = true,
                 Some(Inputs::FromPositions) => {
                     if !out.panicked {
-                        says = format!("The project's Positions, on {}'s error,", col.name);
+                        says = format!("The project's Positions, on {}'s error,", test.name);
                         fix = Closing::new("Fix Positions.", nothing());
                         let positions = hooks.positions.as_ref().expect("the project's Positions");
                         let err = out.err.as_ref().expect("the error error.txt holds");
@@ -449,7 +449,7 @@ impl Runner {
                                 NoteKind::Fault,
                                 format!(
                                     "The project's Positions panicked on {}'s error: {}",
-                                    col.name, p.panic_value
+                                    test.name, p.panic_value
                                 ),
                                 fix,
                             );

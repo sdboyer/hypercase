@@ -23,7 +23,7 @@ use crate::toolchain::TEST_FILE;
 /// A corpus check: an assertion about a group of cases, read from their
 /// committed files. It never runs a suite, a lift or a perturbation. The
 /// package that registers it owns it, and [`main`](crate::main) runs it as
-/// the cell `checks/<name>`, once the package's cases have run.
+/// the case `checks/<name>`, once the package's cases have run.
 ///
 /// Its findings are a golden, `testdata/checks/<name>.txt` in the package's
 /// directory: one finding per line, sorted byte by byte, each once. A
@@ -35,7 +35,7 @@ pub struct Check {
     pub name: Name,
     /// What the check asserts. It is required.
     pub description: String,
-    /// Reads every case over the corpus root, frozen ones included, and
+    /// Reads every case over the corpus root, known gaps included, and
     /// returns the check's findings, each one line, not empty. An error is
     /// a requirement the cases violate: it fails every run, updates
     /// included, and an update then writes no findings. So does a panic.
@@ -43,13 +43,13 @@ pub struct Check {
 }
 
 /// A corpus check's function: [`Check::run`].
-pub type CheckFn = Rc<dyn Fn(&[Cell]) -> Result<Vec<String>, Error>>;
+pub type CheckFn = Rc<dyn Fn(&[Case]) -> Result<Vec<String>, Error>>;
 
 /// A case as a corpus check sees it, one input through one test: what the
 /// archives and the registries under the corpus root commit, read from
 /// disk.
 #[derive(Clone, Debug)]
-pub struct Cell {
+pub struct Case {
     /// The input's corpus, by its directory, `testdata/<type>/` under the
     /// corpus root.
     pub r#type: String,
@@ -57,9 +57,9 @@ pub struct Cell {
     pub archive: String,
     /// The input within the archive: "" for the archive's base, or
     /// `variant/<name>` or `perturbation/<name>` for one of its variants.
-    pub case: String,
+    pub input: String,
     /// The test's name.
-    pub column: String,
+    pub test: String,
     /// The case's committed outcome, or `None` when the case has no outcome
     /// file. Go: the zero Outcome.
     pub outcome: Option<Outcome>,
@@ -76,22 +76,22 @@ pub struct Cell {
     /// for a test that consumes its corpus type, and for a suite that runs
     /// over its corpus's raw input views.
     pub path: Vec<String>,
-    /// What the input states: the base's properties, a hand-written
-    /// variant's own, or what a perturbation gives and each property it keeps
+    /// What the input states: the base's flaws, a hand-written
+    /// variant's own, or what a perturbation gives and each flaw it keeps
     /// that the base states.
-    pub properties: Vec<String>,
+    pub flaws: Vec<String>,
     /// The case's committed files, the outcome among them, by their paths
-    /// under `out/<column>/`.
+    /// under `out/<test>/`.
     pub files: BTreeMap<String, Vec<u8>>,
     /// A file lift's committed product, by its files' paths under
-    /// `via/<column>/`, and empty when the input commits none. It is `None`
+    /// `via/<test>/`, and empty when the input commits none. It is `None`
     /// for every other test.
     pub product: Option<BTreeMap<String, Vec<u8>>>,
-    /// The text of the gaps line that marks the case, and so freezes it
-    /// while it has committed files: what is right, and the issue it waits
+    /// The text of the gaps line that marks the case, which no update
+    /// writes while it has committed files: what is right, and the issue it waits
     /// on. It is "" when no line marks the case. A hand-written variant's
     /// lines are its own gaps'; a perturbation's variant's are the base's that
-    /// start `perturbation/<name>`. The framework exempts no frozen case from
+    /// start `perturbation/<name>`. The framework exempts no known gap from
     /// a check: each check decides whether a known gap excuses a case. The
     /// line's bytes are read as UTF-8, each invalid sequence as U+FFFD,
     /// where Go's string holds them as they are.
@@ -101,7 +101,7 @@ pub struct Cell {
 /// A test as its package's registry records it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
-    pub kind: ColumnKind,
+    pub kind: TestKind,
     pub name: String,
     pub description: String,
     /// The package that owns the test, by its directory relative to the
@@ -111,9 +111,9 @@ pub struct Entry {
     pub classifier: Option<String>,
 }
 
-/// What a column is. Go: the strings "suite" and "lift".
+/// What a test is. Go: the strings "suite" and "lift".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ColumnKind {
+pub enum TestKind {
     Suite,
     Lift,
 }
@@ -141,14 +141,14 @@ impl Runner {
     }
 }
 
-/// What each corpus check reads, once the cases have run: the cells, or why
+/// What each corpus check reads, once the cases have run: the cases, or why
 /// they can't be read.
-type CheckCells = Rc<RefCell<Option<Result<Vec<Cell>, CellsError>>>>;
+type CheckCases = Rc<RefCell<Option<Result<Vec<Case>, CasesError>>>>;
 
 /// Plans the package's corpus checks, each the test checks/<name>, over
-/// the cells as the files on disk commit them, and, before them, the work
+/// the cases as the files on disk commit them, and, before them, the work
 /// on the run's root that fails each findings file no check of the package
-/// owns, and that reads the cells, whichever checks the harness's filter
+/// owns, and that reads the cases, whichever checks the harness's filter
 /// selects. Go: runChecks.
 pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
     plan.work(|r, t| r.orphan_findings(t));
@@ -156,26 +156,26 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
     if checks.is_empty() {
         return;
     }
-    let cells: CheckCells = Rc::default();
+    let cases: CheckCases = Rc::default();
     {
-        let cells = cells.clone();
-        plan.work(move |r, _| *cells.borrow_mut() = Some(r.read_cells(&found)));
+        let cases = cases.clone();
+        plan.work(move |r, _| *cases.borrow_mut() = Some(r.read_cases(&found)));
     }
     plan.checks();
     for c in checks {
-        let (name, cells) = (c.name.clone(), cells.clone());
+        let (name, cases) = (c.name.clone(), cases.clone());
         plan.check(name.as_str(), move |r, t| {
-            let cells = cells.borrow();
-            match cells.as_ref().expect("the cells, read before any check runs") {
-                Err(CellsError::Registry(reg)) if reg.tested => t.error(format_args!(
-                    "the corpus check {} can't read its cells: {} can't be read: {}. No check runs, and an update writes no findings.\nRun {} to write it.",
+            let cases = cases.borrow();
+            match cases.as_ref().expect("the cases, read before any check runs") {
+                Err(CasesError::Registry(reg)) if reg.tested => t.error(format_args!(
+                    "the corpus check {} can't read its cases: {} can't be read: {}. No check runs, and an update writes no findings.\nRun {} to write it.",
                     c.name,
                     reg.path,
                     reg.err,
                     r.update_cmd()
                 )),
-                Err(CellsError::Registry(reg)) => t.error(format_args!(
-                    "the corpus check {} can't read its cells: {} can't be read: {}, and {} holds no {}, so no update writes it. No check runs, and an update writes no findings.\nDelete {}.",
+                Err(CasesError::Registry(reg)) => t.error(format_args!(
+                    "the corpus check {} can't read its cases: {} can't be read: {}, and {} holds no {}, so no update writes it. No check runs, and an update writes no findings.\nDelete {}.",
                     c.name,
                     reg.path,
                     reg.err,
@@ -183,12 +183,12 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
                     TEST_FILE.rust,
                     reg.path
                 )),
-                Err(CellsError::Other(err)) => t.error(format_args!(
-                    "the corpus check {} can't read its cells: {}\nFix what the message names. No check runs, and an update writes no findings.",
+                Err(CasesError::Other(err)) => t.error(format_args!(
+                    "the corpus check {} can't read its cases: {}\nFix what the message names. No check runs, and an update writes no findings.",
                     c.name,
                     err
                 )),
-                Ok(cells) => r.run_check(t, &c, cells),
+                Ok(cases) => r.run_check(t, &c, cases),
             }
         });
     }
@@ -197,12 +197,12 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
 
 impl Runner {
     /// Runs one check, and compares its findings with their golden, or
-    /// writes them in an update. The check reads the cells through a
+    /// writes them in an update. The check reads the cases through a
     /// shared reference, so no check sees what another changed, as Go's
-    /// copy of the cells for each check, cloneCells, ensures. Go: runCheck.
-    fn run_check(&self, t: &mut NodeRun<'_>, c: &Check, cells: &[Cell]) {
+    /// copy of the cases for each check, cloneCases, ensures. Go: runCheck.
+    fn run_check(&self, t: &mut NodeRun<'_>, c: &Check, cases: &[Case]) {
         let mut ran = None;
-        let p = call(|_| ran = Some((c.run)(cells)));
+        let p = call(|_| ran = Some((c.run)(cases)));
         if p.panicked {
             t.error(format_args!(
                 "the corpus check {} panicked: {}\nFix the check. An update writes no findings.",
@@ -214,7 +214,7 @@ impl Runner {
             Ok(findings) => findings,
             Err(err) => {
                 t.error(format_args!(
-                    "the corpus check {} fails: {err}\nThe cells violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
+                    "the corpus check {} fails: {err}\nThe cases violate what the check requires. Fix the code or the corpus, or the check. An update writes no findings.",
                     c.name,
                 ));
                 return;
@@ -320,27 +320,27 @@ impl Runner {
         }
     }
 
-    /// Reads every cell over the corpus root: each case of each archive in
-    /// each corpus a registry under the corpus root has columns over, and
-    /// each such column. They are sorted by corpus, then archive, then
-    /// case, the base first, then its hand-written variants in the order
-    /// written, then its perturbations' by name, then column. A registry or an
-    /// archive that can't be read, or a cell's outcome, is an error, and so
-    /// is a perturbation's variant whose properties can't be known: one no
-    /// corpus type lists, or one its perturbation declines by the properties
+    /// Reads every case over the corpus root: each input of each archive in
+    /// each corpus a registry under the corpus root has tests over, and
+    /// each such test. They are sorted by corpus, then archive, then
+    /// input, the base first, then its hand-written variants in the order
+    /// written, then its perturbations' by name, then test. A registry or an
+    /// archive that can't be read, or a case's outcome, is an error, and so
+    /// is a perturbation's variant whose flaws can't be known: one no
+    /// corpus type lists, or one its perturbation declines by the flaws
     /// the base states, unless the archive records the decline, holding the
     /// variant's declined section and none of its inputs. A variant whose
-    /// decline the archive records has no cells. A registry that
-    /// [`registry::parse`] refuses is a [`CellsError::Registry`]. Go:
-    /// readCells.
-    fn read_cells(&self, found: &[registry::Found]) -> Result<Vec<Cell>, CellsError> {
-        /// A column over one corpus, and its path from the corpus.
-        struct Col {
+    /// decline the archive records has no cases. A registry that
+    /// [`registry::parse`] refuses is a [`CasesError::Registry`]. Go:
+    /// readCases.
+    fn read_cases(&self, found: &[registry::Found]) -> Result<Vec<Case>, CasesError> {
+        /// A test over one corpus, and its path from the corpus.
+        struct CorpusTest {
             entry: Entry,
             path: Vec<String>,
         }
-        // corpus → its columns
-        let mut columns: BTreeMap<String, Vec<Col>> = BTreeMap::new();
+        // corpus → its tests
+        let mut tests: BTreeMap<String, Vec<CorpusTest>> = BTreeMap::new();
         // the file lifts, by name
         let mut products: HashMap<String, bool> = HashMap::new();
         // corpus → perturbation → its declaration
@@ -354,7 +354,7 @@ impl Runner {
                 continue;
             }
             let g = registry::parse(&data).map_err(|err| {
-                CellsError::Registry(UnreadableRegistry {
+                CasesError::Registry(UnreadableRegistry {
                     path: self.rel(&f.path),
                     dir: self.rel(&f.pkg),
                     tested: registry::has_test_file(&f.pkg),
@@ -366,7 +366,7 @@ impl Runner {
             // corpus has its path at its index.
             let mut add = |e: Entry, corpora: &[String], paths: &[registry::Path]| {
                 for (i, corpus) in corpora.iter().enumerate() {
-                    columns.entry(corpus.clone()).or_default().push(Col {
+                    tests.entry(corpus.clone()).or_default().push(CorpusTest {
                         entry: e.clone(),
                         path: paths[i].lifts.clone(),
                     });
@@ -374,7 +374,7 @@ impl Runner {
             };
             for s in &g.suites {
                 let e = Entry {
-                    kind: ColumnKind::Suite,
+                    kind: TestKind::Suite,
                     name: s.name.clone(),
                     description: s.description.clone(),
                     package: pkg.clone(),
@@ -388,7 +388,7 @@ impl Runner {
                 }
                 products.insert(l.name.clone(), l.file);
                 let e = Entry {
-                    kind: ColumnKind::Lift,
+                    kind: TestKind::Lift,
                     name: l.name.clone(),
                     description: l.description.clone(),
                     package: pkg.clone(),
@@ -403,9 +403,9 @@ impl Runner {
                 }
             }
         }
-        let mut cells = Vec::new();
-        for (corpus, cols) in &mut columns {
-            cols.sort_by(|a, b| a.entry.name.cmp(&b.entry.name));
+        let mut cases = Vec::new();
+        for (corpus, tests) in &mut tests {
+            tests.sort_by(|a, b| a.entry.name.cmp(&b.entry.name));
             let dir = jenny::fs::join(&[self.corpus_root.as_str(), "testdata", corpus]);
             let entries = match osfs::read_dir(&dir) {
                 Ok(entries) => entries,
@@ -440,26 +440,26 @@ impl Runner {
                         .into());
                     }
                 };
-                /// A case whose cells the checks read.
-                struct CheckedCase {
+                /// An input whose cases the checks read.
+                struct CheckedInput {
                     name: String,
                     prefix: String,
-                    properties: Vec<String>,
-                    /// column → the text of the line that marks its cell
+                    flaws: Vec<String>,
+                    /// test → the text of the line that marks its case
                     gaps: HashMap<String, String>,
                 }
                 let (stated, gaps) = (a.flaws(), a.gaps());
-                let mut cases = vec![CheckedCase {
+                let mut inputs = vec![CheckedInput {
                     name: String::new(),
                     prefix: String::new(),
-                    properties: stated.clone(),
+                    flaws: stated.clone(),
                     gaps: gap_texts("", &gaps),
                 }];
                 for v in a.variants() {
-                    let mut c = CheckedCase {
+                    let mut c = CheckedInput {
                         name: v.input(),
                         prefix: v.prefix(),
-                        properties: v.flaws.clone(),
+                        flaws: v.flaws.clone(),
                         gaps: gap_texts("", &v.gaps),
                     };
                     if v.kind == InputKind::Perturbation {
@@ -482,8 +482,7 @@ impl Runner {
                             continue;
                         }
                         let neither;
-                        (c.properties, neither) =
-                            registry::variant_flaws(&tr.gives, &tr.keeps, &stated);
+                        (c.flaws, neither) = registry::variant_flaws(&tr.gives, &tr.keeps, &stated);
                         if !neither.is_empty() {
                             let unrecorded = if declined {
                                 "The archive's declined section sits beside the variant's inputs, so it records no decline"
@@ -502,14 +501,14 @@ impl Runner {
                             .into());
                         }
                     }
-                    cases.push(c);
+                    inputs.push(c);
                 }
-                for c in &cases {
-                    for col in cols.iter() {
-                        let e = &col.entry;
+                for c in &inputs {
+                    for test in tests.iter() {
+                        let e = &test.entry;
                         let files =
                             committed_under(a.archive(), &format!("{}{OUT}/{}/", c.prefix, e.name));
-                        let product = (e.kind == ColumnKind::Lift
+                        let product = (e.kind == TestKind::Lift
                             && products.get(&e.name).copied().unwrap_or(false))
                         .then(|| {
                             committed_under(a.archive(), &format!("{}{VIA}/{}/", c.prefix, e.name))
@@ -526,15 +525,15 @@ impl Runner {
                                 ))
                             })?),
                         };
-                        cells.push(Cell {
+                        cases.push(Case {
                             r#type: corpus.clone(),
                             archive: name.to_owned(),
-                            case: c.name.clone(),
-                            column: e.name.clone(),
+                            input: c.name.clone(),
+                            test: e.name.clone(),
                             outcome,
                             entry: e.clone(),
-                            path: col.path.clone(),
-                            properties: c.properties.clone(),
+                            path: test.path.clone(),
+                            flaws: c.flaws.clone(),
                             files,
                             product,
                             gap: c.gaps.get(&e.name).cloned().unwrap_or_default(),
@@ -543,12 +542,12 @@ impl Runner {
                 }
             }
         }
-        Ok(cells)
+        Ok(cases)
     }
 }
 
-/// The text of each line of `gaps` that marks a cell of the named
-/// perturbation's variant, or, for "", of the case's own, by column, each
+/// The text of each line of `gaps` that marks a case of the named
+/// perturbation's variant, or, for "", of the input's own, by test, each
 /// invalid UTF-8 sequence as U+FFFD. Go: gapTexts.
 fn gap_texts(perturbation: &str, gaps: &[Gap]) -> HashMap<String, String> {
     gaps.iter()
@@ -562,9 +561,9 @@ fn gap_texts(perturbation: &str, gaps: &[Gap]) -> HashMap<String, String> {
         .collect()
 }
 
-/// Why [`Runner::read_cells`] can't read the cells. Go: readCells' error,
+/// Why [`Runner::read_cases`] can't read the cases. Go: readCases' error,
 /// which runChecks tells apart with errors.As.
-enum CellsError {
+enum CasesError {
     /// A registry that [`registry::parse`] refuses. Go: an
     /// `*unreadableRegistry`.
     Registry(UnreadableRegistry),
@@ -572,13 +571,13 @@ enum CellsError {
     Other(jenny::Error),
 }
 
-impl From<jenny::Error> for CellsError {
-    fn from(err: jenny::Error) -> CellsError {
-        CellsError::Other(err)
+impl From<jenny::Error> for CasesError {
+    fn from(err: jenny::Error) -> CasesError {
+        CasesError::Other(err)
     }
 }
 
-/// A registry [`Runner::read_cells`] can't read, by its path and its
+/// A registry [`Runner::read_cases`] can't read, by its path and its
 /// package's directory, relative to the workspace root, whether the
 /// directory holds a test file, as [`registry::has_test_file`] reports it,
 /// and why. Go: unreadableRegistry, whose Error method no message gives,

@@ -53,7 +53,7 @@ pub struct Suite<In: 'static> {
     /// fails its case, and so does one that two declarations match.
     pub outputs: Vec<Output>,
     /// Runs the test on one input, as a Rust test does: it reads the
-    /// input's properties with [`T::has`], calls the code under test, and
+    /// input's flaws with [`T::has`], calls the code under test, and
     /// fails with [`T::error`] when the code did wrong. It writes the case's
     /// files with [`T::write_file`], the error the code returned with
     /// [`T::write_error`], and what the code wrote with [`T::stdout`] and
@@ -152,32 +152,32 @@ pub(crate) fn fs_type() -> Ty {
     Ty::of::<View>()
 }
 
-/// An erased probe, of a suite's column: Go's `func(in any) (string,
+/// An erased probe, of a suite's test: Go's `func(in any) (string,
 /// bool)`.
 pub(crate) type ErasedProbe = Rc<dyn Fn(&dyn Any) -> Result<(), String>>;
 
 /// An erased suite's function.
 pub(crate) type ErasedRun = Rc<dyn Fn(&T, &dyn Any)>;
 
-/// A test with its type erased: a suite's, or a lift's. Go: column.
-pub(crate) struct Column {
+/// A test with its type erased: a suite's, or a lift's. Go: aTest.
+pub(crate) struct Test {
     pub(crate) name: String,
     pub(crate) description: String,
-    /// A raw suite's corpus, or "" for any other column.
+    /// A raw suite's corpus, or "" for any other test.
     pub(crate) corpus: String,
     pub(crate) outputs: Vec<Output>,
     pub(crate) consumes: Ty,
     pub(crate) probe: Option<ErasedProbe>,
-    /// A suite's function; none for a lift's column.
+    /// A suite's function; none for a lift's test.
     pub(crate) run: Option<ErasedRun>,
     /// A suite's classifier, if it has one.
     pub(crate) classifier: Option<ErasedClassifier>,
-    /// The column's lift, for a lift's column.
+    /// The test's lift, for a lift's test.
     pub(crate) lift: Option<Rc<RegisteredLift>>,
 }
 
-impl Column {
-    /// What the column is, in a message.
+impl Test {
+    /// What the test is, in a message.
     pub(crate) fn kind(&self) -> &'static str {
         if self.lift.is_some() {
             return "lift";
@@ -185,7 +185,7 @@ impl Column {
         "suite"
     }
 
-    /// The column and what it consumes, in a message.
+    /// The test and what it consumes, in a message.
     pub(crate) fn describe(&self) -> String {
         if let Some(l) = &self.lift {
             return l.describe();
@@ -199,7 +199,7 @@ impl Column {
         format!("the suite {}, over {}", self.name, self.consumes)
     }
 
-    /// The patterns of the column's output declarations that match a
+    /// The patterns of the test's output declarations that match a
     /// file's path.
     pub(crate) fn declared(&self, p: &str) -> Vec<String> {
         declared_in(&self.outputs, p)
@@ -207,7 +207,7 @@ impl Column {
 }
 
 /// The patterns of declarations that match a path. Go: the loops of
-/// column.declared and lift.declaredProduct, which drop path.Match's error
+/// aTest.declared and lift.declaredProduct, which drop path.Match's error
 /// as a mismatch.
 fn declared_in(outputs: &[Output], p: &str) -> Vec<String> {
     outputs
@@ -218,19 +218,19 @@ fn declared_in(outputs: &[Output], p: &str) -> Vec<String> {
 }
 
 impl<In: 'static> Suite<In> {
-    /// The suite's column. Go: Suite.column.
-    pub(crate) fn column(self) -> Column {
+    /// The suite's test. Go: Suite.test.
+    pub(crate) fn test(self) -> Test {
         self.erase(String::new())
     }
 
-    /// The suite's column, over the archives of `corpus`, or "" for none.
-    fn erase(self, corpus: String) -> Column {
+    /// The suite's test, over the archives of `corpus`, or "" for none.
+    fn erase(self, corpus: String) -> Test {
         let probe = self
             .probe
             .map(|probe| Rc::new(move |input: &dyn Any| probe(typed::<In>(input))) as ErasedProbe);
         let run = self.run;
         let run = Rc::new(move |t: &T, input: &dyn Any| run(t, typed::<In>(input))) as ErasedRun;
-        Column {
+        Test {
             name: self.name.as_str().to_owned(),
             description: self.description,
             corpus,
@@ -245,22 +245,22 @@ impl<In: 'static> Suite<In> {
 }
 
 impl RawSuite {
-    /// The suite's column, over the raw input views of its corpus. Go:
-    /// Suite.column, for a Suite[fs.FS].
-    pub(crate) fn column(self) -> Column {
+    /// The suite's test, over the raw input views of its corpus. Go:
+    /// Suite.test, for a Suite[fs.FS].
+    pub(crate) fn test(self) -> Test {
         let corpus = self.corpus.as_str().to_owned();
         self.suite.erase(corpus)
     }
 }
 
-/// A value of the type a column consumes, as its erased function receives
-/// it. The runner gives a column only the type it consumes. Go: the type
+/// A value of the type a test consumes, as its erased function receives
+/// it. The runner gives a test only the type it consumes. Go: the type
 /// assertion `in.(T)`, which panics on any other.
 pub(crate) fn typed<T: 'static>(input: &dyn Any) -> &T {
     match input.downcast_ref::<T>() {
         Some(input) => input,
         None => panic!(
-            "hypercase: a column over {} was given another type",
+            "hypercase: a test over {} was given another type",
             type_name::<T>()
         ),
     }
@@ -271,7 +271,7 @@ pub(crate) struct RegisteredType {
     pub(crate) dir: String,
     pub(crate) description: String,
     pub(crate) go_type: Ty,
-    /// Makes a case of the type from its input view.
+    /// Makes a value of the type from its input view.
     pub(crate) new: Rc<dyn Fn(View) -> Rc<dyn Any>>,
     pub(crate) perturbations: Vec<Rc<Perturbation>>,
 }
@@ -310,7 +310,7 @@ impl RegisteredLift {
         )
     }
 
-    /// The prefix of a file lift's product's sections in a case whose
+    /// The prefix of a file lift's product's sections in an input whose
     /// sections start with `prefix`.
     pub(crate) fn via_dir(&self, prefix: &str) -> String {
         format!("{prefix}{VIA}/{}/", self.name)
@@ -323,9 +323,9 @@ impl RegisteredLift {
     }
 }
 
-/// The lift's column, in the package that owns it. Go: lift.column.
-pub(crate) fn lift_column(l: &Rc<RegisteredLift>) -> Column {
-    Column {
+/// The lift's test, in the package that owns it. Go: lift.test.
+pub(crate) fn lift_test(l: &Rc<RegisteredLift>) -> Test {
+    Test {
         name: l.name.clone(),
         description: l.description.clone(),
         corpus: String::new(),

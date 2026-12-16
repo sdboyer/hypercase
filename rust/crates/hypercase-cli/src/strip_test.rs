@@ -663,7 +663,7 @@ fn test_strip_no_match_left() {
     let top = write_tree(&files);
     let r = strip_in(&top.path, "", &["-column", "nutrition"]);
     let want = r#"hypercase strip: -column nutrition matches no section that strip removes under the workspace-root corpus. Only archives that it leaves as they are hold out/nutrition/… or via/nutrition/…, at any level, or can't be read:
-testdata/sheet/old/y.txtar: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no case. Move it into a corpus's directory, or delete it.
+testdata/sheet/old/y.txtar: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input. Move it into a corpus's directory, or delete it.
 testdata/sheet/twin.txtar: the archive has problems of form, so no update writes it: out/nutrition/outcome: the section appears twice. Fix the archive by hand.
 Fix them, then run hypercase strip -column nutrition again.
 "#;
@@ -1266,7 +1266,7 @@ fn test_strip_problems() {
     let want = format!(
         "a/b/c/testdata/hypercase.json{KEPT}format/testdata/hypercase.json{KEPT}testdata/csv/prices.txtar: removed {} sections
 testdata/hypercase.json{KEPT}testdata/sheet/notes.txtar: left as it was: the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out. Fix the archive by hand, then run hypercase strip again.
-testdata/sheet/old/y.txtar: left as it was: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no case. Move it into a corpus's directory, or delete it, then run hypercase strip again.
+testdata/sheet/old/y.txtar: left as it was: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input. Move it into a corpus's directory, or delete it, then run hypercase strip again.
 testdata/sheet/twice.txtar: removed {} sections
 testdata/sheet/twin.txtar: left as it was: the archive has problems of form, so no update writes it: out/evaluate/outcome: the section appears twice. Fix the archive by hand, then run hypercase strip again.
 testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/. Move it into one, or delete it, then run hypercase strip again.
@@ -1913,7 +1913,7 @@ fn test_strip_misplaced_rerun() {
         );
     }
     let re = Regex::new(
-        r"(?m)^testdata/sheet/old/twice\.txtar: left as it was: .*, so it is no case\. Move it into a corpus's directory, or delete it, then run hypercase strip(.*) again\.$",
+        r"(?m)^testdata/sheet/old/twice\.txtar: left as it was: .*, so it is no input\. Move it into a corpus's directory, or delete it, then run hypercase strip(.*) again\.$",
     )
     .expect("a regexp");
     let args: Vec<&str> = match re.captures(&r.stdout) {

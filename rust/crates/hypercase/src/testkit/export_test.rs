@@ -18,13 +18,13 @@ fn a_record_holds_the_first_six_fields_and_what_else_is_set() {
     };
     assert_eq!(
         String::from_utf8(o.marshal()).unwrap(),
-        r#"{"record":"lift","update":false,"pkg":"","case":"","prefix":"","column":""}"#
+        r#"{"record":"lift","update":false,"pkg":"","input":"","prefix":"","test":""}"#
     );
     let o = Observed {
         record: "lift".to_owned(),
         update: true,
         pkg: "p".to_owned(),
-        case: "corpus/a".to_owned(),
+        input: "corpus/a".to_owned(),
         prefix: "perturbation/t/".to_owned(),
         lift: "l".to_owned(),
         as_update: true,
@@ -32,7 +32,7 @@ fn a_record_holds_the_first_six_fields_and_what_else_is_set() {
     };
     assert_eq!(
         String::from_utf8(o.marshal()).unwrap(),
-        r#"{"record":"lift","update":true,"pkg":"p","case":"corpus/a","prefix":"perturbation/t/","column":"","lift":"l","asUpdate":true}"#
+        r#"{"record":"lift","update":true,"pkg":"p","input":"corpus/a","prefix":"perturbation/t/","test":"","lift":"l","asUpdate":true}"#
     );
 }
 
@@ -40,26 +40,26 @@ fn a_record_holds_the_first_six_fields_and_what_else_is_set() {
 fn fields_are_in_go_order_by_their_tags() {
     let m = |k: &str, v: &str| BTreeMap::from([(k.to_owned(), v.to_owned())]);
     let o = Observed {
-        record: "cell".to_owned(),
+        record: "case".to_owned(),
         update: true,
         pkg: "p".to_owned(),
-        case: "c".to_owned(),
+        input: "c".to_owned(),
         prefix: "x/".to_owned(),
-        column: "col".to_owned(),
+        test: "echo".to_owned(),
         fate: "runs".to_owned(),
         ran: true,
         writable: true,
         files: m("f", "1"),
         via: true,
         product: m("sheet/p", "2"),
-        frozen: true,
+        marked_with_files: true,
         on_value: true,
         view: m("sheet/v", "3"),
         root: m("sheet/r", "4"),
         path: vec!["b".to_owned(), "a".to_owned()],
         failed: true,
         kind: 2,
-        file: "out/col/f".to_owned(),
+        file: "out/echo/f".to_owned(),
         body: "b".to_owned(),
         closing: "c".to_owned(),
         default: "d".to_owned(),
@@ -76,10 +76,10 @@ fn fields_are_in_go_order_by_their_tags() {
     assert_eq!(
         String::from_utf8(o.marshal()).unwrap(),
         concat!(
-            r#"{"record":"cell","update":true,"pkg":"p","case":"c","prefix":"x/","column":"col","#,
+            r#"{"record":"case","update":true,"pkg":"p","input":"c","prefix":"x/","test":"echo","#,
             r#""fate":"runs","ran":true,"writable":true,"files":{"f":"1"},"via":true,"#,
-            r#""product":{"sheet/p":"2"},"frozen":true,"onValue":true,"view":{"sheet/v":"3"},"#,
-            r#""root":{"sheet/r":"4"},"path":["b","a"],"failed":true,"kind":2,"file":"out/col/f","#,
+            r#""product":{"sheet/p":"2"},"markedWithFiles":true,"onValue":true,"view":{"sheet/v":"3"},"#,
+            r#""root":{"sheet/r":"4"},"path":["b","a"],"failed":true,"kind":2,"file":"out/echo/f","#,
             r#""body":"b","closing":"c","default":"d","form":"staged","this":"runs","#,
             r#""claims":{"does":"runs"},"declined":true,"lift":"l","asUpdate":true}"#,
         )
@@ -95,7 +95,7 @@ fn claims_are_held_whole_and_empty_claims_are_kept() {
         ..Observed::default()
     };
     let line = String::from_utf8(o.marshal()).unwrap();
-    assert!(line.ends_with(r#""column":"","claims":{}}"#), "{line}");
+    assert!(line.ends_with(r#""test":"","claims":{}}"#), "{line}");
     assert_eq!(Observed::parse(line.as_bytes()).unwrap(), o);
 
     let cl = Claims {
@@ -113,7 +113,7 @@ fn claims_are_held_whole_and_empty_claims_are_kept() {
         differs: true,
         panic: true,
         nothing: true,
-        frozen: true,
+        marked_with_files: true,
         writes: "h".to_owned(),
         only_adds: vec!["i".to_owned(), "j".to_owned()],
         leaves: "k".to_owned(),
@@ -132,7 +132,7 @@ fn claims_are_held_whole_and_empty_claims_are_kept() {
     let want = concat!(
         r#""claims":{"does":"broken l","another":true,"variant":"a","reruns":"b","reads":"c","#,
         r#""unwritten":"d","cantTell":"e","pastFresh":true,"runWrites":true,"mayWrite":"f","#,
-        r#""outcome":"g","differs":true,"panic":true,"nothing":true,"frozen":true,"writes":"h","#,
+        r#""outcome":"g","differs":true,"panic":true,"nothing":true,"markedWithFiles":true,"writes":"h","#,
         r#""onlyAdds":["i","j"],"leaves":"k","removes":"l","removesInputs":"m","#,
         r#""writesInputs":"n","rewritesInputs":"o","ownerRewritesInputs":"p"}}"#,
     );
@@ -147,7 +147,7 @@ fn claims_are_held_whole_and_empty_claims_are_kept() {
 #[test]
 fn maps_are_sorted_and_strings_escaped_as_go_escapes_them() {
     let o = Observed {
-        record: "cell".to_owned(),
+        record: "case".to_owned(),
         files: BTreeMap::from([
             ("b".to_owned(), "<&>".to_owned()),
             ("a".to_owned(), "\"\n\u{2028}".to_owned()),
@@ -190,7 +190,7 @@ fn a_record_reads_back_as_go_reads_it() {
     // names a field by its name exactly: Go's matches a tag case-blind,
     // where serde_json skips "Record", as a member that names no field.
     let o = Observed::parse(
-        br#"{"record":"note","kind":3,"claims":{"does":"runs"},"extra":1,"Record":"cell"}"#,
+        br#"{"record":"note","kind":3,"claims":{"does":"runs"},"extra":1,"Record":"case"}"#,
     )
     .unwrap();
     assert_eq!(

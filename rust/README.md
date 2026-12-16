@@ -54,12 +54,11 @@ catching up that makes them pass. A line of `pending.txt` gives that part
 as its reason, and a test outside the self-tests is ignored with the
 reason `catch-up: <part>`. The parts are:
 
-- `C1b`: the words: case, test and input in place of cell, column and
-  case, flaw for what a test reads with `has`, the words for a known gap,
-  and the command's two-dash flags where a message names them.
+- `C2`: hypotheses.
 - `C5`: the report.
 - `C7`: the command's flags and help.
 - `C9a`: the toy's steps.
+- `CT`: T's machinery, such as when a lift's cleanups run.
 
 ## Matching Go's output
 

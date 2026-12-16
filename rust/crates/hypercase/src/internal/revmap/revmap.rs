@@ -8,8 +8,8 @@ use jenny::quote::{quote_bytes, unquote_char};
 
 use crate::internal::utf8;
 
-/// The inputs file's name in its cell's column's directory, as in
-/// `out/<column>/inputs`. Go: Name.
+/// The inputs file's name in its case's test's directory, as in
+/// `out/<test>/inputs`. Go: Name.
 pub const NAME: &str = "inputs";
 
 /// The range line of a file that depends on all inputs. Go: allLine.
@@ -20,11 +20,11 @@ pub(crate) const ALL_LINE: &str = "all inputs";
 /// bytes, and reads back as it was written.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct File {
-    /// The output file: its path under its column's directory, or, for a
-    /// file lift's product file, its section below the case's prefix,
+    /// The output file: its path under its test's directory, or, for a
+    /// file lift's product file, its section below the input's prefix,
     /// `via/<lift>/<path>`.
     pub path: Vec<u8>,
-    /// The file depends on all of the cell's inputs, as its declaration's
+    /// The file depends on all of the case's inputs, as its declaration's
     /// AllInputs states. Such a file has no ranges.
     pub all: bool,
     /// The lines it comes from.

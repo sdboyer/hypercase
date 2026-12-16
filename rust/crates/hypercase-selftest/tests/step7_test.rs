@@ -15,8 +15,8 @@ use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert, set}
 
 const TWICE: &str = "testdata/script/twice.txtar";
 
-/// TestVariants: each hand-written variant is a case, laid over the base,
-/// whose cells run as subtests named for it, and whose outputs an update
+/// TestVariants: each hand-written variant is an input, laid over the base,
+/// whose cases run as subtests named for it, and whose outputs an update
 /// writes beside its hand-written sections.
 #[test]
 fn test_variants() {
@@ -24,13 +24,13 @@ fn test_variants() {
         let mut s = sandbox("TestVariants", "variants");
         let u = s.update("variants", &[]);
         s.passes(&u);
-        for cell in [
+        for case in [
             "script/twice/echo",
             "script/twice/variant/cycle/echo",
             "script/twice/variant/blank/echo",
             "script/twice/variant/more/echo",
         ] {
-            s.result(&u, cell, Status::Pass);
+            s.result(&u, case, Status::Pass);
         }
         s.cat(TWICE);
         s.has_sections(
@@ -52,7 +52,7 @@ fn test_variants() {
         let r = s.normal("variants", &[]);
         s.passes(&r);
 
-        // The harness's filter picks a variant's cell by its name.
+        // The harness's filter picks a variant's case by its name.
         let r = s.normal("variants", &["script/twice/variant/cycle/echo"]);
         s.passes(&r);
         s.result(&r, "script/twice/variant/cycle/echo", Status::Pass);
@@ -60,9 +60,9 @@ fn test_variants() {
         s.no_result(&r, "script/twice/variant/more");
         s.lacks(&r, &["variant/more"]);
 
-        // A variant inherits none of the base's properties: each case states
+        // A variant inherits none of the base's flaws: each input states
         // its own.
-        s.edit(TWICE, "move cycle's properties to the base", |a| {
+        s.edit(TWICE, "move cycle's flaws to the base", |a| {
             drop_sections("variant/cycle/flaws")(a);
             insert("flaws", "circular\n", "out/")(a);
         });
@@ -70,16 +70,16 @@ fn test_variants() {
         s.fails(
         &r,
         &[
-            "script/twice: A1 is twice B1, which echo prints in words.\n    echo: Does what the case's do/ tree says.\n    echo failed:\n      no error, and the input states one of circular, dangling\n    Fix the code or the test.",
-            "script/twice/variant/cycle: The do/ tree errs, as on a cycle.\n    echo: Does what the case's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\n    Fix the code or the test.",
+            "script/twice: A1 is twice B1, which echo prints in words.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      no error, and the input states one of circular, dangling\n    Fix the code or the test.",
+            "script/twice/variant/cycle: The do/ tree errs, as on a cycle.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\n    Fix the code or the test.",
         ],
     );
         s.done();
     });
 }
 
-/// TestVariantGaps: a hand-written variant's gaps mark its own cells, and
-/// freeze them as the base's do.
+/// TestVariantGaps: a hand-written variant's gaps mark its own cases, as
+/// known gaps as the base's do.
 #[test]
 fn test_variant_gaps() {
     run("TestVariantGaps", || {
@@ -88,7 +88,7 @@ fn test_variant_gaps() {
         s.passes(&r);
         s.edit(
             TWICE,
-            "mark more's cell, and change what it prints, which its test fails",
+            "mark more's case, and change what it prints, which its test fails",
             |a| {
                 insert(
                     "variant/more/gaps",
@@ -106,23 +106,23 @@ fn test_variant_gaps() {
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, variant/more/gaps line 1: \"echo b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):"],
+            &["script/twice/variant/more: The do/ tree gains a second output.\n    echo: Does what the input's do/ tree says.\n    variant/more/gaps, line 1, marks the case: \"echo b1 is three, in digits. Waits on sheets#3.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    variant/more/out/echo/b.txt differs (-committed +got):"],
         );
         if r.status("script/twice/echo") == Some(Status::Fail) {
             s.error("script/twice/echo fails, and shouldn't");
         }
-        // An update leaves the frozen cell as it is.
+        // An update leaves the known gap as it is.
         let before = s.read(TWICE);
         let r = s.update("variants", &[]);
-        s.fails(&r, &["The cell is frozen by its known gap"]);
+        s.fails(&r, &["marks the case: \""]);
         s.same(TWICE, &before);
         s.done();
     });
 }
 
 /// TestVariantRootCheck: the root-package check reads each variant's
-/// description, properties and gaps, and the sections no registry claims
-/// in any case.
+/// description, flaws and gaps, and the sections no registry claims
+/// in any input.
 #[test]
 fn test_variant_root_check() {
     run("TestVariantRootCheck", || {
@@ -151,18 +151,18 @@ fn test_variant_root_check() {
             &r,
             &[
                 "testdata/script/twice.txtar: variant/blank/about: the variant has no description: its about section is missing or empty\nWrite each variant's description, in prose, in its about section.",
-                "testdata/script/twice.txtar: variant/more/properties states loopy, and no registry under the workspace-root corpus lists a property of that name.",
-                "testdata/script/twice.txtar: variant/more/gaps, line 1, names format, and no registry has a column of that name over the corpus script.",
+                "testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.",
+                "testdata/script/twice.txtar: variant/more/gaps, line 1, names format, and no registry has a test of that name over the corpus script.",
                 "testdata/script/twice.txtar: gaps, line 1, names perturbation/nope, and no corpus type of testdata/script/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
-                "testdata/script/twice.txtar: no registry claims variant/more/out/shout/values.txt: no column named shout runs over the corpus script.",
-                "testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove gaps line 1, which marks a cell of theirs, so that strip removes them; then run hypercase strip -root . -perturbation nope at the workspace root.",
+                "testdata/script/twice.txtar: no registry claims variant/more/out/shout/values.txt: no test named shout runs over the corpus script.",
+                "testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope at the workspace root.",
             ],
         );
         s.done();
     });
 }
 
-/// TestVariantForm: a variant's problems of form stop the archive's cells,
+/// TestVariantForm: a variant's problems of form stop the archive's cases,
 /// as the base's do, and an update writes nothing to it.
 #[test]
 fn test_variant_form() {
@@ -189,20 +189,20 @@ fn test_variant_form() {
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["testdata/script/twice.txtar has problems of form, so none of its cells run, and no update writes it:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each case's hand-written sections sit together"],
+            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes it:\n  variant/blank/delete, line 2: the base has no do/out/gone.txt to remove\n  variant/cycle/gaps: the section sits apart from variant/cycle's other hand-written sections; each input's hand-written sections sit together"],
         );
         let r = s.update("variants", &[]);
         s.contains(
             &r,
-            &["testdata/script/twice.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them."],
+            &["testdata/script/twice.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them."],
         );
         s.same(TWICE, &before);
         s.done();
     });
 }
 
-/// TestVariantsShared: a variant's cells are each column's, in the package
-/// that owns the column.
+/// TestVariantsShared: a variant's cases are each test's, in the package
+/// that owns the test.
 #[test]
 fn test_variants_shared() {
     run("TestVariantsShared", || {
@@ -237,11 +237,11 @@ fn test_variants_shared() {
 }
 
 /// TestPerturbations: an update writes each perturbation's variant of each base
-/// it doesn't decline, and each column's cells on it; a normal run checks
+/// it doesn't decline, and each test's cases on it; a normal run checks
 /// them like goldens. For each base a perturbation declines, the update writes
 /// why, in its declined section: the probe's reason as the probe gives it,
-/// or, for a base that states a property the perturbation neither gives nor
-/// keeps, that property.
+/// or, for a base that states a flaw the perturbation neither gives nor
+/// keeps, that flaw.
 #[test]
 fn test_perturbations() {
     run("TestPerturbations", || {
@@ -329,7 +329,7 @@ fn test_perturbation_inputs() {
             &[
                 "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    upper's variant of the base differs from its committed inputs:\n    perturbation/upper/in/do/out/values.txt differs (-committed +made):",
                 "perturbation/upper/in/do/out/z.txt is no longer made\n    If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing.",
-                // The cells read the committed inputs.
+                // The cases read the committed inputs.
                 "perturbation/upper/out/echo/values.txt differs (-golden +got):",
                 "perturbation/upper/out/echo/z.txt has no golden.",
             ],
@@ -442,7 +442,7 @@ fn test_perturbation_base_edited() {
 /// TestPerturbationInvalidInputs: a perturbation's committed inputs edited by
 /// hand into ones that make no input view are judged as inputs, never as
 /// problems of form: a normal run, in any package, would read them, so it
-/// fails the variant's cells, and the owner's update rewrites them. When
+/// fails the variant's cases, and the owner's update rewrites them. When
 /// the perturbation declines the base, no run reads them, and only the
 /// owner's fails, on their being there at all.
 #[test]
@@ -455,7 +455,7 @@ fn test_perturbation_invalid_inputs() {
         let r = s.run("b", "tr-b", true, &[]);
         s.passes(&r);
         let fresh = s.read(TWICE);
-        let failure = "script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    The archive's inputs for looped's variant are invalid, and no cell runs on them:\n      ";
+        let failure = "script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    The archive's inputs for looped's variant are invalid, and no case runs on them:\n      ";
         let repair = "\n    The workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns looped.";
         for (desc, section, data, before, problem) in [
             (
@@ -514,7 +514,7 @@ fn test_perturbation_invalid_inputs() {
             s.passes(&r);
         }
 
-        // Inputs for a base the perturbation declines are read by no cell. The
+        // Inputs for a base the perturbation declines are read by no case. The
         // owner's normal run fails on them, valid or not, and its update
         // removes them; another package's run passes the variant by.
         let errs = "testdata/script/errs.txtar";
@@ -552,7 +552,7 @@ fn test_perturbation_invalid_inputs() {
 /// TestPerturbationDeclines: when a perturbation no longer applies to a
 /// base, its owner's update replaces the variant's inputs with its declined
 /// section, which says why, in one update, and what is left under
-/// perturbation/<name>/out/ is each column's orphan. When it applies again,
+/// perturbation/<name>/out/ is each test's orphan. When it applies again,
 /// the update replaces the declined section with the variant's inputs.
 #[test]
 fn test_perturbation_declines() {
@@ -637,7 +637,7 @@ fn test_perturbation_declines() {
         s.same(TWICE, &declined);
 
         // When looped applies again, the update replaces the declined section
-        // with the variant's inputs, and writes its cells. The base doesn't
+        // with the variant's inputs, and writes its cases. The base doesn't
         // err, and the archive records that looped declines it, as it did.
         s.write(
             TWICE,
@@ -689,9 +689,9 @@ fn test_perturbation_declines() {
         s.done();
     });
 }
-/// TestPerturbationGaps: a known gap in a cell of a perturbation's variant is a
-/// line of the base's gaps that names the perturbation, and freezes the
-/// cell, whose test fails on the variant and passes on the base.
+/// TestPerturbationGaps: a known gap in a case of a perturbation's variant is a
+/// line of the base's gaps that names the perturbation, and marks the
+/// case, whose test fails on the variant and passes on the base.
 #[test]
 fn test_perturbation_gaps() {
     run("TestPerturbationGaps", || {
@@ -699,7 +699,7 @@ fn test_perturbation_gaps() {
         let errs = "testdata/script/errs.txtar";
         s.edit(
             errs,
-            "mark upper's cell of echo, whose test fails on what upper makes",
+            "mark upper's case of echo, whose test fails on what upper makes",
             |a| {
                 insert(
                     "gaps",
@@ -725,17 +725,17 @@ fn test_perturbation_gaps() {
         let r = s.normal("perturbations", &[]);
         s.passes(&r);
 
-        // The frozen cell's files record today's behavior, so one edited by
-        // hand fails it, and no other cell.
+        // The known gap's files record today's behavior, so one edited by
+        // hand fails it, and no other case.
         s.edit(
             errs,
-            "edit what upper's cell of echo records",
+            "edit what upper's case of echo records",
             set("perturbation/upper/out/echo/values.txt", "partial\n"),
         );
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &["script/errs/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line 1: \"perturbation/upper echo partial stays lowercase. Waits on sheets#7.\""],
+            &["script/errs/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"perturbation/upper echo partial stays lowercase. Waits on sheets#7.\""],
         );
         if r.status("script/errs/echo") == Some(Status::Fail) {
             s.error("script/errs/echo fails, and shouldn't");
@@ -746,11 +746,11 @@ fn test_perturbation_gaps() {
             set("perturbation/upper/out/echo/values.txt", "PARTIAL\n"),
         );
 
-        // A line that marks a cell of a variant its perturbation declines
+        // A line that marks a case of a variant its perturbation declines
         // fails.
         s.edit(
             "testdata/script/garbled.txtar",
-            "mark looped's cell of echo",
+            "mark looped's case of echo",
             insert(
                 "gaps",
                 "perturbation/looped echo Waits on sheets#8.\n",
@@ -760,7 +760,7 @@ fn test_perturbation_gaps() {
         let r = s.normal("perturbations", &[]);
         s.fails(
         &r,
-        &["script/garbled/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    gaps, line 1, marks the cell of perturbation/looped echo, and looped declines the base: the base states malformed, which looped neither gives nor keeps\n    Remove the line, or fix the perturbation."],
+        &["script/garbled/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    gaps, line 1, marks the case of perturbation/looped echo, and looped declines the base: the base states malformed, which looped neither gives nor keeps\n    Remove the line, or fix the perturbation."],
     );
         s.done();
     });
@@ -784,7 +784,7 @@ fn test_perturbation_lifts() {
         s.passes(&r);
         s.contains(
             &r,
-            &["script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the case."],
+            &["script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input."],
         );
         s.has_sections(
             TWICE,
@@ -809,32 +809,29 @@ fn test_perturbation_lifts() {
 
 /// TestPerturbationExpectedErrors: a perturbation's variant states what the
 /// perturbation gives and keeps, so a failure of a test that read the
-/// variant's properties says what the variant states, and names the
+/// variant's flaws says what the variant states, and names the
 /// perturbation's jenny, Gives and Keeps, where a case's names its
-/// properties.
+/// flaws.
 #[test]
 fn test_perturbation_expected_errors() {
     run("TestPerturbationExpectedErrors", || {
         let mut s = sandbox("TestPerturbationExpectedErrors", "perturbations");
-        let r = s.update("tr-props", &[]);
+        let r = s.update("tr-flaws", &[]);
         s.fails(
             &r,
             &[
-                "script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the case's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1 -> A1: cycle\n    The variant states what looped gives, and each property it keeps that the base states. Here, that is nothing.\n    Fix the code or the test, or looped's jenny, Gives or Keeps.",
-                "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the case's do/ tree says.\n    echo failed:\n      no error, and the input states one of circular, dangling\n    The variant states what upper gives, and each property it keeps that the base states. Here, that is circular.\n    Fix the code or the test, or upper's jenny, Gives or Keeps.",
+                "script/twice/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1 -> A1: cycle\n    The variant states what looped gives, and each flaw it keeps that the base states. Here, that is nothing.\n    Fix the code or the test, or looped's jenny, Gives or Keeps.",
+                "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      no error, and the input states one of circular, dangling\n    The variant states what upper gives, and each flaw it keeps that the base states. Here, that is circular.\n    Fix the code or the test, or upper's jenny, Gives or Keeps.",
             ],
         );
-        s.lacks(
-            &r,
-            &["the case's properties", "state the property on the case"],
-        );
+        s.lacks(&r, &["the input's flaws", "state the flaw on the input"]);
         s.done();
     });
 }
 
 /// TestPerturbationsShared: one package owns each perturbation, and writes and
 /// judges its variants' inputs. Every package that runs the type runs each
-/// variant's cells: an update on what the perturbation makes, and a normal
+/// variant's cases: an update on what the perturbation makes, and a normal
 /// run on the inputs the archive holds.
 #[test]
 fn test_perturbations_shared() {
@@ -871,11 +868,11 @@ fn test_perturbations_shared() {
             &b,
             &[
                 "perturbation/upper/out/copy/values.txt differs (-golden +got):",
-                "A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+                "A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
             ],
         );
         s.lacks(&b, &["differs from its committed inputs"]);
-        // b's update runs the cells on what upper makes, and leaves the inputs
+        // b's update runs the cases on what upper makes, and leaves the inputs
         // to upper's owner, so b's normal run fails until the owner's update
         // rewrites them.
         let r = s.run("b", "tr-b", true, &[]);
@@ -918,7 +915,7 @@ fn both(root: &'static str, b: &'static str) -> [ChildRun<'static>; 2] {
 }
 
 /// TestPerturbationJennyChanges: when a perturbation's jenny changes, every
-/// package's update runs the cells on the variant it now makes, so the
+/// package's update runs the cases on the variant it now makes, so the
 /// workspace's update settles in one pass, in either order or at once.
 /// Another package's update alone leaves its normal run failing on the
 /// inputs the archive holds, and the failure names the workspace's update.
@@ -934,7 +931,7 @@ fn test_perturbation_jenny_changes() {
         let before = s.read(TWICE);
 
         // upper's jenny now doubles what it uppercases. b's update alone
-        // writes its cells on what upper makes, and b's normal run, on the
+        // writes its cases on what upper makes, and b's normal run, on the
         // inputs the archive holds, fails and names the workspace's update.
         let r = s.run("b", "tr-b-jenny", true, &[]);
         s.passes(&r);
@@ -951,7 +948,7 @@ fn test_perturbation_jenny_changes() {
         &r,
         &[
             "perturbation/upper/out/copy/values.txt differs (-golden +got):",
-            "A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n  A1 SIX\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+            "A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n  A1 SIX\n+ A1 SIX\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
         ],
     );
         // The rest of the workspace's update, the owner's, settles it.
@@ -1014,13 +1011,13 @@ fn test_perturbation_jenny_changes() {
     });
 }
 
-/// TestPerturbationJennyKnownGap: a frozen case is the exception to one pass
+/// TestPerturbationJennyKnownGap: a known gap is the exception to one pass
 /// of the workspace's update settling a jenny's change. No update writes
 /// it, so when the change moves its output, every update of the package
 /// that owns its test fails on it, and so does each of that package's
 /// normal runs once the perturbation's owner has rewritten the inputs.
 /// Before that, the case reads the old inputs, and that package's run of
-/// the frozen case passes, while the perturbation owner's normal run fails
+/// the known gap passes, while the perturbation owner's normal run fails
 /// on the inputs, which differ from what the perturbation makes. It fails
 /// until a person deletes its files, or fixes its test and removes its gaps
 /// line, and then the package that owns its test runs its update, which
@@ -1033,16 +1030,16 @@ fn test_perturbation_jenny_known_gap() {
         let mut s = sandbox("TestPerturbationJennyKnownGap", "perturbations");
         s.remove(
             "testdata/script/errs.txtar",
-            "leave twice, whose frozen cells this follows",
+            "leave twice, whose known gaps this follows",
         );
         s.remove(
             "testdata/script/garbled.txtar",
-            "leave twice, whose frozen cells this follows",
+            "leave twice, whose known gaps this follows",
         );
         s.write_package_tests("b", "a package b over the corpus");
         s.edit(
             TWICE,
-            "mark upper's cells of echo and copy, whose tests fail on what upper makes",
+            "mark upper's cases of echo and copy, whose tests fail on what upper makes",
             |a| {
                 insert("in/do/fail-on/copy", "SIX\n", "in/do/out/")(a);
                 insert("in/do/fail-on/echo", "SIX\n", "in/do/out/")(a);
@@ -1077,30 +1074,30 @@ fn test_perturbation_jenny_known_gap() {
         s.passes(&r);
 
         // upper's jenny now doubles what it uppercases. b's update fails on
-        // its frozen cell, and b's normal run, on the old inputs, passes it.
-        let frozen = |col: &str, line: &str| {
+        // its known gap, and b's normal run, on the old inputs, passes it.
+        let known = |test: &str, line: &str| {
             format!(
-                "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    {col}: Does what the case's do/ tree says.\n    The cell is frozen by its known gap, gaps line {line}: \"perturbation/upper {col} Waits on sheets#"
+                "script/twice/perturbation/upper: Uppercases every file under do/out/.\n    {test}: Does what the input's do/ tree says.\n    gaps, line {line}, marks the case: \"perturbation/upper {test} Waits on sheets#"
             )
         };
         let r = s.run("b", "tr-b-jenny", true, &[]);
-        s.fails(&r, &[&frozen("copy", "2")]);
+        s.fails(&r, &[&known("copy", "2")]);
         let r = s.run("b", "tr-b-jenny", false, &[]);
         s.passes(&r);
         s.result(&r, "script/twice/perturbation/upper/copy", Status::Pass);
-        // The owner's normal run, on the old inputs too, passes its frozen
-        // cell, and fails on the inputs.
+        // The owner's normal run, on the old inputs too, passes its known
+        // gap, and fails on the inputs.
         let r = s.normal("tr-jenny", &[]);
         s.fails(
             &r,
             &["upper's variant of the base differs from its committed inputs:"],
         );
         s.result(&r, "script/twice/perturbation/upper/echo", Status::Pass);
-        s.lacks(&r, &["The cell is frozen by its known gap"]);
+        s.lacks(&r, &["marks the case: \""]);
 
-        // The owner's update rewrites the inputs, and leaves its frozen cell.
+        // The owner's update rewrites the inputs, and leaves its known gap.
         let r = s.update("tr-jenny", &[]);
-        s.fails(&r, &[&frozen("echo", "1")]);
+        s.fails(&r, &[&known("echo", "1")]);
         s.has_sections(
             TWICE,
             &[
@@ -1114,38 +1111,38 @@ fn test_perturbation_jenny_known_gap() {
             &[],
         );
         let r = s.update("tr-jenny", &[]);
-        s.fails(&r, &[&frozen("echo", "1")]);
+        s.fails(&r, &[&known("echo", "1")]);
         let r = s.normal("tr-jenny", &[]);
-        s.fails(&r, &[&frozen("echo", "1")]);
+        s.fails(&r, &[&known("echo", "1")]);
         let r = s.run("b", "tr-b-jenny", false, &[]);
-        s.fails(&r, &[&frozen("copy", "2")]);
+        s.fails(&r, &[&known("copy", "2")]);
 
-        // A person deletes echo's frozen files alone. The root package's
-        // normal run fails on the cell, and b's update, which fails on its own
-        // frozen cell, leaves echo's unwritten too.
-        let echo_missing = "echo: Does what the case's do/ tree says.\n    perturbation/upper/out/echo/failure has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/out/echo/inputs has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/out/echo/outcome has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/out/echo/values.txt has no golden.";
-        let frozen_both = s.read(TWICE);
+        // A person deletes echo's known gap alone. The root package's
+        // normal run fails on the input, and b's update, which fails on its own
+        // known gap, leaves echo's unwritten too.
+        let echo_missing = "echo: Does what the input's do/ tree says.\n    perturbation/upper/out/echo/failure has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/out/echo/inputs has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/out/echo/outcome has no golden.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read it before committing.\n    perturbation/upper/out/echo/values.txt has no golden.";
+        let both_gaps = s.read(TWICE);
         s.edit(
             TWICE,
-            "delete upper's frozen cell of echo",
+            "delete upper's known gap of echo",
             drop_sections("perturbation/upper/out/echo/"),
         );
         let r = s.normal("tr-jenny", &[]);
         s.fails(&r, &[echo_missing]);
         let r = s.run("b", "tr-b-jenny", true, &[]);
-        s.fails(&r, &[&frozen("copy", "2")]);
+        s.fails(&r, &[&known("copy", "2")]);
         s.has_sections(TWICE, &[], &["perturbation/upper/out/echo/"]);
-        s.write(TWICE, &frozen_both, "restore echo's frozen cell");
+        s.write(TWICE, &both_gaps, "restore echo's known gap");
 
-        // A person deletes echo's frozen files, and fixes copy's test and
-        // removes its gaps line, so no package's update fails on a frozen
-        // case. Each package's normal run fails on its own case until its
+        // A person deletes echo's known gap, and fixes copy's test and
+        // removes its gaps line, so no package's update fails on a known
+        // gap. Each package's normal run fails on its own case until its
         // update writes it, and the other package's update, which passes,
         // leaves that case as it is: first with the root package's update
         // first, then with b's. b's update removes copy's failure file.
         s.edit(
             TWICE,
-            "delete upper's frozen cell of echo, and close copy's gap",
+            "delete upper's known gap of echo, and close copy's gap",
             |a| {
                 drop_sections("perturbation/upper/out/echo/")(a);
                 drop_sections("in/do/fail-on/copy")(a);
@@ -1217,10 +1214,11 @@ fn test_perturbation_jenny_known_gap() {
 /// TestPerturbationStaleInputs: another package's normal run on a variant
 /// whose committed inputs differ from what its perturbation makes notes it
 /// once for the variant, however a case fails: here a test that fails, a
-/// probe that says no with no reason, and a frozen case. The variant's note
+/// probe that says no with no reason, and a known gap. The variant's note
 /// says what an update does with the inputs, and each case's own note what
 /// it does with the case, which it runs on what the perturbation makes,
-/// frozen or not, so the variant's note names no case.
+/// whether or not a gaps line marks it, so the variant's note names no
+/// case.
 #[test]
 fn test_perturbation_stale_inputs() {
     run("TestPerturbationStaleInputs", || {
@@ -1247,7 +1245,7 @@ fn test_perturbation_stale_inputs() {
             &r,
             &[
                 &format!("copy failed:\n  stop\n{restaged}"),
-                "A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/fatal is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+                "A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/fatal is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
             ],
         );
 
@@ -1267,17 +1265,17 @@ fn test_perturbation_stale_inputs() {
         s.fails(
             &r,
             &[
-                "copy's probe said the case isn't for it, and gave no reason.",
-                "A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/probe is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
+                "copy's probe said the input isn't for it, and gave no reason.",
+                "A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/probe is no longer made\nThe workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper.",
             ],
         );
 
-        // A frozen case's own note says the update runs it on what upper
+        // A known gap's own note says the update runs it on what upper
         // makes.
         s.write(TWICE, &settled, "restore the settled archive");
         s.edit(
             TWICE,
-            "mark upper's cell of copy, whose test fails on what upper makes, and delete its files",
+            "mark upper's case of copy, whose test fails on what upper makes, and delete its files",
             |a| {
                 insert("in/do/fail-on/copy", "A1\n", "in/do/out/")(a);
                 insert(
@@ -1300,17 +1298,17 @@ fn test_perturbation_stale_inputs() {
         s.fails(
             &r,
             &[
-                &format!("The cell is frozen by its known gap, gaps line 1: \"perturbation/upper copy Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n{restaged}"),
-                &format!("A cell of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n{rewrites}"),
+                &format!("gaps, line 1, marks the case: \"perturbation/upper copy Waits on sheets#9.\"\nIts committed files record today's behavior, and the run now produces different ones:\nperturbation/upper/out/copy/values.txt differs (-committed +got):\n- A1 SIX\n+ A1 SEVEN\n{restaged}"),
+                &format!("A case of the variant failed, and the archive's inputs for upper's variant, which a normal run reads, differ from what upper makes now:\nperturbation/upper/in/do/out/values.txt differs (-committed +made):\n- A1 SEVEN\n+ A1 SIX\n{rewrites}"),
             ],
         );
-        s.lacks(&r, &["frozen ones", "copy's"]);
+        s.lacks(&r, &["known gaps", "copy's"]);
 
-        // Only the cases that failed are noted: not a frozen one that passes.
+        // Only the cases that failed are noted: not a known gap that passes.
         s.write(TWICE, &settled, "restore the settled archive");
         s.edit(
             TWICE,
-            "mark upper's cell of keep, whose test fails on what upper makes",
+            "mark upper's case of keep, whose test fails on what upper makes",
             |a| {
                 insert("in/do/fail-on/keep", "A1\n", "in/do/out/")(a);
                 insert(
@@ -1324,7 +1322,7 @@ fn test_perturbation_stale_inputs() {
         s.passes(&r);
         s.edit(
             TWICE,
-            "mark upper's cell of copy too, and add a probe instruction to upper's input by hand",
+            "mark upper's case of copy too, and add a probe instruction to upper's input by hand",
             |a| {
                 set(
                     "gaps",
@@ -1341,7 +1339,7 @@ fn test_perturbation_stale_inputs() {
         s.fails(
             &r,
             &[
-                "gaps, line 1, marks the cell, and copy's probe says the case isn't for it: not for copy",
+                "gaps, line 1, marks the case, and copy's probe says the input isn't for it: not for copy",
                 rewrites,
             ],
         );
@@ -1417,7 +1415,7 @@ fn test_perturbation_unowned() {
         let r = s.run("b", "tr-b", false, &[]);
         s.fails(
             &r,
-            &["script/twice/perturbation/upper: Uppercases every file under do/out/.\n    The archive's inputs for upper's variant are invalid, and no cell runs on them:\n      perturbation/upper/delete: the section is empty; a variant that removes nothing has no delete section\n    The workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs."],
+            &["script/twice/perturbation/upper: Uppercases every file under do/out/.\n    The archive's inputs for upper's variant are invalid, and no case runs on them:\n      perturbation/upper/delete: the section is empty; a variant that removes nothing has no delete section\n    The workspace's update, FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, rewrites them, in the package that owns upper. If no package owns upper, no update rewrites the inputs."],
         );
         s.done();
     });
@@ -1441,7 +1439,7 @@ fn test_perturbation_unowned_no_root_check() {
         // The root package gives up its perturbations and the root-package check.
         let r = s.update("tr-unowned-noroot", &[]);
         s.passes(&r);
-        let missing = "no registry records a root-package check for the workspace-root corpus, so nothing reports what no column there owns.";
+        let missing = "no registry records a root-package check for the workspace-root corpus, so nothing reports what no test there owns.";
         let unowned = "the perturbation upper, of testdata/script/, is owned by no package";
         let r = s.normal("tr-unowned-noroot", &[]);
         s.fails(&r, &[missing]);
@@ -1681,7 +1679,7 @@ fn test_perturbation_owners() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &[&format!("the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' columns follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' columns follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
+            &[&format!("the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
         );
         s.done();
     });
@@ -1755,7 +1753,7 @@ fn test_perturbation_refusals() {
         let mut s = sandbox("TestPerturbationRefusals", "perturbations");
         let reserved = |kind: &str, name: &str| {
             format!(
-                "hypercase: the {kind} name {name} is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the {kind}."
+                "hypercase: the {kind} name {name} is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the {kind}."
             )
         };
         for (reg, want) in [
@@ -1777,18 +1775,18 @@ fn test_perturbation_refusals() {
             ),
             (
                 "tr-gives-keeps",
-                "hypercase: the perturbation looped both gives and keeps circular. Every variant has a property the perturbation gives: list it in Gives alone.".to_owned(),
+                "hypercase: the perturbation looped both gives and keeps circular. Every variant has a flaw the perturbation gives: list it in Gives alone.".to_owned(),
             ),
             (
                 "tr-gives-twice",
-                "hypercase: the perturbation looped gives circular twice. List each property once.".to_owned(),
+                "hypercase: the perturbation looped gives circular twice. List each flaw once.".to_owned(),
             ),
             (
                 "tr-keeps-twice",
-                "hypercase: the perturbation upper keeps dangling twice. List each property once.".to_owned(),
+                "hypercase: the perturbation upper keeps dangling twice. List each flaw once.".to_owned(),
             ),
-            ("col-variant", reserved("suite", "variant")),
-            ("col-perturbation", reserved("suite", "perturbation")),
+            ("suite-variant", reserved("suite", "variant")),
+            ("suite-perturbation", reserved("suite", "perturbation")),
             ("lift-variant", reserved("lift", "variant")),
             ("lift-perturbation", reserved("lift", "perturbation")),
         ] {
@@ -1829,25 +1827,25 @@ fn test_perturbation_relations() {
             (
                 "tr-unregistered-gives",
                 format!(
-                    "the perturbation looped, of the corpus type {SCRIPT_TYPE}, gives circular, and the package registers no property of that name.\nRegister the property, or remove it from looped's Gives."
+                    "the perturbation looped, of the corpus type {SCRIPT_TYPE}, gives circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from looped's Gives."
                 ),
             ),
             (
                 "tr-unregistered-keeps",
                 format!(
-                    "the perturbation upper, of the corpus type {SCRIPT_TYPE}, keeps circular, and the package registers no property of that name.\nRegister the property, or remove it from upper's Keeps."
+                    "the perturbation upper, of the corpus type {SCRIPT_TYPE}, keeps circular, and the package registers no flaw of that name.\nRegister the flaw, or remove it from upper's Keeps."
                 ),
             ),
             (
                 "tr-other-description",
                 format!(
-                    "the perturbation upper, of the corpus type {SCRIPT_TYPE}, keeps a property named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in upper's Keeps."
+                    "the perturbation upper, of the corpus type {SCRIPT_TYPE}, keeps a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in upper's Keeps."
                 ),
             ),
             (
                 "tr-other-gives",
                 format!(
-                    "the perturbation looped, of the corpus type {SCRIPT_TYPE}, gives a property named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in looped's Gives."
+                    "the perturbation looped, of the corpus type {SCRIPT_TYPE}, gives a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and list it in looped's Gives."
                 ),
             ),
         ] {

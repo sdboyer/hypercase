@@ -240,8 +240,8 @@ pub fn type_with(trs: Vec<Perturbation<Script>>) -> Type<Script> {
     }
 }
 
-/// circular, dangling and malformed. Go: sheetsProps.
-pub fn sheets_props() -> [Item; 3] {
+/// circular, dangling and malformed. Go: sheetsFlaws.
+pub fn sheets_flaws() -> [Item; 3] {
     [circular().into(), dangling().into(), malformed().into()]
 }
 
@@ -249,7 +249,7 @@ pub fn sheets_props() -> [Item; 3] {
 /// malformed, then the items. Go: perturbations.
 pub fn perturbations(items: impl IntoIterator<Item = Item>) -> Registration {
     let mut r = register![project(), root_package()];
-    r.register(sheets_props());
+    r.register(sheets_flaws());
     r.register(items);
     r
 }
@@ -260,7 +260,7 @@ pub fn perturbations(items: impl IntoIterator<Item = Item>) -> Registration {
 fn below(items: impl IntoIterator<Item = Item>) -> Registration {
     let mut r = register![project()];
     r.register(items);
-    r.register(sheets_props());
+    r.register(sheets_flaws());
     r
 }
 
@@ -318,7 +318,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![parse(), resolve(), looped(), upper()].into(),
         ])
     }),
-    // Lifting stops before evaluate's cell of looped's variant: resolve
+    // Lifting stops before evaluate's case of looped's variant: resolve
     // errs on it.
     ("tr-ladder-eval", || {
         perturbations([
@@ -376,7 +376,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     }),
     // looped gives nothing, so its variant's error is unexpected, and
     // upper gives circular, which echo rejects and still passes.
-    ("tr-props", || {
+    ("tr-flaws", || {
         let lp = || looped_with(Vec::new(), Vec::new());
         let up = || upper_with(vec![circular()], vec![dangling()]);
         perturbations([
@@ -439,13 +439,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             type_with(vec![upper_with(Vec::new(), vec![dangling(), dangling()])]).into(),
         ])
     }),
-    ("col-variant", || {
+    ("suite-variant", || {
         perturbations([
             script_type().into(),
             own![with_name(echo(), "variant")].into(),
         ])
     }),
-    ("col-perturbation", || {
+    ("suite-perturbation", || {
         perturbations([
             script_type().into(),
             own![with_name(echo(), "perturbation")].into(),

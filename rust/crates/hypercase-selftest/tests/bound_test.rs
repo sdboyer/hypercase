@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use common::sandbox;
 use hypercase::archive::LOCK_FILE;
 
-/// An update writes the cells of a case that commits none under the corpus
+/// An update writes the cases of a case that commits none under the corpus
 /// root's lock, which the test holds, so the child waits on the lock for as
 /// long as the test holds it. It ends itself at its bound, and the run
 /// fails the test.
@@ -24,8 +24,8 @@ fn test_child_past_its_bound() {
     let mut s = sandbox("TestChildPastItsBound", "basic");
     s.write(
         "testdata/script/new.txtar",
-        b"A new case, whose cells the update writes.\n-- in/do/out/values.txt --\nA1 1\n",
-        "a case that commits no cells",
+        b"A new input, whose cases the update writes.\n-- in/do/out/values.txt --\nA1 1\n",
+        "an input that commits no cases",
     );
     s.set_bound(BOUND);
     let lock_path = s.path(&format!("testdata/{LOCK_FILE}"));

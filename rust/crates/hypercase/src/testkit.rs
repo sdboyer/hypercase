@@ -25,17 +25,17 @@ use serde::{Deserialize, Serialize};
 use crate::archive::View;
 use crate::closing::{self, OBSERVE, fate_words};
 use crate::internal::{json, osfs, utf8};
-use crate::run::REVERSE_CELLS;
+use crate::run::REVERSE_CASES;
 
 /// What a closing claims the update does, as an [`Observed`] records it.
 pub use crate::closing::Claims;
 
-/// The self-tests run a child with REVERSE_ENV set to 1 to run each case's
-/// cells in reverse column-name order.
+/// The self-tests run a child with REVERSE_ENV set to 1 to run each input's
+/// cases in reverse test-name order.
 pub const REVERSE_ENV: &str = "HYPERCASE_SELFTEST_REVERSE";
 
 /// The self-tests run a child with OBSERVE_ENV set to a file's path to have
-/// it append, one JSON object to a line, each cell's result and fate, and
+/// it append, one JSON object to a line, each case's result and fate, and
 /// each note's closing: the records the closings' self-test reads.
 pub const OBSERVE_ENV: &str = "HYPERCASE_SELFTEST_OBSERVE";
 
@@ -64,7 +64,7 @@ pub fn run(registration: impl FnOnce() -> crate::Registration, args: &[&str]) ->
 /// Sets a child's run up from REVERSE_ENV and OBSERVE_ENV, as
 /// [`main`](crate::main) starts. Go: export_test.go's init.
 pub(crate) fn init() {
-    REVERSE_CELLS.store(
+    REVERSE_CASES.store(
         osfs::getenv(REVERSE_ENV) == "1",
         std::sync::atomic::Ordering::Relaxed,
     );
@@ -74,7 +74,7 @@ pub(crate) fn init() {
     }
 }
 
-/// One record of a child's run: a cell's result and fate, a note's
+/// One record of a child's run: a case's result and fate, a note's
 /// closing, or a run of a lift's function. Its JSON is Go's: the names of
 /// Go's fields' tags, each its field's name in camelCase, in their order,
 /// each but the first six left out where it is empty. A map that is empty
@@ -82,19 +82,19 @@ pub(crate) fn init() {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Observed {
-    /// "cell", "note" or "lift".
+    /// "case", "note" or "lift".
     pub record: String,
     pub update: bool,
     /// The package's directory, from the workspace root.
     pub pkg: String,
-    pub case: String,
-    /// What the case's sections' names start with.
+    pub input: String,
+    /// What the input's sections' names start with.
     pub prefix: String,
-    /// "" for a note of a variant about no one cell.
-    pub column: String,
+    /// "" for a note of a variant about no one case.
+    pub test: String,
 
-    // A cell's.
-    /// The cell's fate, as the package words it.
+    // A case's.
+    /// The case's fate, as the package words it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub fate: String,
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -108,20 +108,20 @@ pub struct Observed {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub product: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "json::is_empty")]
-    pub frozen: bool,
-    /// The cell ran on a value.
+    pub marked_with_files: bool,
+    /// The case ran on a value.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub on_value: bool,
     /// The files of the input view the value comes from.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub view: BTreeMap<String, String>,
-    /// The files of the case's input view.
+    /// The files of the input's view.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub root: BTreeMap<String, String>,
-    /// The file lifts on the cell's path, the last first.
+    /// The file lifts on the case's path, the last first.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub path: Vec<String>,
-    /// The cell's test failed.
+    /// The case's test failed.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub failed: bool,
 
@@ -142,7 +142,7 @@ pub struct Observed {
     /// says what the update does, and "cantTell".
     #[serde(skip_serializing_if = "json::is_empty")]
     pub form: String,
-    /// The cell's fate in this run.
+    /// The case's fate in this run.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub this: String,
     /// What the closing claims: a note's record always holds them, and no
@@ -154,10 +154,10 @@ pub struct Observed {
     pub declined: bool,
 
     // A lift's run.
-    /// The lift whose function ran on the case.
+    /// The lift whose function ran on the input.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub lift: String,
-    /// The lift ran in a normal run's staging of the case as its update
+    /// The lift ran in a normal run's staging of the input as its update
     /// stages it, not in the run itself.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub as_update: bool,
@@ -213,7 +213,7 @@ fn files(view: Option<&View>) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Sets the run's hooks to append a record of each cell's result, each
+/// Sets the run's hooks to append a record of each case's result, each
 /// note's closing and each lift's run to the file at `path`. The file is
 /// opened once, and each record written whole with one write, so a child
 /// that exits leaves every record it made. Go: observeTo.
@@ -238,14 +238,14 @@ fn observe_to(path: String) {
             .write_all(&data)
             .unwrap_or_else(|e| panic!("write {path}: {e}"));
     });
-    let (cell, note, lift) = (write.clone(), write.clone(), write);
+    let (case, note, lift) = (write.clone(), write.clone(), write);
     OBSERVE.with(|ob| {
         let mut ob = ob.borrow_mut();
-        ob.cell = Some(Rc::new(move |r, c, col, res, failed| {
-            let marked = c.gap(&col.name).is_some();
+        ob.case = Some(Rc::new(move |r, c, test, res, failed| {
+            let marked = c.gap(&test.name).is_some();
             let state = c.state();
             let mut path = Vec::new();
-            let mut typ = col.consumes;
+            let mut typ = test.consumes;
             while typ != state.plan.root.go_type {
                 let l = &state.plan.producer[&typ];
                 if l.file {
@@ -253,20 +253,20 @@ fn observe_to(path: String) {
                 }
                 typ = l.input;
             }
-            cell(Observed {
-                record: "cell".to_owned(),
+            case(Observed {
+                record: "case".to_owned(),
                 update: r.update,
                 pkg: r.rel(&r.pkg_dir),
-                case: c.name.clone(),
+                input: c.name.clone(),
                 prefix: c.prefix.clone(),
-                column: col.name.clone(),
+                test: test.name.clone(),
                 fate: fate_words(&res.fate),
                 ran: res.ran,
                 writable: res.writable,
                 files: strs(&res.files),
                 via: res.via,
                 product: strs(&res.product),
-                frozen: c.committed(col).frozen(marked),
+                marked_with_files: c.committed(test).marked_with_files(marked),
                 on_value: res.on_value,
                 view: files(res.origin.as_ref().map(|o| &o.view)),
                 root: files(Some(&state.origin.view)),
@@ -280,20 +280,20 @@ fn observe_to(path: String) {
                 record: "note".to_owned(),
                 update: st.r.update,
                 pkg: st.r.rel(&st.r.pkg_dir),
-                case: st.c.name.clone(),
+                input: st.c.name.clone(),
                 prefix: st.c.prefix.clone(),
                 kind: n.kind as isize,
                 file: n.file.clone(),
                 body: n.body.clone(),
                 closing: closing.to_owned(),
                 default: st.text(n, &n.def),
-                frozen: st.frozen,
+                marked_with_files: st.marked_with_files,
                 claims: Some(cl.clone()),
                 declined: st.declined,
                 ..Observed::default()
             };
-            if let Some(col) = st.col {
-                o.column = col.name.clone();
+            if let Some(test) = st.test {
+                o.test = test.name.clone();
                 o.this = fate_words(&st.this);
                 o.ran = st.ran;
             }
@@ -312,7 +312,7 @@ fn observe_to(path: String) {
                 record: "lift".to_owned(),
                 update: r.update,
                 pkg: r.rel(&r.pkg_dir),
-                case: c.name.clone(),
+                input: c.name.clone(),
                 prefix: c.prefix.clone(),
                 lift: l.name.clone(),
                 as_update: update && !r.update,

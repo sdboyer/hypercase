@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/strip/strip.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/strip/strip.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -13,45 +13,46 @@ use crate::internal::cases::{self, Case};
 use crate::internal::walk;
 
 /// Which update-written sections [`archive`] removes. The default Selection
-/// is every one, frozen cases' aside.
+/// is every one, but those of cases a gaps line marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selection {
-    /// Limits it to the test's sections, at every level: `out/<column>/…`
-    /// and `via/<column>/…`, and the same under each `variant/<name>/` and
+    /// Limits it to the test's sections, at every level: `out/<test>/…`
+    /// and `via/<test>/…`, and the same under each `variant/<name>/` and
     /// `perturbation/<name>/`. "" is every test.
-    pub column: String,
+    pub test: String,
     /// Limits it to the sections under `perturbation/<perturbation>/`: its
     /// in/…, its delete, its declined, and its cases' sections. Given with
-    /// `column`, it limits it to the test's sections under that
+    /// `test`, it limits it to the test's sections under that
     /// perturbation's variant. "" is no limit by perturbation.
     pub perturbation: String,
-    /// Strips frozen cases' sections too.
-    pub frozen: bool,
+    /// Strips the sections of cases a gaps line marks too.
+    pub gaps: bool,
     /// Of the tests over the archive's corpus that the caller knows, which
     /// are file lifts: true for a file lift, false for any other test. A
     /// `via/<test>/…` section is a file lift's product, part of the lift's
-    /// case, and of no other test's. So a frozen case keeps its
+    /// case, and of no other test's. So a case a gaps line marks keeps its
     /// `via/<test>/…` unless file_lifts gives its test false, and then that
     /// section is removed like one of no case. A test file_lifts doesn't
-    /// name may be a file lift, so its case keeps its `via/<test>/…` when
-    /// frozen. `None` knows no test.
+    /// name may be a file lift, so its case keeps its `via/<test>/…` when a
+    /// gaps line marks it. `None` knows no test.
     pub file_lifts: Option<BTreeMap<String, bool>>,
 }
 
 impl Selection {
     /// Whether the selection selects the named section: an update-written
-    /// one within its limits, whether or not a frozen case keeps it.
+    /// one within its limits, whether or not it is part of a case a gaps
+    /// line marks.
     pub fn selects(&self, section: &str) -> bool {
         selected(section, self)
     }
 
-    /// A selection whose column or perturbation is no name, by the naming
+    /// A selection whose test or perturbation is no name, by the naming
     /// rule.
     fn check(&self) -> Result<(), jenny::Error> {
-        if !self.column.is_empty() && !valid_name(&self.column) {
+        if !self.test.is_empty() && !valid_name(&self.test) {
             return Err(jenny::Error::new(format!(
-                "the column {} is no column's name, which is {NAME_RULE}. Give a column's name",
-                quote(&self.column)
+                "the test {} is no test's name, which is {NAME_RULE}. Give a test's name",
+                quote(&self.test)
             )));
         }
         if !self.perturbation.is_empty() && !valid_name(&self.perturbation) {
@@ -65,71 +66,72 @@ impl Selection {
 }
 
 /// What [`archive`] did to one archive: the sections it removed, and the
-/// frozen cases it left. Go: Result.
+/// cases a gaps line marks that it left. Go: Result.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StripResult {
     /// The sections removed, in archive order.
     pub removed: Vec<String>,
-    /// The frozen cases left in place, in the order of their first
-    /// sections.
-    pub frozen: Vec<Frozen>,
+    /// The cases a gaps line marks that it left in place, in the order of
+    /// their first sections.
+    pub gaps: Vec<Gap>,
 }
 
-/// A frozen case left in place: a case that a gaps line marks, whose
-/// sections the selection would otherwise remove.
+/// A case a gaps line marks, left in place: one whose sections the
+/// selection would otherwise remove.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Frozen {
+pub struct Gap {
     /// "" for the base, or `variant/<name>` or `perturbation/<name>` for one of
     /// its variants.
-    pub case: String,
-    pub column: String,
+    pub input: String,
+    pub test: String,
     /// The section of the line that marks the case: gaps, for the base's
-    /// cases and a perturbation's variant's, or `variant/<name>/gaps`, for a
-    /// hand-written variant's.
+    /// cases, a perturbation's variant's, and a hand-written variant's that
+    /// a variant/* line marks, or `variant/<name>/gaps`, for a hand-written
+    /// variant's that its own line marks.
     pub gaps: String,
     /// The line's number in `gaps`.
     pub line: usize,
-    /// The case's sections left, in archive order: its `out/<column>/…`,
-    /// and its `via/<column>/…` unless the selection's file_lifts says the
+    /// The case's sections left, in archive order: its `out/<test>/…`,
+    /// and its `via/<test>/…` unless the selection's file_lifts says the
     /// test is no file lift.
     pub sections: Vec<String>,
 }
 
-/// What [`archive`] removes from `a`, and the frozen cases it leaves. It
-/// writes nothing. It takes an archive whose form passed the check, the one
-/// kind `archive` strips.
+/// What [`archive`] removes from `a`, and the cases a gaps line marks that
+/// it leaves. It writes nothing. It takes an archive whose form passed the
+/// check, the one kind `archive` strips.
 pub fn plan(a: &CheckedArchive, sel: &Selection) -> StripResult {
     let marked = cases::marks(a);
     let no_lifts = BTreeMap::new();
     let lifts = sel.file_lifts.as_ref().unwrap_or(&no_lifts);
     let mut r = StripResult::default();
-    // Each frozen case's index in r.frozen.
-    let mut frozen: HashMap<Case, usize> = HashMap::new();
+    // Each marked case's index in r.gaps.
+    let mut gaps: HashMap<Case, usize> = HashMap::new();
     for s in &a.archive().sections {
         if !selected(&s.name, sel) {
             continue;
         }
         if let Some(c) = cases::of(&s.name)
-            && !sel.frozen
+            && !sel.gaps
             && cases::part(&s.name, lifts)
             && let Some(m) = marked.get(&c)
         {
-            let i = match frozen.get(&c) {
+            let i = match gaps.get(&c) {
                 Some(&i) => i,
                 None => {
-                    let i = r.frozen.len();
-                    r.frozen.push(Frozen {
-                        case: m.input.clone(),
-                        column: c.test.clone(),
+                    let i = r.gaps.len();
+                    r.gaps.push(Gap {
+                        input: m.input.clone(),
+                        test: c.test.clone(),
                         gaps: m.gaps.clone(),
                         line: m.line,
                         sections: Vec::new(),
                     });
-                    frozen.insert(c, i);
+                    gaps.insert(c, i);
                     i
                 }
             };
-            r.frozen[i].sections.push(s.name.clone());
+            r.gaps[i].sections.push(s.name.clone());
             continue;
         }
         r.removed.push(s.name.clone());
@@ -143,13 +145,13 @@ fn selected(name: &str, sel: &Selection) -> bool {
     if hand_written(name) {
         return false;
     }
-    let (case, _) = split_input(name);
+    let (input, _) = split_input(name);
     if !sel.perturbation.is_empty()
-        && !matches!(case, Some((InputKind::Perturbation, cs)) if cs == sel.perturbation)
+        && !matches!(input, Some((InputKind::Perturbation, cs)) if cs == sel.perturbation)
     {
         return false;
     }
-    if !sel.column.is_empty() && !cases::of(name).is_some_and(|c| c.test == sel.column) {
+    if !sel.test.is_empty() && !cases::of(name).is_some_and(|c| c.test == sel.test) {
         return false;
     }
     true
@@ -157,7 +159,7 @@ fn selected(name: &str, sel: &Selection) -> bool {
 
 /// Removes from the archive at `path` every update-written section `sel`
 /// selects, under the corpus root's lock, and returns what it removed and
-/// the frozen cases it left. It takes the lock, reads the archive, writes
+/// the cases a gaps line marks that it left. It takes the lock, reads the archive, writes
 /// what is left to a temp file in the archive's directory, through the
 /// archive module's read-back check, renames it over the archive, and only
 /// then releases the lock. The sections left keep their bytes and their
@@ -207,8 +209,9 @@ fn failed(err: jenny::Error, refused: Option<&jenny::Error>) -> jenny::Error {
 /// Removes the named sections from the archive at `path`, under the corpus
 /// root's lock, as [`archive`] writes. Each must be update-written by
 /// name: a hand-written name, one the archive lacks, and one named twice
-/// are each refused, naming it, and nothing is written. A frozen case's
-/// section is removed like any other, since naming it is the choice. Like
+/// are each refused, naming it, and nothing is written. A section of a
+/// case a gaps line marks is removed like any other, since naming it is
+/// the choice. Like
 /// `archive`, it refuses a path that isn't an archive of the corpus root,
 /// and an archive with problems of form.
 pub fn remove(root: &str, path: &str, names: &[String]) -> Result<(), jenny::Error> {

@@ -23,7 +23,7 @@ use crate::{own, register};
 pub fn raw_suite(name: &'static str, tree: &'static str) -> Suite<View> {
     Suite {
         name: Name::new(name),
-        description: format!("Does what the case's {tree}/ tree says."),
+        description: format!("Does what the input's {tree}/ tree says."),
         probe: None,
         outputs: steered_outputs(tree),
         run: Rc::new(move |t, input: &View| {
@@ -63,7 +63,7 @@ fn raw_with(s: RawSuite, f: impl FnOnce(Suite<View>) -> Suite<View>) -> RawSuite
 }
 
 /// For each registration of the fixtures of steps 3 to 5, the registration
-/// that declares the same columns in the form of those steps. Go:
+/// that declares the same tests in the form of those steps. Go:
 /// rawForms.
 pub const RAW_FORMS: &[(&str, &str)] = &[
     ("echo", "raw-echo"),

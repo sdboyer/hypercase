@@ -22,7 +22,7 @@ fn test_quote() {
         "corp",
         "../a/b",
         "walkthrough/step05",
-        "-root",
+        "--root",
         "x=1,y:2@%+_",
         "a=b",
         "%x",

@@ -300,8 +300,8 @@ pub fn import_product(name: &'static str) -> Vec<Output> {
         ),
         decl("evaluate/out/*", "An output evaluate returns."),
         decl("quote/*", "What a renderer of errors quotes."),
-        decl("names/*", "Files named as a cell's own files are."),
-        decl("inputs/*", "A tree named as a cell's inputs file is."),
+        decl("names/*", "Files named as a case's own files are."),
+        decl("inputs/*", "A tree named as a case's inputs file is."),
         decl("list/*", "What list does, as a script's list/ tree says."),
     ]
 }
@@ -616,8 +616,8 @@ pub fn plain_export_type() -> Type<Export> {
 const EXPORT_DESCRIPTION: &str =
     "Exports, whose import/ tree says what the importer makes of them.";
 
-/// The properties a chain registers. Go: chainProps.
-pub fn chain_props() -> Vec<Flaw> {
+/// The flaws a chain registers. Go: chainFlaws.
+pub fn chain_flaws() -> Vec<Flaw> {
     vec![malformed(), circular(), dangling(), unterminated()]
 }
 
@@ -627,19 +627,19 @@ pub fn export_check() -> Check {
     Check {
         name: Name::new("products"),
         description: "Lists each file of import's committed product.".to_owned(),
-        run: Rc::new(|cells| {
+        run: Rc::new(|cases| {
             let mut findings = Vec::new();
-            for c in cells {
+            for c in cases {
                 let Some(product) = &c.product else {
                     continue;
                 };
                 let mut name = format!("{}/{}", c.r#type, c.archive);
-                if !c.case.is_empty() {
+                if !c.input.is_empty() {
                     name.push('/');
-                    name.push_str(&c.case);
+                    name.push_str(&c.input);
                 }
                 for (p, data) in product {
-                    findings.push(format!("{name} {} {p} {}", c.column, quote_bytes(data)));
+                    findings.push(format!("{name} {} {p} {}", c.test, quote_bytes(data)));
                 }
             }
             Ok(findings)
@@ -648,13 +648,13 @@ pub fn export_check() -> Check {
 }
 
 /// Registers the project `p`, the root-package check, the script type, the
-/// chain's properties, then `items`. Go: chain.
+/// chain's flaws, then `items`. Go: chain.
 pub fn chain(p: Project, items: impl IntoIterator<Item = Item>) -> Registration {
     let mut r = Registration::new();
     r.register(
         [Item::from(p), root_package().into(), script_type().into()]
             .into_iter()
-            .chain(chain_props().into_iter().map(Item::from))
+            .chain(chain_flaws().into_iter().map(Item::from))
             .chain(items),
     );
     r
@@ -681,19 +681,19 @@ pub fn chain_b_using(p: Project, import: FileLift<Export, Script>) -> Registrati
             own![evaluate(), list(), louder()].into(),
         ]
         .into_iter()
-        .chain(chain_props().into_iter().map(Item::from)),
+        .chain(chain_flaws().into_iter().map(Item::from)),
     );
     r
 }
 
-/// Registers the items, then the chain's properties: Go's Register of a
-/// list of items appended with chainProps, with no root-package check.
-fn with_chain_props(items: impl IntoIterator<Item = Item>) -> Registration {
+/// Registers the items, then the chain's flaws: Go's Register of a
+/// list of items appended with chainFlaws, with no root-package check.
+fn with_chain_flaws(items: impl IntoIterator<Item = Item>) -> Registration {
     let mut r = Registration::new();
     r.register(
         items
             .into_iter()
-            .chain(chain_props().into_iter().map(Item::from)),
+            .chain(chain_flaws().into_iter().map(Item::from)),
     );
     r
 }
@@ -955,7 +955,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         )
     }),
     ("used-fewer-b", || {
-        with_chain_props([
+        with_chain_flaws([
             project().into(),
             script_type().into(),
             plain_export_type().into(),
@@ -967,7 +967,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     // and used-unowned-a-fixed reaches parse and resolve from export as ./b
     // does, by owning import.
     ("used-unowned-b", || {
-        with_chain_props([
+        with_chain_flaws([
             project().into(),
             script_type().into(),
             plain_export_type().into(),
@@ -985,7 +985,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         )
     }),
     // used-unregistered-b is used-unowned-b registering none of the
-    // properties import reads, which import's owner, used-unowned-a-fixed,
+    // flaws import reads, which import's owner, used-unowned-a-fixed,
     // registers.
     ("used-unregistered-b", || {
         register![
@@ -1024,7 +1024,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         )
     }),
     ("chain-twice-b", || {
-        with_chain_props([
+        with_chain_flaws([
             project().into(),
             script_type().into(),
             grid_type().into(),

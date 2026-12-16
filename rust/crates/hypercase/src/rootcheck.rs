@@ -16,7 +16,7 @@ use crate::toolchain::{ROOT, TEST_FILE};
 impl Runner {
     /// The root-package check: it reads every registry over the corpus root
     /// and every archive in the directories they declare, and reports what
-    /// no column owns, and the problems of an archive as a whole. It reads
+    /// no test owns, and the problems of an archive as a whole. It reads
     /// only files on disk and runs nothing, so its result doesn't depend on
     /// which packages ran, or in what order. Go: rootCheck.
     pub(crate) fn root_check(&self, t: &mut NodeRun<'_>, found: &[registry::Found]) {
@@ -89,7 +89,7 @@ impl Runner {
             }
         }
 
-        // Columns, lifts, types, properties and root-package checks, merged
+        // Tests, lifts, types, flaws and root-package checks, merged
         // across packages. A map whose keys Go sorts before it reads them
         // is a BTreeMap.
         // suite → the packages that own it
@@ -98,9 +98,9 @@ impl Runner {
         let mut lift_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // lift → the packages with no test file whose registries own it
         let mut untested_lifts: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        // corpus → the columns over it
+        // corpus → the tests over it
         let mut claimed: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        // corpus → the file lifts whose columns are over it
+        // corpus → the file lifts whose tests are over it
         let mut products: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         // lift → the packages that only use it
         let mut used_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -110,10 +110,10 @@ impl Runner {
         let mut type_entries: BTreeMap<String, HashMap<String, Vec<String>>> = BTreeMap::new();
         // directory → type entries, in the order of the packages
         let mut type_order: HashMap<String, Vec<String>> = HashMap::new();
-        // property → description → packages
-        let mut prop_entries: BTreeMap<String, HashMap<String, Vec<String>>> = BTreeMap::new();
-        // property → descriptions, in the order of the packages
-        let mut prop_order: HashMap<String, Vec<String>> = HashMap::new();
+        // flaw → description → packages
+        let mut flaw_entries: BTreeMap<String, HashMap<String, Vec<String>>> = BTreeMap::new();
+        // flaw → descriptions, in the order of the packages
+        let mut flaw_order: HashMap<String, Vec<String>> = HashMap::new();
         // lift → the entries of the registries with tests that own or use
         // it, in the order of the packages
         let mut lift_entries: BTreeMap<String, Vec<LiftEntry>> = BTreeMap::new();
@@ -137,7 +137,7 @@ impl Runner {
         };
         for g in &regs {
             // A registry in a package with no test file records what no
-            // test runs, so its package owns and uses nothing: no column,
+            // test runs, so its package owns and uses nothing: no test,
             // lift or perturbation. Nor does a perturbation it lists need an
             // owner, nor is its entry of a lift compared with the others',
             // which are compared for what each package's runs do with the
@@ -145,9 +145,9 @@ impl Runner {
             // reports them, and the lifts and perturbations it owns are kept
             // apart, so a message that finds no owner names it. What still
             // counts where registries are compared is its root-package
-            // check, its corpus types and its properties, the stricter
+            // check, its corpus types and its flaws, the stricter
             // choice: a second root-package check, or a corpus type or
-            // property another package declares differently, still fails.
+            // flaw another package declares differently, still fails.
             if g.reg.root_package {
                 root_pkgs.push(g.pkg.clone());
             }
@@ -243,9 +243,9 @@ impl Runner {
                 }
             }
             for p in &g.reg.flaws {
-                let entries = prop_entries.entry(p.name.clone()).or_default();
+                let entries = flaw_entries.entry(p.name.clone()).or_default();
                 if !entries.contains_key(&p.description) {
-                    prop_order
+                    flaw_order
                         .entry(p.name.clone())
                         .or_default()
                         .push(p.description.clone());
@@ -263,20 +263,20 @@ impl Runner {
                 self.root_name()
             ));
         }
-        // Lifts and suites draw their names from one set, the column names,
-        // so the duplicate-column check runs over both. A lift that no
+        // Lifts and suites draw their names from one set, the test names,
+        // so the duplicate-test check runs over both. A lift that no
         // package owns draws from it too, since owning it would make it a
-        // column.
-        let columns: BTreeSet<&String> = suite_pkgs.keys().chain(lift_pkgs.keys()).collect();
+        // test.
+        let tests: BTreeSet<&String> = suite_pkgs.keys().chain(lift_pkgs.keys()).collect();
         let none = Vec::new();
-        for name in columns {
-            let (holders, why, fix) = duplicate_column(
+        for name in tests {
+            let (holders, why, fix) = duplicate_test(
                 suite_pkgs.get(name).unwrap_or(&none),
                 lift_pkgs.get(name).unwrap_or(&none),
                 used_pkgs.get(name).unwrap_or(&none),
             );
             if !holders.is_empty() {
-                t.error(format_args!("the column {name} is {holders}. {why}\n{fix}"));
+                t.error(format_args!("the test {name} is {holders}. {why}\n{fix}"));
             }
         }
         for (name, users) in &used_pkgs {
@@ -295,8 +295,8 @@ impl Runner {
                 );
             }
             // Owning the lift while a suite holds its name would make the
-            // column owned twice, so the fix waits on the collision's, which
-            // the duplicate-column check reports.
+            // test owned twice, so the fix waits on the collision's, which
+            // the duplicate-test check reports.
             if suite_pkgs.get(name).is_some_and(|pkgs| !pkgs.is_empty()) {
                 fix = format!(
                     "Once no suite shares the lift's name, {}",
@@ -369,16 +369,16 @@ impl Runner {
                 }
             }
         }
-        for (name, entries) in &prop_entries {
+        for (name, entries) in &flaw_entries {
             if entries.len() < 2 {
                 continue;
             }
-            let lines: Vec<String> = prop_order[name]
+            let lines: Vec<String> = flaw_order[name]
                 .iter()
                 .map(|d| format!("  {}: {}", and_list(&entries[d]), quote(d)))
                 .collect();
             t.error(format_args!(
-                "the property {name} has two different entries:\n{}\nDeclare the property once, in a package the others import, and register that declaration. {stale}",
+                "the flaw {name} has two different entries:\n{}\nDeclare the flaw once, in a package the others import, and register that declaration. {stale}",
                 lines.join("\n")
             ));
         }
@@ -410,9 +410,9 @@ impl Runner {
                 continue;
             }
             let why = if file_lift {
-                "a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it"
+                "a package that only uses a file lift tells by its own declaration whether an update writes the lift's case, and so the cases past it"
             } else {
-                "a package that only uses a lift runs its own declaration of it to stage the cells past it, and the lift's cell, which the package that owns it writes, records what the owner's declaration does"
+                "a package that only uses a lift runs its own declaration of it to stage the cases past it, and the lift's case, which the package that owns it writes, records what the owner's declaration does"
             };
             t.error(format_args!(
                 "the registries that own or use the lift {name} differ in {}:\n{}\nEvery package that owns or uses a lift registers one declaration of it: {why}. Declare the lift once, in a package the others import, and register that declaration. {stale}",
@@ -472,7 +472,7 @@ impl Runner {
             ));
         }
 
-        let props = |name: &str| prop_entries.contains_key(name);
+        let flaws = |name: &str| flaw_entries.contains_key(name);
         // What the registries say of the file lifts over each corpus, read
         // as strip reads them, to say which gaps lines keep it from removing
         // a section. And the lifts whose entries in them, owned or used, in
@@ -505,12 +505,12 @@ impl Runner {
                     &jenny::fs::join(&[td.as_str(), corpus, file]),
                     &ArchiveContext {
                         corpus,
-                        cols: claimed.get(corpus).unwrap_or(&no_names),
+                        tests: claimed.get(corpus).unwrap_or(&no_names),
                         products: products.get(corpus).unwrap_or(&no_names),
                         file_lifts: file_lifts.get(corpus).unwrap_or(&no_lifts),
                         disputed: &disputed,
                         perturbations: perturbations.get(corpus).unwrap_or(&no_names),
-                        props: &props,
+                        flaws: &flaws,
                     },
                 );
             }
@@ -518,19 +518,19 @@ impl Runner {
     }
 }
 
-/// Words the failure of a name that two or more columns hold: who holds
+/// Words the failure of a name that two or more tests hold: who holds
 /// it, why that fails, and the fix, which root_check's message gives in
 /// turn. It returns "" for each when fewer hold it. `suites` are the
 /// packages that own the name as a suite, `lifts` those that own it as a
 /// lift, and `users` those that use the lift. Each suite's owner counts as
-/// one column, and each lift's owner as one. When no package owns the
-/// lift, its users together count as one column, the one owning the lift
+/// one test, and each lift's owner as one. When no package owns the
+/// lift, its users together count as one test, the one owning the lift
 /// would make; when one does, they count for nothing. The fix leaves one
-/// column of the name. Only a lift's owners are offered hypercase.Use, and
+/// test of the name. Only a lift's owners are offered hypercase.Use, and
 /// only when more than one owns the lift, since a lift that one package
-/// owns has an owner it needs. Go: duplicateColumn, returning `(holders,
+/// owns has an owner it needs. Go: duplicateTest, returning `(holders,
 /// why, fix)`.
-fn duplicate_column(
+fn duplicate_test(
     suites: &[String],
     lifts: &[String],
     mut users: &[String],
@@ -545,25 +545,25 @@ fn duplicate_column(
     if n < 2 {
         return (String::new(), "", String::new());
     }
-    // A lift owner that only reads the lift's product removes its column
+    // A lift owner that only reads the lift's product removes its test
     // with hypercase.Use, so that is how the fix says to remove one.
     let mut use_hint = String::new();
     if lifts.len() > 1 {
         use_hint = format!(
-            " Of {}, which own the lift, one that only reads its product removes its column by giving the lift to hypercase.Use in place of hypercase.Own.",
+            " Of {}, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.",
             and_list(lifts)
         );
     }
     if lifts.is_empty() && users.is_empty() {
         (
             format!("owned by {}", pkgs_as(suites, "suite")),
-            "Column names are unique per corpus root, and one package owns each column.",
+            "Test names are unique per corpus root, and one package owns each test.",
             leave_one(n, "one of the suites", "the suites"),
         )
     } else if suites.is_empty() {
         (
             format!("owned by {}", pkgs_as(lifts, "lift")),
-            "Column names are unique per corpus root, and one package owns each column.",
+            "Test names are unique per corpus root, and one package owns each test.",
             leave_one(n, "one of the lifts", "the lifts") + &use_hint,
         )
     } else if !lifts.is_empty() {
@@ -573,8 +573,8 @@ fn duplicate_column(
                 pkgs_as(suites, "suite"),
                 pkgs_as(lifts, "lift")
             ),
-            "Lifts share the suites' column names, which are unique per corpus root, and one package owns each column.",
-            leave_one(n, "the suite or the lift", "the columns") + &use_hint,
+            "Lifts share the suites' test names, which are unique per corpus root, and one package owns each test.",
+            leave_one(n, "the suite or the lift", "the tests") + &use_hint,
         )
     } else {
         (
@@ -583,14 +583,14 @@ fn duplicate_column(
                 pkgs_as(suites, "suite"),
                 pkgs_as(users, "lift")
             ),
-            "Lifts share the suites' column names, which are unique per corpus root. No package owns the lift, and owning it would add a column of the name.",
+            "Lifts share the suites' test names, which are unique per corpus root. No package owns the lift, and owning it would add a test of the name.",
             leave_one(n, "the suite or the lift", "the suites and the lift")
                 + " To remove the lift, drop it from hypercase.Use in every package that uses it.",
         )
     }
 }
 
-/// Words the fix that leaves one of `n` columns of a name: of two, rename
+/// Words the fix that leaves one of `n` tests of a name: of two, rename
 /// or remove one, which `two` names; of more, every one but one, of those
 /// `many` names. Go: leaveOne.
 fn leave_one(n: usize, two: &str, many: &str) -> String {
@@ -600,7 +600,7 @@ fn leave_one(n: usize, two: &str, many: &str) -> String {
     format!("Rename or remove all but one of {many}.")
 }
 
-/// Names packages, and what each holds a column's name as: "./b as a
+/// Names packages, and what each holds a test's name as: "./b as a
 /// suite", ". and ./b, each as a lift". Go: pkgsAs.
 fn pkgs_as(pkgs: &[String], kind: &str) -> String {
     if let [pkg] = pkgs {
@@ -646,9 +646,9 @@ fn route(corpus: &str, lifts: &[String], lift: &str) -> String {
 
 impl Runner {
     /// Fails where a package that uses a lift reaches it from a corpus
-    /// otherwise than the lift's owner does, so that the lift's cells the
-    /// owner writes are the ones the user's cells past it are built
-    /// through, as a corpus check reads them on a cell's path. A lift with
+    /// otherwise than the lift's owner does, so that the lift's cases the
+    /// owner writes are the ones the user's cases past it are built
+    /// through, as a corpus check reads them on a case's path. A lift with
     /// no owner, or two, has no one path to compare with, and root_check
     /// fails on it otherwise. `entries` are each lift's entries in the
     /// registries of the packages with tests, in the order of the
@@ -688,7 +688,7 @@ impl Runner {
                     let mine = reversed(&p.lifts);
                     match owned.get(p.corpus.as_str()) {
                         None => t.error(format_args!(
-                            "the lift {name} is used by {} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cells of that corpus's cases, which {}'s cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            "the lift {name} is used by {} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {}'s cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                             u.pkg,
                             route(&p.corpus, &mine, name),
                             p.corpus,
@@ -699,7 +699,7 @@ impl Runner {
                             self.update_cmd()
                         )),
                         Some(theirs) if mine != *theirs => t.error(format_args!(
-                            "the lift {name} is used by {} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cells of {name} that {}'s cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either {} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {}'s. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            "the lift {name} is used by {} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {}'s cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either {} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {}'s. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                             u.pkg,
                             route(&p.corpus, &mine, name),
                             route(&p.corpus, theirs, name),
@@ -835,12 +835,12 @@ pub(crate) fn type_entry(ct: &registry::Type) -> String {
 /// checkArchive's parameters but the archive's path.
 struct ArchiveContext<'a> {
     corpus: &'a str,
-    /// The columns over the corpus.
-    cols: &'a BTreeSet<String>,
-    /// The file lifts among `cols` that a registry owns, in a package
+    /// The tests over the corpus.
+    tests: &'a BTreeSet<String>,
+    /// The file lifts among `tests` that a registry owns, in a package
     /// with tests or not.
     products: &'a BTreeSet<String>,
-    /// What the registries say of the columns over the corpus as strip
+    /// What the registries say of the tests over the corpus as strip
     /// reads them (see [`registry::file_lifts`]).
     file_lifts: &'a BTreeMap<String, bool>,
     /// The lifts whose entries in the registries differ on whether they
@@ -848,12 +848,12 @@ struct ArchiveContext<'a> {
     disputed: &'a BTreeSet<&'a str>,
     /// The corpus type's perturbations.
     perturbations: &'a BTreeSet<String>,
-    /// Whether a registry lists a property of the name.
-    props: &'a dyn Fn(&str) -> bool,
+    /// Whether a registry lists a flaw of the name.
+    flaws: &'a dyn Fn(&str) -> bool,
 }
 
 /// Sections no registry claims, as [`Runner::check_archive`] groups them:
-/// a column's outputs and a file lift's product, in any case, and a
+/// a test's outputs and a file lift's product, in any case, and a
 /// perturbation's variant, whole, when no corpus type lists the perturbation.
 /// Go: checkArchive's claim.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -870,20 +870,20 @@ struct Claim {
     lift: String,
 }
 
-/// A claim of the sections of the column `col`, of which `fact` says why
+/// A claim of the sections of the test named test, of which `fact` says why
 /// no registry claims them, and `register` what to do if one should. A
-/// name that breaks the naming rule, by [`valid_name`], no column or lift
-/// can have, and hypercase strip refuses it as -column, so such a claim
-/// has no register and no strip. Go: checkArchive's columnClaim.
-fn column_claim(
+/// name that breaks the naming rule, by [`valid_name`], no test or lift
+/// can have, and hypercase strip refuses it as --test, so such a claim
+/// has no register and no strip. Go: checkArchive's testClaim.
+fn test_claim(
     what: String,
     fact: String,
     register: &str,
-    col: &str,
+    test: &str,
     whose: String,
     lift: &str,
 ) -> Claim {
-    if !valid_name(col) {
+    if !valid_name(test) {
         return Claim {
             what,
             why: format!(
@@ -897,7 +897,7 @@ fn column_claim(
     Claim {
         what,
         why: format!("{fact}.\n{register}"),
-        strip: format!("-column {col}"),
+        strip: format!("--test {test}"),
         whose,
         lift: lift.to_owned(),
     }
@@ -909,7 +909,7 @@ impl Runner {
     fn check_archive(&self, t: &mut NodeRun<'_>, p: &str, cx: &ArchiveContext<'_>) {
         let rel = self.rel(p);
         let corpus = cx.corpus;
-        // An archive hypercase strip refuses by its path runs no cell, and
+        // An archive hypercase strip refuses by its path runs no case, and
         // strip strips none of its sections, so the check reports that
         // alone.
         // Go's filepath.ToSlash, the identity on Unix.
@@ -932,7 +932,7 @@ impl Runner {
             Ok(a) => a,
             Err(ps) => {
                 t.error(format_args!(
-                    "{rel} has problems of form, so none of its cells run, and no update writes it:\n{}\nFix the archive by hand.",
+                    "{rel} has problems of form, so none of its cases run, and no update writes it:\n{}\nFix the archive by hand.",
                     problem_list(&ps)
                 ));
                 return;
@@ -941,7 +941,7 @@ impl Runner {
         let ps = raw.description();
         if !ps.is_empty() {
             t.error(format_args!(
-                "{rel}: {}\nWrite the case's description, in prose, as the archive's comment, the text before its first section.",
+                "{rel}: {}\nWrite the input's description, in prose, as the archive's comment, the text before its first section.",
                 problem_lines(&ps)
             ));
         }
@@ -960,9 +960,9 @@ impl Runner {
         }
         let stated = |t: &mut NodeRun<'_>, section: &str, names: &[String]| {
             for name in names {
-                if !(cx.props)(name) {
+                if !(cx.flaws)(name) {
                     t.error(format_args!(
-                        "{rel}: {section} states {name}, and no registry under {} lists a property of that name.\nDeclare the property, or correct the line.",
+                        "{rel}: {section} states {name}, and no registry under {} lists a flaw of that name.\nDeclare the flaw, or correct the line.",
                         self.root_name()
                     ));
                 }
@@ -975,9 +975,9 @@ impl Runner {
                         "{rel}: {section}, line {}, names perturbation/{}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
                         g.line, g.perturbation
                     ));
-                } else if !cx.cols.contains(&g.test) {
+                } else if !cx.tests.contains(&g.test) {
                     t.error(format_args!(
-                        "{rel}: {section}, line {}, names {}, and no registry has a column of that name over the corpus {corpus}.\nRegister the column, or remove the line.",
+                        "{rel}: {section}, line {}, names {}, and no registry has a test of that name over the corpus {corpus}.\nRegister the test, or remove the line.",
                         g.line, g.test
                     ));
                 }
@@ -992,8 +992,8 @@ impl Runner {
 
         let mut unclaimed: HashMap<Claim, Vec<String>> = HashMap::new();
         // The gaps lines that keep strip from removing a claim's sections,
-        // as strip reads the archive's cells, knowing what the registries
-        // say of the columns over the corpus.
+        // as strip reads the archive's cases, knowing what the registries
+        // say of the tests over the corpus.
         let mut kept: HashMap<Claim, Vec<String>> = HashMap::new();
         let marks = cases::marks(&a);
         // Go: appending to unclaimed, then keep.
@@ -1012,13 +1012,13 @@ impl Runner {
                 && !cx.perturbations.contains(name)
             {
                 // archive::check refuses a perturbation's name that breaks the
-                // naming rule, so strip takes this one as -perturbation.
+                // naming rule, so strip takes this one as --perturbation.
                 let c = Claim {
                     what: format!("{PERTURBATION}/{name}"),
                     why: format!(
                         "no corpus type of testdata/{corpus}/ lists a perturbation named {name}.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations"
                     ),
-                    strip: format!("-perturbation {name}"),
+                    strip: format!("--perturbation {name}"),
                     whose: format!("the sections under perturbation/{name}/"),
                     lift: String::new(),
                 };
@@ -1026,14 +1026,14 @@ impl Runner {
                 continue;
             }
             if let Some(out) = rest.strip_prefix(&format!("{OUT}/")) {
-                let (col, _) = out.split_once('/').unwrap_or((out, ""));
-                if !cx.cols.contains(col) {
-                    let c = column_claim(
-                        col.to_owned(),
-                        format!("no column named {col} runs over the corpus {corpus}"),
-                        "If a column should write them, register the column",
-                        col,
-                        format!("{col}'s sections"),
+                let (test, _) = out.split_once('/').unwrap_or((out, ""));
+                if !cx.tests.contains(test) {
+                    let c = test_claim(
+                        test.to_owned(),
+                        format!("no test named {test} runs over the corpus {corpus}"),
+                        "If a test should write them, register the test",
+                        test,
+                        format!("{test}'s sections"),
                         "",
                     );
                     add(c, &s.name);
@@ -1042,7 +1042,7 @@ impl Runner {
             if let Some(via) = rest.strip_prefix(&format!("{VIA}/")) {
                 let (l, _) = via.split_once('/').unwrap_or((via, ""));
                 if !cx.products.contains(l) {
-                    let c = column_claim(
+                    let c = test_claim(
                         format!("{VIA}/{l}"),
                         format!("no file lift named {l} runs over the corpus {corpus}"),
                         "If a file lift should write them, register it",
@@ -1064,7 +1064,7 @@ impl Runner {
             let ls = kept.get(c).unwrap_or(&none);
             if c.strip.is_empty() {
                 t.error(format_args!(
-                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes, from every archive under {} but a frozen cell's, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                     c.why,
                     self.update_cmd(),
                     self.strip_cmd(""),
@@ -1079,9 +1079,9 @@ impl Runner {
             // registries differ on that, the advice waits on them.
             if !ls.is_empty() && cx.disputed.contains(c.lift.as_str()) {
                 let keeps = if let [l] = ls.as_slice() {
-                    format!("{l}, which marks a cell of theirs, keeps")
+                    format!("{l}, which marks a case of theirs, keeps")
                 } else {
-                    format!("{}, which mark cells of theirs, keep", and_list(ls))
+                    format!("{}, which mark cases of theirs, keep", and_list(ls))
                 };
                 t.error(format_args!(
                     "{rel}: no registry claims {sections}: {}. If not, first settle whether {} is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether {keeps} strip from removing them.",
@@ -1092,15 +1092,15 @@ impl Runner {
             let first = match ls.as_slice() {
                 [] => String::new(),
                 [l] => format!(
-                    "remove {l}, which marks a cell of theirs, so that strip removes them; then "
+                    "remove {l}, which marks a case of theirs, so that strip removes them; then "
                 ),
                 _ => format!(
-                    "remove {}, which mark cells of theirs, so that strip removes them; then ",
+                    "remove {}, which mark cases of theirs, so that strip removes them; then ",
                     and_list(ls)
                 ),
             };
             t.error(format_args!(
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but a frozen cell's, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases a gaps line marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                 c.why,
                 self.strip_cmd(&c.strip),
                 ROOT.rust,
@@ -1112,11 +1112,11 @@ impl Runner {
     }
 }
 
-/// The gaps line that keeps hypercase strip, run without -frozen, from
-/// removing an archive's section, as strip reads the archive's cells: the
-/// line that marks the cell the section is part of, or `None` when none
-/// does. `marks` are the cells the archive's gaps lines mark, and
-/// `file_lifts` says which columns over its corpus are file lifts. Go:
+/// The gaps line that keeps hypercase strip, run without --gaps, from
+/// removing an archive's section, as strip reads the archive's cases: the
+/// line that marks the case the section is part of, or `None` when none
+/// does. `marks` are the cases the archive's gaps lines mark, and
+/// `file_lifts` says which tests over its corpus are file lifts. Go:
 /// stripKeeps, returning `(string, bool)`.
 fn strip_keeps(
     marks: &BTreeMap<cases::Case, cases::Mark>,

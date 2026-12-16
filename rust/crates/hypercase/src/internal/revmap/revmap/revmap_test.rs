@@ -47,7 +47,7 @@ fn lines(section: &str, start: usize, end: usize) -> Range {
 /// range appears once, overlapping and adjacent line ranges of one section
 /// merge, a whole section absorbs its line ranges, and a range of a
 /// section's first lines stays one. A file with no ranges is its path line
-/// alone, a cell with no files an empty file, and a file that depends on
+/// alone, a case with no files an empty file, and a file that depends on
 /// all inputs reads "all inputs". A name that isn't plain is quoted. Go:
 /// TestFormat.
 #[test]

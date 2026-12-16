@@ -8,13 +8,13 @@ mod common;
 use common::*;
 use hypercase_selftest::sandbox::insert;
 
-/// The Rust arguments that select the cells of three of the gaps fixture's
+/// The Rust arguments that select the cases of three of the gaps fixture's
 /// cases, as Go's `-run=TestCorpus/script/(negative|div-zero|missed-loop)/`
 /// does: the rewrite table's selection.
 const THREE_GAPS: &[&str] = &[
     "script/",
     "--skip",
-    "script/other-column/",
+    "script/other-test/",
     "--skip",
     "script/out-of-place/",
     "--skip",
@@ -39,7 +39,7 @@ fn test_expected_error() {
         s.result(&r, "script/reworded/echo", Status::Fail);
         let r = s.update("judged", &[]);
         s.passes(&r);
-        // The update leaves the properties section as it was, and so the case.
+        // The update leaves the flaws section as it was, and so the case.
         s.same("testdata/script/loop.txtar", &looped);
         let r = s.normal("judged", &[]);
         s.passes(&r);
@@ -78,7 +78,7 @@ fn test_unexpected_error() {
         let r = s.update("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{want} An update writes nothing for this cell.")],
+            &[&format!("{want} An update writes nothing for this case.")],
         );
         s.lacks(&r, &["gaps"]);
         s.same("testdata/script/negative.txtar", &negative);
@@ -104,12 +104,12 @@ fn test_missing_error() {
     });
 }
 
-/// A property the input states and the test doesn't read changes nothing
+/// A flaw the input states and the test doesn't read changes nothing
 /// of the test's verdict.
 #[test]
 fn test_flaw_unread() {
     run("TestFlawUnread", || {
-        let mut s = sandbox("TestFlawUnread", "unread-property");
+        let mut s = sandbox("TestFlawUnread", "unread-flaw");
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
@@ -121,8 +121,8 @@ fn test_flaw_unread() {
     });
 }
 
-/// A known weakness of a test that judges an error by the properties its
-/// input states: it tests that the code errs, not why. A case with a cycle
+/// A known weakness of a test that judges an error by the flaws its
+/// input states: it tests that the code errs, not why. An input with a cycle
 /// that states dangling passes a test that fails on an error where neither
 /// is stated. #19 records this.
 #[test]
@@ -138,8 +138,8 @@ fn test_wrong_flaw_passes() {
 #[test]
 fn test_unknown_flaw() {
     run("TestUnknownFlaw", || {
-        let mut s = sandbox("TestUnknownFlaw", "unknown-property");
-        let want = "testdata/script/loopy.txtar: properties states loopy, and no registry under the workspace-root corpus lists a property of that name.\nDeclare the property, or correct the line.";
+        let mut s = sandbox("TestUnknownFlaw", "unknown-flaw");
+        let want = "testdata/script/loopy.txtar: flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.\nDeclare the flaw, or correct the line.";
         let r = s.normal("judged", &[]);
         s.fails(&r, &[want, "out/echo/values.txt has no golden."]);
         let r = s.update("judged", &[]);
@@ -158,18 +158,18 @@ fn test_unknown_flaw() {
 #[test]
 fn test_flaws_form() {
     run("TestFlawsForm", || {
-        let mut s = sandbox("TestFlawsForm", "properties-form");
+        let mut s = sandbox("TestFlawsForm", "flaws-form");
         let lines = s.read("testdata/script/lines.txtar");
         let sections = s.read("testdata/script/sections.txtar");
         let want = [
             "testdata/script/lines.txtar has problems of form",
-            "properties, line 2: the line is blank",
-            "properties, line 3: circular is stated twice, on lines 1 and 3",
-            r#"properties, line 4: "Circular" is not one property's name"#,
-            r#"properties, line 5: "circular dangling" is not one property's name"#,
+            "flaws, line 2: the line is blank",
+            "flaws, line 3: circular is stated twice, on lines 1 and 3",
+            r#"flaws, line 4: "Circular" is not one flaw's name"#,
+            r#"flaws, line 5: "circular dangling" is not one flaw's name"#,
             "testdata/script/sections.txtar has problems of form",
-            "properties: the section is empty",
-            "properties/x: properties is one section, with nothing below it",
+            "flaws: the section is empty",
+            "flaws/x: flaws is one section, with nothing below it",
             "gaps/x: gaps is one section, with nothing below it",
         ];
         let r = s.normal("judged", &[]);
@@ -177,7 +177,7 @@ fn test_flaws_form() {
         let r = s.update("judged", &[]);
         s.contains(
             &r,
-            &["testdata/script/lines.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them."],
+            &["testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them."],
         );
         s.same("testdata/script/lines.txtar", &lines);
         s.same("testdata/script/sections.txtar", &sections);
@@ -192,9 +192,9 @@ fn test_gaps_form() {
         let lines = s.read("testdata/script/lines.txtar");
         let want = [
             "gaps, line 1: the line names echo and has no text: say what is right, and the issue it waits on",
-            "gaps, line 2: the column's name is followed by more than one space",
+            "gaps, line 2: the test's name is followed by more than one space",
             "gaps, line 3: the line is blank",
-            "gaps, line 5: lines 4 and 5 both mark the cell of echo",
+            "gaps, line 5: lines 4 and 5 both mark the case of echo",
             r#"gaps, line 6: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name"#,
             "gaps, line 7: the line names perturbation/looped echo and has no text",
             "testdata/script/empty.txtar has problems of form",
@@ -205,7 +205,7 @@ fn test_gaps_form() {
         let r = s.update("judged", &[]);
         s.contains(
             &r,
-            &["testdata/script/lines.txtar has problems of form, so none of its cells run, and no update writes it. The root-package check reports them."],
+            &["testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them."],
         );
         s.same("testdata/script/lines.txtar", &lines);
         s.done();
@@ -226,9 +226,9 @@ fn test_known_gaps() {
         s.fails(
             &r,
             &[
-                "testdata/script/other-column.txtar: gaps, line 1, names format, and no registry has a column of that name over the corpus script.\nRegister the column, or remove the line.",
+                "testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line.",
                 "testdata/script/out-of-place.txtar has update-written sections out of their place.",
-                // unwritten: a marked cell with no files is written like any
+                // unwritten: a marked case with no files is written like any
                 // other.
                 "out/echo/values.txt has no golden.",
             ],
@@ -241,14 +241,14 @@ fn test_known_gaps() {
         s.passes(&r);
         s.same("testdata/script/negative.txtar", &negative);
         s.same("testdata/script/div-zero.txtar", &div_zero);
-        // The update moves a frozen cell's sections into place, and never
+        // The update moves a known gap's sections into place, and never
         // changes their bytes.
         s.cat("testdata/script/out-of-place.txtar");
         let got = s.read("testdata/script/out-of-place.txtar");
         if got == out_of_place
             || !got.ends_with(b"-- out/echo/a.txt --\na\n-- out/echo/b.txt --\nb\n-- out/echo/failure --\nb.txt says b, and should say a.\n-- out/echo/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n")
         {
-            s.error("the update didn't put the frozen cell's sections in place, as they were");
+            s.error("the update didn't put the known gap's sections in place, as they were");
         }
         // A marked case with no committed files is written by an update, its
         // test's failure with it.
@@ -301,19 +301,19 @@ fn test_known_gap_changes() {
             .map(|e| s.read(&format!("testdata/script/{}.txtar", e.0)))
             .collect();
         let want = [
-            r#"The cell is frozen by its known gap, gaps line 1: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3.""#,
+            r#"gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3.""#,
             "out/echo/error.txt differs (-committed +got):",
             "out/echo/values.txt differs (-committed +got):",
             "out/echo/c.txt is new",
-            "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files.",
+            "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.",
         ];
         let failed = |s: &mut Sandbox, r: &Run| {
-            for cell in [
+            for case in [
                 "script/negative/echo",
                 "script/div-zero/echo",
                 "script/missed-loop/echo",
             ] {
-                s.result(r, cell, Status::Fail);
+                s.result(r, case, Status::Fail);
             }
         };
         let r = s.normal("judged", THREE_GAPS);
@@ -344,7 +344,7 @@ fn test_known_gap_changes() {
         let r = s.update("judged", &["script/negative/"]);
         s.fails(
             &r,
-            &["gaps, line 1, marks the cell, and its test passes.\nIf the gap is closed, remove the line."],
+            &["gaps, line 1, marks the case, and its test passes.\nIf the gap is closed, remove the line."],
         );
         s.same("testdata/script/negative.txtar", &stopped);
 
@@ -384,7 +384,7 @@ fn test_known_gap_changes() {
         s.note("the orphaned error.txt is a person's to remove");
 
         // The wrong behavior changed shape: with the files deleted and the line
-        // kept, the next update writes them, and the cell is frozen again.
+        // kept, the next update writes them, and the input is a known gap again.
         let div_zero = String::from_utf8(edited[1].clone()).expect("a UTF-8 archive").replacen(
             "-- out/echo/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n-- out/echo/values.txt --\nA1 0\n",
             "",
@@ -393,7 +393,7 @@ fn test_known_gap_changes() {
         s.write(
             "testdata/script/div-zero.txtar",
             div_zero.as_bytes(),
-            "delete the frozen cell's files",
+            "delete the known gap's files",
         );
         let r = s.update("judged", &["script/div-zero/"]);
         s.passes(&r);
@@ -410,10 +410,10 @@ fn test_known_gap_changes() {
 fn test_panic_is_never_expected() {
     run("TestPanicIsNeverExpected", || {
         let mut s = sandbox("TestPanicIsNeverExpected", "panic-states");
-        // A panic fails its case though the input states a property the test
+        // A panic fails its case though the input states a flaw the test
         // reads, and the update writes nothing for it.
         let want =
-            "echo panicked: stack overflow\nFix the code. An update writes nothing for this cell.";
+            "echo panicked: stack overflow\nFix the code. An update writes nothing for this case.";
         let looped = s.read("testdata/script/loop.txtar");
         let r = s.normal("judged", &[]);
         s.fails(&r, &[want]);
@@ -429,7 +429,7 @@ fn test_panic_is_never_expected() {
         s.write(
             "testdata/script/loop.txtar",
             &marked,
-            "mark the cell as a known gap",
+            "mark the case as a known gap",
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -446,16 +446,16 @@ fn test_panic_is_never_expected() {
     });
 }
 
-/// A test that asks Has of a property the package doesn't register, or
+/// A test that asks Has of a flaw the package doesn't register, or
 /// registers with another description, fails its case, and no update writes
 /// it. Only a call that runs is checked: a test whose call of Has with an
-/// unregistered property runs on one input fails that case alone.
+/// unregistered flaw runs on one input fails that case alone.
 #[test]
 fn test_has_relations() {
     run("TestHasRelations", || {
         let mut s = sandbox("TestHasRelations", "expected");
         let looped = s.read("testdata/script/loop.txtar");
-        let unregistered = "The test called Has with the property circular, and the package registers no property of that name.\nRegister the property, or fix the test. An update writes nothing for this cell.";
+        let unregistered = "The test called Has with the flaw circular, and the package registers no flaw of that name.\nRegister the flaw, or fix the test. An update writes nothing for this case.";
         let r = s.normal("has-unregistered", &[]);
         s.fails(&r, &[unregistered]);
         s.result(&r, "script/loop/echo", Status::Fail);
@@ -465,21 +465,21 @@ fn test_has_relations() {
         let r = s.normal("has-other-description", &[]);
         s.fails(
             &r,
-            &["The test called Has with a property named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and give it to Has."],
+            &["The test called Has with a flaw named circular, which the package registers with another description.\nKeep one declaration of circular, with one description: register it, and give it to Has."],
         );
-        // A property registered in a later register call, as from a file
+        // A flaw registered in a later register call, as from a file
         // initialized after the suite's, is accepted.
         let r = s.normal("has-registered-later", &[]);
         s.result(&r, "script/loop/echo", Status::Pass);
         s.edit(
             "testdata/script/loop.txtar",
-            "echo asks Has of an unregistered property on loop alone",
+            "echo asks Has of an unregistered flaw on loop alone",
             insert("in/do/has", "typo\n", "out/"),
         );
         let r = s.update("judged", &[]);
         s.fails(
             &r,
-            &["The test called Has with the property typo, and the package registers no property of that name."],
+            &["The test called Has with the flaw typo, and the package registers no flaw of that name."],
         );
         s.result(&r, "script/loop/echo", Status::Fail);
         s.result(&r, "script/reworded/echo", Status::Pass);
@@ -493,11 +493,11 @@ fn test_flaw_refusals() {
         let mut s = sandbox("TestFlawRefusals", "expected");
         for (reg, want) in [
             (
-                "two-properties",
-                "hypercase: two properties are named circular. Register each property once.",
+                "two-flaws",
+                "hypercase: two flaws are named circular. Register each flaw once.",
             ),
             (
-                "bad-property-name",
+                "bad-flaw-name",
                 "hypercase: the name breaks the naming rule",
             ),
         ] {
@@ -511,9 +511,9 @@ fn test_flaw_refusals() {
 #[test]
 fn test_flaw_without_description() {
     run("TestFlawWithoutDescription", || {
-        let mut s = sandbox("TestFlawWithoutDescription", "unknown-property");
-        let want = "the property circular has no description.";
-        let r = s.update("property-nodesc", &[]);
+        let mut s = sandbox("TestFlawWithoutDescription", "unknown-flaw");
+        let want = "the flaw circular has no description.";
+        let r = s.update("flaw-nodesc", &[]);
         s.fails(&r, &[want]);
         if !holds(
             &s.read("testdata/script/loopy.txtar"),
@@ -521,7 +521,7 @@ fn test_flaw_without_description() {
         ) {
             s.error("the update didn't write outputs");
         }
-        let r = s.normal("property-nodesc", &[]);
+        let r = s.normal("flaw-nodesc", &[]);
         s.fails(&r, &[want]);
         s.done();
     });

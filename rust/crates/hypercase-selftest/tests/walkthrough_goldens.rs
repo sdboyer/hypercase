@@ -5,7 +5,7 @@
 //! directory is the file of Go's toy at its path, vendored under
 //! third_party/hypercase/walkthrough/sheets/, as the rewrite table rewrites
 //! it, and the step holds no other. So the toy's corpus tests, which
-//! compare what each cell and each package gives with those files, pass on
+//! compare what each case and each package gives with those files, pass on
 //! Go's goldens, and an update of the toy that changes one fails here.
 
 use std::collections::BTreeMap;

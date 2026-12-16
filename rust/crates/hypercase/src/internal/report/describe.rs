@@ -214,7 +214,7 @@ impl Snapshot {
     }
 
     /// The columns the registries claim over a corpus. Go:
-    /// snapshot.columnsOver.
+    /// snapshot.testsOver.
     pub(super) fn columns_over(&self, corpus: &str) -> BTreeSet<String> {
         self.columns
             .iter()

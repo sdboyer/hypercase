@@ -30,7 +30,7 @@ const UPDATE: &str = "MAIN_RUNS_UPDATE";
 
 /// The registration: a project, the root-package check, a suite that
 /// prints each case's in/greeting/msg, and a corpus check that lists each
-/// cell's outcome.
+/// case's outcome.
 fn registration() -> Registration {
     let echo: Suite<View> = Suite {
         name: Name::new("echo"),
@@ -56,13 +56,13 @@ fn registration() -> Registration {
     };
     let outcomes = Check {
         name: Name::new("outcomes"),
-        description: "Lists each cell's outcome.".to_owned(),
-        run: Rc::new(|cells| {
-            Ok(cells
+        description: "Lists each case's outcome.".to_owned(),
+        run: Rc::new(|cases| {
+            Ok(cases
                 .iter()
                 .map(|c| {
                     let state = c.outcome.as_ref().map_or("none", |o| o.state());
-                    format!("{}/{} {}: {state}", c.r#type, c.archive, c.column)
+                    format!("{}/{} {}: {state}", c.r#type, c.archive, c.test)
                 })
                 .collect())
         }),

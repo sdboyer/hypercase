@@ -115,12 +115,12 @@ pub(super) enum Kind {
 }
 
 /// Names a case: `<corpus>/<archive>`, then `variant/<name>` or
-/// `perturbation/<name>` for a variant. Go: caseKey.
+/// `perturbation/<name>` for a variant. Go: inputKey.
 ///
 /// Cases order by corpus, then archive, then the base before its
 /// hand-written variants and those before its perturbations' variants, each by
 /// name, so an archive's cases sit together: the fields' order, which the
-/// derived Ord compares in. Go: caseKey.compare.
+/// derived Ord compares in. Go: inputKey.compare.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct CaseKey {
     pub(super) corpus: String,
@@ -140,7 +140,7 @@ impl CaseKey {
         }
     }
 
-    /// Go: caseKey.String.
+    /// Go: inputKey.String.
     pub(super) fn string(&self) -> String {
         let suffix = format!("/{}", self.prefix());
         format!(
@@ -152,7 +152,7 @@ impl CaseKey {
     }
 
     /// The prefix of the case's sections in its archive: `variant/<name>/`
-    /// or `perturbation/<name>/`, and empty for the base. Go: caseKey.prefix.
+    /// or `perturbation/<name>/`, and empty for the base. Go: inputKey.prefix.
     pub(super) fn prefix(&self) -> String {
         match self.kind {
             Kind::Variant => format!("{VARIANT}/{}/", self.name),
@@ -163,14 +163,14 @@ impl CaseKey {
 }
 
 /// Names a cell: its case, then its column, in the order cells sort in.
-/// Go: cellKey, and cellKey.compare.
+/// Go: caseKey, and caseKey.compare.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct CellKey {
     pub(super) c: CaseKey,
     pub(super) column: String,
 }
 
-/// Go: caseAt.
+/// Go: inputAt.
 pub(super) struct CaseAt {
     /// The archive, from the top of the repository. Go records it, and
     /// reads it nowhere.
@@ -199,7 +199,7 @@ pub const KEPT: &str = "kept";
 /// A cell's committed files: its outcome, its inputs file, the rest of its
 /// files under `out/<column>/`, and, for a file lift's cell, its product
 /// under `via/<column>/`. A cell exists at a revision when its outcome file
-/// does. Go: cellAt.
+/// does. Go: caseAt.
 pub(super) struct CellAt {
     /// Its outcome, where its outcome file is read. add_archive leaves no
     /// cell without one in the snapshot. Go: known and outcome.
@@ -217,7 +217,7 @@ pub(super) struct CellAt {
 /// A cell's inputs file: its bytes, and the reverse maps it holds, by the
 /// file each maps, a product's file as `via/<column>/<path>`. `maps` is
 /// `None` where the report shows none of them: where the file doesn't
-/// parse, or the cell didn't run. Go: inputsAt.
+/// parse, or the cell didn't run. Go: inputsFile.
 pub(super) struct InputsAt {
     pub(super) data: Vec<u8>,
     pub(super) maps: Option<BTreeMap<Vec<u8>, revmap::File>>,
@@ -227,7 +227,7 @@ impl InputsAt {
     /// The inputs file's bytes less its maps of the files under `prefix`,
     /// as [`revmap::format`] writes what is left, or its bytes where
     /// `prefix` is empty or the report reads no maps from it. Go:
-    /// inputsAt.less.
+    /// inputsFile.less.
     pub(super) fn less(&self, prefix: &str) -> Vec<u8> {
         let Some(maps) = self.maps.as_ref().filter(|_| !prefix.is_empty()) else {
             return self.data.clone();
@@ -254,19 +254,19 @@ impl CellAt {
     }
 
     /// Whether its outcome file is read: whether it has an outcome. Go:
-    /// cellAt.known.
+    /// caseAt.known.
     pub(super) fn known(&self) -> bool {
         self.outcome.is_some()
     }
 
     /// Its outcome's state, or empty where it has no outcome. Go:
-    /// cellAt.outcome.State, of the zero Outcome where it has none.
+    /// caseAt.outcome.State, of the zero Outcome where it has none.
     pub(super) fn state(&self) -> &'static str {
         self.outcome.as_ref().map_or("", Outcome::state)
     }
 
     /// Whether the cell ran: whether it is passed, failed or panicked,
-    /// and so has an inputs file. Go: cellAt.ran.
+    /// and so has an inputs file. Go: caseAt.ran.
     pub(super) fn ran(&self) -> bool {
         self.state() != SKIPPED && self.state() != STOPPED
     }
@@ -275,13 +275,13 @@ impl CellAt {
     /// `out/<column>/`, or as `via/<column>/<path>` for its product's, or
     /// `None` where the cell's inputs file gives none: where the cell has
     /// none, the report shows none of its maps, or it doesn't map the file.
-    /// Go: cellAt.mapOf, whose nil cell is `cell_map_of`'s `None`.
+    /// Go: caseAt.mapOf, whose nil cell is `cell_map_of`'s `None`.
     pub(super) fn map_of(&self, path: &str) -> Option<&revmap::File> {
         self.inputs.as_ref()?.maps.as_ref()?.get(path.as_bytes())
     }
 }
 
-/// [`CellAt::map_of`] of a cell that may not be. Go: cellAt.mapOf, of a
+/// [`CellAt::map_of`] of a cell that may not be. Go: caseAt.mapOf, of a
 /// nil cell.
 pub(super) fn cell_map_of<'a>(c: Option<&'a CellAt>, path: &str) -> Option<&'a revmap::File> {
     c?.map_of(path)
@@ -760,7 +760,7 @@ struct ArchiveState {
 
 impl Snapshot {
     /// The case of the key, made where the archive has none yet. Go:
-    /// addArchive's caseOf.
+    /// addArchive's inputOf.
     fn case_of(&mut self, st: &mut ArchiveState, p: &str, k: &CaseKey) -> &mut CaseAt {
         if !self.cases.contains_key(k) && k.kind == Kind::Perturbation {
             st.perturbations.push(k.clone());
@@ -788,7 +788,7 @@ impl Snapshot {
     }
 
     /// The cell of the key, made where the archive has none yet. Go:
-    /// addArchive's cellOf.
+    /// addArchive's caseOf.
     fn cell_of(&mut self, st: &mut ArchiveState, ck: &CellKey) -> &mut CellAt {
         if !self.cells.contains_key(ck) {
             st.cells.push(ck.clone());
@@ -939,7 +939,7 @@ impl Snapshot {
                 for (i, n) in names.iter().enumerate() {
                     if !self.props.contains_key(n) {
                         let msg = format!(
-                            "the case states {n}, and no registry lists a property of that name."
+                            "the case states {n}, and no registry lists a flaw of that name."
                         );
                         self.problem(&format!("{p}, {}, line {}", sec.name, i + 1), msg);
                     }
@@ -1168,7 +1168,7 @@ impl Snapshot {
 
     /// Records a problem for each column that has committed cells over a
     /// corpus, and that no registry claims over it. Go:
-    /// snapshot.unclaimedColumns.
+    /// snapshot.unclaimedTests.
     fn unclaimed_columns(&mut self) {
         let mut count: BTreeMap<(String, String), usize> = BTreeMap::new(); // corpus, column → cells
         for k in self.cells.keys() {

@@ -33,11 +33,11 @@ const fn child(pkg: &'static str, registration: &'static str) -> ChildRun<'stati
 /// it: both packages at once. Go: stripModule.
 const STRIP_MODULE: [ChildRun<'static>; 2] = [child("", "strip-a"), child("b", "strip-b")];
 
-/// Leaves files that no update removes: a removed column's sections, a
+/// Leaves files that no update removes: a removed test's sections, a
 /// dropped perturbation's, a dropped file lift's, an output the run no longer
 /// produces, and a findings file no check writes. Go: stale.
 fn stale(s: &mut Sandbox) {
-    s.edit(PRICES, "a removed column's sections", |a| {
+    s.edit(PRICES, "a removed test's sections", |a| {
         set("out/nutrition/outcome", "passed\n")(a);
         set("variant/doubled/out/nutrition/outcome", "passed\n")(a);
     });
@@ -118,13 +118,13 @@ fn test_strip_regenerates() {
     });
 }
 
-/// list's test fails on prices, where a known gap marks its case, which the
-/// update writes as frozen. A frozen case whose committed files differ from
-/// what the code now produces keeps them through strip and the update, and
-/// fails as frozen. With -frozen, strip removes them, and the update writes
-/// what the code produces, as in the fresh copy. The gaps line stays, and
-/// the case it still marks, whose test still fails, is frozen again, with
-/// files that match.
+/// list's test fails on prices, where a gaps line marks its case, which the
+/// update writes as a known gap. A known gap whose committed files differ
+/// from what the code now produces keeps them through strip and the update,
+/// and fails as a known gap. With --gaps, strip removes them, and the
+/// update writes what the code produces, as in the fresh copy. The gaps
+/// line stays, and the case it still marks, whose test still fails, is a
+/// known gap again, with files that match.
 #[test]
 fn test_strip_gaps() {
     run("TestStripGaps", || {
@@ -171,25 +171,26 @@ fn test_strip_gaps() {
         let fresh = s.snapshot();
         s.edit(
             PRICES,
-            "list's frozen case's committed files record an older behavior",
+            "the committed files of list's known gap record an older behavior",
             set("out/list/files.txt", "2 files\n"),
         );
-        let frozen = "The cell is frozen by its known gap, gaps line 1: \"list Lists one file too few. Waits on sheets#1.\"";
+        let known =
+            "gaps, line 1, marks the case: \"list Lists one file too few. Waits on sheets#1.\"";
         let r = s.run("b", "strip-b", false, &[]);
-        s.fails(&r, &[frozen]);
+        s.fails(&r, &[known]);
 
         let r = s.strip(&[]);
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/export/prices.txtar: left the cell list, frozen by its known gap, gaps line 1; hypercase strip -column list -frozen strips it, and list's other frozen cells\n"],
+            &["testdata/export/prices.txtar: left the case list, which gaps line 1 marks; hypercase strip --test list --gaps strips it, and list's other marked cases\n"],
         );
         s.settle(&STRIP_MODULE);
         s.has_sections(PRICES, &[("out/list/files.txt", "2 files\n")], &[]);
         let r = s.run("b", "strip-b", false, &[]);
-        s.fails(&r, &[frozen]);
+        s.fails(&r, &[known]);
 
-        let r = s.strip(&["-frozen"]);
+        let r = s.strip(&["--gaps"]);
         s.passes(&r);
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
@@ -219,10 +220,10 @@ fn test_strip_root_check() {
             &r,
             &[
                 "testdata/export/prices.txtar: no registry claims perturbation/louder/in/import/out/evaluate/out/values.txt, ",
-                ": no corpus type of testdata/export/ lists a perturbation named louder.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip -root . -perturbation louder at the workspace root.",
+                ": no corpus type of testdata/export/ lists a perturbation named louder.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip --root . --perturbation louder at the workspace root.",
             ],
         );
-        let args = s.printed_strip(&r, &["-perturbation", "louder"]);
+        let args = s.printed_strip(&r, &["--perturbation", "louder"]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         s.settle(&plain);
@@ -236,12 +237,12 @@ fn test_strip_root_check() {
 }
 
 /// via/ sections no file lift claims, as in TestChainRootCheck:
-/// via/nobody/…, of no column, and via/parse/…, of parse, a lift whose
-/// product is a stage, whose cell a gaps line marks. The root-package
-/// check's messages name hypercase strip -column nobody and -column parse,
+/// via/nobody/…, of no test, and via/parse/…, of parse, a lift whose
+/// product is a stage, whose case a gaps line marks. The root-package
+/// check's messages name hypercase strip --test nobody and --test parse,
 /// then the update. Running them leaves the check passing: via/parse/… is
-/// part of no cell, so strip removes it, and leaves parse's frozen
-/// out/parse/….
+/// part of no case, so strip removes it, and leaves the out/parse/… of
+/// parse's known gap.
 #[test]
 fn test_strip_root_check_via() {
     run("TestStripRootCheckVia", || {
@@ -249,7 +250,7 @@ fn test_strip_root_check_via() {
         s.edit(
             PRICES,
             "a known gap in parse's case, whose test fails on prices and its louder variant",
-            |a| freeze_parse(a, false),
+            |a| mark_parse(a, false),
         );
         s.settle(&STRIP_MODULE);
         s.edit(PRICES, "products no file lift makes", |a| {
@@ -266,19 +267,19 @@ fn test_strip_root_check_via() {
         s.fails(
             &r,
             &[
-                &format!("testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip -root . -column nobody{update}nobody's sections"),
-                &format!("testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip -root . -column parse{update}parse's sections"),
+                &format!("testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip --root . --test nobody{update}nobody's sections"),
+                &format!("testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip --root . --test parse{update}parse's sections"),
             ],
         );
-        let parse = s.printed_strip(&r, &["-column", "parse"]);
-        let nobody = s.printed_strip(&r, &["-column", "nobody"]);
+        let parse = s.printed_strip(&r, &["--test", "parse"]);
+        let nobody = s.printed_strip(&r, &["--test", "nobody"]);
         let r = strip_args(&mut s, &nobody);
         s.passes(&r);
         let r = strip_args(&mut s, &parse);
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/export/prices.txtar: left the cell parse, frozen by its known gap, gaps line 1; hypercase strip -column parse -frozen strips it, and parse's other frozen cells\n"],
+            &["testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"],
         );
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
@@ -293,7 +294,7 @@ fn test_strip_root_check_via() {
             .is_none()
         {
             let text = String::from_utf8_lossy(&s.read(PRICES)).into_owned();
-            s.error(format!("strip removed parse's frozen cell:\n{text}"));
+            s.error(format!("strip removed parse's known gap:\n{text}"));
         }
         let r = s.normal("strip-a", &[]);
         s.passes(&r);
@@ -304,18 +305,18 @@ fn test_strip_root_check_via() {
 }
 
 /// Sets up TestStripRootCheckViaFileDisagree and
-/// TestStripRootCheckViaUntested: a via/parse/… in parse's cell, which a
+/// TestStripRootCheckViaUntested: a via/parse/… in parse's case, which a
 /// gaps line marks, as in TestStripRootCheckVia, and a registry at `reg`, a
 /// copy of ./b's, that records parse, which ./b uses, as a file lift,
 /// where the root package, its owner, records none. One registry that says
 /// parse is a file lift is enough for strip to read the via/ as part of
-/// the frozen cell, and leave it. Go: viaDisputed.
+/// the marked case, and leave it. Go: viaDisputed.
 fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     let mut s = sandbox(test, "strip");
     s.edit(
         PRICES,
         "a known gap in parse's case, whose test fails on prices and its louder variant",
-        |a| freeze_parse(a, variant),
+        |a| mark_parse(a, variant),
     );
     s.settle(&STRIP_MODULE);
     let b = "b/testdata/hypercase.json";
@@ -345,8 +346,8 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
 /// the parse/errorf of import's product, and marks both cases with a known
 /// gap. With `variant`, it marks the hand-written variant doubled's case
 /// too, which inherits the instruction; without, doubled deletes it. Go:
-/// freezeParse.
-fn freeze_parse(a: &mut archive::Archive, variant: bool) {
+/// markParse.
+fn mark_parse(a: &mut archive::Archive, variant: bool) {
     insert(
         "gaps",
         &format!("{VIA_GAP}perturbation/louder {VIA_GAP}"),
@@ -368,12 +369,12 @@ fn freeze_parse(a: &mut archive::Archive, variant: bool) {
     }
 }
 
-/// The gaps line that marks parse's cell. Go: viaGap.
+/// The gaps line that marks parse's case. Go: viaGap.
 const VIA_GAP: &str = "parse Parses every quote. Waits on sheets#2.\n";
 
-/// Strip's line for parse's frozen cell, which it leaves, with its via/
+/// Strip's line for parse's known gap, which it leaves, with its via/
 /// while a registry says parse is a file lift. Go: viaLeft.
-const VIA_LEFT: &str = "testdata/export/prices.txtar: left the cell parse, frozen by its known gap, gaps line 1; hypercase strip -column parse -frozen strips it, and parse's other frozen cells\n";
+const VIA_LEFT: &str = "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
 
 /// ./b's registry records parse as a file lift ([`via_disputed`]). The
 /// root-package check fails on the lift's entries, which differ, and says
@@ -381,7 +382,7 @@ const VIA_LEFT: &str = "testdata/export/prices.txtar: left the cell parse, froze
 /// for it names no strip: it says to settle the registries first. The
 /// update does, and then the message says to strip, and no gaps line keeps
 /// strip from the section, since parse is no file lift. Strip removes it
-/// and leaves parse's frozen cell, gaps line and all, and the update then
+/// and leaves parse's known gap, gaps line and all, and the update then
 /// leaves the check passing.
 #[test]
 fn test_strip_root_check_via_file_disagree() {
@@ -397,11 +398,11 @@ fn test_strip_root_check_via_file_disagree() {
             &r,
             &[
                 "the registries that own or use the lift parse differ in file:\n  file:\n    .: false\n    ./b: true\n",
-                &format!("{claims}first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1, which marks a cell of theirs, keeps strip from removing them."),
+                &format!("{claims}first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1, which marks a case of theirs, keeps strip from removing them."),
             ],
         );
         s.lacks(&r, &["remove gaps line"]);
-        let r = s.strip(&["-column", "parse"]);
+        let r = s.strip(&["--test", "parse"]);
         s.passes(&r);
         s.contains(&r, &[VIA_LEFT]);
         s.has_sections(PRICES, &[("via/parse/quote/A1", "3\n")], &[]);
@@ -412,11 +413,11 @@ fn test_strip_root_check_via_file_disagree() {
         s.fails(
             &r,
             &[&format!(
-                "{claims}run hypercase strip -root . -column parse at the workspace root."
+                "{claims}run hypercase strip --root . --test parse at the workspace root."
             )],
         );
         s.lacks(&r, &["differ in file", "first settle", "remove gaps line"]);
-        let args = s.printed_strip(&r, &["-column", "parse"]);
+        let args = s.printed_strip(&r, &["--test", "parse"]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         s.contains(&r, &[VIA_LEFT]);
@@ -436,14 +437,14 @@ fn test_strip_root_check_via_file_disagree() {
 
 /// c, a package with no tests, holds a registry that records parse as a
 /// file lift ([`via_disputed`]), and the hand-written variant doubled
-/// holds a via/parse/… too, in its parse cell, which its own gaps line
+/// holds a via/parse/… too, in its parse case, which its own gaps line
 /// marks. The root-package check doesn't compare c's entries, and fails on
 /// the registry itself, saying to delete it. Strip reads every registry,
 /// c's too, and leaves both via/parse/…, and so does the check, so the
 /// message for them names no strip: it says to settle the registries
 /// first, naming both lines. With c's registry deleted, the message says to
 /// strip, and no gaps line keeps strip from the sections. Strip removes
-/// them and leaves both frozen cells, gaps lines and all, and the update
+/// them and leaves both known gaps, gaps lines and all, and the update
 /// then leaves the check passing.
 #[test]
 fn test_strip_root_check_via_untested() {
@@ -463,7 +464,7 @@ fn test_strip_root_check_via_untested() {
             ),
         );
         let claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, ";
-        let variant_left = "testdata/export/prices.txtar: left the cell variant/doubled/parse, frozen by its known gap, variant/doubled/gaps line 1; hypercase strip -column parse -frozen strips it, and parse's other frozen cells\n";
+        let variant_left = "testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
         let root_gaps = format!("{VIA_GAP}perturbation/louder {VIA_GAP}");
         let gaps = [
             ("gaps", root_gaps.as_str()),
@@ -474,11 +475,11 @@ fn test_strip_root_check_via_untested() {
             &r,
             &[
                 "c/testdata/hypercase.json is a registry, and c holds no tests/*.rs file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.",
-                &format!("{claims}first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1 and variant/doubled/gaps line 1, which mark cells of theirs, keep strip from removing them."),
+                &format!("{claims}first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1 and variant/doubled/gaps line 1, which mark cases of theirs, keep strip from removing them."),
             ],
         );
         s.lacks(&r, &["differ in file", "remove gaps line"]);
-        let r = s.strip(&["-column", "parse"]);
+        let r = s.strip(&["--test", "parse"]);
         s.passes(&r);
         s.contains(&r, &[VIA_LEFT, variant_left]);
         s.has_sections(
@@ -498,11 +499,11 @@ fn test_strip_root_check_via_untested() {
         s.fails(
             &r,
             &[&format!(
-                "{claims}run hypercase strip -root . -column parse at the workspace root."
+                "{claims}run hypercase strip --root . --test parse at the workspace root."
             )],
         );
         s.lacks(&r, &["first settle", "remove gaps line"]);
-        let args = s.printed_strip(&r, &["-column", "parse"]);
+        let args = s.printed_strip(&r, &["--test", "parse"]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         s.contains(&r, &[VIA_LEFT, variant_left]);
@@ -545,16 +546,16 @@ fn test_strip_root_check_names_root() {
         for p in [PRICES, step09.as_str()] {
             s.edit(
                 p,
-                "a removed column's outcome",
+                "a removed test's outcome",
                 insert(section, "passed\n", "out/parse/"),
             );
         }
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["testdata/export/prices.txtar: no registry claims out/nobody/outcome: no column named nobody runs over the corpus export.\nIf a column should write them, register the column. If not, run hypercase strip "],
+            &["testdata/export/prices.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export.\nIf a test should write them, register the test. If not, run hypercase strip "],
         );
-        let args = s.printed_strip(&r, &["-column", "nobody"]);
+        let args = s.printed_strip(&r, &["--test", "nobody"]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         if archive::parse(&s.read(PRICES)).section(section).is_some() {
@@ -571,9 +572,9 @@ fn test_strip_root_check_names_root() {
     });
 }
 
-/// Sections of columns whose names break the naming rule, out/Old/…,
-/// out/my col/… and a product, via/Old/…, which an archive may hold and no
-/// column can have. hypercase strip refuses -column Old and -column my col,
+/// Sections of tests whose names break the naming rule, out/Old/…,
+/// out/my test/… and a product, via/Old/…, which an archive may hold and no
+/// test can have. hypercase strip refuses --test Old and --test my test,
 /// and the update leaves them. So the root-package check's messages for
 /// them say to delete them by hand, or to run strip with no flags, which
 /// removes every section an update writes. Either way, they leave the
@@ -585,30 +586,30 @@ fn strip_root_check_refused_name(how: &str) {
     s.settle(&STRIP_MODULE);
     s.edit(
         PRICES,
-        "outcomes and a product of columns whose names break the naming rule",
+        "outcomes and a product of tests whose names break the naming rule",
         |a| {
             insert("via/Old/quote/A1", "3\n", "via/")(a);
             insert("out/Old/outcome", "passed\n", "out/")(a);
-            insert("out/my col/outcome", "passed\n", "out/parse/")(a);
+            insert("out/my test/outcome", "passed\n", "out/parse/")(a);
         },
     );
     let none = ", and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.\n";
-    let advice = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves them in place. Delete them by hand, or run hypercase strip -root . at the workspace root: with no flags, it removes every section an update writes, from every archive under the workspace-root corpus but a frozen cell's, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
+    let advice = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves them in place. Delete them by hand, or run hypercase strip --root . at the workspace root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under the workspace-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
     let r = s.normal("strip-a", &[]);
     s.fails(
         &r,
         &[
-            &format!("testdata/export/prices.txtar: no registry claims out/Old/outcome: no column named Old runs over the corpus export{none}{advice}"),
-            &format!("testdata/export/prices.txtar: no registry claims out/my col/outcome: no column named my col runs over the corpus export{none}{advice}"),
+            &format!("testdata/export/prices.txtar: no registry claims out/Old/outcome: no test named Old runs over the corpus export{none}{advice}"),
+            &format!("testdata/export/prices.txtar: no registry claims out/my test/outcome: no test named my test runs over the corpus export{none}{advice}"),
             &format!("testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file lift named Old runs over the corpus export{none}{advice}"),
         ],
     );
-    s.lacks(&r, &["-column Old", "-column my col", "register"]);
-    for col in ["Old", "my col"] {
-        let got = s.strip(&["-root", ".", "-column", col]);
+    s.lacks(&r, &["--test Old", "--test my test", "register"]);
+    for test in ["Old", "my test"] {
+        let got = s.strip(&["--root", ".", "--test", test]);
         if got.code != 2 {
             s.error(format!(
-                "hypercase strip -column {col:?} exited {}, not 2, for a name that breaks the naming rule:\n{}",
+                "hypercase strip --test {test:?} exited {}, not 2, for a name that breaks the naming rule:\n{}",
                 got.code, got.output
             ));
         }
@@ -618,7 +619,7 @@ fn strip_root_check_refused_name(how: &str) {
         PRICES,
         &[
             ("out/Old/outcome", "passed\n"),
-            ("out/my col/outcome", "passed\n"),
+            ("out/my test/outcome", "passed\n"),
             ("via/Old/quote/A1", "3\n"),
         ],
         &[],
@@ -628,7 +629,7 @@ fn strip_root_check_refused_name(how: &str) {
         s.edit(PRICES, "delete them by hand, as the messages say", |a| {
             drop_sections("via/Old/")(a);
             drop_sections("out/Old/")(a);
-            drop_sections("out/my col/")(a);
+            drop_sections("out/my test/")(a);
         });
     } else {
         let r = s.normal("strip-a", &[]);
@@ -638,7 +639,7 @@ fn strip_root_check_refused_name(how: &str) {
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
         }
-        for sec in ["via/Old/quote/A1", "out/Old/outcome", "out/my col/outcome"] {
+        for sec in ["via/Old/quote/A1", "out/Old/outcome", "out/my test/outcome"] {
             if archive::parse(&s.read(PRICES)).section(sec).is_some() {
                 s.error(format!(
                     "the strip with no flags, then the update, left {sec} in {PRICES}"
@@ -667,7 +668,7 @@ fn test_strip_root_check_refused_name_strip() {
     });
 }
 
-/// An archive whose name breaks the naming rule, Bad.txtar, runs no cell,
+/// An archive whose name breaks the naming rule, Bad.txtar, runs no case,
 /// and hypercase strip refuses it by its path, so it strips none of its
 /// sections. The root-package check reports that alone, as strip words it,
 /// and names no strip for a section no registry claims in it. Renamed, it
@@ -686,20 +687,20 @@ fn test_strip_root_check_refused_archive() {
         );
         s.edit(
             bad,
-            "a removed column's outcome",
+            "a removed test's outcome",
             insert("out/nobody/outcome", "passed\n", "out/parse/"),
         );
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["testdata/export/Bad.txtar is no archive a run reads: the archive's name, \"Bad\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cells run, and no update writes it.\nRename the archive."],
+            &["testdata/export/Bad.txtar is no archive a run reads: the archive's name, \"Bad\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.\nRename the archive."],
         );
         s.lacks(&r, &["no registry claims", "hypercase strip"]);
         let before = s.read(bad);
-        let got = s.strip(&["-root", ".", "-column", "nobody"]);
+        let got = s.strip(&["--root", ".", "--test", "nobody"]);
         if got.code != 1 {
             s.error(format!(
-                "hypercase strip -column nobody exited {}, not 1, where only an archive it refuses holds the section:\n{}",
+                "hypercase strip --test nobody exited {}, not 1, where only an archive it refuses holds the section:\n{}",
                 got.code, got.output
             ));
         }
@@ -711,9 +712,9 @@ fn test_strip_root_check_refused_archive() {
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["testdata/export/copy.txtar: no registry claims out/nobody/outcome: no column named nobody runs over the corpus export."],
+            &["testdata/export/copy.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export."],
         );
-        let args = s.printed_strip(&r, &["-column", "nobody"]);
+        let args = s.printed_strip(&r, &["--test", "nobody"]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         for r in s.settle(&STRIP_MODULE) {
@@ -727,10 +728,10 @@ fn test_strip_root_check_refused_archive() {
 }
 
 /// import's jenny now fails on prices, an error on an export that states no
-/// property import reads, so import's test fails the case, and the case
+/// flaw import reads, so import's test fails the case, and the case
 /// still holds the files it wrote when its test passed. No update writes a
 /// case whose test fails, so the update leaves them. hypercase strip
-/// -column import removes them, and the update then writes nothing for
+/// --test import removes them, and the update then writes nothing for
 /// import's case: its outcome and product are gone. The cases past it, whose
 /// committed outcomes the strip left, fail: parse's in the update, which
 /// writes nothing for them either, and evaluate's and list's in ./b; a
@@ -744,7 +745,7 @@ fn test_strip_failing_lift() {
         s.settle(&STRIP_MODULE);
         s.edit(
             PRICES,
-            "import's jenny now fails on the export, which states no property import reads",
+            "import's jenny now fails on the export, which states no flaw import reads",
             insert("in/import/fail", "the generator's error\n", "variant/"),
         );
         let stale = [
@@ -754,7 +755,7 @@ fn test_strip_failing_lift() {
         s.settle(&STRIP_MODULE);
         s.has_sections(PRICES, &stale, &[]);
 
-        let r = s.strip(&["-column", "import"]);
+        let r = s.strip(&["--test", "import"]);
         s.passes(&r);
         let rs = s.settle(&STRIP_MODULE);
         let a = archive::parse(&s.read(PRICES));
@@ -770,14 +771,14 @@ fn test_strip_failing_lift() {
             &rs[0],
             &[
                 "import failed:\n  an error, and the input states none of unterminated: import: the generator's error\n",
-                "The cell of the lift import, on parse's path, has a problem, which that cell reports, in the package that owns it.",
+                "The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it.",
             ],
         );
         s.fails(
             &rs[1],
             &[
-                "The cell of the lift import, on evaluate's path, has a problem",
-                "The cell of the lift import, on list's path, has a problem",
+                "The case of the lift import, on evaluate's path, has a problem",
+                "The case of the lift import, on list's path, has a problem",
             ],
         );
         let r = s.normal("strip-a", &[]);
@@ -1167,7 +1168,7 @@ fn test_update_unread_testdata() {
 /// root-package check, hypercase strip and the update alike, so the update
 /// and the check agree: neither refuses a symbolic link in it. A normal run
 /// passes, and the update writes the archive in the link's place. The
-/// directory's cells run all the same, which is today's behavior: the
+/// directory's cases run all the same, which is today's behavior: the
 /// check and strip should read such a directory, or a run should not
 /// (#58).
 #[test]

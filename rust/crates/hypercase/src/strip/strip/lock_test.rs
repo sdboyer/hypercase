@@ -225,7 +225,7 @@ fn test_nothing_to_strip() {
     // ends with it, and its hooks with it.
     let r = archive(root.path(), &p, &Selection::default()).unwrap_or_else(|err| panic!("{err}"));
     let mut problems = Vec::new();
-    if !r.removed.is_empty() || !r.frozen.is_empty() {
+    if !r.removed.is_empty() || !r.gaps.is_empty() {
         problems.push(format!(
             "archive = {r:?}, of an archive with nothing to strip"
         ));

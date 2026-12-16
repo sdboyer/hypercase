@@ -478,6 +478,12 @@ pub const RULES: &[Rule] = &[
     ),
     Rule::fact(
         "testdata/transcripts/",
+        toolchain::TOOLCHAIN_TEST,
+        "the toolchain runs Rust tests, as Go's runs Go tests",
+        2,
+    ),
+    Rule::fact(
+        "testdata/transcripts/",
         toolchain::REGISTRATION_SITE,
         "a test target registers in the registration it passes to hypercase::main, not in an init function",
         1,
@@ -856,65 +862,65 @@ pub const SELECTIONS: &[Selection] = &[
     Selection {
         go: "-run=TestCorpus/script/calm/echo",
         rust: &["script/calm/echo"],
-        why: "the one cell of script/calm in the column echo",
+        why: "the case of script/calm through the test echo",
     },
     Selection {
         go: "-run=TestCorpus/script/a/",
         rust: &["script/a/"],
-        why: "the cells of the case script/a",
+        why: "the cases of the input script/a",
     },
     Selection {
         go: "-run=TestCorpus/script/yes$/",
         rust: &["script/yes/"],
-        why: "the cells of the case script/yes",
+        why: "the cases of the input script/yes",
     },
     Selection {
         go: "-run=TestCorpus/script/no$/",
         rust: &["script/no/"],
-        why: "the cells of the case script/no",
+        why: "the cases of the input script/no",
     },
     Selection {
         go: "-run=TestCorpus/script/twice/shout",
         rust: &["script/twice/shout"],
-        why: "the one cell of script/twice in the column shout",
+        why: "the case of script/twice through the test shout",
     },
     Selection {
         go: "-run=TestCorpus/script/negative/",
         rust: &["script/negative/"],
-        why: "the cells of the case script/negative",
+        why: "the cases of the input script/negative",
     },
     Selection {
         go: "-run=TestCorpus/script/div-zero/",
         rust: &["script/div-zero/"],
-        why: "the cells of the case script/div-zero",
+        why: "the cases of the input script/div-zero",
     },
     Selection {
         go: "-run=TestCorpus/script/fine/",
         rust: &["script/fine/"],
-        why: "the cells of the case script/fine",
+        why: "the cases of the input script/fine",
     },
     Selection {
         go: "-run=TestCorpus/script/gapped/",
         rust: &["gapped/"],
-        why: "the cells of the cases script/gapped and script/panics-gapped, whose names Go's pattern gapped matches, unanchored",
+        why: "the cases of the inputs script/gapped and script/panics-gapped, whose names Go's pattern gapped matches, unanchored",
     },
     Selection {
         go: "-run=TestCorpus/script/twice/variant/cycle/echo",
         rust: &["script/twice/variant/cycle/echo"],
-        why: "the one cell of script/twice's variant cycle in the column echo",
+        why: "the case of script/twice's variant cycle through the test echo",
     },
     Selection {
         go: "-run=TestCorpus/script/(negative|div-zero|missed-loop)/",
         rust: &[
             "script/",
             "--skip",
-            "script/other-column/",
+            "script/other-test/",
             "--skip",
             "script/out-of-place/",
             "--skip",
             "script/unwritten/",
         ],
-        why: "the cells of three of the fixture gaps' six cases, by leaving out the other three",
+        why: "the cases of three of the fixture gaps' six inputs, by leaving out the other three",
     },
 ];
 

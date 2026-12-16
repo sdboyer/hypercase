@@ -8,8 +8,8 @@
 //!
 //! A topology's grid crosses each way the hand-picked grids make a lift
 //! fail, for each lift on the chain, with each edit of what the archive
-//! commits that they make. A lift fails by erring on the case, which states
-//! the property it errs on or doesn't, by its jenny's fault, for a file
+//! commits that they make. A lift fails by erring on the input, which states
+//! the flaw it errs on or doesn't, by its jenny's fault, for a file
 //! lift, or by its panic. The archive commits a file lift's product with a
 //! file changed, a file short or a file extra, or with a lift's tree saying
 //! it fails, in each way, for each lift that reads the product, a lift's
@@ -53,7 +53,7 @@ fn base_text(kinds: &str, from: usize) -> String {
 /// One that adds l1's error to the base's t/add/ tree makes l1 err on what
 /// t makes, which the update stages the variant on, and not the inputs the
 /// archive holds for it: in the update, lifting stops at l1, before the
-/// variant's cells past it and every file lift on their paths. Each is
+/// variant's cases past it and every file lift on their paths. Each is
 /// crossed with an edit of what the archive commits for the variant. Go:
 /// perturbationGrid.
 pub fn perturbation_grid() -> ClosingGrid {
@@ -69,7 +69,7 @@ pub fn perturbation_grid() -> ClosingGrid {
         edit("no lift fails", none()),
         edit(
             "t makes l1 err",
-            insert("in/t/add/l1/error", "l1 errs on the case\n", "out/"),
+            insert("in/t/add/l1/error", "l1 errs on the input\n", "out/"),
         ),
     ];
     let commits = vec![
@@ -167,25 +167,25 @@ pub fn scenarios(tp: &Topology) -> Vec<TopologyScenario> {
             let (tree, l) = (tree.clone(), l.clone());
             Arc::new(move |prefix| {
                 seq(vec![
-                    set(&format!("{prefix}properties"), &format!("p{k}\n")),
+                    set(&format!("{prefix}flaws"), &format!("p{k}\n")),
                     set(
                         &format!("{prefix}{tree}error"),
-                        &format!("{l} errs on the case\n"),
+                        &format!("{l} errs on the input\n"),
                     ),
                 ])
             })
         };
         fails.push(tedit(
             &format!("{l}-errs-stated"),
-            &format!("{l} errs on the case, which states p{k}"),
+            &format!("{l} errs on the input, which states p{k}"),
             k,
             stated,
         ));
         fails.push(tedit(
             &format!("{l}-errs"),
-            &format!("{l} errs on the case, which states no property"),
+            &format!("{l} errs on the input, which states no flaw"),
             k,
-            set_at(format!("{tree}error"), format!("{l} errs on the case\n")),
+            set_at(format!("{tree}error"), format!("{l} errs on the input\n")),
         ));
         if kind(k) == b'B' {
             let dk = data(k);
@@ -226,9 +226,9 @@ pub fn scenarios(tp: &Topology) -> Vec<TopologyScenario> {
                 let was = format!("the archive commits {l}'s product with {lj}'s tree saying ");
                 commits.push(tedit(
                     &format!("{l}-product-makes-{lj}-err"),
-                    &format!("{was}it errs on the case"),
+                    &format!("{was}it errs on the input"),
                     k,
-                    set_at(format!("{at}error"), format!("{lj} errs on the case\n")),
+                    set_at(format!("{at}error"), format!("{lj} errs on the input\n")),
                 ));
                 if kind(j) == b'B' {
                     commits.push(tedit(
@@ -304,9 +304,9 @@ pub fn grid(tp: &Topology) -> ClosingGrid {
     if two {
         g.pkgs.push(GridPkg::new("b", &tp.registration(b'b')));
     }
-    // Each column's cell, in the package that owns it, past the last file
+    // Each test's case, in the package that owns it, past the last file
     // lift on its path that the package doesn't own.
-    let col_name = |i: usize| {
+    let test_name = |i: usize| {
         if i == n {
             "list".to_owned()
         } else {
@@ -319,7 +319,7 @@ pub fn grid(tp: &Topology) -> ClosingGrid {
             if kinds[j] == b'B' && owners[j] != owners[i] {
                 let pkg = if owners[i] == b'a' { "." } else { "b" };
                 g.unowned
-                    .insert(format!("{pkg} {}", col_name(i)), col_name(j));
+                    .insert(format!("{pkg} {}", test_name(i)), test_name(j));
                 break;
             }
         }
@@ -365,14 +365,14 @@ pub fn grid(tp: &Topology) -> ClosingGrid {
 }
 
 /// Words the order in which the lifts a closing tells apart stand on the
-/// path of a cell, and the cell, c, on a chain of `kinds`: the cell is the
-/// column at position `c`, list's past the chain. The lift at position `f`
+/// path of a case, and the case, c, on a chain of `kinds`: the case is the
+/// test at position `c`, list's past the chain. The lift at position `f`
 /// fails, F, for f other than 0, and R is the last file lift at or before
-/// it, where it is on the cell's path; E is the file lift at position
+/// it, where it is on the case's path; E is the file lift at position
 /// `e`, whose committed product the scenario edits, for e other than 0; L
-/// is the last file lift on the cell's path, and U the last there that
-/// `unowned` says the cell's package doesn't own. A lift past the cell is
-/// none of its: neither the cell's run nor what the archive commits for it
+/// is the last file lift on the case's path, and U the last there that
+/// `unowned` says the case's package doesn't own. A lift past the case is
+/// none of its: neither the case's run nor what the archive commits for it
 /// reads what that lift makes. Labels at one position are joined by =, in
 /// their order, and positions by <, along the chain. Go: pathOrder.
 pub fn path_order(
@@ -385,7 +385,7 @@ pub fn path_order(
     let kb = kinds.as_bytes();
     let mut at: BTreeMap<usize, Vec<&str>> = BTreeMap::new();
     at.insert(c, vec!["c"]);
-    let last_bytes = |mut j: usize| {
+    let last_file = |mut j: usize| {
         while j >= 1 && kb[j - 1] != b'B' {
             j -= 1;
         }
@@ -393,7 +393,7 @@ pub fn path_order(
     };
     if f > 0 && f <= c {
         at.entry(f).or_default().push("F");
-        let r = last_bytes(f);
+        let r = last_file(f);
         if f < c && r > 0 {
             at.entry(r).or_default().push("R");
         }
@@ -401,17 +401,17 @@ pub fn path_order(
     if e > 0 && e <= c {
         at.entry(e).or_default().push("E");
     }
-    let l = last_bytes(c - 1);
+    let l = last_file(c - 1);
     if l > 0 {
         at.entry(l).or_default().push("L");
     }
-    let mut j = last_bytes(c - 1);
+    let mut j = last_file(c - 1);
     while j > 0 {
         if unowned(j) {
             at.entry(j).or_default().push("U");
             break;
         }
-        j = last_bytes(j - 1);
+        j = last_file(j - 1);
     }
     let groups: Vec<String> = at
         .into_values()
@@ -424,7 +424,7 @@ pub fn path_order(
 }
 
 /// The shortest chain that gives an order, as [`chain_orders`] finds it:
-/// its kinds, the cell's position, the failing lift's, the edited
+/// its kinds, the case's position, the failing lift's, the edited
 /// product's, and the last unowned file lift's, 0 for none. Go:
 /// orderChain.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -437,27 +437,27 @@ pub struct OrderChain {
 }
 
 /// Each order [`path_order`] words on some chain of up to `longest` lifts,
-/// of each kind, for each cell, failing lift or none, edited product or
-/// none, and last file lift on the cell's path that its package doesn't
+/// of each kind, for each case, failing lift or none, edited product or
+/// none, and last file lift on the case's path that its package doesn't
 /// own or none, with the shortest such chain. Go: chainOrders.
 pub fn chain_orders(longest: usize) -> BTreeMap<String, OrderChain> {
     let mut out = BTreeMap::new();
     for n in 1..=longest {
         for mask in 0..(1usize << n) {
             let mut kinds = String::new();
-            let mut bytes = vec![0];
+            let mut file_at = vec![0];
             for j in 0..n {
                 if mask >> j & 1 == 1 {
                     kinds.push('B');
-                    bytes.push(j + 1);
+                    file_at.push(j + 1);
                 } else {
                     kinds.push('N');
                 }
             }
             for c in 1..=n + 1 {
                 for f in 0..=n {
-                    for &e in &bytes {
-                        for &u in &bytes {
+                    for &e in &file_at {
+                        for &u in &file_at {
                             if u >= c {
                                 continue;
                             }
@@ -558,19 +558,19 @@ pub fn messages(r: &Run) -> String {
 }
 
 /// The first message of a run that a node gives other than the failed
-/// cells, which `cells` names by their paths, and the node that gives it.
+/// cases, which `cases` names by their paths, and the node that gives it.
 /// It passes over the log of what ran, and, where `root` is set, the
 /// root-package check's failures on used lifts. Go: failureOutside, which
 /// reads go test -v's output by the test each line follows; here each
 /// message of the record stream names its node.
-pub fn failure_outside(r: &Run, cells: &BTreeSet<String>, root: bool) -> Option<(String, String)> {
+pub fn failure_outside(r: &Run, cases: &BTreeSet<String>, root: bool) -> Option<(String, String)> {
     for rec in &r.stream {
         let hypercase::records::Record::Message { path, text } = rec else {
             continue;
         };
         let test = path.join("/");
         let first = text.split('\n').next().unwrap_or("");
-        if cells.contains(&test)
+        if cases.contains(&test)
             || first == "what ran, in order:"
             || root && first.contains(" is used by ")
         {
@@ -678,7 +678,7 @@ impl PathTopology for Branching {
         );
         for b in 1..=2 {
             for p in *b"ab" {
-                let (owned, used) = self.columns(p);
+                let (owned, used) = self.tests(p);
                 if self.late[(p - b'a') as usize]
                     && owned.iter().chain(&used).any(|i| i % 2 + 1 == b)
                 {

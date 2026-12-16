@@ -419,15 +419,15 @@ mod tests {
         }
     }
 
-    /// TestAppliesToNoCase.txt's first runs: messages before the tree, a
+    /// TestAppliesToNoInput.txt's first runs: messages before the tree, a
     /// skip's among them, and a filtered run.
     #[test]
     fn messages_come_before_the_tree() {
         let t = parse(concat!(
             "$ go test  # probe\n",
-            "    script/a: echo's probe says the case isn't for it: no formulas\n",
-            "    the suite echo applies to no case: its probe says no to every case of script.\n",
-            "        A suite that applies to no case checks nothing. Add a case it applies to, or fix the probe.\n",
+            "    script/a: echo's probe says the input isn't for it: no formulas\n",
+            "    the suite echo applies to no input: its probe says no to every input of script.\n",
+            "        A suite that applies to no input checks nothing. Add an input it applies to, or fix the probe.\n",
             "--- FAIL: TestCorpus\n",
             "    --- PASS: TestCorpus/script\n",
             "        --- PASS: TestCorpus/script/a\n",
@@ -444,8 +444,8 @@ mod tests {
             r.records,
             RunRecords {
                 messages: vec![
-                    "script/a: echo's probe says the case isn't for it: no formulas".to_string(),
-                    "the suite echo applies to no case: its probe says no to every case of script.\nA suite that applies to no case checks nothing. Add a case it applies to, or fix the probe.".to_string(),
+                    "script/a: echo's probe says the input isn't for it: no formulas".to_string(),
+                    "the suite echo applies to no input: its probe says no to every input of script.\nA suite that applies to no input checks nothing. Add an input it applies to, or fix the probe.".to_string(),
                 ],
                 results: vec![
                     res(&[], Status::Fail),
@@ -473,7 +473,7 @@ mod tests {
     }
 
     /// A variant's subtest is one level, though its name holds a slash,
-    /// and its cells are below it; a level up ends the levels below.
+    /// and its cases are below it; a level up ends the levels below.
     #[test]
     fn variants_nest() {
         let t = parse(concat!(
@@ -518,7 +518,7 @@ mod tests {
         let t = parse(concat!(
             "$ go test  # variants\n",
             "    script/twice/variant/cycle: The do/ tree errs, as on a cycle.\n",
-            "        echo returned an error, but the case states no property echo rejects:\n",
+            "        echo returned an error, but the input states no flaw echo rejects:\n",
             "          A1 -> B1 -> A1: cycle\n",
             "        \n",
             "        Fix the code.\n",
@@ -533,7 +533,7 @@ mod tests {
         assert_eq!(
             run_of(&t, 0).records.messages,
             [
-                "script/twice/variant/cycle: The do/ tree errs, as on a cycle.\necho returned an error, but the case states no property echo rejects:\n  A1 -> B1 -> A1: cycle\n\nFix the code.",
+                "script/twice/variant/cycle: The do/ tree errs, as on a cycle.\necho returned an error, but the input states no flaw echo rejects:\n  A1 -> B1 -> A1: cycle\n\nFix the code.",
                 "script/blank: ",
                 "",
                 "stack of the panic: [stack]",
@@ -547,7 +547,7 @@ mod tests {
     fn refusals_are_panics() {
         let t = parse(concat!(
             "$ go test -run=^$  # two-names\n",
-            "panic: hypercase: two columns are named echo: the suite echo, over hypercase_test.Script, and the suite echo, over hypercase_test.Script. Column names are unique; rename one.\n",
+            "panic: hypercase: two tests are named echo: the suite echo, over hypercase_test.Script, and the suite echo, over hypercase_test.Script. Test names are unique; rename one.\n",
             "[stack]\n",
             "[exit 2]\n",
             "$ go test  # late\n",
@@ -564,7 +564,7 @@ mod tests {
             RunRecords {
                 messages: vec![],
                 results: vec![],
-                refusal: Some("hypercase: two columns are named echo: the suite echo, over hypercase_test.Script, and the suite echo, over hypercase_test.Script. Column names are unique; rename one.".to_string()),
+                refusal: Some("hypercase: two tests are named echo: the suite echo, over hypercase_test.Script, and the suite echo, over hypercase_test.Script. Test names are unique; rename one.".to_string()),
             }
         );
         assert_eq!((r.root.as_deref(), r.trailer, r.exit), (None, None, 2));
@@ -581,7 +581,7 @@ mod tests {
     #[test]
     fn other_steps() {
         let t = parse(concat!(
-            "$ edit testdata/script/twice.txtar  # move cycle's properties to the base\n",
+            "$ edit testdata/script/twice.txtar  # move cycle's flaws to the base\n",
             "$ rm testdata/script/both.txtar  # \n",
             "$ cat testdata/checks/coverage.txt\n",
             "script twice\n",
@@ -606,7 +606,7 @@ mod tests {
             [
                 Step::Edit {
                     path: "testdata/script/twice.txtar".into(),
-                    why: "move cycle's properties to the base".into(),
+                    why: "move cycle's flaws to the base".into(),
                 },
                 Step::Remove {
                     path: "testdata/script/both.txtar".into(),

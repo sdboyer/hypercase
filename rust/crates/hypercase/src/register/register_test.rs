@@ -55,7 +55,7 @@ fn project() -> Project {
     }
 }
 
-fn property(name: &'static str) -> Flaw {
+fn flaw(name: &'static str) -> Flaw {
     Flaw {
         name: Name::new(name),
         description: "A fact.".to_owned(),
@@ -166,7 +166,7 @@ fn a_registration_holds_what_it_registers_in_order() {
     let mut reg = Registration::new();
     reg.register([
         project().into(),
-        property("circular").into(),
+        flaw("circular").into(),
         sheet_type().into(),
         suite::<Sheet>("b").into(),
         own([stage("parse").into(), suite::<String>("a").into()]).into(),
@@ -177,10 +177,10 @@ fn a_registration_holds_what_it_registers_in_order() {
     ]);
     let r = reg.into_registrations();
     assert!(r.project.is_some());
-    assert_eq!(r.properties.len(), 1);
+    assert_eq!(r.flaws.len(), 1);
     assert_eq!(r.types.len(), 1);
-    let columns: Vec<&str> = r.columns.iter().map(|c| c.name.as_str()).collect();
-    assert_eq!(columns, ["b", "parse", "a"]);
+    let tests: Vec<&str> = r.tests.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(tests, ["b", "parse", "a"]);
     let lifts: Vec<(&str, bool)> = r.lifts.iter().map(|l| (l.name.as_str(), l.owned)).collect();
     assert_eq!(lifts, [("parse", true), ("layout", false)]);
     assert_eq!(r.checks.len(), 1);
@@ -197,14 +197,14 @@ fn the_corpus_root_is_the_workspace_root_by_default() {
 }
 
 #[test]
-fn project_and_properties() {
+fn project_and_flaws() {
     refused(
         "Register was given a decl.Project a second time. Register the project once per package.",
         || vec![project().into(), project().into()],
     );
     refused(
-        "two properties are named circular. Register each property once.",
-        || vec![property("circular").into(), property("circular").into()],
+        "two flaws are named circular. Register each flaw once.",
+        || vec![flaw("circular").into(), flaw("circular").into()],
     );
 }
 
@@ -285,11 +285,11 @@ fn inputs() {
 }
 
 #[test]
-fn column_names() {
+fn test_names() {
     for reserved in ["variant", "perturbation"] {
         refused(
             &format!(
-                "the suite name {reserved} is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite."
+                "the suite name {reserved} is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite."
             ),
             || {
                 vec![
@@ -303,7 +303,7 @@ fn column_names() {
         );
     }
     refused(
-        "the lift name variant is reserved: a case's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift.",
+        "the lift name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift.",
         || {
             vec![
                 own([Lift {
@@ -317,13 +317,13 @@ fn column_names() {
     );
     refused(
         &format!(
-            "two columns are named s: the suite s, over {SHEET}, and the suite s, over alloc::string::String. Column names are unique; rename one."
+            "two tests are named s: the suite s, over {SHEET}, and the suite s, over alloc::string::String. Test names are unique; rename one."
         ),
         || vec![suite::<Sheet>("s").into(), suite::<String>("s").into()],
     );
     refused(
         &format!(
-            "two columns are named parse: the lift parse, from {SHEET} to alloc::string::String, and the suite parse, over the raw input views of testdata/raw/. Column names are unique; rename one."
+            "two tests are named parse: the lift parse, from {SHEET} to alloc::string::String, and the suite parse, over the raw input views of testdata/raw/. Test names are unique; rename one."
         ),
         || {
             vec![
@@ -334,7 +334,7 @@ fn column_names() {
     );
     refused(
         &format!(
-            "two columns are named parse: the lift parse, from {SHEET} to alloc::string::String, and the file lift parse, from {SHEET} to {GRID}. Column names are unique; rename one."
+            "two tests are named parse: the lift parse, from {SHEET} to alloc::string::String, and the file lift parse, from {SHEET} to {GRID}. Test names are unique; rename one."
         ),
         || {
             vec![
@@ -523,29 +523,29 @@ fn perturbations() {
         },
     );
     refused(
-        "the perturbation t gives circular twice. List each property once.",
+        "the perturbation t gives circular twice. List each flaw once.",
         || {
             with(vec![Perturbation {
-                gives: vec![property("circular"), property("circular")],
+                gives: vec![flaw("circular"), flaw("circular")],
                 ..perturbation("t")
             }])
         },
     );
     refused(
-        "the perturbation t keeps circular twice. List each property once.",
+        "the perturbation t keeps circular twice. List each flaw once.",
         || {
             with(vec![Perturbation {
-                keeps: vec![property("circular"), property("circular")],
+                keeps: vec![flaw("circular"), flaw("circular")],
                 ..perturbation("t")
             }])
         },
     );
     refused(
-        "the perturbation t both gives and keeps circular. Every variant has a property the perturbation gives: list it in Gives alone.",
+        "the perturbation t both gives and keeps circular. Every variant has a flaw the perturbation gives: list it in Gives alone.",
         || {
             with(vec![Perturbation {
-                gives: vec![property("circular")],
-                keeps: vec![property("circular")],
+                gives: vec![flaw("circular")],
+                keeps: vec![flaw("circular")],
                 ..perturbation("t")
             }])
         },

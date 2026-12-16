@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/strip/strip.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/strip/strip.go (95db1046).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Removes update-written sections from archives: what an update writes,
@@ -9,9 +9,9 @@
 //!
 //! It tells the sections apart by name alone, as
 //! [`hand_written`](crate::archive::hand_written) does: it reads no
-//! registry and runs no code of the project. A frozen case's sections,
-//! those of a case a gaps line marks, are left in place unless the
-//! selection says to strip them too. Whether a `via/<test>/…` section is
+//! registry and runs no code of the project. The sections of a case a gaps
+//! line marks are left in place unless the selection says to strip them
+//! too. Whether a `via/<test>/…` section is
 //! part of a case turns on whether the test is a file lift, which no name
 //! tells, so the caller says what it knows in [`Selection::file_lifts`].
 //!

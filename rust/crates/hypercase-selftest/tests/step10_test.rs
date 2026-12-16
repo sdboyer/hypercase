@@ -30,7 +30,7 @@ fn test_chain() {
         let mut s = sandbox("TestChain", "chain");
         let u = s.update("chain", &[]);
         s.passes(&u);
-        for cell in [
+        for case in [
             "export/prices/import",
             "export/prices/evaluate",
             "export/prices/list",
@@ -38,11 +38,11 @@ fn test_chain() {
             "script/plain/list",
             "export/prices/variant/unclosed/import",
         ] {
-            s.result(&u, cell, Status::Pass);
+            s.result(&u, case, Status::Pass);
         }
         s.contains(
             &u,
-            &["export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the case."],
+            &["export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input."],
         );
         s.cat(PRICES);
         s.cat(NAMES);
@@ -92,7 +92,7 @@ fn test_chain() {
             ],
         );
         // A hand-written variant's product is whole: the files equal to the
-        // base's are there too, and its cells read it.
+        // base's are there too, and its cases read it.
         let (got, want) = (
             s.under(PRICES, "variant/doubled/via/"),
             [
@@ -137,7 +137,7 @@ fn test_chain() {
                     "out/list/files.txt",
                     "3 files\ninputs/x \"a tree named inputs\\n\"\nnames/error.txt \"not an error\\n\"\nnames/outcome \"not an outcome\\n\"\n",
                 ),
-                // A product tree named inputs is no cell's inputs file, which
+                // A product tree named inputs is no case's inputs file, which
                 // maps it.
                 (
                     "out/import/inputs",
@@ -239,7 +239,7 @@ fn test_file_lift_write_file() {
 
 /// A file lift's test judges the lift's error through its t, as a suite's
 /// test judges its code's, and the tests an input reaches through the lift
-/// read its properties, as any other test does. A lift whose run judges
+/// read its flaws, as any other test does. A lift whose run judges
 /// nothing passes whether it errs or not. A case before which lifting
 /// stopped runs nothing, so it has no verdict.
 #[test]
@@ -258,9 +258,9 @@ fn test_chain_expected_errors() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["export/prices/variant/unclosed: An unclosed quote, on which the importer errs.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nFix the code or the test. An update writes nothing for this cell."],
+            &["export/prices/variant/unclosed: An unclosed quote, on which the importer errs.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nFix the code or the test. An update writes nothing for this case."],
         );
-        // chain-unjudged's import reads no property, and fails on no error.
+        // chain-unjudged's import reads no flaw, and fails on no error.
         let r = s.update("chain-unjudged", &[]);
         s.passes(&r);
         let got = archive::parse(&s.read(PRICES))
@@ -286,7 +286,7 @@ fn test_chain_expected_errors() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  no error, and the input states one of unterminated\nFix the code or the test. An update writes nothing for this cell."],
+            &["export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  no error, and the input states one of unterminated\nFix the code or the test. An update writes nothing for this case."],
         );
         s.write(PRICES, &clean, "restore it");
 
@@ -329,7 +329,7 @@ fn test_chain_expected_errors() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["variant/unclosed/gaps, line 1, marks the cell, and lifting stopped at import, on evaluate's path, where the lift has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the cell runs nothing.\nRemove the line, or fix the lift or the case."],
+            &["variant/unclosed/gaps, line 1, marks the case, and lifting stopped at import, on evaluate's path, where the lift has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the lift or the input."],
         );
         s.done();
     });
@@ -371,7 +371,7 @@ fn test_chain_reads_committed() {
         let keep = update_runs("evaluate", "import");
         s.edit(
             PRICES,
-            "import's cell has an error committed",
+            "import's case has an error committed",
             insert(
                 "out/import/error.txt",
                 "a stale error\n",
@@ -407,7 +407,7 @@ fn test_chain_reads_committed() {
         }
         s.edit(
             PRICES,
-            "import's cell has no committed outcome",
+            "import's case has no committed outcome",
             drop_sections("out/import/outcome"),
         );
         let r = s.normal("chain", &[]);
@@ -442,7 +442,7 @@ fn test_chain_reads_committed() {
             &[
                 "via/import/parse/error is a file of import's committed product, which this run of import doesn't make.",
                 "parse failed:\n  an error, and the input states none of malformed: a stale error\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs parse on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Run it, fix what it reports, and read the diff before committing.",
-                &format!("out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the case.{keep}"),
+                &format!("out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.{keep}"),
             ],
         );
         let r = s.update("chain", &[]);
@@ -487,7 +487,7 @@ fn test_chain_past_a_failing_lift() {
         s.contains(
             &n,
             &[
-                "export/stuck: lifting stopped at unpack, on repack's path, where the lift returned an error, so it has no product for the case, and testdata/export/stuck.txtar, out/unpack/error.txt, records the error.",
+                "export/stuck: lifting stopped at unpack, on repack's path, where the lift returned an error, so it has no product for the input, and testdata/export/stuck.txtar, out/unpack/error.txt, records the error.",
                 "export/stuck: the lift repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/outcome, which records that lifting stopped at unpack.",
             ],
         );
@@ -499,13 +499,13 @@ fn test_chain_past_a_failing_lift() {
             insert("flaws", "unterminated\n", "in/")(a);
             insert("in/unpack/error", "line 1: unclosed quote\n", "via/")(a);
         });
-        let stopped = "via/repack/evaluate/out/values.txt is recorded, and lifting stopped at unpack, on repack's path, where the lift has no product for the case, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.";
+        let stopped = "via/repack/evaluate/out/values.txt is recorded, and lifting stopped at unpack, on repack's path, where the lift has no product for the input, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.";
         let r = s.normal("chain-past", &[]);
         s.fails(&r, &[stopped]);
         let r = s.update("chain-past", &[]);
         s.fails(
             &r,
-            &["out/evaluate/values.txt is recorded, and lifting stopped at unpack, on evaluate's path, where the lift has no product for the case."],
+            &["out/evaluate/values.txt is recorded, and lifting stopped at unpack, on evaluate's path, where the lift has no product for the input."],
         );
         s.has_sections(
             packed,
@@ -519,7 +519,7 @@ fn test_chain_past_a_failing_lift() {
     });
 }
 
-/// An update's cells past a file lift read the product it makes, so one
+/// An update's cases past a file lift read the product it makes, so one
 /// update moves the product and what is past it together, the normal run
 /// after it passes, and a second changes nothing.
 #[test]
@@ -603,7 +603,7 @@ fn test_chain_twice() {
 
         s.edit(
             SHEET,
-            "export's cell has no committed outcome",
+            "export's case has no committed outcome",
             drop_sections("out/export/outcome"),
         );
         let r = s.normal("chain-twice", &[]);
@@ -630,7 +630,7 @@ fn test_chain_twice() {
         let r = s.update("chain-twice", &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift has no product for the case."],
+            &["out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift has no product for the input."],
         );
         s.has_sections(
             SHEET,
@@ -738,12 +738,12 @@ fn test_chain_twice() {
     });
 }
 
-/// The advice a normal run gives on the committed files of a cell before
+/// The advice a normal run gives on the committed files of a case before
 /// which it finds lifting stopped, past a file lift, when the update runs
 /// it. Go: updateRuns.
-fn update_runs(col: &str, lift: &str) -> String {
+fn update_runs(test: &str, lift: &str) -> String {
     format!(
-        "\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs {col}: it reruns {lift}, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run."
+        "\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs {test}: it reruns {lift}, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run."
     )
 }
 
@@ -778,7 +778,7 @@ fn test_chain_twice_shared() {
         let r = s.run("b", "chain-twice-b", true, &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift has no product for the case.\nIf the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
+            &["out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift has no product for the input.\nIf the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
         );
         s.has_sections(
             SHEET,
@@ -815,7 +815,7 @@ fn test_chain_twice_shared() {
 
 /// In a normal run, import runs on export's committed product, which may be
 /// stale, where the update reruns export and runs import on what it makes.
-/// So what the normal run finds wrong with import's cell may not be what
+/// So what the normal run finds wrong with import's case may not be what
 /// the update finds: it says what the update does with import's case, past
 /// export, of import's product, its files, its outcome and its error. Here
 /// export's committed product lacks the import/out/quote/A1 that export
@@ -872,14 +872,14 @@ fn test_chain_twice_stale_product() {
             &[
                 "via/export/import/error is a file of export's committed product, which this run of export doesn't make.\nIf it should, fix export's jenny.",
                 &format!("import failed:\n  an error, and the input states none of unterminated: import: stale\n{another} Run it, fix what it reports, and read the diff before committing."),
-                &format!("via/import/quote/A1 is recorded, and import has no product for the case in this run.\n{another} Its run may still make the file: delete nothing by hand before it has run."),
+                &format!("via/import/quote/A1 is recorded, and import has no product for the input in this run.\n{another} Its run may still make the file: delete nothing by hand before it has run."),
             ],
         );
         s.lacks(
             &r,
             &[
                 "Fix the code or the test",
-                "fix import or the case",
+                "fix import or the input",
                 "If the change is intended",
             ],
         );
@@ -899,16 +899,16 @@ fn test_chain_twice_stale_product() {
         s.fails(
             &r,
             &[
-                &format!("import failed:\n  no error, and the input states one of unterminated\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and lifting stopped at export, on import's path, where the lift has no product for the case. Run it, fix what it reports, and read the diff before committing."),
-                &format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and lifting stopped at export, on import's path, where the lift has no product for the case. It removes the file: read the diff before committing."),
-                &format!("out/list/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run list: {reruns}, and lifting stopped at export, on list's path, where the lift has no product for the case. Run it, fix what it reports, and read the diff before committing."),
+                &format!("import failed:\n  no error, and the input states one of unterminated\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and lifting stopped at export, on import's path, where the lift has no product for the input. Run it, fix what it reports, and read the diff before committing."),
+                &format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and lifting stopped at export, on import's path, where the lift has no product for the input. It removes the file: read the diff before committing."),
+                &format!("out/list/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run list: {reruns}, and lifting stopped at export, on list's path, where the lift has no product for the input. Run it, fix what it reports, and read the diff before committing."),
             ],
         );
         s.lacks(&r, &["Fix the code or the test"]);
         let r = s.update("chain-twice", &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift has no product for the case."],
+            &["out/list/files.txt is recorded, and lifting stopped at export, on list's path, where the lift has no product for the input."],
         );
         s.has_sections(
             SHEET,
@@ -932,12 +932,12 @@ fn test_chain_twice_stale_product() {
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
-            &[&format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for import: {reruns}, and it writes nothing for the cell of the lift export, on import's path. Fix what export's cell reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run.")],
+            &[&format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for import: {reruns}, and it writes nothing for the case of the lift export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run.")],
         );
         s.lacks(&r, &["which removes it"]);
         let before = s.snapshot();
         let r = s.update("chain-twice", &[]);
-        s.fails(&r, &["The cell of the lift export, on import's path"]);
+        s.fails(&r, &["The case of the lift export, on import's path"]);
         s.unchanged(&before);
         s.done();
     });
@@ -985,9 +985,9 @@ fn test_chain_variant_as_update() {
             &r,
             &[
                 "louder's variant of the base differs from its committed inputs:\nperturbation/louder/in/import/error is no longer made",
-                &format!("import failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nThe variant states what louder gives, and each property it keeps that the base states. Here, that is nothing.\n{runs_import} Run it, fix what it reports, and read the diff before committing."),
-                &format!("perturbation/louder/via/import/quote/A1 is recorded, and import has no product for the case in this run.\n{runs_import} Its run may still make the file: delete nothing by hand before it has run."),
-                &format!("perturbation/louder/out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{runs} What it writes for the cell, if anything, is its run's."),
+                &format!("import failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is nothing.\n{runs_import} Run it, fix what it reports, and read the diff before committing."),
+                &format!("perturbation/louder/via/import/quote/A1 is recorded, and import has no product for the input in this run.\n{runs_import} Its run may still make the file: delete nothing by hand before it has run."),
+                &format!("perturbation/louder/out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{runs} What it writes for the case, if anything, is its run's."),
                 &format!("perturbation/louder/out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.\n{runs} Delete nothing by hand before it has run."),
             ],
         );
@@ -1018,12 +1018,12 @@ fn test_chain_variant_as_update() {
             },
         );
         let orphan = "perturbation/louder/out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift ";
-        let delete_by_hand = "\nIf the cell should run, fix the lift or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+        let delete_by_hand = "\nIf the case should run, fix the lift or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let r = s.update("chain", &[]);
         s.fails(
             &r,
             &[&format!(
-                "{orphan}has no product for the case.{delete_by_hand}"
+                "{orphan}has no product for the input.{delete_by_hand}"
             )],
         );
         s.has_sections(
@@ -1056,7 +1056,7 @@ fn test_chain_variant_as_update() {
             &[
                 "louder's variant of the base differs from its committed inputs:\nperturbation/louder/delete is no longer made",
                 &format!("{orphan}has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.{delete_by_hand}"),
-                &format!("import failed:\n  no error, and the input states one of unterminated\nThe variant states what louder gives, and each property it keeps that the base states. Here, that is unterminated.\n{runs_import}"),
+                &format!("import failed:\n  no error, and the input states one of unterminated\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is unterminated.\n{runs_import}"),
                 &format!("perturbation/louder/out/import/error.txt records an error, but the run has none.\n{runs_import} Its run may still write the file: delete nothing by hand before it has run."),
             ],
         );
@@ -1065,7 +1065,7 @@ fn test_chain_variant_as_update() {
         s.fails(
             &r,
             &[&format!(
-                "{orphan}has no product for the case.{delete_by_hand}"
+                "{orphan}has no product for the input.{delete_by_hand}"
             )],
         );
         s.has_sections(
@@ -1117,14 +1117,14 @@ fn test_chain_probe_as_update() {
         );
         let stopped = "lifting stopped at import, on evaluate's path, where the lift has the committed outcome \"panicked\", in out/import/outcome.";
         let skips = format!(
-            "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace skips evaluate: {reruns}, and evaluate's probe says the case isn't for it: the script says evaluate is not for it"
+            "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace skips evaluate: {reruns}, and evaluate's probe says the input isn't for it: the script says evaluate is not for it"
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
                 &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{skips}\nIt writes the outcome \"skipped the script says evaluate is not for it\", not this one."),
-                &format!("out/evaluate/values.txt is recorded, and {stopped}\n{skips}\nIf the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."),
+                &format!("out/evaluate/values.txt is recorded, and {stopped}\n{skips}\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."),
                 &format!(
                     "out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome \"panicked\", in out/import/outcome.{}",
                     update_runs("list", "import")
@@ -1135,7 +1135,7 @@ fn test_chain_probe_as_update() {
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &["out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it: the script says evaluate is not for it\nIf the suite should run on the case, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
+            &["out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
         );
         s.has_sections(
             PRICES,
@@ -1169,7 +1169,7 @@ fn test_chain_probe_as_update() {
         s.fails(
             &r,
             &[
-                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the cell."),
+                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the case."),
                 &format!("out/evaluate/values.txt is recorded, and {stopped}\n{fails}"),
             ],
         );
@@ -1190,17 +1190,17 @@ fn test_chain_probe_as_update() {
         s.write(PRICES, &clean, "restore it");
 
         // A probe that says no with no reason, or with one an outcome can't
-        // hold, fails its cell, and the update writes nothing for it.
+        // hold, fails its case, and the update writes nothing for it.
         for (what, probe, fault) in [
             (
                 "no reason",
                 "\n",
-                "evaluate's probe says the case isn't for it, and gives no reason",
+                "evaluate's probe says the input isn't for it, and gives no reason",
             ),
             (
                 "a reason an outcome can't hold",
                 "one\ntwo\n",
-                "evaluate's probe says the case isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end",
+                "evaluate's probe says the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end",
             ),
         ] {
             s.edit(
@@ -1220,13 +1220,13 @@ fn test_chain_probe_as_update() {
             s.fails(
                 &r,
                 &[
-                    &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the cell."),
+                    &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the case."),
                     &format!("out/evaluate/values.txt is recorded, and {stopped}\n{fails}"),
                 ],
             );
             s.lacks(&r, &["runs evaluate"]);
             let r = s.update("chain", &[]);
-            s.fails(&r, &["evaluate's probe said the case isn't for it"]);
+            s.fails(&r, &["evaluate's probe said the input isn't for it"]);
             s.has_sections(
                 PRICES,
                 &[
@@ -1240,7 +1240,7 @@ fn test_chain_probe_as_update() {
 
         // A stale evaluate/probe in the committed product fails evaluate's
         // probe in the normal run, and the update runs evaluate.
-        let bad_reason = "evaluate's probe said the case isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end.";
+        let bad_reason = "evaluate's probe said the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end.";
         s.edit(
             PRICES,
             "import's committed product holds an evaluate/probe, which import doesn't make, with a reason an outcome can't hold",
@@ -1250,17 +1250,17 @@ fn test_chain_probe_as_update() {
         s.fails(
             &r,
             &[
-                &format!("{bad_reason}\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the cell, if anything, is its run's."),
-                &format!("out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. Delete nothing by hand before it has run."),
+                &format!("{bad_reason}\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the case, if anything, is its run's."),
+                &format!("out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. Delete nothing by hand before it has run."),
             ],
         );
-        s.lacks(&r, &["An update writes nothing for this cell"]);
+        s.lacks(&r, &["An update writes nothing for this case"]);
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.same(PRICES, &clean);
         s.edit(
             PRICES,
-            "import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's cell has no values.txt",
+            "import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt",
             |a| {
                 insert("via/import/evaluate/probe", "\n", "via/import/quote/")(a);
                 drop_sections("out/evaluate/values.txt")(a);
@@ -1269,13 +1269,13 @@ fn test_chain_probe_as_update() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("evaluate's probe said the case isn't for it, and gave no reason.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the cell, if anything, is its run's.")],
+            &[&format!("evaluate's probe said the input isn't for it, and gave no reason.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the case, if anything, is its run's.")],
         );
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.same(PRICES, &clean);
         // Where the update's probe fails the same way, it writes nothing for
-        // the cell, as the normal run says.
+        // the case, as the normal run says.
         s.edit(
             PRICES,
             "import makes the evaluate/probe its committed product holds, with a reason an outcome can't hold",
@@ -1288,7 +1288,7 @@ fn test_chain_probe_as_update() {
         s.fails(
             &r,
             &[&format!(
-                "{bad_reason}\nFix the probe. An update writes nothing for this cell."
+                "{bad_reason}\nFix the probe. An update writes nothing for this case."
             )],
         );
         s.lacks(&r, &["runs evaluate"]);
@@ -1310,8 +1310,8 @@ fn test_chain_probe_as_update() {
             &r,
             &[
                 "via/import/evaluate/probe is a file of import's committed product, which this run of import doesn't make.",
-                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n{runs} What it writes for the cell, if anything, is its run's."),
-                &format!("out/evaluate/values.txt is recorded, and evaluate's probe says the case isn't for it: a stale reason\n{runs} Delete nothing by hand before it has run."),
+                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n{runs} What it writes for the case, if anything, is its run's."),
+                &format!("out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n{runs} Delete nothing by hand before it has run."),
             ],
         );
         s.lacks(&r, &["delete the section by hand"]);
@@ -1321,7 +1321,7 @@ fn test_chain_probe_as_update() {
 
         s.edit(
             PRICES,
-            "import now makes evaluate/probe, and evaluate's cells have no values.txt or inputs",
+            "import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs",
             |a| {
                 insert(
                     "in/import/out/evaluate/probe",
@@ -1353,7 +1353,7 @@ fn test_chain_probe_as_update() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("out/evaluate/outcome differs (-golden +got):\n- skipped the new reason\n+ skipped a stale reason\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace skips evaluate: {reruns}, and evaluate's probe says the case isn't for it: the new reason\nIt writes the outcome \"skipped the new reason\", not this one.")],
+            &[&format!("out/evaluate/outcome differs (-golden +got):\n- skipped the new reason\n+ skipped a stale reason\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace skips evaluate: {reruns}, and evaluate's probe says the input isn't for it: the new reason\nIt writes the outcome \"skipped the new reason\", not this one.")],
         );
         s.lacks(&r, &["+ skipped a stale reason\nIf the change is intended"]);
         let r = s.update("chain", &[]);
@@ -1384,7 +1384,7 @@ fn test_chain_outcome_as_update() {
 
         s.edit(
             NAMES,
-            "import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped cell won't have, is deleted",
+            "import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped case won't have, is deleted",
             |a| {
                 set("out/import/outcome", "panicked\n")(a);
                 drop_sections("out/evaluate/inputs")(a);
@@ -1395,7 +1395,7 @@ fn test_chain_outcome_as_update() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run evaluate: {reruns}, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the case. It writes the outcome \"stopped resolve\", not this one.")],
+            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run evaluate: {reruns}, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input. It writes the outcome \"stopped resolve\", not this one.")],
         );
         s.lacks(&r, &["runs evaluate"]);
         let r = s.update("chain", &[]);
@@ -1419,14 +1419,14 @@ fn test_chain_outcome_as_update() {
             },
         );
         let nothing = format!(
-            "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for list: {reruns}, and it writes nothing for the cell of the lift import, on list's path."
+            "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for list: {reruns}, and it writes nothing for the case of the lift import, on list's path."
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
-                &format!("out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{nothing} Fix what import's cell reports."),
-                &format!("out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome \"panicked\", in out/import/outcome.\n{nothing} Fix what import's cell reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run."),
+                &format!("out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{nothing} Fix what import's case reports."),
+                &format!("out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has the committed outcome \"panicked\", in out/import/outcome.\n{nothing} Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run."),
             ],
         );
         s.lacks(&r, &["runs list"]);
@@ -1451,12 +1451,12 @@ fn test_chain_outcome_as_update() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the cell, if anything, is its run's.")],
+            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the case, if anything, is its run's.")],
         );
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &["evaluate failed:\n  evaluate gives up\nFix the code or the test. An update writes nothing for this cell."],
+            &["evaluate failed:\n  evaluate gives up\nFix the code or the test. An update writes nothing for this case."],
         );
         s.has_sections(
             PRICES,
@@ -1471,9 +1471,9 @@ fn test_chain_outcome_as_update() {
     });
 }
 
-/// A cell past a file lift that runs on a stale committed product, and no
+/// A case past a file lift that runs on a stale committed product, and no
 /// longer produces a file it commits, may write it in the update, which
-/// runs the cell on what the lift makes: the normal run says to delete
+/// runs the case on what the lift makes: the normal run says to delete
 /// nothing by hand. When the committed product is what the lift makes, the
 /// update's run is this run, and the file is an orphan.
 #[test]
@@ -1504,7 +1504,7 @@ fn test_chain_orphan_as_update() {
 
         s.edit(
             PRICES,
-            "evaluate's cell commits a file evaluate doesn't make",
+            "evaluate's case commits a file evaluate doesn't make",
             insert(
                 "out/evaluate/stray.txt",
                 "a stray\n",
@@ -1543,7 +1543,7 @@ fn test_chain_lift_now_errs() {
         let u = s.update("chain", &[]);
         s.fails(
             &u,
-            &[&format!("{orphan}has no product for the case.\nIf the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
+            &[&format!("{orphan}has no product for the input.\nIf the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
         );
         s.cat(NAMES);
         s.has_sections(
@@ -1560,7 +1560,7 @@ fn test_chain_lift_now_errs() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("{orphan}has a committed error, out/import/error.txt, which a normal run reads.\nIf the cell should run, fix the lift or the case. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
+            &[&format!("{orphan}has a committed error, out/import/error.txt, which a normal run reads.\nIf the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
         );
 
         s.edit(
@@ -1572,7 +1572,7 @@ fn test_chain_lift_now_errs() {
         s.fails(
             &r,
             &[
-                "via/import/inputs/x is recorded, and import has no product for the case in this run.\nIf it should make one, fix import or the case. If not, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.",
+                "via/import/inputs/x is recorded, and import has no product for the input in this run.\nIf it should make one, fix import or the input. If not, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.",
                 orphan,
             ],
         );
@@ -1619,10 +1619,10 @@ fn test_chain_declined() {
     });
 }
 
-/// A gaps line that marks a file lift's case freezes its product with its
+/// A gaps line that marks a file lift's case marks its product with its
 /// files. No update writes either; one whose product changed writes the
 /// cases past it from the new product, which then fail in normal runs
-/// until the frozen case is resolved. Here import's test fails on names,
+/// until the known gap is resolved. Here import's test fails on names,
 /// which has no variant, where a file of the product contains "not an
 /// error".
 #[test]
@@ -1653,10 +1653,10 @@ fn test_chain_known_gap() {
         );
         let r = s.normal("chain", &[]);
         s.passes(&r);
-        let frozen = s.read(NAMES);
+        let marked = s.read(NAMES);
         let r = s.update("chain", &[]);
         s.passes(&r);
-        s.same(NAMES, &frozen);
+        s.same(NAMES, &marked);
 
         s.edit(
             NAMES,
@@ -1664,7 +1664,7 @@ fn test_chain_known_gap() {
             set("in/import/out/inputs/x", "another tree named inputs\n"),
         );
         let changed = format!(
-            "The cell is frozen by its known gap, gaps line 1: \"{gaps_line}\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cells past import fail in normal runs until the frozen cell is resolved: an update writes them from what import makes now, and leaves the cell's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the cell's files and its product, under out/import/ and via/import/."
+            "gaps, line 1, marks the case: \"{gaps_line}\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
         );
         let n = s.normal("chain", &[]);
         s.fails(&n, &[&changed]);
@@ -1717,11 +1717,11 @@ fn test_chain_known_gap() {
 }
 
 const EMPTY: &str = "testdata/export/empty.txtar";
-const FROZEN_NOTE: &str = "The cells past import fail in normal runs until the frozen cell is resolved: an update writes them from what import makes now, and leaves the cell's committed outcome and product in place, which a normal run reads.";
+const GAP_NOTE: &str = "The cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.";
 
 /// Has a gaps line mark import's case, whose test fails on empty, through
 /// its import/errorf.
-fn frozen_import(a: &mut Archive) {
+fn mark_gap(a: &mut Archive) {
     insert(
         "gaps",
         "import The importer misreads quoted fields. Waits on sheets#9.\n",
@@ -1744,7 +1744,7 @@ fn import_errs_on_empty(a: &mut Archive) {
     )(a);
 }
 
-/// The cases past a frozen file lift's case part from normal runs whenever
+/// The cases past a file lift's known gap part from normal runs whenever
 /// the lift newly has a product or newly has none, as they do when its
 /// product changes: an update writes them from what the lift does now, and
 /// a normal run reads what the case commits. empty's product is empty, so
@@ -1758,7 +1758,7 @@ fn test_chain_known_gap_outcome_a_product_to_an_error() {
         s.edit(
             EMPTY,
             "a gaps line marks import's case, whose test fails on empty",
-            frozen_import,
+            mark_gap,
         );
         let r = s.update("chain", &[]);
         s.passes(&r);
@@ -1786,11 +1786,11 @@ fn test_chain_known_gap_outcome_a_product_to_an_error() {
             &r,
             &[
                 "out/import/error.txt is new\nout/import/inputs differs (-committed +got):\n+ error.txt",
-                FROZEN_NOTE,
+                GAP_NOTE,
             ],
         );
         let r = s.update("chain", &[]);
-        s.fails(&r, &[FROZEN_NOTE]);
+        s.fails(&r, &[GAP_NOTE]);
         s.has_sections(
             EMPTY,
             &[
@@ -1800,7 +1800,7 @@ fn test_chain_known_gap_outcome_a_product_to_an_error() {
             &["out/import/error.txt"],
         );
         let r = s.normal("chain", &[]);
-        s.fails(&r, &[FROZEN_NOTE]);
+        s.fails(&r, &[GAP_NOTE]);
         s.result(&r, "export/empty/list", Status::Fail);
         s.done();
     });
@@ -1816,7 +1816,7 @@ fn test_chain_known_gap_outcome_an_error_to_a_product() {
             EMPTY,
             "a gaps line marks import's case, whose test fails on empty, on which import errs, as it says",
             |a| {
-                frozen_import(a);
+                mark_gap(a);
                 import_errs_on_empty(a);
             },
         );
@@ -1842,9 +1842,9 @@ fn test_chain_known_gap_outcome_an_error_to_a_product() {
             },
         );
         let r = s.normal("chain", &[]);
-        s.fails(&r, &[FROZEN_NOTE]);
+        s.fails(&r, &[GAP_NOTE]);
         let r = s.update("chain", &[]);
-        s.fails(&r, &[FROZEN_NOTE]);
+        s.fails(&r, &[GAP_NOTE]);
         s.has_sections(
             EMPTY,
             &[
@@ -1855,7 +1855,7 @@ fn test_chain_known_gap_outcome_an_error_to_a_product() {
             &[],
         );
         let r = s.normal("chain", &[]);
-        s.fails(&r, &[FROZEN_NOTE]);
+        s.fails(&r, &[GAP_NOTE]);
         s.result(&r, "export/empty/list", Status::Fail);
         s.done();
     });
@@ -1936,11 +1936,11 @@ fn test_chain_render_error() {
     });
 }
 
-/// An update writes the cells past a file lift only when it writes the
-/// lift's cell, since a normal run reads what that cell commits. Here
+/// An update writes the cases past a file lift only when it writes the
+/// lift's case, since a normal run reads what that case commits. Here
 /// import now errs on quoted, and the renderer panics on its error, so no
-/// update writes import's cell, and its committed product and outcome stay:
-/// the cells past it run nothing, and the update writes nothing for them.
+/// update writes import's case, and its committed product and outcome stay:
+/// the cases past it run nothing, and the update writes nothing for them.
 #[test]
 fn test_chain_held_back() {
     run("TestChainHeldBack", || {
@@ -1960,12 +1960,12 @@ fn test_chain_held_back() {
         let u = s.update("chain-render", &[]);
         s.fails(
             &u,
-            &["The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this cell."],
+            &["The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case."],
         );
-        for col in ["evaluate", "parse", "resolve"] {
+        for test in ["evaluate", "parse", "resolve"] {
             s.fails(
                 &u,
-                &[&format!("The cell of the lift import, on {col}'s path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.\nFix what import's cell reports.")],
+                &[&format!("The case of the lift import, on {test}'s path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.\nFix what import's case reports.")],
             );
         }
         s.unchanged(&before);
@@ -1973,9 +1973,9 @@ fn test_chain_held_back() {
     });
 }
 
-/// A frozen file lift's cell whose run differs, and that an update
-/// couldn't write even unfrozen, holds the cells past it back, so it
-/// doesn't say an update writes them.
+/// A file lift's known gap whose run differs, and that an update couldn't
+/// write even with no gaps line, keeps the update from writing the cases
+/// past it, so it doesn't say an update writes them.
 #[test]
 fn test_chain_known_gap_unwritable() {
     run("TestChainKnownGapUnwritable", || {
@@ -1984,7 +1984,7 @@ fn test_chain_known_gap_unwritable() {
         s.passes(&r);
         s.edit(
             QUOTED,
-            "a gaps line marks import's cell, import now errs on quoted, and the renderer panics on its error",
+            "a gaps line marks import's case, import now errs on quoted, and the renderer panics on its error",
             |a| {
                 insert(
                     "gaps",
@@ -2000,18 +2000,18 @@ fn test_chain_known_gap_unwritable() {
         s.fails(
             &u,
             &[
-                "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this cell, which a gaps line freezes.",
-                "The cell of the lift import, on parse's path",
+                "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.",
+                "The case of the lift import, on parse's path",
             ],
         );
-        s.lacks(&u, &["The cells past import fail in normal runs"]);
+        s.lacks(&u, &["The cases past import fail in normal runs"]);
         s.unchanged(&before);
         s.done();
     });
 }
 
 /// From a corpus type, a path through a file lift counts, so a second
-/// path to a type a column consumes fails the run before any case runs.
+/// path to a type a test consumes fails the run before any case runs.
 #[test]
 fn test_chain_two_paths() {
     run("TestChainTwoPaths", || {
@@ -2021,7 +2021,7 @@ fn test_chain_two_paths() {
             &r,
             &[
                 &format!("from the corpus type {EXPORT_TYPE}, of testdata/export/, {PARSED_TYPE}, which the suite format consumes, is reached by 2 paths:\n  {EXPORT_TYPE} → import → {SCRIPT_TYPE} → parse → {PARSED_TYPE}\n  {EXPORT_TYPE} → import-parse → {PARSED_TYPE}"),
-                "No case runs until each type a column consumes is reached by one path.",
+                "No case runs until each type a test consumes is reached by one path.",
             ],
         );
         s.none_below(&r, "", Status::Pass);
@@ -2030,9 +2030,9 @@ fn test_chain_two_paths() {
     });
 }
 
-/// A product an archive can't hold fails the lift's cell, naming the file.
-/// A normal run's cells past the lift read the committed product still; an
-/// update writes nothing for the lift, nor for the cells past it, which
+/// A product an archive can't hold fails the lift's case, naming the file.
+/// A normal run's cases past the lift read the committed product still; an
+/// update writes nothing for the lift, nor for the cases past it, which
 /// fail.
 #[test]
 fn test_chain_product_problems() {
@@ -2045,12 +2045,12 @@ fn test_chain_product_problems() {
             (
                 "an undeclared file",
                 "in/import/out/stray/x",
-                "via/import/stray/x is not declared.\nDeclare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this cell.",
+                "via/import/stray/x is not declared.\nDeclare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.",
             ),
             (
                 "a file in the tree params",
                 "in/import/out/params/x",
-                "via/import/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this cell.",
+                "via/import/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.",
             ),
             (
                 "a file outside any tree",
@@ -2065,22 +2065,22 @@ fn test_chain_product_problems() {
             (
                 "a file with no final newline",
                 "in/import/nonl/quote/x",
-                "via/import/quote/x can't be held in an archive: it has no final newline, which an archive adds.\nFix import's jenny so the file can be held. An update writes nothing for this cell.",
+                "via/import/quote/x can't be held in an archive: it has no final newline, which an archive adds.\nFix import's jenny so the file can be held. An update writes nothing for this case.",
             ),
             (
                 "a line shaped like a section marker",
                 "in/import/marker/quote/x",
-                "via/import/quote/x can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.\nFix import's jenny so the file can be held. An update writes nothing for this cell.",
+                "via/import/quote/x can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.\nFix import's jenny so the file can be held. An update writes nothing for this case.",
             ),
             (
                 "a name with a space after it",
                 "in/import/space/quote/x",
-                "\"via/import/quote/x \" can't be held in an archive: its name reads back as \"via/import/quote/x\", since an archive trims the spaces around a section's name.\nFix import's jenny so the file's name can be held. An update writes nothing for this cell.",
+                "\"via/import/quote/x \" can't be held in an archive: its name reads back as \"via/import/quote/x\", since an archive trims the spaces around a section's name.\nFix import's jenny so the file's name can be held. An update writes nothing for this case.",
             ),
             (
                 "a name with a newline",
                 "in/import/newline/quote/x",
-                "\"via/import/quote/x\\nx\" can't be held in an archive: its name holds a newline, which ends a section's marker line.\nFix import's jenny so the file's name can be held. An update writes nothing for this cell.",
+                "\"via/import/quote/x\\nx\" can't be held in an archive: its name holds a newline, which ends a section's marker line.\nFix import's jenny so the file's name can be held. An update writes nothing for this case.",
             ),
         ] {
             s.edit(
@@ -2103,8 +2103,8 @@ fn test_chain_product_problems() {
 }
 
 /// How an update fails names' list, which it holds back when it writes
-/// nothing for import's cell. Go: listHeldBack.
-const LIST_HELD_BACK: &str = "export/names: import makes files named as a cell's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this cell runs nothing.\nFix what import's cell reports.";
+/// nothing for import's case. Go: listHeldBack.
+const LIST_HELD_BACK: &str = "export/names: import makes files named as a case's own files are, which list reads.\nlist: Lists the files of the script's input view, with their bytes.\nThe case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.\nFix what import's case reports.";
 
 /// A file lift's jenny faults where its own check fails, as on two files at
 /// one path, or at paths that differ only by case, and where the Run
@@ -2120,7 +2120,7 @@ fn test_chain_jenny_faults() {
         let r = s.update("chain", &[]);
         s.passes(&r);
         let clean = s.read(NAMES);
-        let check = "jenny's own check import failed on the case:\n  multiple files at path quote/x from jennies: 'import', 'import'\nFix the jenny pipeline. An update writes nothing for this cell.";
+        let check = "jenny's own check import failed on the input:\n  multiple files at path quote/x from jennies: 'import', 'import'\nFix the jenny pipeline. An update writes nothing for this case.";
         // errs: jenny returns an error, which names states.
         for (why, section, errs, want) in [
             (
@@ -2139,7 +2139,7 @@ fn test_chain_jenny_faults() {
                 "a tree that fails to render",
                 "in/import/render/quote/x",
                 false,
-                "import's Run returned files that jenny refuses:\n  rendering quote/x from \"import\" failed: the tree won't render\nFix import's jenny pipeline. An update writes nothing for this cell.",
+                "import's Run returned files that jenny refuses:\n  rendering quote/x from \"import\" failed: the tree won't render\nFix import's jenny pipeline. An update writes nothing for this case.",
             ),
         ] {
             s.edit(NAMES, &format!("import makes {why}"), |a| {
@@ -2174,7 +2174,7 @@ fn test_chain_jenny_faults() {
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the case."],
+            &["out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the input."],
         );
         s.has_sections(
             NAMES,
@@ -2248,7 +2248,7 @@ fn test_chain_codes_through_jenny() {
     });
 }
 
-/// A corpus check's Cell holds a file lift's committed product, which it
+/// A corpus check's Case holds a file lift's committed product, which it
 /// reads when the lift now makes another.
 #[test]
 fn test_chain_check() {
@@ -2272,7 +2272,7 @@ fn test_chain_check() {
         }
         if text.contains(" list ") || text.contains(" parse ") {
             s.error(format!(
-                "a column that isn't a file lift has a product:\n{text}"
+                "a test that isn't a file lift has a product:\n{text}"
             ));
         }
         s.edit(
@@ -2297,8 +2297,8 @@ fn path(corpus: &str, lifts: &[&str]) -> registry::Path {
     }
 }
 
-/// A cell's path runs through a file lift whose product is another corpus
-/// type, on to the cell's own corpus type: an export's cell of evaluate is
+/// A case's path runs through a file lift whose product is another corpus
+/// type, on to the case's own corpus type: an export's case of evaluate is
 /// built through resolve, parse and import, and a script's, of the type
 /// import makes, through resolve and parse. Past two file lifts, the path
 /// runs through both. The registry records each path, and a check reads it
@@ -2319,7 +2319,7 @@ fn chain_check_paths(
     s.cat(file);
     let got = String::from_utf8_lossy(&s.read(file)).into_owned();
     if got != findings {
-        s.error(format!("the cells' paths are\n{got}\nwant\n{findings}"));
+        s.error(format!("the cases' paths are\n{got}\nwant\n{findings}"));
     }
     s.want_paths("testdata/hypercase.json", paths);
     s.done();
@@ -2432,13 +2432,13 @@ fn lift_of<'g>(g: &'g mut registry::Registry, name: &str) -> &'g mut registry::L
         .unwrap_or_else(|| panic!("the registry records no lift {name}"))
 }
 
-/// A check reads the path of each column over the corpus root from the
-/// registry of the package that owns it, so a cell of a column that another
+/// A check reads the path of each test over the corpus root from the
+/// registry of the package that owns it, so a case of a test that another
 /// package runs through lifts it only uses carries the path that package's
 /// registry records. A registry entry that doesn't give one path from each
-/// corpus its column runs over, in the order of its corpora, can't be read,
+/// corpus its test runs over, in the order of its corpora, can't be read,
 /// and so can't one whose path names a lift the registry doesn't list, or
-/// the column itself, whether the column is the package's or a lift it
+/// the test itself, whether the test is the package's or a lift it
 /// uses, and so can't one whose inputs, for an output, name no statement of
 /// Inputs, or one registration refuses there, or one that lists a corpus
 /// check twice, or gives no list of them: every check fails, and so does
@@ -2461,7 +2461,7 @@ fn test_chain_shared_check_paths() {
         let want = "export evaluate: through resolve, parse, import\nexport import: through no lift\nexport list: through import\nexport parse: through import\nexport resolve: through parse, import\n";
         let got = String::from_utf8_lossy(&s.read(findings)).into_owned();
         if got != want {
-            s.error(format!("the cells' paths are\n{got}\nwant\n{want}"));
+            s.error(format!("the cases' paths are\n{got}\nwant\n{want}"));
         }
         s.want_paths(
             reg,
@@ -2492,14 +2492,14 @@ fn test_chain_shared_check_paths() {
             s.fails(
                 &r,
                 &[
-                    &format!("the corpus check paths can't read its cells: b/testdata/hypercase.json can't be read: {why}. No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."),
+                    &format!("the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: {why}. No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."),
                     &format!("b/testdata/hypercase.json can't be read: {why}.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."),
                 ],
             );
             s.same(findings, want.as_bytes());
         };
         let evaluate_runs = "the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from ";
-        let rule = ", where a registry gives each column one path from each corpus it runs over, in the same order";
+        let rule = ", where a registry gives each test one path from each corpus it runs over, in the same order";
         edit_by_hand(
             &mut s,
             reg,
@@ -2513,7 +2513,7 @@ fn test_chain_shared_check_paths() {
         let r = s.update("chain-a-paths", &[]);
         s.fails(
             &r,
-            &[&format!("the corpus check paths can't read its cells: b/testdata/hypercase.json can't be read: {evaluate_runs}testdata/script/{rule}. No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.")],
+            &[&format!("the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: {evaluate_runs}testdata/script/{rule}. No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.")],
         );
         s.same(findings, want.as_bytes());
         edit_by_hand(
@@ -2574,7 +2574,7 @@ fn test_chain_shared_check_paths() {
         );
         refused(
             &mut s,
-            "the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no lift of that name, where every lift on a column's path is one its package registers",
+            "the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no lift of that name, where every lift on a test's path is one its package registers",
         );
         edit_by_hand(
             &mut s,
@@ -2627,7 +2627,7 @@ fn test_chain_shared_check_paths() {
             "the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none",
         );
 
-        // The lifts b uses are held to the same rules as its columns.
+        // The lifts b uses are held to the same rules as its tests.
         edit_by_hand(
             &mut s,
             reg,
@@ -2656,7 +2656,7 @@ fn test_chain_shared_check_paths() {
         );
         refused(
             &mut s,
-            "the lift resolve's path from testdata/script/ names the lift itself, where a column's path names the lifts before it",
+            "the lift resolve's path from testdata/script/ names the lift itself, where a test's path names the lifts before it",
         );
         s.same(findings, want.as_bytes());
         s.write(reg, &clean, "restore it");
@@ -2669,8 +2669,8 @@ fn test_chain_shared_check_paths() {
 /// A package that uses a lift reaches it from each corpus by the path the
 /// lift's owner records. Here . owns parse and resolve over script alone,
 /// and ./b, which uses them, reaches them from export too, through import,
-/// which it owns. No package writes the cells of parse and resolve that
-/// ./b's cells of export are built through, as the paths check finds, and
+/// which it owns. No package writes the cases of parse and resolve that
+/// ./b's cases of export are built through, as the paths check finds, and
 /// the root-package check fails once for each lift. Applying the first way
 /// each failure states, . running the lift over export by ./b's path,
 /// makes every run pass: . registers export's corpus type and uses import.
@@ -2686,8 +2686,8 @@ fn test_chain_root_check_used_path() {
         s.passes(&r);
         s.cat("testdata/checks/paths.txt");
         let failures = [
-            "the lift parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cells of that corpus's cases, which ./b's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
-            "the lift resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cells of that corpus's cases, which ./b's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            "the lift parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+            "the lift resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
         ];
         let r = s.normal("used-fewer-a", &[]);
         s.fails(&r, &failures);
@@ -2759,8 +2759,8 @@ fn test_chain_root_check_used_unowned() {
             &r,
             &[
                 "the lift import is used by ./b, and no package owns it, so its error is recorded nowhere.",
-                "the lift parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cells of that corpus's cases, which ./b's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
-                "the lift resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cells of that corpus's cases, which ./b's cells past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                "the lift parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
+                "the lift resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
             ],
         );
         let n = r.count(" is used by ");
@@ -2787,7 +2787,7 @@ fn test_chain_root_check_used_unowned() {
 /// root-package check, in a normal run, and each failure says that b holds
 /// no tests/*.rs file, so no update writes the registry, and to delete it:
 /// the update fails alike, twice. Once the registry is deleted, the failure
-/// left is over ./b's cells, which no registry claims then, and once they
+/// left is over ./b's cases, which no registry claims then, and once they
 /// are deleted too, every run passes. Where the package has tests, the
 /// failures say to run the update, as TestUpdateMalformedPaths shows.
 #[test]
@@ -2814,9 +2814,9 @@ fn test_update_unreadable_untested() {
             &g.marshal(),
             "drop the paths of b's lifts, by hand",
         );
-        let why = "the lift parse runs over testdata/script/, and has paths from none, where a registry gives each column one path from each corpus it runs over, in the same order";
+        let why = "the lift parse runs over testdata/script/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order";
         let check = format!(
-            "the corpus check paths can't read its cells: b/testdata/hypercase.json can't be read: {why}, and b holds no tests/*.rs file, so no update writes it. No check runs, and an update writes no findings.\nDelete b/testdata/hypercase.json."
+            "the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: {why}, and b holds no tests/*.rs file, so no update writes it. No check runs, and an update writes no findings.\nDelete b/testdata/hypercase.json."
         );
         let r = s.normal("ladder-a-paths", &[]);
         s.fails(
@@ -2839,11 +2839,11 @@ fn test_update_unreadable_untested() {
         let r = s.normal("ladder-a-paths", &[]);
         s.fails(
             &r,
-            &["testdata/script/x.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome and out/evaluate/values.txt: no column named evaluate runs over the corpus script."],
+            &["testdata/script/x.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome and out/evaluate/values.txt: no test named evaluate runs over the corpus script."],
         );
         s.edit(
             "testdata/script/x.txtar",
-            "delete ./b's cells, which no package writes",
+            "delete ./b's cases, which no package writes",
             drop_sections("out/evaluate/"),
         );
         let r = s.normal("ladder-a-paths", &[]);
@@ -2865,7 +2865,7 @@ const STRIP_MODULE: [ChildRun<'static>; 2] = [child("", "strip-a"), child("b", "
 /// corpus check reads a registry, so with a link in place of
 /// testdata/export it refuses the link and leaves both registries as they
 /// were. Without the link, the root package's update rewrites its own
-/// registry, and its corpus check cells can't read ./b's, which only ./b's
+/// registry, and its corpus check cases can't read ./b's, which only ./b's
 /// update rewrites. Then every run passes.
 ///
 /// Go skips the test where a symbolic link can't be made; this one ends
@@ -2884,7 +2884,7 @@ fn test_update_malformed_paths() {
                 .retain(|p| p.corpus != "export");
             s.write(reg, &g.marshal(), "drop parse's path from export, by hand");
         }
-        let why = "the lift parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each column one path from each corpus it runs over, in the same order";
+        let why = "the lift parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order";
         s.remove(
             "testdata/.hypercase.lock",
             "the lock, which the update takes to write an archive",
@@ -2904,7 +2904,7 @@ fn test_update_malformed_paths() {
         let r = s.update("strip-a", &[]);
         s.fails(
             &r,
-            &[&format!("the corpus check cells can't read its cells: b/testdata/hypercase.json can't be read: {why}. No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.")],
+            &[&format!("the corpus check cases can't read its cases: b/testdata/hypercase.json can't be read: {why}. No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.")],
         );
         s.same(reg_a, &clean_a);
         let r = s.run("b", "strip-b", true, &[]);
@@ -2942,7 +2942,7 @@ fn test_chain_root_check() {
         s.fails(
             &r,
             &[
-                "testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip -root . -column nobody at the workspace root.",
+                "testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip --root . --test nobody at the workspace root.",
                 "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.",
             ],
         );
@@ -2953,7 +2953,7 @@ fn test_chain_root_check() {
 
 /// In a package that doesn't own a perturbation, committed inputs that differ
 /// from what the perturbation makes only in a delete line naming a path the
-/// base lacks give the input view the perturbation makes, so a cell of the
+/// base lacks give the input view the perturbation makes, so a case of the
 /// variant that fails, fails for its own reason, and the run doesn't put
 /// the failure down to the inputs. Here the root package, which doesn't own
 /// louder, runs parse on louder's variant, whose committed outcome is
@@ -2968,7 +2968,7 @@ fn test_same_view_unowned_perturbation() {
         s.passes(&r);
         s.edit(
             PRICES,
-            "louder's committed inputs delete a path the base lacks, and parse's cell of louder's variant commits a stale outcome",
+            "louder's committed inputs delete a path the base lacks, and parse's case of louder's variant commits a stale outcome",
             |a| {
                 insert(
                     "perturbation/louder/delete",
@@ -2986,7 +2986,7 @@ fn test_same_view_unowned_perturbation() {
         s.lacks(
             &r,
             &[
-                "A cell of the variant failed, and the archive's inputs",
+                "A case of the variant failed, and the archive's inputs",
                 "on another value",
             ],
         );
@@ -3051,7 +3051,7 @@ fn test_chain_shared() {
         let clean = s.read(PRICES);
 
         // Committed bytes that differ from what import makes fail its owner's
-        // column, and b's cells read them.
+        // test, and b's cases read them.
         s.edit(
             PRICES,
             "the committed product differs",
@@ -3078,7 +3078,7 @@ fn test_chain_shared() {
         // of its cases before which lifting stops at import's missing outcome.
         s.edit(
             PRICES,
-            "import's cell has no committed outcome",
+            "import's case has no committed outcome",
             drop_sections("out/import/outcome"),
         );
         let b = s.run("b", "chain-b", false, &[]);
@@ -3089,7 +3089,7 @@ fn test_chain_shared() {
         s.lacks(&b, &["import ran"]);
         s.write(PRICES, &clean, "restore it");
 
-        // import stops making quote/B1. Its owner's column fails, naming the
+        // import stops making quote/B1. Its owner's test fails, naming the
         // file, and the workspace's update removes it.
         s.edit(
             PRICES,
@@ -3125,7 +3125,7 @@ fn test_chain_shared() {
 }
 
 /// A package that uses a file lift another package owns needn't register
-/// the properties the lift reads: the owner checks them, and the user's
+/// the flaws the lift reads: the owner checks them, and the user's
 /// cases past the lift run.
 #[test]
 fn test_chain_used_lift_reads() {
@@ -3151,7 +3151,7 @@ fn test_chain_used_lift_reads() {
 // alone does to the lift's case, the using package's update can't follow.
 
 /// b's renderer panics on import's error, and import's owner's doesn't: the
-/// update writes import's cell, and b's cells past it. Go:
+/// update writes import's case, and b's cases past it. Go:
 /// TestChainSharedProjects, its subtest the renderer of the user panics.
 #[test]
 fn test_chain_shared_projects_the_renderer_of_the_user_panics() {
@@ -3223,14 +3223,14 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
             s.fails(
             &r,
             &[
-                "The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this cell.",
-                "The cell of the lift import, on parse's path",
+                "The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case.",
+                "The case of the lift import, on parse's path",
             ],
         );
             let r = s.run("b", "chain-b", true, &[]);
             s.fails(
             &r,
-            &["out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the case."],
+            &["out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the input."],
         );
             s.has_sections(
                 PRICES,
@@ -3251,7 +3251,7 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
             // its error, and passes.
             s.edit(
                 PRICES,
-                "projectRender no longer panics, and the cells' orphans are deleted by hand",
+                "projectRender no longer panics, and the cases' orphans are deleted by hand",
                 |a| {
                     drop_sections("in/render/panic")(a);
                     for tree in ["", "perturbation/louder/"] {
@@ -3290,11 +3290,11 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
     );
 }
 
-/// How an update holds back a cell past import, on a lift whose cell has a
+/// How an update holds back a case past import, on a lift whose case has a
 /// problem. Go: TestChainSharedProjects's heldBack.
-fn held_back(name: &str, about: &str, col: &str, desc: &str) -> String {
+fn held_back(name: &str, about: &str, test: &str, desc: &str) -> String {
     format!(
-        "export/{name}: {about}\n{col}: {desc}\nThe cell of the lift import, on {col}'s path, has a problem, which that cell reports, in the package that owns it."
+        "export/{name}: {about}\n{test}: {desc}\nThe case of the lift import, on {test}'s path, has a problem, which that case reports, in the package that owns it."
     )
 }
 
@@ -3346,7 +3346,7 @@ fn test_chain_shared_projects_a_failing_test_or_an_undeclared_product_file() {
             &[
                 "import failed:\n  an error, and the input states none of unterminated: import: the generator's error",
                 "via/import/stray/x is not declared.",
-                "The cell of the lift import, on parse's path",
+                "The case of the lift import, on parse's path",
             ],
         );
             s.unchanged(&before);
@@ -3374,7 +3374,7 @@ const BREAKAGE: &str = "the registries that own or use the lift import differ in
 /// How the root-package check ends its failure over a file lift's entries.
 fn lift_entries_fix() -> String {
     format!(
-        "\nEvery package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's cell, and so the cells past it. Declare the lift once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
+        "\nEvery package that owns or uses a lift registers one declaration of it: a package that only uses a file lift tells by its own declaration whether an update writes the lift's case, and so the cases past it. Declare the lift once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
     )
 }
 
@@ -3398,7 +3398,7 @@ fn test_chain_lift_entries_a_copy_with_no_outputs() {
         s.passes(&rs[0]);
         s.fails(
             &rs[1],
-            &["The cell of the lift import, on list's path, has a problem, which that cell reports, in the package that owns it."],
+            &["The case of the lift import, on list's path, has a problem, which that case reports, in the package that owns it."],
         );
         s.has_sections(
             QUOTED,
@@ -3421,7 +3421,7 @@ fn test_chain_lift_entries_a_copy_with_no_outputs() {
 /// Go: TestChainLiftEntries's products.
 fn products(first: &str) -> String {
     format!(
-        "evaluate/* \"What evaluate does, as a script's evaluate/ tree says.\" (inputs: {first}), evaluate/out/* \"An output evaluate returns.\" (inputs: func), inputs/* \"A tree named as a cell's inputs file is.\" (inputs: func), list/* \"What list does, as a script's list/ tree says.\" (inputs: func), names/* \"Files named as a cell's own files are.\" (inputs: func), parse/* \"What parse does, as a script's parse/ tree says.\" (inputs: func), quote/* \"What a renderer of errors quotes.\" (inputs: func), resolve/* \"What resolve does, as a script's resolve/ tree says.\" (inputs: func)"
+        "evaluate/* \"What evaluate does, as a script's evaluate/ tree says.\" (inputs: {first}), evaluate/out/* \"An output evaluate returns.\" (inputs: func), inputs/* \"A tree named as a case's inputs file is.\" (inputs: func), list/* \"What list does, as a script's list/ tree says.\" (inputs: func), names/* \"Files named as a case's own files are.\" (inputs: func), parse/* \"What parse does, as a script's parse/ tree says.\" (inputs: func), quote/* \"What a renderer of errors quotes.\" (inputs: func), resolve/* \"What resolve does, as a script's resolve/ tree says.\" (inputs: func)"
     )
 }
 
@@ -3550,7 +3550,7 @@ fn test_chain_lift_entries_each_field() {
             ));
         }
 
-        // parse is an ordinary lift: ./b stages the cells past it by its own
+        // parse is an ordinary lift: ./b stages the cases past it by its own
         // declaration.
         let r = edit_lift(
             &mut s,
@@ -3561,7 +3561,7 @@ fn test_chain_lift_entries_each_field() {
         );
         s.fails(
             &r,
-            &[&format!("the registries that own or use the lift parse differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a lift registers one declaration of it: a package that only uses a lift runs its own declaration of it to stage the cells past it, and the lift's cell, which the package that owns it writes, records what the owner's declaration does. Declare the lift once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
+            &[&format!("the registries that own or use the lift parse differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a lift registers one declaration of it: a package that only uses a lift runs its own declaration of it to stage the cases past it, and the lift's case, which the package that owns it writes, records what the owner's declaration does. Declare the lift once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
         );
 
         // The packages register one declaration of each lift, so the registry
@@ -3625,7 +3625,7 @@ fn test_file_lift_uncalled() {
         let r = s.update("chain", &[]);
         s.passes(&r);
         let before = import_case(&s);
-        let want = "import's Run returned its product, and recorded no call of the jenny pipeline that makes it.\nFix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this cell.";
+        let want = "import's Run returned its product, and recorded no call of the jenny pipeline that makes it.\nFix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.";
         let r = s.update("chain-uncalled", &[]);
         s.fails(&r, &[want]);
         s.result(&r, "export/prices/import", Status::Fail);

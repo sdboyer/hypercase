@@ -114,7 +114,7 @@ pub fn is_file(p: &str) -> bool {
 /// one: a file of a corpus's directory, `testdata/<corpus>/<archive>.txtar`
 /// under the root, where the corpus's directory is not `testdata/checks/`,
 /// which holds corpus checks' findings, and each name follows the naming
-/// rule. Only such an archive's cells run, so only it is one an update
+/// rule. Only such an archive's cases run, so only it is one an update
 /// writes. The error ends with the fix: it is a [`PathError`], but where
 /// the path can't be made relative to the root.
 pub fn check_path(root: &str, path: &str) -> Result<(), jenny::Error> {
@@ -186,7 +186,7 @@ pub fn archive_path(rel: &str) -> Option<PathError> {
     if parts.len() > 3 {
         return e(
             format!(
-                "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/{}/, so it is no case",
+                "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/{}/, so it is no input",
                 parts[1]
             ),
             "Move it into a corpus's directory, or delete it",
@@ -212,7 +212,7 @@ pub fn archive_path(rel: &str) -> Option<PathError> {
     if !valid_name(name) {
         return e(
             format!(
-                "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so none of its cells run, and no update writes it",
+                "the archive's name, {}, breaks the naming rule: {NAME_RULE}, so none of its cases run, and no update writes it",
                 quote(name)
             ),
             "Rename the archive",

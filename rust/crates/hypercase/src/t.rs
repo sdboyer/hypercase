@@ -12,12 +12,12 @@ use crate::archive::Name;
 use crate::decl::{Error, Flaw};
 
 /// What a test receives for one case: the ways it reports its verdict on
-/// the case, writes the case's files and reads its input's properties.
+/// the input, writes the case's files and reads its input's flaws.
 ///
 /// A test fails through [`T::error`], [`T::fail`], [`T::fatal`] or
 /// [`T::fail_now`], and the framework decides what a failure means: a case
-/// whose test fails is a failed case, which fails its cell unless a gaps
-/// line marks it, and on a frozen case is recorded and compared with what
+/// whose test fails is a failed case, which fails its case unless a gaps
+/// line marks it, and on a known gap is recorded and compared with what
 /// the case commits. Each message given to `error` or `fatal` is the
 /// failure's text, in order. `fail_now`, and so `fatal`, ends the test's
 /// run: it unwinds to the framework with a payload of its own, which no
@@ -25,8 +25,8 @@ use crate::decl::{Error, Flaw};
 ///
 /// A test may call T's methods from threads it starts, which it scopes to
 /// its run, since T is borrowed for the run alone. Failures and writes from
-/// several threads are recorded in the order they come, so on a frozen
-/// case, whose failure and files are compared, the test orders them.
+/// several threads are recorded in the order they come, so on a known
+/// gap, whose failure and files are compared, the test orders them.
 /// `fail_now` and `fatal` end the run only from the thread that runs it:
 /// elsewhere, each ends only its own thread. On the run's thread, code
 /// under test that catches the unwind doesn't stop the end, as Go's
@@ -83,10 +83,10 @@ pub struct T {
     /// A lift's test.
     is_lift: bool,
     stated: Vec<String>,
-    /// The properties the package registers, which [`T::has`] looks a
-    /// property up in by name; `None` for a lift another package owns. Go:
-    /// property, a func that is nil for such a lift.
-    properties: Option<Vec<Flaw>>,
+    /// The flaws the package registers, which [`T::has`] looks a
+    /// flaw up in by name; `None` for a lift another package owns. Go:
+    /// flaw, a func that is nil for such a lift.
+    flaws: Option<Vec<Flaw>>,
     st: Mutex<TState>,
 }
 
@@ -143,8 +143,8 @@ pub(crate) struct Wrote {
 pub(crate) struct Goexit;
 
 impl T {
-    /// The T of one run of a test on a case: `stated` is the properties the
-    /// input states, and `properties` those the package registers, or
+    /// The T of one run of a test on a case: `stated` is the flaws the
+    /// input states, and `flaws` those the package registers, or
     /// `None` for a lift another package owns. Go: newT, whose testing.TB
     /// has no counterpart.
     pub(crate) fn new(
@@ -152,14 +152,14 @@ impl T {
         test: &str,
         is_lift: bool,
         stated: Vec<String>,
-        properties: Option<Vec<Flaw>>,
+        flaws: Option<Vec<Flaw>>,
     ) -> T {
         T {
             archive: archive.to_owned(),
             test: test.to_owned(),
             is_lift,
             stated,
-            properties,
+            flaws,
             st: Mutex::new(TState::default()),
         }
     }
@@ -268,39 +268,39 @@ impl T {
         &self.archive
     }
 
-    /// Whether the input states any of the properties given, and records
-    /// that the test read each: the case's outcome lists the properties its
-    /// test read. Each is a property the package registers, as it registers
+    /// Whether the input states any of the flaws given, and records
+    /// that the test read each: the case's outcome lists the flaws its
+    /// test read. Each is a flaw the package registers, as it registers
     /// it. A package that uses a lift another package owns needn't register
     /// what the lift reads: the owner's run checks it. Registration can't
     /// see what a test reads, so a call of has is checked as it runs: one
     /// that no input's run reaches is never checked. Go: Has.
-    pub fn has(&self, properties: &[Flaw]) -> bool {
+    pub fn has(&self, flaws: &[Flaw]) -> bool {
         let mut st = self.lock("a call of Has");
-        if properties.is_empty() {
+        if flaws.is_empty() {
             st.fault(
-                "The test called Has with no property.".to_owned(),
-                "Fix the test: give Has the properties it reads.",
+                "The test called Has with no flaw.".to_owned(),
+                "Fix the test: give Has the flaws it reads.",
             );
             return false;
         }
         let mut has = false;
-        for p in properties {
+        for p in flaws {
             match self.lookup(p) {
                 None => {
                     st.fault(
                         format!(
-                            "The test called Has with the property {}, and the package registers no property of that name.",
+                            "The test called Has with the flaw {}, and the package registers no flaw of that name.",
                             p.name
                         ),
-                        "Register the property, or fix the test.",
+                        "Register the flaw, or fix the test.",
                     );
                     continue;
                 }
                 Some(q) if q != *p => {
                     st.fault(
                         format!(
-                            "The test called Has with a property named {}, which the package registers with another description.",
+                            "The test called Has with a flaw named {}, which the package registers with another description.",
                             p.name
                         ),
                         &format!(
@@ -350,7 +350,7 @@ impl T {
             };
             st.fault(
                 format!(
-                    "jenny's own check {} failed on the case:\n  {}",
+                    "jenny's own check {} failed on the input:\n  {}",
                     c.name,
                     err.replace('\n', "\n  ")
                 ),
@@ -409,7 +409,7 @@ impl T {
         self.lock("a call of Cleanup").cleanups.push(Box::new(f));
     }
 
-    /// Whether the test failed on the case. Go: Failed.
+    /// Whether the test failed on the input. Go: Failed.
     pub fn failed(&self) -> bool {
         self.st().failed
     }
@@ -451,10 +451,10 @@ impl T {
         self.st().fault(body, advice);
     }
 
-    /// The property the package registers of p's name; p itself, for a
+    /// The flaw the package registers of p's name; p itself, for a
     /// lift another package owns. Go: lookup.
     fn lookup(&self, p: &Flaw) -> Option<Flaw> {
-        match &self.properties {
+        match &self.flaws {
             None => Some(p.clone()),
             Some(ps) => ps.iter().find(|q| q.name == p.name).cloned(),
         }
@@ -486,12 +486,12 @@ impl TState {
         b
     }
 
-    /// The properties the test read, by name. Go: read, which sorts them.
+    /// The flaws the test read, by name. Go: read, which sorts them.
     pub(crate) fn read(&self) -> BTreeSet<Name> {
         self.reads.clone()
     }
 
-    /// Whether the test read any property.
+    /// Whether the test read any flaw.
     pub(crate) fn read_any(&self) -> bool {
         !self.reads.is_empty()
     }

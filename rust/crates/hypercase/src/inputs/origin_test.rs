@@ -16,7 +16,7 @@ use crate::FileLift;
 use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
-use crate::run::{ACase, Runner, call};
+use crate::run::{AnInput, Runner, call};
 use crate::stages::{CorpusPlan, key};
 use crate::suite::{RegisteredLift, RegisteredType, Ty};
 
@@ -63,7 +63,7 @@ const SAME: &str = "same"; // laid over the base with the base's bytes
 const ADDED: &str = "added"; // a path the base lacks
 const DELETED: &str = "deleted"; // a path of the base the variant removes
 
-// The kinds of case: a base; a hand-written variant; a perturbation's
+// The kinds of input: a base; a hand-written variant; a perturbation's
 // variant staged on what the perturbation makes, as an update stages it and
 // as a normal run does when the archive holds none of its inputs; and one
 // staged on the inputs the archive commits, as a normal run does.
@@ -73,7 +73,7 @@ const KIND_MADE: &str = "made";
 const KIND_COMMITTED: &str = "committed";
 
 /// Where a case of each kind commits a file of each status, with no bytes
-/// lift on the path: the base's in/, or the case's own in/. A deleted file
+/// lift on the path: the base's in/, or the input's own in/. A deleted file
 /// has none.
 fn own_section(kind: &str, status: &str) -> &'static str {
     match (kind, status) {
@@ -131,10 +131,10 @@ fn corpus_type<T: CorpusType>() -> Rc<RegisteredType> {
     })
 }
 
-/// TestOrigins: the origin of the value a cell reads names, for each file
+/// TestOrigins: the origin of the value a case reads names, for each file
 /// of the view the value comes from, the section the archive commits it
 /// in: where a normal run reads it, and where an update writes it. It is
-/// generated over every kind of case, every status of a path against the
+/// generated over every kind of input, every status of a path against the
 /// base, zero, one and two file lifts on the path, and both runs, and
 /// checked against own_section: past a file lift, every file is the last
 /// one's product's, under <prefix>via/<lift>/.
@@ -150,7 +150,7 @@ fn test_origins() {
     let p = Rc::new(CorpusPlan {
         root: corpus_type::<OriginIn>(),
         producer: HashMap::from([(t_a, la.clone()), (t_b, lb.clone())]),
-        cols: Vec::new(),
+        tests: Vec::new(),
     });
     let products = HashMap::from([
         (key(&la), corpus_type::<OriginA>()),
@@ -359,7 +359,7 @@ impl Staged<'_> {
             products: products.clone(),
             ..Runner::default()
         };
-        let c = ACase {
+        let c = AnInput {
             name: "origins/x".to_owned(),
             archive: "x".to_owned(),
             path: String::new(),
@@ -367,7 +367,7 @@ impl Staged<'_> {
             about: Vec::new(),
             gaps_at: String::new(),
             a: Rc::new(a),
-            properties: Vec::new(),
+            flaws: Vec::new(),
             gaps: Vec::new(),
             state: RefCell::new(None),
             tr: None,
@@ -396,7 +396,7 @@ fn made_variant(made: BTreeMap<String, Vec<u8>>, sections: Vec<Section>) -> Plan
         name: "t".to_owned(),
         about: Vec::new(),
         gaps_at: String::new(),
-        properties: Vec::new(),
+        flaws: Vec::new(),
         gaps: Vec::new(),
         committed: None,
         tr: None,
@@ -409,7 +409,7 @@ fn made_variant(made: BTreeMap<String, Vec<u8>>, sections: Vec<Section>) -> Plan
     }
 }
 
-/// TestRangeGrid: a range of a cell's input view holds when its Path names
+/// TestRangeGrid: a range of a case's input view holds when its Path names
 /// a file of the view and it is the whole file, Start and End both 0, or
 /// lines of it, from 1, End at or after Start and at or before the last.
 /// Otherwise its fault is the first of: no path, an invalid path, a

@@ -36,7 +36,7 @@ fn replaced(name: &str, old: &str, new: &str) -> Vec<u8> {
 }
 
 /// rewrite_inputs replaces a base section, and every other byte of the
-/// archive is as it was: the comment, the properties and gaps sections,
+/// archive is as it was: the comment, the flaws and gaps sections,
 /// the other inputs, the variants, the perturbation's sections and the
 /// outputs, each in its place. Go: TestRewriteBase.
 #[test]
@@ -105,8 +105,8 @@ fn test_rewrite_refuses() {
         (
             &corp,
             "",
-            section("properties", "circular\n"),
-            "the section properties isn't under in/".to_owned(),
+            section("flaws", "circular\n"),
+            "the section flaws isn't under in/".to_owned(),
         ),
         (
             &corp,
@@ -201,7 +201,7 @@ fn test_rewrite_refuses() {
     same(&path, &before);
     fails(
         rewrite_inputs(&corp, &project(), "", &path, &section("in/sheet/B1", "1\n")),
-        &["the archive's path is empty.\nPass the path of the case's archive."],
+        &["the archive's path is empty.\nPass the path of the input's archive."],
     );
     same(&path, &before);
     fails(
@@ -231,17 +231,17 @@ fn test_rewrite_refuses() {
     fails(
         rewrite_inputs(&corp, &project(), &dir, "", &section("in/sheet/B1", "4\n")),
         &[&format!(
-            "{dir} isn't a file, and an archive is one.\nName the case's archive."
+            "{dir} isn't a file, and an archive is one.\nName the input's archive."
         )],
     );
     // An archive in testdata/checks/, or in a directory whose name breaks
-    // the naming rule, is no case, and is refused as load refuses it.
+    // the naming rule, is no input, and is refused as load refuses it.
     for rel in ["testdata/checks/twice.txtar", "testdata/Grid/twice.txtar"] {
         let p = join(&corp.dir(), rel);
         write_file(&p, &before);
         fails(
             rewrite_inputs(&corp, &project(), &p, "", &section("in/sheet/B1", "4\n")),
-            &[&format!("{p}: "), "so no run reads it as a case."],
+            &[&format!("{p}: "), "so no run reads it as an input."],
         );
         same(&p, &before);
     }
@@ -384,7 +384,7 @@ fn test_rewrite_rereads() {
 }
 
 /// An update of twice under the corpus root's lock: it rewrites the
-/// resolve cell's error. Go: missingZ9.
+/// resolve case's error. Go: missingZ9.
 fn missing_z9(dir: &str, path: &str) -> Result<(), jenny::Error> {
     archive::modify(
         &join(dir, &format!("testdata/{LOCK_FILE}")),
@@ -521,7 +521,7 @@ fn test_rewrite_during_update() {
     }
 }
 
-/// rewrite_inputs reads no registry, so it rewrites a case in a workspace
+/// rewrite_inputs reads no registry, so it rewrites an input in a workspace
 /// that has none, as before a project's first update. Go:
 /// TestRewriteNoRegistry.
 #[test]

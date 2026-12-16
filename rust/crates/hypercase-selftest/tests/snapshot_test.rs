@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/snapshot_test.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! The snapshot primitives, with the runner: what create writes is a case
+//! The snapshot primitives, with the runner: what create writes is an input
 //! the runner reads as any other.
 //!
 //! create and rewrite_inputs refuse while the fixtures' update variable is
@@ -10,7 +10,7 @@
 //! Rust test can't change its process's environment safely, so each checks
 //! the variable is unset instead ([`update_var_unset`]). create writes only
 //! under a corpus root a registry records, so each test's first update
-//! writes the package's registry before it creates a case.
+//! writes the package's registry before it creates an input.
 
 mod common;
 
@@ -58,7 +58,7 @@ fn module_corpus(s: &Sandbox) -> Corpus {
     root::find(&dir(s), ".").unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// Writes a case into the sandbox's workspace-root corpus with
+/// Writes an input into the sandbox's workspace-root corpus with
 /// snapshot::create, as a project's command would, and notes it. Go:
 /// create.
 fn create(s: &mut Sandbox, name: &str, trees: &[(&str, &View)]) -> String {
@@ -71,7 +71,7 @@ fn rel_to(s: &Sandbox, path: &str) -> String {
     osfs::rel(&dir(s), path).unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// Writes a case under a corpus root of the sandbox with snapshot::create,
+/// Writes an input under a corpus root of the sandbox with snapshot::create,
 /// and notes it. Go: createAt.
 fn create_at(s: &mut Sandbox, corpus: &Corpus, name: &str, trees: &[(&str, &View)]) -> String {
     let path = snapshot::create(corpus, &project(), &script_type(), name, &serialize(trees))
@@ -92,13 +92,13 @@ fn serialize(trees: &[(&str, &View)]) -> Vec<Section> {
 }
 
 /// Runs the first update of a registration, which writes the package's
-/// registry, and notes it. With no case yet, the update fails on each
-/// suite, which applies to no case, and writes the registry still. Go:
+/// registry, and notes it. With no input yet, the update fails on each
+/// suite, which applies to no input, and writes the registry still. Go:
 /// registers.
 fn registers(s: &mut Sandbox, registration: &str) {
-    s.note("the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has a case yet");
+    s.note("the first update writes the package's registry, which records the corpus root Create writes under, and fails, since no suite has an input yet");
     let r = s.update(registration, &[]);
-    s.fails(&r, &["applies to no case: its corpus, "]);
+    s.fails(&r, &["applies to no input: its corpus, "]);
     if !s.exists("testdata/hypercase.json") {
         panic!("the first update wrote no registry");
     }
@@ -112,10 +112,10 @@ fn shown(s: &Sandbox, err: &jenny::Error) -> String {
 }
 
 /// A case that create wrote from a script whose resolve/ tree makes
-/// resolve err, as a sheet with a cycle does, states no property.
-/// resolve's test finds an error on a case that states none of the
-/// properties it reads, so the case fails, and the update writes nothing
-/// for it. Once a person adds a properties section stating circular, the
+/// resolve err, as a sheet with a cycle does, states no flaw.
+/// resolve's test finds an error on an input that states none of the
+/// flaws it reads, so the case fails, and the update writes nothing
+/// for it. Once a person adds a flaws section stating circular, the
 /// update writes the case, and it passes.
 #[test]
 fn test_snapshot_flaws() {
@@ -125,7 +125,7 @@ fn test_snapshot_flaws() {
         registers(&mut s, "ladder");
         let resolve = tree(&[("error", "A1 -> B1 -> A1: cycle\n")]);
         let rel = create(&mut s, "cycle", &[("resolve", &resolve)]);
-        let failed = "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this cell.";
+        let failed = "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case.";
         let r = s.update("ladder", &[]);
         s.fails(&r, &[failed]);
         s.cat(&rel);
@@ -138,7 +138,7 @@ fn test_snapshot_flaws() {
                 "the update wrote resolve's outcome, for a case whose test fails:\n{text}"
             ));
         }
-        s.edit(&rel, "a person describes the case", |a| {
+        s.edit(&rel, "a person describes the input", |a| {
             a.comment = b"resolve meets a cycle.\n".to_vec();
         });
         let r = s.normal("ladder", &[]);
@@ -181,7 +181,7 @@ fn test_snapshot_description() {
         let r = s.normal("ladder", &[]);
         s.fails(
             &r,
-            &[&format!("{rel}: the archive has no description: its comment, the text before the first section, is empty\nWrite the case's description, in prose, as the archive's comment, the text before its first section.")],
+            &[&format!("{rel}: the archive has no description: its comment, the text before the first section, is empty\nWrite the input's description, in prose, as the archive's comment, the text before its first section.")],
         );
         s.done();
     });
@@ -199,7 +199,7 @@ fn test_snapshot_rewrite_after_update() {
         registers(&mut s, "ladder");
         let calc = tree(&[("out/values.txt", "6\n")]);
         let rel = create(&mut s, "six", &[("calc", &calc)]);
-        s.edit(&rel, "a person describes the case", |a| {
+        s.edit(&rel, "a person describes the input", |a| {
             a.comment = b"calc gives 6.\n".to_vec();
         });
         let path = s.path(&rel).to_str().expect("a UTF-8 path").to_owned();
@@ -237,14 +237,14 @@ fn test_snapshot_rewrite_after_update() {
 }
 
 /// One case of TestSnapshotCorpusRoot: the corpus root a package passes,
-/// the other one, the registration, the column of the case's cell, the
+/// the other one, the registration, the test of the input's case, the
 /// case's trees, and the outputs an update writes.
 struct CorpusRootCase {
     name: &'static str,
     rel: &'static str,
     other: &'static str,
     registration: &'static str,
-    column: &'static str,
+    test: &'static str,
     trees: (&'static str, &'static [(&'static str, &'static str)]),
     out: &'static [(&'static str, &'static str)],
 }
@@ -289,12 +289,12 @@ fn snapshot_corpus_root(c: CorpusRootCase) {
         "root.Find, from cmd/snapshot, found the corpus root {found}"
     ));
     let rel = create_at(&mut s, &corpus, "six", &trees);
-    s.edit(&rel, "a person describes the case", |a| {
+    s.edit(&rel, "a person describes the input", |a| {
         a.comment = b"The script gives 6.\n".to_vec();
     });
     let u = s.update(c.registration, &[]);
     s.passes(&u);
-    s.result(&u, &format!("script/six/{}", c.column), Status::Pass);
+    s.result(&u, &format!("script/six/{}", c.test), Status::Pass);
     s.cat(&rel);
     s.has_sections(&rel, c.out, &[]);
     let r = s.normal(c.registration, &[]);
@@ -310,7 +310,7 @@ fn test_snapshot_corpus_root_module() {
             rel: ".",
             other: "corp",
             registration: "ladder",
-            column: "calc",
+            test: "calc",
             trees: ("calc", &[("out/values.txt", "6\n")]),
             out: &[("out/calc/values.txt", "6\n")],
         })
@@ -325,7 +325,7 @@ fn test_snapshot_corpus_root_corp() {
             rel: "corp",
             other: ".",
             registration: "corp-a",
-            column: "echo",
+            test: "echo",
             trees: ("do", &[("out/values.txt", "A1 6\n")]),
             out: &[("out/echo/values.txt", "A1 6\n")],
         })
@@ -393,8 +393,8 @@ fn test_snapshot_failed_create() {
 }
 
 /// A package, b, that registers a corpus type and a lift over it, and no
-/// suite, passes its first update with no case yet, and the update writes
-/// its registry, so create then writes a case into the type's directory,
+/// suite, passes its first update with no input yet, and the update writes
+/// its registry, so create then writes an input into the type's directory,
 /// testdata/grid/. Once b holds no tests/*.rs file, create refuses that
 /// directory, naming b's registry, and writes nothing. The root-package
 /// check still counts the directory as declared: it fails on b's registry,
@@ -412,8 +412,8 @@ fn test_snapshot_untested_registry() {
         if !s.exists("b/testdata/hypercase.json") {
             panic!("b's first update wrote no registry");
         }
-        let cells = tree(&[("A1", "6\n")]);
-        let trees = [("cells", &cells)];
+        let cases = tree(&[("A1", "6\n")]);
+        let trees = [("cases", &cases)];
         let path = snapshot::create(
             &module_corpus(&s),
             &project(),
@@ -424,7 +424,7 @@ fn test_snapshot_untested_registry() {
         .unwrap_or_else(|e| panic!("{e}"));
         let rel = rel_to(&s, &path);
         s.note(&format!("snapshot.Create wrote {rel}"));
-        s.edit(&rel, "a person describes the case", |a| {
+        s.edit(&rel, "a person describes the input", |a| {
             a.comment = b"A grid of one cell.\n".to_vec();
         });
         s.remove(

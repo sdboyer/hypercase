@@ -134,13 +134,13 @@ fn test_shared_corpus() {
 }
 
 /// An update re-reads each archive under the lock, and writes nothing to
-/// one whose hand-written sections changed since its cells ran on them.
+/// one whose hand-written sections changed since its cases ran on them.
 #[test]
 fn test_update_rereads() {
     run("TestUpdateRereads", || {
         let mut s = sandbox("TestUpdateRereads", "shared");
         let bare = text(stripped(&s));
-        // A gaps line names a column, so the edit keeps the section well
+        // A gaps line names a test, so the edit keeps the section well
         // formed.
         for edit in [
             "in/note/text",
@@ -164,7 +164,7 @@ fn test_update_rereads() {
             let r = s.update("pkg-a", &[]);
             s.fails(
                 &r,
-                &["testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cells ran on, so the update wrote nothing to it.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace again."],
+                &["testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace again."],
             );
             if holds(&s.read(TWICE), "-- out/echo/") {
                 s.error(format!(

@@ -13,21 +13,21 @@ use crate::closing::{Claims, Closing, NoteKind, Notes, OBSERVE};
 use crate::harness::NodeRun;
 use crate::inputs::{Origin, via_origin};
 use crate::internal::registry;
-use crate::run::{ACase, ERROR_FILE, Hooks, LiftVerdict, Runner, and_list, call, indent, run_t};
-use crate::suite::{Column, RegisteredLift, RegisteredType, Ty, fs_type, lift_column};
+use crate::run::{AnInput, ERROR_FILE, Hooks, LiftVerdict, Runner, and_list, call, indent, run_t};
+use crate::suite::{RegisteredLift, RegisteredType, Test, Ty, fs_type, lift_test};
 
 /// The plan of a corpus: its corpus type, the lift that produces each type
-/// its columns reach, and those columns. Go: plan.
+/// its tests reach, and those tests. Go: plan.
 pub(crate) struct CorpusPlan {
     pub(crate) root: Rc<RegisteredType>,
     pub(crate) producer: HashMap<Ty, Rc<RegisteredLift>>,
-    /// The columns over the corpus type, by name.
-    pub(crate) cols: Vec<Rc<Column>>,
+    /// The tests over the corpus type, by name.
+    pub(crate) tests: Vec<Rc<Test>>,
 }
 
 impl Runner {
-    /// Plans each corpus type's columns: the one path of lifts from the
-    /// type to each type a column consumes. It fails the run where a type
+    /// Plans each corpus type's tests: the one path of lifts from the
+    /// type to each type a test consumes. It fails the run where a type
     /// is reached by more than one path, or by none, and records each
     /// lift's and suite's corpora and paths. Go: planPaths.
     pub(crate) fn plan_paths(&mut self, t: &mut NodeRun<'_>) -> bool {
@@ -45,7 +45,7 @@ impl Runner {
             }
             consumers.entry(typ).or_default().push(who);
         };
-        for c in &self.columns {
+        for c in &self.tests {
             if c.corpus.is_empty() {
                 add_consumer(c.consumes, format!("the {} {}", c.kind(), c.name));
             }
@@ -69,7 +69,7 @@ impl Runner {
             let mut p = CorpusPlan {
                 root: ct.clone(),
                 producer: HashMap::new(),
-                cols: Vec::new(),
+                tests: Vec::new(),
             };
             for typ in &consumed {
                 let ps = paths.get(typ).map(Vec::as_slice).unwrap_or(&[]);
@@ -89,7 +89,7 @@ impl Runner {
                         how = format!("through the cycle {cycle}, so by more than one path");
                     }
                     t.error(format_args!(
-                        "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}:\n{}\nThere must be exactly one path to each type a column consumes. Remove a lift, or give the paths distinct product types.",
+                        "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}:\n{}\nThere must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.",
                         ct.go_type,
                         ct.dir,
                         typ,
@@ -105,9 +105,9 @@ impl Runner {
             let one = |typ: &Ty| {
                 paths.get(typ).is_some_and(|ps| ps.len() == 1) && !cyclic.contains_key(typ)
             };
-            for c in &self.columns {
+            for c in &self.tests {
                 if c.corpus.is_empty() && one(&c.consumes) {
-                    p.cols.push(c.clone());
+                    p.tests.push(c.clone());
                 }
             }
             for l in &lifts {
@@ -122,7 +122,7 @@ impl Runner {
                         .push(path_from(&ct.dir, &paths[&l.input][0]));
                 }
             }
-            for c in &p.cols {
+            for c in &p.tests {
                 if c.lift.is_none() {
                     self.corpora
                         .entry(c.name.clone())
@@ -157,7 +157,7 @@ impl Runner {
         }
         if !ok {
             t.log(format_args!(
-                "No case runs until each type a column consumes is reached by one path."
+                "No case runs until each type a test consumes is reached by one path."
             ));
         }
         ok
@@ -169,7 +169,7 @@ impl Runner {
     fn plan_raw(&mut self) {
         let mut raw: HashMap<String, usize> = HashMap::new();
         let mut plans: Vec<CorpusPlan> = Vec::new();
-        for c in &self.columns {
+        for c in &self.tests {
             if c.corpus.is_empty() {
                 continue;
             }
@@ -183,11 +183,11 @@ impl Runner {
                         perturbations: Vec::new(),
                     }),
                     producer: HashMap::new(),
-                    cols: Vec::new(),
+                    tests: Vec::new(),
                 });
                 plans.len() - 1
             });
-            plans[i].cols.push(c.clone());
+            plans[i].tests.push(c.clone());
             self.corpora.insert(c.name.clone(), vec![c.corpus.clone()]);
             self.paths
                 .insert(c.name.clone(), vec![path_from(&c.corpus, &[])]);
@@ -198,7 +198,7 @@ impl Runner {
 }
 
 /// A path as the registry records it: from the corpus directory, nearest
-/// the column first.
+/// the test first.
 fn path_from(dir: &str, path: &[Rc<RegisteredLift>]) -> registry::Path {
     registry::Path {
         corpus: dir.to_owned(),
@@ -286,7 +286,7 @@ fn path_string(ct: &RegisteredType, path: &[Rc<RegisteredLift>]) -> String {
     s
 }
 
-/// A lift, as the key of a case's runs and reads: the registration's one
+/// A lift, as the key of an input's runs and reads: the registration's one
 /// value of it.
 pub(crate) type LiftKey = *const RegisteredLift;
 
@@ -294,16 +294,16 @@ pub(crate) fn key(l: &Rc<RegisteredLift>) -> LiftKey {
     Rc::as_ptr(l)
 }
 
-/// The runs of the lifts on a case's paths, by lift.
+/// The runs of the lifts on an input's paths, by lift.
 pub(crate) type LiftRuns = Rc<RefCell<HashMap<LiftKey, Rc<RefCell<LiftRun>>>>>;
 
-/// What a case's cells read: its input view, as the corpus type's value,
+/// What an input's cases read: its view, as the corpus type's value,
 /// and the products of the lifts on their paths, each made once. Go:
-/// caseState, whose r and c are the arguments of its methods here.
-pub(crate) struct CaseState {
+/// inputState, whose r and c are the arguments of its methods here.
+pub(crate) struct InputState {
     pub(crate) plan: Rc<CorpusPlan>,
     pub(crate) root: Rc<dyn Any>,
-    /// The case's input view, and where the archive commits its files.
+    /// The input's view, and where the archive commits its files.
     pub(crate) origin: Rc<Origin>,
     pub(crate) runs: LiftRuns,
     pub(crate) reads: RefCell<HashMap<LiftKey, Rc<LiftRead>>>,
@@ -313,15 +313,15 @@ pub(crate) struct CaseState {
     /// The input view a perturbation makes, where a normal run stages its
     /// variant on the committed inputs, which differ from it.
     pub(crate) made: Option<Rc<Origin>>,
-    /// The case staged as its update stages it, for a normal run's closings.
-    pub(crate) as_update: RefCell<Option<Rc<CaseState>>>,
+    /// The input staged as its update stages it, for a normal run's closings.
+    pub(crate) as_update: RefCell<Option<Rc<InputState>>>,
     /// The runs of the normal staging that the update's shares, on its
     /// paths before any file lift, where both stage the same values. Go:
     /// normal, the normal staging itself.
     pub(crate) normal: Option<LiftRuns>,
 }
 
-/// A lift's run on a case: what one call of its function left. A file
+/// A lift's run on an input: what one call of its function left. A file
 /// lift's also holds its product's files, and the faults of its Run, if
 /// any: files with no call of its pipeline recorded, files jenny refuses,
 /// or a product an archive can't hold. Only a product with no fault has a
@@ -335,9 +335,9 @@ pub(crate) struct LiftRun {
     pub(crate) product: BTreeMap<String, Vec<u8>>,
     pub(crate) origin: Option<Rc<Origin>>,
     pub(crate) problems: Notes,
-    /// A file lift's cell's verdict, once judged.
+    /// A file lift's case's verdict, once judged.
     pub(crate) verdict: Option<Rc<LiftVerdict>>,
-    /// A file lift's cell's verdict under a bare Project, once judged.
+    /// A file lift's case's verdict under a bare Project, once judged.
     pub(crate) bare: Option<Rc<LiftVerdict>>,
 }
 
@@ -350,7 +350,7 @@ pub(crate) struct LiftRead {
     pub(crate) stop: Option<Rc<Stoppage>>,
 }
 
-/// Where lifting stopped on a cell's path. Go: stoppage.
+/// Where lifting stopped on an input's path. Go: stoppage.
 pub(crate) struct Stoppage {
     pub(crate) lift: Rc<RegisteredLift>,
     /// The lift that failed: the lift itself, or the one a committed
@@ -366,7 +366,7 @@ pub(crate) struct Stoppage {
     /// The section of the lift's committed error.txt, where the archive
     /// commits one, which stops lifting at the lift in a normal run.
     pub(crate) erred: String,
-    /// A problem of the lift's cell keeps the cell from being written, so
+    /// A problem of the file lift's case keeps it from being written, so
     /// lifting stops there in an update.
     pub(crate) broken: bool,
 }
@@ -386,15 +386,15 @@ impl Stoppage {
     }
 }
 
-/// A value staged for a case, and its origin, or where lifting stopped.
+/// A value staged for an input, and its origin, or where lifting stopped.
 pub(crate) type Staged = Result<(Rc<dyn Any>, Rc<Origin>), Rc<Stoppage>>;
 
-impl CaseState {
-    /// The value of `typ` for the case, and its origin: the root's, or the
+impl InputState {
+    /// The value of `typ` for the input, and its origin: the root's, or the
     /// product of the lifts on the path to it, each run once; or where
-    /// lifting stopped. Go: caseState.stage.
+    /// lifting stopped. Go: inputState.stage.
     // STACK: recurses once per lift on the plan's path to typ.
-    pub(crate) fn stage(&self, r: &Runner, c: &ACase, typ: Ty) -> Staged {
+    pub(crate) fn stage(&self, r: &Runner, c: &AnInput, typ: Ty) -> Staged {
         if typ == self.plan.root.go_type {
             return Ok((self.root.clone(), self.origin.clone()));
         }
@@ -428,14 +428,14 @@ impl CaseState {
         Ok((value, lr.origin.clone().expect("a product's origin")))
     }
 
-    /// Whether a file lift's run is held back: its cell has a problem that
+    /// Whether a file lift's run is held back: its case has a problem that
     /// keeps an update from writing it, so lifting stops there in an
-    /// update. A package that doesn't own the lift judges the cell under a
+    /// update. A package that doesn't own the lift judges the case under a
     /// bare Project, as the lift's owner's Project is not its own.
     fn held_back(
         &self,
         r: &Runner,
-        c: &ACase,
+        c: &AnInput,
         l: &Rc<RegisteredLift>,
         lr: &Rc<RefCell<LiftRun>>,
         input: &Rc<dyn Any>,
@@ -456,11 +456,11 @@ impl CaseState {
         !bare.writable
     }
 
-    /// A file lift's cell's verdict on the case, judged once.
+    /// A file lift's case's verdict on the input, judged once.
     pub(crate) fn lift_verdict(
         &self,
         r: &Runner,
-        c: &ACase,
+        c: &AnInput,
         l: &Rc<RegisteredLift>,
         lr: &Rc<RefCell<LiftRun>>,
         input: &Rc<dyn Any>,
@@ -480,7 +480,7 @@ impl CaseState {
         &self,
         r: &Runner,
         hooks: &Hooks,
-        c: &ACase,
+        c: &AnInput,
         l: &Rc<RegisteredLift>,
         lr: &Rc<RefCell<LiftRun>>,
         input: &Rc<dyn Any>,
@@ -488,9 +488,9 @@ impl CaseState {
     ) -> Rc<LiftVerdict> {
         let lr = lr.borrow();
         let mut notes = Notes::default();
-        let col = lift_column(l);
+        let test = lift_test(l);
         let (files, unjudged, mut writable) =
-            r.verdict(hooks, &mut notes, c, &col, input, from, &lr.out, Some(&lr));
+            r.verdict(hooks, &mut notes, c, &test, input, from, &lr.out, Some(&lr));
         if !lr.problems.is_empty() {
             notes.append(&lr.problems);
             writable = false;
@@ -503,34 +503,34 @@ impl CaseState {
         })
     }
 
-    /// What the update does with a column's cell: staging the case as an
+    /// What the update does with a test's case: staging the input as an
     /// update does, from what a perturbation makes where this staging has it,
-    /// and running the column's probe. Go: caseState.updateFate.
-    pub(crate) fn update_fate(&self, r: &Runner, c: &ACase, col: &Column) -> UpdateFate {
+    /// and running the test's probe. Go: inputState.updateFate.
+    pub(crate) fn update_fate(&self, r: &Runner, c: &AnInput, test: &Test) -> UpdateFate {
         let au = self
             .as_update
             .borrow_mut()
             .get_or_insert_with(|| Rc::new(self.as_update_state()))
             .clone();
-        let input = match au.stage(r, c, col.consumes) {
+        let input = match au.stage(r, c, test.consumes) {
             Err(b) => return UpdateFate::Stopped(b),
             Ok((input, _)) => input,
         };
-        let Some(probe) = &col.probe else {
+        let Some(probe) = &test.probe else {
             return UpdateFate::Runs;
         };
         let mut said = Ok(());
         let p = call(|_| said = probe(&*input));
         if p.panicked {
             return UpdateFate::Fault {
-                fault: probe_panics(col, &p.panic_value),
+                fault: probe_panics(test, &p.panic_value),
                 panicked: true,
             };
         }
         let Err(why) = said else {
             return UpdateFate::Runs;
         };
-        let fault = probe_fault(col, &why);
+        let fault = probe_fault(test, &why);
         if !fault.is_empty() {
             return UpdateFate::Fault {
                 fault,
@@ -540,11 +540,11 @@ impl CaseState {
         UpdateFate::Skipped(why)
     }
 
-    /// The case staged as its update stages it: on what a perturbation makes,
+    /// The input staged as its update stages it: on what a perturbation makes,
     /// where this staging has it, and otherwise sharing this staging's runs
     /// before any file lift.
-    fn as_update_state(&self) -> CaseState {
-        let mut au = CaseState {
+    fn as_update_state(&self) -> InputState {
+        let mut au = InputState {
             plan: self.plan.clone(),
             root: self.root.clone(),
             origin: self.origin.clone(),
@@ -563,13 +563,13 @@ impl CaseState {
         au
     }
 
-    /// Whether the update stages a column's cell on another value than
-    /// this run, where it reaches the cell: on what a perturbation makes, or
+    /// Whether the update stages a test's case on another value than
+    /// this run, where it reaches the case: on what a perturbation makes, or
     /// on another product of the last file lift on its path than the one
     /// the archive commits. update_fate has staged the update. Go:
-    /// caseState.restages.
-    pub(crate) fn restages(&self, c: &ACase, col: &Column) -> bool {
-        let (last, _) = self.plan.file_lifts_on_path(col.consumes);
+    /// inputState.restages.
+    pub(crate) fn restages(&self, c: &AnInput, test: &Test) -> bool {
+        let (last, _) = self.plan.file_lifts_on_path(test.consumes);
         let Some(last) = last else {
             return self.made.is_some();
         };
@@ -591,7 +591,7 @@ impl CaseState {
     }
 
     /// A file lift's committed product and outcome, read once.
-    fn read(&self, r: &Runner, c: &ACase, l: &Rc<RegisteredLift>) -> Rc<LiftRead> {
+    fn read(&self, r: &Runner, c: &AnInput, l: &Rc<RegisteredLift>) -> Rc<LiftRead> {
         if let Some(rd) = self.reads.borrow().get(&key(l)) {
             return rd.clone();
         }
@@ -636,17 +636,17 @@ impl CaseState {
         rd
     }
 
-    /// A lift's run on the case, run once. An update's staging shares the
+    /// A lift's run on the input, run once. An update's staging shares the
     /// normal staging's run of a lift with no file lift before it, whose
     /// input both stage alike. A file lift's Run returns its product's
     /// files, made by the jenny pipeline it calls with [`T::calls`], which
     /// records each call: one that returns files with no call recorded
     /// fails the case, and so do files jenny refuses, and a product an
-    /// archive can't hold. Go: caseState.runLift.
+    /// archive can't hold. Go: inputState.runLift.
     pub(crate) fn run_lift(
         &self,
         r: &Runner,
-        c: &ACase,
+        c: &AnInput,
         l: &Rc<RegisteredLift>,
         input: &Rc<dyn Any>,
     ) -> Rc<RefCell<LiftRun>> {
@@ -659,13 +659,13 @@ impl CaseState {
     }
 }
 
-/// Runs a lift on the case into `runs`, once, for a staging that stages as
+/// Runs a lift on the input into `runs`, once, for a staging that stages as
 /// an update does when `update` is set.
 fn run_lift_in(
     runs: &LiftRuns,
     update: bool,
     r: &Runner,
-    c: &ACase,
+    c: &AnInput,
     l: &Rc<RegisteredLift>,
     input: &Rc<dyn Any>,
 ) -> Rc<RefCell<LiftRun>> {
@@ -678,7 +678,7 @@ fn run_lift_in(
     if let Some(hook) = hook {
         hook(r, c, update, l);
     }
-    // The owner's run checks the properties the lift reads against its
+    // The owner's run checks the flaws the lift reads against its
     // registrations, which needn't be this package's.
     let t = Rc::new(c.new_t(r, &l.name, true, l.owned));
     if !l.file {
@@ -849,7 +849,7 @@ fn product_of(l: &RegisteredLift, prefix: &str, made: &jenny::FS) -> (BTreeMap<S
     (files, problems)
 }
 
-/// The claims that the update writes nothing for the cell.
+/// The claims that the update writes nothing for the case.
 pub(crate) fn nothing() -> Claims {
     Claims {
         nothing: true,
@@ -894,21 +894,21 @@ impl CorpusPlan {
     }
 }
 
-/// What the update does with a cell: lifting stops before it, its probe
-/// says the case isn't for it, its probe has a fault there, or it runs. Go:
+/// What the update does with a case: lifting stops before it, its probe
+/// says the input isn't for it, its probe has a fault there, or it runs. Go:
 /// updateFate, a struct of a stoppage and flags, whose words fateWords
 /// refuses, by panicking, for a fate whose fields no one kind gives; here
 /// each kind is a variant, so no fate combines two.
 #[derive(Clone, Default)]
 pub(crate) enum UpdateFate {
-    /// The update runs the cell.
+    /// The update runs the case.
     #[default]
     Runs,
-    /// Lifting stops before the cell, where a lift on its path failed, or,
-    /// for a broken stoppage, where a problem of a file lift's cell keeps
+    /// Lifting stops before the case, where a lift on its path failed, or,
+    /// for a broken stoppage, where a problem of a file lift's case keeps
     /// the update from writing it. Go: stop, compared by identity.
     Stopped(Rc<Stoppage>),
-    /// The probe says the case isn't for the column, for this reason. Go:
+    /// The probe says the input isn't for the test, for this reason. Go:
     /// skip.
     Skipped(String),
     /// The probe has a fault there: `panicked` when the fault is its panic,
@@ -917,12 +917,12 @@ pub(crate) enum UpdateFate {
 }
 
 impl UpdateFate {
-    /// Whether the update runs the cell.
+    /// Whether the update runs the case.
     pub(crate) fn runs(&self) -> bool {
         matches!(self, UpdateFate::Runs)
     }
 
-    /// Where lifting stops before the cell, if it does. Go: stop.
+    /// Where lifting stops before the case, if it does. Go: stop.
     pub(crate) fn stop(&self) -> Option<&Rc<Stoppage>> {
         match self {
             UpdateFate::Stopped(b) => Some(b),
@@ -930,7 +930,7 @@ impl UpdateFate {
         }
     }
 
-    /// The probe's reason for saying the case isn't for the column, or "".
+    /// The probe's reason for saying the input isn't for the test, or "".
     /// Go: skip.
     pub(crate) fn skip(&self) -> &str {
         match self {
@@ -965,23 +965,23 @@ impl UpdateFate {
 }
 
 /// A probe's panic, as a fate's fault.
-pub(crate) fn probe_panics(col: &Column, v: &str) -> String {
-    format!("{}'s probe panics: {v}", col.name)
+pub(crate) fn probe_panics(test: &Test, v: &str) -> String {
+    format!("{}'s probe panics: {v}", test.name)
 }
 
-/// What is wrong with a probe's reason for saying a case isn't for it, or
+/// What is wrong with a probe's reason for saying the input isn't for it, or
 /// "" for a reason an outcome holds.
-pub(crate) fn probe_fault(col: &Column, why: &str) -> String {
+pub(crate) fn probe_fault(test: &Test, why: &str) -> String {
     if why.trim().is_empty() {
         return format!(
-            "{}'s probe says the case isn't for it, and gives no reason",
-            col.name
+            "{}'s probe says the input isn't for it, and gives no reason",
+            test.name
         );
     }
     if let Err(err) = archive::Detail::parse(why) {
         return format!(
-            "{}'s probe says the case isn't for it, with a reason an outcome can't hold: {}",
-            col.name, err
+            "{}'s probe says the input isn't for it, with a reason an outcome can't hold: {}",
+            test.name, err
         );
     }
     String::new()

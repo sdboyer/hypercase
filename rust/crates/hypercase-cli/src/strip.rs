@@ -133,9 +133,9 @@ pub(crate) fn run_strip(
         }
     }
     let sel = Selection {
-        column: column.value,
+        test: column.value,
         perturbation: perturbation.value,
-        frozen: frozen.on(),
+        gaps: frozen.on(),
         file_lifts: None,
     };
     strip_root(dir, &root_flag.value, &sel, stdout, stderr)
@@ -404,7 +404,7 @@ pub(crate) fn strip_root(
             ),
         );
     }
-    if !sel.column.is_empty() || !sel.perturbation.is_empty() {
+    if !sel.test.is_empty() || !sel.perturbation.is_empty() {
         let (ok, left) = matches(&corpus_root, &paths, sel);
         if !ok && left.is_empty() {
             return fail(
@@ -467,21 +467,21 @@ pub(crate) fn strip_root(
             1 => add(p, "removed 1 section".to_owned(), false),
             n => add(p, format!("removed {n} sections"), false),
         }
-        for f in &r.frozen {
+        for f in &r.gaps {
             // The command that strips the cell: its column's sections,
             // under its perturbation for a perturbation's variant's cell.
             // No flag limits strip to one archive or to a hand-written
             // variant, so it strips the column's other frozen cells too.
-            let mut name = f.column.clone();
+            let mut name = f.test.clone();
             let mut thaw = Selection {
-                column: f.column.clone(),
-                frozen: true,
+                test: f.test.clone(),
+                gaps: true,
                 ..Selection::default()
             };
-            let mut reach = format!("{}'s other frozen cells", f.column);
-            if !f.case.is_empty() {
-                name = format!("{}/{}", f.case, f.column);
-                let (kind, t) = f.case.split_once('/').unwrap_or((&f.case, ""));
+            let mut reach = format!("{}'s other frozen cells", f.test);
+            if !f.input.is_empty() {
+                name = format!("{}/{}", f.input, f.test);
+                let (kind, t) = f.input.split_once('/').unwrap_or((&f.input, ""));
                 if kind == PERTURBATION {
                     thaw.perturbation = t.to_owned();
                     reach.push_str(&format!(" under {PERTURBATION}/{t}/"));
@@ -499,7 +499,7 @@ pub(crate) fn strip_root(
             );
         }
     }
-    if sel.column.is_empty() && sel.perturbation.is_empty() {
+    if sel.test.is_empty() && sel.perturbation.is_empty() {
         // A registry goes only once its package's findings files have, so
         // that a strip run again finds those left, and only once no
         // *.txtar file is left as it was, so that a strip run again, once
@@ -603,7 +603,7 @@ pub(crate) fn rerun(dir: &str, corpus_root: &str, named: bool, sel: &Selection) 
     if !f.is_empty() {
         cmd.push(f);
     }
-    if sel.frozen {
+    if sel.gaps {
         cmd.push("-frozen".to_owned());
     }
     cmd.join(" ")
@@ -729,8 +729,8 @@ pub(crate) fn matches(
 /// A selection as the flags that limit it. Go: flags.
 pub(crate) fn flags(sel: &Selection) -> String {
     let mut given = Vec::new();
-    if !sel.column.is_empty() {
-        given.push(format!("-column {}", sel.column));
+    if !sel.test.is_empty() {
+        given.push(format!("-column {}", sel.test));
     }
     if !sel.perturbation.is_empty() {
         given.push(format!("-perturbation {}", sel.perturbation));
@@ -740,7 +740,7 @@ pub(crate) fn flags(sel: &Selection) -> String {
 
 /// Which sections a limited selection selects. Go: what.
 pub(crate) fn what(sel: &Selection) -> String {
-    let (c, t) = (&sel.column, &sel.perturbation);
+    let (c, t) = (&sel.test, &sel.perturbation);
     if t.is_empty() {
         return format!("out/{c}/… or via/{c}/…, at any level");
     }
