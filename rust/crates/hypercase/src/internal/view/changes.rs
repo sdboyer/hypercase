@@ -116,7 +116,7 @@ pub const KIND_RANGES: &str = "ranges changed";
 /// Go: KindAppeared.
 pub const KIND_APPEARED: &str = "appeared";
 /// Go: KindGap.
-pub const KIND_GAP: &str = "gaps line changed";
+pub const KIND_GAP: &str = "gap changed";
 /// Go: KindDeclined.
 pub const KIND_DECLINED: &str = "declined changed";
 /// Go: KindStanding.
