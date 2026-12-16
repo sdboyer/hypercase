@@ -2341,6 +2341,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{rel}: {section} states {st}, and no registry under {} lists a property of that name. Declare the property, or correct the line.",
+                "a properties line naming no registered property, in the root-package check",
+            ),
+            (
+                "error",
                 "{rel}: {section}, line {}, names perturbation/{}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name. List the perturbation, or remove the line.",
                 "a gaps line naming no perturbation, in the root-package check",
             ),
@@ -2376,6 +2381,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "the property {} has no description. Add one: it says what the fact about an input is, in prose.",
+                "a property with no description",
+            ),
+            (
+                "error",
                 "the corpus type {}, of testdata/{}/, has no description. Add one: it says what the type's inputs are, in prose.",
                 "a corpus type with no description",
             ),
@@ -2398,6 +2408,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "the corpus check {} has no description. Add one: it says what the check asserts, in prose.",
                 "a corpus check with no description",
+            ),
+            (
+                "error",
+                "the hypothesis {} has no description. Add one: it says what the hypothesis claims, in prose.",
+                "a hypothesis with no description",
+            ),
+            (
+                "error",
+                "the hypothesis {}'s predicate has no description. Add one: it says how the predicate classifies an input, in prose.",
+                "a predicate with no description",
             ),
         ],
     ),
@@ -2487,6 +2507,21 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
+        "Runner::check_hypothesis_relations",
+        &[
+            (
+                "error",
+                "the hypothesis {} classifies inputs by the property {}, and the package registers no property of that name. Register the property.",
+                "a hypothesis whose property the package doesn't register, before any case runs",
+            ),
+            (
+                "error",
+                "the hypothesis {} classifies inputs by a property named {}, which the package registers with another description. Keep one declaration of {}, with one description: register it, and give it to the hypothesis.",
+                "a hypothesis whose property the package registers with another description, before any case runs",
+            ),
+        ],
+    ),
+    (
         "Runner::check_perturbation_relations",
         &[
             (
@@ -2529,8 +2564,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{} is the findings of no corpus check the package registers. If a check should write it, register the check. If not, delete it by hand; {} leaves it in place.",
-                "a findings file of no registered corpus check",
+                "{} is the findings of no corpus check or hypothesis the package registers. If a check should write it, register the check. If not, delete it by hand; {} leaves it in place.",
+                "a findings file of no registered corpus check or hypothesis",
             ),
         ],
     ),
@@ -2670,6 +2705,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "the property {name} has two different entries: {} Declare the property once, in a package the others import, and register that declaration. {stale}",
+                "a property's differing entries, in the root-package check",
+            ),
+            (
+                "error",
+                "{} each classify inputs by a predicate for the property {name}. A corpus root has one predicate per property, so an input's polarity is one fact. Give the predicate to one hypothesis, and let the others classify by statements.",
+                "a property two packages' hypotheses each give a predicate, in the root-package check",
+            ),
+            (
+                "error",
                 "the registries that own or use the lift {name} differ in {}: {} Every package that owns or uses a lift registers one declaration of it: {why}. Declare the lift once, in a package the others import, and register that declaration. {stale}",
                 "a lift's differing registry entries, in the root-package check",
             ),
@@ -2709,12 +2754,17 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         )],
     ),
     (
-        "Runner::run_check",
+        "Runner::judge_check",
         &[
             (
                 "error",
-                "the corpus check {} panicked: {} Fix the check. An update writes no findings.",
-                "a corpus check that panicked",
+                "{} panicked: {} Fix the check. An update writes no findings.",
+                "a corpus check, or a hypothesis's evaluation, that panicked",
+            ),
+            (
+                "error",
+                "{} fails: {err}. An update writes no findings.",
+                "a hypothesis that can't be evaluated",
             ),
             (
                 "error",
@@ -2723,12 +2773,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the corpus check {} gave an empty finding. Fix the check: a finding says something, on one line. An update writes no findings.",
+                "{} gave an empty finding. Fix the check: a finding says something, on one line. An update writes no findings.",
                 "a corpus check's empty finding",
             ),
             (
                 "error",
-                "the corpus check {} gave a finding that holds a newline: {}. Fix the check: a finding is one line. An update writes no findings.",
+                "{} gave a finding that holds a newline: {}. Fix the check: a finding is one line. An update writes no findings.",
                 "a corpus check's finding with a newline",
             ),
             (
@@ -2748,13 +2798,28 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{}, the corpus check {}'s findings, has no golden. Run {} to write it, and read it before committing.",
-                "a corpus check's findings with no golden",
+                "{}, {}'s findings, has no golden. Run {} to write it, and read it before committing.",
+                "a corpus check's or a hypothesis's findings with no golden",
             ),
             (
                 "error",
-                "{}, the corpus check {}'s findings, differs (-golden +got): {} If the change is intended, run {} and read the diff before committing.",
-                "a corpus check's findings that differ from their golden",
+                "{}, {}'s findings, differs (-golden +got): {} If the change is intended, run {} and read the diff before committing.",
+                "a corpus check's or a hypothesis's findings that differ from their golden",
+            ),
+        ],
+    ),
+    (
+        "Runner::run_check",
+        &[
+            (
+                "skip",
+                "the hypothesis {} classifies inputs by its predicate, and the cases of {} didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
+                "a hypothesis whose predicate's inputs' tests didn't run, as under a filter or --skip, which it skips: it fails nothing",
+            ),
+            (
+                "skip",
+                "the hypothesis {} can't be evaluated yet: {}. The workspace's update runs packages one after another, so a later package's update may yet write the registry that settles it, and this update writes no findings for the hypothesis. An update evaluates it once the registries settle it, and until then a normal run fails on it.",
+                "a hypothesis whose every fault a registry yet to be written may settle, in an update, which it skips: a package whose update runs later may write its registry",
             ),
         ],
     ),
@@ -2846,18 +2911,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the corpus check {} can't read its cases: {} can't be read: {}. No check runs, and an update writes no findings. Run {} to write it.",
-                "a corpus check that can't read a registry in a package with tests",
+                "{} can't read its cases: {} can't be read: {}. No check runs, and an update writes no findings. Run {} to write it.",
+                "a corpus check or hypothesis that can't read a registry in a package with tests",
             ),
             (
                 "error",
-                "the corpus check {} can't read its cases: {} can't be read: {}, and {} holds no tests/*.rs file, so no update writes it. No check runs, and an update writes no findings. Delete {}.",
-                "a corpus check that can't read a registry in a package with no tests",
+                "{} can't read its cases: {} can't be read: {}, and {} holds no tests/*.rs file, so no update writes it. No check runs, and an update writes no findings. Delete {}.",
+                "a corpus check or hypothesis that can't read a registry in a package with no tests",
             ),
             (
                 "error",
-                "the corpus check {} can't read its cases: {} Fix what the message names. No check runs, and an update writes no findings.",
-                "a corpus check that can't read its cases",
+                "{} can't read its cases: {} Fix what the message names. No check runs, and an update writes no findings.",
+                "a corpus check or hypothesis that can't read its cases",
             ),
         ],
     ),

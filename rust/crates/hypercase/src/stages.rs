@@ -11,6 +11,7 @@ use jenny::quote::quote;
 use crate::archive::{self, Outcome, holds, holds_name, parse_outcome};
 use crate::closing::{Claims, Closing, NoteKind, Notes, OBSERVE};
 use crate::harness::NodeRun;
+use crate::hypotheses::RegisteredHypothesis;
 use crate::inputs::{Origin, via_origin};
 use crate::internal::registry;
 use crate::run::{AnInput, ERROR_FILE, Hooks, LiftVerdict, Runner, and_list, call, indent, run_t};
@@ -23,6 +24,8 @@ pub(crate) struct CorpusPlan {
     pub(crate) producer: HashMap<Ty, Rc<RegisteredLift>>,
     /// The tests over the corpus type, by name.
     pub(crate) tests: Vec<Rc<Test>>,
+    /// The hypotheses whose predicates the corpus type reaches, by name.
+    pub(crate) predicates: Vec<Rc<RegisteredHypothesis>>,
 }
 
 impl Runner {
@@ -55,6 +58,18 @@ impl Runner {
                 add_consumer(l.input, format!("the lift {}", l.name));
             }
         }
+        let mut hypotheses: Vec<Rc<RegisteredHypothesis>> = Vec::new();
+        for c in &self.checks {
+            if let Some(h) = c.hypothesis()
+                && let Some(p) = &h.predicate
+            {
+                hypotheses.push(h.clone());
+                add_consumer(
+                    p.consumes,
+                    format!("the predicate of the hypothesis {}", h.name),
+                );
+            }
+        }
         let consume = |typ: &Ty| -> String {
             let who = &consumers[typ];
             if who.len() > 1 {
@@ -70,6 +85,7 @@ impl Runner {
                 root: ct.clone(),
                 producer: HashMap::new(),
                 tests: Vec::new(),
+                predicates: Vec::new(),
             };
             for typ in &consumed {
                 let ps = paths.get(typ).map(Vec::as_slice).unwrap_or(&[]);
@@ -134,6 +150,21 @@ impl Runner {
                         .push(path_from(&ct.dir, &paths[&c.consumes][0]));
                 }
             }
+            for h in &hypotheses {
+                let typ = h.predicate.as_ref().expect("a predicate").consumes;
+                if one(&typ) {
+                    p.predicates.push(h.clone());
+                    let name = h.name.as_str().to_owned();
+                    self.predicate_corpora
+                        .entry(name.clone())
+                        .or_default()
+                        .push(ct.dir.clone());
+                    self.predicate_paths
+                        .entry(name)
+                        .or_default()
+                        .push(path_from(&ct.dir, &paths[&typ][0]));
+                }
+            }
             self.plans.push(Rc::new(p));
         }
         self.plan_raw();
@@ -184,6 +215,7 @@ impl Runner {
                     }),
                     producer: HashMap::new(),
                     tests: Vec::new(),
+                    predicates: Vec::new(),
                 });
                 plans.len() - 1
             });
@@ -212,7 +244,10 @@ fn path_from(dir: &str, path: &[Rc<RegisteredLift>]) -> registry::Path {
 fn walk_paths(
     root: Ty,
     lifts: &[Rc<RegisteredLift>],
-) -> (HashMap<Ty, Vec<Vec<Rc<RegisteredLift>>>>, HashMap<Ty, String>) {
+) -> (
+    HashMap<Ty, Vec<Vec<Rc<RegisteredLift>>>>,
+    HashMap<Ty, String>,
+) {
     struct Walk<'a> {
         lifts: &'a [Rc<RegisteredLift>],
         paths: HashMap<Ty, Vec<Vec<Rc<RegisteredLift>>>>,
@@ -753,7 +788,11 @@ fn run_lift_in(
 
 /// A file lift's product, by path in its view, from what its jenny made,
 /// and the problems that keep it from being one.
-fn product_of(l: &RegisteredLift, prefix: &str, made: &jenny::FS) -> (BTreeMap<String, Vec<u8>>, Notes) {
+fn product_of(
+    l: &RegisteredLift,
+    prefix: &str,
+    made: &jenny::FS,
+) -> (BTreeMap<String, Vec<u8>>, Notes) {
     let mut files = BTreeMap::new();
     let mut problems = Notes::default();
     for f in made.as_files() {

@@ -1072,7 +1072,7 @@ fn test_checks() {
         let r = s.normal("tr-checks", &[]);
         s.fails(
         &r,
-        &["testdata/checks/gone.txt is the findings of no corpus check the package registers.\n    If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
+        &["testdata/checks/gone.txt is the findings of no corpus check or hypothesis the package registers.\n    If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
     );
         let r = s.update("tr-checks", &[]);
         s.passes(&r);

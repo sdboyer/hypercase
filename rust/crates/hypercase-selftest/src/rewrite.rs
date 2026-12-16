@@ -785,6 +785,111 @@ pub const RULES: &[Rule] = &[
         why: COMMIT_HASH,
         fires: 1,
     },
+    // Step 12's hypotheses, whose rules come after every other, so they
+    // match the text the rules before them leave. TestHypothesisRefusals.
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "hypercase: the property name \"Circular\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the property.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "hypercase: the hypothesis name \"Circular\" breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Rename the hypothesis.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "hypercase: the hypothesis circular has a prediction whose test, \"\", is no test's name, which is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter. Name the test.",
+        to: "hypercase: the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter",
+        why: NAME_NEW,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "$ go test  # hyp-no-property\npanic: hypercase: the hypothesis circular-stated names no property. Give it the decl.Property it classifies inputs by.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "a hypothesis's property is a field of Hypothesis, which a hypothesis can't leave out, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisRefusals.txt",
+        from: "$ go test  # hyp-no-classify\npanic: hypercase: the hypothesis circular-stated's predicate has no Classify. Give it the function that gives an input's polarity.\n[stack]\n[exit 2]\n",
+        to: "",
+        why: "a predicate's classify is a field of Predicate, which a predicate can't leave out, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    // TestHypothesisFailures: hyp-predicate-no-polarity's normal run and
+    // update.
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisFailures.txt",
+        from: "$ go test  # hyp-predicate-no-polarity\n    testdata/hypercase.json differs from what the package registers (-committed +registered):\n                \"hypothesis\": {\n                  \"property\": \"circular\",\n                  \"predicate\": {\n        -           \"description\": \"Panics.\",\n        +           \"description\": \"Gives none.\",\n                    \"consumes\": \"*github.com/sdboyer/hypercase_test.hypParsed\",\n                    \"corpora\": [\n                      \"cells\"\n        Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it, and read the diff before committing.\n    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.\n    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.\n    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/loop.txtar, out/resolve/error.txt, records the error.\n    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/loop.txtar, perturbation/looped/out/resolve/error.txt, records the error.\n    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/missing.txtar, out/resolve/error.txt, records the error.\n    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/missing.txtar, perturbation/looped/out/resolve/error.txt, records the error.\n    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.\n    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.\n    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, out/parse/error.txt, records the error.\n    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.\n    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.\n    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/cells/negative.txtar, perturbation/looped/out/parse/error.txt, records the error.\n    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.\n    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.\n    testdata/checks/circular-stated.txt is the findings of no corpus check or hypothesis the package registers.\n        If a check should write it, register the check. If not, delete it by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.\n    the hypothesis circular fails: its predicate can't classify every input:\n          on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/interest/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/variant/cycle, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither.\n        An update writes no findings.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/cells\n        --- PASS: TestCorpus/cells/interest\n            --- SKIP: TestCorpus/cells/interest/evaluate\n            --- PASS: TestCorpus/cells/interest/format\n            --- PASS: TestCorpus/cells/interest/parse\n            --- PASS: TestCorpus/cells/interest/resolve\n            --- PASS: TestCorpus/cells/interest/perturbation/looped\n                --- SKIP: TestCorpus/cells/interest/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/format\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/loop\n            --- SKIP: TestCorpus/cells/loop/evaluate\n            --- PASS: TestCorpus/cells/loop/format\n            --- PASS: TestCorpus/cells/loop/parse\n            --- PASS: TestCorpus/cells/loop/resolve\n            --- PASS: TestCorpus/cells/loop/perturbation/looped\n                --- SKIP: TestCorpus/cells/loop/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/format\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/missing\n            --- SKIP: TestCorpus/cells/missing/evaluate\n            --- PASS: TestCorpus/cells/missing/format\n            --- PASS: TestCorpus/cells/missing/parse\n            --- PASS: TestCorpus/cells/missing/resolve\n            --- PASS: TestCorpus/cells/missing/perturbation/looped\n                --- SKIP: TestCorpus/cells/missing/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/format\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/negative\n            --- SKIP: TestCorpus/cells/negative/evaluate\n            --- SKIP: TestCorpus/cells/negative/format\n            --- PASS: TestCorpus/cells/negative/parse\n            --- SKIP: TestCorpus/cells/negative/resolve\n            --- PASS: TestCorpus/cells/negative/perturbation/looped\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/evaluate\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/format\n                --- PASS: TestCorpus/cells/negative/perturbation/looped/parse\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/twice\n            --- PASS: TestCorpus/cells/twice/evaluate\n            --- PASS: TestCorpus/cells/twice/format\n            --- PASS: TestCorpus/cells/twice/parse\n            --- PASS: TestCorpus/cells/twice/resolve\n            --- PASS: TestCorpus/cells/twice/variant/cycle\n                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate\n                --- PASS: TestCorpus/cells/twice/variant/cycle/format\n                --- PASS: TestCorpus/cells/twice/variant/cycle/parse\n                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve\n            --- PASS: TestCorpus/cells/twice/perturbation/looped\n                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/format\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve\n    --- FAIL: TestCorpus/checks\n        --- FAIL: TestCorpus/checks/circular\nFAIL\n[exit 1]\n$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-predicate-no-polarity\n    The root-package check for the workspace-root corpus runs in normal runs, so it runs after the update: cargo test --workspace\n    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.\n    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.\n    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.\n    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.\n    the hypothesis circular fails: its predicate can't classify every input:\n          on cells/interest, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/interest/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/loop/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/missing/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/variant/cycle, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither\n          on cells/twice/perturbation/looped, the predicate through parse gave Polarity(0), which is no polarity: P, AntiP or Neither.\n        An update writes no findings.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/cells\n        --- PASS: TestCorpus/cells/interest\n            --- SKIP: TestCorpus/cells/interest/evaluate\n            --- PASS: TestCorpus/cells/interest/format\n            --- PASS: TestCorpus/cells/interest/parse\n            --- PASS: TestCorpus/cells/interest/resolve\n            --- PASS: TestCorpus/cells/interest/perturbation/looped\n                --- SKIP: TestCorpus/cells/interest/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/format\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/interest/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/loop\n            --- SKIP: TestCorpus/cells/loop/evaluate\n            --- PASS: TestCorpus/cells/loop/format\n            --- PASS: TestCorpus/cells/loop/parse\n            --- PASS: TestCorpus/cells/loop/resolve\n            --- PASS: TestCorpus/cells/loop/perturbation/looped\n                --- SKIP: TestCorpus/cells/loop/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/format\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/loop/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/missing\n            --- SKIP: TestCorpus/cells/missing/evaluate\n            --- PASS: TestCorpus/cells/missing/format\n            --- PASS: TestCorpus/cells/missing/parse\n            --- PASS: TestCorpus/cells/missing/resolve\n            --- PASS: TestCorpus/cells/missing/perturbation/looped\n                --- SKIP: TestCorpus/cells/missing/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/format\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/missing/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/negative\n            --- SKIP: TestCorpus/cells/negative/evaluate\n            --- SKIP: TestCorpus/cells/negative/format\n            --- PASS: TestCorpus/cells/negative/parse\n            --- SKIP: TestCorpus/cells/negative/resolve\n            --- PASS: TestCorpus/cells/negative/perturbation/looped\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/evaluate\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/format\n                --- PASS: TestCorpus/cells/negative/perturbation/looped/parse\n                --- SKIP: TestCorpus/cells/negative/perturbation/looped/resolve\n        --- PASS: TestCorpus/cells/twice\n            --- PASS: TestCorpus/cells/twice/evaluate\n            --- PASS: TestCorpus/cells/twice/format\n            --- PASS: TestCorpus/cells/twice/parse\n            --- PASS: TestCorpus/cells/twice/resolve\n            --- PASS: TestCorpus/cells/twice/variant/cycle\n                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate\n                --- PASS: TestCorpus/cells/twice/variant/cycle/format\n                --- PASS: TestCorpus/cells/twice/variant/cycle/parse\n                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve\n            --- PASS: TestCorpus/cells/twice/perturbation/looped\n                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/format\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse\n                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve\n    --- FAIL: TestCorpus/checks\n        --- FAIL: TestCorpus/checks/circular\nFAIL\n[exit 1]\n",
+        to: "",
+        why: "a Polarity is one of the three variants of its enum, and no predicate gives a value that is none of them, as a compile_fail doctest of hypercase's shapes shows",
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisFailures.txt",
+        from: "-           \"description\": \"Gives none.\",",
+        to: "-           \"description\": \"Panics.\",",
+        why: "the registry hyp-classifies-none's normal run compares is the one the last update wrote, hyp-predicate-panics', whose predicate panics, as the update of hyp-predicate-no-polarity, whose predicate gives no polarity, has no counterpart",
+        fires: 1,
+    },
+    // Step 12's corpus type and stages, as the fixtures' registries and the
+    // transcripts name them.
+    Rule {
+        scope: "testdata/fixtures/hypotheses",
+        from: "github.com/sdboyer/hypercase_test.Cells",
+        to: fixtures::hypotheses::CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 6,
+    },
+    Rule {
+        scope: "testdata/fixtures/hypotheses",
+        from: "*github.com/sdboyer/hypercase_test.hypParsed",
+        to: fixtures::hypotheses::HYP_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 10,
+    },
+    Rule {
+        scope: "testdata/fixtures/hypotheses",
+        from: "*github.com/sdboyer/hypercase_test.hypResolved",
+        to: fixtures::hypotheses::HYP_RESOLVED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 4,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesis",
+        from: "github.com/sdboyer/hypercase_test.Cells",
+        to: fixtures::hypotheses::CELLS_TYPE,
+        why: TYPE_NAME,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesis",
+        from: "*github.com/sdboyer/hypercase_test.hypParsed",
+        to: fixtures::hypotheses::HYP_PARSED_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 5,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesis",
+        from: "*hypercase_test.hypError",
+        to: fixtures::hypotheses::HYP_ERROR_TYPE,
+        why: STAGE_TYPE_NAME,
+        fires: 1,
+    },
+    // How an update's packages run, which an update's skip of a hypothesis
+    // a registry yet to be written may settle gives as its reason.
+    Rule::fact(
+        "testdata/transcripts/TestHypothesis",
+        toolchain::UPDATE_ORDER,
+        "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package whose registry settles a hypothesis is one whose update runs later",
+        8,
+    ),
 ];
 
 /// Why a rule names a commit of a report test's scratch repository by its
@@ -921,6 +1026,25 @@ pub const SELECTIONS: &[Selection] = &[
             "script/unwritten/",
         ],
         why: "the cases of three of the fixture gaps' six inputs, by leaving out the other three",
+    },
+    Selection {
+        go: "-run=TestCorpus/(cells|checks)/(twice|circular)",
+        rust: &[
+            "--skip",
+            "cells/interest",
+            "--skip",
+            "cells/loop",
+            "--skip",
+            "cells/missing",
+            "--skip",
+            "cells/negative",
+        ],
+        why: "the cases of the input cells/twice and the checks circular and circular-stated, by leaving out the fixture hypotheses' other four inputs, as its package has no other check",
+    },
+    Selection {
+        go: "-skip=TestCorpus/cells/negative",
+        rust: &["--skip", "cells/negative"],
+        why: "every test but the cases of the input cells/negative",
     },
 ];
 

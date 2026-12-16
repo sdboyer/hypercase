@@ -31,6 +31,7 @@ mod checks;
 mod classify;
 mod closing;
 mod harness;
+mod hypotheses;
 mod inputs;
 mod lift;
 mod perturbations;
@@ -54,6 +55,7 @@ pub use classify::*;
 #[doc(hidden)]
 pub use closing::CaseFailure;
 pub use decl::Error;
+pub use hypotheses::*;
 pub use lift::*;
 pub use register::*;
 pub use run::*;

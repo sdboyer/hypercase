@@ -11,8 +11,8 @@ use jenny::fs::Fs;
 use jenny::{Files, r#for};
 
 use super::{Origin, RangeFault, base_origin, line_count, made_origin, overlay_origin};
-use crate::archive::{Archive, InputKind, Name, Outcome, Section, VariantInput, View};
 use crate::FileLift;
+use crate::archive::{Archive, InputKind, Name, Outcome, Section, VariantInput, View};
 use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
@@ -151,6 +151,7 @@ fn test_origins() {
         root: corpus_type::<OriginIn>(),
         producer: HashMap::from([(t_a, la.clone()), (t_b, lb.clone())]),
         tests: Vec::new(),
+        predicates: Vec::new(),
     });
     let products = HashMap::from([
         (key(&la), corpus_type::<OriginA>()),

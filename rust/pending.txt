@@ -1,5 +1,4 @@
 . TestLiftNoProduct form
-. TestChecks C2
 . TestLiftCleanup CT
 . TestRootCheckRemovedSuite C7
 . TestRootCheckRemovedSuiteMarked C7
