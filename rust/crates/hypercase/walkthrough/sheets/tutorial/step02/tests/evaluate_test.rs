@@ -32,15 +32,32 @@ fn test_evaluate() {
 ",
         },
     ];
+    // Each case's failure is collected, as Go's t.Run reports each
+    // subtest's, so that one failing case doesn't hide the rest.
+    let mut errs = Vec::new();
     for tt in tests {
-        let got = sheet::eval_table(tt.input).unwrap_or_else(|err| panic!("{}: {err}", tt.name));
+        let got = match sheet::eval_table(tt.input) {
+            Ok(got) => got,
+            Err(err) => {
+                errs.push(format!("{}: {err}", tt.name));
+                continue;
+            }
+        };
         let want_path = Path::new("testdata").join(format!("{}_golden.txt", tt.name));
-        let want = std::fs::read(&want_path).unwrap_or_else(|err| panic!("{}: {err}", tt.name));
-        assert!(
-            got.as_bytes() == want,
-            "{} differs:\ngot:\n{got}\nwant:\n{}",
-            want_path.display(),
-            String::from_utf8_lossy(&want)
-        );
+        let want = match std::fs::read(&want_path) {
+            Ok(want) => want,
+            Err(err) => {
+                errs.push(format!("{}: {err}", tt.name));
+                continue;
+            }
+        };
+        if got.as_bytes() != want {
+            errs.push(format!(
+                "{} differs:\ngot:\n{got}\nwant:\n{}",
+                want_path.display(),
+                String::from_utf8_lossy(&want)
+            ));
+        }
     }
+    assert!(errs.is_empty(), "{}", errs.join("\n"));
 }

@@ -43,9 +43,21 @@ fn test_evaluate() {
 ",
         },
     ];
+    // Each case's failure is collected, as Go's t.Run reports each
+    // subtest's, so that one failing case doesn't hide the rest.
+    let mut errs = Vec::new();
     for tt in tests {
-        let got = sheet::eval_table(tt.input).unwrap_or_else(|err| panic!("{}: {err}", tt.name));
+        let got = match sheet::eval_table(tt.input) {
+            Ok(got) => got,
+            Err(err) => {
+                errs.push(format!("{}: {err}", tt.name));
+                continue;
+            }
+        };
         let want = tt.out.strip_prefix('\n').unwrap_or(tt.out);
-        assert!(got == want, "{}: got:\n{got}\nwant:\n{want}", tt.name);
+        if got != want {
+            errs.push(format!("{}: got:\n{got}\nwant:\n{want}", tt.name));
+        }
     }
+    assert!(errs.is_empty(), "{}", errs.join("\n"));
 }
