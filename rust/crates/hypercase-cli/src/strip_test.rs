@@ -2766,16 +2766,74 @@ fn test_strip_toys_report_first() {
     reports_first("After the update of the report tests' own packages alone");
 }
 
-/// The name of the package whose directory is `pkg` in the toy's `files`:
-/// the first name its manifest gives, since each of the toy's manifests
-/// begins with its package table.
+/// The name of the package whose directory is `pkg` in the toy's `files`,
+/// as its manifest gives it.
 fn package_name(files: &BTreeMap<String, String>, pkg: &str) -> String {
     let manifest = format!("{pkg}/Cargo.toml");
-    at(files, &manifest)
-        .lines()
-        .find_map(|l| l.strip_prefix("name = \"")?.strip_suffix('"'))
+    manifest_name(at(files, &manifest))
         .unwrap_or_else(|| panic!("{manifest} names no package"))
         .to_owned()
+}
+
+/// The name the package table of `manifest` gives, from the table's header
+/// to the next header: the basic string of its key name, which a comment
+/// can follow. None where the manifest has no such key.
+fn manifest_name(manifest: &str) -> Option<&str> {
+    let mut in_package = false;
+    for line in manifest.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            let header = line.split_once('#').map_or(line, |(h, _)| h).trim_end();
+            in_package = header == "[package]";
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if in_package && key.trim_end() == "name" {
+            return value
+                .trim_start()
+                .strip_prefix('"')?
+                .split_once('"')
+                .map(|(name, _)| name);
+        }
+    }
+    None
+}
+
+/// The package's name is its package table's, wherever the table is in the
+/// manifest, with or without spaces around the =, with a comment after it
+/// or after the table's header, and never another table's name.
+#[test]
+fn test_manifest_name() {
+    let mut errs = Vec::new();
+    for (manifest, want) in [
+        ("[package]\nname = \"step09\"\n", Some("step09")),
+        ("[package]\nname=\"step09\"\n", Some("step09")),
+        (
+            "[package]\nname = \"step09\" # the step's\n\n[[test]]\nname = \"corpus_test\"\n",
+            Some("step09"),
+        ),
+        (
+            "[[test]]\nname = \"corpus_test\"\n\n[package]\nname = \"step09\"\n",
+            Some("step09"),
+        ),
+        (
+            "# The step.\n[package] # its package\nversion = \"0.0.0\"\nname = \"step09\"\n",
+            Some("step09"),
+        ),
+        ("[lib]\nname = \"step09\"\n", None),
+        (
+            "[package]\nversion = \"0.0.0\"\n\n[lib]\nname = \"step09\"\n",
+            None,
+        ),
+    ] {
+        let got = manifest_name(manifest);
+        if got != want {
+            errs.push(format!("{manifest:?} names {got:?}, want {want:?}"));
+        }
+    }
+    assert!(errs.is_empty(), "{}", errs.join("\n"));
 }
 
 /// A copy of the walkthrough's toy, whose directory in the copy is `dir`,
