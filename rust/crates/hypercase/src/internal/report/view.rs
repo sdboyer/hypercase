@@ -206,8 +206,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     // Here, where head > 0, Go sets the model's changes from viewChanges,
     // of the base's snapshot and model and the head's, with the base's
     // subject; lane C8d ports them.
-    // Here Go's Model.Navigate finds each case's neighbours; lane C8c
-    // ports it.
+    m.navigate();
     // Here Go's Model.AddTodo makes the model's to-do lists; lane C8e
     // ports it.
     Ok(m)
@@ -277,8 +276,7 @@ fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
     }
     m.tests = out;
     m.matrix = Some(view::new_matrix(&m));
-    // Here Go's Model.AddStages gives each row its stages and each case its
-    // address and paths; lane C8c ports it.
+    m.add_stages();
     m
 }
 
