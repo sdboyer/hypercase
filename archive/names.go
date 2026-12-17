@@ -318,17 +318,18 @@ func NewCaseID(corpus, archive string, input InputID, test string) CaseID {
 }
 
 // ParseCaseID parses a case's address, as [CaseID.String] writes it: a
-// corpus's directory and an archive's name, each one the naming rule
-// accepts, the input's name within the archive, if not the base's, then #
-// and the test, a name [ValidTestName] accepts, unless it addresses the
-// input itself. It refuses any other way of writing an address.
+// corpus's directory, a name [ValidCorpusDir] accepts, and an archive's
+// name, one the naming rule accepts, the input's name within the archive,
+// if not the base's, then # and the test, a name [ValidTestName] accepts,
+// unless it addresses the input itself. It refuses any other way of
+// writing an address.
 func ParseCaseID(s string) (CaseID, error) {
 	in, test, hasTest := strings.Cut(s, "#")
 	corpus, rest, _ := strings.Cut(in, "/")
 	name, input, _ := strings.Cut(rest, "/")
 	switch {
-	case !ValidName(corpus) || !ValidName(name):
-		return CaseID{}, fmt.Errorf("%q is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each %s", s, NameRule)
+	case !ValidCorpusDir(corpus) || !ValidName(name):
+		return CaseID{}, fmt.Errorf("%q is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each %s, and no corpus's directory is %s", s, NameRule, ChecksDir)
 	case hasTest && !ValidTestName(test):
 		return CaseID{}, fmt.Errorf("%q is no case's address: a test's name follows #, and a test's name is %s, other than %s and %s", s, NameRule, Variant, Perturbation)
 	}

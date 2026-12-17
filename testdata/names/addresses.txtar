@@ -10,6 +10,7 @@ are no case's.
 "csv"
 "csv#evaluate"
 "Csv/prices#evaluate"
+"checks/prices#calc"
 "csv/prices#"
 "csv/prices#calc/x"
 "csv/prices/variant#evaluate"
@@ -47,11 +48,13 @@ are no case's.
   archive: twice
   input: the variant cycle
 "csv"
-  refused: "csv" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+  refused: "csv" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks
 "csv#evaluate"
-  refused: "csv#evaluate" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+  refused: "csv#evaluate" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks
 "Csv/prices#evaluate"
-  refused: "Csv/prices#evaluate" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+  refused: "Csv/prices#evaluate" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks
+"checks/prices#calc"
+  refused: "checks/prices#calc" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, and no corpus's directory is checks
 "csv/prices#"
   refused: "csv/prices#" is no case's address: a test's name follows #, and a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
 "csv/prices#calc/x"
