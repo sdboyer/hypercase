@@ -72,8 +72,9 @@
 // at most 65536 characters, with room for lines the caller adds. Past the
 // cap, the details stop before the first case, input's cases that appeared,
 // problem, check's findings or known gap that doesn't fit, and a line says
-// so, and that report writes the whole report as an HTML page. report
-// fails, writing nothing, where the state and that line alone pass the cap.
+// so, and that hypercase report writes the whole report as an HTML page.
+// report fails, writing nothing, where the state and that line alone pass
+// the cap.
 //
 // report exits 2 for a usage error: an unknown flag, a flag without its
 // value, or a value its type refuses; --format other than html, text or

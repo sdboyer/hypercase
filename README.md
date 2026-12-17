@@ -47,8 +47,9 @@ are stored, not the point.
 - `hypercase report <a> <b>` compares two git revisions of a corpus root,
   and writes what changed, ranked, as one HTML page, or, with
   `--format markdown`, as a comment for a pull or merge request: the state
-  first, in one line, then a link to the page of `hypercase view` that
-  `--view-url` names, or, without one, the details, folded.
+  first, in one line, then, with `--view-url`, a link to the page of
+  `hypercase view` it names and the revisions, or, without it, the
+  revisions and the details, folded.
 - `hypercase strip` removes update-written sections from a corpus root's
   archives, for the next update to write again.
 - `hypercase view --base <a>` writes one HTML page of what changed in a
