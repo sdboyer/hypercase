@@ -569,7 +569,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 // package runs over the corpus, and so does a symbolic link in place of
 // that directory in a normal run. One in testdata/grid/, a corpus no test
 // runs over, fails a hypothesis that looks there for an input that states
-// its property.
+// its property, and so does a directory there.
 func TestChecksListCorpora(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses-shared")
@@ -597,6 +597,13 @@ func TestChecksListCorpora(t *testing.T) {
 	s.write("testdata/grid/one.txtar", []byte("An input of a corpus no test runs over.\n-- in/do/a --\nx\n"), "a corpus no test runs over")
 	s.write("testdata/grid/notes.md", []byte("Notes.\n"), "a file that is no archive, in a corpus no test runs over")
 	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty can't read the inputs of no case: "+fmt.Sprintf(notes, "grid")+". An update writes no findings."+fix)
+	s.remove("testdata/grid/notes.md", "the file removed again")
+
+	// So does a directory with archives in it, in such a corpus's
+	// directory, which the run refuses once a registry declares the
+	// corpus.
+	s.write("testdata/grid/sub/two.txtar", []byte("An input below a corpus no test runs over.\n-- in/do/a --\nx\n"), "a directory with an archive, in a corpus no test runs over")
+	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty can't read the inputs of no case: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. An update writes no findings.\nMove it out of the corpus's directory, or delete it.")
 	s.done()
 }
 
