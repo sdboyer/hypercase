@@ -9,8 +9,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
+
+// address is the address an input's name writes out, as a row's ID gives
+// it in a model the loader builds, for a model a test writes by hand.
+func address(input string) archive.CaseID {
+	id, err := archive.ParseCaseID(input)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
 
 // The archives of the sheets model.
 const (
@@ -71,7 +82,7 @@ func sheets() *Model {
 				Name: "csv", Type: "CSV", Perturbations: []Perturbation{},
 				Tests: []string{"import", "parse", "calc"},
 				Rows: []Row{
-					{Input: "csv/prices", Archive: pricesA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
+					{Input: "csv/prices", ID: address("csv/prices"), Archive: pricesA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
 						kase("import", "passed", ""), kase("parse", "passed", ""), kase("calc", "passed", ""),
 					}},
 				},
@@ -80,7 +91,7 @@ func sheets() *Model {
 				Name: "grid", Type: "Grid", Perturbations: []Perturbation{},
 				Tests: []string{"gridparse", "count", "evaluate"},
 				Rows: []Row{
-					{Input: "grid/wide", Archive: wideA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
+					{Input: "grid/wide", ID: address("grid/wide"), Archive: wideA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
 						kase("gridparse", "passed", ""), kase("count", "passed", ""),
 						{Test: "evaluate", Gap: Text{{Text: "evaluate should run on wide (#4)"}}, Codes: []string{}, Files: []string{}, Product: []string{}},
 					}},
@@ -95,23 +106,23 @@ func sheets() *Model {
 				},
 				Tests: []string{"parse", "resolve", "calc", "format", "evaluate"},
 				Rows: []Row{
-					{Input: "sheet/divide", Archive: divideA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
+					{Input: "sheet/divide", ID: address("sheet/divide"), Archive: divideA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
 						kase("parse", "passed", ""), kase("resolve", "passed", ""), kase("calc", "passed", ""),
 						kase("format", "skipped", "no formulas"), kase("evaluate", "passed", ""),
 					}},
-					{Input: "sheet/divide/variant/broken", Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Flaws: []Stated{{Name: "malformed"}}, Cases: []Case{
+					{Input: "sheet/divide/variant/broken", ID: address("sheet/divide/variant/broken"), Archive: divideA, Prefix: "variant/broken/", Kind: HandVariant, Name: "broken", Flaws: []Stated{{Name: "malformed"}}, Cases: []Case{
 						kase("parse", "passed", ""), kase("resolve", "stopped", "parse"), kase("calc", "passed", ""),
 						kase("format", "stopped", "parse"), kase("evaluate", "stopped", "parse"),
 					}},
-					{Input: "sheet/divide/perturbation/looped", Archive: divideA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{{Name: "circular", How: "given"}}, Cases: []Case{
+					{Input: "sheet/divide/perturbation/looped", ID: address("sheet/divide/perturbation/looped"), Archive: divideA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{{Name: "circular", How: "given"}}, Cases: []Case{
 						kase("parse", "passed", ""), known(kase("resolve", "passed", ""), "resolve misses the cycle (#9)"), kase("calc", "passed", ""),
 						withFiles(kase("format", "passed", ""), "formulas.txt"), kase("evaluate", "passed", ""),
 					}},
-					{Input: "sheet/loop", Archive: loopA, Kind: Base, Flaws: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cases: []Case{
+					{Input: "sheet/loop", ID: address("sheet/loop"), Archive: loopA, Kind: Base, Flaws: []Stated{{Name: "circular"}, {Name: "dangling"}}, Cases: []Case{
 						kase("parse", "passed", ""), kase("resolve", "passed", ""), fails(kase("calc", "failed", "")),
 						fails(kase("format", "panicked", "")), kase("evaluate", "stopped", "resolve"),
 					}},
-					{Input: "sheet/empty", Archive: emptyA, Kind: Base, Flaws: []Stated{{Name: "malformed"}}, Cases: []Case{
+					{Input: "sheet/empty", ID: address("sheet/empty"), Archive: emptyA, Kind: Base, Flaws: []Stated{{Name: "malformed"}}, Cases: []Case{
 						kase("parse", "passed", ""), kase("resolve", "stopped", "parse"), kase("calc", "passed", ""),
 						kase("format", "stopped", "parse"), kase("evaluate", "stopped", "parse"),
 					}},
@@ -402,11 +413,11 @@ func TestNewMatrixVariants(t *testing.T) {
 	divide := input(t, m, divideA)
 	base := []InputFile{{Path: "sheet/A1", Section: "in/sheet/A1"}, {Path: "sheet/B1", Section: "in/sheet/B1"}}
 	want := []Variant{
-		{Input: "sheet/divide", Kind: Base, Files: base, Deleted: []string{}},
-		{Input: "sheet/divide/variant/broken", ID: "variant/broken", Kind: HandVariant, Name: "broken", Files: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
-		{Input: "sheet/divide/perturbation/looped", ID: "perturbation/looped", Kind: PerturbationVariant, Name: "looped", Files: []InputFile{{Path: "sheet/A1", Section: "perturbation/looped/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
-		{Input: "sheet/divide/perturbation/renamed", ID: "perturbation/renamed", Kind: PerturbationVariant, Name: "renamed", Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Files: []InputFile{}, Deleted: []string{}},
-		{Input: "sheet/divide/perturbation/spill", ID: "perturbation/spill", Kind: PerturbationVariant, Name: "spill", Missing: true, Files: []InputFile{}, Deleted: []string{}},
+		{Input: "sheet/divide", id: address("sheet/divide"), Kind: Base, Files: base, Deleted: []string{}},
+		{Input: "sheet/divide/variant/broken", id: address("sheet/divide/variant/broken"), ID: "variant/broken", Kind: HandVariant, Name: "broken", Files: append(slices.Clone(base), InputFile{Path: "sheet/C1", Section: "variant/broken/in/sheet/C1"}), Deleted: []string{}},
+		{Input: "sheet/divide/perturbation/looped", id: address("sheet/divide/perturbation/looped"), ID: "perturbation/looped", Kind: PerturbationVariant, Name: "looped", Files: []InputFile{{Path: "sheet/A1", Section: "perturbation/looped/in/sheet/A1"}}, Deleted: []string{"sheet/B1"}},
+		{Input: "sheet/divide/perturbation/renamed", id: address("sheet/divide/perturbation/renamed"), ID: "perturbation/renamed", Kind: PerturbationVariant, Name: "renamed", Declined: &Declined{Reason: "A1048576 is on the last row, so it can't move down"}, Files: []InputFile{}, Deleted: []string{}},
+		{Input: "sheet/divide/perturbation/spill", id: address("sheet/divide/perturbation/spill"), ID: "perturbation/spill", Kind: PerturbationVariant, Name: "spill", Missing: true, Files: []InputFile{}, Deleted: []string{}},
 	}
 	if !reflect.DeepEqual(divide.Variants, want) {
 		t.Errorf("divide's variants\n got %+v\nwant %+v", divide.Variants, want)
@@ -524,7 +535,7 @@ func TestCompare(t *testing.T) {
 	base, head := sheets(), sheets()
 	sheet := &head.Corpora[2]
 	// A new hand-written variant of divide, in place of broken.
-	sheet.Rows[1] = Row{Input: "sheet/divide/variant/wide", Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
+	sheet.Rows[1] = Row{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
 		{Test: "parse", Present: true, Outcome: "passed", State: "passed"},
 		{Test: "resolve", Present: true, Outcome: "passed", State: "passed"},
 		{Test: "calc", Present: true, Outcome: "passed", State: "passed"},
@@ -977,7 +988,7 @@ func TestCompareDeclinedBytes(t *testing.T) {
 // declined, with the head's reason.
 func TestCompareNowDeclined(t *testing.T) {
 	base := sheets()
-	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Input: "sheet/loop/perturbation/looped", Archive: loopA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Cases: []Case{
+	base.Corpora[2].Rows = append(base.Corpora[2].Rows, Row{Input: "sheet/loop/perturbation/looped", ID: address("sheet/loop/perturbation/looped"), Archive: loopA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Cases: []Case{
 		{Test: "calc", Present: true, Outcome: "passed", State: "passed"},
 	}})
 	base.Archives[1].Sections = base.Archives[1].Sections[:1]
@@ -1304,9 +1315,9 @@ func TestNewMatrixConflictTypeless(t *testing.T) {
 			{Name: "dup", Kind: Suite, Conflict: true, Corpora: []string{"z1"}},
 		},
 		Corpora: []Corpus{
-			{Name: "sheet", Type: "Sheet", Tests: []string{"calc"}, Rows: []Row{{Input: "sheet/a", Archive: "testdata/sheet/a.txtar", Kind: Base}}},
-			{Name: "z1", Tests: []string{"dup"}, Rows: []Row{{Input: "z1/b", Archive: "testdata/z1/b.txtar", Kind: Base}}},
-			{Name: "z2", Rows: []Row{{Input: "z2/c", Archive: "testdata/z2/c.txtar", Kind: Base}}},
+			{Name: "sheet", Type: "Sheet", Tests: []string{"calc"}, Rows: []Row{{Input: "sheet/a", ID: address("sheet/a"), Archive: "testdata/sheet/a.txtar", Kind: Base}}},
+			{Name: "z1", Tests: []string{"dup"}, Rows: []Row{{Input: "z1/b", ID: address("z1/b"), Archive: "testdata/z1/b.txtar", Kind: Base}}},
+			{Name: "z2", Rows: []Row{{Input: "z2/c", ID: address("z2/c"), Archive: "testdata/z2/c.txtar", Kind: Base}}},
 		},
 	}
 	mx := NewMatrix(m)

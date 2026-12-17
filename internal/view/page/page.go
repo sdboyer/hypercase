@@ -163,11 +163,7 @@ func files(m *view.Model, bound time.Duration) (map[string]map[string]File, erro
 					if listed[r.Archive] == nil {
 						listed[r.Archive] = map[string]bool{}
 					}
-					in, err := archive.ParseCaseID(r.Input)
-					if err != nil {
-						return nil, err
-					}
-					listed[r.Archive][in.Input().Out(kase.Test, inputs).String()] = true
+					listed[r.Archive][r.ID.Input().Out(kase.Test, inputs).String()] = true
 				}
 			}
 		}

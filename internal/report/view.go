@@ -726,7 +726,7 @@ func viewRow(s *snapshot, k inputKey, names []string, text func(string) view.Tex
 		kind = view.PerturbationVariant
 	}
 	row := view.Row{
-		Input: k.String(), Archive: ca.path, Prefix: k.in.Prefix(),
+		Input: k.String(), ID: k.id(), Archive: ca.path, Prefix: k.in.Prefix(),
 		Kind: kind, Name: k.in.Name(),
 		Description: text(ca.description), Flaws: []view.Stated{}, Cases: []view.Case{},
 	}

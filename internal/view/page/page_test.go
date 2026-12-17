@@ -22,6 +22,7 @@ import (
 	"github.com/alecthomas/chroma/v2/lexers"
 	"golang.org/x/tools/txtar"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -782,8 +783,8 @@ func TestFiles(t *testing.T) {
 	// The skipped calc case of perturbation/renamed lists its inputs file;
 	// no case lists import's, nor the base's calc's, which ran.
 	rows := []view.Row{
-		{Input: "sheet/a", Archive: "testdata/sheet/a.txtar", Cases: []view.Case{{Test: "calc", Files: []string{"stdout.txt"}}}},
-		{Input: "sheet/a/perturbation/renamed", Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/", Cases: []view.Case{{Test: "calc", Files: []string{"inputs"}}, {Test: "import"}}},
+		{Input: "sheet/a", ID: archive.NewCaseID("sheet", "a", archive.InputID{}, ""), Archive: "testdata/sheet/a.txtar", Cases: []view.Case{{Test: "calc", Files: []string{"stdout.txt"}}}},
+		{Input: "sheet/a/perturbation/renamed", ID: archive.NewCaseID("sheet", "a", archive.PerturbationID("renamed"), ""), Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/", Cases: []view.Case{{Test: "calc", Files: []string{"inputs"}}, {Test: "import"}}},
 	}
 	files, err := Files(&view.Model{Corpora: []view.Corpus{{Rows: rows}}, Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
 	if err != nil {

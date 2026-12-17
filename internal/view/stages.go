@@ -192,7 +192,7 @@ func (m *Model) AddStages() {
 		c := &m.Corpora[ci]
 		for ri := range c.Rows {
 			r := &c.Rows[ri]
-			in := rowInput(r.Input)
+			in := r.ID
 			b := &stager{row: r, in: in.Input(), corpus: c.Name, decls: decls, secs: secs[r.Archive], all: all[r.Archive], at: map[string]int{}}
 			// A row's input view is its stages' first, whether or not a
 			// case's path passes it, as a row with no cases has none.
@@ -355,13 +355,13 @@ func (b *stager) stage(id string) *Stage { return &b.stages[b.at[id]] }
 
 func (b *stager) input() string {
 	return b.add(inputStage, func() Stage {
-		return Stage{Kind: StageInput, Layout: "input", Files: viewFiles(newVariant(&Row{}, archive.InputID{}, b.secs).Files)}
+		return Stage{Kind: StageInput, Layout: "input", Files: viewFiles(newVariant(&Row{}, b.secs).Files)}
 	})
 }
 
 func (b *stager) variant() string {
 	return b.add(b.in.String(), func() Stage {
-		return Stage{Kind: StageVariant, Name: b.row.Name, Layout: "input", Files: viewFiles(newVariant(b.row, b.in, b.secs).Files)}
+		return Stage{Kind: StageVariant, Name: b.row.Name, Layout: "input", Files: viewFiles(newVariant(b.row, b.secs).Files)}
 	})
 }
 

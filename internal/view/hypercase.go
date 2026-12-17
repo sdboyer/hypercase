@@ -140,8 +140,10 @@ type Input struct {
 // A Variant is one member of an input's variant axis.
 type Variant struct {
 	// Input is its name, as Row.Input gives it, or, for a perturbation
-	// that made no variant, the name its variant would have.
+	// that made no variant, the name its variant would have; id is the
+	// address Input writes out.
 	Input string `json:"input"`
+	id    archive.CaseID
 	// ID is its name in its archive: "" for the base, or variant/<name> or
 	// perturbation/<name>, as archive.InputID gives it.
 	ID string `json:"id,omitempty"`
@@ -660,14 +662,12 @@ func newInputs(g graph, corpus Corpus, tests []string, decls map[string]Test, se
 }
 
 func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[string]Test, secs map[string]Section) Input {
-	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: rowInput(rows[0].Input).Archive(), Variants: []Variant{}, Hypercases: []Hypercase{}}
-	var base *Row
+	first := rows[0].ID
+	at := archive.NewCaseID(first.Corpus(), first.Archive(), archive.InputID{}, "")
+	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: first.Archive(), Variants: []Variant{}, Hypercases: []Hypercase{}}
 	made := map[string]*Row{}
 	for i, r := range rows {
-		switch r.Kind {
-		case Base:
-			base = &rows[i]
-		case PerturbationVariant:
+		if r.Kind == PerturbationVariant {
 			made[r.Name] = &rows[i]
 		}
 	}
@@ -675,7 +675,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 	// a perturbation that made no variant.
 	var vrows []*Row
 	add := func(r *Row) {
-		in.Variants = append(in.Variants, newVariant(r, rowInput(r.Input).Input(), secs))
+		in.Variants = append(in.Variants, newVariant(r, secs))
 		vrows = append(vrows, r)
 	}
 	for i, r := range rows {
@@ -697,11 +697,9 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 			add(r)
 			continue
 		}
-		if base == nil {
-			continue
-		}
-		b, id := rowInput(base.Input), archive.PerturbationID(name)
-		v := Variant{Input: archive.NewCaseID(b.Corpus(), b.Archive(), id, "").String(), ID: id.String(), Kind: PerturbationVariant, Name: name, Files: []InputFile{}, Deleted: []string{}}
+		id := archive.PerturbationID(name)
+		addr := archive.NewCaseID(at.Corpus(), at.Archive(), id, "")
+		v := Variant{Input: addr.String(), id: addr, ID: id.String(), Kind: PerturbationVariant, Name: name, Files: []InputFile{}, Deleted: []string{}}
 		// Only the owner's update writes a declined section.
 		d, ok := secs[id.Section(archive.Declined).String()]
 		switch {
@@ -722,9 +720,10 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 }
 
 // newVariant returns the variant of an input's row, with its input view:
-// in, the row's input, or the base's for an empty row.
-func newVariant(r *Row, in archive.InputID, secs map[string]Section) Variant {
-	v := Variant{Input: r.Input, ID: in.String(), Kind: r.Kind, Name: r.Name, Files: []InputFile{}, Deleted: []string{}}
+// the base's for an empty row.
+func newVariant(r *Row, secs map[string]Section) Variant {
+	in := r.ID.Input()
+	v := Variant{Input: r.Input, id: r.ID, ID: in.String(), Kind: r.Kind, Name: r.Name, Files: []InputFile{}, Deleted: []string{}}
 	own := map[archive.InputID]map[string]string{} // input → path → section
 	for name := range secs {
 		if m, err := archive.ParseMember(name); err == nil && m.Top() == archive.In {
@@ -774,19 +773,9 @@ func sectionText(s Section) string {
 	return strings.ToValidUTF8(string(b), "\uFFFD")
 }
 
-// rowInput parses an input's address, as a Row's Input gives it.
-func rowInput(address string) archive.CaseID {
-	id, err := archive.ParseCaseID(address)
-	if err != nil {
-		panic("view: " + err.Error()) // the loader writes it
-	}
-	return id
-}
-
 // caseAddress is the address of the case of test in the input of the
 // given address, or the input's own for no test.
-func caseAddress(input, test string) string {
-	in := rowInput(input)
+func caseAddress(in archive.CaseID, test string) string {
 	return archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), test).String()
 }
 

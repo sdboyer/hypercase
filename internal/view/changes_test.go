@@ -102,7 +102,7 @@ func TestCompareKinds(t *testing.T) {
 	}
 	// looped declined loop at the base, and runs on it at the head.
 	head = sheets()
-	head.Corpora[2].Rows = append(head.Corpora[2].Rows, Row{Input: "sheet/loop/perturbation/looped", Archive: loopA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Cases: []Case{
+	head.Corpora[2].Rows = append(head.Corpora[2].Rows, Row{Input: "sheet/loop/perturbation/looped", ID: address("sheet/loop/perturbation/looped"), Archive: loopA, Prefix: "perturbation/looped/", Kind: PerturbationVariant, Name: "looped", Flaws: []Stated{}, Cases: []Case{
 		{Test: "calc", Present: true, Outcome: "passed", State: "passed"},
 	}})
 	head.Archives[1].Sections = head.Archives[1].Sections[:1]
@@ -166,7 +166,7 @@ func TestCompareSummary(t *testing.T) {
 	// divide's broken goes, and wide comes, in its place; at the head,
 	// converting stops at parse on divide's base; looped declined divide at
 	// the base, and runs on it at the head.
-	head.Corpora[2].Rows[1] = Row{Input: "sheet/divide/variant/wide", Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
+	head.Corpora[2].Rows[1] = Row{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
 		{Test: "resolve", Present: true, Outcome: "passed", State: "passed"},
 	}}
 	head.Corpora[2].Rows[0].Cases[1] = Case{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"}
@@ -453,7 +453,7 @@ func quiet() *Model {
 	m.Tests = slices.Insert(m.Tests, at, Test{Name: "lint", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Converters: []string{}}}})
 	m.Corpora = append(m.Corpora,
 		Corpus{Name: "notes", Type: "Notes", Perturbations: []Perturbation{}, Tests: []string{}, Rows: []Row{
-			{Input: "notes/todo", Archive: todoA, Kind: Base, Flaws: []Stated{}, Cases: []Case{}},
+			{Input: "notes/todo", ID: address("notes/todo"), Archive: todoA, Kind: Base, Flaws: []Stated{}, Cases: []Case{}},
 		}},
 		Corpus{Name: "drafts", Type: "Drafts", Perturbations: []Perturbation{}, Tests: []string{"lint"}, Rows: []Row{}},
 	)

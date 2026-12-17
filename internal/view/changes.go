@@ -3,6 +3,8 @@ package view
 import (
 	"cmp"
 	"slices"
+
+	"github.com/sdboyer/hypercase/archive"
 )
 
 // Changes are what changed between a base revision and the model's, the
@@ -255,10 +257,11 @@ type Unreached struct {
 // A MemberChange is one variant of a hypercase that changed.
 type MemberChange struct {
 	// Input is the variant, by Variant.Input, and Kind and Name its kind and
-	// name, from whichever revision has it, the head first. Address is
-	// its case's address, which a page opens whether the head has the case
-	// or only the base does.
+	// name, from whichever revision has it, the head first; id is the
+	// address Input writes out. Address is its case's address, which a
+	// page opens whether the head has the case or only the base does.
 	Input   string `json:"input"`
+	id      archive.CaseID
 	Address string `json:"address"`
 	Kind    string `json:"kind"`
 	Name    string `json:"name,omitempty"`
@@ -487,7 +490,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 		}
 	}
 	compare := func(k key, b, h side) {
-		var variants []string
+		var variants []archive.CaseID
 		seen := map[string]bool{}
 		for _, s := range []side{h, b} {
 			if s.input == nil {
@@ -496,7 +499,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 			for _, v := range s.input.Variants {
 				if !seen[v.Input] {
 					seen[v.Input] = true
-					variants = append(variants, v.Input)
+					variants = append(variants, v.id)
 				}
 			}
 		}
@@ -504,7 +507,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 		for _, c := range variants {
 			if mc, ok := memberChange(c, k.test, b, h, byCase); ok {
 				hc.Members = append(hc.Members, mc)
-				placed[[2]string{c, k.test}] = true
+				placed[[2]string{mc.Input, k.test}] = true
 			}
 		}
 		if len(hc.Members) > 0 {
@@ -929,13 +932,14 @@ func standingOf(s side, variant, test string) (string, *Case) {
 	return standing, nil
 }
 
-// memberChange returns what changed of one variant of a hypercase, and
-// whether anything did. cases are the report's changes, by input and
-// test.
-func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChange) (MemberChange, bool) {
+// memberChange returns what changed of one variant of a hypercase, by
+// its address, and whether anything did. cases are the report's changes,
+// by input and test.
+func memberChange(id archive.CaseID, test string, b, h side, cases map[[2]string]CaseChange) (MemberChange, bool) {
+	variant := id.String()
 	from, bcase := standingOf(b, variant, test)
 	to, hcase := standingOf(h, variant, test)
-	mc := MemberChange{Input: variant, Address: caseAddress(variant, test), From: from, To: to, Kinds: []string{}, FromGap: Text{}, ToGap: Text{}, Files: []FileChange{}}
+	mc := MemberChange{Input: variant, id: id, Address: caseAddress(id, test), From: from, To: to, Kinds: []string{}, FromGap: Text{}, ToGap: Text{}, Files: []FileChange{}}
 	for _, s := range []side{h, b} {
 		if s.input == nil {
 			continue

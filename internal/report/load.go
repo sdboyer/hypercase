@@ -129,10 +129,11 @@ type inputKey struct {
 	in              archive.InputID
 }
 
+// id is the input's address.
+func (k inputKey) id() archive.CaseID { return archive.NewCaseID(k.corpus, k.archive, k.in, "") }
+
 // String is the input's address, as a case's name has it.
-func (k inputKey) String() string {
-	return archive.NewCaseID(k.corpus, k.archive, k.in, "").String()
-}
+func (k inputKey) String() string { return k.id().String() }
 
 // compare orders inputs by corpus, then archive, then as
 // [archive.InputID.Compare] does within the archive. So an archive's
