@@ -103,6 +103,29 @@ func TestReadsStated(t *testing.T) {
 	s.done()
 }
 
+// TestKnownGapStaleReads records what happens to a known gap whose
+// committed outcome lists a flaw its input doesn't state, as one committed
+// when an outcome listed every flaw its test read may: its run's outcome
+// differs in its reads alone, so the case fails, and no update rewrites
+// it. Once a person deletes the outcome, the next update adds it. #203
+// asks whether an update should rewrite such an outcome itself.
+func TestKnownGapStaleReads(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "empty")
+	const negative = "testdata/script/negative.txtar"
+	s.write(negative, []byte("A1 is a negative number, on which the code wrongly errs.\n-- in/do/error --\nA1: unexpected \"-\"\n-- gaps --\necho A negative number is valid, and evaluates to itself. Waits on sheets#3.\n-- out/echo/error.txt --\nA1: unexpected \"-\"\n-- out/echo/failure --\nan error, and the input states none of circular, dangling: A1: unexpected \"-\"\n-- out/echo/inputs --\nerror.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n"), "a known gap whose outcome lists flaws its input doesn't state")
+	stale := s.read(negative)
+	want := "out/echo/outcome differs (-committed +got):\n  failed\n- reads circular dangling\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
+	s.fails(s.update("judged"), want)
+	s.same(negative, stale)
+	s.fails(s.normal("judged"), want)
+	s.edit(negative, "delete the known gap's outcome", drop("out/echo/outcome"))
+	s.passes(s.update("judged"))
+	s.hasSections(negative, map[string]string{"out/echo/outcome": "failed\n"})
+	s.passes(s.normal("judged"))
+	s.done()
+}
+
 // TestOutcomeFailures: a case whose code, classifier or probe gives what
 // an outcome can't hold fails, naming it, and so does a classifier or a
 // Codes that fails or panics, whether or not a gap marks the case.

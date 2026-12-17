@@ -1390,12 +1390,14 @@ func TestFlawWords(t *testing.T) {
 	}
 
 	// calc reads circular, dangling and malformed, of which csv/prices
-	// states none and csv/loop states circular.
+	// states none and csv/loop states circular. import reads none of them,
+	// and so none of the flaws csv/loop states.
 	reads := `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'reads'); return d ? d.querySelector('.val').textContent : ''; })()`
 	for _, tt := range []struct{ input, test, want string }{
-		{"csv/prices", "evaluate", "no flaw the input states"},
-		{"csv/prices", "calc", "no flaw the input states"},
+		{"csv/prices", "evaluate", "none of the flaws the input states"},
+		{"csv/prices", "calc", "none of the flaws the input states"},
 		{"csv/loop", "calc", "circular"},
+		{"csv/loop", "import", "none of the flaws the input states"},
 	} {
 		c := caseOf(t, rowOf(t, m, tt.input), tt.test)
 		do(t, ctx, load(link(page, c.Address, "", "")))

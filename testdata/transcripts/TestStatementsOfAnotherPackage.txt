@@ -5,9 +5,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-circular
         shout: Does what the input's shout/ tree says.
         gaps, line 1, marks the case: "shout A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/shout/outcome differs (-committed +got):
-          failed
-        - reads circular
         out/shout/values.txt differs (-committed +got):
         - A1 SIX
         + A1 SEVEN
@@ -43,7 +40,6 @@ A1 6
 A1 is not SIX.
 -- out/shout/outcome --
 failed
-reads circular
 -- out/shout/values.txt --
 A1 SIX
 $ go test  # pkg-a
@@ -61,9 +57,6 @@ $ go test ./b  # pkg-b-circular
         shout: Does what the input's shout/ tree says.
         gaps, line 1, marks the case: "shout A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/shout/outcome differs (-committed +got):
-          failed
-        - reads circular
         out/shout/values.txt differs (-committed +got):
         - A1 SIX
         + A1 SEVEN

@@ -2941,8 +2941,7 @@ lists `codes`.
 - It is the test's verdict: `passed`, `failed`, `panicked`,
   `stopped <lift>` or `skipped <why>`. The first word is the state, and the
   rest of the line is detail. A `codes` line follows where the case has an
-  error with codes, and a `reads` line where its test read a flaw its
-  input states.
+  error with codes, and a `reads` line where its test read flaws.
 - Whether the code erred is no part of the verdict: it shows as the
   presence of `error.txt`. A case may pass with one, as `loop`'s `evaluate`
   does at step 4, and fail with none, as it does after the change that
@@ -2998,16 +2997,9 @@ lists `codes`.
 - Then, where a passed or a failed case has an error that `Codes` gives
   codes, the error a suite's test wrote or a lift's `Run` returned, `codes`
   and those codes, sorted byte by byte, each once, each after a space.
-- Then `reads` and the flaws the input states that the test read, by
-  name, sorted byte by byte, each once, each after a space, where there
-  are any. A stopped or a skipped case ran nothing, and has none. A flaw
-  the input doesn't state is left out, though the test read it: `t.Has`
-  reports it absent, so the outcome would say nothing of it that the
-  input's `flaws` don't. So a case's outcome changes when its test starts
-  or stops reading a flaw its input states, and not when it starts or
-  stops reading any other. Trade-off: a flaw a test starts reading moves
-  only the outcomes of the inputs that state it, at the cost of no file
-  listing every flaw a test reads, which its code says.
+- Then `reads` and the flaws the test read, by name, sorted byte by
+  byte, each once, each after a space, where it read any. A stopped or a
+  skipped case ran nothing, and has none.
 - A code has no space, semicolon, carriage return or newline. A reason or a
   classifier's detail is one line, not empty, with no space at either end,
   and has no semicolon, which joins an outcome's lines when a report shows
