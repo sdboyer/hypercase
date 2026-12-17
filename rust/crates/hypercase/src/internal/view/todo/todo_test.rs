@@ -570,30 +570,36 @@ fn test_todo_keys() {
 }
 
 /// Go: TestTodoMissingTakes. A perturbation whose variant is missing takes
-/// every change of its variant, which is no case to approve.
+/// every change of its variant, which is no case to approve. Its item, of
+/// no case, is keyed by its list, its group and the variant's address.
 #[test]
 fn test_todo_missing_takes() {
+    const SPILL: &str = "sheet/divide/perturbation/spill";
     let (base, mut head) = (sheets(), sheets_todo());
     head.changes = Some(compare(
         &base,
         &head,
-        &ranked(
-            KIND_DISAPPEARED,
-            "sheet/divide/perturbation/spill",
-            &["calc", "parse"],
-        ),
+        &ranked(KIND_DISAPPEARED, SPILL, &["calc", "parse"]),
     ));
     let td = todo_of(head);
     for l in &td.lists {
         for g in &l.groups {
             for c in &g.cases {
+                if c.input != SPILL {
+                    continue;
+                }
                 assert!(
-                    c.input != "sheet/divide/perturbation/spill"
-                        || l.kind == TODO_NO_OUTCOME && g.kind == TODO_GROUP_MISSING,
+                    l.kind == TODO_NO_OUTCOME && g.kind == TODO_GROUP_MISSING,
                     "spill's variant, missing, is in {} {} too, under {:?}",
                     l.kind,
                     g.kind,
                     c.test
+                );
+                let want = format!("{} {} {SPILL}", l.kind, g.kind);
+                assert_eq!(
+                    c.key, want,
+                    "spill's variant, missing, has the key {:?}, want {:?}",
+                    c.key, want
                 );
             }
         }

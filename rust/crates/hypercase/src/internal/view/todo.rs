@@ -389,7 +389,11 @@ impl<'m> Todoer<'m> {
         (tc.l, tc.r) = self.judge(&tc, files);
         tc.key = tc.address.clone();
         if tc.key.is_empty() {
-            tc.key = format!("{kind} {group} {}#{}", tc.input, tc.test);
+            tc.key = if tc.test.is_empty() {
+                format!("{kind} {group} {}", tc.input)
+            } else {
+                format!("{kind} {group} {}#{}", tc.input, tc.test)
+            };
         }
         if !tc.test.is_empty() {
             self.taken.insert((tc.input.clone(), tc.test.clone()));
