@@ -103,8 +103,10 @@ func TestNestedModule(t *testing.T) {
 }
 
 // TestSkippedDirectory: a directory go test ./... skips is no package's,
-// so a registry file there is none the report reads. Run there, it shows
-// the module-root corpus, as from any directory with no registry.
+// so a registry file there is none the report or the view reads. Run
+// there, they refuse it, saying why, as strip does. With no registry file
+// there, the report shows the module-root corpus, as from any directory
+// with no registry.
 func TestSkippedDirectory(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -114,6 +116,23 @@ func TestSkippedDirectory(t *testing.T) {
 	files["_x/testdata/hypercase.json"] = string(stray.Marshal())
 	files["testdata/p/testdata/hypercase.json"] = string(stray.Marshal())
 	c := revisions(t, g, module(nil), files)
+	for _, dir := range []string{"_x", "testdata/p"} {
+		skips := map[string]string{
+			"_x":         "go test ./... skips _x: it skips each directory whose name starts with . or _",
+			"testdata/p": "go test ./... skips testdata, and testdata/p below it: it skips each directory named testdata",
+		}[dir]
+		refused := "hypercase %s: " + skips + ", so the current directory is no package's, and " + dir + "/testdata/hypercase.json at %s is no registry a run writes or the %s reads.\nName the corpus root with --root, relative to the current directory, or run the %s from the directory of a package that registers it.\n"
+		fails(t, g, dir, 1, []string{"report", c[0], c[1]}, fmt.Sprintf(refused, "report", c[1], "report", "report"))
+		fails(t, g, dir, 1, []string{"view"}, fmt.Sprintf(refused, "view", "the working tree", "view", "view"))
+	}
+	// A skipped directory with no registry file, or with a directory named
+	// as one, is like any other with no registry: the report shows the
+	// module-root corpus.
+	g = gittest.New(t)
+	files = module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	files["_x/x.txt"] = "not a package\n"
+	files["testdata/p/testdata/hypercase.json/x"] = "not a registry\n"
+	c = revisions(t, g, module(nil), files)
 	want := "appeared\n  sheet/x calc: passed\n"
 	for _, dir := range []string{"_x", "testdata/p"} {
 		if got := ok(t, g, dir, "report", "--format", "text", c[0], c[1]); got != want {

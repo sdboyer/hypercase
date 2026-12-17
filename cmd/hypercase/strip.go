@@ -413,12 +413,22 @@ func findCorpusRoot(dir, given string) (string, error) {
 	modFS := os.DirFS(mod)
 	p, data := "", []byte(nil)
 	err = fs.ErrNotExist
-	pkg, skipped := root.PackageOf(modFS, root.Rel(mod, dir))
-	if skipped == nil {
+	pkg, perr := root.PackageOf(modFS, root.Rel(mod, dir))
+	var skipped *root.SkippedError
+	switch {
+	case perr == nil:
 		p = filepath.Join(mod, filepath.FromSlash(registry.PathOf(pkg)))
 		data, err = os.ReadFile(p)
-	} else if _, serr := os.Stat(filepath.Join(root.TestdataIn(dir), registry.Name)); serr == nil {
-		return "", fmt.Errorf("%v, so the current directory is no package's, and testdata/%s in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.", skipped, registry.Name)
+	case !errors.As(perr, &skipped):
+		return "", perr
+	default:
+		stray, ok, serr := registry.Stray(modFS, skipped)
+		switch {
+		case serr != nil:
+			return "", fmt.Errorf("reading %s failed: %v, so strip can't tell whether it is a registry.\nFix what failed, or name the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, filepath.Join(mod, filepath.FromSlash(stray))), serr)
+		case ok:
+			return "", fmt.Errorf("%v, so the current directory is no package's, and testdata/%s in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.", skipped, registry.Name)
+		}
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist) && dir == mod:

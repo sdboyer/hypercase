@@ -36,6 +36,29 @@ const Name = "hypercase.json"
 // module root.
 func PathOf(p root.Pkg) string { return path.Join(p.Testdata(), Name) }
 
+// Stray returns the path a registry file would have in the directory e
+// refuses as a package's, a slash path from the root of the module fsys
+// is, and reports whether a registry file is there, as [FindFS] tells one.
+// No run writes such a file, and no reader reads it.
+func Stray(fsys fs.FS, e *root.SkippedError) (string, bool, error) {
+	p := path.Join(e.Testdata(), Name)
+	ok, err := isFile(fsys, p)
+	return p, ok, err
+}
+
+// isFile reports whether p, a slash path in fsys, is a registry file: a
+// regular file.
+func isFile(fsys fs.FS, p string) (bool, error) {
+	fi, err := fs.Stat(fsys, p)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return fi.Mode().IsRegular(), nil
+}
+
 // A Registry is what one package registers.
 type Registry struct {
 	Format int `json:"format"`
@@ -1010,10 +1033,12 @@ func FindFS(fsys fs.FS) ([]root.Pkg, error) {
 	all, walkErr := root.Packages(fsys)
 	var pkgs []root.Pkg
 	for _, p := range all {
-		if fi, err := fs.Stat(fsys, PathOf(p)); err == nil && fi.Mode().IsRegular() {
-			pkgs = append(pkgs, p)
-		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		ok, err := isFile(fsys, PathOf(p))
+		if err != nil {
 			return pkgs, err
+		}
+		if ok {
+			pkgs = append(pkgs, p)
 		}
 	}
 	return pkgs, walkErr

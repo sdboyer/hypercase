@@ -170,6 +170,10 @@ type SkippedError struct {
 	Why  string // why it skips Skip
 }
 
+// Testdata returns the testdata/ a package in the directory would have, a
+// slash path from the module root.
+func (e *SkippedError) Testdata() string { return path.Join(e.Dir, testdata) }
+
 func (e *SkippedError) Error() string {
 	if e.Skip == e.Dir {
 		return fmt.Sprintf("go test ./... skips %s: %s", e.Dir, e.Why)

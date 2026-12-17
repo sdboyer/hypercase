@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
@@ -45,6 +47,70 @@ func TestModule(t *testing.T) {
 	}
 	if !IsModuleDir(dir) || IsModuleDir(filepath.Join(dir, "a", "b")) {
 		t.Errorf("IsModuleDir: got %v for the module root and %v for a directory whose go.mod is a directory; want true and false", IsModuleDir(dir), IsModuleDir(filepath.Join(dir, "a", "b")))
+	}
+}
+
+// TestModuleAsGoFindsIt: Module finds the module root the go command
+// finds, from a directory in a module nested in another, whatever the
+// nested module's go.mod is: a file, a directory, a symbolic link to a
+// file, one that names nothing, or one that names itself. Where go.mod
+// can't be read as a file, both go on to the outer module, as the go
+// command treats any error from it as no go.mod there. It skips where no
+// go command can be run.
+func TestModuleAsGoFindsIt(t *testing.T) {
+	t.Parallel()
+	goCmd, err := exec.LookPath("go")
+	if err != nil {
+		t.Skipf("no go command can be run: %v", err)
+	}
+	for _, tt := range []struct {
+		name   string
+		make   func(goMod string) error
+		nested bool // whether the go command takes the nested module's directory as its root
+	}{
+		{"a file", func(p string) error { return os.WriteFile(p, []byte("module example.com/inner\n"), 0o644) }, true},
+		{"a directory", func(p string) error { return os.Mkdir(p, 0o755) }, false},
+		{"a link to a file", func(p string) error {
+			if err := os.WriteFile(p+".real", []byte("module example.com/inner\n"), 0o644); err != nil {
+				return err
+			}
+			return os.Symlink("go.mod.real", p)
+		}, true},
+		{"a link that names nothing", func(p string) error { return os.Symlink("none", p) }, false},
+		{"a link that names itself", func(p string) error { return os.Symlink("go.mod", p) }, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			outer := t.TempDir()
+			inner := filepath.Join(outer, "inner")
+			if err := os.Mkdir(inner, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(outer, "go.mod"), []byte("module example.com/outer\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := tt.make(filepath.Join(inner, "go.mod")); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(goCmd, "env", "GOMOD")
+			cmd.Dir = inner
+			cmd.Env = append(os.Environ(), "GOENV=off", "GOFLAGS=", "GOWORK=off", "GO111MODULE=on")
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("go env GOMOD: %v", err)
+			}
+			goRoot := mustEval(t, filepath.Dir(strings.TrimSpace(string(out))))
+			if want := mustEval(t, map[bool]string{true: inner, false: outer}[tt.nested]); goRoot != want {
+				t.Fatalf("the go command finds the module root %s, and the test expects %s", goRoot, want)
+			}
+			got, err := Module(inner)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := mustEval(t, got); got != goRoot {
+				t.Errorf("Module = %s, and the go command finds %s", got, goRoot)
+			}
+		})
 	}
 }
 

@@ -54,17 +54,19 @@ func Full(t testing.TB, typ reflect.Type) any {
 }
 
 // Populated returns a value of type typ with every field set: each string
-// "x", each value encoding/json reads as text read from "x", each map's one
-// key "*", each bool true and each number 1, each list and map with one
-// element, and each pointer pointing at one. It fails
-// the test on every unexported field, an embedded struct among them, whose
+// "x", each value encoding/json reads and writes as text read from "x",
+// each map's one key "*", each bool true and each number 1, each list and
+// map with one element, and each pointer pointing at one. It fails the
+// test on every unexported field, an embedded struct among them, whose
 // exported fields encoding/json would write as its parent's: a registry
 // type holds none. It fails it too on a field tagged "-", which
 // encoding/json doesn't write, and on a kind a registry can't hold.
 func Populated(t testing.TB, typ reflect.Type) reflect.Value {
 	t.Helper()
 	v := reflect.New(typ).Elem()
-	if u, ok := v.Addr().Interface().(encoding.TextUnmarshaler); ok {
+	// encoding/json writes a value as text only where it has MarshalText.
+	_, writesText := v.Addr().Interface().(encoding.TextMarshaler)
+	if u, ok := v.Addr().Interface().(encoding.TextUnmarshaler); ok && writesText {
 		if err := u.UnmarshalText([]byte("x")); err != nil {
 			t.Fatalf("%s doesn't read the text x: %v", typ, err)
 		}

@@ -967,6 +967,12 @@ func TestStripRoot(t *testing.T) {
 		stripFails(t, top, tt.dir, 1, nil, tt.want)
 		sameTree(t, top, files)
 	}
+	// A directory there named as a registry is no registry file, as the
+	// readers tell one, so strip says only that there is no registry.
+	files = with(stripModule(), map[string]string{"_x/testdata/hypercase.json/x": "not a registry\n"})
+	top = writeTree(t, files)
+	stripFails(t, top, "_x", 1, nil, "hypercase strip: the current directory holds no registry, testdata/hypercase.json, to say which corpus root its package's tests read, and it isn't the module root, .., where strip finds the module-root corpus.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.\n")
+	sameTree(t, top, files)
 
 	// A directory in no module, run from or named with --root.
 	out := t.TempDir()
