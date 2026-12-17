@@ -24,6 +24,8 @@ of its rules.
 "variant/cycle/out/calc"
 "variant/cycle/via/parse"
 "variant/cycle/via/parse/B1"
+"variant/cycle/in"
+"variant/cycle/out"
 -- out/names/inputs --
 sections.txt
   all inputs
@@ -95,3 +97,7 @@ passed
   refused: a product belongs under its converter, as variant/cycle/via/<converter>/<tree>/<file>
 "variant/cycle/via/parse/B1"
   refused: a product's file belongs in a tree, as variant/cycle/via/parse/<tree>/<file>
+"variant/cycle/in"
+  refused: an input belongs in a tree, as variant/cycle/in/<tree>/<file>
+"variant/cycle/out"
+  refused: an output belongs under its test, as variant/cycle/out/<test>/<file>

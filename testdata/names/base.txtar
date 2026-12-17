@@ -110,13 +110,13 @@ passed
 "sheet/A1"
   refused: sheet is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
 "in"
-  refused: an input belongs in a tree, as in<tree>/<file>
+  refused: an input belongs in a tree, as in/<tree>/<file>
 "in/A1"
   refused: an input belongs in a tree, as in/<tree>/<file>
 "in/params/x"
   refused: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none
 "out"
-  refused: an output belongs under its test, as out<test>/<file>
+  refused: an output belongs under its test, as out/<test>/<file>
 "out/calc"
   refused: an output belongs under its test, as out/<test>/<file>
 "out//x"

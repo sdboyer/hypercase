@@ -206,14 +206,24 @@ func ParseMember(name string) (Member, error) {
 // and so no file tree's, which [Conflicts] can't compare with others.
 var errNotPath = errors.New("the name is not a valid slash path")
 
+// dirOf is the directory of a name's part below in/, out/ or via/, rest,
+// as a message writes it: the name less rest, ending in a slash, a name
+// that ends at in, out or via included.
+func dirOf(name, rest string) string {
+	dir := strings.TrimSuffix(name, rest)
+	if !strings.HasSuffix(dir, "/") {
+		dir += "/"
+	}
+	return dir
+}
+
 // parseIn takes in/'s part of a name: name is the whole name, and rest its
 // part below in/.
 func (m *Member) parseIn(name, rest string) error {
 	tree, file, _ := strings.Cut(rest, "/")
-	prefix := strings.TrimSuffix(name, rest)
 	switch {
 	case file == "":
-		return fmt.Errorf("an input belongs in a tree, as %s<tree>/<file>", prefix)
+		return fmt.Errorf("an input belongs in a tree, as %s<tree>/<file>", dirOf(name, rest))
 	case tree == ParamsTree:
 		return errors.New("the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none")
 	}
@@ -226,7 +236,7 @@ func (m *Member) parseIn(name, rest string) error {
 func (m *Member) parseOut(name, rest string) error {
 	test, file, _ := strings.Cut(rest, "/")
 	if test == "" || file == "" {
-		return fmt.Errorf("an output belongs under its test, as %s<test>/<file>", strings.TrimSuffix(name, rest))
+		return fmt.Errorf("an output belongs under its test, as %s<test>/<file>", dirOf(name, rest))
 	}
 	m.test, m.path = test, file
 	return nil
@@ -237,10 +247,7 @@ func (m *Member) parseOut(name, rest string) error {
 // a name that ends at via. The product is an input view, laid out as an
 // archive's in/ is.
 func (m *Member) parseVia(name, rest string) error {
-	prefix := strings.TrimSuffix(name, rest)
-	if !strings.HasSuffix(prefix, "/") {
-		prefix += "/"
-	}
+	prefix := dirOf(name, rest)
 	converter, file, _ := strings.Cut(rest, "/")
 	tree, below, _ := strings.Cut(file, "/")
 	switch {
