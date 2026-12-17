@@ -324,6 +324,7 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 	for _, tt := range []struct{ data, want string }{
 		{"perturbation/looped calc x.\nperturbation/looped calc y.\n", "gaps, line 2: lines 1 and 2 both mark the case of perturbation/looped calc"},
 		{"perturbation/Looped calc x.\n", `gaps, line 1: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name`},
+		{"perturbation/looped/ calc x.\n", `gaps, line 1: the line starts with "perturbation/looped/", which is not perturbation/<name> for a perturbation's name`},
 		{"perturbation/looped Calc x.\n", `gaps, line 1: the line names perturbation/looped, then "Calc", which is not a test's name`},
 		{"perturbation/looped calc\n", "gaps, line 1: the line names perturbation/looped calc and has no text"},
 		{"perturbation/looped\n", `gaps, line 1: the line names perturbation/looped, then "", which is not a test's name`},
