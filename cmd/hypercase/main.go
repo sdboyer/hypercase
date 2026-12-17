@@ -100,7 +100,10 @@
 // the corpus root is the one the registry of the package in the current
 // directory records, at <b>, or at <a> where <b> has no module there, or,
 // with no registry there, the module root, from any directory of the
-// module.
+// module. A directory go test ./... skips is no package's, and has no
+// registry. A registry's corpus root that lies inside a module nested in
+// the package's is refused: report reads a corpus root's registries in the
+// module it lies in.
 //
 // strip removes update-written sections from the archives of a corpus root,
 // telling them from hand-written ones by name alone, and leaves every
@@ -153,7 +156,8 @@
 // strip's --root names the corpus root, relative to the current directory,
 // or by an absolute path. Without --root, the corpus root is the one the
 // registry of the package in the current directory records, or, at the
-// module root with no registry there, the module root. Anywhere else with
+// module root with no registry there, the module root. A directory go test
+// ./... skips is no package's, and has no registry. Anywhere else with
 // no registry, strip asks for --root, and so it does for a registry's corpus
 // root that lies inside a module nested in the package's. Before it reads
 // anything, strip fails when the testdata/ it reads first is a symbolic

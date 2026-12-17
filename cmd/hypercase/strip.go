@@ -389,12 +389,12 @@ func rerun(dir, corpusRoot string, named bool, sel strip.Selection) string {
 // findCorpusRoot returns the corpus root, from dir, an absolute path:
 // given, relative to dir; or else the one that the registry of the package
 // in dir records; or else, when dir is the module root, the module root.
-// A directory go test ./... skips is no package's, and has no registry.
-// Anywhere else with no registry, strip can't tell the package's corpus
-// root, and asks for --root. A registry's corpus root inside another
-// module, one nested in the package's, is refused, by
-// root.CorpusRoot.In: strip reads a corpus root's registries in its own
-// module, and the package's is another.
+// A directory go test ./... skips is no package's, and has no registry:
+// strip says so of a registry file there. Anywhere else with no registry,
+// strip can't tell the package's corpus root, and asks for --root. A
+// registry's corpus root inside another module, one nested in the
+// package's, is refused, by root.CorpusRoot.In: strip reads a corpus
+// root's registries in its own module, and the package's is another.
 func findCorpusRoot(dir, given string) (string, error) {
 	if given != "" {
 		p := given
@@ -413,9 +413,12 @@ func findCorpusRoot(dir, given string) (string, error) {
 	modFS := os.DirFS(mod)
 	p, data := "", []byte(nil)
 	err = fs.ErrNotExist
-	if pkg, perr := root.PackageOf(modFS, root.Rel(mod, dir)); perr == nil {
+	pkg, skipped := root.PackageOf(modFS, root.Rel(mod, dir))
+	if skipped == nil {
 		p = filepath.Join(mod, filepath.FromSlash(registry.PathOf(pkg)))
 		data, err = os.ReadFile(p)
+	} else if _, serr := os.Stat(filepath.Join(root.TestdataIn(dir), registry.Name)); serr == nil {
+		return "", fmt.Errorf("%v, so the current directory is no package's, and testdata/%s in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.", skipped, registry.Name)
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist) && dir == mod:

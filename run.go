@@ -35,6 +35,14 @@ import (
 // Without the project's update variable, Test only reads: each output is
 // compared with its golden, and the package's registry with its own. With
 // it set to 1, Test writes them.
+//
+// The package's registry is testdata/hypercase.json in its directory, and
+// the report, the view, hypercase strip and the root-package check look for
+// one only in a package go test ./... looks in. So Test refuses, and writes
+// nothing for, a package in a directory go test ./... skips: in or below a
+// directory named testdata or vendor, or one whose name starts with . or _,
+// inside the package's module. It refuses a corpus root inside a module
+// nested in the package's too, as [Root] says.
 func Test(t *testing.T) {
 	t.Helper()
 	reg.mu.Lock()

@@ -953,6 +953,21 @@ func TestStripRoot(t *testing.T) {
 	stripFails(t, top, "step09", 1, nil, "hypercase strip: testdata/hypercase.json records the corpus root sub/corp, which lies inside the module at ../sub, and not in the module at .., the package's.\nMove the corpus root out of the module at ../sub, or name it with --root, relative to the current directory or by an absolute path, to strip it as a corpus root of that module.\n")
 	sameTree(t, top, files)
 
+	// A registry file in a directory go test ./... skips, which no run
+	// writes and no reader reads: strip doesn't take its corpus root.
+	for _, tt := range []struct{ dir, want string }{
+		{"_x", "hypercase strip: go test ./... skips _x: it skips each directory whose name starts with . or _, so the current directory is no package's, and testdata/hypercase.json in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.\n"},
+		{"testdata/p", "hypercase strip: go test ./... skips testdata, and testdata/p below it: it skips each directory named testdata, so the current directory is no package's, and testdata/hypercase.json in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.\n"},
+	} {
+		files = with(stripModule(), map[string]string{
+			tt.dir + "/testdata/hypercase.json": stripRegistry("step09", sheetsVar),
+			"step09/testdata/sheet/twice.txtar": twiceFull,
+		})
+		top = writeTree(t, files)
+		stripFails(t, top, tt.dir, 1, nil, tt.want)
+		sameTree(t, top, files)
+	}
+
 	// A directory in no module, run from or named with --root.
 	out := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(out, "testdata", "sheet"), 0o755); err != nil {

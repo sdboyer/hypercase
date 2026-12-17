@@ -102,6 +102,26 @@ func TestNestedModule(t *testing.T) {
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "no registry records the corpus root .,")
 }
 
+// TestSkippedDirectory: a directory go test ./... skips is no package's,
+// so a registry file there is none the report reads. Run there, it shows
+// the module-root corpus, as from any directory with no registry.
+func TestSkippedDirectory(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	stray := moduleRegistry()
+	stray.CorpusRoot = mustRoot("elsewhere")
+	files := module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	files["_x/testdata/hypercase.json"] = string(stray.Marshal())
+	files["testdata/p/testdata/hypercase.json"] = string(stray.Marshal())
+	c := revisions(t, g, module(nil), files)
+	want := "appeared\n  sheet/x calc: passed\n"
+	for _, dir := range []string{"_x", "testdata/p"} {
+		if got := ok(t, g, dir, "report", "--format", "text", c[0], c[1]); got != want {
+			t.Errorf("in %q, the report is:\n%s\nwant:\n%s", dir, got, want)
+		}
+	}
+}
+
 // TestNestedCorpusRoot: a registry whose corpus root lies inside a module
 // nested in its package's is refused by the report and the view, run in
 // that package, as strip refuses it: they read a corpus root's registries

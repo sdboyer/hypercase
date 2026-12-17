@@ -163,9 +163,13 @@ func Use(converters ...any) Option {
 }
 
 // Root is the option that passes the package's corpus root, as a slash
-// path relative to the module root. Without it, the corpus root is the
-// module root. Corpora live under the corpus root, at testdata/<corpus>/,
-// and every package over one corpus root shares its archives.
+// path relative to the module root that [fs.ValidPath] accepts, such as
+// tutorial/step03: no element of it is empty, . or .., so it has no slash
+// at either end. Without it, the corpus root is the module root. Corpora live under the corpus root, at
+// testdata/<corpus>/, and every package over one corpus root shares its
+// archives. The corpus root lies in the package's module: [Test] refuses
+// one inside a module nested in it, as the report, the view and hypercase
+// strip read a corpus root's registries in the module it lies in.
 func Root(dir string) Option {
 	return Option{apply: func(r *registrations) {
 		if r.rootSet {
