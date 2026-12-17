@@ -85,7 +85,7 @@ func (s *sandbox) registers(registration string) {
 // circular, the update writes the case, and it passes.
 func TestSnapshotFlaws(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	s.registers("ladder")
 	rel := s.create("cycle", map[string]fs.FS{"resolve": fstest.MapFS{"error": {Data: []byte("A1 -> B1 -> A1: cycle\n")}}})
 	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case."
@@ -112,7 +112,7 @@ func TestSnapshotFlaws(t *testing.T) {
 // naming the missing description.
 func TestSnapshotDescription(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	s.registers("ladder")
 	rel := s.create("six", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}})
 	s.passes(s.update("ladder"))
@@ -128,7 +128,7 @@ func TestSnapshotDescription(t *testing.T) {
 // replaced input, and the next normal run compares the output against it.
 func TestSnapshotRewriteAfterUpdate(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	s.registers("ladder")
 	rel := s.create("six", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}})
 	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
@@ -167,7 +167,7 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 		{"corp", "corp", ".", "corp-a", "echo", map[string]fs.FS{"do": fstest.MapFS{"out/values.txt": {Data: []byte("A1 6\n")}}}, map[string]string{"out/echo/values.txt": "A1 6\n"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s := newSandbox(t, "")
+			s := newSandbox(t, "empty")
 			cmd := s.path("cmd/snapshot")
 			for _, d := range []string{cmd, s.path(c.rel), s.path(c.other)} {
 				if err := os.MkdirAll(d, 0o755); err != nil {
@@ -212,7 +212,7 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 // directory as it read the missing one: its output is the same.
 func TestSnapshotFailedCreate(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	cmd := s.path("cmd/snapshot")
 	for _, d := range []string{cmd, s.path("corp")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -258,7 +258,7 @@ func TestSnapshotFailedCreate(t *testing.T) {
 // does once b's registry is gone.
 func TestSnapshotUntestedRegistry(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	s.registers("ladder")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "give b its tests")
 	s.passes(s.run("b", "grid-converter", true))

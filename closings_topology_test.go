@@ -510,7 +510,7 @@ func topologyGrids() []closingGrid {
 // archive commits for the variant.
 func perturbationGrid() closingGrid {
 	tp := topology{kinds: "NB", owners: "aaa", perturbation: true}
-	g := closingGrid{name: tp.name(), archive: "testdata/top0/base.txtar", pkgs: []childRun{{pkg: "", registration: tp.registration('a')}}}
+	g := closingGrid{name: tp.name(), fixture: "empty", archive: "testdata/top0/base.txtar", pkgs: []childRun{{pkg: "", registration: tp.registration('a')}}}
 	at := topologyTree(tp.kinds, 0, len(tp.kinds)+1)
 	base := fmt.Sprintf("A chain of converters, each following its tree.\n-- in/%sA1 --\n1\n-- in/%sB1 --\n2\n", at, at)
 	g.prep = func(s *sandbox) { s.write(g.archive, []byte(base), "the topology's base") }
@@ -612,7 +612,7 @@ func (tp topology) scenarios() []topologyScenario {
 // the scenario then edits.
 func (tp topology) grid() closingGrid {
 	n := len(tp.kinds)
-	g := closingGrid{name: tp.name(), archive: "testdata/top0/base.txtar", packed: true, unowned: map[string]string{}}
+	g := closingGrid{name: tp.name(), fixture: "empty", archive: "testdata/top0/base.txtar", packed: true, unowned: map[string]string{}}
 	two := strings.Contains(tp.owners, "b")
 	g.pkgs = []childRun{{pkg: "", registration: tp.registration('a')}}
 	if two {
@@ -1322,7 +1322,7 @@ var cycleRegistrations = func() map[string]func() {
 // its cases, which no package writes then, makes every run pass.
 func TestUsedPathWayClosesCycle(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "./b is a package with tests")
 	s.write("testdata/top0/base.txtar", []byte("An input for l2, l3 and l1.\n-- in/l1/out/data/A1 --\n1\n"), "a base at Top0")
 	s.write("testdata/top1/base.txtar", []byte("An input for l2b.\n-- in/data/A1 --\n1\n"), "a base at Top1B")
@@ -1378,7 +1378,7 @@ func refusalLines(rs []usedRefusal) string {
 // update, and the grid of its packages.
 func (tp topology) sandbox(t *testing.T) (*sandbox, closingGrid) {
 	t.Helper()
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	var g closingGrid
 	for _, p := range tp.pkgs() {
 		dir := ""
@@ -1654,9 +1654,9 @@ func (br branching) register(pkg byte) {
 // update, and the grid of its packages.
 func (br branching) sandbox(t *testing.T) (*sandbox, closingGrid) {
 	t.Helper()
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "./b is a package with tests")
-	g := closingGrid{pkgs: []childRun{{pkg: "", registration: br.registration('a')}, {pkg: "b", registration: br.registration('b')}}}
+	g := closingGrid{fixture: "empty", pkgs: []childRun{{pkg: "", registration: br.registration('a')}, {pkg: "b", registration: br.registration('b')}}}
 	s.write("testdata/top0/base.txtar", []byte("Two branches of converters, each following its tree.\n-- in/l1/out/data/A1 --\n1\n-- in/l2/out/data/B1 --\n2\n"), "the branching's base at Top0")
 	for b := 1; b <= 2; b++ {
 		for _, p := range []byte("ab") {

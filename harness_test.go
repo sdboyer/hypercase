@@ -113,6 +113,11 @@ type sandbox struct {
 	transcript strings.Builder
 }
 
+// newSandbox copies the fixture testdata/fixtures/<fixture> to a temp dir,
+// as it is committed. Each fixture is a module of its own, with its go.mod
+// and its root package's test file, so the copy runs as the committed
+// fixture would where it is, and empty is the fixture of nothing else. A
+// fixture of "" is an empty temp dir, for a sandbox that runs no child.
 func newSandbox(t *testing.T, fixture string) *sandbox {
 	t.Helper()
 	s := &sandbox{t: t, dir: t.TempDir()}
@@ -128,33 +133,26 @@ func newSandbox(t *testing.T, fixture string) *sandbox {
 		s.dirs = append(s.dirs, real)
 	}
 	slices.SortFunc(s.dirs, func(a, b string) int { return len(b) - len(a) })
+	if fixture == "" {
+		return s
+	}
 	src := filepath.Join("testdata", "fixtures", fixture)
-	if fixture != "" {
-		err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			rel, _ := filepath.Rel(src, p)
-			dst := filepath.Join(s.dir, rel)
-			if d.IsDir() {
-				return os.MkdirAll(dst, 0o755)
-			}
-			data, err := os.ReadFile(p)
-			if err != nil {
-				return err
-			}
-			return os.WriteFile(dst, data, 0o644)
-		})
+	err = filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			t.Fatal(err)
+			return err
 		}
-	}
-	if err := os.WriteFile(filepath.Join(s.dir, "go.mod"), []byte("module example.com/fixture\n\ngo 1.27\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// The root package's test file: the root-package check requires one
-	// beside every registry. A fixture's other packages commit their own.
-	if err := os.WriteFile(filepath.Join(s.dir, "corpus_test.go"), []byte(packageTestFile), 0o644); err != nil {
+		rel, _ := filepath.Rel(src, p)
+		dst := filepath.Join(s.dir, rel)
+		if d.IsDir() {
+			return os.MkdirAll(dst, 0o755)
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(dst, data, 0o644)
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	return s

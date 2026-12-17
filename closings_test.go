@@ -409,7 +409,7 @@ type reach struct {
 // run runs one scenario, and the runs after it that its closings' claims
 // need, judges it, and returns what its notes reach.
 func (g closingGrid) run(t *testing.T, clean map[string][]byte, sc gridScenario, kinds map[int]string) reach {
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	for _, p := range slices.Sorted(maps.Keys(clean)) {
 		s.write(p, clean[p], "the clean fixture")
 	}
@@ -464,7 +464,7 @@ func (ls childLogs) log(t *testing.T, s *sandbox) {
 // variant, as run judges its one, and returns what the notes of each that
 // ran reach, by its name.
 func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[int]string) map[string]reach {
-	s := newSandbox(t, "")
+	s := newSandbox(t, "empty")
 	for _, p := range slices.Sorted(maps.Keys(clean)) {
 		s.write(p, clean[p], "the clean fixture")
 	}
