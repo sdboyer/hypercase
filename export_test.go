@@ -2,6 +2,7 @@ package hypercase
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"strings"
@@ -107,6 +108,18 @@ func FateVerbs(t *testing.T) []string {
 
 // FateString words a fate in an Observed, as fateWords does.
 func FateString(f updateFate) string { return fateWords(f) }
+
+// RootRefusal returns what Register panics with when a package passes dir
+// to Root, or "" when Root takes it.
+func RootRefusal(dir string) (refusal string) {
+	defer func() {
+		if v := recover(); v != nil {
+			refusal = fmt.Sprint(v)
+		}
+	}()
+	Root(dir).apply(&registrations{})
+	return ""
+}
 
 func observeTo(path string) {
 	var mu sync.Mutex

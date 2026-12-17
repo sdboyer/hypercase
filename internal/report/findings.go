@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
 )
 
@@ -64,8 +63,7 @@ func (s *snapshot) noFindings(its string) string {
 // this revision. A package's problems are listed by path.
 func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
 	for _, f := range regs {
-		pkg := path.Dir(path.Dir(f.path))
-		dir := path.Join(pkg, "testdata", archive.ChecksDir)
+		pkg, dir := f.pkg, f.findings
 		entries, err := fs.ReadDir(tree, dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("reading %s at %s: %w", dir, s.rev.Name, err)

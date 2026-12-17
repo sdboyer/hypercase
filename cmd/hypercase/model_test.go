@@ -119,7 +119,7 @@ func TestTwoRoots(t *testing.T) {
 	t.Parallel()
 	root := func(dir string, archive, desc string) map[string]string {
 		reg := moduleRegistry()
-		reg.CorpusRoot = dir
+		reg.CorpusRoot = mustRoot(dir)
 		reg.Suites = []registry.Suite{{Name: "calc", Description: desc, Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}
 		return map[string]string{
 			dir + "/testdata/hypercase.json":   string(reg.Marshal()),
@@ -185,7 +185,7 @@ func TestProblems(t *testing.T) {
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"}}
 	reg.Properties = []registry.Property{{Name: "circular", Description: "Some cell refers back to itself."}}
-	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", Types: reg.Types,
+	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), Types: reg.Types,
 		Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
 	files := module(map[string]string{
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n" +
@@ -433,7 +433,7 @@ func TestPageDescribeConflict(t *testing.T) {
 	ra := moduleRegistry()
 	ra.Suites[0].Outputs = []registry.Output{{Pattern: "stdout.txt", Description: "What calc prints, at a.", Inputs: registry.InputsAll}}
 	ra.Suites[0].Classifier = &registry.Classifier{Name: "slow", Description: "Adds slow, at a."}
-	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".",
+	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."),
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
 	const x = "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"
 	a := module(map[string]string{"x": x})

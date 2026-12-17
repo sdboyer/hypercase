@@ -67,7 +67,7 @@ func TestPageStatements(t *testing.T) {
 			wants = append(wants, want{"csv", converter.Name, "via/" + converter.Name + "/sheet/" + s + "-*", statementSentence(s, supplied)})
 		}
 		reg := registry.Registry{
-			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: supplied, Positions: supplied,
+			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), RootPackage: supplied, Positions: supplied,
 			Types: []registry.Type{csv, sheet}, Converters: []registry.Converter{converter}, Suites: []registry.Suite{suite},
 		}
 		dir := map[bool]string{true: "", false: "unsupplied/"}[supplied]
@@ -77,7 +77,7 @@ func TestPageStatements(t *testing.T) {
 	// records Positions supplied.
 	moved := func(positions bool, outputs ...registry.Output) string {
 		return string(registry.Registry{
-			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", Positions: positions, Types: []registry.Type{sheet},
+			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), Positions: positions, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
 		}.Marshal())
 	}

@@ -13,7 +13,8 @@ import (
 // through nested structs, pointers, lists and maps: an embedded struct's
 // keys among its parent's, a field with no tag by its Go name, one tagged
 // only with options by its Go name too, and one tagged "-," as "-". A map
-// of empty structs holds its key, and a number of each kind holds one.
+// of empty structs has its key, and a number of each kind has one. A value
+// encoding/json reads as text, whatever its fields, is one key.
 func TestKeyPaths(t *testing.T) {
 	type inner struct {
 		A string `json:"a"`
@@ -44,18 +45,33 @@ func TestKeyPaths(t *testing.T) {
 		Uintptr uintptr             `json:"uintptr"`
 		F32     float32             `json:"f32"`
 		F64     float64             `json:"f64"`
+		Text    text                `json:"text"`
 	}
-	want := []string{"-", "Opts", "Plain", "count", "e", "f32", "f64", "i16", "i32", "i64", "i8", "list", "list[].a", "map", "map.*", "map.*.a", "nested", "nested.a", "ptr", "ptr.a", "set", "set.*", "u", "u16", "u32", "u64", "u8", "uintptr"}
+	want := []string{"-", "Opts", "Plain", "count", "e", "f32", "f64", "i16", "i32", "i64", "i8", "list", "list[].a", "map", "map.*", "map.*.a", "nested", "nested.a", "ptr", "ptr.a", "set", "set.*", "text", "u", "u16", "u32", "u64", "u8", "uintptr"}
 	if got := KeyPaths(t, reflect.TypeFor[entry]()); !slices.Equal(got, want) {
 		t.Errorf("KeyPaths:\n got %q\nwant %q", got, want)
 	}
 }
 
+// text is a value encoding/json reads and writes as text, whose field is
+// unexported.
+type text struct{ s string }
+
+func (x text) MarshalText() ([]byte, error)  { return []byte(x.s), nil }
+func (x *text) UnmarshalText(b []byte) error { x.s = string(b); return nil }
+
+// readsText is a value encoding/json reads as text, and writes as an
+// object of its fields, since it has no MarshalText.
+type readsText struct{ s string }
+
+func (x *readsText) UnmarshalText(b []byte) error { x.s = string(b); return nil }
+
 // TestPopulatedRefuses: Populated fails the test, and doesn't panic, on
 // every unexported field, an embedded struct whose exported fields
 // encoding/json writes among them, on a field tagged "-", which it
 // doesn't, through a pointer, a list or a map too, and on a kind a
-// registry can't hold.
+// registry can't hold. A value encoding/json reads as text, and doesn't
+// write as text, is written as its fields, so they are checked too.
 func TestPopulatedRefuses(t *testing.T) {
 	type unexported struct {
 		A string `json:"a"`
@@ -97,6 +113,7 @@ func TestPopulatedRefuses(t *testing.T) {
 		{reflect.TypeFor[keyed](), "no registry key of map[int]string"},
 		{reflect.TypeFor[complexed](), "no registry value of complex128"},
 		{reflect.TypeFor[anything](), "no registry value of interface {}"},
+		{reflect.TypeFor[readsText](), "the unexported field s of registrytest.readsText: a registry type holds none"},
 	} {
 		if got := fatal(t, func(tb testing.TB) { Populated(tb, c.typ) }); got != c.want {
 			t.Errorf("Populated of %s fails with %q, want %q", c.typ, got, c.want)

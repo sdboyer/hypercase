@@ -9,6 +9,7 @@ import (
 
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // TestChangeClosedGap: a changed case that a gap marks at A, and
@@ -96,7 +97,7 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	tree := fstest.MapFS{"testdata/sheet/negative.txtar": {Data: []byte(negative)}}
-	s, err := load(command, true, Rev{Name: name}, tree, ".", []found{{path: "testdata/hypercase.json", reg: reg}})
+	s, err := load(command, true, Rev{Name: name}, tree, atModuleRoot, []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,13 +127,14 @@ func TestDescribeOutputsOfOnePattern(t *testing.T) {
 			}
 		}
 		reg, err := registry.Parse(registry.Registry{
-			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-			Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
+			CorpusRoot: introot.ModuleRoot(),
+			Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
+			Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
 		}.Marshal())
 		if err != nil {
 			t.Fatal(err)
 		}
-		s, err := load(command, true, Rev{Name: name}, fstest.MapFS{}, ".", []found{{path: "testdata/hypercase.json", reg: reg}})
+		s, err := load(command, true, Rev{Name: name}, fstest.MapFS{}, atModuleRoot, []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}})
 		if err != nil {
 			t.Fatal(err)
 		}

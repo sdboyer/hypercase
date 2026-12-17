@@ -28,6 +28,7 @@ type snapshot struct {
 	compares bool
 	rev      Rev
 	root     string // the corpus root, as a slash path from the top of the repository
+	loc      located
 	links    []registry.IssueLink
 	// linkRegs holds the registries that give each link pattern, by path.
 	linkRegs map[string][]string
@@ -321,9 +322,12 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 }
 
 // A found registry is one of the corpus root's, as a revision commits it.
+// Its paths are from the top of the repository.
 type found struct {
-	path string // from the top of the repository
-	reg  *registry.Registry
+	path     string // the registry
+	pkg      string // its package's directory
+	findings string // its package's findings directory
+	reg      *registry.Registry
 }
 
 // readRegistries reads the registries of a revision's module that record
@@ -334,10 +338,8 @@ type found struct {
 // *formatError, but only once it has read the rest, so a registry it
 // refuses for any other reason is refused so, whatever their order.
 // Another corpus root's registry it leaves unread, whatever its format.
-// mod is the module root and root the corpus root, as slash paths from
-// the top of the repository.
-func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found, error) {
-	sub, err := fs.Sub(tree, mod)
+func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) ([]found, error) {
+	sub, err := fs.Sub(tree, loc.mod)
 	if err != nil {
 		return nil, err
 	}
@@ -345,17 +347,16 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 	if err != nil {
 		return nil, fmt.Errorf("finding the registries at %s: %w", rev.Name, err)
 	}
-	rel := relTo(mod, root)
 	var out []found
 	var unread *formatError
 	for _, pkg := range pkgs {
-		p := path.Join(mod, pkg, "testdata", registry.Name)
+		p := loc.at(registry.PathOf(pkg))
 		data, err := fs.ReadFile(tree, p)
 		if err != nil {
 			return nil, fmt.Errorf("reading %s at %s: %w", p, rev.Name, err)
 		}
 		h, perr := registry.Peek(data)
-		if perr == nil && h.CorpusRoot != rel {
+		if perr == nil && h.CorpusRoot != loc.root {
 			continue
 		}
 		g, err := registry.ParseAny(data)
@@ -372,7 +373,7 @@ func readRegistries(cmd string, rev Rev, tree fs.FS, mod, root string) ([]found,
 		case err != nil:
 			return nil, unreadable(cmd, p, rev, err)
 		}
-		out = append(out, found{path: p, reg: g})
+		out = append(out, found{path: p, pkg: loc.at(pkg.Dir()), findings: loc.at(pkg.Findings()), reg: g})
 	}
 	if unread != nil {
 		return nil, unread
@@ -431,14 +432,14 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 // load reads the corpus root at a revision, from the registries that
 // record it, for cmd, the command, which compares the revision with
 // another where compares says so: every archive in the corpora they
-// declare, and each of their packages' findings files. root is the corpus
-// root, as a slash path from the top of the repository.
-func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
+// declare, and each of their packages' findings files.
+func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []found) (*snapshot, error) {
 	s := &snapshot{
 		cmd:            cmd,
 		compares:       compares,
 		rev:            rev,
-		root:           root,
+		root:           loc.path,
+		loc:            loc,
 		linkRegs:       map[string][]string{},
 		types:          map[string]string{},
 		tests:          map[string]*aTest{},
@@ -541,7 +542,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []fo
 		}
 	}
 	for _, corpus := range slices.Sorted(maps.Keys(declared)) {
-		dir := path.Join(root, "testdata", corpus)
+		dir := loc.at(loc.root.Corpus(corpus))
 		entries, err := fs.ReadDir(tree, dir)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue // a declared directory that doesn't exist yet
@@ -942,7 +943,7 @@ func (s *snapshot) unclaimedTests() {
 		if n := count[k]; n > 1 {
 			cases = fmt.Sprintf("%d cases", n)
 		}
-		s.problem(path.Join(s.root, "testdata", k[0])+"/", fmt.Sprintf("the directory holds %s of the test %s, and no registry claims a test of that name over it.", cases, k[1]))
+		s.problem(s.loc.at(s.loc.root.Corpus(k[0]))+"/", fmt.Sprintf("the directory holds %s of the test %s, and no registry claims a test of that name over it.", cases, k[1]))
 	}
 }
 

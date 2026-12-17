@@ -12,6 +12,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/erase"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // Register registers what a package declares to hypercase: its project,
@@ -162,18 +163,23 @@ func Use(converters ...any) Option {
 }
 
 // Root is the option that passes the package's corpus root, as a slash
-// path relative to the module root. Without it, the corpus root is the
-// module root. Corpora live under the corpus root, at testdata/<corpus>/,
-// and every package over one corpus root shares its archives.
+// path relative to the module root that [fs.ValidPath] accepts, such as
+// tutorial/step03: no element of it is empty, . or .., so it has no slash
+// at either end. Without it, the corpus root is the module root. Corpora live under the corpus root, at
+// testdata/<corpus>/, and every package over one corpus root shares its
+// archives. The corpus root lies in the package's module: [Test] refuses
+// one inside a module nested in it, as the report, the view and hypercase
+// strip read a corpus root's registries in the module it lies in.
 func Root(dir string) Option {
 	return Option{apply: func(r *registrations) {
 		if r.rootSet {
 			refuse(fmt.Sprintf("Register was given hypercase.Root a second time, with %q. A package has one corpus root; pass it once.", dir))
 		}
-		if !fs.ValidPath(dir) {
+		c, err := introot.ParseCorpusRoot(dir)
+		if err != nil {
 			refuse(fmt.Sprintf("hypercase.Root was given %q, which is not a slash path relative to the module root, such as walkthrough/step05. Pass the corpus root's path.", dir))
 		}
-		r.root, r.rootSet = dir, true
+		r.root, r.rootSet = c, true
 	}}
 }
 
@@ -194,7 +200,7 @@ func RootPackage() Option {
 
 // reg holds what the package registered. A test binary is one package, so
 // the registry is the package's.
-var reg = registrations{root: "."}
+var reg = registrations{root: introot.ModuleRoot()}
 
 type registrations struct {
 	mu      sync.Mutex
@@ -209,7 +215,7 @@ type registrations struct {
 	// ownedPerturbations are the perturbations given to Own.
 	ownedPerturbations []*perturbation
 	checks             []Check
-	root               string // the corpus root, relative to the module root
+	root               introot.CorpusRoot
 	rootSet            bool
 	rootPackage        bool
 }

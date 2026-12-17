@@ -12,6 +12,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/root"
 )
 
@@ -71,7 +72,7 @@ const testFile = "corpus_test.go"
 // package's _test.go file.
 func writeRegistry(t *testing.T, pkg, rel string) {
 	t.Helper()
-	writeRegistryOf(t, pkg, registry.Registry{CorpusRoot: rel, Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
+	writeRegistryOf(t, pkg, registry.Registry{CorpusRoot: mustRoot(rel), Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
 }
 
 // writeRegistryOf writes g as the registry of the package directory pkg,
@@ -197,4 +198,13 @@ func names(ss []archive.Section) []string {
 		ns = append(ns, s.Name)
 	}
 	return ns
+}
+
+// mustRoot is the corpus root s, which the test states.
+func mustRoot(s string) introot.CorpusRoot {
+	c, err := introot.ParseCorpusRoot(s)
+	if err != nil {
+		panic(err)
+	}
+	return c
 }

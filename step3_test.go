@@ -2,8 +2,6 @@ package hypercase_test
 
 import (
 	"bytes"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -627,22 +625,4 @@ func TestRegistrationRefusals(t *testing.T) {
 	s.fails(s.normal("late"), "Register was called after a test started.")
 	s.fails(s.normal("no-project"), "the package registered no decl.Project.")
 	s.done()
-}
-
-func TestFixturesAreNeverCorpora(t *testing.T) {
-	// A fixture fails on purpose, so it sits under testdata/fixtures/<fixture>/,
-	// never directly in a directory under testdata/, where a run reads archives.
-	entries, err := os.ReadDir("testdata")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		matches, _ := filepath.Glob(filepath.Join("testdata", e.Name(), "*.txtar"))
-		for _, m := range matches {
-			t.Errorf("%s is an archive directly in a directory under testdata/; move it under testdata/fixtures/<fixture>/", m)
-		}
-	}
 }

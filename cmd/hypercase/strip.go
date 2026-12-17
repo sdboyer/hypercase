@@ -113,9 +113,10 @@ type stripped struct {
 	problem    bool
 }
 
-// ownRegistry is a registry that records the corpus root being stripped.
+// ownRegistry is a registry that records the corpus root being stripped,
+// and its package's findings directory.
 type ownRegistry struct {
-	path, pkg string
+	path, findings string
 }
 
 // stripRoot strips the corpus root given, relative to dir, or else the one
@@ -142,7 +143,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			first = filepath.Join(dir, first)
 		}
 	}
-	link := filepath.Join(first, "testdata")
+	link := root.TestdataIn(first)
 	if fi, err := os.Lstat(link); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
 		reason, it := walk.LinkReason(link, []string{link}, func(p string) string { return root.Rel(first, p) })
 		// Run again with no --root inside a module, away from its root,
@@ -163,7 +164,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 	// A symbolic link in place of the corpus root's testdata/, which the
 	// registry read first may name, is refused below, whatever it names.
-	td := filepath.Join(corpusRoot, "testdata")
+	td := root.TestdataIn(corpusRoot)
 	tdInfo, err := os.Lstat(td)
 	if err != nil || !tdInfo.IsDir() && tdInfo.Mode()&fs.ModeSymlink == 0 {
 		return fail("%s holds no testdata/ directory, so it is no corpus root.\nName the corpus root with --root, relative to the current directory or by an absolute path.", corpusRoot)
@@ -172,9 +173,14 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	if err != nil {
 		return fail("finding the module root of %s failed: %v.\nName a corpus root inside a Go module with --root, relative to the current directory or by an absolute path.", corpusRoot, err)
 	}
-	rootRel := root.Rel(mod, corpusRoot)
-	rootName := "the corpus root " + rootRel
-	if rootRel == "." {
+	// corpusRoot is below mod, which root.Module found from it, so its
+	// path from there is a corpus root.
+	rootRel, err := root.ParseCorpusRoot(root.Rel(mod, corpusRoot))
+	if err != nil {
+		return fail("%v", err)
+	}
+	rootName := "the corpus root " + rootRel.String()
+	if rootRel == root.ModuleRoot() {
 		rootName = "the module-root corpus"
 	}
 	rel := func(p string) string { return root.Rel(corpusRoot, p) }
@@ -211,10 +217,10 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			return fail("%s can't be read as a registry: %v. So strip can't tell which corpus root it records, or the update to run. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
 		}
 		if h.CorpusRoot != rootRel {
-			others[filepath.Join(mod, filepath.FromSlash(h.CorpusRoot))] = true
+			others[filepath.Join(mod, filepath.FromSlash(h.CorpusRoot.String()))] = true
 			continue
 		}
-		own = append(own, ownRegistry{path: f.Path, pkg: f.Pkg})
+		own = append(own, ownRegistry{path: f.Path, findings: filepath.Join(mod, filepath.FromSlash(f.Package.Findings()))})
 		if h.UpdateVar != "" {
 			vars[h.UpdateVar] = append(vars[h.UpdateVar], rel(f.Path))
 		}
@@ -317,12 +323,12 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		// *.txtar file is left as it was, so that a strip run again, once
 		// it is fixed, moved into a corpus's directory or deleted, reads
 		// the registries as this one did.
-		lock := filepath.Join(td, archive.LockFile)
+		lock := root.LockIn(corpusRoot)
 		for _, g := range own {
 			left := false
-			ps, err := findings(g.pkg)
+			ps, err := findings(g.findings)
 			if err != nil {
-				add(filepath.Join(g.pkg, "testdata", archive.ChecksDir), fmt.Sprintf("left as it was: reading it failed: %v. Fix what failed, then run %s again.", err, again), true)
+				add(g.findings, fmt.Sprintf("left as it was: reading it failed: %v. Fix what failed, then run %s again.", err, again), true)
 				left = true
 			}
 			for _, p := range ps {
@@ -383,9 +389,11 @@ func rerun(dir, corpusRoot string, named bool, sel strip.Selection) string {
 // findCorpusRoot returns the corpus root, from dir, an absolute path:
 // given, relative to dir; or else the one that the registry of the package
 // in dir records; or else, when dir is the module root, the module root.
-// Anywhere else with no registry, strip can't tell the package's corpus
-// root, and asks for --root. A registry's corpus root inside another
-// module, one nested in the package's, is refused: strip reads a corpus
+// A directory go test ./... skips is no package's, and has no registry:
+// strip says so of a registry file there. Anywhere else with no registry,
+// strip can't tell the package's corpus root, and asks for --root. A
+// registry's corpus root inside another module, one nested in the
+// package's, is refused, by root.CorpusRoot.In: strip reads a corpus
 // root's registries in its own module, and the package's is another.
 func findCorpusRoot(dir, given string) (string, error) {
 	if given != "" {
@@ -402,8 +410,26 @@ func findCorpusRoot(dir, given string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("finding the module root failed: %v.\nRun strip inside a Go module, or name the corpus root with --root, relative to the current directory or by an absolute path.", err)
 	}
-	p := filepath.Join(dir, "testdata", registry.Name)
-	data, err := os.ReadFile(p)
+	modFS := os.DirFS(mod)
+	p, data := "", []byte(nil)
+	err = fs.ErrNotExist
+	pkg, perr := root.PackageOf(modFS, root.Rel(mod, dir))
+	var skipped *root.SkippedError
+	switch {
+	case perr == nil:
+		p = filepath.Join(mod, filepath.FromSlash(registry.PathOf(pkg)))
+		data, err = os.ReadFile(p)
+	case !errors.As(perr, &skipped):
+		return "", perr
+	default:
+		stray, ok, serr := registry.Stray(modFS, skipped)
+		switch {
+		case serr != nil:
+			return "", fmt.Errorf("reading %s failed: %v, so strip can't tell whether it is a registry.\nFix what failed, or name the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, filepath.Join(mod, filepath.FromSlash(stray))), serr)
+		case ok:
+			return "", fmt.Errorf("%v, so the current directory is no package's, and testdata/%s in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.", skipped, registry.Name)
+		}
+	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist) && dir == mod:
 		return mod, nil
@@ -416,14 +442,12 @@ func findCorpusRoot(dir, given string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s can't be read as a registry: %v, so strip can't tell which corpus root it records.\nName the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, p), err)
 	}
-	if !fs.ValidPath(h.CorpusRoot) {
-		return "", fmt.Errorf("%s records the corpus root %q, which isn't a slash path relative to the module root.\nName the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, p), h.CorpusRoot)
-	}
-	corpusRoot := filepath.Join(mod, filepath.FromSlash(h.CorpusRoot))
-	if m, err := root.Module(corpusRoot); err == nil && m != mod {
+	var nested *root.NestedError
+	if errors.As(h.CorpusRoot.In(modFS), &nested) {
+		m := filepath.Join(mod, filepath.FromSlash(nested.Nested))
 		return "", fmt.Errorf("%s records the corpus root %s, which lies inside the module at %s, and not in the module at %s, the package's.\nMove the corpus root out of the module at %s, or name it with --root, relative to the current directory or by an absolute path, to strip it as a corpus root of that module.", root.Rel(dir, p), h.CorpusRoot, root.Rel(dir, m), root.Rel(dir, mod), root.Rel(dir, m))
 	}
-	return corpusRoot, nil
+	return filepath.Join(mod, filepath.FromSlash(h.CorpusRoot.String())), nil
 }
 
 // matches reports whether sel selects a section of an archive of the
@@ -478,11 +502,11 @@ func what(sel strip.Selection) string {
 	return fmt.Sprintf("perturbation/%s/out/%s/… or perturbation/%s/via/%s/…", sel.Perturbation, sel.Test, sel.Perturbation, sel.Test)
 }
 
-// findings returns the findings files in a package's testdata/checks/:
-// each regular file whose name is a check's, under the naming rule, then
-// .txt. A package with no testdata/checks/ has none.
-func findings(pkg string) ([]string, error) {
-	dir := filepath.Join(pkg, "testdata", archive.ChecksDir)
+// findings returns the findings files in dir, a package's findings
+// directory, testdata/checks/: each regular file whose name is a check's,
+// under the naming rule, then .txt. A package with no testdata/checks/ has
+// none.
+func findings(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil

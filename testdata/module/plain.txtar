@@ -1,0 +1,260 @@
+A module with a root package and two packages below it, format and
+format/csv. The root package and format record the module-root corpus, and
+format/csv records the corpus root format.
+-- in/module/go.mod --
+module example.com/sheets
+-- in/module/sheets_test.go --
+package sheets_test
+-- in/module/testdata/hypercase.json --
+{"corpusRoot": "."}
+-- in/module/format/format_test.go --
+package format_test
+-- in/module/format/testdata/hypercase.json --
+{"corpusRoot": "."}
+-- in/module/format/csv/csv_test.go --
+package csv_test
+-- in/module/format/csv/testdata/hypercase.json --
+{"corpusRoot": "format"}
+-- out/corpus-roots/inputs --
+registries.txt
+  all inputs
+-- out/corpus-roots/outcome --
+passed
+reads invalid-corpus-root nested-corpus-root
+-- out/corpus-roots/registries.txt --
+testdata/hypercase.json records the corpus root "."
+  the run: the corpus root at .
+  the readers: the corpus root at .
+format/testdata/hypercase.json records the corpus root "."
+  the run: the corpus root at .
+  the readers: the corpus root at .
+format/csv/testdata/hypercase.json records the corpus root "format"
+  the run: the corpus root at format
+  the readers: the corpus root at format
+-- out/packages/dirs.txt --
+.
+  in the module at .
+  the run writes its registry at testdata/hypercase.json
+  the readers find a registry at testdata/hypercase.json
+format
+  in the module at .
+  the run writes its registry at format/testdata/hypercase.json
+  the readers find a registry at format/testdata/hypercase.json
+format/csv
+  in the module at .
+  the run writes its registry at format/csv/testdata/hypercase.json
+  the readers find a registry at format/csv/testdata/hypercase.json
+format/csv/testdata
+  in the module at .
+  the run refuses it: go test ./... skips format/csv/testdata: it skips each directory named testdata
+  the readers find no registry at format/csv/testdata/testdata/hypercase.json
+format/testdata
+  in the module at .
+  the run refuses it: go test ./... skips format/testdata: it skips each directory named testdata
+  the readers find no registry at format/testdata/testdata/hypercase.json
+testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata: it skips each directory named testdata
+  the readers find no registry at testdata/testdata/hypercase.json
+-- out/packages/inputs --
+dirs.txt
+  all inputs
+-- out/packages/outcome --
+passed
+reads skipped-package
+-- perturbation/in-testdata/in/module/testdata/format/csv/csv_test.go --
+package csv_test
+-- perturbation/in-testdata/in/module/testdata/format/csv/testdata/hypercase.json --
+{"corpusRoot": "format"}
+-- perturbation/in-testdata/in/module/testdata/format/format_test.go --
+package format_test
+-- perturbation/in-testdata/in/module/testdata/format/testdata/hypercase.json --
+{"corpusRoot": "."}
+-- perturbation/in-testdata/in/module/testdata/sheets_test.go --
+package sheets_test
+-- perturbation/in-testdata/in/module/testdata/testdata/hypercase.json --
+{"corpusRoot": "."}
+-- perturbation/in-testdata/delete --
+module/format/csv/csv_test.go
+module/format/csv/testdata/hypercase.json
+module/format/format_test.go
+module/format/testdata/hypercase.json
+module/sheets_test.go
+module/testdata/hypercase.json
+-- perturbation/in-testdata/out/corpus-roots/inputs --
+registries.txt
+  all inputs
+-- perturbation/in-testdata/out/corpus-roots/outcome --
+passed
+reads invalid-corpus-root nested-corpus-root
+-- perturbation/in-testdata/out/corpus-roots/registries.txt --
+the readers find no registry in the tree
+-- perturbation/in-testdata/out/packages/dirs.txt --
+.
+  in the module at .
+  the run writes its registry at testdata/hypercase.json
+  the readers find a registry at testdata/hypercase.json
+testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata: it skips each directory named testdata
+  the readers find no registry at testdata/testdata/hypercase.json
+testdata/format
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/format below it: it skips each directory named testdata
+  the readers find no registry at testdata/format/testdata/hypercase.json
+testdata/format/csv
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/format/csv below it: it skips each directory named testdata
+  the readers find no registry at testdata/format/csv/testdata/hypercase.json
+testdata/format/csv/testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/format/csv/testdata below it: it skips each directory named testdata
+  the readers find no registry at testdata/format/csv/testdata/testdata/hypercase.json
+testdata/format/testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/format/testdata below it: it skips each directory named testdata
+  the readers find no registry at testdata/format/testdata/testdata/hypercase.json
+testdata/testdata
+  in the module at .
+  the run refuses it: go test ./... skips testdata, and testdata/testdata below it: it skips each directory named testdata
+  the readers find no registry at testdata/testdata/testdata/hypercase.json
+-- perturbation/in-testdata/out/packages/inputs --
+dirs.txt
+  all inputs
+-- perturbation/in-testdata/out/packages/outcome --
+passed
+reads skipped-package
+-- perturbation/nested-module/in/module/inner/format/csv/csv_test.go --
+package csv_test
+-- perturbation/nested-module/in/module/inner/format/csv/testdata/hypercase.json --
+{"corpusRoot": "format"}
+-- perturbation/nested-module/in/module/inner/format/format_test.go --
+package format_test
+-- perturbation/nested-module/in/module/inner/format/testdata/hypercase.json --
+{"corpusRoot": "."}
+-- perturbation/nested-module/in/module/inner/go.mod --
+module example.com/sheets/inner
+-- perturbation/nested-module/in/module/inner/sheets_test.go --
+package sheets_test
+-- perturbation/nested-module/in/module/inner/testdata/hypercase.json --
+{"corpusRoot": "."}
+-- perturbation/nested-module/delete --
+module/format/csv/csv_test.go
+module/format/csv/testdata/hypercase.json
+module/format/format_test.go
+module/format/testdata/hypercase.json
+module/sheets_test.go
+module/testdata/hypercase.json
+-- perturbation/nested-module/out/corpus-roots/inputs --
+registries.txt
+  all inputs
+-- perturbation/nested-module/out/corpus-roots/outcome --
+passed
+reads invalid-corpus-root nested-corpus-root
+-- perturbation/nested-module/out/corpus-roots/registries.txt --
+inner/testdata/hypercase.json records the corpus root "."
+  the run: the corpus root at inner
+  the readers: the corpus root at inner
+inner/format/testdata/hypercase.json records the corpus root "."
+  the run: the corpus root at inner
+  the readers: the corpus root at inner
+inner/format/csv/testdata/hypercase.json records the corpus root "format"
+  the run: the corpus root at inner/format
+  the readers: the corpus root at inner/format
+-- perturbation/nested-module/out/packages/dirs.txt --
+.
+  in the module at .
+  the run writes its registry at testdata/hypercase.json
+  the readers find a registry at testdata/hypercase.json
+inner
+  in the module at inner
+  the run writes its registry at inner/testdata/hypercase.json
+  the readers find a registry at inner/testdata/hypercase.json
+inner/format
+  in the module at inner
+  the run writes its registry at inner/format/testdata/hypercase.json
+  the readers find a registry at inner/format/testdata/hypercase.json
+inner/format/csv
+  in the module at inner
+  the run writes its registry at inner/format/csv/testdata/hypercase.json
+  the readers find a registry at inner/format/csv/testdata/hypercase.json
+inner/format/csv/testdata
+  in the module at inner
+  the run refuses it: go test ./... skips format/csv/testdata: it skips each directory named testdata
+  the readers find no registry at inner/format/csv/testdata/testdata/hypercase.json
+inner/format/testdata
+  in the module at inner
+  the run refuses it: go test ./... skips format/testdata: it skips each directory named testdata
+  the readers find no registry at inner/format/testdata/testdata/hypercase.json
+inner/testdata
+  in the module at inner
+  the run refuses it: go test ./... skips testdata: it skips each directory named testdata
+  the readers find no registry at inner/testdata/testdata/hypercase.json
+-- perturbation/nested-module/out/packages/inputs --
+dirs.txt
+  all inputs
+-- perturbation/nested-module/out/packages/outcome --
+passed
+reads skipped-package
+-- perturbation/underscored/in/module/_x/format/csv/csv_test.go --
+package csv_test
+-- perturbation/underscored/in/module/_x/format/csv/testdata/hypercase.json --
+{"corpusRoot": "format"}
+-- perturbation/underscored/in/module/_x/format/format_test.go --
+package format_test
+-- perturbation/underscored/in/module/_x/format/testdata/hypercase.json --
+{"corpusRoot": "."}
+-- perturbation/underscored/in/module/_x/sheets_test.go --
+package sheets_test
+-- perturbation/underscored/in/module/_x/testdata/hypercase.json --
+{"corpusRoot": "."}
+-- perturbation/underscored/delete --
+module/format/csv/csv_test.go
+module/format/csv/testdata/hypercase.json
+module/format/format_test.go
+module/format/testdata/hypercase.json
+module/sheets_test.go
+module/testdata/hypercase.json
+-- perturbation/underscored/out/corpus-roots/inputs --
+registries.txt
+  all inputs
+-- perturbation/underscored/out/corpus-roots/outcome --
+passed
+reads invalid-corpus-root nested-corpus-root
+-- perturbation/underscored/out/corpus-roots/registries.txt --
+the readers find no registry in the tree
+-- perturbation/underscored/out/packages/dirs.txt --
+.
+  in the module at .
+  the run writes its registry at testdata/hypercase.json
+  the readers find a registry at testdata/hypercase.json
+_x
+  in the module at .
+  the run refuses it: go test ./... skips _x: it skips each directory whose name starts with . or _
+  the readers find no registry at _x/testdata/hypercase.json
+_x/format
+  in the module at .
+  the run refuses it: go test ./... skips _x, and _x/format below it: it skips each directory whose name starts with . or _
+  the readers find no registry at _x/format/testdata/hypercase.json
+_x/format/csv
+  in the module at .
+  the run refuses it: go test ./... skips _x, and _x/format/csv below it: it skips each directory whose name starts with . or _
+  the readers find no registry at _x/format/csv/testdata/hypercase.json
+_x/format/csv/testdata
+  in the module at .
+  the run refuses it: go test ./... skips _x, and _x/format/csv/testdata below it: it skips each directory whose name starts with . or _
+  the readers find no registry at _x/format/csv/testdata/testdata/hypercase.json
+_x/format/testdata
+  in the module at .
+  the run refuses it: go test ./... skips _x, and _x/format/testdata below it: it skips each directory whose name starts with . or _
+  the readers find no registry at _x/format/testdata/testdata/hypercase.json
+_x/testdata
+  in the module at .
+  the run refuses it: go test ./... skips _x, and _x/testdata below it: it skips each directory whose name starts with . or _
+  the readers find no registry at _x/testdata/testdata/hypercase.json
+-- perturbation/underscored/out/packages/inputs --
+dirs.txt
+  all inputs
+-- perturbation/underscored/out/packages/outcome --
+passed
+reads skipped-package

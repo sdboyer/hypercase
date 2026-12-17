@@ -13,6 +13,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	"github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view/page"
 )
 
@@ -127,7 +128,7 @@ func mapped(data string) string {
 
 func moduleRegistry() registry.Registry {
 	return registry.Registry{
-		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true,
+		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), RootPackage: true,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: sheetsLink}},
 		Flaws:      []registry.Flaw{{Name: "circular", Description: "A loop."}},
 		Suites: []registry.Suite{
@@ -292,4 +293,13 @@ func TestMarkdownMisplacedGap(t *testing.T) {
 	holds(t, "the report", md, "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
 		"- `sheet/x` `calc`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
 		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.`+"\n")
+}
+
+// mustRoot is the corpus root s, which the test states.
+func mustRoot(s string) root.CorpusRoot {
+	c, err := root.ParseCorpusRoot(s)
+	if err != nil {
+		panic(err)
+	}
+	return c
 }

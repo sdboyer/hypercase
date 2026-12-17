@@ -62,7 +62,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 	return map[string]string{
 		"go.mod": "module example.com/sheets\n\ngo 1.27\n",
 		"step09/testdata/hypercase.json": string(registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", RootPackage: true, Codes: true, Positions: true,
+			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), RootPackage: true, Codes: true, Positions: true,
 			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
 			Converters: []registry.Converter{parse, resolve},
 			Suites:     []registry.Suite{evaluate},
@@ -70,12 +70,12 @@ func sheetsRegistries(link, codes string) map[string]string {
 		}.Marshal()),
 		"step09/testdata/checks/codes.txt": codes,
 		"step09/format/testdata/hypercase.json": string(registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
+			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Converters: []registry.Converter{used},
 			Suites:     []registry.Suite{format},
 		}.Marshal()),
 		"step09/cli/testdata/hypercase.json": string(registry.Registry{
-			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
+			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.GoType, path(),
 				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll})},
 		}.Marshal()),

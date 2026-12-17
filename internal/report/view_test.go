@@ -15,8 +15,13 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
 )
+
+// atModuleRoot is the module-root corpus of a module at the top of the
+// repository, which the tests that load a snapshot load.
+var atModuleRoot = located{path: ".", ok: true, mod: ".", root: introot.ModuleRoot()}
 
 // endStateTests are tests of each kind a model holds: declared, as a suite
 // or a converter, with or without error.txt among its outputs, with paths
@@ -196,9 +201,9 @@ func TestConflictKind(t *testing.T) {
 		Converters: []registry.Converter{converter("mixed", true)},
 		Suites:     []registry.Suite{suite("converted")},
 	}
-	regs := []found{{path: "a/testdata/hypercase.json", reg: a}, {path: "b/testdata/hypercase.json", reg: b}}
+	regs := []found{{path: "a/testdata/hypercase.json", pkg: "a", findings: "a/testdata/checks", reg: a}, {path: "b/testdata/hypercase.json", pkg: "b", findings: "b/testdata/checks", reg: b}}
 	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
-	s, err := load(command, true, Rev{Name: "a"}, tree, ".", regs)
+	s, err := load(command, true, Rev{Name: "a"}, tree, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,13 +232,13 @@ func TestViewMisplacedGaps(t *testing.T) {
 		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 		Suites:     []registry.Suite{suite("calc", "parse"), suite("format", "parse"), suite("evaluate", "parse")},
 	}
-	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
 		"-- gaps --\ncalc calc should take a sheet with no formulas\nformat format should run where parse fails\nevaluate evaluate is wrong\n" +
 		"-- out/calc/outcome --\nskipped no formulas\n" +
 		"-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n" +
 		"-- out/format/outcome --\nstopped parse\n"
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, ".", regs)
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,8 +287,8 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 		want = append(want, "sheet/x/variant/"+v+"#format")
 	}
 	slices.Sort(want)
-	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, ".", regs)
+	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,8 +324,8 @@ func TestMisplacedGapsLineOrder(t *testing.T) {
 		outs += "-- out/" + name + "/outcome --\nstopped parse\n"
 	}
 	x += "-- gaps --\n" + gaps + outs
-	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, ".", regs)
+	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +368,7 @@ func TestViewCrossChecks(t *testing.T) {
 			{Name: "failed", Description: "Lists the failed cases."},
 		},
 	}
-	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
 	kase := func(prefix, test, outcome, values string) string {
 		return "-- " + prefix + "out/" + test + "/outcome --\n" + outcome + "\n-- " + prefix + "out/" + test + "/values.txt --\n" + values + "\n"
 	}
@@ -383,7 +388,7 @@ func TestViewCrossChecks(t *testing.T) {
 		// names, and twins pairs.
 		"testdata/sheet/d.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" + kase("", "format", "passed", "A1 1") + kase("", "format-iterative", "passed", "A1 1"))},
 	}
-	s, err := load(viewCommand, false, Rev{Name: "a"}, files, ".", regs)
+	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,9 +494,9 @@ func TestNoProbeAgrees(t *testing.T) {
 		Converters: []registry.Converter{converter("twice", true), converter("ownedused", false), converter("usedtwice", false), converter("suiteused", false), converter("suiteusedopen", false)},
 		Suites:     []registry.Suite{suite("both", new(false)), suite("claimed", new(false))},
 	}
-	regs := []found{{path: "a/testdata/hypercase.json", reg: a}, {path: "b/testdata/hypercase.json", reg: b}}
+	regs := []found{{path: "a/testdata/hypercase.json", pkg: "a", findings: "a/testdata/checks", reg: a}, {path: "b/testdata/hypercase.json", pkg: "b", findings: "b/testdata/checks", reg: b}}
 	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n")}}
-	s, err := load(command, true, Rev{Name: "a"}, tree, ".", regs)
+	s, err := load(command, true, Rev{Name: "a"}, tree, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -530,13 +535,13 @@ func TestViewClosedGap(t *testing.T) {
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Suites: []registry.Suite{suite("calc"), suite("evaluate"), lint},
 	}
-	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
 		"-- gaps --\ncalc calc should fail here\nevaluate evaluate is wrong\nlint lint has no probe\n" +
 		"-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n" +
 		"-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n" +
 		"-- out/lint/outcome --\nskipped nothing to check\n"
-	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, ".", regs)
+	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -575,7 +580,7 @@ func TestViewClosedGap(t *testing.T) {
 func TestViewBaseLinks(t *testing.T) {
 	rev := func(links []registry.IssueLink, gap string, checks ...registry.Check) map[string]string {
 		reg := registry.Registry{
-			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true, IssueLinks: links, Checks: checks,
+			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true, IssueLinks: links, Checks: checks,
 			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		}
 		files := map[string]string{
@@ -658,7 +663,7 @@ func TestUnreadableAdvice(t *testing.T) {
 // is a link has no archive.
 func TestViewWorkTreeLinks(t *testing.T) {
 	reg := registry.Registry{
-		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true,
+		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true,
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n"
@@ -706,7 +711,7 @@ func TestViewWorkTreeLinks(t *testing.T) {
 // included, so one it can't read fails the view, where a commit's tree
 // has none (#123).
 func TestViewUnreadableDir(t *testing.T) {
-	reg := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true}
+	reg := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true}
 	g := gittest.New(t)
 	g.Write(map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "testdata/hypercase.json": string(reg.Marshal())})
 	g.Commit("a module")

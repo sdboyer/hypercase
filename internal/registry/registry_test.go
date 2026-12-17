@@ -18,6 +18,7 @@ import (
 
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registrytest"
+	"github.com/sdboyer/hypercase/internal/root"
 )
 
 // olderData is a registry of an older format, which only Peek reads.
@@ -142,7 +143,7 @@ func TestParse(t *testing.T) {
 // of each kind Parse checks.
 func parseNow() Registry {
 	return Registry{
-		UpdateVar: "X", CorpusRoot: ".", Positions: true,
+		UpdateVar: "X", CorpusRoot: root.ModuleRoot(), Positions: true,
 		IssueLinks: []IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/$1"}},
 		Types: []Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []Perturbation{
 			{Name: "renamed", Description: "Moves.", Gives: []string{}, Keeps: []string{"dangling", "circular"}, Probe: true},
@@ -255,7 +256,7 @@ var byHand = []struct {
 // broken by one of them, and an edited registry, given at each format that
 // has the key the check reads, is refused with the check's error.
 func TestParseAny(t *testing.T) {
-	now := Registry{CorpusRoot: ".", Codes: true, Positions: true, Suites: []Suite{{Name: "evaluate", Classifier: &Classifier{Name: "div-zero", Description: "Divides by zero."},
+	now := Registry{CorpusRoot: root.ModuleRoot(), Codes: true, Positions: true, Suites: []Suite{{Name: "evaluate", Classifier: &Classifier{Name: "div-zero", Description: "Divides by zero."},
 		Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv", Converters: []string{"import"}}}, Probe: new(true),
 		Outputs: []Output{{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsPositions}}}},
 		Converters: []Converter{{Name: "import", File: true, ProductFiles: []Output{{Pattern: "sheet/*", Description: "A cell.", Inputs: InputsFunc}}, Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}}},
@@ -567,11 +568,11 @@ func TestPeek(t *testing.T) {
 	newer := fmt.Sprintf(`{"format": %d, "corpusRoot": "step09", "rootPackage": true, "a field of a later hypercase": {}}`, Format+1)
 	for _, tt := range []struct{ data, root, updateVar string }{
 		{olderData, "step05", "X"},
-		{string(Registry{CorpusRoot: ".", UpdateVar: "Y"}.Marshal()), ".", "Y"},
+		{string(Registry{CorpusRoot: root.ModuleRoot(), UpdateVar: "Y"}.Marshal()), ".", "Y"},
 		{newer, "step09", ""},
 	} {
 		h, err := Peek([]byte(tt.data))
-		if err != nil || h.CorpusRoot != tt.root || h.UpdateVar != tt.updateVar {
+		if err != nil || h.CorpusRoot.String() != tt.root || h.UpdateVar != tt.updateVar {
 			t.Errorf("Peek(%.40s…) = %+v, %v; want the corpus root %s and the update variable %q", tt.data, h, err, tt.root, tt.updateVar)
 		}
 	}
@@ -592,30 +593,40 @@ func TestPeek(t *testing.T) {
 	}
 }
 
-// TestCorpusRootKnownGaps records today's behavior with a corpus root the
-// update never writes. Parse and ParseAny read one that isn't clean, "" or
-// "./" or "sheets/", which waits on sdboyer/hypercase#105, and Parse reads
-// a registry with no corpusRoot key, which ParseAny refuses, which waits
-// on sdboyer/hypercase#106.
-func TestCorpusRootKnownGaps(t *testing.T) {
+// TestCorpusRoot: a registry whose corpus root isn't a slash path
+// relative to the module root that fs.ValidPath accepts, "" or "./" or
+// "sheets/", is refused as no registry by Parse, ParseAny and Peek, so no
+// reader takes it for another corpus root's (sdboyer/hypercase#105). So is
+// one that names no corpus root (sdboyer/hypercase#106), and one of a
+// newer format whose corpus root Peek can't read is a FormatError, as one
+// that names none is.
+func TestCorpusRoot(t *testing.T) {
 	now := string(parseNow().Marshal())
-	for _, root := range []string{"", "./", "sheets/"} {
-		data := []byte(strings.Replace(now, `"corpusRoot": "."`, fmt.Sprintf(`"corpusRoot": %q`, root), 1))
+	for _, bad := range []string{"", "./", "sheets/"} {
+		data := []byte(strings.Replace(now, `"corpusRoot": "."`, fmt.Sprintf(`"corpusRoot": %q`, bad), 1))
+		want := fmt.Sprintf(`it is not a registry: the corpus root %q isn't a slash path relative to the module root, such as walkthrough/step05`, bad)
 		for name, parse := range map[string]func([]byte) (*Registry, error){"Parse": Parse, "ParseAny": ParseAny} {
-			if g, err := parse(data); err != nil || g.CorpusRoot != root {
-				t.Errorf("%s with the corpus root %q: got %v, want it read, as today (sdboyer/hypercase#105)", name, root, err)
+			if _, err := parse(data); err == nil || err.Error() != want {
+				t.Errorf("%s with the corpus root %q: got %v, want it refused: %s", name, bad, err, want)
 			}
+		}
+		if _, err := Peek(data); err == nil || err.Error() != want {
+			t.Errorf("Peek with the corpus root %q: got %v, want it refused: %s", bad, err, want)
+		}
+		newer := fmt.Sprintf(`{"format": %d, "corpusRoot": %q}`, Format+1, bad)
+		var fe *FormatError
+		if _, err := Peek([]byte(newer)); !errors.As(err, &fe) {
+			t.Errorf("Peek of a newer format with the corpus root %q: got %v, want a FormatError", bad, err)
 		}
 	}
 	rootless := strings.Replace(now, `"corpusRoot": ".",`, "", 1)
 	if rootless == now {
 		t.Fatal("the registry names no corpus root to remove")
 	}
-	if g, err := Parse([]byte(rootless)); err != nil || g.CorpusRoot != "" {
-		t.Errorf("Parse with no corpusRoot: got %v, want it read with no corpus root, as today (sdboyer/hypercase#106)", err)
-	}
-	if _, err := ParseAny([]byte(rootless)); err == nil || err.Error() != "it is not a registry: it names no corpus root" {
-		t.Errorf("ParseAny with no corpusRoot: got %v, want it refused", err)
+	for name, parse := range map[string]func([]byte) (*Registry, error){"Parse": Parse, "ParseAny": ParseAny} {
+		if _, err := parse([]byte(rootless)); err == nil || err.Error() != "it is not a registry: it names no corpus root" {
+			t.Errorf("%s with no corpusRoot: got %v, want it refused", name, err)
+		}
 	}
 }
 
@@ -669,12 +680,19 @@ func TestFindFS(t *testing.T) {
 		"nested/testdata/hypercase.json":     reg,
 		"dir/testdata/hypercase.json/x":      reg, // a directory, not a registry
 	}
-	got, err := FindFS(fsys)
+	pkgs, err := FindFS(fsys)
 	if err != nil {
 		t.Fatal(err)
 	}
+	var got, paths []string
+	for _, p := range pkgs {
+		got, paths = append(got, p.Dir()), append(paths, PathOf(p))
+	}
 	if want := []string{".", "a", "a/b"}; !slices.Equal(got, want) {
 		t.Errorf("FindFS = %q, want %q", got, want)
+	}
+	if want := []string{"testdata/hypercase.json", "a/testdata/hypercase.json", "a/b/testdata/hypercase.json"}; !slices.Equal(paths, want) {
+		t.Errorf("the registries' paths are %q, want %q", paths, want)
 	}
 }
 

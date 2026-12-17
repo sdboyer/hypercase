@@ -22,6 +22,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/crosscheck"
+	"github.com/sdboyer/hypercase/internal/root"
 )
 
 // Format is the version of what a registry holds. It changes on any change
@@ -31,6 +32,33 @@ const Format = 16
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
 
+// PathOf returns the path of a package's registry, a slash path from the
+// module root.
+func PathOf(p root.Pkg) string { return path.Join(p.Testdata(), Name) }
+
+// Stray returns the path a registry file would have in the directory e
+// refuses as a package's, a slash path from the root of the module fsys
+// is, and reports whether a registry file is there, as [FindFS] tells one.
+// No run writes such a file, and no reader reads it.
+func Stray(fsys fs.FS, e *root.SkippedError) (string, bool, error) {
+	p := path.Join(e.Testdata(), Name)
+	ok, err := isFile(fsys, p)
+	return p, ok, err
+}
+
+// isFile reports whether p, a slash path in fsys, is a registry file: a
+// regular file.
+func isFile(fsys fs.FS, p string) (bool, error) {
+	fi, err := fs.Stat(fsys, p)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return fi.Mode().IsRegular(), nil
+}
+
 // A Registry is what one package registers.
 type Registry struct {
 	Format int `json:"format"`
@@ -39,7 +67,7 @@ type Registry struct {
 	UpdateVar string `json:"updateVar"`
 	// CorpusRoot is the package's corpus root, as a slash path relative to
 	// the module root: "." for the module root itself.
-	CorpusRoot string `json:"corpusRoot"`
+	CorpusRoot root.CorpusRoot `json:"corpusRoot"`
 	// RootPackage records that the package runs the root-package check for
 	// its corpus root.
 	RootPackage bool `json:"rootPackage"`
@@ -430,7 +458,8 @@ func (e *FormatError) Error() string {
 // view; each output declaration records one of the statements of Inputs, in
 // a place registration admits it; it lists its corpus checks, an empty list
 // for none, each under a name of its own; and it records whether each suite
-// has a probe.
+// has a probe. One that names no corpus root, or names one that
+// root.ParseCorpusRoot refuses, is refused as no registry.
 func Parse(data []byte) (*Registry, error) {
 	var head struct {
 		Format int `json:"format"`
@@ -447,6 +476,9 @@ func Parse(data []byte) (*Registry, error) {
 	r, err := decode(data)
 	if err != nil {
 		return nil, err
+	}
+	if r.CorpusRoot == (root.CorpusRoot{}) {
+		return nil, errors.New("it is not a registry: it names no corpus root")
 	}
 	if err := r.check(); err != nil {
 		return nil, err
@@ -839,8 +871,8 @@ type presence struct{}
 // [Format], as a tool reads the registries that other revisions committed.
 // One of an older format is given in today's form, with its own Format,
 // and is refused as no registry if it holds a key a later format added.
-// One that names no corpus root is refused as no registry, as Peek refuses
-// it.
+// One that names no corpus root, or names one that root.ParseCorpusRoot
+// refuses, is refused as no registry, as Peek refuses it.
 // It refuses what Parse refuses of what a registry records: each of
 // Parse's checks applies. A format older than Oldest or newer than Format
 // is a [*FormatError].
@@ -915,18 +947,19 @@ func (r *Registry) Declarations() []Declaration {
 // A Head is what every format of a registry holds, read without its
 // format's version.
 type Head struct {
-	Format      int    `json:"format"`
-	CorpusRoot  string `json:"corpusRoot"`
-	RootPackage bool   `json:"rootPackage"`
+	Format      int             `json:"format"`
+	CorpusRoot  root.CorpusRoot `json:"corpusRoot"`
+	RootPackage bool            `json:"rootPackage"`
 	// UpdateVar names the project's update variable. It is "" for a
 	// registry that holds none, as one of a later format might.
 	UpdateVar string `json:"updateVar"`
 }
 
 // Peek reads a registry's head, whatever its format, so a reader can tell
-// which corpus root a registry is of before it can read the rest. A
-// registry of a newer format that names no corpus root is a
-// [*FormatError].
+// which corpus root a registry is of before it can read the rest. One that
+// names no corpus root, or names one that root.ParseCorpusRoot refuses, is
+// refused as no registry, but one of a newer format is a [*FormatError],
+// since its format may record the corpus root otherwise.
 func Peek(data []byte) (Head, error) {
 	var h struct {
 		Format      int     `json:"format"`
@@ -943,33 +976,43 @@ func Peek(data []byte) (Head, error) {
 	case h.CorpusRoot == nil:
 		return Head{}, errors.New("it is not a registry: it names no corpus root")
 	}
-	return Head{Format: h.Format, CorpusRoot: *h.CorpusRoot, RootPackage: h.RootPackage, UpdateVar: h.UpdateVar}, nil
+	c, err := root.ParseCorpusRoot(*h.CorpusRoot)
+	switch {
+	case err != nil && h.Format > Format:
+		return Head{}, &FormatError{Format: h.Format}
+	case err != nil:
+		return Head{}, fmt.Errorf("it is not a registry: %w", err)
+	}
+	return Head{Format: h.Format, CorpusRoot: c, RootPackage: h.RootPackage, UpdateVar: h.UpdateVar}, nil
 }
 
 // A Found is a registry file under a module root.
 type Found struct {
-	Path string // the registry file
-	Pkg  string // the directory of the package it belongs to
+	Path    string   // the registry file
+	Pkg     string   // the directory of the package it belongs to
+	Package root.Pkg // that package, from the module root
 }
 
-// Find returns the registries under a module root, sorted by path. It
-// looks in the directories go list ./... looks in, whether or not they hold
-// Go files: every directory under the root except those named testdata or
-// vendor, those whose names start with . or _, and nested modules.
+// Find returns the registries under a module root, sorted by path: one at
+// the registry's path, PathOf, of each package directory root.Packages
+// gives, whether or not the package has Go files.
 func Find(moduleRoot string) ([]Found, error) {
 	pkgs, err := FindFS(os.DirFS(moduleRoot))
 	var found []Found
 	for _, p := range pkgs {
-		dir := filepath.Join(moduleRoot, filepath.FromSlash(p))
-		found = append(found, Found{Path: filepath.Join(dir, "testdata", Name), Pkg: dir})
+		found = append(found, Found{
+			Path:    filepath.Join(moduleRoot, filepath.FromSlash(PathOf(p))),
+			Pkg:     filepath.Join(moduleRoot, filepath.FromSlash(p.Dir())),
+			Package: p,
+		})
 	}
 	return found, err
 }
 
-// HasTestFile reports whether dir holds a file whose name ends in
-// _test.go, and doesn't start with _ or ., the names Go ignores. It reads
-// no build constraints, so a file they exclude still counts. A registry in
-// a package with no such file records what no test runs.
+// HasTestFile reports whether dir has a file whose name ends in
+// _test.go, and isn't one Go ignores, by root.Ignored. It reads no build
+// constraints, so a file they exclude still counts. A registry in a package
+// with no such file records what no test runs.
 func HasTestFile(dir string) bool {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -977,7 +1020,7 @@ func HasTestFile(dir string) bool {
 	}
 	for _, e := range entries {
 		name := e.Name()
-		if !e.IsDir() && strings.HasSuffix(name, "_test.go") && !strings.HasPrefix(name, "_") && !strings.HasPrefix(name, ".") {
+		if !e.IsDir() && strings.HasSuffix(name, "_test.go") && !root.Ignored(name) {
 			return true
 		}
 	}
@@ -985,33 +1028,18 @@ func HasTestFile(dir string) bool {
 }
 
 // FindFS is [Find] over a file system whose root is the module root, such
-// as a revision's tree. It returns the directory of each registry's
-// package, as a slash path: "." for the module root.
-func FindFS(fsys fs.FS) ([]string, error) {
-	var pkgs []string
-	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+// as a revision's tree. It returns each registry's package.
+func FindFS(fsys fs.FS) ([]root.Pkg, error) {
+	all, walkErr := root.Packages(fsys)
+	var pkgs []root.Pkg
+	for _, p := range all {
+		ok, err := isFile(fsys, PathOf(p))
 		if err != nil {
-			return err
+			return pkgs, err
 		}
-		if !d.IsDir() {
-			return nil
-		}
-		if p != "." {
-			name := d.Name()
-			if name == "testdata" || name == "vendor" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
-				return fs.SkipDir
-			}
-			if _, err := fs.Stat(fsys, path.Join(p, "go.mod")); err == nil {
-				return fs.SkipDir
-			}
-		}
-		reg := path.Join(p, "testdata", Name)
-		if fi, err := fs.Stat(fsys, reg); err == nil && fi.Mode().IsRegular() {
+		if ok {
 			pkgs = append(pkgs, p)
-		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
 		}
-		return nil
-	})
-	return pkgs, err
+	}
+	return pkgs, walkErr
 }

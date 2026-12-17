@@ -44,8 +44,8 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		}
 		// Another corpus root's registry is left to that root's check,
 		// whatever its format.
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.rootRel {
-			otherRoots[filepath.Join(r.moduleRoot, filepath.FromSlash(h.CorpusRoot))] = true
+		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.root {
+			otherRoots[r.abs(h.CorpusRoot.String())] = true
 			continue
 		}
 		g, err := registry.Parse(data)
@@ -347,7 +347,7 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 
 	// The archives, and the directories that hold them, as hypercase
 	// strip walks them. A corpus root with no testdata/ holds none.
-	td := filepath.Join(r.corpusRoot, "testdata")
+	td := r.abs(r.root.Testdata())
 	archives := map[string][]string{} // corpus → archive file names
 	undeclared := map[string]bool{}   // directories, relative to td
 	if _, err := os.Lstat(td); !errors.Is(err, fs.ErrNotExist) {

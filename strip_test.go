@@ -20,6 +20,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // Strip's tests run hypercase strip as a person does, from the command
@@ -461,7 +462,7 @@ func TestStripRootCheckNamesRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.CorpusRoot = "step09"
+	g.CorpusRoot = mustRoot("step09")
 	s.write(reg, g.Marshal(), "the module root's registry, recording another corpus root, step09")
 	s.write(step09, s.read(prices), "a copy of prices under step09")
 	for _, p := range []string{prices, step09} {
@@ -795,7 +796,7 @@ func TestUpdateLinkOtherRoot(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.write("c/testdata/hypercase.json", registry.Registry{CorpusRoot: "testdata/export"}.Marshal(), "a registry of another corpus root, testdata/export, in a package with no tests")
+	s.write("c/testdata/hypercase.json", registry.Registry{CorpusRoot: mustRoot("testdata/export")}.Marshal(), "a registry of another corpus root, testdata/export, in a package with no tests")
 	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/outcome", "out/import/"))
 	s.remove("testdata/.hypercase.lock", "the lock, which the update takes to write an archive")
 	before := s.snapshot()
@@ -888,4 +889,13 @@ func TestUpdateLinkNestedModule(t *testing.T) {
 		t.Errorf("%s is still a symbolic link after the update, or is gone: %v", prices, err)
 	}
 	s.done()
+}
+
+// mustRoot is the corpus root s, which the test states.
+func mustRoot(s string) introot.CorpusRoot {
+	c, err := introot.ParseCorpusRoot(s)
+	if err != nil {
+		panic(err)
+	}
+	return c
 }
