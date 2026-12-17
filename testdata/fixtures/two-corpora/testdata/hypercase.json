@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -22,7 +22,7 @@
       "perturbations": []
     }
   ],
-  "lifts": [],
+  "converters": [],
   "suites": [
     {
       "name": "echo",
@@ -34,7 +34,7 @@
       "paths": [
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,
@@ -87,7 +87,7 @@
       "paths": [
         {
           "corpus": "other",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,

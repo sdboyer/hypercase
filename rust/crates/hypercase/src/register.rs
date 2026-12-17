@@ -13,15 +13,15 @@ use crate::inputs::{check_inputs, check_product_inputs};
 use crate::internal::erase;
 use crate::perturbations::{self, check_perturbations};
 use crate::run::STDOUT_FILE;
-use crate::suite::{RegisteredLift, RegisteredType, Test, Ty, fs_type, lift_test};
+use crate::suite::{RegisteredConverter, RegisteredType, Test, Ty, converter_test, fs_type};
 use crate::toolchain::ROOT;
-use crate::{Check, CrossCheck, FileLift, Hypothesis, Lift, RawSuite, Suite};
+use crate::{Check, Converter, CrossCheck, FileConverter, Hypothesis, RawSuite, Suite};
 
 /// What a package declares to hypercase, which its corpus test target
 /// builds in the function it passes to [`main`](crate::main): its project,
 /// its flaws, its properties, its corpus types, its suites, its corpus
 /// checks, its hypotheses, its cross-checks and its options, among them the
-/// tests it owns and the lifts it uses. A suite
+/// tests it owns and the converters it uses. A suite
 /// registered directly is one the package owns, as one given to [`own`] is.
 ///
 /// A refusal, such as two tests with one name, panics with the message
@@ -31,14 +31,15 @@ use crate::{Check, CrossCheck, FileLift, Hypothesis, Lift, RawSuite, Suite};
 /// the registration is complete, and fails the run before any case runs.
 ///
 /// Only what hypercase registers converts into an [`Item`], so registering
-/// a lift or a perturbation directly, or anything else, doesn't compile. Go's
-/// Register takes `...any` and refuses those when the package initializes:
+/// a converter or a perturbation directly, or anything else, doesn't
+/// compile. Go's Register takes `...any` and refuses those when the package
+/// initializes:
 ///
 /// ```compile_fail,E0277
 /// # use std::rc::Rc;
 /// # use hypercase::archive::Name;
-/// # use hypercase::{Lift, Registration};
-/// let parse: Lift<String, Vec<String>> = Lift {
+/// # use hypercase::{Converter, Registration};
+/// let parse: Converter<String, Vec<String>> = Converter {
 ///     name: Name::new("parse"),
 ///     description: "Splits.".to_owned(),
 ///     outputs: Vec::new(),
@@ -164,14 +165,14 @@ impl From<RegisterOption> for Item {
 }
 
 /// A registration that isn't a declaration: the tests the package owns,
-/// the lifts it uses, where its corpus root is, or that it runs the
+/// the converters it uses, where its corpus root is, or that it runs the
 /// root-package check. Go: Option.
 pub struct RegisterOption {
     apply: Box<dyn FnOnce(&mut Registrations)>,
 }
 
-/// One thing [`own`] takes: a [`Suite`] or [`RawSuite`], a lift,
-/// [`Lift`] or [`FileLift`], a [`Perturbation`], a [`Check`], a
+/// One thing [`own`] takes: a [`Suite`] or [`RawSuite`], a converter,
+/// [`Converter`] or [`FileConverter`], a [`Perturbation`], a [`Check`], a
 /// [`Hypothesis`], or a [`CrossCheck`]. Go's Own takes `...any`, and
 /// refuses anything else when the package initializes; here it doesn't
 /// compile.
@@ -179,7 +180,7 @@ pub struct Owned(OwnedKind);
 
 enum OwnedKind {
     Suite(Test),
-    Lift(RegisteredLift),
+    Converter(RegisteredConverter),
     Perturbation(erase::Perturbation),
     Check(Check),
     Hypothesis(Hypothesis),
@@ -198,15 +199,15 @@ impl From<RawSuite> for Owned {
     }
 }
 
-impl<In: 'static, Out: 'static> From<Lift<In, Out>> for Owned {
-    fn from(l: Lift<In, Out>) -> Owned {
-        Owned(OwnedKind::Lift(l.lift()))
+impl<In: 'static, Out: 'static> From<Converter<In, Out>> for Owned {
+    fn from(l: Converter<In, Out>) -> Owned {
+        Owned(OwnedKind::Converter(l.converter()))
     }
 }
 
-impl<In: 'static, Out: CorpusType> From<FileLift<In, Out>> for Owned {
-    fn from(l: FileLift<In, Out>) -> Owned {
-        Owned(OwnedKind::Lift(l.lift()))
+impl<In: 'static, Out: CorpusType> From<FileConverter<In, Out>> for Owned {
+    fn from(l: FileConverter<In, Out>) -> Owned {
+        Owned(OwnedKind::Converter(l.converter()))
     }
 }
 
@@ -234,9 +235,10 @@ impl From<CrossCheck> for Owned {
     }
 }
 
-/// One thing `r#use` takes: a lift, [`Lift`] or [`FileLift`]. Go's
-/// Use takes `...any`, and refuses a perturbation, a suite or anything else
-/// when the package initializes; here it doesn't compile:
+/// One thing `r#use` takes: a converter, [`Converter`] or
+/// [`FileConverter`]. Go's Use takes `...any`, and refuses a perturbation,
+/// a suite or anything else when the package initializes; here it doesn't
+/// compile:
 ///
 /// ```compile_fail,E0277
 /// # use std::rc::Rc;
@@ -252,23 +254,24 @@ impl From<CrossCheck> for Owned {
 /// };
 /// r#use([echo.into()]);
 /// ```
-pub struct Used(RegisteredLift);
+pub struct Used(RegisteredConverter);
 
-impl<In: 'static, Out: 'static> From<Lift<In, Out>> for Used {
-    fn from(l: Lift<In, Out>) -> Used {
-        Used(l.lift())
+impl<In: 'static, Out: 'static> From<Converter<In, Out>> for Used {
+    fn from(l: Converter<In, Out>) -> Used {
+        Used(l.converter())
     }
 }
 
-impl<In: 'static, Out: CorpusType> From<FileLift<In, Out>> for Used {
-    fn from(l: FileLift<In, Out>) -> Used {
-        Used(l.lift())
+impl<In: 'static, Out: CorpusType> From<FileConverter<In, Out>> for Used {
+    fn from(l: FileConverter<In, Out>) -> Used {
+        Used(l.converter())
     }
 }
 
 /// The option that registers the tests the package owns: suites, and
-/// lifts, [`Lift`] and [`FileLift`] values. The package runs their cases,
-/// and writes and judges their sections. One package owns each test.
+/// converters, [`Converter`] and [`FileConverter`] values. The package runs
+/// their cases, and writes and judges their sections. One package owns each
+/// test.
 ///
 /// It also takes the corpus checks, the hypotheses and the cross-checks the
 /// package owns: it runs them, and writes and judges their findings.
@@ -295,9 +298,9 @@ pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
                     OwnedKind::Check(c) => r.add_check(c),
                     OwnedKind::Hypothesis(h) => r.add_hypothesis(h),
                     OwnedKind::CrossCheck(c) => r.add_cross_check(c),
-                    OwnedKind::Lift(mut l) => {
+                    OwnedKind::Converter(mut l) => {
                         l.owned = true;
-                        r.add_lift(l)
+                        r.add_converter(l)
                     }
                     OwnedKind::Perturbation(e) => {
                         r.own_perturbation(Rc::new(perturbations::Perturbation::new(e)))
@@ -308,21 +311,22 @@ pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
     }
 }
 
-/// The option that registers lifts, [`Lift`] and [`FileLift`] values,
-/// whose products the package's tests read, and whose tests another package
-/// owns. The package computes their products, and neither writes nor judges
-/// their sections. Lifting still stops at a lift that has no product,
-/// before the package's cases past it, and what the lift writes, to stderr
-/// and with [`T::write_file`](crate::T::write_file), is dropped. A file
-/// lift's product is the exception in a normal run: the package's cases
-/// past it read the product and the outcome the archive commits, as every
-/// package's do, and the lift doesn't run. Go: Use.
-pub fn r#use(lifts: impl IntoIterator<Item = Used>) -> RegisterOption {
-    let lifts: Vec<Used> = lifts.into_iter().collect();
+/// The option that registers converters, [`Converter`] and
+/// [`FileConverter`] values, whose products the package's tests read, and
+/// whose tests another package owns. The package computes their products,
+/// and neither writes nor judges their sections. Converting still stops at
+/// a converter that has no product, before the package's cases past it, and
+/// what the converter writes, to stderr and with
+/// [`T::write_file`](crate::T::write_file), is dropped. A file converter's
+/// product is the exception in a normal run: the package's cases past it
+/// read the product and the outcome the archive commits, as every package's
+/// do, and the converter doesn't run. Go: Use.
+pub fn r#use(converters: impl IntoIterator<Item = Used>) -> RegisterOption {
+    let converters: Vec<Used> = converters.into_iter().collect();
     RegisterOption {
         apply: Box::new(move |r: &mut Registrations| {
-            for l in lifts {
-                r.add_lift(l.0);
+            for l in converters {
+                r.add_converter(l.0);
             }
         }),
     }
@@ -385,9 +389,9 @@ pub(crate) struct Registrations {
     pub(crate) flaws: Vec<Flaw>,
     pub(crate) properties: Vec<Property>,
     pub(crate) types: Vec<Rc<RegisteredType>>,
-    /// The lifts, owned and used.
-    pub(crate) lifts: Vec<Rc<RegisteredLift>>,
-    /// The owned suites and lifts.
+    /// The converters, owned and used.
+    pub(crate) converters: Vec<Rc<RegisteredConverter>>,
+    /// The owned suites and converters.
     pub(crate) tests: Vec<Rc<Test>>,
     /// The perturbations given to [`own`].
     pub(crate) owned_perturbations: Vec<Rc<perturbations::Perturbation>>,
@@ -406,7 +410,7 @@ impl Default for Registrations {
             flaws: Vec::new(),
             properties: Vec::new(),
             types: Vec::new(),
-            lifts: Vec::new(),
+            converters: Vec::new(),
             tests: Vec::new(),
             owned_perturbations: Vec::new(),
             checks: Vec::new(),
@@ -470,15 +474,15 @@ impl Registrations {
         self.tests.push(Rc::new(c));
     }
 
-    /// Go: addLift. A lift's name is a Name, and its run a required field,
-    /// so of Go's refusals of the two kinds only a file lift's empty Product
-    /// arises, and a value lift's product that is a corpus type, which only
-    /// a registered corpus type tells.
-    pub(crate) fn add_lift(&mut self, l: RegisteredLift) {
+    /// Go: addConverter. A converter's name is a Name, and its run a
+    /// required field, so of Go's refusals of the two kinds only a file
+    /// converter's empty Product arises, and a value converter's product
+    /// that is a corpus type, which only a registered corpus type tells.
+    pub(crate) fn add_converter(&mut self, l: RegisteredConverter) {
         if l.file {
             if l.product.is_empty() {
                 refuse(&format!(
-                    "the file lift {} declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.",
+                    "the file converter {} declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.",
                     l.name
                 ));
             }
@@ -487,42 +491,42 @@ impl Registrations {
         } else if self.types.iter().any(|t| t.go_type == l.output) {
             refuse_value_of_type(&l);
         }
-        check_patterns("lift", &l.name, &l.outputs);
-        check_inputs("lift", &l.name, &l.outputs);
+        check_patterns("converter", &l.name, &l.outputs);
+        check_inputs("converter", &l.name, &l.outputs);
         for o in &l.outputs {
             if o.pattern == STDOUT_FILE {
                 refuse(&format!(
-                    "the lift {} declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
+                    "the converter {} declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
                     l.name
                 ));
             }
         }
-        for o in &self.lifts {
+        for o in &self.converters {
             if o.name != l.name || o.input != l.input || o.output != l.output {
                 continue;
             }
             if o.owned && l.owned {
                 refuse(&format!(
-                    "the lift {} is given to hypercase.Own twice. Own it once.",
+                    "the converter {} is given to hypercase.Own twice. Own it once.",
                     l.name
                 ));
             } else if !o.owned && !l.owned {
                 refuse(&format!(
-                    "the lift {} is given to hypercase.Use twice. Use it once.",
+                    "the converter {} is given to hypercase.Use twice. Use it once.",
                     l.name
                 ));
             } else {
                 refuse(&format!(
-                    "the lift {} is given to both hypercase.Own and hypercase.Use. A package owns a lift, or only uses it: pass it to one.",
+                    "the converter {} is given to both hypercase.Own and hypercase.Use. A package owns a converter, or only uses it: pass it to one.",
                     l.name
                 ));
             }
         }
-        self.check_test_name("lift", &l.name, &l.describe());
+        self.check_test_name("converter", &l.name, &l.describe());
         let l = Rc::new(l);
-        self.lifts.push(l.clone());
+        self.converters.push(l.clone());
         if l.owned {
-            self.tests.push(Rc::new(lift_test(&l)));
+            self.tests.push(Rc::new(converter_test(&l)));
         }
     }
 
@@ -540,7 +544,7 @@ impl Registrations {
                 ));
             }
         }
-        for l in &self.lifts {
+        for l in &self.converters {
             if l.name == name {
                 refuse(&format!(
                     "two tests are named {name}: {}, and {what}. Test names are unique; rename one.",
@@ -567,11 +571,12 @@ impl Registrations {
                 .map(|tr| Rc::new(perturbations::Perturbation::new(tr)))
                 .collect(),
         };
-        // Go refuses a value lift whose product is a corpus type as the
-        // lift is registered, by the product's shape; here only the corpus
-        // type's registration tells, so a lift registered before its
-        // product's type is refused here, with the lift's message.
-        for l in &self.lifts {
+        // Go refuses a value converter whose product is a corpus type as
+        // the converter is registered, by the product's shape; here only
+        // the corpus type's registration tells, so a converter registered
+        // before its product's type is refused here, with the converter's
+        // message.
+        for l in &self.converters {
             if !l.file && l.output == t.go_type {
                 refuse_value_of_type(l);
             }
@@ -610,11 +615,12 @@ impl Registrations {
     }
 }
 
-/// Refuses a value lift whose product is a corpus type: Go's addLift, for
-/// a hypercase.Lift whose product is shaped as a corpus type.
-fn refuse_value_of_type(l: &RegisteredLift) -> ! {
+/// Refuses a value converter whose product is a corpus type: Go's
+/// addConverter, for a hypercase.Converter whose product is shaped as a
+/// corpus type.
+fn refuse_value_of_type(l: &RegisteredConverter) -> ! {
     refuse(&format!(
-        "the lift {} is a hypercase.Lift, and its product, {}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
+        "the converter {} is a hypercase.Converter, and its product, {}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.",
         l.name, l.output
     ))
 }
@@ -647,7 +653,7 @@ fn check_patterns(kind: &str, name: &str, outputs: &[Output]) {
     }
 }
 
-fn check_product_patterns(l: &RegisteredLift) {
+fn check_product_patterns(l: &RegisteredConverter) {
     for o in &l.product {
         let tree = o
             .pattern
@@ -655,19 +661,19 @@ fn check_product_patterns(l: &RegisteredLift) {
             .map_or(o.pattern.as_str(), |(t, _)| t);
         if !valid_pattern(&o.pattern) {
             refuse(&format!(
-                "the lift {} declares a product file with the pattern {}, which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.",
+                "the converter {} declares a product file with the pattern {}, which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.",
                 l.name,
                 quote(&o.pattern)
             ));
         } else if !o.pattern.contains('/') {
             refuse(&format!(
-                "the lift {} declares a product file with the pattern {}, which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.",
+                "the converter {} declares a product file with the pattern {}, which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.",
                 l.name,
                 quote(&o.pattern)
             ));
         } else if tree == PARAMS_TREE {
             refuse(&format!(
-                "the lift {} declares a product file with the pattern {}, in the tree params, which every input view reserves. Fix the pattern.",
+                "the converter {} declares a product file with the pattern {}, in the tree params, which every input view reserves. Fix the pattern.",
                 l.name,
                 quote(&o.pattern)
             ));

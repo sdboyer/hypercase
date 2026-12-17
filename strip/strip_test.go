@@ -395,9 +395,9 @@ func TestRefusals(t *testing.T) {
 }
 
 // TestGapVia: a via/<test>/… section is part of a marked case when
-// FileLifts says the test is a file lift, or doesn't know the test,
-// and of no case when FileLifts says it is no file lift: then the
-// section is removed, and the case's out/<test>/… is left.
+// FileConverters says the test is a file converter, or doesn't know the
+// test, and of no case when FileConverters says it is no file converter:
+// then the section is removed, and the case's out/<test>/… is left.
 func TestGapVia(t *testing.T) {
 	t.Parallel()
 	a := archive.Parse([]byte(`A CSV that import makes a sheet of, with a via/ for resolve too.
@@ -420,17 +420,17 @@ accepted
 	}
 	importCase := []string{"via/import/sheet/A1", "out/import/outcome"}
 	for _, tt := range []struct {
-		name    string
-		lifts   map[string]bool
-		removed []string
-		resolve []string // the sections of resolve's marked case
+		name       string
+		converters map[string]bool
+		removed    []string
+		resolve    []string // the sections of resolve's marked case
 	}{
 		{"known", map[string]bool{"import": true, "resolve": false}, []string{"via/resolve/sheet/A1"}, []string{"out/resolve/outcome"}},
 		{"unknown", nil, nil, []string{"via/resolve/sheet/A1", "out/resolve/outcome"}},
 		{"import alone", map[string]bool{"import": true}, nil, []string{"via/resolve/sheet/A1", "out/resolve/outcome"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, sel := range []Selection{{FileLifts: tt.lifts}, {Test: "resolve", FileLifts: tt.lifts}} {
+			for _, sel := range []Selection{{FileConverters: tt.converters}, {Test: "resolve", FileConverters: tt.converters}} {
 				r := Plan(a, sel)
 				if !slices.Equal(r.Removed, tt.removed) {
 					t.Errorf("Plan(%+v) removes %q, not %q", sel, r.Removed, tt.removed)

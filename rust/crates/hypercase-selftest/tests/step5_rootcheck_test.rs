@@ -175,7 +175,7 @@ fn test_root_check_removed_suite_marked() {
 }
 
 /// A via/ of no test, in a case a gaps line marks. No registry says the
-/// test is no file lift, so strip reads the via/ as part of the marked
+/// test is no file converter, so strip reads the via/ as part of the marked
 /// case and leaves it, and the message says to remove the line before the
 /// strip, as for a removed suite's sections. Once the line is gone, strip
 /// and the update leave the check passing.
@@ -185,7 +185,7 @@ fn test_root_check_via_marked() {
         let mut s = sandbox("TestRootCheckViaMarked", "shared");
         s.edit(
             TWICE,
-            "a product no file lift makes, in a case a gaps line marks",
+            "a product no file converter makes, in a case a gaps line marks",
             |a| {
                 insert(
                     "gaps",
@@ -196,7 +196,7 @@ fn test_root_check_via_marked() {
             },
         );
         let line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line.";
-        let want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the workspace root.";
+        let want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file converter named nobody runs over the corpus script.\nIf a file converter should write them, register it. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the workspace root.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
         let cmd = s.printed_strip(&r, &["--test", "nobody"]);

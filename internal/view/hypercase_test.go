@@ -21,20 +21,20 @@ const (
 	wideA   = "testdata/grid/wide.txtar"
 )
 
-// sheets is a model of a small sheets project. Its lifts go from CSV to
-// Sheet (import), Sheet to Parsed (parse), Parsed to Graph (resolve), and
-// Grid to Graph (gridparse); calc consumes Sheet, format Parsed, evaluate
-// Graph, and count the raw input view of the grid corpus. The csv corpus
-// runs import, calc and parse alone. The sheet corpus's type has three
-// perturbations: looped, which gives circular and keeps nothing; renamed,
-// which keeps circular; and spill, which keeps dangling. divide has a
-// hand-written variant, broken, and looped's variant; renamed declined it,
-// as its declined section says, and spill's variant is missing: neither it
-// nor a declined section is there. loop has only its base, and looped
-// declined it. empty's base is malformed, so lifting stops at parse, and looped
-// and renamed declined it for one reason.
-// The grid corpus's wide has a gap on an evaluate case that doesn't
-// exist. One package, sheets, owns the perturbations.
+// sheets is a model of a small sheets project. Its converters go from CSV
+// to Sheet (import), Sheet to Parsed (parse), Parsed to Graph (resolve),
+// and Grid to Graph (gridparse); calc consumes Sheet, format Parsed,
+// evaluate Graph, and count the raw input view of the grid corpus. The csv
+// corpus runs import, calc and parse alone. The sheet corpus's type has
+// three perturbations: looped, which gives circular and keeps nothing;
+// renamed, which keeps circular; and spill, which keeps dangling. divide
+// has a hand-written variant, broken, and looped's variant; renamed
+// declined it, as its declined section says, and spill's variant is
+// missing: neither it nor a declined section is there. loop has only its
+// base, and looped declined it. empty's base is malformed, so converting
+// stops at parse, and looped and renamed declined it for one reason. The
+// grid corpus's wide has a gap on an evaluate case that doesn't exist. One
+// package, sheets, owns the perturbations.
 func sheets() *Model {
 	kase := func(test, state, detail string) Case {
 		outcome := state
@@ -46,8 +46,8 @@ func sheets() *Model {
 	fails := func(c Case) Case { c.Fails = true; return c }
 	known := func(c Case, gap string) Case { c.KnownGap, c.Gap = true, Text{{Text: gap}}; return c }
 	withFiles := func(c Case, files ...string) Case { c.Files = files; return c }
-	path := func(corpus string, lifts ...string) Path {
-		return Path{Corpus: corpus, Lifts: append([]string{}, lifts...)}
+	path := func(corpus string, converters ...string) Path {
+		return Path{Corpus: corpus, Converters: append([]string{}, converters...)}
 	}
 	return &Model{
 		Format:   12,
@@ -61,10 +61,10 @@ func sheets() *Model {
 			{Name: "count", Kind: Suite, Consumes: "raw:grid", Corpora: []string{"grid"}, Paths: []Path{path("grid")}},
 			{Name: "evaluate", Kind: Suite, Consumes: "Graph", Corpora: []string{"grid", "sheet"}, Paths: []Path{path("grid", "gridparse"), path("sheet", "resolve", "parse")}},
 			{Name: "format", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}},
-			{Name: "gridparse", Kind: Lift, From: "Grid", To: "Graph", Corpora: []string{"grid"}, Paths: []Path{path("grid")}},
-			{Name: "import", Kind: Lift, From: "CSV", To: "Sheet", Corpora: []string{"csv"}, Paths: []Path{path("csv")}},
-			{Name: "parse", Kind: Lift, From: "Sheet", To: "Parsed", Corpora: []string{"csv", "sheet"}, Paths: []Path{path("csv", "import"), path("sheet")}},
-			{Name: "resolve", Kind: Lift, From: "Parsed", To: "Graph", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}},
+			{Name: "gridparse", Kind: Converter, From: "Grid", To: "Graph", Corpora: []string{"grid"}, Paths: []Path{path("grid")}},
+			{Name: "import", Kind: Converter, From: "CSV", To: "Sheet", Corpora: []string{"csv"}, Paths: []Path{path("csv")}},
+			{Name: "parse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"csv", "sheet"}, Paths: []Path{path("csv", "import"), path("sheet")}},
+			{Name: "resolve", Kind: Converter, From: "Parsed", To: "Graph", Corpora: []string{"sheet"}, Paths: []Path{path("sheet", "parse")}},
 		},
 		Corpora: []Corpus{
 			{
@@ -166,15 +166,15 @@ func hypercase(t *testing.T, m *Matrix, archive, test string) Hypercase {
 }
 
 // TestNewMatrixOrder: rows grouped by corpus type and tests by the type
-// each test consumes, both in lift order, a staircase: depth first from
-// each type no lift reaches, by ID, so the chain CSV, Sheet, Parsed stays
-// together, the grid corpus's raw input view comes just before its type,
-// and Graph, which both chains reach, comes after both; in a test group,
-// suites, then lifts; each test with one variant, itself.
+// each test consumes, both in converter order, a staircase: depth first
+// from each type no converter reaches, by ID, so the chain CSV, Sheet,
+// Parsed stays together, the grid corpus's raw input view comes just before
+// its type, and Graph, which both chains reach, comes after both; in a test
+// group, suites, then converters; each test with one variant, itself.
 func TestNewMatrixOrder(t *testing.T) {
 	m := NewMatrix(sheets())
 	if want := []string{"CSV", "Sheet", "Parsed", "raw:grid", "Grid", "Graph"}; !reflect.DeepEqual(m.Order, want) {
-		t.Errorf("lift order %v, want %v", m.Order, want)
+		t.Errorf("converter order %v, want %v", m.Order, want)
 	}
 	var groups [][]string
 	for _, cg := range m.TestGroups {
@@ -206,20 +206,20 @@ func TestNewMatrixOrder(t *testing.T) {
 	}
 }
 
-// TestNewMatrixOrderCycle: on a cycle of lifts, which a run refuses but a
-// registry can record, the types no walk from a root reaches come after
-// the rest, and every type is in the order once.
+// TestNewMatrixOrderCycle: on a cycle of converters, which a run refuses
+// but a registry can record, the types no walk from a root reaches come
+// after the rest, and every type is in the order once.
 func TestNewMatrixOrderCycle(t *testing.T) {
 	m := &Model{
 		Types: []Type{{ID: "A"}, {ID: "B"}, {ID: "R"}, {ID: "S"}},
 		Tests: []Test{
-			{Name: "ab", Kind: Lift, From: "A", To: "B"},
-			{Name: "ba", Kind: Lift, From: "B", To: "A"},
-			{Name: "rs", Kind: Lift, From: "R", To: "S"},
+			{Name: "ab", Kind: Converter, From: "A", To: "B"},
+			{Name: "ba", Kind: Converter, From: "B", To: "A"},
+			{Name: "rs", Kind: Converter, From: "R", To: "S"},
 		},
 	}
 	if got, want := NewMatrix(m).Order, []string{"R", "S", "B", "A"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("lift order %v, want %v", got, want)
+		t.Errorf("converter order %v, want %v", got, want)
 	}
 }
 
@@ -253,7 +253,7 @@ func TestNewMatrixTwoPaths(t *testing.T) {
 	model.Corpora = append(model.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: []string{"format"}, Rows: []Row{}})
 	for i := range model.Tests {
 		if c := &model.Tests[i]; c.Name == "format" {
-			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Lifts: []string{"reparse"}})
+			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Converters: []string{"reparse"}})
 		}
 	}
 	m := NewMatrix(model)
@@ -304,7 +304,7 @@ func TestNewMatrixExpands(t *testing.T) {
 	two.Corpora = append(two.Corpora, Corpus{Name: "sheet2", Type: "Sheet", Perturbations: []Perturbation{}, Tests: []string{"format"}, Rows: []Row{}})
 	for i := range two.Tests {
 		if c := &two.Tests[i]; c.Name == "format" {
-			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Lifts: []string{"reparse"}})
+			c.Paths = append(c.Paths, Path{Corpus: "sheet2", Converters: []string{"reparse"}})
 		}
 	}
 	bases := sheets()
@@ -430,14 +430,14 @@ func TestNewMatrixVariants(t *testing.T) {
 }
 
 // TestNewMatrixHypercases: each hypercase holds a member for each variant
-// of its input: a case, or why it is none, stopped at a lift, skipped by the
-// probe, declined, with no outcome, or unreached, by type or because the
-// test doesn't run over the corpus; with the cases counted and marked, and
-// the n/a counted apart; a variant with no outcome with the text of the
-// gap that marks it; and each but a case and an n/a, which a page
-// opens, with a key of its standing and reason, so two perturbations that
-// declined the base for one reason share one; a case whose test failed or
-// panicked marks its hypercase failed.
+// of its input: a case, or why it is none, stopped at a converter, skipped
+// by the probe, declined, with no outcome, or unreached, by type or because
+// the test doesn't run over the corpus; with the cases counted and marked,
+// and the n/a counted apart; a variant with no outcome with the text of the
+// gap that marks it; and each but a case and an n/a, which a page opens,
+// with a key of its standing and reason, so two perturbations that declined
+// the base for one reason share one; a case whose test failed or panicked
+// marks its hypercase failed.
 func TestNewMatrixHypercases(t *testing.T) {
 	m := NewMatrix(sheets())
 	const renamed = "A1048576 is on the last row, so it can't move down"
@@ -455,7 +455,9 @@ func TestNewMatrixHypercases(t *testing.T) {
 		return ms
 	}
 	vs := []string{AxisVariants} // the axes a sheet input's hypercases expand: its variants
-	sheetPath := func(lifts ...string) []Path { return []Path{{Corpus: "sheet", Lifts: append([]string{}, lifts...)}} }
+	sheetPath := func(converters ...string) []Path {
+		return []Path{{Corpus: "sheet", Converters: append([]string{}, converters...)}}
+	}
 	for _, tt := range []struct {
 		archive, test string
 		want          Hypercase
@@ -490,7 +492,7 @@ func TestNewMatrixHypercases(t *testing.T) {
 			Standing: StandStopped, Reason: "parse", Key: mergeKey(StandStopped, "parse", emptyA)}},
 		{pricesA, "format", Hypercase{Test: "format", Expands: []string{}, Unreached: NotRun, Paths: []Path{}, Members: unreached(NotRun, "csv", 1), Key: mergeKey(StandUnreached, NotRun, "csv")}},
 		{pricesA, "count", Hypercase{Test: "count", Expands: []string{}, Unreached: ByType, Paths: []Path{}, Members: unreached(ByType, "CSV", 1), Key: mergeKey(StandUnreached, ByType, "CSV")}},
-		{wideA, "evaluate", Hypercase{Test: "evaluate", Expands: []string{}, Paths: []Path{{Corpus: "grid", Lifts: []string{"gridparse"}}},
+		{wideA, "evaluate", Hypercase{Test: "evaluate", Expands: []string{}, Paths: []Path{{Corpus: "grid", Converters: []string{"gridparse"}}},
 			Members:  []Member{{Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)", Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
 			Standing: StandNoOutcome, Reason: "evaluate should run on wide (#4)",
 			Key: mergeKey(StandNoOutcome, "evaluate should run on wide (#4)", wideA)}},
@@ -512,10 +514,10 @@ func ranked(rank, c string, tests ...string) []CaseChange {
 }
 
 // TestCompare: a variant that appears, a perturbation that no longer
-// declines the base, a case where lifting now stops, whose known gap goes,
-// an outcome, an expectation and an inputs file that change are each a
-// member change of their hypercase, of the kinds the report ranks its case
-// on, and those it doesn't, and a hypercase with none isn't listed; a
+// declines the base, a case where converting now stops, whose known gap
+// goes, an outcome, an expectation and an inputs file that change are each
+// a member change of their hypercase, of the kinds the report ranks its
+// case on, and those it doesn't, and a hypercase with none isn't listed; a
 // hand-written variant only the base has is gone, and an input and a test
 // only the base has are named, with their types.
 func TestCompare(t *testing.T) {
@@ -541,7 +543,7 @@ func TestCompare(t *testing.T) {
 	bsheet.Rows = slices.Delete(bsheet.Rows, 2, 3)
 	base.Archives[0].Sections = append(base.Archives[0].Sections, Section{Name: "perturbation/looped/declined", Data: "A1 already refers to itself\n"})
 	// At the base, resolve ran on divide's base, with a known gap; at the
-	// head, lifting stops at parse.
+	// head, converting stops at parse.
 	base.Corpora[2].Rows[0].Cases[1].Gap = Text{{Text: "resolve is slow on divide (#3)"}}
 	sheet.Rows[0].Cases[1] = Case{Test: "resolve", Present: true, Outcome: "stopped parse", State: "stopped", Detail: "parse"}
 	all := []string{"parse", "resolve", "calc", "format", "evaluate"}
@@ -716,7 +718,7 @@ func TestCompareDeclinedReason(t *testing.T) {
 func TestNewMatrixRawInputSuite(t *testing.T) {
 	model := sheets()
 	model.Types = append(model.Types, Type{ID: registry.RawInput})
-	model.Tests = append(model.Tests, Test{Name: "lint", Kind: Suite, Consumes: registry.RawInput, Corpora: []string{"csv", "sheet"}, Paths: []Path{{Corpus: "csv", Lifts: []string{}}, {Corpus: "sheet", Lifts: []string{}}}})
+	model.Tests = append(model.Tests, Test{Name: "lint", Kind: Suite, Consumes: registry.RawInput, Corpora: []string{"csv", "sheet"}, Paths: []Path{{Corpus: "csv", Converters: []string{}}, {Corpus: "sheet", Converters: []string{}}}})
 	model.Corpora[0].Tests = append(model.Corpora[0].Tests, "lint")
 	model.Corpora[2].Tests = append(model.Corpora[2].Tests, "lint")
 	m := NewMatrix(model)
@@ -865,19 +867,19 @@ func TestNewMatrixDeclinedNotUTF8(t *testing.T) {
 }
 
 // TestNewMatrixOrderRaw: a corpus's raw input view comes just before its
-// corpus type, even where a type no lift reaches sorts after the view and
-// reaches the corpus type through lifts.
+// corpus type, even where a type no converter reaches sorts after the view
+// and reaches the corpus type through converters.
 func TestNewMatrixOrderRaw(t *testing.T) {
 	m := &Model{
 		Types: []Type{{ID: "x.CSV", Corpus: "csv"}, {ID: "x.Sheet", Corpus: "sheet"}, {ID: "raw:sheet", Corpus: "sheet", Raw: true}},
 		Tests: []Test{
-			{Name: "import", Kind: Lift, From: "x.CSV", To: "x.Sheet"},
+			{Name: "import", Kind: Converter, From: "x.CSV", To: "x.Sheet"},
 			{Name: "lint", Kind: Suite, Consumes: "raw:sheet"},
 		},
 		Corpora: []Corpus{{Name: "csv", Type: "x.CSV"}, {Name: "sheet", Type: "x.Sheet"}},
 	}
 	if got, want := NewMatrix(m).Order, []string{"x.CSV", "raw:sheet", "x.Sheet"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("lift order %v, want %v", got, want)
+		t.Errorf("converter order %v, want %v", got, want)
 	}
 	// The view leaves its corpus type a root, which sorts by its own ID
 	// among the roots, before raw: and after it.
@@ -887,11 +889,11 @@ func TestNewMatrixOrderRaw(t *testing.T) {
 		Corpora: []Corpus{{Name: "a", Type: "example.com/a.A"}, {Name: "m", Type: "m.M"}, {Name: "z", Type: "zz.Z"}},
 	}
 	if got, want := NewMatrix(m).Order, []string{"raw:a", "example.com/a.A", "m.M", "zz.Z"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("lift order %v, want %v", got, want)
+		t.Errorf("converter order %v, want %v", got, want)
 	}
 }
 
-// TestNewMatrixEmpty: a model with no types has an empty lift order, a
+// TestNewMatrixEmpty: a model with no types has an empty converter order, a
 // list in its JSON as every list of the model is.
 func TestNewMatrixEmpty(t *testing.T) {
 	data, err := json.Marshal(NewMatrix(&Model{}))
@@ -903,14 +905,14 @@ func TestNewMatrixEmpty(t *testing.T) {
 	}
 }
 
-// TestNewMatrixConflict: a test that two registries claim, with the
-// kind of either, may be a lift, of which the model has no types, so what
-// the corpora it runs over reach past it isn't known: a test such a corpus
+// TestNewMatrixConflict: a test that two registries claim, with the kind of
+// either, may be a converter, of which the model has no types, so what the
+// corpora it runs over reach past it isn't known: a test such a corpus
 // doesn't run is not run there, not unreached by type, and its type's row
-// group may reach every test group of a known type. Its cases are
-// marked by their verdicts, as any test's are.
+// group may reach every test group of a known type. Its cases are marked by
+// their verdicts, as any test's are.
 func TestNewMatrixConflict(t *testing.T) {
-	for _, kind := range []string{Lift, Suite} {
+	for _, kind := range []string{Converter, Suite} {
 		model := sheets()
 		for i, c := range model.Tests {
 			if c.Name == "parse" {
@@ -928,7 +930,7 @@ func TestNewMatrixConflict(t *testing.T) {
 	model := sheets()
 	for i, c := range model.Tests {
 		if c.Name == "parse" {
-			model.Tests[i] = Test{Name: "parse", Kind: Lift, Conflict: true, Corpora: []string{"csv", "sheet"}}
+			model.Tests[i] = Test{Name: "parse", Kind: Converter, Conflict: true, Corpora: []string{"csv", "sheet"}}
 		}
 	}
 	m := NewMatrix(model)
@@ -1063,8 +1065,8 @@ func TestCompareMissingDeclined(t *testing.T) {
 	}
 }
 
-// TestNoProbe: a test a registry declares alone with no probe is
-// a lift, or a suite of a registry that records it has none; one with a
+// TestNoProbe: a test a registry declares alone with no probe is a
+// converter, or a suite of a registry that records it has none; one with a
 // probe, one of a registry that doesn't say, and one two registries claim
 // aren't.
 func TestNoProbe(t *testing.T) {
@@ -1073,11 +1075,11 @@ func TestNoProbe(t *testing.T) {
 		test Test
 		want bool
 	}{
-		{Test{Kind: Lift}, true},
+		{Test{Kind: Converter}, true},
 		{Test{Kind: Suite, Probe: &no}, true},
 		{Test{Kind: Suite, Probe: &yes}, false},
 		{Test{Kind: Suite}, false},
-		{Test{Kind: Lift, Conflict: true}, false},
+		{Test{Kind: Converter, Conflict: true}, false},
 		{Test{}, false},
 	} {
 		if got := tt.test.NoProbe(); got != tt.want {
@@ -1098,7 +1100,7 @@ func TestNewMatrixNoProbeSkipped(t *testing.T) {
 	}
 	h := hypercase(t, NewMatrix(model), divideA, "parse")
 	if m := h.Members[0]; m.Standing != StandCase || !m.Opens || h.NA != 0 || h.Failed != 1 || h.Mark != MarkFailed {
-		t.Errorf("divide × parse, its base skipped under a lift: %+v, want a case the run fails", h)
+		t.Errorf("divide × parse, its base skipped under a converter: %+v, want a case the run fails", h)
 	}
 	model = sheets()
 	for i, c := range model.Corpora[2].Rows[0].Cases {
@@ -1273,7 +1275,7 @@ func TestNewMatrixPartialPaths(t *testing.T) {
 	for i, c := range model.Tests {
 		if c.Name == "resolve" {
 			model.Tests[i].Corpora = []string{"csv", "sheet"}
-			model.Tests[i].Paths = []Path{{Corpus: "csv", Lifts: []string{"parse", "import"}}}
+			model.Tests[i].Paths = []Path{{Corpus: "csv", Converters: []string{"parse", "import"}}}
 		}
 	}
 	model.Corpora[0].Tests = append(model.Corpora[0].Tests, "resolve")

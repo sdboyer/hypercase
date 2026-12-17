@@ -7,7 +7,7 @@ $ go test  # echo
           in//x: the name is not a valid slash path
         Fix the archive by hand.
     testdata/script/products.txtar has problems of form, so none of its cases run, and no update writes it:
-          via/A1: a product belongs under its lift, as via/<lift>/<tree>/<file>
+          via/A1: a product belongs under its converter, as via/<converter>/<tree>/<file>
           via/import/A1: a product's file belongs in a tree, as via/import/<tree>/<file>
           via/import/params/x: the tree name params is reserved in every input view, a product's included
         Fix the archive by hand.

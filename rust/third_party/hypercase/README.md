@@ -8,11 +8,12 @@ repository. They are what the Rust port reads from hypercase:
 - every `testdata/` tree of the Go module and of its walkthrough: the
   root package's fixtures, `testdata/fixtures/`, and the transcripts of
   their runs, `testdata/transcripts/`; `snapshot/testdata/`;
-  `internal/registry/testdata/`; `cmd/hypercase/testdata/`, which holds
-  the command's goldens; and the
-  `testdata/` of each package of `walkthrough/sheets/`. The one file left
-  out is the transcript of TestTRunOffGoroutine, a Go test with no
-  counterpart here;
+  `cmd/hypercase/testdata/`, which holds the command's goldens; and the
+  `testdata/` of each package of `walkthrough/sheets/`. Left out are the
+  transcript of TestTRunOffGoroutine, a Go test with no counterpart here,
+  and the files the port reads from the Go tree instead:
+  `internal/registry/testdata/`, and the view's
+  `cmd/hypercase/testdata/sheets-view.json` and `sheets-view.html`;
 - `WALKTHROUGH.md`, hypercase's specification;
 - `LICENSE`. hypercase has no NOTICE file at that commit.
 

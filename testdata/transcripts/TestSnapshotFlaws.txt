@@ -17,7 +17,7 @@ $ cat testdata/script/cycle.txtar
 A1 -> B1 -> A1: cycle
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     script/cycle: 
         resolve: Resolves the parsed script, as its resolve/ tree says.
         resolve failed:
@@ -60,7 +60,7 @@ passed
 reads malformed
 $ edit testdata/script/cycle.txtar  # a person describes the input
 $ go test  # ladder
-    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     script/cycle: resolve meets a cycle.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         resolve failed:
@@ -85,7 +85,7 @@ FAIL
 $ edit testdata/script/cycle.txtar  # a person states circular
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     what ran, in order:
         calc ran on cycle
         parse ran on cycle
@@ -102,7 +102,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
             --- PASS: TestCorpus/script/cycle/resolve
 PASS
 $ go test  # ladder
-    script/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/cycle.txtar, out/resolve/error.txt, records the error.
+    script/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/cycle.txtar, out/resolve/error.txt, records the error.
     what ran, in order:
         calc ran on cycle
         parse ran on cycle

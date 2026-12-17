@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step09",
   "rootPackage": true,
@@ -56,7 +56,7 @@
       ]
     }
   ],
-  "lifts": [
+  "converters": [
     {
       "name": "parse",
       "description": "Parses every cell.",
@@ -70,7 +70,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
@@ -95,7 +95,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -121,7 +121,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse"
           ]

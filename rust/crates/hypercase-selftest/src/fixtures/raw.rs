@@ -157,7 +157,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             root_package(),
             malformed(),
             script_type(),
-            super::lifts::calc()
+            super::converters::calc()
         ]
     }),
     // Refusals. Go's raw-no-corpus names the Corpus "": here the suite over

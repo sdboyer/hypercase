@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step12",
   "rootPackage": true,
@@ -79,7 +79,7 @@
       ]
     }
   ],
-  "lifts": [
+  "converters": [
     {
       "name": "import",
       "description": "Turns each CSV field into a cell: row 1, field 2 is B1.",
@@ -93,7 +93,7 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
@@ -125,13 +125,13 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": [
+          "converters": [
             "import"
           ]
         },
         {
           "corpus": "sheet",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
@@ -162,14 +162,14 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": [
+          "converters": [
             "parse",
             "import"
           ]
         },
         {
           "corpus": "sheet",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -201,7 +201,7 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse",
             "import"
@@ -209,7 +209,7 @@
         },
         {
           "corpus": "sheet",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse"
           ]
@@ -245,14 +245,14 @@
           "paths": [
             {
               "corpus": "csv",
-              "lifts": [
+              "converters": [
                 "parse",
                 "import"
               ]
             },
             {
               "corpus": "sheet",
-              "lifts": [
+              "converters": [
                 "parse"
               ]
             }

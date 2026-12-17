@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "tutorial/step11",
   "rootPackage": true,
@@ -38,7 +38,7 @@
       ]
     }
   ],
-  "lifts": [
+  "converters": [
     {
       "name": "parse",
       "description": "Parses the ASCII table into one file per non-empty cell.",
@@ -52,7 +52,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
@@ -83,11 +83,11 @@
       "paths": [
         {
           "corpus": "cells",
-          "lifts": []
+          "converters": []
         },
         {
           "corpus": "sheet",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -118,11 +118,11 @@
       "paths": [
         {
           "corpus": "cells",
-          "lifts": []
+          "converters": []
         },
         {
           "corpus": "sheet",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }

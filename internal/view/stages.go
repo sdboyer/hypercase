@@ -18,30 +18,31 @@ const (
 	// StageVariant is a variant's input view: the base's with the
 	// variant's own in/ sections laid over it, less what it deletes.
 	StageVariant = "variant"
-	// StageProduct is a file lift's product, under via/<lift>/.
+	// StageProduct is a file converter's product, under via/<converter>/.
 	StageProduct = "product"
-	// StageLift is a lift's own files, under out/<lift>/: what its case
-	// wrote, a value lift's rendering of its product among them, and its
-	// error.
-	StageLift = "lift"
+	// StageConverter is a converter's own files, under out/<converter>/:
+	// what its case wrote, a value converter's rendering of its product
+	// among them, and its error.
+	StageConverter = "converter"
 	// StageTest is a suite's outputs, under out/<suite>/.
 	StageTest = "test"
 )
 
 // A Stage is one place a case's input passes through on its way to its
-// test's outputs: the archive's input, the variant's, each lift's on the
-// test's path, and the test's outputs. A row's stages are those of its
+// test's outputs: the archive's input, the variant's, each converter's on
+// the test's path, and the test's outputs. A row's stages are those of its
 // cases' paths, each once, in the order the first path that passes each
-// reaches it: a lift's stage is the same on every path through it.
+// reaches it: a converter's stage is the same on every path through it.
 type Stage struct {
 	// ID names the stage among its row's: in for the input, the variant's
-	// prefix less its slash (variant/<name> or perturbation/<name>), via/<lift>
-	// for a file lift's product, and out/<test> for a test's own files.
+	// prefix less its slash (variant/<name> or perturbation/<name>),
+	// via/<converter> for a file converter's product, and out/<test> for a
+	// test's own files.
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
 	// Name is the variant's name, or the test's, or "" for the input.
 	Name string `json:"name,omitempty"`
-	// Test is the lift or the suite whose case the stage shows, or ""
+	// Test is the converter or the suite whose case the stage shows, or ""
 	// for the input and the variant.
 	Test string `json:"test,omitempty"`
 	// Files are the stage's files, by path.
@@ -53,12 +54,12 @@ type Stage struct {
 	// Error is the section of the test's error.txt, where its case
 	// wrote one, or "".
 	Error string `json:"error,omitempty"`
-	// Opaque records a value lift's stage whose case wrote no file of its
-	// own: none but its error.txt, its stderr.txt or its failure. A value
-	// lift's product is a Go value no archive commits, so its stage shows
-	// what its case wrote with WriteFile, or, where it wrote nothing, the
-	// lift alone. A file lift's product is its own stage's, so the stage
-	// of its own files is never opaque.
+	// Opaque records a value converter's stage whose case wrote no file of
+	// its own: none but its error.txt, its stderr.txt or its failure. A
+	// value converter's product is a Go value no archive commits, so its
+	// stage shows what its case wrote with WriteFile, or, where it wrote
+	// nothing, the converter alone. A file converter's product is its own
+	// stage's, so the stage of its own files is never opaque.
 	Opaque bool `json:"opaque,omitempty"`
 	// Layout is what a stage's files are laid out as: "input" for an
 	// input view, the archive's or a variant's, which share the corpus's
@@ -79,15 +80,15 @@ type StageFile struct {
 	Path    string `json:"path"`
 	Section string `json:"section"`
 	// Description is the description of the output declaration of the
-	// file's test that its path matches, a lift's product declaration for
-	// a file of its product, or nil where the file is an input view's, or
-	// where no declaration, or more than one, matches it, as
+	// file's test that its path matches, a converter's product declaration
+	// for a file of its product, or nil where the file is an input view's,
+	// or where no declaration, or more than one, matches it, as
 	// registry.OneMatch decides.
 	Description Text `json:"description,omitempty"`
 	// From is, for each stage before this one on a path of the row, by its
 	// ID, the files of it that this file comes from, as its inputs map
 	// says, composed through the stages between: a file that comes from
-	// lines of a file lift's product comes from the lines of the input
+	// lines of a file converter's product comes from the lines of the input
 	// that the product's file comes from. An inputs map is a file's, not a
 	// line's, so through a stage, a file comes from the whole of the lines
 	// its source there comes from. A stage none of whose files this one
@@ -106,10 +107,10 @@ type Source struct {
 	// Lines are its lines the file comes from, as runs [first, last] from
 	// 1, in order, or none where it comes from the whole file.
 	Lines [][2]int `json:"lines,omitempty"`
-	// At is, for a file of a value lift's stage, which no later file's
-	// inputs map names, the stage at which the two meet: the lift's input
-	// view, some of whose lines both come from. The file is then a source
-	// as a whole. It is "" for a source an inputs map names.
+	// At is, for a file of a value converter's stage, which no later file's
+	// inputs map names, the stage at which the two meet: the converter's
+	// input view, some of whose lines both come from. The file is then a
+	// source as a whole. It is "" for a source an inputs map names.
 	At string `json:"at,omitempty"`
 }
 
@@ -173,7 +174,7 @@ func NewLineDiff(a, b []byte) LineDiff {
 	return d
 }
 
-// Files a lift's case can hold though it wrote none itself: inputs is
+// Files a converter's case can hold though it wrote none itself: inputs is
 // among a case's files where the run doesn't run it, as one committed
 // beside it is a file the run fails.
 var framework = map[string]bool{"error.txt": true, "stderr.txt": true, "failure": true, "inputs": true}
@@ -201,8 +202,8 @@ func (m *Model) AddStages() {
 				kase := &r.Cases[k]
 				kase.Address = r.Input + "#" + kase.Test
 				kase.Paths = [][]string{}
-				for _, lifts := range pathsOf(decls[kase.Test], c.Name) {
-					p := b.path(lifts, kase.Test)
+				for _, converters := range pathsOf(decls[kase.Test], c.Name) {
+					p := b.path(converters, kase.Test)
 					kase.Paths = append(kase.Paths, p)
 					b.compose(p)
 				}
@@ -280,14 +281,14 @@ func diffFile(path string, a Section, inA bool, c Section, inC bool) (FileDiff, 
 	return fd, true
 }
 
-// pathsOf returns the lifts of a test's paths from a corpus, nearest
-// the test first: one with no lifts where the test records none from
+// pathsOf returns the converters of a test's paths from a corpus, nearest
+// the test first: one with no converters where the test records none from
 // it, as a test no registry alone declares doesn't.
 func pathsOf(decl Test, corpus string) [][]string {
 	var out [][]string
 	for _, p := range decl.Paths {
 		if p.Corpus == corpus {
-			out = append(out, p.Lifts)
+			out = append(out, p.Converters)
 		}
 	}
 	if len(out) == 0 {
@@ -307,21 +308,21 @@ type stager struct {
 	at     map[string]int // a stage's index in stages, by ID
 }
 
-// path returns the stages of a path of lifts to a test, by ID, making
+// path returns the stages of a path of converters to a test, by ID, making
 // each the row doesn't have yet.
-func (b *stager) path(lifts []string, test string) []string {
+func (b *stager) path(converters []string, test string) []string {
 	ids := []string{b.input()}
 	if b.row.Prefix != "" {
 		ids = append(ids, b.variant())
 	}
-	for i := len(lifts) - 1; i >= 0; i-- {
-		if b.decls[lifts[i]].File {
-			ids = append(ids, b.product(lifts[i]))
+	for i := len(converters) - 1; i >= 0; i-- {
+		if b.decls[converters[i]].File {
+			ids = append(ids, b.product(converters[i]))
 		} else {
-			ids = append(ids, b.own(lifts[i]))
+			ids = append(ids, b.own(converters[i]))
 		}
 	}
-	if b.decls[test].Kind == Lift && b.decls[test].File {
+	if b.decls[test].Kind == Converter && b.decls[test].File {
 		ids = append(ids, b.product(test))
 	}
 	return append(ids, b.own(test))
@@ -361,27 +362,27 @@ func (b *stager) variant() string {
 	})
 }
 
-// product is a file lift's product's stage.
-func (b *stager) product(lift string) string {
-	return b.add("via/"+lift, func() Stage {
-		s := Stage{Kind: StageProduct, Name: lift, Test: lift}
-		kase, _ := caseAt(*b.row, lift)
+// product is a file converter's product's stage.
+func (b *stager) product(converter string) string {
+	return b.add("via/"+converter, func() Stage {
+		s := Stage{Kind: StageProduct, Name: converter, Test: converter}
+		kase, _ := caseAt(*b.row, converter)
 		for _, p := range kase.Product {
-			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "via/" + lift + "/" + p, Description: describe(b.decls[lift].ProductFiles, p)})
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "via/" + converter + "/" + p, Description: describe(b.decls[converter].ProductFiles, p)})
 		}
 		if slices.Contains(kase.Files, "error.txt") {
-			s.Error = b.row.Prefix + "out/" + lift + "/error.txt"
+			s.Error = b.row.Prefix + "out/" + converter + "/error.txt"
 		}
 		return s
 	})
 }
 
-// own is a test's own files' stage: a lift's or a suite's.
+// own is a test's own files' stage: a converter's or a suite's.
 func (b *stager) own(test string) string {
 	return b.add("out/"+test, func() Stage {
 		s := Stage{Kind: StageTest, Name: test, Test: test}
-		if b.decls[test].Kind == Lift {
-			s.Kind, s.Opaque = StageLift, !b.decls[test].File
+		if b.decls[test].Kind == Converter {
+			s.Kind, s.Opaque = StageConverter, !b.decls[test].File
 		}
 		kase, _ := caseAt(*b.row, test)
 		for _, p := range kase.Files {
@@ -421,7 +422,7 @@ func viewFiles(in []InputFile) []StageFile {
 }
 
 // onDisk reports whether a stage's files are an input view a test
-// reads: an input, a variant's or a file lift's product.
+// reads: an input, a variant's or a file converter's product.
 func onDisk(s *Stage) bool {
 	return s.Kind == StageInput || s.Kind == StageVariant || s.Kind == StageProduct
 }
@@ -429,11 +430,11 @@ func onDisk(s *Stage) bool {
 // inputOf returns the index on a path of the input view that the test
 // of the stage at k reads, or -1 for the input, which reads none: the
 // nearest stage on disk before the test's first, which for a file
-// lift's own files is its product's.
+// converter's own files is its product's.
 func (b *stager) inputOf(p []string, k int) int {
 	s := b.stage(p[k])
 	first := k
-	if s.Kind == StageLift && k > 0 && b.stage(p[k-1]).Kind == StageProduct && b.stage(p[k-1]).Test == s.Test {
+	if s.Kind == StageConverter && k > 0 && b.stage(p[k-1]).Kind == StageProduct && b.stage(p[k-1]).Test == s.Test {
 		first = k - 1
 	}
 	for i := first - 1; i >= 0; i-- {
@@ -458,7 +459,7 @@ func (b *stager) compose(p []string) {
 			ranges, all := b.mapOf(s, f)
 			for e := range k {
 				src := b.sources(p, e, k, in, ranges, all)
-				if len(src) == 0 && b.stage(p[e]).Kind == StageLift {
+				if len(src) == 0 && b.stage(p[e]).Kind == StageConverter {
 					src = b.meet(p, e, f)
 				}
 				if len(src) > 0 {
@@ -537,10 +538,10 @@ func (b *stager) sources(p []string, e, k, in int, ranges []Range, all bool) []S
 	return out
 }
 
-// meet returns the files of the lift's stage at e on a path that a later
-// file meets: whose sources at the lift's input view overlap the later
-// file's there. No inputs map names a value lift's files, so this is how a
-// later file pairs with them.
+// meet returns the files of the converter's stage at e on a path that a
+// later file meets: whose sources at the converter's input view overlap the
+// later file's there. No inputs map names a value converter's files, so
+// this is how a later file pairs with them.
 func (b *stager) meet(p []string, e int, f *StageFile) []Source {
 	in := b.inputOf(p, e)
 	if in < 0 {

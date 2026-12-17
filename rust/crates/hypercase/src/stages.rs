@@ -14,14 +14,16 @@ use crate::harness::NodeRun;
 use crate::hypotheses::RegisteredHypothesis;
 use crate::inputs::{Origin, via_origin};
 use crate::internal::registry;
-use crate::run::{AnInput, ERROR_FILE, Hooks, LiftVerdict, Runner, and_list, call, indent, run_t};
-use crate::suite::{RegisteredLift, RegisteredType, Test, Ty, fs_type, lift_test};
+use crate::run::{
+    AnInput, ConverterVerdict, ERROR_FILE, Hooks, Runner, and_list, call, indent, run_t,
+};
+use crate::suite::{RegisteredConverter, RegisteredType, Test, Ty, converter_test, fs_type};
 
-/// The plan of a corpus: its corpus type, the lift that produces each type
-/// its tests reach, and those tests. Go: plan.
+/// The plan of a corpus: its corpus type, the converter that produces each
+/// type its tests reach, and those tests. Go: plan.
 pub(crate) struct CorpusPlan {
     pub(crate) root: Rc<RegisteredType>,
-    pub(crate) producer: HashMap<Ty, Rc<RegisteredLift>>,
+    pub(crate) producer: HashMap<Ty, Rc<RegisteredConverter>>,
     /// The tests over the corpus type, by name.
     pub(crate) tests: Vec<Rc<Test>>,
     /// The hypotheses whose predicates the corpus type reaches, by name.
@@ -29,16 +31,16 @@ pub(crate) struct CorpusPlan {
 }
 
 impl Runner {
-    /// Plans each corpus type's tests: the one path of lifts from the
+    /// Plans each corpus type's tests: the one path of converters from the
     /// type to each type a test consumes. It fails the run where a type
     /// is reached by more than one path, or by none, and records each
-    /// lift's and suite's corpora and paths. Go: planPaths.
+    /// converter's and suite's corpora and paths. Go: planPaths.
     pub(crate) fn plan_paths(&mut self, t: &mut NodeRun<'_>) -> bool {
         let mut ok = true;
         let mut types = self.types.clone();
         types.sort_by(|a, b| a.dir.cmp(&b.dir));
-        let mut lifts = self.lifts.clone();
-        lifts.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut converters = self.converters.clone();
+        converters.sort_by(|a, b| a.name.cmp(&b.name));
 
         let mut consumers: HashMap<Ty, Vec<String>> = HashMap::new();
         let mut consumed: Vec<Ty> = Vec::new();
@@ -53,9 +55,9 @@ impl Runner {
                 add_consumer(c.consumes, format!("the {} {}", c.kind(), c.name));
             }
         }
-        for l in &lifts {
+        for l in &converters {
             if !l.owned {
-                add_consumer(l.input, format!("the lift {}", l.name));
+                add_consumer(l.input, format!("the converter {}", l.name));
             }
         }
         let mut hypotheses: Vec<Rc<RegisteredHypothesis>> = Vec::new();
@@ -80,7 +82,7 @@ impl Runner {
 
         let mut reached: HashMap<Ty, bool> = HashMap::new();
         for ct in &types {
-            let (paths, cyclic) = walk_paths(ct.go_type, &lifts);
+            let (paths, cyclic) = walk_paths(ct.go_type, &converters);
             let mut p = CorpusPlan {
                 root: ct.clone(),
                 producer: HashMap::new(),
@@ -105,7 +107,7 @@ impl Runner {
                         how = format!("through the cycle {cycle}, so by more than one path");
                     }
                     t.error(format_args!(
-                        "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}:\n{}\nThere must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.",
+                        "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}:\n{}\nThere must be exactly one path to each type a test consumes. Remove a converter, or give the paths distinct product types.",
                         ct.go_type,
                         ct.dir,
                         typ,
@@ -126,7 +128,7 @@ impl Runner {
                     p.tests.push(c.clone());
                 }
             }
-            for l in &lifts {
+            for l in &converters {
                 if one(&l.input) {
                     self.corpora
                         .entry(l.name.clone())
@@ -139,7 +141,7 @@ impl Runner {
                 }
             }
             for c in &p.tests {
-                if c.lift.is_none() {
+                if c.converter.is_none() {
                     self.corpora
                         .entry(c.name.clone())
                         .or_default()
@@ -175,13 +177,13 @@ impl Runner {
             ok = false;
             if *typ == fs_type() {
                 t.error(format_args!(
-                    "{} fs.FS, which no corpus type is. A lift consumes a corpus type, for the raw trees, or a stage another lift reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it.",
+                    "{} fs.FS, which no corpus type is. A converter consumes a corpus type, for the raw trees, or a stage another converter reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it.",
                     consume(typ)
                 ));
                 continue;
             }
             t.error(format_args!(
-                "{} {}, which no registered corpus type reaches.\nRegister the lift that produces it, or the corpus type.",
+                "{} {}, which no registered corpus type reaches.\nRegister the converter that produces it, or the corpus type.",
                 consume(typ),
                 typ
             ));
@@ -231,36 +233,37 @@ impl Runner {
 
 /// A path as the registry records it: from the corpus directory, nearest
 /// the test first.
-fn path_from(dir: &str, path: &[Rc<RegisteredLift>]) -> registry::Path {
+fn path_from(dir: &str, path: &[Rc<RegisteredConverter>]) -> registry::Path {
     registry::Path {
         corpus: dir.to_owned(),
-        lifts: path.iter().rev().map(|l| l.name.clone()).collect(),
+        converters: path.iter().rev().map(|l| l.name.clone()).collect(),
     }
 }
 
-/// The paths of lifts from `root` to each type the lifts reach, and, for
-/// each type a cycle reaches, the cycle's lifts. Go: walkPaths.
+/// The paths of converters from `root` to each type the converters reach,
+/// and, for each type a cycle reaches, the cycle's converters. Go:
+/// walkPaths.
 #[allow(clippy::type_complexity)]
 fn walk_paths(
     root: Ty,
-    lifts: &[Rc<RegisteredLift>],
+    converters: &[Rc<RegisteredConverter>],
 ) -> (
-    HashMap<Ty, Vec<Vec<Rc<RegisteredLift>>>>,
+    HashMap<Ty, Vec<Vec<Rc<RegisteredConverter>>>>,
     HashMap<Ty, String>,
 ) {
     struct Walk<'a> {
-        lifts: &'a [Rc<RegisteredLift>],
-        paths: HashMap<Ty, Vec<Vec<Rc<RegisteredLift>>>>,
+        converters: &'a [Rc<RegisteredConverter>],
+        paths: HashMap<Ty, Vec<Vec<Rc<RegisteredConverter>>>>,
         cycles: Vec<String>,
         cycle_at: Vec<Ty>,
         on_path: HashMap<Ty, bool>,
     }
-    // STACK: recurses once per lift on the path, and a path holds each
-    // type once, so at most once per lift.
-    fn walk(w: &mut Walk<'_>, typ: Ty, path: &mut Vec<Rc<RegisteredLift>>) {
+    // STACK: recurses once per converter on the path, and a path holds each
+    // type once, so at most once per converter.
+    fn walk(w: &mut Walk<'_>, typ: Ty, path: &mut Vec<Rc<RegisteredConverter>>) {
         w.paths.entry(typ).or_default().push(path.clone());
         w.on_path.insert(typ, true);
-        for l in w.lifts {
+        for l in w.converters {
             if l.input != typ {
                 continue;
             }
@@ -286,7 +289,7 @@ fn walk_paths(
         w.on_path.insert(typ, false);
     }
     let mut w = Walk {
-        lifts,
+        converters,
         paths: HashMap::new(),
         cycles: Vec::new(),
         cycle_at: Vec::new(),
@@ -302,7 +305,7 @@ fn walk_paths(
                 continue;
             }
             cyclic.insert(typ, w.cycles[i].clone());
-            for l in lifts {
+            for l in converters {
                 if l.input == typ {
                     queue.push_back(l.output);
                 }
@@ -312,8 +315,8 @@ fn walk_paths(
     (w.paths, cyclic)
 }
 
-/// A path of lifts from a corpus type, in a message.
-fn path_string(ct: &RegisteredType, path: &[Rc<RegisteredLift>]) -> String {
+/// A path of converters from a corpus type, in a message.
+fn path_string(ct: &RegisteredType, path: &[Rc<RegisteredConverter>]) -> String {
     let mut s = ct.go_type.to_string();
     for l in path {
         s += &format!(" → {} → {}", l.name, l.output);
@@ -321,29 +324,29 @@ fn path_string(ct: &RegisteredType, path: &[Rc<RegisteredLift>]) -> String {
     s
 }
 
-/// A lift, as the key of an input's runs and reads: the registration's one
-/// value of it.
-pub(crate) type LiftKey = *const RegisteredLift;
+/// A converter, as the key of an input's runs and reads: the registration's
+/// one value of it.
+pub(crate) type ConverterKey = *const RegisteredConverter;
 
-pub(crate) fn key(l: &Rc<RegisteredLift>) -> LiftKey {
+pub(crate) fn key(l: &Rc<RegisteredConverter>) -> ConverterKey {
     Rc::as_ptr(l)
 }
 
-/// The runs of the lifts on an input's paths, by lift.
-pub(crate) type LiftRuns = Rc<RefCell<HashMap<LiftKey, Rc<RefCell<LiftRun>>>>>;
+/// The runs of the converters on an input's paths, by converter.
+pub(crate) type ConverterRuns = Rc<RefCell<HashMap<ConverterKey, Rc<RefCell<ConverterRun>>>>>;
 
 /// What an input's cases read: its view, as the corpus type's value,
-/// and the products of the lifts on their paths, each made once. Go:
+/// and the products of the converters on their paths, each made once. Go:
 /// inputState, whose r and c are the arguments of its methods here.
 pub(crate) struct InputState {
     pub(crate) plan: Rc<CorpusPlan>,
     pub(crate) root: Rc<dyn Any>,
     /// The input's view, and where the archive commits its files.
     pub(crate) origin: Rc<Origin>,
-    pub(crate) runs: LiftRuns,
-    pub(crate) reads: RefCell<HashMap<LiftKey, Rc<LiftRead>>>,
-    /// The staging runs every lift, as an update does, and reads no bytes
-    /// lift's committed product.
+    pub(crate) runs: ConverterRuns,
+    pub(crate) reads: RefCell<HashMap<ConverterKey, Rc<ConverterRead>>>,
+    /// The staging runs every converter, as an update does, and reads no
+    /// bytes converter's committed product.
     pub(crate) update: bool,
     /// The input view a perturbation makes, where a normal run stages its
     /// variant on the committed inputs, which differ from it.
@@ -351,66 +354,67 @@ pub(crate) struct InputState {
     /// The input staged as its update stages it, for a normal run's closings.
     pub(crate) as_update: RefCell<Option<Rc<InputState>>>,
     /// The runs of the normal staging that the update's shares, on its
-    /// paths before any file lift, where both stage the same values. Go:
-    /// normal, the normal staging itself.
-    pub(crate) normal: Option<LiftRuns>,
+    /// paths before any file converter, where both stage the same values.
+    /// Go: normal, the normal staging itself.
+    pub(crate) normal: Option<ConverterRuns>,
 }
 
-/// A lift's run on an input: what one call of its function left. A file
-/// lift's also holds its product's files, and the faults of its Run, if
-/// any: files with no call of its pipeline recorded, files jenny refuses,
-/// or a product an archive can't hold. Only a product with no fault has a
-/// view and a value. Go: liftRun.
+/// A converter's run on an input: what one call of its function left. A
+/// file converter's also holds its product's files, and the faults of its
+/// Run, if any: files with no call of its pipeline recorded, files jenny
+/// refuses, or a product an archive can't hold. Only a product with no
+/// fault has a view and a value. Go: converterRun.
 #[derive(Default)]
-pub(crate) struct LiftRun {
+pub(crate) struct ConverterRun {
     pub(crate) value: Option<Rc<dyn Any>>,
     pub(crate) out: Rc<crate::run::Called>,
-    /// A file lift's product, by path in its view: empty when it made
+    /// A file converter's product, by path in its view: empty when it made
     /// none. Go: nil when it made none, which no reader tells from empty.
     pub(crate) product: BTreeMap<String, Vec<u8>>,
     pub(crate) origin: Option<Rc<Origin>>,
     pub(crate) problems: Notes,
-    /// A file lift's case's verdict, once judged.
-    pub(crate) verdict: Option<Rc<LiftVerdict>>,
-    /// A file lift's case's verdict under a bare Project, once judged.
-    pub(crate) bare: Option<Rc<LiftVerdict>>,
+    /// A file converter's case's verdict, once judged.
+    pub(crate) verdict: Option<Rc<ConverterVerdict>>,
+    /// A file converter's case's verdict under a bare Project, once judged.
+    pub(crate) bare: Option<Rc<ConverterVerdict>>,
 }
 
-/// A file lift's committed product and outcome, as a normal run reads
-/// them. Go: liftRead.
+/// A file converter's committed product and outcome, as a normal run reads
+/// them. Go: converterRead.
 #[derive(Default)]
-pub(crate) struct LiftRead {
+pub(crate) struct ConverterRead {
     pub(crate) value: Option<Rc<dyn Any>>,
     pub(crate) origin: Option<Rc<Origin>>,
     pub(crate) stop: Option<Rc<Stoppage>>,
 }
 
-/// Where lifting stopped on an input's path. Go: stoppage.
+/// Where converting stopped on an input's path. Go: stoppage.
 pub(crate) struct Stoppage {
-    pub(crate) lift: Rc<RegisteredLift>,
-    /// The lift that failed: the lift itself, or the one a committed
-    /// stopped outcome names.
+    pub(crate) converter: Rc<RegisteredConverter>,
+    /// The converter that failed: the converter itself, or the one a
+    /// committed stopped outcome names.
     pub(crate) failed: String,
-    /// The section of the lift's committed outcome, which a normal run
-    /// read, or "" where the lift ran.
+    /// The section of the converter's committed outcome, which a normal run
+    /// read, or "" where the converter ran.
     pub(crate) outcome: String,
     /// The committed outcome, as its file holds it less its newline.
     pub(crate) committed: Vec<u8>,
-    /// The archive commits no outcome for the lift.
+    /// The archive commits no outcome for the converter.
     pub(crate) missing: bool,
-    /// The section of the lift's committed error.txt, where the archive
-    /// commits one, which stops lifting at the lift in a normal run.
+    /// The section of the converter's committed error.txt, where the
+    /// archive commits one, which stops converting at the converter in a
+    /// normal run.
     pub(crate) erred: String,
-    /// A problem of the file lift's case keeps it from being written, so
-    /// lifting stops there in an update.
+    /// A problem of the file converter's case keeps it from being written,
+    /// so converting stops there in an update.
     pub(crate) broken: bool,
 }
 
 impl Stoppage {
-    /// Lifting stopped where the lift `l` failed.
-    pub(crate) fn at(l: &Rc<RegisteredLift>) -> Stoppage {
+    /// Converting stopped where the converter `l` failed.
+    pub(crate) fn at(l: &Rc<RegisteredConverter>) -> Stoppage {
         Stoppage {
-            lift: l.clone(),
+            converter: l.clone(),
             failed: l.name.clone(),
             outcome: String::new(),
             committed: Vec::new(),
@@ -421,14 +425,15 @@ impl Stoppage {
     }
 }
 
-/// A value staged for an input, and its origin, or where lifting stopped.
+/// A value staged for an input, and its origin, or where converting
+/// stopped.
 pub(crate) type Staged = Result<(Rc<dyn Any>, Rc<Origin>), Rc<Stoppage>>;
 
 impl InputState {
     /// The value of `typ` for the input, and its origin: the root's, or the
-    /// product of the lifts on the path to it, each run once; or where
-    /// lifting stopped. Go: inputState.stage.
-    // STACK: recurses once per lift on the plan's path to typ.
+    /// product of the converters on the path to it, each run once; or where
+    /// converting stopped. Go: inputState.stage.
+    // STACK: recurses once per converter on the plan's path to typ.
     pub(crate) fn stage(&self, r: &Runner, c: &AnInput, typ: Ty) -> Staged {
         if typ == self.plan.root.go_type {
             return Ok((self.root.clone(), self.origin.clone()));
@@ -445,7 +450,7 @@ impl InputState {
             ));
         }
         let (input, from) = self.stage(r, c, l.input)?;
-        let lr = self.run_lift(r, c, &l, &input);
+        let lr = self.run_converter(r, c, &l, &input);
         if l.file && self.held_back(r, c, &l, &lr, &input, &from) {
             return Err(Rc::new(Stoppage {
                 broken: true,
@@ -456,34 +461,35 @@ impl InputState {
         if lr.out.none() {
             return Err(Rc::new(Stoppage::at(&l)));
         }
-        let value = lr.value.clone().expect("a lift's product");
+        let value = lr.value.clone().expect("a converter's product");
         if !l.file {
             return Ok((value, from));
         }
         Ok((value, lr.origin.clone().expect("a product's origin")))
     }
 
-    /// Whether a file lift's run is held back: its case has a problem that
-    /// keeps an update from writing it, so lifting stops there in an
-    /// update. A package that doesn't own the lift judges the case under a
-    /// bare Project, as the lift's owner's Project is not its own.
+    /// Whether a file converter's run is held back: its case has a problem
+    /// that keeps an update from writing it, so converting stops there in
+    /// an update. A package that doesn't own the converter judges the case
+    /// under a bare Project, as the converter's owner's Project is not its
+    /// own.
     fn held_back(
         &self,
         r: &Runner,
         c: &AnInput,
-        l: &Rc<RegisteredLift>,
-        lr: &Rc<RefCell<LiftRun>>,
+        l: &Rc<RegisteredConverter>,
+        lr: &Rc<RefCell<ConverterRun>>,
         input: &Rc<dyn Any>,
         from: &Origin,
     ) -> bool {
         if l.owned {
-            return !self.lift_verdict(r, c, l, lr, input, from).writable;
+            return !self.converter_verdict(r, c, l, lr, input, from).writable;
         }
         let bare = lr.borrow().bare.clone();
         let bare = match bare {
             Some(v) => v,
             None => {
-                let v = self.judge_lift(r, &Hooks::bare(), c, l, lr, input, from);
+                let v = self.judge_converter(r, &Hooks::bare(), c, l, lr, input, from);
                 lr.borrow_mut().bare = Some(v.clone());
                 v
             }
@@ -491,46 +497,46 @@ impl InputState {
         !bare.writable
     }
 
-    /// A file lift's case's verdict on the input, judged once.
-    pub(crate) fn lift_verdict(
+    /// A file converter's case's verdict on the input, judged once.
+    pub(crate) fn converter_verdict(
         &self,
         r: &Runner,
         c: &AnInput,
-        l: &Rc<RegisteredLift>,
-        lr: &Rc<RefCell<LiftRun>>,
+        l: &Rc<RegisteredConverter>,
+        lr: &Rc<RefCell<ConverterRun>>,
         input: &Rc<dyn Any>,
         from: &Origin,
-    ) -> Rc<LiftVerdict> {
+    ) -> Rc<ConverterVerdict> {
         let verdict = lr.borrow().verdict.clone();
         if let Some(v) = verdict {
             return v;
         }
-        let v = self.judge_lift(r, &r.hooks, c, l, lr, input, from);
+        let v = self.judge_converter(r, &r.hooks, c, l, lr, input, from);
         lr.borrow_mut().verdict = Some(v.clone());
         v
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn judge_lift(
+    fn judge_converter(
         &self,
         r: &Runner,
         hooks: &Hooks,
         c: &AnInput,
-        l: &Rc<RegisteredLift>,
-        lr: &Rc<RefCell<LiftRun>>,
+        l: &Rc<RegisteredConverter>,
+        lr: &Rc<RefCell<ConverterRun>>,
         input: &Rc<dyn Any>,
         from: &Origin,
-    ) -> Rc<LiftVerdict> {
+    ) -> Rc<ConverterVerdict> {
         let lr = lr.borrow();
         let mut notes = Notes::default();
-        let test = lift_test(l);
+        let test = converter_test(l);
         let (files, unjudged, mut writable) =
             r.verdict(hooks, &mut notes, c, &test, input, from, &lr.out, Some(&lr));
         if !lr.problems.is_empty() {
             notes.append(&lr.problems);
             writable = false;
         }
-        Rc::new(LiftVerdict {
+        Rc::new(ConverterVerdict {
             files,
             unjudged,
             writable,
@@ -577,13 +583,13 @@ impl InputState {
 
     /// The input staged as its update stages it: on what a perturbation makes,
     /// where this staging has it, and otherwise sharing this staging's runs
-    /// before any file lift.
+    /// before any file converter.
     fn as_update_state(&self) -> InputState {
         let mut au = InputState {
             plan: self.plan.clone(),
             root: self.root.clone(),
             origin: self.origin.clone(),
-            runs: LiftRuns::default(),
+            runs: ConverterRuns::default(),
             reads: RefCell::new(HashMap::new()),
             update: true,
             made: None,
@@ -598,13 +604,13 @@ impl InputState {
         au
     }
 
-    /// Whether the update stages a test's case on another value than
-    /// this run, where it reaches the case: on what a perturbation makes, or
-    /// on another product of the last file lift on its path than the one
+    /// Whether the update stages a test's case on another value than this
+    /// run, where it reaches the case: on what a perturbation makes, or on
+    /// another product of the last file converter on its path than the one
     /// the archive commits. update_fate has staged the update. Go:
     /// inputState.restages.
     pub(crate) fn restages(&self, c: &AnInput, test: &Test) -> bool {
-        let (last, _) = self.plan.file_lifts_on_path(test.consumes);
+        let (last, _) = self.plan.file_converters_on_path(test.consumes);
         let Some(last) = last else {
             return self.made.is_some();
         };
@@ -625,12 +631,12 @@ impl InputState {
         }
     }
 
-    /// A file lift's committed product and outcome, read once.
-    fn read(&self, r: &Runner, c: &AnInput, l: &Rc<RegisteredLift>) -> Rc<LiftRead> {
+    /// A file converter's committed product and outcome, read once.
+    fn read(&self, r: &Runner, c: &AnInput, l: &Rc<RegisteredConverter>) -> Rc<ConverterRead> {
         if let Some(rd) = self.reads.borrow().get(&key(l)) {
             return rd.clone();
         }
-        let mut rd = LiftRead::default();
+        let mut rd = ConverterRead::default();
         let section = c.out(&l.name, archive::OUTCOME_FILE);
         match c.a.archive().section(&section) {
             None => {
@@ -658,8 +664,8 @@ impl InputState {
                         rd.value = Some((r.products[&key(l)].new)(origin.view.clone()));
                         rd.origin = Some(origin);
                     }
-                    Ok(Outcome::Stopped { lift }) => {
-                        b.failed = lift.as_str().to_owned();
+                    Ok(Outcome::Stopped { converter }) => {
+                        b.failed = converter.as_str().to_owned();
                         rd.stop = Some(Rc::new(b));
                     }
                     _ => rd.stop = Some(Rc::new(b)),
@@ -671,72 +677,72 @@ impl InputState {
         rd
     }
 
-    /// A lift's run on the input, run once. An update's staging shares the
-    /// normal staging's run of a lift with no file lift before it, whose
-    /// input both stage alike. A file lift's Run returns its product's
-    /// files, made by the jenny pipeline it calls with [`T::calls`], which
-    /// records each call: one that returns files with no call recorded
-    /// fails the case, and so do files jenny refuses, and a product an
-    /// archive can't hold. Go: inputState.runLift.
-    pub(crate) fn run_lift(
+    /// A converter's run on the input, run once. An update's staging shares
+    /// the normal staging's run of a converter with no file converter
+    /// before it, whose input both stage alike. A file converter's Run
+    /// returns its product's files, made by the jenny pipeline it calls
+    /// with [`T::calls`], which records each call: one that returns files
+    /// with no call recorded fails the case, and so do files jenny refuses,
+    /// and a product an archive can't hold. Go: inputState.runConverter.
+    pub(crate) fn run_converter(
         &self,
         r: &Runner,
         c: &AnInput,
-        l: &Rc<RegisteredLift>,
+        l: &Rc<RegisteredConverter>,
         input: &Rc<dyn Any>,
-    ) -> Rc<RefCell<LiftRun>> {
+    ) -> Rc<RefCell<ConverterRun>> {
         if let Some(normal) = &self.normal
-            && self.plan.file_lifts_on_path(l.input).0.is_none()
+            && self.plan.file_converters_on_path(l.input).0.is_none()
         {
-            return run_lift_in(normal, r.update, r, c, l, input);
+            return run_converter_in(normal, r.update, r, c, l, input);
         }
-        run_lift_in(&self.runs, self.update, r, c, l, input)
+        run_converter_in(&self.runs, self.update, r, c, l, input)
     }
 }
 
-/// Runs a lift on the input into `runs`, once, for a staging that stages as
-/// an update does when `update` is set.
-fn run_lift_in(
-    runs: &LiftRuns,
+/// Runs a converter on the input into `runs`, once, for a staging that
+/// stages as an update does when `update` is set.
+fn run_converter_in(
+    runs: &ConverterRuns,
     update: bool,
     r: &Runner,
     c: &AnInput,
-    l: &Rc<RegisteredLift>,
+    l: &Rc<RegisteredConverter>,
     input: &Rc<dyn Any>,
-) -> Rc<RefCell<LiftRun>> {
+) -> Rc<RefCell<ConverterRun>> {
     if let Some(lr) = runs.borrow().get(&key(l)) {
         return lr.clone();
     }
-    let lr = Rc::new(RefCell::new(LiftRun::default()));
+    let lr = Rc::new(RefCell::new(ConverterRun::default()));
     runs.borrow_mut().insert(key(l), lr.clone());
-    let hook = OBSERVE.with(|o| o.borrow().lift.clone());
+    let hook = OBSERVE.with(|o| o.borrow().converter.clone());
     if let Some(hook) = hook {
         hook(r, c, update, l);
     }
-    // The owner's run checks the flaws the lift reads against its
+    // The owner's run checks the flaws the converter reads against its
     // registrations, which needn't be this package's.
     let t = Rc::new(c.new_t(r, &l.name, true, l.owned));
     if !l.file {
-        let run = l.run.clone().expect("a lift's run");
+        let run = l.run.clone().expect("a converter's run");
         let mut value = None;
         let out = run_t(&t, |t, o| match run(t, &**input) {
             Ok(v) => value = Some(v),
             Err(e) => o.err = Some(e.into()),
         });
-        c.add_lift_cleanups(&t);
+        c.add_converter_cleanups(&t);
         let mut lr_ = lr.borrow_mut();
         lr_.value = value;
         lr_.out = Rc::new(out);
         drop(lr_);
         return lr;
     }
-    let files_of = l.files.clone().expect("a file lift's run");
+    let files_of = l.files.clone().expect("a file converter's run");
     let mut files = None;
     let out = run_t(&t, |t, o| match files_of(t, &**input) {
         Ok(fs) => files = Some(fs),
         Err(e) => o.err = Some(e.into()),
     });
-    c.add_lift_cleanups(&t);
+    c.add_converter_cleanups(&t);
     let mut lr_ = lr.borrow_mut();
     let none = out.none();
     lr_.out = Rc::new(out);
@@ -761,7 +767,7 @@ fn run_lift_in(
         );
     }
     let mut made = jenny::new_fs();
-    if let Err(err) = made.add(&files.expect("a file lift's files").0) {
+    if let Err(err) = made.add(&files.expect("a file converter's files").0) {
         lr_.problems.add(
             NoteKind::Fault,
             format!(
@@ -786,10 +792,10 @@ fn run_lift_in(
     lr
 }
 
-/// A file lift's product, by path in its view, from what its jenny made,
-/// and the problems that keep it from being one.
+/// A file converter's product, by path in its view, from what its jenny
+/// made, and the problems that keep it from being one.
 fn product_of(
-    l: &RegisteredLift,
+    l: &RegisteredConverter,
     prefix: &str,
     made: &jenny::FS,
 ) -> (BTreeMap<String, Vec<u8>>, Notes) {
@@ -897,12 +903,15 @@ pub(crate) fn nothing() -> Claims {
 }
 
 impl CorpusPlan {
-    /// The last file lift on the path to `typ`, and the last there that
-    /// the package doesn't own. Go: fileLiftsOnPath.
-    pub(crate) fn file_lifts_on_path(
+    /// The last file converter on the path to `typ`, and the last there
+    /// that the package doesn't own. Go: fileConvertersOnPath.
+    pub(crate) fn file_converters_on_path(
         &self,
         mut typ: Ty,
-    ) -> (Option<Rc<RegisteredLift>>, Option<Rc<RegisteredLift>>) {
+    ) -> (
+        Option<Rc<RegisteredConverter>>,
+        Option<Rc<RegisteredConverter>>,
+    ) {
         let (mut last, mut unowned) = (None, None);
         while typ != self.root.go_type {
             let l = &self.producer[&typ];
@@ -917,13 +926,14 @@ impl CorpusPlan {
         (last, unowned)
     }
 
-    /// The last file lift on the path to `typ` that an update of fate `f`
-    /// reaches: before the lift where lifting stops, if it stops.
-    pub(crate) fn reran(&self, mut typ: Ty, f: &UpdateFate) -> Option<Rc<RegisteredLift>> {
+    /// The last file converter on the path to `typ` that an update of fate
+    /// `f` reaches: before the converter where converting stops, if it
+    /// stops.
+    pub(crate) fn reran(&self, mut typ: Ty, f: &UpdateFate) -> Option<Rc<RegisteredConverter>> {
         let mut reached = f.stop().is_none();
         while typ != self.root.go_type {
             let l = &self.producer[&typ];
-            reached = reached || f.stop().is_some_and(|b| Rc::ptr_eq(l, &b.lift));
+            reached = reached || f.stop().is_some_and(|b| Rc::ptr_eq(l, &b.converter));
             if reached && l.file {
                 return Some(l.clone());
             }
@@ -933,7 +943,7 @@ impl CorpusPlan {
     }
 }
 
-/// What the update does with a case: lifting stops before it, its probe
+/// What the update does with a case: converting stops before it, its probe
 /// says the input isn't for it, its probe has a fault there, or it runs. Go:
 /// updateFate, a struct of a stoppage and flags, whose words fateWords
 /// refuses, by panicking, for a fate whose fields no one kind gives; here
@@ -943,9 +953,10 @@ pub(crate) enum UpdateFate {
     /// The update runs the case.
     #[default]
     Runs,
-    /// Lifting stops before the case, where a lift on its path failed, or,
-    /// for a broken stoppage, where a problem of a file lift's case keeps
-    /// the update from writing it. Go: stop, compared by identity.
+    /// Converting stops before the case, where a converter on its path
+    /// failed, or, for a broken stoppage, where a problem of a file
+    /// converter's case keeps the update from writing it. Go: stop,
+    /// compared by identity.
     Stopped(Rc<Stoppage>),
     /// The probe says the input isn't for the test, for this reason. Go:
     /// skip.
@@ -961,7 +972,7 @@ impl UpdateFate {
         matches!(self, UpdateFate::Runs)
     }
 
-    /// Where lifting stops before the case, if it does. Go: stop.
+    /// Where converting stops before the case, if it does. Go: stop.
     pub(crate) fn stop(&self) -> Option<&Rc<Stoppage>> {
         match self {
             UpdateFate::Stopped(b) => Some(b),
@@ -992,8 +1003,8 @@ impl UpdateFate {
     }
 
     /// Whether two fates are one as a closing tells them: Go's same, which
-    /// compares two stoppages by the lift that failed, and the rest by the
-    /// probe's reason and fault, not by whether the fault is a panic.
+    /// compares two stoppages by the converter that failed, and the rest by
+    /// the probe's reason and fault, not by whether the fault is a panic.
     pub(crate) fn same(&self, g: &UpdateFate) -> bool {
         match (self.stop(), g.stop()) {
             (None, None) => self.skip() == g.skip() && self.fault() == g.fault(),

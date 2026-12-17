@@ -21,8 +21,8 @@ pub(crate) const ALL_LINE: &str = "all inputs";
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct File {
     /// The output file: its path under its test's directory, or, for a
-    /// file lift's product file, its section below the input's prefix,
-    /// `via/<lift>/<path>`.
+    /// file converter's product file, its section below the input's prefix,
+    /// `via/<converter>/<path>`.
     pub path: Vec<u8>,
     /// The file depends on all of the case's inputs, as its declaration's
     /// AllInputs states. Such a file has no ranges.

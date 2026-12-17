@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::hypercase::hypercase_test::{ranked, sheets};
 use super::super::{
-    Archive, BASE, Case, Changes, Corpus, FileDiff, HAND_VARIANT, HypercaseChange, InputOrder,
-    KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LIFT, LineDiff, Map, MemberChange, Model,
-    Output, Package, Path, Range, Removed, Row, RowOrder, SUITE, Section, Segment, Source, Stage,
-    StageDiff, Test, TestGroupOrder, TestOrder, Text, Type, compare, new_line_diff, new_matrix,
-    plain_text,
+    Archive, BASE, CONVERTER, Case, Changes, Corpus, FileDiff, HAND_VARIANT, HypercaseChange,
+    InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff, Map, MemberChange,
+    Model, Output, Package, Path, Range, Removed, Row, RowOrder, SUITE, Section, Segment, Source,
+    Stage, StageDiff, Test, TestGroupOrder, TestOrder, Text, Type, compare, new_line_diff,
+    new_matrix, plain_text,
 };
 
 /// The archive of the layouts model. Go: layoutA.
@@ -73,20 +73,20 @@ fn passed(test: &str, files: &[&str], product: &[&str], maps: Vec<Map>) -> Case 
 }
 
 /// The one path of a test from the sheet corpus. Go: layouts' path.
-fn sheet_path(lifts: &[&str]) -> Option<Vec<Path>> {
+fn sheet_path(converters: &[&str]) -> Option<Vec<Path>> {
     Some(vec![Path {
         corpus: "sheet".to_owned(),
-        lifts: strs(lifts),
+        converters: strs(converters),
     }])
 }
 
 /// A test of a kind over the sheet corpus, with its path from it.
-fn sheet_test(name: &str, kind: &str, lifts: &[&str]) -> Test {
+fn sheet_test(name: &str, kind: &str, converters: &[&str]) -> Test {
     Test {
         name: name.to_owned(),
         kind: kind.to_owned(),
         corpora: Some(strs(&["sheet"])),
-        paths: sheet_path(lifts),
+        paths: sheet_path(converters),
         ..Test::default()
     }
 }
@@ -105,11 +105,11 @@ fn row(input: &str, archive: &str, prefix: &str, kind: &str, name: &str, cases: 
 }
 
 /// A model of a sheets project whose paths pass each kind of stage. parse
-/// is a value lift from Sheet to Parsed, which writes a rendering of its
-/// product, parsed.txt; layout a file lift from Parsed to Grid, whose
-/// product is grid.txt; render a suite of Grid, through layout and parse,
-/// and format one of Parsed, through parse. divide has a hand-written
-/// variant, wide, which replaces B1 and adds D1. Go: layouts.
+/// is a value converter from Sheet to Parsed, which writes a rendering of
+/// its product, parsed.txt; layout a file converter from Parsed to Grid,
+/// whose product is grid.txt; render a suite of Grid, through layout and
+/// parse, and format one of Parsed, through parse. divide has a
+/// hand-written variant, wide, which replaces B1 and adds D1. Go: layouts.
 pub(crate) fn layouts() -> Model {
     Model {
         format: 12,
@@ -144,12 +144,12 @@ pub(crate) fn layouts() -> Model {
                 from: "Parsed".to_owned(),
                 to: "Grid".to_owned(),
                 file: true,
-                ..sheet_test("layout", LIFT, &["parse"])
+                ..sheet_test("layout", CONVERTER, &["parse"])
             },
             Test {
                 from: "Sheet".to_owned(),
                 to: "Parsed".to_owned(),
-                ..sheet_test("parse", LIFT, &[])
+                ..sheet_test("parse", CONVERTER, &[])
             },
             Test {
                 consumes: "Grid".to_owned(),
@@ -340,11 +340,11 @@ fn file_diff(path: &str, how: &str, diff: LineDiff) -> FileDiff {
     }
 }
 
-/// Go: TestStagePaths. A case's path is its row's stages from the
-/// archive's input to its test's own: the variant's, then each lift's on
-/// the test's path, farthest first, a file lift's product and a value
-/// lift's own files; a file lift's own case ends with its product, then its
-/// own files.
+/// Go: TestStagePaths. A case's path is its row's stages from the archive's
+/// input to its test's own: the variant's, then each converter's on the
+/// test's path, farthest first, a file converter's product and a value
+/// converter's own files; a file converter's own case ends with its
+/// product, then its own files.
 #[test]
 fn test_stage_paths() {
     let mut m = layouts();
@@ -392,18 +392,18 @@ fn test_stage_paths() {
         kinds,
         strs(&[
             "in input",
-            "out/parse lift",
+            "out/parse converter",
             "via/layout product",
-            "out/layout lift",
+            "out/layout converter",
             "out/format test",
             "out/render test",
         ]),
         "divide's stages"
     );
-    // A value lift's stage whose case wrote nothing of its own is opaque,
-    // as is one that wrote only its error, which the stage names. A file
-    // lift's own files' stage isn't, though it has none: its product is
-    // the stage before it.
+    // A value converter's stage whose case wrote nothing of its own is
+    // opaque, as is one that wrote only its error, which the stage names. A
+    // file converter's own files' stage isn't, though it has none: its
+    // product is the stage before it.
     let cases: [(&Row, &str, bool, &str, &[&str]); 5] = [
         (&rows[0], "out/parse", false, "", &["parsed.txt"]),
         (&rows[0], "out/layout", false, "", &[]),
@@ -438,10 +438,10 @@ fn test_stage_paths() {
 /// Go: TestStageSources. A file comes from the lines its inputs map names
 /// of each earlier stage's files, composed through the stages between, a
 /// whole file where its source there is one; a range the view shows no
-/// lines of is no source; a value lift's files, which no inputs map names,
-/// are sources where they meet a later file at the lift's input; and a file
-/// that comes from all of its case's input comes from each file of the
-/// input view its test reads.
+/// lines of is no source; a value converter's files, which no inputs map
+/// names, are sources where they meet a later file at the converter's
+/// input; and a file that comes from all of its case's input comes from
+/// each file of the input view its test reads.
 #[test]
 fn test_stage_sources() {
     let mut m = layouts();
@@ -526,13 +526,13 @@ fn test_stage_sources() {
     }
 }
 
-/// A file of a file lift's own stage that comes from all of its case's input
-/// view comes from the input view the lift reads, the one before its
-/// product: layout's error.txt comes from the whole of each of divide's
+/// A file of a file converter's own stage that comes from all of its case's
+/// input view comes from the input view the converter reads, the one before
+/// its product: layout's error.txt comes from the whole of each of divide's
 /// input files, and meets parse's parsed.txt there, but comes from no file
 /// of layout's product. Not in Go's tests.
 #[test]
-fn test_stage_file_lift_own_sources() {
+fn test_stage_file_converter_own_sources() {
     let mut m = layouts();
     let layout = &mut m.corpora[0].rows[0].cases[1];
     layout.files = strs(&["error.txt"]);
@@ -719,8 +719,8 @@ fn test_stage_layouts() {
 
 /// Go: TestStagesWithoutCases. A row with no cases has its input view's
 /// stages still, the input's and its variant's, as a page shows its input
-/// view. A value lift's stage whose case's only file is an inputs file the
-/// run doesn't run beside it is opaque, as the lift wrote none.
+/// view. A value converter's stage whose case's only file is an inputs file
+/// the run doesn't run beside it is opaque, as the converter wrote none.
 #[test]
 fn test_stages_without_cases() {
     let mut m = layouts();
@@ -1329,8 +1329,8 @@ fn output(pattern: &str, description: &str) -> Output {
 
 /// Go: TestStageDescriptions. Each file of a test's own stage has the
 /// description of the one output declaration of the test whose pattern
-/// matches its path, and each file of a file lift's product that of the
-/// one product declaration that matches it. A file no declaration
+/// matches its path, and each file of a file converter's product that of
+/// the one product declaration that matches it. A file no declaration
 /// matches, or more than one does, has none, and so does each file of an
 /// input view.
 #[test]

@@ -112,7 +112,7 @@ the base states malformed, which looped neither gives nor keeps
 the base states malformed, which upper neither gives nor keeps
 $ cat testdata/hypercase.json
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -164,7 +164,7 @@ $ cat testdata/hypercase.json
       ]
     }
   ],
-  "lifts": [],
+  "converters": [],
   "suites": [
     {
       "name": "echo",
@@ -176,7 +176,7 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,

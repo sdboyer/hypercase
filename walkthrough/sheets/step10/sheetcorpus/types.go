@@ -64,7 +64,7 @@ func view(fsys fs.FS, err error) (jenny.Files, error) {
 	return files, err
 }
 
-var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
+var Parse = hypercase.Converter[Sheet, *sheet.Parsed]{
 	Name:        "parse",
 	Description: "Parses every cell.",
 	Outputs: []decl.Output{
@@ -82,7 +82,7 @@ var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
 	},
 }
 
-var Resolve = hypercase.Lift[*sheet.Parsed, *sheet.Graph]{
+var Resolve = hypercase.Converter[*sheet.Parsed, *sheet.Graph]{
 	Name:        "resolve",
 	Description: "Orders the cells so that each comes after the cells it refers to.",
 	Outputs: []decl.Output{
@@ -149,7 +149,7 @@ var Importer = jenny.For[CSV]().New("import", func(in CSV) (jenny.Files, error) 
 	return view(sheet.ImportCSV(in, paths[0]))
 })
 
-var Import = hypercase.FileLift[CSV, Sheet]{
+var Import = hypercase.FileConverter[CSV, Sheet]{
 	Name:        "import",
 	Description: "Turns each CSV field into a cell: row 1, field 2 is B1.",
 	Outputs: []decl.Output{

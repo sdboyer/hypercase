@@ -3,11 +3,11 @@
 //! The sheets toy's declarations at step 12, which the step's three
 //! packages share: its project, with the codes of its errors and its issue
 //! links, its flaws, its corpus types, the sheet with its perturbations and
-//! the CSV export, the file lift from an export to a sheet, the lifts from
-//! a sheet, which write what they make of it, and the maps of a case's
-//! outputs to the files they come from, each cell of an import to the
-//! lines of the export its field spans among them.
-//! Go: the package step12/sheetcorpus.
+//! the CSV export, the file converter from an export to a sheet, the
+//! converters from a sheet, which write what they make of it, and the maps
+//! of a case's outputs to the files they come from, each cell of an import
+//! to the lines of the export its field spans among them. Go: the package
+//! step12/sheetcorpus.
 
 mod inputs;
 mod project;

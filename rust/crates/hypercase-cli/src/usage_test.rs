@@ -824,7 +824,7 @@ fn test_archive_form() {
         (
             "stopped at nothing",
             "-- out/calc/outcome --\nstopped\n",
-            "out/calc/outcome: stopped is followed by the lift where lifting stopped",
+            "out/calc/outcome: stopped is followed by the converter where converting stopped",
         ),
         (
             "skipped for no reason",

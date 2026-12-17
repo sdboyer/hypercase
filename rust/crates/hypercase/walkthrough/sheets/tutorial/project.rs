@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The tutorial's project, which each of its steps from 3 on registers, and
-//! the conversion of a file system into the files a file lift or a
+//! the conversion of a file system into the files a file converter or a
 //! perturbation's jenny returns. Go: the package tutorial.
 
 use std::error::Error;
@@ -22,7 +22,7 @@ pub fn project() -> Project {
     }
 }
 
-/// Converts a file system into jenny's files for file lifts and
+/// Converts a file system into jenny's files for file converters and
 /// perturbations. The error it is given, it returns: a [`jenny::Error`] as
 /// it is, and any other as a jenny error whose text is the error's and
 /// whose source is the error itself. Go: Files.

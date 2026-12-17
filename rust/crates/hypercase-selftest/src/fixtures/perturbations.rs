@@ -8,11 +8,11 @@ use std::rc::Rc;
 
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{CorpusType, Flaw, Perturbation, Type};
-use hypercase::{Item, Lift, Registration, Suite, root_package};
+use hypercase::{Converter, Item, Registration, Suite, root_package};
 use jenny::Files;
 use jenny::fs::Fs;
 
-use super::lifts::{evaluate, parse, resolve};
+use super::converters::{evaluate, parse, resolve};
 use super::{
     Other, Registered, Script, circular, dangling, echo, loop_, malformed, other_type, project,
     script_type, shout, steered, steered_probe, upper_str, with_judge, with_name, with_probe,
@@ -269,9 +269,10 @@ pub fn echo_judged() -> Suite<Script> {
     with_judge(echo(), vec![circular(), dangling()])
 }
 
-/// A lift named as Go's lift-variant and lift-perturbation rename parse.
-fn parse_named(name: &'static str) -> Lift<Script, super::lifts::Parsed> {
-    Lift {
+/// A converter named as Go's converter-variant and converter-perturbation
+/// rename parse.
+fn parse_named(name: &'static str) -> Converter<Script, super::converters::Parsed> {
+    Converter {
         name: Name::new(name),
         ..parse()
     }
@@ -318,7 +319,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![parse(), resolve(), looped(), upper()].into(),
         ])
     }),
-    // Lifting stops before evaluate's case of looped's variant: resolve
+    // Converting stops before evaluate's case of looped's variant: resolve
     // errs on it.
     ("tr-ladder-eval", || {
         perturbations([
@@ -451,10 +452,10 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![with_name(echo(), "perturbation")].into(),
         ])
     }),
-    ("lift-variant", || {
+    ("converter-variant", || {
         perturbations([script_type().into(), own![parse_named("variant")].into()])
     }),
-    ("lift-perturbation", || {
+    ("converter-perturbation", || {
         perturbations([
             script_type().into(),
             own![parse_named("perturbation")].into(),

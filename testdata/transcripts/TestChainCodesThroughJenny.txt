@@ -1,19 +1,19 @@
 $ edit testdata/export/coded.txtar  # an export import errs on with a *codedError
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-codes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/coded: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    export/coded: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
-    export/coded: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
-    export/coded: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
+    export/coded: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/coded: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
+    export/coded: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
+    export/coded: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
     export/coded/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         import ran
@@ -135,19 +135,19 @@ stopped import
 -- perturbation/louder/declined --
 the export makes no output of evaluate
 $ go test  # chain-codes
-    export/coded: lifting stopped at import, on evaluate's path, where testdata/export/coded.txtar, out/import/error.txt, records the lift's error.
-    export/coded: lifting stopped at import, on list's path, where testdata/export/coded.txtar, out/import/error.txt, records the lift's error.
-    export/coded: lifting stopped at import, on parse's path, where testdata/export/coded.txtar, out/import/error.txt, records the lift's error.
-    export/coded: lifting stopped at import, on resolve's path, where testdata/export/coded.txtar, out/import/error.txt, records the lift's error.
+    export/coded: converting stopped at import, on evaluate's path, where testdata/export/coded.txtar, out/import/error.txt, records the converter's error.
+    export/coded: converting stopped at import, on list's path, where testdata/export/coded.txtar, out/import/error.txt, records the converter's error.
+    export/coded: converting stopped at import, on parse's path, where testdata/export/coded.txtar, out/import/error.txt, records the converter's error.
+    export/coded: converting stopped at import, on resolve's path, where testdata/export/coded.txtar, out/import/error.txt, records the converter's error.
     export/coded/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     what ran, in order:
         import ran
         parse ran on empty
@@ -247,24 +247,24 @@ PASS
 $ edit testdata/export/joined.txtar  # an export import errs on with two errors, joined
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-codes
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/coded: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    export/coded: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
-    export/coded: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
-    export/coded: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
+    export/coded: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/coded: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
+    export/coded: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
+    export/coded: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
     export/coded/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/joined: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    export/joined: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
-    export/joined: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
-    export/joined: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
+    export/joined: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/joined: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
+    export/joined: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
+    export/joined: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
     export/joined/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         import ran
@@ -370,24 +370,24 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-codes
             --- PASS: TestCorpus/script/plain/resolve
 PASS
 $ go test  # chain-codes
-    export/coded: lifting stopped at import, on evaluate's path, where testdata/export/coded.txtar, out/import/error.txt, records the lift's error.
-    export/coded: lifting stopped at import, on list's path, where testdata/export/coded.txtar, out/import/error.txt, records the lift's error.
-    export/coded: lifting stopped at import, on parse's path, where testdata/export/coded.txtar, out/import/error.txt, records the lift's error.
-    export/coded: lifting stopped at import, on resolve's path, where testdata/export/coded.txtar, out/import/error.txt, records the lift's error.
+    export/coded: converting stopped at import, on evaluate's path, where testdata/export/coded.txtar, out/import/error.txt, records the converter's error.
+    export/coded: converting stopped at import, on list's path, where testdata/export/coded.txtar, out/import/error.txt, records the converter's error.
+    export/coded: converting stopped at import, on parse's path, where testdata/export/coded.txtar, out/import/error.txt, records the converter's error.
+    export/coded: converting stopped at import, on resolve's path, where testdata/export/coded.txtar, out/import/error.txt, records the converter's error.
     export/coded/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/joined: lifting stopped at import, on evaluate's path, where testdata/export/joined.txtar, out/import/error.txt, records the lift's error.
-    export/joined: lifting stopped at import, on list's path, where testdata/export/joined.txtar, out/import/error.txt, records the lift's error.
-    export/joined: lifting stopped at import, on parse's path, where testdata/export/joined.txtar, out/import/error.txt, records the lift's error.
-    export/joined: lifting stopped at import, on resolve's path, where testdata/export/joined.txtar, out/import/error.txt, records the lift's error.
+    export/joined: converting stopped at import, on evaluate's path, where testdata/export/joined.txtar, out/import/error.txt, records the converter's error.
+    export/joined: converting stopped at import, on list's path, where testdata/export/joined.txtar, out/import/error.txt, records the converter's error.
+    export/joined: converting stopped at import, on parse's path, where testdata/export/joined.txtar, out/import/error.txt, records the converter's error.
+    export/joined: converting stopped at import, on resolve's path, where testdata/export/joined.txtar, out/import/error.txt, records the converter's error.
     export/joined/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     what ran, in order:
         import ran
         parse ran on empty

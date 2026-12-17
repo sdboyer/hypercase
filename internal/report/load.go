@@ -44,16 +44,18 @@ type snapshot struct {
 	// owned holds the perturbations over each corpus that some registry owns,
 	// whose package writes their variants' own inputs.
 	owned map[string]map[string]bool
-	// fileLifts holds the names of the file lifts any registry declares
-	// over each corpus, whose cases commit a product under via/<lift>/.
-	fileLifts map[string]map[string]bool
-	inputs    map[inputKey]*inputAt
-	cases     map[caseKey]*caseAt
-	// usedLifts holds the names of the lifts some registry declares that
-	// no registry owns, which skip nothing, as every lift.
-	usedLifts map[string]bool
-	gaps      map[caseKey]string // the text of the gap that marks a case
-	gapAt     map[caseKey]string // where that gap is, as a problem names it
+	// fileConverters holds the names of the file converters any registry
+	// declares over each corpus, whose cases commit a product under
+	// via/<converter>/.
+	fileConverters map[string]map[string]bool
+	inputs         map[inputKey]*inputAt
+	cases          map[caseKey]*caseAt
+	// usedConverters holds the names of the converters some registry
+	// declares that no registry owns, which skip nothing, as every
+	// converter.
+	usedConverters map[string]bool
+	gaps           map[caseKey]string // the text of the gap that marks a case
+	gapAt          map[caseKey]string // where that gap is, as a problem names it
 	// shared holds the hand-written variants' cases that a variant/* line
 	// of the base's marks.
 	shared map[caseKey]bool
@@ -67,8 +69,8 @@ type snapshot struct {
 	dropped  map[archiveKey]map[string]bool
 	problems []Problem
 	// leftOut holds the cases whose product the report leaves out: those
-	// with a via/<lift>/ section whose lift no registry declares as a
-	// file lift over the corpus.
+	// with a via/<converter>/ section whose converter no registry declares
+	// as a file converter over the corpus.
 	leftOut map[caseKey]bool
 	// checks holds the description of each corpus check a registry lists,
 	// findings each check's findings, as its findings file holds them, and
@@ -85,12 +87,12 @@ type archiveKey struct {
 	corpus, archive string
 }
 
-// An aTest is a test that the registries claim: a suite, or a lift its
+// An aTest is a test that the registries claim: a suite, or a converter its
 // package owns.
 type aTest struct {
 	description string
-	// outputs are its output declarations, and a file lift's product
-	// declarations, each as via/<lift>/<pattern>.
+	// outputs are its output declarations, and a file converter's product
+	// declarations, each as via/<converter>/<pattern>.
 	outputs    []registry.Output
 	classifier *registry.Classifier
 	corpora    map[string]bool
@@ -102,8 +104,8 @@ type aTest struct {
 	// description, outputs or classifier.
 	registries []string
 	conflict   bool
-	// noProbe records that the first registry that claims the test
-	// declares it with no probe: as a lift, or as a suite whose registry
+	// noProbe records that the first registry that claims the test declares
+	// it with no probe: as a converter, or as a suite whose registry
 	// records that it has none.
 	noProbe bool
 }
@@ -190,8 +192,8 @@ const (
 )
 
 // A caseAt is a case's committed files: its outcome, its inputs file, the
-// rest of its files under out/<test>/, and, for a file lift's case, its
-// product under via/<test>/. A case exists at a revision when its
+// rest of its files under out/<test>/, and, for a file converter's case,
+// its product under via/<test>/. A case exists at a revision when its
 // outcome file does.
 type caseAt struct {
 	// known records that the case's outcome file is read. addArchive
@@ -237,13 +239,13 @@ func (c *caseAt) ran() bool {
 }
 
 // noProbe reports whether a test skips nothing, as view.Test.NoProbe
-// does: one registry alone claims it, as a lift or as a suite whose
-// registry records no probe, or it is a lift that no registry owns.
+// does: one registry alone claims it, as a converter or as a suite whose
+// registry records no probe, or it is a converter that no registry owns.
 func (s *snapshot) noProbe(name string) bool {
 	if c, ok := s.tests[name]; ok {
 		return !c.conflict && c.noProbe
 	}
-	return s.usedLifts[name]
+	return s.usedConverters[name]
 }
 
 // runs reports whether a run runs a case: one that ran, or one whose
@@ -270,7 +272,7 @@ type verdict struct {
 	// wrong.
 	knownGap bool
 	// misplaced records that a gap marks a case that ran nothing,
-	// which the run refuses: one the probe skipped, or where lifting
+	// which the run refuses: one the probe skipped, or where converting
 	// stopped. Such a gap neither fails the case nor makes it a known gap.
 	misplaced bool
 }
@@ -433,31 +435,31 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 // root, as a slash path from the top of the repository.
 func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []found) (*snapshot, error) {
 	s := &snapshot{
-		cmd:           cmd,
-		compares:      compares,
-		rev:           rev,
-		root:          root,
-		linkRegs:      map[string][]string{},
-		types:         map[string]string{},
-		tests:         map[string]*aTest{},
-		flaws:         map[string]string{},
-		properties:    map[string]bool{},
-		perturbations: map[string]map[string]registry.Perturbation{},
-		owned:         map[string]map[string]bool{},
-		fileLifts:     map[string]map[string]bool{},
-		usedLifts:     map[string]bool{},
-		leftOut:       map[caseKey]bool{},
-		inputs:        map[inputKey]*inputAt{},
-		cases:         map[caseKey]*caseAt{},
-		gaps:          map[caseKey]string{},
-		gapAt:         map[caseKey]string{},
-		shared:        map[caseKey]bool{},
-		sections:      map[archiveKey]map[string][]byte{},
-		archives:      map[archiveKey]*archive.Archive{},
-		dropped:       map[archiveKey]map[string]bool{},
-		checks:        map[checkKey]string{},
-		findings:      map[checkKey][]string{},
-		unread:        map[checkKey]bool{},
+		cmd:            cmd,
+		compares:       compares,
+		rev:            rev,
+		root:           root,
+		linkRegs:       map[string][]string{},
+		types:          map[string]string{},
+		tests:          map[string]*aTest{},
+		flaws:          map[string]string{},
+		properties:     map[string]bool{},
+		perturbations:  map[string]map[string]registry.Perturbation{},
+		owned:          map[string]map[string]bool{},
+		fileConverters: map[string]map[string]bool{},
+		usedConverters: map[string]bool{},
+		leftOut:        map[caseKey]bool{},
+		inputs:         map[inputKey]*inputAt{},
+		cases:          map[caseKey]*caseAt{},
+		gaps:           map[caseKey]string{},
+		gapAt:          map[caseKey]string{},
+		shared:         map[caseKey]bool{},
+		sections:       map[archiveKey]map[string][]byte{},
+		archives:       map[archiveKey]*archive.Archive{},
+		dropped:        map[archiveKey]map[string]bool{},
+		checks:         map[checkKey]string{},
+		findings:       map[checkKey][]string{},
+		unread:         map[checkKey]bool{},
 	}
 	declared := map[string]bool{} // the corpora's directories
 	for _, f := range regs {
@@ -509,26 +511,26 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []fo
 		for _, suite := range g.Suites {
 			claim(suite.Name, suite.Description, suite.Outputs, suite.Classifier, suite.Corpora, suite.Probe != nil && !*suite.Probe)
 		}
-		for _, l := range g.Lifts {
+		for _, l := range g.Converters {
 			if l.File {
 				for _, corpus := range l.Corpora {
-					if s.fileLifts[corpus] == nil {
-						s.fileLifts[corpus] = map[string]bool{}
+					if s.fileConverters[corpus] == nil {
+						s.fileConverters[corpus] = map[string]bool{}
 					}
-					s.fileLifts[corpus][l.Name] = true
+					s.fileConverters[corpus][l.Name] = true
 				}
 			}
 			if l.Owned {
-				// A file lift's product declarations are described with
-				// its outputs, each named via/<lift>/<pattern>, as its
-				// product's files are shown, and its map names them.
+				// A file converter's product declarations are described
+				// with its outputs, each named via/<converter>/<pattern>,
+				// as its product's files are shown, and its map names them.
 				outputs := slices.Clone(l.Outputs)
 				for _, o := range l.ProductFiles {
 					outputs = append(outputs, registry.Output{Pattern: archive.Via + "/" + l.Name + "/" + o.Pattern, Description: o.Description, Inputs: o.Inputs})
 				}
 				claim(l.Name, l.Description, outputs, nil, l.Corpora, true)
 			} else {
-				s.usedLifts[l.Name] = true
+				s.usedConverters[l.Name] = true
 			}
 		}
 	}
@@ -575,14 +577,14 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, root string, regs []fo
 // addArchive reads the inputs and cases of the archive at p. It places each
 // section by its name: an input's in/ sections and its other hand-written
 // sections, and a perturbation's in/ and delete, belong to the input, its
-// out/<test>/ sections to its cases, and its via/<lift>/ sections, a
-// file lift's product, to the lift's case. A perturbation's declined
-// section says why the perturbation declines the base, and it places it
-// in no input: the report doesn't show it, and the section is a problem
-// only where no corpus type lists the perturbation and the archive holds
-// no other section of its variant. A section it can't place is a problem,
-// and so is a case with no outcome file, which doesn't exist. It reads
-// what an input states and what a case's outcome is with the archive
+// out/<test>/ sections to its cases, and its via/<converter>/ sections, a
+// file converter's product, to the converter's case. A perturbation's
+// declined section says why the perturbation declines the base, and it
+// places it in no input: the report doesn't show it, and the section is a
+// problem only where no corpus type lists the perturbation and the archive
+// holds no other section of its variant. A section it can't place is a
+// problem, and so is a case with no outcome file, which doesn't exist. It
+// reads what an input states and what a case's outcome is with the archive
 // package's parsers, and fails on a section of those it can't read.
 func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	a := archive.Parse(data)
@@ -677,20 +679,20 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			}
 			c.known, c.outcome, c.line = true, o, o.Line()
 		case top == archive.Via:
-			// A file of a file lift's product, which belongs to the lift's
-			// case.
-			lift, file, _ := strings.Cut(below, "/")
-			if lift == "" || file == "" || !fs.ValidPath(below) {
+			// A file of a file converter's product, which belongs to the
+			// converter's case.
+			converter, file, _ := strings.Cut(below, "/")
+			if converter == "" || file == "" || !fs.ValidPath(below) {
 				cantPlace(sec.Name)
 				continue
 			}
-			if !s.fileLifts[corpus][lift] {
-				drop(sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a file lift of that name over testdata/%s/, so the "+s.cmd+" leaves it out"+s.also(", and doesn't compare its case's product")+".", lift, corpus))
-				s.leftOut[caseKey{c: k, test: lift}] = true
+			if !s.fileConverters[corpus][converter] {
+				drop(sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a file converter of that name over testdata/%s/, so the "+s.cmd+" leaves it out"+s.also(", and doesn't compare its case's product")+".", converter, corpus))
+				s.leftOut[caseKey{c: k, test: converter}] = true
 				continue
 			}
 			place(k)
-			caseOf(caseKey{c: k, test: lift}).product[file] = sec.Data
+			caseOf(caseKey{c: k, test: converter}).product[file] = sec.Data
 		case top == archive.In && below != "", kind != "" && rest == archive.Delete:
 			// An input, or a variant's deleted inputs.
 			place(k)
@@ -762,7 +764,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		if c.known {
 			continue
 		}
-		// The case's files are under out/<test>/, and a file lift's
+		// The case's files are under out/<test>/, and a file converter's
 		// product under via/<test>/.
 		var dirs []string
 		has := "files"

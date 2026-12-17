@@ -55,7 +55,7 @@ use std::rc::Rc;
 
 use hypercase::testkit::Observed;
 
-use super::{CaseKey, Indexed, LiftKey, NoteCheck};
+use super::{CaseKey, ConverterKey, Indexed, NoteCheck};
 
 /// A claim's check: what is wrong with the claim, by what the runs did,
 /// or that it holds. Go: claimCheck's check, whose unobserved has no
@@ -76,12 +76,12 @@ impl Verdict {
 }
 
 /// What the runs did, which a claim's check observes: every case's record
-/// in the update, and the note's case's, the archive after it, the lifts
-/// whose functions it ran, the perturbations the registries it wrote record a
-/// package owns, and each case's record in the normal run after it, where
-/// the scenario runs one; and of the normal run before it, each case's
-/// record and the lifts whose functions it ran, in its staging of an input as
-/// its update stages it too. Go: updated.
+/// in the update, and the note's case's, the archive after it, the
+/// converters whose functions it ran, the perturbations the registries it
+/// wrote record a package owns, and each case's record in the normal run
+/// after it, where the scenario runs one; and of the normal run before it,
+/// each case's record and the converters whose functions it ran, in its
+/// staging of an input as its update stages it too. Go: updated.
 ///
 /// Its private field keeps code outside this module from building one:
 /// `#[non_exhaustive]` would bind other crates alone, and the claim checks
@@ -92,11 +92,11 @@ pub struct Updated {
     pub case: Observed,
     pub cases: BTreeMap<CaseKey, Observed>,
     pub after: Rc<Indexed>,
-    pub lifts: BTreeSet<LiftKey>,
+    pub converters: BTreeSet<ConverterKey>,
     pub owners: BTreeSet<String>,
     pub post: BTreeMap<CaseKey, Observed>,
     pub normal: BTreeMap<CaseKey, Observed>,
-    pub normal_lifts: BTreeSet<LiftKey>,
+    pub normal_converters: BTreeSet<ConverterKey>,
     /// Keeps code outside this module from building one.
     seal: (),
 }
@@ -107,19 +107,19 @@ impl Updated {
         after: Rc<Indexed>,
         owners: BTreeSet<String>,
         cases: BTreeMap<CaseKey, Observed>,
-        lifts: BTreeSet<LiftKey>,
+        converters: BTreeSet<ConverterKey>,
         normal: BTreeMap<CaseKey, Observed>,
-        normal_lifts: BTreeSet<LiftKey>,
+        normal_converters: BTreeSet<ConverterKey>,
     ) -> Updated {
         Updated {
             case: Observed::default(),
             cases,
             after,
-            lifts,
+            converters,
             owners,
             post: BTreeMap::new(),
             normal,
-            normal_lifts,
+            normal_converters,
             seal: (),
         }
     }

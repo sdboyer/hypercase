@@ -77,7 +77,7 @@ func todoCase(t *testing.T, td *Todo, address string) TodoCase {
 
 // sheetsTodo is the sheets model with a case of each list: csv/prices's
 // calc passed, and a gap marks it, a closed gap; divide's broken
-// variant's resolve, where lifting stopped, has a gap, which is
+// variant's resolve, where converting stopped, has a gap, which is
 // misplaced; and known gaps on divide's evaluate, of #12, on empty's calc,
 // of #3, and, as the model has it, on divide's looped variant's resolve,
 // which links to no issue. Two problems: the misplaced gap's, and one of
@@ -207,11 +207,11 @@ func TestTodoNav(t *testing.T) {
 }
 
 // TestTodoHandles: a case opens with its left handle on what its test
-// received, the stage just before the test's first, and its right on
-// its output, the test's last stage: a suite after a file lift, on the
-// lift's product and its own files; a value lift on the input, or the
-// variant; a file lift on the stage before its product and its own files,
-// or its product where the first of its files that changed is the
+// received, the stage just before the test's first, and its right on its
+// output, the test's last stage: a suite after a file converter, on the
+// converter's product and its own files; a value converter on the input, or
+// the variant; a file converter on the stage before its product and its own
+// files, or its product where the first of its files that changed is the
 // product's.
 func TestTodoHandles(t *testing.T) {
 	t.Parallel()

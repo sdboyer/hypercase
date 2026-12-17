@@ -102,15 +102,16 @@ pub(crate) fn marshal(r: &Registry) -> String {
 
 /// An archive with an inputs file for each case that ran and has none, as
 /// the update writes one for a case whose output declarations give no
-/// ranges: each of the case's files, its product's named via/<lift>/<path>,
-/// by its path line alone. So a fixture written without inputs files is
-/// what an update would commit, and the report finds no case that ran
-/// without one. Each inputs file is added after the archive's last section,
-/// and an archive that doesn't end with a newline is returned as it is. A
-/// skipped case gets none, as from the update, which writes skipped only
-/// where a probe skips the case: a fixture that commits one gives its test
-/// a probe, since the loader reads a skipped case in a test with none as
-/// one a run runs, which has an inputs file. Go: mapped.
+/// ranges: each of the case's files, its product's named
+/// via/<converter>/<path>, by its path line alone. So a fixture written
+/// without inputs files is what an update would commit, and the report
+/// finds no case that ran without one. Each inputs file is added after the
+/// archive's last section, and an archive that doesn't end with a newline
+/// is returned as it is. A skipped case gets none, as from the update,
+/// which writes skipped only where a probe skips the case: a fixture that
+/// commits one gives its test a probe, since the loader reads a skipped
+/// case in a test with none as one a run runs, which has an inputs file.
+/// Go: mapped.
 pub(crate) fn mapped(data: &str) -> String {
     if !data.ends_with('\n') {
         return data.to_owned();

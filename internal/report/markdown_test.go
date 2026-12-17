@@ -389,7 +389,7 @@ func TestWriteMarkdownNoFileLines(t *testing.T) {
 
 // TestWriteMarkdownAppearedStates: an appeared case that no gap
 // marks is listed by its test, with its outcome's state where that isn't
-// passed, so a new input that stops at a lift reads otherwise than one
+// passed, so a new input that stops at a converter reads otherwise than one
 // whose cases all pass, though its outcomes are left out.
 func TestWriteMarkdownAppearedStates(t *testing.T) {
 	r := &Report{A: Rev{Name: "main", Commit: "main"}, B: Rev{Name: "HEAD", Commit: "HEAD"}, Root: "step09"}

@@ -19,7 +19,7 @@
 //! ([`end_at_bound`]), so it outlives no test by more than that. Go's child
 //! has no bound.
 
-use hypercase_selftest::fixtures::{self, inputs, lifts};
+use hypercase_selftest::fixtures::{self, converters, inputs};
 use hypercase_selftest::sandbox::{FIXTURE_ENV, HOOKS_ENV, end_at_bound};
 
 fn main() {
@@ -32,5 +32,5 @@ fn main() {
     if !hooks.is_empty() {
         inputs::record_views_to(hooks);
     }
-    hypercase::main_then(registration, lifts::what_ran)
+    hypercase::main_then(registration, converters::what_ran)
 }

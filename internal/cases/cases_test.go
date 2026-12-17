@@ -32,14 +32,14 @@ func TestOf(t *testing.T) {
 }
 
 // TestPart: an out/ section is part of its case. A via/ section is, unless
-// what is known says its test is no file lift; a test nothing says
+// what is known says its test is no file converter; a test nothing says
 // may be one.
 func TestPart(t *testing.T) {
 	known := map[string]bool{"import": true, "resolve": false}
 	for _, tt := range []struct {
-		section string
-		lifts   map[string]bool
-		want    bool
+		section    string
+		converters map[string]bool
+		want       bool
 	}{
 		{"out/resolve/outcome", known, true},
 		{"via/import/sheet/A1", known, true},
@@ -48,8 +48,8 @@ func TestPart(t *testing.T) {
 		{"via/nobody/A1", known, true},
 		{"via/resolve/sheet/A1", nil, true},
 	} {
-		if got := Part(tt.section, tt.lifts); got != tt.want {
-			t.Errorf("Part(%q, %v) = %v, want %v", tt.section, tt.lifts, got, tt.want)
+		if got := Part(tt.section, tt.converters); got != tt.want {
+			t.Errorf("Part(%q, %v) = %v, want %v", tt.section, tt.converters, got, tt.want)
 		}
 	}
 }

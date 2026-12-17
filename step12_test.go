@@ -105,8 +105,8 @@ polarity cells/loop/perturbation/looped: P, by the predicate through parse
 polarity cells/loop: P, stated and by the predicate through parse
 polarity cells/missing/perturbation/looped: P, by the predicate through parse
 polarity cells/missing: neither, by the predicate through parse
-polarity cells/negative/perturbation/looped: unclassified; lifting stopped at parse before the predicate (known gap: cells/negative/perturbation/looped parse)
-polarity cells/negative: anti-P, stated; lifting stopped at parse before the predicate (known gap: cells/negative parse)
+polarity cells/negative/perturbation/looped: unclassified; converting stopped at parse before the predicate (known gap: cells/negative/perturbation/looped parse)
+polarity cells/negative: anti-P, stated; converting stopped at parse before the predicate (known gap: cells/negative parse)
 polarity cells/twice/perturbation/looped: P, by the predicate through parse
 polarity cells/twice/variant/cycle: P, stated and by the predicate through parse
 polarity cells/twice: anti-P, stated and by the predicate through parse
@@ -132,7 +132,7 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
 	reg := string(s.read("testdata/hypercase.json"))
 	for _, want := range []string{
 		"\"properties\": [\n    {\n      \"name\": \"circular\",\n      \"description\": \"Some cell refers back to itself, directly or through other cells.\"\n    }\n  ],",
-		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": \"*github.com/sdboyer/hypercase_test.hypParsed\",\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"lifts\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
+		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": {\n          \"description\": \"P where the parsed formulas make a cycle; neither where they make none and refer to a missing cell; anti-P otherwise.\",\n          \"consumes\": \"*github.com/sdboyer/hypercase_test.hypParsed\",\n          \"corpora\": [\n            \"cells\"\n          ],\n          \"paths\": [\n            {\n              \"corpus\": \"cells\",\n              \"converters\": [\n                \"parse\"\n              ]\n            }\n          ]\n        },",
 		"{\n            \"test\": \"resolve\",\n            \"p\": \"passed; codes S201\",\n            \"antiP\": \"passed\",\n            \"sameOutcome\": false\n          }",
 		"{\n            \"test\": \"format\",\n            \"p\": \"\",\n            \"antiP\": \"\",\n            \"sameOutcome\": true\n          }",
 		"\"hypothesis\": {\n        \"property\": \"circular\",\n        \"predicate\": null,",
@@ -224,14 +224,13 @@ func TestHypothesisPair(t *testing.T) {
 
 // TestHypothesisProvenance is question 2's scenario: parse drops a
 // reference a * follows, so interest's cycle, through B1's product, is
-// gone, and resolve accepts the sheet. The predicate reads parse's
-// product, so it follows the bug: interest is anti-P to it, and resolve's
-// outcome is what circular predicts of an anti-P input, so no violation
-// moves. The polarity line moves, naming parse, which is where the diff
-// between the two commits shows the bug. circular-stated, which reads no
-// lift, doesn't move. Where interest states circular, the statement and
-// the predicate disagree, and the hypothesis fails every run, naming
-// parse.
+// gone, and resolve accepts the sheet. The predicate reads parse's product,
+// so it follows the bug: interest is anti-P to it, and resolve's outcome is
+// what circular predicts of an anti-P input, so no violation moves. The
+// polarity line moves, naming parse, which is where the diff between the
+// two commits shows the bug. circular-stated, which reads no converter,
+// doesn't move. Where interest states circular, the statement and the
+// predicate disagree, and the hypothesis fails every run, naming parse.
 func TestHypothesisProvenance(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses")
@@ -339,16 +338,16 @@ func TestHypothesisRelations(t *testing.T) {
 // TestHypothesisFailures: a hypothesis that can't be evaluated fails every
 // run, updates included, and an update then writes no findings for it: a
 // predicate that errs, panics or gives no polarity, naming each input and
-// the lifts it followed; a hypothesis that classifies no input P or
-// anti-P; a predicted stopped lift on none of the predicted test's paths,
-// where the package registers the test. So does a statement the
+// the converters it followed; a hypothesis that classifies no input P or
+// anti-P; a predicted stopped converter on none of the predicted test's
+// paths, where the package registers the test. So does a statement the
 // predicate's neither disagrees with, and an input whose subtest ran and
 // ended before the predicate. A prediction of a test no case under the
 // corpus root is of, and no package registers, fails a normal run, and an
 // update skips it, unless the hypothesis fails otherwise too. A predicate
 // over a type nothing reaches fails the run before any case runs. A
-// predicate over the corpus type follows no lift, and its polarities say
-// so.
+// predicate over the corpus type follows no converter, and its polarities
+// say so.
 func TestHypothesisFailures(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses")
@@ -496,7 +495,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 		old, new string
 		n        int
 	}{
-		{"\"lifts\": [\n            \"parse\"\n          ]", "\"lifts\": []", 1}, // show's path
+		{"\"converters\": [\n            \"parse\"\n          ]", "\"converters\": []", 1}, // show's path
 		{"\"rows\"", "\"cells\"", 2}, // count's corpus, and its path's
 	} {
 		if n := bytes.Count(stale, []byte(edit.old)); n != edit.n {

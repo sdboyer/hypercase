@@ -38,7 +38,7 @@ type Model struct {
 	Flaws       []Flaw       `json:"flaws"` // by name
 	// Types are the nodes of the type graph, by depth, then ID.
 	Types []Type `json:"types"`
-	// Tests are every suite and lift the registries list, and every
+	// Tests are every suite and converter the registries list, and every
 	// test a case or a gap names that none lists, by name.
 	Tests []Test `json:"tests"`
 	// Corpora are the corpora the registries declare, by directory, each
@@ -169,7 +169,7 @@ type Flaw struct {
 	Packages    []string `json:"packages"`
 }
 
-// A Type is a node of the type graph: a corpus type, a stage some lift
+// A Type is a node of the type graph: a corpus type, a stage some converter
 // reaches or some test consumes, or the raw input view of a suite's
 // corpus.
 type Type struct {
@@ -183,12 +183,12 @@ type Type struct {
 	Raw    bool   `json:"raw"`
 	// Description is a corpus type's.
 	Description Text `json:"description"`
-	// Depth is the most lifts any chain of lifts takes to reach the node
-	// from a node no lift reaches, which orders tests by where they sit.
-	// A chain that comes back to a node it passed through stops there, so
-	// on a cycle of lifts, which a run refuses but a registry can record,
-	// depths are those of a walk from each node in turn, by ID, and a lift
-	// on the cycle can go to a lesser depth.
+	// Depth is the most converters any chain of converters takes to reach
+	// the node from a node no converter reaches, which orders tests by
+	// where they sit. A chain that comes back to a node it passed through
+	// stops there, so on a cycle of converters, which a run refuses but a
+	// registry can record, depths are those of a walk from each node in
+	// turn, by ID, and a converter on the cycle can go to a lesser depth.
 	Depth int `json:"depth"`
 	// Packages are those that register a corpus type, by directory. No
 	// package owns a type.
@@ -197,24 +197,24 @@ type Type struct {
 
 // Kinds of test.
 const (
-	Lift  = "lift"
-	Suite = "suite"
+	Converter = "converter"
+	Suite     = "suite"
 )
 
-// A Test is a suite or a lift, as the registries declare it, with what
+// A Test is a suite or a converter, as the registries declare it, with what
 // its cases reach.
 type Test struct {
 	Name string `json:"name"`
-	// Kind is Lift or Suite, or "" for a test no registry lists, which a
-	// case or a gap names.
+	// Kind is Converter or Suite, or "" for a test no registry lists, which
+	// a case or a gap names.
 	Kind        string `json:"kind"`
 	Description Text   `json:"description"`
-	// Owner is the directory of the package that owns the test, or ""
-	// where none does: a lift that packages only use, or a test no
-	// registry lists. Users are the packages that only use a lift. A lift
+	// Owner is the directory of the package that owns the test, or "" where
+	// none does: a converter that packages only use, or a test no registry
+	// lists. Users are the packages that only use a converter. A converter
 	// they only use runs over every user's Corpora, with every user's
-	// Paths, and the rest of its declaration is the first user's registry's,
-	// by path.
+	// Paths, and the rest of its declaration is the first user's
+	// registry's, by path.
 	Owner string   `json:"owner"`
 	Users []string `json:"users"`
 	// Conflict records that more than one package claims the test,
@@ -223,30 +223,30 @@ type Test struct {
 	Conflict   bool     `json:"conflict"`
 	Registries []string `json:"registries"`
 	// Consumes is the type node a suite consumes, and From and To the type
-	// nodes a lift goes between, each a Type's ID.
+	// nodes a converter goes between, each a Type's ID.
 	Consumes string `json:"consumes,omitempty"`
 	From     string `json:"from,omitempty"`
 	To       string `json:"to,omitempty"`
-	// GoType is the Go type a suite consumes, or a lift's input and product
-	// as input -> product.
+	// GoType is the Go type a suite consumes, or a converter's input and
+	// product as input -> product.
 	GoType string `json:"goType"`
-	// File records a file lift, whose product is committed under
-	// via/<lift>/.
+	// File records a file converter, whose product is committed under
+	// via/<converter>/.
 	File bool `json:"file"`
 	// Corpora are the corpus directories the test runs over, or, for a
 	// test no registry lists, which runs over none, those its cases and
 	// gaps name.
 	Corpora []string `json:"corpora"`
-	// Paths are the lifts the test's input passes through from each of
+	// Paths are the converters the test's input passes through from each of
 	// its corpora, nearest the test first, or nil for a test no
 	// registry alone declares.
 	Paths []Path `json:"paths"`
 	// Probe records whether a suite has a probe, or is nil where no
-	// registry says: for a lift, which has none, and for a test no
+	// registry says: for a converter, which has none, and for a test no
 	// registry declares alone.
 	Probe *bool `json:"probe"`
 	// Outputs are the test's output declarations, and ProductFiles a
-	// file lift's product's, each by its path under via/<lift>/.
+	// file converter's product's, each by its path under via/<converter>/.
 	Outputs      []Output    `json:"outputs"`
 	ProductFiles []Output    `json:"productFiles"`
 	Classifier   *Classifier `json:"classifier"`
@@ -256,18 +256,18 @@ type Test struct {
 }
 
 // NoProbe reports whether a registry declares the test alone and says
-// it has no probe: a lift, or a suite whose registry records none. No
+// it has no probe: a converter, or a suite whose registry records none. No
 // case of such a test is skipped, so the run runs it on a case whose
 // outcome says skipped, and fails that outcome.
 func (c Test) NoProbe() bool {
-	return !c.Conflict && (c.Kind == Lift || c.Kind == Suite && c.Probe != nil && !*c.Probe)
+	return !c.Conflict && (c.Kind == Converter || c.Kind == Suite && c.Probe != nil && !*c.Probe)
 }
 
-// A Path is the lifts a test's input passes through from one corpus,
+// A Path is the converters a test's input passes through from one corpus,
 // nearest the test first.
 type Path struct {
-	Corpus string   `json:"corpus"`
-	Lifts  []string `json:"lifts"`
+	Corpus     string   `json:"corpus"`
+	Converters []string `json:"converters"`
 }
 
 // An Output is an output declaration: its pattern, its description, and
@@ -288,7 +288,7 @@ type Classifier struct {
 // The bases of an end state: what says a test's cases can reach it.
 const (
 	// Possible is a state the registries say a case can reach: passed,
-	// failed and panicked always; stopped at each lift on its paths;
+	// failed and panicked always; stopped at each converter on its paths;
 	// skipped for a suite whose registry records a probe.
 	Possible = "possible"
 	// Reached is a state known only because some case reaches it: the
@@ -297,9 +297,9 @@ const (
 	Reached = "reached"
 	// Unpredicted is a state some case reaches though the registries say
 	// none can: codes where the test declares no error.txt, or where the
-	// project supplies no Codes; stopped at a lift on none of its paths;
-	// skipped in a lift's test or in a suite's whose registry records that
-	// it has no probe.
+	// project supplies no Codes; stopped at a converter on none of its
+	// paths; skipped in a converter's test or in a suite's whose registry
+	// records that it has no probe.
 	Unpredicted = "unpredicted"
 )
 
@@ -307,11 +307,11 @@ const (
 type EndState struct {
 	// State is an outcome's state, the test's verdict. Codes are the codes
 	// of the error a passed or a failed case wrote, where the state is that
-	// set of codes', and Lift a stopped case's lift. Each case reaches one
-	// end state.
-	State string   `json:"state"`
-	Codes []string `json:"codes,omitempty"`
-	Lift  string   `json:"lift,omitempty"`
+	// set of codes', and Converter a stopped case's converter. Each case
+	// reaches one end state.
+	State     string   `json:"state"`
+	Codes     []string `json:"codes,omitempty"`
+	Converter string   `json:"converter,omitempty"`
 	// Basis is Possible, Reached or Unpredicted.
 	Basis string `json:"basis"`
 	// Cases is how many of the test's cases reach the state.
@@ -325,7 +325,7 @@ type Corpus struct {
 	Type          string         `json:"type"`
 	Description   Text           `json:"description"`
 	Perturbations []Perturbation `json:"perturbations"` // its corpus type's, by name
-	// Tests are its matrix's tests: its lifts, then its suites, each
+	// Tests are its matrix's tests: its converters, then its suites, each
 	// by the depth of the type it consumes, then by name; then the tests
 	// no registry lists, by name.
 	Tests []string `json:"tests"`
@@ -396,7 +396,7 @@ type Case struct {
 	// records that it marks one that exists and ran, which the run doesn't
 	// fail as committed: a known gap. Misplaced records
 	// that it marks one that ran nothing: one the probe skipped, or where
-	// lifting stopped. A gap marks a case whose test fails, so the
+	// converting stopped. A gap marks a case whose test fails, so the
 	// run refuses such a gap, and it is a problem with the archive, not
 	// a known gap, which Model.Problems names.
 	Gap       Text `json:"gap"`
@@ -418,7 +418,7 @@ type Case struct {
 	Fails bool `json:"fails"`
 	// Files are its files under out/<test>/, less outcome and, for a
 	// case that ran, inputs, which a case that didn't run has none of, and
-	// Product a file lift's product's under via/<test>/, each by path.
+	// Product a file converter's product's under via/<test>/, each by path.
 	// A known gap's failure file, its test's failure text, is among
 	// Files.
 	Files   []string `json:"files"`
@@ -431,8 +431,8 @@ type Case struct {
 	Address string `json:"address"`
 	// Paths are its paths, each the IDs of its row's stages its input
 	// passes on the way to its test's outputs: the input, the variant,
-	// each lift's, the test's. A test has one path from a corpus, but
-	// for a test that records none, which has one with no lifts.
+	// each converter's, the test's. A test has one path from a corpus, but
+	// for a test that records none, which has one with no converters.
 	Paths [][]string `json:"paths"`
 	// Neighbours are the addresses of the nearest cases a page opens above
 	// it, below it, before it and after it in the matrix, or, given

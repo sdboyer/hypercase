@@ -23,12 +23,12 @@ $ cat testdata/checks/paths.txt
 export evaluate: parse has no case of export/prices
 export evaluate: resolve has no case of export/prices
 export evaluate: through resolve, parse, import
-export import: through no lift
+export import: through no converter
 $ go test  # used-fewer-a
-    the lift parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
-        A package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
-    the lift resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
-        A package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    the converter parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
+        A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    the converter resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
+        A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
     --- PASS: TestCorpus/checks
@@ -66,7 +66,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # used-fewer-a-fixed
 PASS
 $ cat testdata/checks/paths.txt
 export evaluate: through resolve, parse, import
-export import: through no lift
+export import: through no converter
 export parse: through import
 export resolve: through parse, import
 $ go test  # used-fewer-a-fixed
@@ -108,13 +108,13 @@ $ go test  # used-fewer-a-fixed
                 "paths": [
                   {
         +           "corpus": "export",
-        +           "lifts": [
+        +           "converters": [
         +             "import"
         +           ]
         +         },
         +         {
                     "corpus": "script",
-                    "lifts": []
+                    "converters": []
                   }
           ...
                 "owned": true,
@@ -126,19 +126,19 @@ $ go test  # used-fewer-a-fixed
                 "paths": [
         +         {
         +           "corpus": "export",
-        +           "lifts": [
+        +           "converters": [
         +             "parse",
         +             "import"
         +           ]
         +         },
                   {
                     "corpus": "script",
-                    "lifts": [
+                    "converters": [
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    the lift parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
-        A package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
-    the lift resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
-        A package that uses a lift reaches it from each corpus by the path the lift's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    the converter parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
+        A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
+    the converter resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
+        A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     testdata/export/prices.txtar: no registry claims out/parse/inputs and out/parse/outcome: no test named parse runs over the corpus export.
         If a test should write them, register the test. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/export/prices.txtar: no registry claims out/resolve/inputs and out/resolve/outcome: no test named resolve runs over the corpus export.
@@ -147,7 +147,7 @@ $ go test  # used-fewer-a-fixed
         + export evaluate: parse has no case of export/prices
         + export evaluate: resolve has no case of export/prices
           export evaluate: through resolve, parse, import
-          export import: through no lift
+          export import: through no converter
         - export parse: through import
         - export resolve: through parse, import
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.

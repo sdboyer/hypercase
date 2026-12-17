@@ -267,6 +267,13 @@ pub const RULES: &[Rule] = &[
         why: "a cfg attribute on a test file's crate is what excludes it from a build, where a build constraint excludes a Go file",
         fires: 1,
     },
+    Rule {
+        scope: "testdata/transcripts/TestRootCheckRegistries.txt",
+        from: "it holds format 16, and this hypercase reads format 15.",
+        to: "it holds format 17, and this hypercase reads format 16.",
+        why: FORMAT_16,
+        fires: 1,
+    },
     // TestRawRefusals.
     Rule {
         scope: "testdata/transcripts/TestRawRefusals.txt",
@@ -280,7 +287,7 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestLiftRefusals.txt",
         from: "$ go test  # lift-no-run\npanic: hypercase: the lift parse has no Run. Give it the function that makes its product.\n[stack]\n[exit 2]\n",
         to: "",
-        why: "a lift's run is a field of Lift, which a lift can't leave out, as the compile_fail doctest of hypercase's Lift shows",
+        why: "a converter's run is a field of Converter, which a converter can't leave out, as the compile_fail doctest of hypercase's Converter shows",
         fires: 1,
     },
     Rule {
@@ -294,14 +301,14 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestLiftRefusals.txt",
         from: "$ go test  # bare-lift\npanic: hypercase: Register was given the lift parse. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product.\n[stack]\n[exit 2]\n",
         to: "",
-        why: "Registration::register takes Items, and a lift converts into none, as the compile_fail doctest of hypercase's Registration shows",
+        why: "Registration::register takes Items, and a converter converts into none, as the compile_fail doctest of hypercase's Registration shows",
         fires: 1,
     },
     Rule {
         scope: "testdata/transcripts/TestLiftRefusals.txt",
         from: "$ go test  # use-suite\npanic: hypercase: hypercase.Use was given the suite calc. It takes lifts only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it.\n[stack]\n[exit 2]\n",
         to: "",
-        why: "r#use takes lifts only, and a suite converts into no Used, as the compile_fail doctest of hypercase's Used shows",
+        why: "r#use takes converters only, and a suite converts into no Used, as the compile_fail doctest of hypercase's Used shows",
         fires: 1,
     },
     Rule {
@@ -316,7 +323,7 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestLiftFatal.txt",
         from: "$ edit testdata/script/fine.txtar  # parse calls runtime.Goexit\n$ go test  # ladder\n    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/fine: A script every test reads, on which no lift errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\n        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no lift errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.\n    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n$ edit testdata/script/fine.txtar  # parse fails with no message, then calls runtime.Goexit\n$ go test  # ladder\n    script/both: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/both: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.\n    script/fine: A script every test reads, on which no lift errs.\n        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n        out/evaluate/archive.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/inputs is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/evaluate/values.txt is recorded, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        format: Does what the input's format/ tree says, from the stage it consumes.\n        out/format/inputs is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/trail.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n        out/format/values.txt is recorded, and lifting stopped at parse, on format's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/fine: A script every test reads, on which no lift errs.\n        parse: Parses the script, as its parse/ tree says.\n        parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\n        Fix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.\n    script/fine: A script every test reads, on which no lift errs.\n        resolve: Resolves the parsed script, as its resolve/ tree says.\n        out/resolve/inputs is recorded, and lifting stopped at parse, on resolve's path, where the lift has no product for the input.\n        If the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.\n    script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.\n    script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.\n    what ran, in order:\n        calc ran on both\n        parse ran on both\n        calc ran on fine\n        parse ran on fine\n        calc ran on loop\n        parse ran on loop\n        resolve ran on loop\n        format's probe ran\n        format ran on loop\n        calc ran on noisy\n        parse ran on noisy\n        resolve ran on noisy\n        evaluate's probe ran\n        evaluate ran on noisy\n        format's probe ran\n        format ran on noisy\n        calc ran on stray\n        parse ran on stray\n--- FAIL: TestCorpus\n    --- FAIL: TestCorpus/script\n        --- PASS: TestCorpus/script/both\n            --- PASS: TestCorpus/script/both/calc\n            --- SKIP: TestCorpus/script/both/evaluate\n            --- SKIP: TestCorpus/script/both/format\n            --- PASS: TestCorpus/script/both/parse\n            --- SKIP: TestCorpus/script/both/resolve\n        --- FAIL: TestCorpus/script/fine\n            --- PASS: TestCorpus/script/fine/calc\n            --- FAIL: TestCorpus/script/fine/evaluate\n            --- FAIL: TestCorpus/script/fine/format\n            --- FAIL: TestCorpus/script/fine/parse\n            --- FAIL: TestCorpus/script/fine/resolve\n        --- PASS: TestCorpus/script/loop\n            --- PASS: TestCorpus/script/loop/calc\n            --- SKIP: TestCorpus/script/loop/evaluate\n            --- PASS: TestCorpus/script/loop/format\n            --- PASS: TestCorpus/script/loop/parse\n            --- PASS: TestCorpus/script/loop/resolve\n        --- PASS: TestCorpus/script/noisy\n            --- PASS: TestCorpus/script/noisy/calc\n            --- PASS: TestCorpus/script/noisy/evaluate\n            --- PASS: TestCorpus/script/noisy/format\n            --- PASS: TestCorpus/script/noisy/parse\n            --- PASS: TestCorpus/script/noisy/resolve\n        --- PASS: TestCorpus/script/stray\n            --- PASS: TestCorpus/script/stray/calc\n            --- SKIP: TestCorpus/script/stray/evaluate\n            --- SKIP: TestCorpus/script/stray/format\n            --- PASS: TestCorpus/script/stray/parse\n            --- SKIP: TestCorpus/script/stray/resolve\nFAIL\n[exit 1]\n",
         to: "",
-        why: "hypercase's T models no Go testing package, so no code ends a lift's run through an unwind T didn't make, as Go's runtime.Goexit does",
+        why: "hypercase's T models no Go testing package, so no code ends a converter's run through an unwind T didn't make, as Go's runtime.Goexit does",
         fires: 1,
     },
     // TestLiftCleanup.
@@ -324,7 +331,7 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestLiftCleanup.txt",
         from: "        parse's context in its run on fine: <nil>\n",
         to: "",
-        why: "hypercase's T has no Context, so the fixture's lift logs none in its run",
+        why: "hypercase's T has no Context, so the fixture's converter logs none in its run",
         fires: 1,
     },
     Rule {
@@ -338,7 +345,7 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestLiftCleanup.txt",
         from: "input's Go test ends",
         to: "input's run ends",
-        why: "an input's cases run in the harness as tests of their own, with no test for the input, where Go's are subtests of the input's Go test; a lift's cleanups run when the input's run ends, after its cases, and a base input's after its archive's variants, as Go's run when that Go test ends",
+        why: "an input's cases run in the harness as tests of their own, with no test for the input, where Go's are subtests of the input's Go test; a converter's cleanups run when the input's run ends, after its cases, and a base input's after its archive's variants, as Go's run when that Go test ends",
         fires: 1,
     },
     // TestPerturbationRefusals.
@@ -360,7 +367,7 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestPerturbationRefusals.txt",
         from: "$ go test  # tr-use\npanic: hypercase: hypercase.Use was given the perturbation looped. It takes lifts only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.\n[stack]\n[exit 2]\n",
         to: "",
-        why: "r#use takes lifts only, and a perturbation converts into no Used, as a compile_fail doctest of hypercase's shapes shows",
+        why: "r#use takes converters only, and a perturbation converts into no Used, as a compile_fail doctest of hypercase's shapes shows",
         fires: 1,
     },
     // TestClassifierRefusals.
@@ -398,7 +405,7 @@ pub const RULES: &[Rule] = &[
         scope: "testdata/transcripts/TestFileLiftRefusals.txt",
         from: "$ go test  # file-no-run\npanic: hypercase: the file lift import has no Run. Give it the function that makes its product's files.\n[stack]\n[exit 2]\n",
         to: "",
-        why: "a file lift's run is a field of FileLift, which a file lift can't leave out, as the compile_fail doctest of hypercase's FileLift shows",
+        why: "a file converter's run is a field of FileConverter, which a file converter can't leave out, as the compile_fail doctest of hypercase's FileConverter shows",
         fires: 1,
     },
     // TestInputsRefusals.
@@ -532,34 +539,34 @@ pub const RULES: &[Rule] = &[
         why: TYPE_NAME,
         fires: 2,
     },
-    // Step 6's stages, which Go's lifts make by pointer and Rust's by
+    // Step 6's stages, which Go's converters make by pointer and Rust's by
     // value, its second corpus type, the interface Go's pick makes, a
     // struct here, and step 10's corpus type and its stage.
     Rule {
         scope: "testdata/fixtures/",
         from: "*github.com/sdboyer/hypercase_test.Parsed",
-        to: fixtures::lifts::PARSED_TYPE,
+        to: fixtures::converters::PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 33,
     },
     Rule {
         scope: "testdata/fixtures/",
         from: "*github.com/sdboyer/hypercase_test.Graph",
-        to: fixtures::lifts::GRAPH_TYPE,
+        to: fixtures::converters::GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 20,
     },
     Rule {
         scope: "testdata/fixtures/",
         from: "github.com/sdboyer/hypercase_test.Grid",
-        to: fixtures::lifts::GRID_TYPE,
+        to: fixtures::converters::GRID_TYPE,
         why: TYPE_NAME,
         fires: 4,
     },
     Rule {
         scope: "testdata/fixtures/",
         from: "github.com/sdboyer/hypercase_test.Picked",
-        to: fixtures::lifts::PICKED_TYPE,
+        to: fixtures::converters::PICKED_TYPE,
         why: TYPE_NAME,
         fires: 3,
     },
@@ -616,42 +623,42 @@ pub const RULES: &[Rule] = &[
     Rule {
         scope: "testdata/transcripts/",
         from: "*github.com/sdboyer/hypercase_test.Parsed",
-        to: fixtures::lifts::PARSED_TYPE,
+        to: fixtures::converters::PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 13,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: "*github.com/sdboyer/hypercase_test.Graph",
-        to: fixtures::lifts::GRAPH_TYPE,
+        to: fixtures::converters::GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 8,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: "github.com/sdboyer/hypercase_test.Grid",
-        to: fixtures::lifts::GRID_TYPE,
+        to: fixtures::converters::GRID_TYPE,
         why: TYPE_NAME,
         fires: 5,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: "*hypercase_test.Parsed",
-        to: fixtures::lifts::PARSED_TYPE,
+        to: fixtures::converters::PARSED_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 12,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: "*hypercase_test.Graph",
-        to: fixtures::lifts::GRAPH_TYPE,
+        to: fixtures::converters::GRAPH_TYPE,
         why: STAGE_TYPE_NAME,
         fires: 9,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: "hypercase_test.Grid",
-        to: fixtures::lifts::GRID_TYPE,
+        to: fixtures::converters::GRID_TYPE,
         why: TYPE_NAME,
         fires: 3,
     },
@@ -1214,7 +1221,107 @@ pub const RULES: &[Rule] = &[
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
         3,
     ),
+    // What git gives of the hypotheses' file of checks, whose text the
+    // rename of lift to converter changed: the hashes of its blobs, and a
+    // hunk header that quotes one of its lines. These rules match the
+    // vendored text, so they come before the rename's rules below.
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisViolation.txt",
+        from: "index c4dee49..3108aed",
+        to: "index 39102a6..d043bc4",
+        why: CONVERTER_BLOB,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisPair.txt",
+        from: "index c4dee49..de40490",
+        to: "index 39102a6..dbed818",
+        why: CONVERTER_BLOB,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisProvenance.txt",
+        from: "index c4dee49..9777503",
+        to: "index 39102a6..0c1e0e7",
+        why: CONVERTER_BLOB,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisViolation.txt",
+        from: "@@ -9,4 +9,18 @@ polarity cells/negative: anti-P, stated; lifting stopped at parse before the pre",
+        to: "@@ -9,4 +9,18 @@ polarity cells/negative: anti-P, stated; converting stopped at parse before the",
+        why: CONVERTER_HUNK_HEADER,
+        fires: 1,
+    },
+    // The rename of lift to converter, which every message, description
+    // and registry of the vendored goldens predates, and the registry
+    // format the rename of its key made. These rules come last, so every
+    // rule before them matches the vendored text.
+    Rule {
+        scope: "testdata/",
+        from: "lifting",
+        to: "converting",
+        why: CONVERTER,
+        fires: 1905,
+    },
+    Rule {
+        scope: "testdata/",
+        from: "lift",
+        to: "converter",
+        why: CONVERTER,
+        fires: 3265,
+    },
+    Rule {
+        scope: "testdata/",
+        from: "Lift",
+        to: "Converter",
+        why: CONVERTER,
+        fires: 13,
+    },
+    Rule {
+        scope: "walkthrough/",
+        from: "lifting",
+        to: "converting",
+        why: CONVERTER,
+        fires: 17,
+    },
+    Rule {
+        scope: "walkthrough/",
+        from: "lift",
+        to: "converter",
+        why: CONVERTER,
+        fires: 136,
+    },
+    Rule {
+        scope: "testdata/",
+        from: "\"format\": 15,",
+        to: "\"format\": 16,",
+        why: FORMAT_16,
+        fires: 77,
+    },
+    Rule {
+        scope: "walkthrough/",
+        from: "\"format\": 15,",
+        to: "\"format\": 16,",
+        why: FORMAT_16,
+        fires: 35,
+    },
 ];
+
+/// Why a rule says converter where the vendored text says lift: the
+/// goldens are vendored from a commit before Go's hypercase renamed the
+/// lift to the converter, and the Rust stack says converter as Go's does.
+const CONVERTER: &str = "Go's hypercase renamed the lift to the converter, in its code, messages, docs and registries, after the commit the goldens are vendored from, and the Rust stack says converter as Go's now does";
+
+/// Why a rule gives a blob's hash, or a hunk header, of a file whose text
+/// the rename of lift to converter changed, as git gives it for the text
+/// the Rust stack writes.
+const CONVERTER_BLOB: &str = "git names a blob by a hash of its bytes, and the file of checks says converting where the vendored one says lifting, as Go's has said since the rename, so its blobs have other hashes";
+const CONVERTER_HUNK_HEADER: &str = "git cuts the line a hunk header quotes at 80 bytes and trims the space it then ends with, and the line says converting where the vendored one says lifting, so the header quotes less of its end";
+
+/// Why a rule gives a registry's format as 16 where the vendored text
+/// gives 15.
+const FORMAT_16: &str = "a registry names its converters under the key converters, where the vendored registries, of format 15, name them under lifts, and the key's rename made registries format 16";
 
 /// What std::any::type_name names the tutorial's corpus types from step 6
 /// on, as its registries name them: each step's are declared in the
@@ -1268,9 +1375,9 @@ const T_TB: &str = "hypercase's T embeds no testing.TB, which hypercase models n
 const TYPE_NAME: &str = "a type is named as std::any::type_name names it, by its module path, where Go's registry names it by its package's import path and Go's messages by its package's name";
 
 /// Why a rule names a stage as Rust does: by type_name, and with no
-/// pointer, since a lift makes the stage's value and its readers get it by
-/// reference, where Go's lift returns a pointer to it.
-const STAGE_TYPE_NAME: &str = "a stage is named as std::any::type_name names it, by its module path, where Go's registry names a pointer to it by its package's import path; a Rust lift makes the stage's value, which its readers get by reference";
+/// pointer, since a converter makes the stage's value and its readers get
+/// it by reference, where Go's converter returns a pointer to it.
+const STAGE_TYPE_NAME: &str = "a stage is named as std::any::type_name names it, by its module path, where Go's registry names a pointer to it by its package's import path; a Rust converter makes the stage's value, which its readers get by reference";
 
 /// How a Go run's `-run` selects what Rust's test harness selects: Go's
 /// pattern, as a transcript's command line gives it, and the arguments of

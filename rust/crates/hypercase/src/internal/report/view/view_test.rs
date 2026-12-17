@@ -17,17 +17,19 @@ use super::{
 use crate::archive::{Detail, FAILED, Outcome, PANICKED, PASSED, SKIPPED, STATES, STOPPED, View};
 use crate::internal::gittest;
 use crate::internal::registry::{
-    self, Check, CrossCheck, FormatError, IssueLink, Lift, Path, RAW_INPUT, Registry, Suite, Type,
+    self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Registry, Suite,
+    Type,
 };
 use crate::internal::view::{
-    self, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LIFT, LineDiff, MARK_FAILED,
-    MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text, UNPREDICTED,
+    self, CONVERTER, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff,
+    MARK_FAILED, MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
+    UNPREDICTED,
 };
 use crate::internal::{json, osfs};
 use crate::toolchain::{MANIFEST, RUN_HYPERCASE, WORKSPACE};
 
 /// The registry both misplaced-gaps tests load: a corpus type, sheet, and a
-/// lift, parse, that the package owns, from it.
+/// converter, parse, that the package owns, from it.
 fn sheet_registry(suites: Vec<Suite>) -> Registry {
     Registry {
         format: registry::FORMAT,
@@ -37,7 +39,7 @@ fn sheet_registry(suites: Vec<Suite>) -> Registry {
             go_type: "a.Sheet".to_owned(),
             ..Type::default()
         }],
-        lifts: vec![Lift {
+        converters: vec![Converter {
             name: "parse".to_owned(),
             description: "Parses.".to_owned(),
             input: "a.Sheet".to_owned(),
@@ -48,7 +50,7 @@ fn sheet_registry(suites: Vec<Suite>) -> Registry {
                 corpus: "sheet".to_owned(),
                 ..Path::default()
             }],
-            ..Lift::default()
+            ..Converter::default()
         }],
         suites,
         ..Registry::default()
@@ -64,7 +66,7 @@ fn format_suite(name: &str) -> Suite {
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
             corpus: "sheet".to_owned(),
-            lifts: vec!["parse".to_owned()],
+            converters: vec!["parse".to_owned()],
         }],
         probe: Some(true),
         ..Suite::default()
@@ -72,8 +74,8 @@ fn format_suite(name: &str) -> Suite {
 }
 
 /// A suite, described as running, over the sheet corpus, which consumes
-/// `consumes` through `lifts`, with `probe`.
-fn runs(name: &str, consumes: &str, lifts: &[&str], probe: Option<bool>) -> Suite {
+/// `consumes` through `converters`, with `probe`.
+fn runs(name: &str, consumes: &str, converters: &[&str], probe: Option<bool>) -> Suite {
     Suite {
         name: name.to_owned(),
         description: "Runs.".to_owned(),
@@ -81,19 +83,19 @@ fn runs(name: &str, consumes: &str, lifts: &[&str], probe: Option<bool>) -> Suit
         corpora: vec!["sheet".to_owned()],
         paths: vec![Path {
             corpus: "sheet".to_owned(),
-            lifts: strs(lifts),
+            converters: strs(converters),
         }],
         probe,
         ..Suite::default()
     }
 }
 
-/// A lift, from a.In to a.Out, over the sheet corpus, that its package owns
-/// or only uses.
-fn lift(name: &str, owned: bool) -> Lift {
-    Lift {
+/// A converter, from a.In to a.Out, over the sheet corpus, that its package
+/// owns or only uses.
+fn converter(name: &str, owned: bool) -> Converter {
+    Converter {
         name: name.to_owned(),
-        description: "Lifts.".to_owned(),
+        description: "Converters.".to_owned(),
         input: "a.In".to_owned(),
         product: "a.Out".to_owned(),
         owned,
@@ -102,7 +104,7 @@ fn lift(name: &str, owned: bool) -> Lift {
             corpus: "sheet".to_owned(),
             ..Path::default()
         }],
-        ..Lift::default()
+        ..Converter::default()
     }
 }
 
@@ -154,28 +156,33 @@ fn no_text(_: &[u8]) -> Text {
 }
 
 /// Go: endStateTests. Tests of each kind a model has: declared, as a suite
-/// or a lift, with or without error.txt among its outputs, with paths that
-/// have lifts, paths that have none, or none recorded, and, for a suite,
-/// with a probe or without one; claimed by two registries; and named only
-/// by cases.
+/// or a converter, with or without error.txt among its outputs, with paths
+/// that have converters, paths that have none, or none recorded, and, for a
+/// suite, with a probe or without one; claimed by two registries; and named
+/// only by cases.
 fn end_state_tests() -> Vec<Test> {
     let mut tests = Vec::new();
-    for (kind, conflict) in [(SUITE, false), (LIFT, false), (SUITE, true), ("", false)] {
+    for (kind, conflict) in [
+        (SUITE, false),
+        (CONVERTER, false),
+        (SUITE, true),
+        ("", false),
+    ] {
         for outputs in [vec![], vec!["error.txt"], vec!["*.txt"], vec!["values.txt"]] {
             let paths = [
                 None,
                 Some(vec![view::Path {
                     corpus: "a".to_owned(),
-                    lifts: vec![],
+                    converters: vec![],
                 }]),
                 Some(vec![
                     view::Path {
                         corpus: "a".to_owned(),
-                        lifts: strs(&["r", "q", "p"]),
+                        converters: strs(&["r", "q", "p"]),
                     },
                     view::Path {
                         corpus: "b".to_owned(),
-                        lifts: strs(&["p"]),
+                        converters: strs(&["p"]),
                     },
                 ]),
             ];
@@ -209,9 +216,9 @@ fn end_state_tests() -> Vec<Test> {
 }
 
 /// Go: endStateCases. One case of each outcome a test's cases take: each
-/// state, passed and failed with no code, one and two, stopped at a lift on
-/// a path and by one on none, and passed with no code and with one twice
-/// over.
+/// state, passed and failed with no code, one and two, stopped at a
+/// converter on a path and by one on none, and passed with no code and with
+/// one twice over.
 fn end_state_cases() -> Vec<Case> {
     let kase = |state: &str, codes: &[&str], detail: &str| Case {
         state: state.to_owned(),
@@ -244,12 +251,12 @@ fn end_state_cases() -> Vec<Case> {
 #[test]
 fn test_end_states_generated() {
     let place = |state: &str| STATES.iter().position(|s| *s == state);
-    // Go's key: an end state's state, codes and lift.
-    let key = |es: &EndState| (es.state.clone(), es.codes.clone(), es.lift.clone());
+    // Go's key: an end state's state, codes and converter.
+    let key = |es: &EndState| (es.state.clone(), es.codes.clone(), es.converter.clone());
     let reaches = |es: &EndState, kase: &Case| {
         es.state == kase.state
             && es.codes.join(" ") == kase.codes.join(" ")
-            && (kase.state != STOPPED || es.lift == kase.detail)
+            && (kase.state != STOPPED || es.converter == kase.detail)
     };
     let all_cases = end_state_cases();
     for c in end_state_tests() {
@@ -258,7 +265,12 @@ fn test_end_states_generated() {
             .outputs
             .iter()
             .any(|o| o.pattern == "error.txt" || o.pattern == "*.txt");
-        let on_paths: Vec<&String> = c.paths.iter().flatten().flat_map(|p| &p.lifts).collect();
+        let on_paths: Vec<&String> = c
+            .paths
+            .iter()
+            .flatten()
+            .flat_map(|p| &p.converters)
+            .collect();
         // The basis the declaration gives each state it predicts, by key,
         // whether a case reaches it or not.
         let predicted = || {
@@ -266,9 +278,9 @@ fn test_end_states_generated() {
             if !declared {
                 return m;
             }
-            let state = |state: &str, lift: &str| EndState {
+            let state = |state: &str, converter: &str| EndState {
                 state: state.to_owned(),
-                lift: lift.to_owned(),
+                converter: converter.to_owned(),
                 ..EndState::default()
             };
             m.insert(key(&state(PASSED, "")), POSSIBLE);
@@ -368,23 +380,23 @@ fn test_end_states_generated() {
 }
 
 /// Go: TestConflictKind. A test two registries claim takes its kind from
-/// the first claim, a suite or a lift its registry owns, not from a lift
-/// that registry only uses.
+/// the first claim, a suite or a converter its registry owns, not from a
+/// converter that registry only uses.
 #[test]
 fn test_conflict_kind() {
     let suite = |name: &str| runs(name, RAW_INPUT, &[], Some(true));
     let a = Registry {
         format: registry::FORMAT,
         types: vec![sheet_type()],
-        lifts: vec![lift("mixed", false), lift("lifted", true)],
+        converters: vec![converter("mixed", false), converter("converted", true)],
         suites: vec![suite("mixed")],
         ..Registry::default()
     };
     let b = Registry {
         format: registry::FORMAT,
         types: vec![sheet_type()],
-        lifts: vec![lift("mixed", true)],
-        suites: vec![suite("lifted")],
+        converters: vec![converter("mixed", true)],
+        suites: vec![suite("converted")],
         ..Registry::default()
     };
     let regs = [
@@ -398,7 +410,7 @@ fn test_conflict_kind() {
         &[("testdata/sheet/x.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
     );
     let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
-    for (name, want) in [("mixed", SUITE), ("lifted", LIFT)] {
+    for (name, want) in [("mixed", SUITE), ("converted", CONVERTER)] {
         let c = &tests[name];
         assert!(
             c.conflict && c.kind == want,
@@ -410,7 +422,7 @@ fn test_conflict_kind() {
 }
 
 /// Go: TestViewMisplacedGaps. A gaps line that marks a case that ran
-/// nothing, one the probe skipped or one where lifting stopped, is
+/// nothing, one the probe skipped or one where converting stopped, is
 /// misplaced, not a known gap: its case is misplaced and no known gap, and
 /// the model has a problem of it, at the line, saying why the case ran
 /// nothing, which names the case by its address. One that marks a case its
@@ -456,7 +468,7 @@ fn test_view_misplaced_gaps() {
         },
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 2".to_owned(),
-            msg: "the line marks sheet/x under format, and lifting stopped at parse, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.".to_owned(),
+            msg: "the line marks sheet/x under format, and converting stopped at parse, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.".to_owned(),
             case: "sheet/x#format".to_owned(),
         },
     ] {
@@ -677,23 +689,23 @@ fn claimed(registries: &[&str], conflict: bool, no_probe: bool) -> ClaimedTest {
 }
 
 /// Go: TestSnapshotNoProbe. A test skips nothing where one registry alone
-/// claims it with no probe, as a lift or as a suite whose registry records
-/// none, or where it is a lift no registry owns; not where two registries
-/// claim it, the first claim has a probe, or no registry declares it. Go's
-/// test makes the snapshot itself; this one loads an empty one, and gives it
-/// the same tests. Go's skipped outcome has no reason, which a Rust outcome
-/// can't lack; runs reads only its state.
+/// claims it with no probe, as a converter or as a suite whose registry
+/// records none, or where it is a converter no registry owns; not where two
+/// registries claim it, the first claim has a probe, or no registry
+/// declares it. Go's test makes the snapshot itself; this one loads an
+/// empty one, and gives it the same tests. Go's skipped outcome has no
+/// reason, which a Rust outcome can't lack; runs reads only its state.
 #[test]
 fn test_snapshot_no_probe() {
     let mut s = load_at(COMMAND, true, &[], &[]);
     s.tests = BTreeMap::from([
-        ("lift".to_owned(), claimed(&["a"], false, true)),
+        ("converter".to_owned(), claimed(&["a"], false, true)),
         ("probed".to_owned(), claimed(&["a"], false, false)),
         ("conflict".to_owned(), claimed(&["a", "b"], true, true)),
     ]);
-    s.used_lifts = BTreeSet::from(["used".to_owned()]);
+    s.used_converters = BTreeSet::from(["used".to_owned()]);
     for (name, want) in [
-        ("lift", true),
+        ("converter", true),
         ("probed", false),
         ("conflict", false),
         ("used", true),
@@ -720,7 +732,7 @@ fn test_snapshot_no_probe() {
         test: test.to_owned(),
     };
     assert!(
-        s.runs(&key("lift"), &skipped) && !s.runs(&key("probed"), &skipped),
+        s.runs(&key("converter"), &skipped) && !s.runs(&key("probed"), &skipped),
         "a skipped case runs in a test that skips nothing alone"
     );
 }
@@ -729,22 +741,22 @@ fn test_snapshot_no_probe() {
 /// which decides the files and inputs maps of a skipped case, and the
 /// model's, Test::no_probe, which decides whether the run fails it as a
 /// case, agree on every test, over registries that declare it as an owned
-/// lift, a lift packages only use, a suite with a probe and one with none,
-/// alone or claimed by two, a suite that another registry uses as a lift,
-/// and over a test only a case names.
+/// converter, a converter packages only use, a suite with a probe and one
+/// with none, alone or claimed by two, a suite that another registry uses
+/// as a converter, and over a test only a case names.
 #[test]
 fn test_no_probe_agrees() {
     let suite = |name: &str, probe: bool| runs(name, RAW_INPUT, &[], Some(probe));
     let a = Registry {
         format: registry::FORMAT,
         types: vec![sheet_type()],
-        lifts: vec![
-            lift("owned", true),
-            lift("used", false),
-            lift("both", true),
-            lift("twice", true),
-            lift("ownedused", true),
-            lift("usedtwice", false),
+        converters: vec![
+            converter("owned", true),
+            converter("used", false),
+            converter("both", true),
+            converter("twice", true),
+            converter("ownedused", true),
+            converter("usedtwice", false),
         ],
         suites: vec![
             suite("probed", true),
@@ -758,12 +770,12 @@ fn test_no_probe_agrees() {
     let b = Registry {
         format: registry::FORMAT,
         types: vec![sheet_type()],
-        lifts: vec![
-            lift("twice", true),
-            lift("ownedused", false),
-            lift("usedtwice", false),
-            lift("suiteused", false),
-            lift("suiteusedopen", false),
+        converters: vec![
+            converter("twice", true),
+            converter("ownedused", false),
+            converter("usedtwice", false),
+            converter("suiteused", false),
+            converter("suiteusedopen", false),
         ],
         suites: vec![suite("both", false), suite("claimed", false)],
         ..Registry::default()
@@ -1385,10 +1397,10 @@ fn test_view_unreadable_dir() {
 /// The model has each archive the loader read, with its sections in their
 /// order, and the rows of its inputs name it by its path. A section that
 /// isn't UTF-8 is base64. A section the loader leaves out, with a problem
-/// that says why, is dropped: one it can't place, a product of a lift that
-/// no registry declares as a file lift, a file of a case with no outcome
-/// file, and the inputs file of a case that didn't run, which is among the
-/// case's files. Go's view tests leave these to its CLI's tests.
+/// that says why, is dropped: one it can't place, a product of a converter
+/// that no registry declares as a file converter, a file of a case with no
+/// outcome file, and the inputs file of a case that didn't run, which is
+/// among the case's files. Go's view tests leave these to its CLI's tests.
 #[test]
 fn test_view_archives() {
     let reg = Registry {
@@ -1454,7 +1466,7 @@ fn test_view_archives() {
             ),
             problem(
                 "via/render/out.txt",
-                "the section is a product of render, and no registry declares a file lift of that name over testdata/sheet/, so the view leaves it out."
+                "the section is a product of render, and no registry declares a file converter of that name over testdata/sheet/, so the view leaves it out."
             ),
             problem(
                 "out/ghost/",
@@ -1476,7 +1488,7 @@ fn test_view_archives() {
     );
 }
 
-/// The model of a registry whose corpus type, a::Sheet, a lift, parse,
+/// The model of a registry whose corpus type, a::Sheet, a converter, parse,
 /// takes to raw::Sheet, a type of a crate or module named raw, which a
 /// suite, calc, consumes over `corpora`.
 fn raw_path_model(corpora: &[&str]) -> view::Model {
@@ -1486,7 +1498,7 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
             go_type: "a::Sheet".to_owned(),
             ..sheet_type()
         }],
-        lifts: vec![Lift {
+        converters: vec![Converter {
             name: "parse".to_owned(),
             description: "Parses.".to_owned(),
             input: "a::Sheet".to_owned(),
@@ -1497,7 +1509,7 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
                 corpus: "sheet".to_owned(),
                 ..Path::default()
             }],
-            ..Lift::default()
+            ..Converter::default()
         }],
         suites: vec![Suite {
             name: "calc".to_owned(),
@@ -1508,7 +1520,7 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
                 .iter()
                 .map(|c| Path {
                     corpus: c.to_string(),
-                    lifts: strs(&["parse"]),
+                    converters: strs(&["parse"]),
                 })
                 .collect(),
             ..Suite::default()
@@ -1532,7 +1544,7 @@ fn type_nodes(m: &view::Model) -> Vec<(&str, &str, &str, bool)> {
 
 /// A suite over a corpus that consumes a type whose path starts `raw::`
 /// consumes that type, not the corpus's raw input view: its type node is
-/// the type, which comes after the corpus type the lift goes from.
+/// the type, which comes after the corpus type the converter goes from.
 #[test]
 fn test_view_raw_path_type() {
     let m = raw_path_model(&["sheet"]);
@@ -1549,7 +1561,7 @@ fn test_view_raw_path_type() {
     assert_eq!(
         m.matrix.expect("a matrix").order,
         ["a::Sheet", "raw::Sheet"],
-        "lift order"
+        "converter order"
     );
 }
 
@@ -1569,9 +1581,9 @@ fn test_view_raw_path_type_no_corpus() {
 }
 
 /// Go: TestMisplacedSharedGapsOrder. A `variant/*` line that marks the
-/// cases of many hand-written variants, each where lifting stopped, gives a
-/// problem of each case at the one line, and the problems come by the
-/// case's address, whatever order the archive has the variants in.
+/// cases of many hand-written variants, each where converting stopped,
+/// gives a problem of each case at the one line, and the problems come by
+/// the case's address, whatever order the archive has the variants in.
 #[test]
 fn test_misplaced_shared_gaps_order() {
     let reg = sheet_registry(vec![format_suite("format")]);

@@ -182,11 +182,11 @@ pub struct TodoCase {
     /// head has no stages of the case.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub l: String,
-    /// The stage, by ID, a page's handle opens the case at on the right: its
-    /// output, the test's stage that has the first of its files that
-    /// changed since the base, or else the test's last: a file lift's own
-    /// files, after its product. Empty where the head has no stages of the
-    /// case.
+    /// The stage, by ID, a page's handle opens the case at on the right:
+    /// its output, the test's stage that has the first of its files that
+    /// changed since the base, or else the test's last: a file converter's
+    /// own files, after its product. Empty where the head has no stages of
+    /// the case.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub r: String,
     /// The address of the case a page opens before it, in the order of the

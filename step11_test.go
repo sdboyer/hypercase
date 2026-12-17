@@ -26,7 +26,7 @@ import (
 // to state: FromPositions on a pattern that isn't error.txt, or on a
 // product file; an InputsFunc on error.txt, or on a pattern that matches
 // it; and a value of the constants' kind that is none of them. Each holds
-// for a suite's declarations and a lift's, owned or used.
+// for a suite's declarations and a converter's, owned or used.
 func TestInputsRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
@@ -35,10 +35,10 @@ func TestInputsRefusals(t *testing.T) {
 		{"inputs-func-error", "panic: hypercase: the suite echo declares the output error.txt with a decl.InputsFunc. Its ranges come from where the error points, through the project's Positions, or from the whole input view: state decl.FromPositions or decl.AllInputs."},
 		{"inputs-func-star", `panic: hypercase: the suite echo declares the output "*.txt" with a decl.InputsFunc, and the pattern matches error.txt, whose ranges come from the project's Positions or the whole input view, never from a function. State decl.AllInputs, or change the pattern so it doesn't match error.txt and declare error.txt on its own, with decl.FromPositions or decl.AllInputs.`},
 		{"inputs-other", `panic: hypercase: the suite echo declares the output "values.txt" with an Inputs that is none of decl.InputsFunc, decl.AllInputs and decl.FromPositions. State one of them.`},
-		{"inputs-lift-positions", `panic: hypercase: the lift parse declares the output "stderr.txt" with Inputs: decl.FromPositions, which only a declaration whose pattern is error.txt states: Positions finds where an error points, and only error.txt holds one. Give it a decl.InputsFunc or decl.AllInputs.`},
-		{"inputs-lift-func", `panic: hypercase: the lift parse declares the output "*.txt" with a decl.InputsFunc, and the pattern matches error.txt, whose ranges come from the project's Positions or the whole input view, never from a function.`},
-		{"inputs-product-positions", `panic: hypercase: the lift import declares the product file "parse/*" with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.`},
-		{"inputs-product-other", `panic: hypercase: the lift import declares the product file "parse/*" with an Inputs that is none of decl.InputsFunc, decl.AllInputs and decl.FromPositions. State a decl.InputsFunc or decl.AllInputs.`},
+		{"inputs-converter-positions", `panic: hypercase: the converter parse declares the output "stderr.txt" with Inputs: decl.FromPositions, which only a declaration whose pattern is error.txt states: Positions finds where an error points, and only error.txt holds one. Give it a decl.InputsFunc or decl.AllInputs.`},
+		{"inputs-converter-func", `panic: hypercase: the converter parse declares the output "*.txt" with a decl.InputsFunc, and the pattern matches error.txt, whose ranges come from the project's Positions or the whole input view, never from a function.`},
+		{"inputs-product-positions", `panic: hypercase: the converter import declares the product file "parse/*" with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.`},
+		{"inputs-product-other", `panic: hypercase: the converter import declares the product file "parse/*" with an Inputs that is none of decl.InputsFunc, decl.AllInputs and decl.FromPositions. State a decl.InputsFunc or decl.AllInputs.`},
 	} {
 		r := s.normal(tt.reg)
 		s.fails(r, tt.want)
@@ -49,14 +49,14 @@ func TestInputsRefusals(t *testing.T) {
 
 // TestInputsRequired: a run fails on each output declaration that states
 // nothing in Inputs, naming it and what it may state, beside the check of
-// descriptions: a suite's, a lift's, owned or used, and a product file's,
-// owned or used; and, at once, on the declarations that state
+// descriptions: a suite's, a converter's, owned or used, and a product
+// file's, owned or used; and, at once, on the declarations that state
 // FromPositions in a project with no Positions. The cases still run: the
 // update still writes their outputs. A case with a file of such a
 // declaration, a product file among them, gets no inputs file, and every
-// other case gets its own. The update leaves an inputs file such a case
-// has as it is, as it leaves any output it doesn't write, while it
-// rewrites the case's other files.
+// other case gets its own. The update leaves an inputs file such a case has
+// as it is, as it leaves any output it doesn't write, while it rewrites the
+// case's other files.
 func TestInputsRequired(t *testing.T) {
 	t.Parallel()
 	t.Run("suite", func(t *testing.T) {
@@ -87,29 +87,29 @@ func TestInputsRequired(t *testing.T) {
 		s.fails(s.normal("inputs-none-suite"), want)
 		s.done()
 	})
-	t.Run("lift", func(t *testing.T) {
+	t.Run("converter", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "shared-ladder")
 		want := []string{
-			"the lift parse declares the output error.txt with no Inputs.\nState where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.",
-			"the lift parse declares the output stderr.txt with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.",
+			"the converter parse declares the output error.txt with no Inputs.\nState where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.",
+			"the converter parse declares the output stderr.txt with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.",
 		}
 		const x, noisy = "testdata/script/x.txtar", "testdata/script/noisy.txtar"
 		s.write(noisy, []byte("parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n"), "an input whose parse case has a file of a declaration that states nothing")
-		s.fails(s.update("inputs-none-lift-a"), want...)
+		s.fails(s.update("inputs-none-converter-a"), want...)
 		s.hasSections(noisy, map[string]string{"out/parse/stderr.txt": "parse: a warning\n", "out/evaluate/values.txt": "evaluate 2\n", "out/evaluate/inputs": "values.txt\n"}, "out/parse/inputs")
 		s.hasSections(x, map[string]string{"out/parse/inputs": "", "out/evaluate/values.txt": "evaluate 1\n", "out/evaluate/inputs": "values.txt\n"})
-		s.fails(s.run("b", "inputs-none-lift-b", true), want...)
+		s.fails(s.run("b", "inputs-none-converter-b", true), want...)
 		s.hasSections(x, map[string]string{"out/outline/values.txt": "outline 1\n", "out/outline/inputs": "values.txt\n"})
-		s.fails(s.normal("inputs-none-lift-a"), want...)
-		s.fails(s.run("b", "inputs-none-lift-b", false), want...)
+		s.fails(s.normal("inputs-none-converter-a"), want...)
+		s.fails(s.run("b", "inputs-none-converter-b", false), want...)
 		s.done()
 	})
 	t.Run("product", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "chain-shared")
 		want := []string{
-			"the lift import declares the product file parse/* with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.",
+			"the converter import declares the product file parse/* with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.",
 		}
 		const prices = "testdata/export/prices.txtar"
 		s.fails(s.update("inputs-none-product-a"), want...)
@@ -123,7 +123,7 @@ func TestInputsRequired(t *testing.T) {
 	t.Run("no-positions", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "ladder")
-		want := "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the suite format's error.txt, the lift parse's error.txt and the lift resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions."
+		want := "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the suite format's error.txt, the converter parse's error.txt and the converter resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions."
 		const fine, both = "testdata/script/fine.txtar", "testdata/script/both.txtar"
 		s.fails(s.update("inputs-no-positions"), want)
 		s.hasSections(fine, map[string]string{"out/calc/values.txt": "calc 1\n", "out/calc/inputs": "values.txt\n"})
@@ -134,12 +134,11 @@ func TestInputsRequired(t *testing.T) {
 }
 
 // TestInputsFaults: a range that names no lines of the view the case ran
-// on, an Inputs that fails or panics, and a Positions that panics or
-// gives such a range, each fail the case in a note that names the file,
-// what gave its ranges, and the range, and says to fix it. An update
-// writes nothing for the case, and writes the others. Each holds for a
-// suite's output, a value lift's error.txt and a file lift's product
-// file.
+// on, an Inputs that fails or panics, and a Positions that panics or gives
+// such a range, each fail the case in a note that names the file, what gave
+// its ranges, and the range, and says to fix it. An update writes nothing
+// for the case, and writes the others. Each holds for a suite's output, a
+// value converter's error.txt and a file converter's product file.
 func TestInputsFaults(t *testing.T) {
 	t.Parallel()
 	t.Run("suite", func(t *testing.T) {
@@ -172,7 +171,7 @@ func TestInputsFaults(t *testing.T) {
 		s.fails(s.normal("judged"), want...)
 		s.done()
 	})
-	t.Run("lift", func(t *testing.T) {
+	t.Run("converter", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "ladder")
 		const finder = "testdata/script/finder.txtar"
@@ -270,7 +269,7 @@ func TestInputsTwoPackages(t *testing.T) {
 	s.done()
 }
 
-// TestInputsShared: one output declaration, of a lift and of a suite,
+// TestInputsShared: one output declaration, of a converter and of a suite,
 // maps each one's files against the view its own case ran on: the base's
 // in/, and a variant's own in/ where it replaces the file.
 func TestInputsShared(t *testing.T) {
@@ -292,13 +291,13 @@ func TestInputsShared(t *testing.T) {
 	s.done()
 }
 
-// TestInputsPositionsOfAnotherPackage: a package that uses a file lift
+// TestInputsPositionsOfAnotherPackage: a package that uses a file converter
 // holds the cases past it back on what keeps the update from writing the
-// lift's case under any Project, and its own Positions is no part of that.
-// Here Positions panics on import's error in both packages: the owner's
-// update writes nothing for import's case, whose committed outcome stays
-// accepted, and b's writes its cases past import as stopped at it, as it
-// does when the owner's renderer panics.
+// converter's case under any Project, and its own Positions is no part of
+// that. Here Positions panics on import's error in both packages: the
+// owner's update writes nothing for import's case, whose committed outcome
+// stays accepted, and b's writes its cases past import as stopped at it, as
+// it does when the owner's renderer panics.
 func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain-shared")
@@ -311,7 +310,7 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 		insert("in/import/error", "line 1: unclosed quote\nat panic the finder panicked\n", "in/import/out/")(a)
 	})
 	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.")
-	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and lifting stopped at import, on list's path, where the lift has no product for the input.")
+	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
 	s.hasSections(prices, map[string]string{
 		"out/import/outcome":   "passed\n",
 		"out/evaluate/outcome": "stopped import\n",
@@ -341,16 +340,17 @@ func TestInputsPositionsReadTheView(t *testing.T) {
 
 // TestInputsPositionsView: Positions receives the case's input view, the
 // one RenderError receives, at every case of the chain, variant and
-// perturbation fixtures. It runs each under recordingViews, in an update and
-// then a normal run, and requires the calls of Positions and the cases
-// whose error.txt takes its ranges from Positions to match one to one:
-// each case has a call whose error, rendered on the view the call
-// received, is the case's error.txt, and whose view is the case's input
-// view, as its Observed records them. It doesn't check RenderError's view:
+// perturbation fixtures. It runs each under recordingViews, in an update
+// and then a normal run, and requires the calls of Positions and the cases
+// whose error.txt takes its ranges from Positions to match one to one: each
+// case has a call whose error, rendered on the view the call received, is
+// the case's error.txt, and whose view is the case's input view, as its
+// Observed records them. It doesn't check RenderError's view:
 // TestChainRenderError finds RenderError alone receiving another view past
-// a file lift, and at a variant's or a perturbation's cases no test does
-// (#77). Among the cases it checks are a base's, a hand-written variant's,
-// a perturbation's variant's, one past a file lift, and a file lift's own.
+// a file converter, and at a variant's or a perturbation's cases no test
+// does (#77). Among the cases it checks are a base's, a hand-written
+// variant's, a perturbation's variant's, one past a file converter, and a
+// file converter's own.
 func TestInputsPositionsView(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
@@ -395,7 +395,7 @@ func TestInputsPositionsView(t *testing.T) {
 			})
 		}
 	})
-	for _, k := range []string{"a base's", "a hand-written variant's", "a perturbation's variant's", "one past a file lift", "a file lift's own"} {
+	for _, k := range []string{"a base's", "a hand-written variant's", "a perturbation's variant's", "one past a file converter", "a file converter's own"} {
 		if !checked[k] {
 			t.Errorf("no case checked is %s", k)
 		}
@@ -532,10 +532,10 @@ func viewKinds(o hypercase.Observed) []string {
 		kinds = append(kinds, "a base's")
 	}
 	if len(o.Path) > 0 {
-		kinds = append(kinds, "one past a file lift")
+		kinds = append(kinds, "one past a file converter")
 	}
 	if o.Via {
-		kinds = append(kinds, "a file lift's own")
+		kinds = append(kinds, "a file converter's own")
 	}
 	return kinds
 }

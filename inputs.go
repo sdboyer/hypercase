@@ -82,27 +82,27 @@ func checkInputs(kind, name string, outputs []decl.Output) {
 	}
 }
 
-// checkProductInputs refuses what a file lift's product declarations
+// checkProductInputs refuses what a file converter's product declarations
 // state in Inputs that none may: a value that is none of an InputsFunc,
 // AllInputs and FromPositions, and FromPositions, since no product file is
 // an error.txt.
-func checkProductInputs(l *lift) {
+func checkProductInputs(l *converter) {
 	for _, o := range l.product {
 		switch stated(o.Inputs) {
 		case statesOther:
-			refuse(fmt.Sprintf("the lift %s declares the product file %q with an Inputs that is none of decl.InputsFunc, decl.AllInputs and decl.FromPositions. State a decl.InputsFunc or decl.AllInputs.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the converter %s declares the product file %q with an Inputs that is none of decl.InputsFunc, decl.AllInputs and decl.FromPositions. State a decl.InputsFunc or decl.AllInputs.", l.name, o.Pattern))
 		case statesPositions:
-			refuse(fmt.Sprintf("the lift %s declares the product file %q with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the converter %s declares the product file %q with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.", l.name, o.Pattern))
 		}
 	}
 }
 
 // checkStatements fails the run on each output declaration that states
-// nothing in Inputs, a suite's, a lift's, owned or used, and a file
-// lift's product file's, each with the statements it may make; and, when
-// the project has no Positions, on the declarations that state
-// FromPositions, at once. Cases still run, and an update still writes
-// their outputs, as after a missing description: so one run names every
+// nothing in Inputs, a suite's, a converter's, owned or used, and a file
+// converter's product file's, each with the statements it may make; and,
+// when the project has no Positions, on the declarations that state
+// FromPositions, at once. Cases still run, and an update still writes their
+// outputs, as after a missing description: so one run names every
 // declaration to edit.
 func (r *runner) checkStatements(t *testing.T) {
 	t.Helper()
@@ -125,13 +125,13 @@ func (r *runner) checkStatements(t *testing.T) {
 			}
 		}
 	}
-	for _, l := range r.lifts {
+	for _, l := range r.converters {
 		if !l.owned {
-			check("lift", l.name, l.outputs)
+			check("converter", l.name, l.outputs)
 		}
 		for _, o := range l.product {
 			if stated(o.Inputs) == statesNone {
-				t.Errorf("the lift %s declares the product file %s with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.", l.name, o.Pattern)
+				t.Errorf("the converter %s declares the product file %s with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.", l.name, o.Pattern)
 			}
 		}
 	}
@@ -148,16 +148,17 @@ func (r *runner) checkStatements(t *testing.T) {
 }
 
 // An origin is an input view, and where the archive commits each of its
-// files: the section a range of the file names. A view's file is
-// committed where a normal run reads it from, or, for a view an update
-// stages, where the update writes it: a base's files under in/; a
-// variant's own files, those its in/ sections hold, under the variant's
-// in/, and the files it keeps of the base's under in/; and, past a file
-// lift, every file of the product the cases read under the lift's via/.
+// files: the section a range of the file names. A view's file is committed
+// where a normal run reads it from, or, for a view an update stages, where
+// the update writes it: a base's files under in/; a variant's own files,
+// those its in/ sections hold, under the variant's in/, and the files it
+// keeps of the base's under in/; and, past a file converter, every file of
+// the product the cases read under the converter's via/.
 type origin struct {
 	view fs.FS
 	// dir is the prefix of the sections of the view's files but its own:
-	// in/, or, past a file lift, its product's, <prefix>via/<lift>/.
+	// in/, or, past a file converter, its product's,
+	// <prefix>via/<converter>/.
 	dir string
 	// over is the prefix of a variant's own in/ sections, <prefix>in/,
 	// and own the paths of the files they hold.
@@ -207,9 +208,9 @@ func madeOrigin(v *plannedVariant, prefix string) *origin {
 	return &origin{view: archive.NewFS(v.made), dir: archive.In + "/", over: prefix + archive.In + "/", own: own}
 }
 
-// viaOrigin is the origin of a file lift's product, in an input whose
+// viaOrigin is the origin of a file converter's product, in an input whose
 // sections start with prefix: every file is under its via/.
-func viaOrigin(l *lift, prefix string, product map[string][]byte) *origin {
+func viaOrigin(l *converter, prefix string, product map[string][]byte) *origin {
 	return &origin{view: archive.NewFS(product), dir: l.viaDir(prefix)}
 }
 
@@ -315,20 +316,21 @@ func lineCount(data []byte) int {
 }
 
 // A mapped is one file a case's inputs file maps: rel, its path under
-// out/<test>/, or a file lift's product file's under via/<lift>/;
+// out/<test>/, or a file converter's product file's under via/<converter>/;
 // section, the section that commits it; and the declaration it matches,
-// in a test's Outputs, or in the lift's Product.
+// in a test's Outputs, or in the converter's Product.
 type mapped struct {
 	rel, section string
 	product      bool
 	decl         decl.Output
 }
 
-// mapInputs computes a case's inputs file: for each of the case's files
-// but its outcome and its failure, and each file of a file lift's product, the ranges of
-// the case's input view, from, it comes from, as its declaration's Inputs
-// states. from is the input view a lift's case runs its lift on. lr is
-// the run of a file lift's case, and nil for any other test.
+// mapInputs computes a case's inputs file: for each of the case's files but
+// its outcome and its failure, and each file of a file converter's product,
+// the ranges of the case's input view, from, it comes from, as its
+// declaration's Inputs states. from is the input view a converter's case
+// runs its converter on. lr is the run of a file converter's case, and nil
+// for any other test.
 //
 // It returns the file's bytes, with ok, or leaves it unjudged: where a
 // file of the case is unjudged, a product file among them, so the map
@@ -338,7 +340,7 @@ type mapped struct {
 // Positions fails, which it reports in a note, and in fault, which keeps
 // an update from writing the case. A panic's error.txt, under
 // FromPositions, maps to no range: there is no error to find positions of.
-func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, files map[string][]byte, unjudged map[string]bool, out *called, lr *liftRun) (data []byte, ok, fault bool) {
+func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, files map[string][]byte, unjudged map[string]bool, out *called, lr *converterRun) (data []byte, ok, fault bool) {
 	if len(unjudged) > 0 || lr != nil && len(lr.problems) > 0 {
 		return nil, false, false
 	}
@@ -350,7 +352,7 @@ func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, fil
 		each = append(each, mapped{rel: p, section: c.out(test.name, p), decl: declaration(test.outputs, p)})
 	}
 	if lr != nil {
-		l := test.lift
+		l := test.converter
 		for _, p := range slices.Sorted(maps.Keys(lr.product)) {
 			each = append(each, mapped{rel: p, section: l.viaDir(c.prefix) + p, product: true, decl: declaration(l.product, p)})
 		}
@@ -369,7 +371,7 @@ func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, fil
 	for _, f := range each {
 		m := revmap.File{Path: f.rel}
 		if f.product {
-			m.Path = test.lift.viaDir("") + f.rel
+			m.Path = test.converter.viaDir("") + f.rel
 		}
 		var ranges []decl.Range
 		// says names the declaration whose Inputs gave the ranges, and fix

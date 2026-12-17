@@ -15,7 +15,7 @@ import (
 )
 
 // The types of TestOrigins' plan: a corpus type, and the products of two
-// file lifts, a from the corpus type and b from a's product.
+// file converters, a from the corpus type and b from a's product.
 type (
 	originIn struct{ fs.FS }
 	originA  struct{ fs.FS }
@@ -43,8 +43,8 @@ const (
 )
 
 // ownSection is where an input of each kind commits a file of each status,
-// with no file lift on the path: the base's in/, or the input's own in/.
-// A deleted file has none.
+// with no file converter on the path: the base's in/, or the input's own
+// in/. A deleted file has none.
 var ownSection = map[string]map[string]string{
 	kindBase:      {inherited: "in/"},
 	kindVariant:   {inherited: "in/", replaced: "variant/v/in/", same: "variant/v/in/", added: "variant/v/in/"},
@@ -56,9 +56,9 @@ var ownSection = map[string]map[string]string{
 // of the view the value comes from, the section the archive commits it
 // in: where a normal run reads it, and where an update writes it. It is
 // generated over every kind of input, every status of a path against the
-// base, zero, one and two file lifts on the path, and both runs, and
-// checked against ownSection: past a file lift, every file is the last
-// one's product's, under <prefix>via/<lift>/.
+// base, zero, one and two file converters on the path, and both runs, and
+// checked against ownSection: past a file converter, every file is the last
+// one's product's, under <prefix>via/<converter>/.
 func TestOrigins(t *testing.T) {
 	tIn, tA, tB := reflect.TypeFor[originIn](), reflect.TypeFor[originA](), reflect.TypeFor[originB]()
 	copies := func(view fs.FS) (jenny.Files, error) {
@@ -79,20 +79,20 @@ func TestOrigins(t *testing.T) {
 	ja := jenny.For[originIn]().New("a", func(in originIn) (jenny.Files, error) { return copies(in) })
 	jb := jenny.For[originA]().New("b", func(in originA) (jenny.Files, error) { return copies(in) })
 	product := []decl.Output{{Pattern: "sheet/*", Description: "The copy."}}
-	la := &lift{name: "a", in: tIn, out: tA, file: true, owned: true, product: product,
+	la := &converter{name: "a", in: tIn, out: tA, file: true, owned: true, product: product,
 		files: func(t *T, in any) (jenny.Files, error) { return ja.GenerateWith(t.Calls, in.(originIn)) }}
-	lb := &lift{name: "b", in: tA, out: tB, file: true, owned: true, product: product,
+	lb := &converter{name: "b", in: tA, out: tB, file: true, owned: true, product: product,
 		files: func(t *T, in any) (jenny.Files, error) { return jb.GenerateWith(t.Calls, in.(originA)) }}
 	p := &plan{
 		root:     &corpusType{goType: tIn, new: func(v fs.FS) any { return originIn{v} }},
-		producer: map[reflect.Type]*lift{tA: la, tB: lb},
+		producer: map[reflect.Type]*converter{tA: la, tB: lb},
 	}
-	products := map[*lift]*corpusType{
+	products := map[*converter]*corpusType{
 		la: {goType: tA, new: func(v fs.FS) any { return originA{v} }},
 		lb: {goType: tB, new: func(v fs.FS) any { return originB{v} }},
 	}
 	consumes := []reflect.Type{tIn, tA, tB}
-	lastLift := []string{"", "a", "b"}
+	lastConverter := []string{"", "a", "b"}
 
 	base := map[string]string{"sheet/a": "1\n", "sheet/b": "2\n"}
 	cases := 0
@@ -131,7 +131,7 @@ func TestOrigins(t *testing.T) {
 					continue // an update stages a perturbation's variant on what it makes
 				}
 				for n := range 3 {
-					name := fmt.Sprintf("%s/%s/lifts%d/update%v", kind, status, n, update)
+					name := fmt.Sprintf("%s/%s/converters%d/update%v", kind, status, n, update)
 					cases++
 					got := stageOrigin(t, name, p, products, consumes[n], kind, prefix, base, overlay, gone, view, update)
 					if got == nil {
@@ -145,7 +145,7 @@ func TestOrigins(t *testing.T) {
 						t.Errorf("%s: the view holds %q, want %q", name, paths, want)
 					}
 					for path, st := range statusOf {
-						want := prefix + "via/" + lastLift[n] + "/" + path
+						want := prefix + "via/" + lastConverter[n] + "/" + path
 						if n == 0 {
 							want = ownSection[kind][st] + path
 						}
@@ -172,11 +172,11 @@ func TestOrigins(t *testing.T) {
 }
 
 // stageOrigin stages an input of the kind as a run does, with the file
-// lifts on the plan's path to typ, and returns the origin of the value it
-// reaches. The archive holds the base and the variant's sections, and, for
-// a normal run, what an update writes for each file lift: its accepted
-// outcome, and its product, which copies its input view.
-func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusType, typ reflect.Type, kind, prefix string, base, overlay map[string]string, gone []string, view map[string]string, update bool) *origin {
+// converters on the plan's path to typ, and returns the origin of the value
+// it reaches. The archive holds the base and the variant's sections, and,
+// for a normal run, what an update writes for each file converter: its
+// accepted outcome, and its product, which copies its input view.
+func stageOrigin(t *testing.T, name string, p *plan, products map[*converter]*corpusType, typ reflect.Type, kind, prefix string, base, overlay map[string]string, gone []string, view map[string]string, update bool) *origin {
 	t.Helper()
 	var sections []archive.Section
 	for _, path := range slices.Sorted(maps.Keys(base)) {
@@ -231,7 +231,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*lift]*corpusT
 	c.setView(r, p, from, t)
 	_, got, stop := c.state.stage(typ)
 	if stop != nil {
-		t.Errorf("%s: lifting stopped at %s", name, stop.failed)
+		t.Errorf("%s: converting stopped at %s", name, stop.failed)
 		return nil
 	}
 	return got

@@ -220,40 +220,40 @@ func checkOut(section, rest string) []Problem {
 	return nil
 }
 
-// checkVia reports the problems of the name of one file of a file lift's
-// product: section is the whole name, and rest its part below via/, empty
-// for a section named via itself. The product is an input view, laid out
-// as an archive's in/ is.
+// checkVia reports the problems of the name of one file of a file
+// converter's product: section is the whole name, and rest its part below
+// via/, empty for a section named via itself. The product is an input view,
+// laid out as an archive's in/ is.
 func checkVia(section, rest string) []Problem {
 	prefix := strings.TrimSuffix(section, rest)
 	if !strings.HasSuffix(prefix, "/") {
 		prefix += "/"
 	}
-	lift, file, _ := strings.Cut(rest, "/")
+	converter, file, _ := strings.Cut(rest, "/")
 	tree, below, _ := strings.Cut(file, "/")
 	switch {
-	case lift == "" || file == "":
-		return []Problem{{Section: section, Msg: fmt.Sprintf("a product belongs under its lift, as %s<lift>/<tree>/<file>", prefix)}}
+	case converter == "" || file == "":
+		return []Problem{{Section: section, Msg: fmt.Sprintf("a product belongs under its converter, as %s<converter>/<tree>/<file>", prefix)}}
 	case below == "":
-		return []Problem{{Section: section, Msg: fmt.Sprintf("a product's file belongs in a tree, as %s%s/<tree>/<file>", prefix, lift)}}
+		return []Problem{{Section: section, Msg: fmt.Sprintf("a product's file belongs in a tree, as %s%s/<tree>/<file>", prefix, converter)}}
 	case tree == ParamsTree:
 		return []Problem{{Section: section, Msg: "the tree name params is reserved in every input view, a product's included"}}
 	}
 	return nil
 }
 
-// CheckVia reports the problems of form that the sections of a file lift's
-// product would have: the product's files are at paths in its input view,
-// and its sections are via/<lift>/<path>, after the prefix of the input's
-// sections. It reports a file outside any tree or in the tree
-// params, and one that is also the directory of another.
-func CheckVia(prefix, lift string, paths []string) []Problem {
+// CheckVia reports the problems of form that the sections of a file
+// converter's product would have: the product's files are at paths in its
+// input view, and its sections are via/<converter>/<path>, after the prefix
+// of the input's sections. It reports a file outside any tree or in the
+// tree params, and one that is also the directory of another.
+func CheckVia(prefix, converter string, paths []string) []Problem {
 	var ps []Problem
 	var names []string
 	for _, p := range paths {
-		name := prefix + Via + "/" + lift + "/" + p
+		name := prefix + Via + "/" + converter + "/" + p
 		names = append(names, name)
-		ps = append(ps, checkVia(name, lift+"/"+p)...)
+		ps = append(ps, checkVia(name, converter+"/"+p)...)
 	}
 	return append(ps, Conflicts(names)...)
 }

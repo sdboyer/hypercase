@@ -1168,11 +1168,12 @@ fn test_perturbation_gaps() {
     });
 }
 
-/// TestPerturbationLifts: a lift is a test on every variant too: resolve
-/// errs on each of looped's variants, which give circular, and lifting
-/// stops at parse, on a variant it errs on, before the cases past it.
+/// TestPerturbationConverters: a converter is a test on every variant too:
+/// resolve errs on each of looped's variants, which give circular, and
+/// converting stops at parse, on a variant it errs on, before the cases
+/// past it.
 #[test]
-fn test_perturbation_lifts() {
+fn test_perturbation_converters() {
     run("TestPerturbationLifts", || {
         let mut s = sandbox("TestPerturbationLifts", "perturbations");
         s.remove("testdata/script/errs.txtar", "");
@@ -1186,7 +1187,7 @@ fn test_perturbation_lifts() {
         s.passes(&r);
         s.contains(
             &r,
-            &["script/twice/variant/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input."],
+            &["script/twice/variant/bad: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input."],
         );
         s.has_sections(
             TWICE,
@@ -1954,10 +1955,10 @@ fn test_perturbation_owner_untested() {
     });
 }
 
-/// TestPerturbationListedUntested: a perturbation that only packages with no
-/// tests/*.rs file list, in their corpus types, needs no owner, as a lift
-/// that only they use doesn't: nothing beyond their registries' failures
-/// is reported.
+/// TestPerturbationListedUntested: a perturbation that only packages with
+/// no tests/*.rs file list, in their corpus types, needs no owner, as a
+/// converter that only they use doesn't: nothing beyond their registries'
+/// failures is reported.
 #[test]
 fn test_perturbation_listed_untested() {
     run("TestPerturbationListedUntested", || {
@@ -2189,8 +2190,8 @@ fn test_perturbation_refusals() {
             ),
             ("suite-variant", reserved("suite", "variant")),
             ("suite-perturbation", reserved("suite", "perturbation")),
-            ("lift-variant", reserved("lift", "variant")),
-            ("lift-perturbation", reserved("lift", "perturbation")),
+            ("converter-variant", reserved("converter", "variant")),
+            ("converter-perturbation", reserved("converter", "perturbation")),
         ] {
             let r = s.normal(reg, &[]);
             s.fails(&r, &[&want]);
@@ -2444,11 +2445,11 @@ b1 is twice a1
     });
 }
 
-/// TestSharedGapsStopped: where lifting stops before a hand-written
+/// TestSharedGapsStopped: where converting stops before a hand-written
 /// variant's case, the base's variant/* line marks it by its committed
 /// failure, as everything that reads the archive does, so the update keeps
 /// its files and the run fails it as a marked case that ran nothing; and so
-/// it does where lifting stops before the base's case too, with no
+/// it does where converting stops before the base's case too, with no
 /// committed failure of the base's lost, and where the base's case passes,
 /// whose closed line keeps its committed failure, so that a second update
 /// changes nothing.
@@ -2486,7 +2487,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
             &[],
         );
 
-        // Lifting stops at parse on doubled alone.
+        // Converting stops at parse on doubled alone.
         s.edit(neg, "parse errs on doubled", |a| {
             insert(
                 "variant/doubled/flaws",
@@ -2499,7 +2500,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
                 "variant/doubled/out/",
             )(a);
         });
-        let stopped = "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the case, and lifting stopped at parse, on evaluate's path, where the lift has no product for the input, so the case runs nothing.\n    Remove the line, or fix the lift or the input.";
+        let stopped = "script/neg/variant/doubled: B1 doubles A1, and evaluate fails on A1 as on the base.\n    evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.\n    gaps, line 2, marks the case, and converting stopped at parse, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\n    Remove the line, or fix the converter or the input.";
         let r = s.update("ladder", only);
         s.fails(&r, &[stopped]);
         s.lacks(&r, &["and it marks none"]);
@@ -2511,7 +2512,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
         );
         s.write(neg, &written, "put it back");
 
-        // Lifting stops at parse on the base, and so on doubled, which
+        // Converting stops at parse on the base, and so on doubled, which
         // keeps the base's input.
         s.edit(neg, "parse errs on the base", |a| {
             insert("flaws", "malformed\n", "gaps")(a);
@@ -2536,7 +2537,7 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
         );
         s.write(neg, &written, "put it back");
 
-        // The base's case passes, while lifting stops before doubled's.
+        // The base's case passes, while converting stops before doubled's.
         // The base's closed line keeps its case as committed, with its
         // failure, so the variant/* line still marks doubled's case, and a
         // second update changes nothing.

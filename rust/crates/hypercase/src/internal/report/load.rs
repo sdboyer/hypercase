@@ -52,14 +52,14 @@ pub(super) struct Snapshot {
     /// The perturbations over each corpus that some registry owns, whose
     /// package writes their variants' own inputs.
     pub(super) owned: BTreeMap<String, BTreeMap<String, bool>>,
-    /// The names of the file lifts any registry declares over each
-    /// corpus, whose cases commit a product under `via/<lift>/`.
-    pub(super) file_lifts: BTreeMap<String, BTreeSet<String>>,
+    /// The names of the file converters any registry declares over each
+    /// corpus, whose cases commit a product under `via/<converter>/`.
+    pub(super) file_converters: BTreeMap<String, BTreeSet<String>>,
     pub(super) inputs: BTreeMap<InputKey, InputAt>,
     pub(super) cases: BTreeMap<CaseKey, CaseAt>,
-    /// The names of the lifts some registry declares that no registry owns,
-    /// which skip nothing, as every lift.
-    pub(super) used_lifts: BTreeSet<String>,
+    /// The names of the converters some registry declares that no registry
+    /// owns, which skip nothing, as every converter.
+    pub(super) used_converters: BTreeSet<String>,
     /// The text of the gaps line that marks a case.
     pub(super) gaps: BTreeMap<CaseKey, Vec<u8>>,
     /// Where that line is, as a problem names it.
@@ -78,8 +78,8 @@ pub(super) struct Snapshot {
     pub(super) dropped: BTreeMap<ArchiveKey, BTreeSet<String>>,
     pub(super) problems: Vec<Problem>,
     /// The cases whose product the report leaves out: those with a
-    /// `via/<lift>/` section whose lift no registry declares as a file lift
-    /// over the corpus.
+    /// `via/<converter>/` section whose converter no registry declares as a
+    /// file converter over the corpus.
     pub(super) left_out: BTreeSet<CaseKey>,
     /// The description of each corpus check a registry lists; `findings`
     /// each check's findings, as its findings file has them; and `unread`
@@ -97,12 +97,12 @@ pub(super) struct ArchiveKey {
     pub(super) archive: String,
 }
 
-/// A test that the registries claim: a suite, or a lift its package owns.
-/// Go: aTest.
+/// A test that the registries claim: a suite, or a converter its package
+/// owns. Go: aTest.
 pub(super) struct ClaimedTest {
     pub(super) description: String,
-    /// Its output declarations, and a file lift's product declarations,
-    /// each as `via/<lift>/<pattern>`.
+    /// Its output declarations, and a file converter's product
+    /// declarations, each as `via/<converter>/<pattern>`.
     pub(super) outputs: Vec<registry::Output>,
     pub(super) classifier: Option<registry::Classifier>,
     pub(super) corpora: BTreeSet<String>,
@@ -115,7 +115,8 @@ pub(super) struct ClaimedTest {
     pub(super) registries: Vec<String>,
     pub(super) conflict: bool,
     /// The first registry that claims the test declares it with no probe:
-    /// as a lift, or as a suite whose registry records that it has none.
+    /// as a converter, or as a suite whose registry records that it has
+    /// none.
     pub(super) no_probe: bool,
 }
 
@@ -221,7 +222,7 @@ pub const GIVEN: &str = "given";
 pub const KEPT: &str = "kept";
 
 /// A case's committed files: its outcome, its inputs file, the rest of its
-/// files under `out/<test>/`, and, for a file lift's case, its product
+/// files under `out/<test>/`, and, for a file converter's case, its product
 /// under `via/<test>/`. A case exists at a revision when its outcome file
 /// does. Go: caseAt.
 pub(super) struct CaseAt {
@@ -313,12 +314,12 @@ pub(super) fn case_map_of<'a>(c: Option<&'a CaseAt>, path: &str) -> Option<&'a r
 
 impl Snapshot {
     /// Whether a test skips nothing: one registry alone claims it, as a
-    /// lift or as a suite whose registry records no probe, or it is a lift
-    /// that no registry owns. Go: snapshot.noProbe.
+    /// converter or as a suite whose registry records no probe, or it is a
+    /// converter that no registry owns. Go: snapshot.noProbe.
     pub(super) fn no_probe(&self, name: &str) -> bool {
         match self.tests.get(name) {
             Some(c) => !c.conflict && c.no_probe,
-            None => self.used_lifts.contains(name),
+            None => self.used_converters.contains(name),
         }
     }
 
@@ -384,7 +385,7 @@ pub(super) struct Verdict {
     /// judges failed, its test's failure known to be wrong.
     pub(super) known_gap: bool,
     /// A gaps line marks a case that ran nothing, which the run refuses: one
-    /// the probe skipped, or where lifting stopped. Such a line neither
+    /// the probe skipped, or where converting stopped. Such a line neither
     /// fails the case nor makes it a known gap.
     pub(super) misplaced: bool,
 }
@@ -801,10 +802,10 @@ pub(super) fn load(
         properties: BTreeSet::new(),
         perturbations: BTreeMap::new(),
         owned: BTreeMap::new(),
-        file_lifts: BTreeMap::new(),
+        file_converters: BTreeMap::new(),
         inputs: BTreeMap::new(),
         cases: BTreeMap::new(),
-        used_lifts: BTreeSet::new(),
+        used_converters: BTreeSet::new(),
         gaps: BTreeMap::new(),
         gap_at: BTreeMap::new(),
         shared: BTreeSet::new(),
@@ -887,19 +888,19 @@ pub(super) fn load(
                 suite.probe == Some(false),
             );
         }
-        for l in &g.lifts {
+        for l in &g.converters {
             if l.file {
                 for corpus in &l.corpora {
-                    s.file_lifts
+                    s.file_converters
                         .entry(corpus.clone())
                         .or_default()
                         .insert(l.name.clone());
                 }
             }
             if l.owned {
-                // A file lift's product declarations are described with
-                // its outputs, each named via/<lift>/<pattern>, as its
-                // product's files are shown, and its map names them.
+                // A file converter's product declarations are described
+                // with its outputs, each named via/<converter>/<pattern>,
+                // as its product's files are shown, and its map names them.
                 let mut outputs = l.outputs.clone();
                 for o in &l.product_files {
                     outputs.push(registry::Output {
@@ -910,7 +911,7 @@ pub(super) fn load(
                 }
                 claim(&l.name, &l.description, outputs, None, &l.corpora, true);
             } else {
-                s.used_lifts.insert(l.name.clone());
+                s.used_converters.insert(l.name.clone());
             }
         }
     }
@@ -1045,17 +1046,18 @@ impl Snapshot {
 
     /// Reads the inputs and cases of the archive at `p`. It places each
     /// section by its name: an input's in/ sections and its other
-    /// hand-written sections, and a perturbation's in/ and delete, belong to
-    /// the input, its `out/<test>/` sections to its cases, and its
-    /// `via/<lift>/` sections, a file lift's product, to the lift's case. A
-    /// perturbation's declined section says why the perturbation declines
-    /// the base, and it places it in no input: the report doesn't show it,
-    /// and the section is a problem only where no corpus type lists the
-    /// perturbation and the archive has no other section of its variant. A
-    /// section it can't place is a problem, and so is a case with no
-    /// outcome file, which doesn't exist. It reads what an input states and
-    /// what a case's outcome is with the archive module's parsers, and fails
-    /// on a section of those it can't read. Go: snapshot.addArchive.
+    /// hand-written sections, and a perturbation's in/ and delete, belong
+    /// to the input, its `out/<test>/` sections to its cases, and its
+    /// `via/<converter>/` sections, a file converter's product, to the
+    /// converter's case. A perturbation's declined section says why the
+    /// perturbation declines the base, and it places it in no input: the
+    /// report doesn't show it, and the section is a problem only where no
+    /// corpus type lists the perturbation and the archive has no other
+    /// section of its variant. A section it can't place is a problem, and
+    /// so is a case with no outcome file, which doesn't exist. It reads
+    /// what an input states and what a case's outcome is with the archive
+    /// module's parsers, and fails on a section of those it can't read. Go:
+    /// snapshot.addArchive.
     fn add_archive(
         &mut self,
         corpus: &str,
@@ -1146,24 +1148,24 @@ impl Snapshot {
                 c.line = o.line();
                 c.outcome = Some(o);
             } else if top == VIA {
-                // A file of a file lift's product, which belongs to the
-                // lift's case.
-                let (lift, file) = cut(below, "/");
-                if lift.is_empty() || file.is_empty() || !valid_path(below) {
+                // A file of a file converter's product, which belongs to
+                // the converter's case.
+                let (converter, file) = cut(below, "/");
+                if converter.is_empty() || file.is_empty() || !valid_path(below) {
                     self.cant_place(&mut st, p, &sec.name);
                     continue;
                 }
                 let ck = CaseKey {
                     c: k.clone(),
-                    test: lift.to_owned(),
+                    test: converter.to_owned(),
                 };
                 if !self
-                    .file_lifts
+                    .file_converters
                     .get(corpus)
-                    .is_some_and(|l| l.contains(lift))
+                    .is_some_and(|l| l.contains(converter))
                 {
                     let msg = format!(
-                        "the section is a product of {lift}, and no registry declares a file lift of that name over testdata/{corpus}/, so the {} leaves it out{}.",
+                        "the section is a product of {converter}, and no registry declares a file converter of that name over testdata/{corpus}/, so the {} leaves it out{}.",
                         self.cmd,
                         self.also(", and doesn't compare its case's product")
                     );
@@ -1280,8 +1282,8 @@ impl Snapshot {
             if c.known() {
                 continue;
             }
-            // The case's files are under out/<test>/, and a file lift's
-            // product under via/<test>/.
+            // The case's files are under out/<test>/, and a file
+            // converter's product under via/<test>/.
             let mut dirs = Vec::new();
             let mut has = "files";
             if !c.files.is_empty() || c.inputs.is_some() {

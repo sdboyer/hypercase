@@ -59,7 +59,7 @@ are stored, not the point.
   come from. Its inputs expand into their variants and its tests into
   theirs, where there is more than one, and every variant that is no case
   says why. A case opens to the stages of its path, from its input through
-  each lift's product to its test's outputs, two side by side, each file on
+  each converter's product to its test's outputs, two side by side, each file on
   the right marked by the files and lines on the left it comes from. A
   switch shows instead lists of what the change leaves a person to do, one
   line to each item: the cases to approve, new ones first, and the changes

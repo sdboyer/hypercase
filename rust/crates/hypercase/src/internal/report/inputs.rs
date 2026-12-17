@@ -398,19 +398,19 @@ pub(super) fn excerpt_lines(
 impl Snapshot {
     /// Why lines of a section that a case's ranges point at may not be the
     /// ones the case read, where the report can tell from the revision's
-    /// files, or empty: past a file lift whose case a gaps line marks while
-    /// it has committed files, whose product stays as committed while the
-    /// cases past it run on what the lift makes now; and in the own inputs
-    /// of a perturbation's variant that no registry owns, which no update
-    /// writes. `c` is the case's input. The section is named by its bytes,
-    /// which are read as UTF-8: a section that isn't is no archive's, and
-    /// its note is shown nowhere. Go: snapshot.note.
+    /// files, or empty: past a file converter whose case a gaps line marks
+    /// while it has committed files, whose product stays as committed while
+    /// the cases past it run on what the converter makes now; and in the
+    /// own inputs of a perturbation's variant that no registry owns, which
+    /// no update writes. `c` is the case's input. The section is named by
+    /// its bytes, which are read as UTF-8: a section that isn't is no
+    /// archive's, and its note is shown nowhere. Go: snapshot.note.
     pub(super) fn note(&self, c: &InputKey, section: &[u8]) -> String {
         let section = String::from_utf8_lossy(section);
         let (input, rest) = archive::split_input(&section);
         let (top, below) = cut(rest, "/");
         if top == VIA {
-            let (lift, _) = cut(below, "/");
+            let (converter, _) = cut(below, "/");
             let mut k = InputKey {
                 corpus: c.corpus.clone(),
                 archive: c.archive.clone(),
@@ -428,11 +428,11 @@ impl Snapshot {
             }
             let ck = CaseKey {
                 c: k,
-                test: lift.to_owned(),
+                test: converter.to_owned(),
             };
             if self.gaps.contains_key(&ck) && self.cases.contains_key(&ck) {
                 return format!(
-                    "The case of {lift} that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what {lift} makes now, and they may not be the lines this case read."
+                    "The case of {converter} that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what {converter} makes now, and they may not be the lines this case read."
                 );
             }
         } else if let Some((InputKind::Perturbation, name)) = input

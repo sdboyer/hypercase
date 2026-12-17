@@ -101,19 +101,19 @@ func TestRootCheckRemovedSuiteMarked(t *testing.T) {
 }
 
 // TestRootCheckViaMarked: a via/ of no test, in a case a gap
-// marks. No registry says the test is no file lift, so strip reads the
+// marks. No registry says the test is no file converter, so strip reads the
 // via/ as part of the marked case and leaves it, and the message says to
 // remove the gap before the strip, as for a removed suite's sections.
 // Once the gap is gone, strip and the update leave the check passing.
 func TestRootCheckViaMarked(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.edit(twice, "a product no file lift makes, in a case a gap marks", func(a *archive.Archive) {
+	s.edit(twice, "a product no file converter makes, in a case a gap marks", func(a *archive.Archive) {
 		insert("gaps", "nobody Writes A1's product. Waits on sheets#16.\n", "out/")(a)
 		insert("via/nobody/script/A1", "3\n", "out/")(a)
 	})
 	const line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line."
-	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file lift named nobody runs over the corpus script.\nIf a file lift should write them, register it. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the module root."
+	const want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file converter named nobody runs over the corpus script.\nIf a file converter should write them, register it. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the module root."
 	r := s.normal("pkg-a")
 	s.fails(r, line, want)
 	cmd := s.printedStrip(r, "--test", "nobody")

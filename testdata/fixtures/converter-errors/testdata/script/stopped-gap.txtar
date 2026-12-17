@@ -1,0 +1,30 @@
+resolve errs on the script, and a gap names evaluate, before which converting stops at resolve.
+-- in/resolve/error --
+A1 -> A1: cycle
+-- flaws --
+circular
+-- gaps --
+evaluate prints A1 wrongly. Waits on sheets#4.
+-- out/calc/inputs --
+-- out/calc/outcome --
+passed
+reads malformed
+-- out/evaluate/outcome --
+stopped resolve
+-- out/format/inputs --
+trail.txt
+-- out/format/outcome --
+passed
+-- out/format/trail.txt --
+parse
+-- out/parse/inputs --
+-- out/parse/outcome --
+passed
+reads malformed
+-- out/resolve/error.txt --
+A1 -> A1: cycle
+-- out/resolve/inputs --
+error.txt
+-- out/resolve/outcome --
+passed
+reads circular dangling

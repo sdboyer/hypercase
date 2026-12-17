@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
-    INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, Lift, Output, Path, Registry, Suite,
+    Converter, INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, Output, Path, Registry,
+    Suite,
 };
 use hypercase::internal::revmap::File;
 use hypercase::toolchain::MANIFEST;
@@ -62,7 +63,7 @@ fn sheet_suite(name: &str, description: &str, consumes: &str, outputs: Vec<Outpu
 /// Go: TestPageStatements. The descriptions show what each output
 /// declaration states its ranges come from, and for one that takes them
 /// from Positions, whether its test's registry records that the project
-/// supplies it. A file lift's product declarations show theirs too.
+/// supplies it. A file converter's product declarations show theirs too.
 ///
 /// The declarations are generated: each statement a registry records for an
 /// output, each one it records for a product file, and each in a registry
@@ -89,7 +90,7 @@ fn test_page_statements() {
             &sheet.go_type,
             Vec::new(),
         );
-        let mut lift = Lift {
+        let mut converter = Converter {
             name: format!("import-{suffix}"),
             description: "Imports the CSV as a sheet.".to_owned(),
             input: csv.go_type.clone(),
@@ -101,7 +102,7 @@ fn test_page_statements() {
                 corpus: "csv".to_owned(),
                 ..Path::default()
             }],
-            ..Lift::default()
+            ..Converter::default()
         };
         for s in [INPUTS_FUNC, INPUTS_POSITIONS, INPUTS_ALL, INPUTS_NONE] {
             let mut pattern = format!("{s}.txt");
@@ -118,12 +119,13 @@ fn test_page_statements() {
             if s == INPUTS_POSITIONS {
                 continue; // a product file never takes its ranges from Positions
             }
-            lift.product_files
+            converter
+                .product_files
                 .push(output(&format!("sheet/{s}-*"), "A product file.", s));
             wants.push(Want {
                 corpus: "csv",
-                test: lift.name.clone(),
-                pattern: format!("via/{}/sheet/{s}-*", lift.name),
+                test: converter.name.clone(),
+                pattern: format!("via/{}/sheet/{s}-*", converter.name),
                 sentence: statement_sentence(s, supplied),
             });
         }
@@ -133,7 +135,7 @@ fn test_page_statements() {
             root_package: supplied,
             positions: supplied,
             types: vec![csv.clone(), sheet.clone()],
-            lifts: vec![lift],
+            converters: vec![converter],
             suites: vec![suite],
             ..Registry::default()
         };
@@ -217,8 +219,8 @@ fn test_page_statements() {
 /// of a declaration that states no source of ranges, or one that takes its
 /// ranges from Positions where the project doesn't supply it. The note is
 /// shown with the map's statement, all inputs or no ranges among them, and
-/// where the map's ranges show no lines. A file lift's product file is a
-/// file of its case. A case with neither, an error.txt whose project
+/// where the map's ranges show no lines. A file converter's product file is
+/// a file of its case. A case with neither, an error.txt whose project
 /// supplies Positions, and a file two declarations match, carry none.
 #[test]
 fn test_input_lines_kept() {
@@ -240,12 +242,12 @@ fn test_input_lines_kept() {
         out("error.txt", INPUTS_POSITIONS),
         out("stdout.txt", INPUTS_FUNC),
     ];
-    // A file lift whose product files state no source of ranges.
-    let mut lift = product_registry();
-    lift.root_package = false;
-    lift.codes = false;
-    lift.suites = Vec::new();
-    lift.lifts[0].product_files[0].inputs = INPUTS_NONE.to_owned();
+    // A file converter whose product files state no source of ranges.
+    let mut converter = product_registry();
+    converter.root_package = false;
+    converter.codes = false;
+    converter.suites = Vec::new();
+    converter.converters[0].product_files[0].inputs = INPUTS_NONE.to_owned();
 
     const A1: &str = "-- in/sheet/A1 --\n1\n";
     let whole = || lines("in/sheet/A1", 0, 0);
@@ -356,7 +358,7 @@ fn test_input_lines_kept() {
             (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
             ("testdata/hypercase.json".to_owned(), marshal(&supplied)),
             ("p/testdata/hypercase.json".to_owned(), marshal(&unsupplied)),
-            ("q/testdata/hypercase.json".to_owned(), marshal(&lift)),
+            ("q/testdata/hypercase.json".to_owned(), marshal(&converter)),
             (
                 "testdata/csv/product.txtar".to_owned(),
                 format!(

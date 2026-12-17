@@ -385,7 +385,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 			r.judgeInputs(t, c, pc, v, w)
 		}
 		c.setView(r, p, overlayOrigin(view, c.prefix, v.committed.Overlay), t)
-		// A case before which lifting stops on the inputs may be one the
+		// A case before which converting stops on the inputs may be one the
 		// update, which stages the variant on what the perturbation makes,
 		// runs. Inputs that differ only in a delete line naming a path the
 		// base lacks give the same view, on which the update runs each case
@@ -487,7 +487,7 @@ func (r *runner) judgeInputs(t *testing.T, c *anInput, pc plannedArchive, v *pla
 // no case runs. Its owner's update replaces the variant's inputs with its
 // declined section, which says why, and its owner's normal run compares
 // the section as it does an outcome. What is left under
-// perturbation/<name>/out/ is each test's orphan. A file lift has no
+// perturbation/<name>/out/ is each test's orphan. A file converter has no
 // product on the variant, so its owner's update removes the committed one,
 // which other cases read, unless a gap marks its case.
 func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, v *plannedVariant, owner bool, w *archiveWrites) {
@@ -519,15 +519,15 @@ func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, 
 		for _, f := range slices.Sorted(maps.Keys(c.goldens(test.name))) {
 			ns.addFile(aboutOrphan, c.out(test.name, f), fmt.Sprintf("%s is recorded, and %s declines the base: %s", c.out(test.name, f), v.name, v.declined), closing{"If the perturbation should make the variant, fix it. If not, delete the section by hand;", claims{Leaves: c.out(test.name, f)}})
 		}
-		if test.lift == nil || !test.lift.file || marked {
+		if test.converter == nil || !test.converter.file || marked {
 			continue
 		}
-		dir := test.lift.viaDir(c.prefix)
+		dir := test.converter.viaDir(c.prefix)
 		if r.update {
 			w.replaceProduct(dir, nil)
 			continue
 		}
-		for _, f := range slices.Sorted(maps.Keys(c.product(test.lift))) {
+		for _, f := range slices.Sorted(maps.Keys(c.product(test.converter))) {
 			ns.addFile(aboutProductOrphan, dir+f, fmt.Sprintf("%s is recorded, and %s declines the base: %s", dir+f, v.name, v.declined), closing{claims: claims{Removes: dir + f}})
 		}
 	}

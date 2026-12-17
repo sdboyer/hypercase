@@ -9,40 +9,43 @@ import (
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
-// A Matrix is the revision's hypercases, laid out as a page shows them. Down
-// its side are inputs, archives' bases, grouped by their corpus's type, in
-// row groups; across its top are tests, every suite and lift, grouped by
-// the type each consumes, in test groups. Both kinds of group are in lift order, so each chain of lifts
-// stays together.
+// A Matrix is the revision's hypercases, laid out as a page shows them.
+// Down its side are inputs, archives' bases, grouped by their corpus's
+// type, in row groups; across its top are tests, every suite and converter,
+// grouped by the type each consumes, in test groups. Both kinds of group
+// are in converter order, so each chain of converters stays together.
 //
 // Where an input meets a test is a hypercase: the cases the test ran on the
 // input's variants. A hypercase holds only its own cases. Each of its axes
 // is in the matrix with every member: the input's variants, the base
 // included, with the perturbations that declined the base, down the side;
 // the test's variants across the top; and the paths from the input's type
-// to the test's, for each pair of a row group and a test group. A member that
-// is no case of the hypercase stands in it with a reason: stopped, where
-// lifting stopped at a lift on the path, skipped by the test's probe, declined, missing, with no variant
-// and no recorded decline, or with no outcome.
+// to the test's, for each pair of a row group and a test group. A member
+// that is no case of the hypercase stands in it with a reason: stopped,
+// where converting stopped at a converter on the path, skipped by the
+// test's probe, declined, missing, with no variant and no recorded decline,
+// or with no outcome.
 type Matrix struct {
-	// Order is every type node in lift order: a topological order of the
-	// lift graph, depth first from each type no lift reaches, by ID, so each
-	// chain of lifts stays together. The raw input view of a corpus comes
-	// just before its corpus type. On a cycle of lifts, which a run refuses
-	// but a registry can record, the types no walk from such a type reaches
-	// come last, in the reverse of a postorder walk from each in turn, last
-	// ID first. A lift that two registries claim has no types in the model,
-	// so the graph has no edge of it.
+	// Order is every type node in converter order: a topological order of
+	// the converter graph, depth first from each type no converter reaches,
+	// by ID, so each chain of converters stays together. The raw input view
+	// of a corpus comes just before its corpus type. On a cycle of
+	// converters, which a run refuses but a registry can record, the types
+	// no walk from such a type reaches come last, in the reverse of a
+	// postorder walk from each in turn, last ID first. A converter that two
+	// registries claim has no types in the model, so the graph has no edge
+	// of it.
 	Order []string `json:"order"`
 	// TestGroups are the test groups: one for each type some test consumes,
-	// in lift order, then one whose Type is "" for the tests whose type the
-	// model doesn't know: a test no registry lists, or one two claim.
+	// in converter order, then one whose Type is "" for the tests whose
+	// type the model doesn't know: a test no registry lists, or one two
+	// claim.
 	TestGroups []TestGroup `json:"testGroups"`
 	// Tests are the groups' tests, in their order: every test some corpus
 	// reaches, each once.
 	Tests []string `json:"tests"`
-	// Rows are the row groups: one for each corpus type, in lift order,
-	// then one whose Type is "" for the corpora with no type.
+	// Rows are the row groups: one for each corpus type, in converter
+	// order, then one whose Type is "" for the corpora with no type.
 	Rows []RowGroup `json:"rows"`
 	// Expands are the axes some hypercase expands, in the order
 	// AxisVariants, AxisPaths, AxisTestVariants: those a page can expand
@@ -61,9 +64,9 @@ const (
 	AxisTestVariants = "testVariants"
 )
 
-// A TestGroup is the tests that consume one type: its suites, by name,
-// then the lifts from it, by where the type each makes is in lift order,
-// then by name.
+// A TestGroup is the tests that consume one type: its suites, by name, then
+// the converters from it, by where the type each makes is in converter
+// order, then by name.
 type TestGroup struct {
 	Type  string       `json:"type"`
 	Tests []MatrixTest `json:"tests"`
@@ -98,17 +101,17 @@ type RowGroup struct {
 // path axis of every hypercase of the pair.
 type Reach struct {
 	// ByType records that the row group's type is the test group's, or a
-	// chain of lifts goes from the one to the other, or the test group's
-	// is the raw input view of one of the row group's corpora; or that a
-	// test two registries claim, which may be a lift, runs over one of the
-	// corpora, so what lies past it isn't known.
+	// chain of converters goes from the one to the other, or the test
+	// group's is the raw input view of one of the row group's corpora; or
+	// that a test two registries claim, which may be a converter, runs over
+	// one of the corpora, so what lies past it isn't known.
 	ByType bool `json:"byType"`
-	// Paths are the distinct paths of lifts that the test group's tests
-	// record from the row group's corpora, each nearest the tests first,
-	// sorted: none where no test of the group runs over any of the corpora,
-	// and nil where one that does records no path from one it runs over, as
-	// a test two registries claim doesn't, whose paths the model leaves
-	// out. A path from a test's own type has no lifts.
+	// Paths are the distinct paths of converters that the test group's
+	// tests record from the row group's corpora, each nearest the tests
+	// first, sorted: none where no test of the group runs over any of the
+	// corpora, and nil where one that does records no path from one it runs
+	// over, as a test two registries claim doesn't, whose paths the model
+	// leaves out. A path from a test's own type has no converters.
 	Paths [][]string `json:"paths"`
 }
 
@@ -178,7 +181,7 @@ type InputFile struct {
 
 // Why a corpus doesn't reach a test.
 const (
-	// ByType is a test whose type no chain of lifts reaches from the
+	// ByType is a test whose type no chain of converters reaches from the
 	// corpus's.
 	ByType = "type"
 	// NotRun is a test whose type the corpus's reaches, or may reach past
@@ -214,8 +217,8 @@ const (
 	// test. One whose outcome says skipped under a test with no probe is a
 	// case the run fails, since the run runs it.
 	StandNA = "na"
-	// StandStopped is one where lifting stopped: a lift on the path had no
-	// product for it, so no input of its reaches the test.
+	// StandStopped is one where converting stopped: a converter on the path
+	// had no product for it, so no input of its reaches the test.
 	StandStopped = "stopped"
 	// StandNoOutcome is one with no outcome under a test the corpus
 	// reaches: an update has yet to write its case, as for a variant or a
@@ -246,11 +249,11 @@ type Hypercase struct {
 	// Unreached is why the input's corpus doesn't reach the test, ByType or
 	// NotRun, or "" where it does.
 	Unreached string `json:"unreached,omitempty"`
-	// Paths are the lifts the test's input passes through from the input's
-	// corpus, as the test's Paths give them, nearest the test first: none
-	// where the test doesn't run over the corpus, and nil where it does and
-	// records no path from it, as a test no registry alone declares
-	// doesn't, whose paths the model leaves out.
+	// Paths are the converters the test's input passes through from the
+	// input's corpus, as the test's Paths give them, nearest the test
+	// first: none where the test doesn't run over the corpus, and nil where
+	// it does and records no path from it, as a test no registry alone
+	// declares doesn't, whose paths the model leaves out.
 	Paths []Path `json:"paths"`
 	// Members are each variant's standing in the hypercase, in the order of
 	// the input's Variants, under the test's one variant.
@@ -288,10 +291,10 @@ type Member struct {
 	// Standing is one of StandCase, StandNA, StandStopped, StandNoOutcome,
 	// StandDeclined, StandMissing, StandUnrecorded and StandUnreached.
 	Standing string `json:"standing"`
-	// Reason is the lift lifting stopped at, the reason the test's probe
-	// skipped it, the reason the perturbation declined the base, as its
-	// Declined gives it, or, for a variant with no outcome, the text of the
-	// gap that marks the case, if one does.
+	// Reason is the converter converting stopped at, the reason the test's
+	// probe skipped it, the reason the perturbation declined the base, as
+	// its Declined gives it, or, for a variant with no outcome, the text of
+	// the gap that marks the case, if one does.
 	Reason string `json:"reason,omitempty"`
 	// Key is the member's merge key: members a page shows next to each
 	// other that have the same key show as one. A member a page opens has
@@ -436,30 +439,32 @@ func inOrder(set map[string]bool, some ...string) []string {
 	return out
 }
 
-// testRank orders a test group's tests: suites, then lifts, by where the
-// type each makes is in lift order, then the tests no registry lists.
+// testRank orders a test group's tests: suites, then converters, by where
+// the type each makes is in converter order, then the tests no registry
+// lists.
 func testRank(c Test, at map[string]int) int {
 	switch c.Kind {
 	case Suite:
 		return 0
-	case Lift:
+	case Converter:
 		return 1 + at[c.To]
 	}
 	return 1 + len(at)
 }
 
-// A graph is the lift graph of a model: its type nodes in lift order, the
-// type each test consumes, and which types each reaches through lifts.
+// A graph is the converter graph of a model: its type nodes in converter
+// order, the type each test consumes, and which types each reaches through
+// converters.
 type graph struct {
 	order []string
-	// consumes is each test's type: a suite's, the type a lift goes from,
-	// or "" for a test no registry lists, or that two claim.
+	// consumes is each test's type: a suite's, the type a converter goes
+	// from, or "" for a test no registry lists, or that two claim.
 	consumes map[string]string
-	// reaches holds, for each type, the types it reaches through lifts, its
-	// own among them.
+	// reaches holds, for each type, the types it reaches through
+	// converters, its own among them.
 	reaches map[string]map[string]bool
-	// unknown holds the corpora a test that two registries claim runs
-	// over: it may be a lift, of which the model has no edge, so what they
+	// unknown holds the corpora a test that two registries claim runs over:
+	// it may be a converter, of which the model has no edge, so what they
 	// reach past it isn't known.
 	unknown map[string]bool
 }
@@ -471,15 +476,15 @@ func newGraph(m *Model) graph {
 		known[t.ID] = true
 	}
 	ids := slices.Sorted(maps.Keys(known))
-	lifts := map[string][]string{} // a type → the types lifts from it make
+	converters := map[string][]string{} // a type → the types converters from it make
 	for _, c := range m.Tests {
 		switch c.Kind {
 		case Suite:
 			g.consumes[c.Name] = c.Consumes
-		case Lift:
+		case Converter:
 			g.consumes[c.Name] = c.From
-			if known[c.From] && known[c.To] && !slices.Contains(lifts[c.From], c.To) {
-				lifts[c.From] = append(lifts[c.From], c.To)
+			if known[c.From] && known[c.To] && !slices.Contains(converters[c.From], c.To) {
+				converters[c.From] = append(converters[c.From], c.To)
 			}
 		}
 	}
@@ -488,7 +493,7 @@ func newGraph(m *Model) graph {
 		typeOf[c.Name] = c.Type
 	}
 	// The model gives a test two registries claim the kind of the first,
-	// so any of them may be a lift.
+	// so any of them may be a converter.
 	for _, c := range m.Tests {
 		if c.Conflict {
 			for _, corpus := range c.Corpora {
@@ -496,11 +501,11 @@ func newGraph(m *Model) graph {
 			}
 		}
 	}
-	// The order walks lifts; no lift goes to a raw input view, so each is
-	// a root, and moves after to just before its corpus type.
+	// The order walks converters; no converter goes to a raw input view, so
+	// each is a root, and moves after to just before its corpus type.
 	next := map[string][]string{}
 	into := map[string]bool{}
-	for from, tos := range lifts {
+	for from, tos := range converters {
 		next[from] = slices.Clone(tos)
 		for _, to := range tos {
 			into[to] = true
@@ -564,7 +569,7 @@ func newGraph(m *Model) graph {
 		var visit func(id string)
 		visit = func(id string) {
 			r[id] = true
-			for _, n := range lifts[id] {
+			for _, n := range converters[id] {
 				if !r[n] {
 					visit(n)
 				}
@@ -576,12 +581,12 @@ func newGraph(m *Model) graph {
 	return g
 }
 
-// byType reports whether a corpus reaches a test's type through lifts:
+// byType reports whether a corpus reaches a test's type through converters:
 // its type is the test's, or reaches it, or the test consumes the
 // corpus's raw input view, or the raw input view of several corpora,
 // which every corpus has. Where a test two registries claim runs over
 // the corpus, it reports true for every test whose type the model knows:
-// that test may be a lift, and what the corpus reaches past it isn't
+// that test may be a converter, and what the corpus reaches past it isn't
 // known.
 func (g graph) byType(c Corpus, test string) bool {
 	t := g.consumes[test]
@@ -622,9 +627,9 @@ func reach(g graph, corpora []Corpus, cg TestGroup, decls map[string]Test) Reach
 			if !of(p.Corpus) {
 				continue
 			}
-			lifts := append([]string{}, p.Lifts...)
-			if !slices.ContainsFunc(r.Paths, func(q []string) bool { return slices.Equal(q, lifts) }) {
-				r.Paths = append(r.Paths, lifts)
+			converters := append([]string{}, p.Converters...)
+			if !slices.ContainsFunc(r.Paths, func(q []string) bool { return slices.Equal(q, converters) }) {
+				r.Paths = append(r.Paths, converters)
 			}
 		}
 	}

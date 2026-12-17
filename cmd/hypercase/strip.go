@@ -218,21 +218,21 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		if h.UpdateVar != "" {
 			vars[h.UpdateVar] = append(vars[h.UpdateVar], rel(f.Path))
 		}
-		// The tests it registers over each corpus, so that strip can
-		// tell a file lift's via/ from a section of no case. A registry
-		// of another format holds them in a form this strip doesn't read,
-		// and tells it of no test.
+		// The tests it registers over each corpus, so that strip can tell a
+		// file converter's via/ from a section of no case. A registry of
+		// another format holds them in a form this strip doesn't read, and
+		// tells it of no test.
 		reg, err := registry.Parse(data)
 		var format *registry.FormatError
 		switch {
 		case errors.As(err, &format):
 			continue
 		case err != nil:
-			return fail("%s can't be read as a registry: %v. So strip can't tell which of the tests it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
+			return fail("%s can't be read as a registry: %v. So strip can't tell which of the tests it registers are file converters. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
 		}
 		regs = append(regs, reg)
 	}
-	lifts := registry.FileLifts(regs) // corpus → test → whether it is a file lift
+	converters := registry.FileConverters(regs) // corpus → test → whether it is a file converter
 	if len(vars) > 1 {
 		var each []string
 		for _, v := range slices.Sorted(maps.Keys(vars)) {
@@ -278,10 +278,10 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	// its path or for problems of form, or one whose write failed.
 	leftArchive := false
 	for _, p := range paths {
-		// What the registries say of the file lifts over the corpus.
+		// What the registries say of the file converters over the corpus.
 		each := sel
 		corpus, _, _ := strings.Cut(root.Rel(td, p), "/")
-		each.FileLifts = lifts[corpus]
+		each.FileConverters = converters[corpus]
 		r, err := strip.Archive(corpusRoot, p, each)
 		if err != nil {
 			add(p, fmt.Sprintf("left as it was: %v, then run %s again.", err, again), true)

@@ -12,25 +12,27 @@ import (
 const layoutA = "testdata/sheet/divide.txtar"
 
 // layouts is a model of a sheets project whose paths pass each kind of
-// stage. parse is a value lift from Sheet to Parsed, which writes a
-// rendering of its product, parsed.txt; layout a file lift from Parsed to
-// Grid, whose product is grid.txt; render a suite of Grid, through layout
-// and parse, and format one of Parsed, through parse. divide has a
+// stage. parse is a value converter from Sheet to Parsed, which writes a
+// rendering of its product, parsed.txt; layout a file converter from Parsed
+// to Grid, whose product is grid.txt; render a suite of Grid, through
+// layout and parse, and format one of Parsed, through parse. divide has a
 // hand-written variant, wide, which replaces B1 and adds D1.
 func layouts() *Model {
 	kase := func(test string, files []string, product []string, maps ...Map) Case {
 		return Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: files, Product: product, Inputs: maps}
 	}
 	in := func(section string, start, end int) Range { return Range{Section: section, Start: start, End: end} }
-	path := func(lifts ...string) []Path { return []Path{{Corpus: "sheet", Lifts: append([]string{}, lifts...)}} }
+	path := func(converters ...string) []Path {
+		return []Path{{Corpus: "sheet", Converters: append([]string{}, converters...)}}
+	}
 	return &Model{
 		Format:   12,
 		Packages: []Package{{Dir: "sheets", Format: 12}},
 		Types:    []Type{{ID: "Sheet", Corpus: "sheet"}, {ID: "Parsed", Depth: 1}, {ID: "Grid", Depth: 2}},
 		Tests: []Test{
 			{Name: "format", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: path("parse")},
-			{Name: "layout", Kind: Lift, From: "Parsed", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: path("parse")},
-			{Name: "parse", Kind: Lift, From: "Sheet", To: "Parsed", Corpora: []string{"sheet"}, Paths: path()},
+			{Name: "layout", Kind: Converter, From: "Parsed", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: path("parse")},
+			{Name: "parse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"sheet"}, Paths: path()},
 			{Name: "render", Kind: Suite, Consumes: "Grid", Corpora: []string{"sheet"}, Paths: path("layout", "parse")},
 		},
 		Corpora: []Corpus{{
@@ -90,10 +92,10 @@ func fromOf(t *testing.T, s Stage, path string) map[string][]Source {
 }
 
 // TestStagePaths: a case's path is its row's stages from the archive's
-// input to its test's own: the variant's, then each lift's on the
-// test's path, farthest first, a file lift's product and a value lift's
-// own files; a file lift's own case ends with its product, then its own
-// files.
+// input to its test's own: the variant's, then each converter's on the
+// test's path, farthest first, a file converter's product and a value
+// converter's own files; a file converter's own case ends with its product,
+// then its own files.
 func TestStagePaths(t *testing.T) {
 	t.Parallel()
 	m := layouts()
@@ -120,13 +122,13 @@ func TestStagePaths(t *testing.T) {
 	for _, s := range rows[0].Stages {
 		kinds = append(kinds, s.ID+" "+s.Kind)
 	}
-	if want := []string{"in input", "out/parse lift", "via/layout product", "out/layout lift", "out/format test", "out/render test"}; !slices.Equal(kinds, want) {
+	if want := []string{"in input", "out/parse converter", "via/layout product", "out/layout converter", "out/format test", "out/render test"}; !slices.Equal(kinds, want) {
 		t.Errorf("divide's stages %v, want %v", kinds, want)
 	}
-	// A value lift's stage whose case wrote nothing of its own is opaque,
-	// as is one that wrote only its error, which the stage names. A file
-	// lift's own files' stage isn't, though it has none: its product is
-	// the stage before it.
+	// A value converter's stage whose case wrote nothing of its own is
+	// opaque, as is one that wrote only its error, which the stage names. A
+	// file converter's own files' stage isn't, though it has none: its
+	// product is the stage before it.
 	for _, tt := range []struct {
 		row          Row
 		id           string
@@ -153,8 +155,8 @@ func TestStagePaths(t *testing.T) {
 // TestStageSources: a file comes from the lines its inputs map names of
 // each earlier stage's files, composed through the stages between, a whole
 // file where its source there is one; a range the view shows no lines of
-// is no source; a value lift's files, which no inputs map names, are
-// sources where they meet a later file at the lift's input; and a file
+// is no source; a value converter's files, which no inputs map names, are
+// sources where they meet a later file at the converter's input; and a file
 // that comes from all of its case's input comes from each file of the
 // input view its test reads.
 func TestStageSources(t *testing.T) {
@@ -310,9 +312,9 @@ func TestStageLayouts(t *testing.T) {
 }
 
 // TestStagesWithoutCases: a row with no cases has its input view's stages
-// still, the input's and its variant's, as a page shows its input view.
-// A value lift's stage whose case's only file is an inputs file the run
-// doesn't run beside it is opaque, as the lift wrote none.
+// still, the input's and its variant's, as a page shows its input view. A
+// value converter's stage whose case's only file is an inputs file the run
+// doesn't run beside it is opaque, as the converter wrote none.
 func TestStagesWithoutCases(t *testing.T) {
 	m := layouts()
 	m.Corpora[0].Rows[1].Cases = []Case{}
@@ -444,7 +446,7 @@ func grid() *Model {
 		return Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}
 	}
 	suite := func(name string) Test {
-		return Test{Name: name, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Lifts: []string{}}}}
+		return Test{Name: name, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{}}}}
 	}
 	return &Model{
 		Format: 12, Packages: []Package{{Dir: "sheets", Format: 12}},
@@ -580,7 +582,7 @@ func TestNavigateChanged(t *testing.T) {
 
 // TestStageDescriptions: each file of a test's own stage has the
 // description of the one output declaration of the test whose pattern
-// matches its path, and each file of a file lift's product that of the
+// matches its path, and each file of a file converter's product that of the
 // one product declaration that matches it. A file no declaration
 // matches, or more than one does, has none, and so does each file of an
 // input view.

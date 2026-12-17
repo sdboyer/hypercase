@@ -32,7 +32,7 @@ func statementSentence(inputs string, positions bool) string {
 // TestPageStatements: the descriptions show what each output declaration
 // states its ranges come from, and for one that takes them from Positions,
 // whether its test's registry records that the project supplies it. A
-// file lift's product declarations show theirs too.
+// file converter's product declarations show theirs too.
 //
 // The declarations are generated: each statement a registry records for
 // an output, each one it records for a product file, and each in a
@@ -49,7 +49,7 @@ func TestPageStatements(t *testing.T) {
 	for _, supplied := range []bool{true, false} {
 		suffix := map[bool]string{true: "supplied", false: "unsupplied"}[supplied]
 		suite := registry.Suite{Name: "calc-" + suffix, Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
-		lift := registry.Lift{
+		converter := registry.Converter{
 			Name: "import-" + suffix, Description: "Imports the CSV as a sheet.", Input: csv.GoType, Product: sheet.GoType,
 			Owned: true, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
 		}
@@ -63,12 +63,12 @@ func TestPageStatements(t *testing.T) {
 			if s == registry.InputsPositions {
 				continue // a product file never takes its ranges from Positions
 			}
-			lift.ProductFiles = append(lift.ProductFiles, registry.Output{Pattern: "sheet/" + s + "-*", Description: "A product file.", Inputs: s})
-			wants = append(wants, want{"csv", lift.Name, "via/" + lift.Name + "/sheet/" + s + "-*", statementSentence(s, supplied)})
+			converter.ProductFiles = append(converter.ProductFiles, registry.Output{Pattern: "sheet/" + s + "-*", Description: "A product file.", Inputs: s})
+			wants = append(wants, want{"csv", converter.Name, "via/" + converter.Name + "/sheet/" + s + "-*", statementSentence(s, supplied)})
 		}
 		reg := registry.Registry{
 			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: supplied, Positions: supplied,
-			Types: []registry.Type{csv, sheet}, Lifts: []registry.Lift{lift}, Suites: []registry.Suite{suite},
+			Types: []registry.Type{csv, sheet}, Converters: []registry.Converter{converter}, Suites: []registry.Suite{suite},
 		}
 		dir := map[bool]string{true: "", false: "unsupplied/"}[supplied]
 		files[dir+"testdata/hypercase.json"] = string(reg.Marshal())
@@ -98,14 +98,14 @@ func TestPageStatements(t *testing.T) {
 }
 
 // TestInputLinesKept: a case's map at a revision carries a note where its
-// test's declarations there say no update writes the case's inputs file,
-// so its ranges may not be what the case read: the case has a file of a
-// declaration that states no source of ranges, or one that takes its
-// ranges from Positions where the project doesn't supply it. The note is
-// shown with the map's statement, all inputs or no ranges among them, and
-// where the map's ranges show no lines. A file lift's product file is a
-// file of its case. A case with neither, an error.txt whose project
-// supplies Positions, and a file two declarations match, carry none.
+// test's declarations there say no update writes the case's inputs file, so
+// its ranges may not be what the case read: the case has a file of a
+// declaration that states no source of ranges, or one that takes its ranges
+// from Positions where the project doesn't supply it. The note is shown
+// with the map's statement, all inputs or no ranges among them, and where
+// the map's ranges show no lines. A file converter's product file is a file
+// of its case. A case with neither, an error.txt whose project supplies
+// Positions, and a file two declarations match, carry none.
 func TestInputLinesKept(t *testing.T) {
 	t.Parallel()
 	out := func(pattern, inputs string) registry.Output {
@@ -120,10 +120,10 @@ func TestInputLinesKept(t *testing.T) {
 	unsupplied.RootPackage = false
 	unsupplied.Suites = unsupplied.Suites[1:] // evaluate
 	unsupplied.Suites[0].Outputs = []registry.Output{out("error.txt", registry.InputsPositions), out("stdout.txt", registry.InputsFunc)}
-	// A file lift whose product files state no source of ranges.
-	lift := productRegistry()
-	lift.RootPackage, lift.Codes, lift.Suites = false, false, nil
-	lift.Lifts[0].ProductFiles[0].Inputs = registry.InputsNone
+	// A file converter whose product files state no source of ranges.
+	converter := productRegistry()
+	converter.RootPackage, converter.Codes, converter.Suites = false, false, nil
+	converter.Converters[0].ProductFiles[0].Inputs = registry.InputsNone
 
 	const a1 = "-- in/sheet/A1 --\n1\n"
 	std := func(rs ...revmap.Range) revmap.File { return revmap.File{Path: "stdout.txt", Ranges: rs} }
@@ -148,7 +148,7 @@ func TestInputLinesKept(t *testing.T) {
 			"go.mod":                    "module example.com/m\n\ngo 1.27\n",
 			"testdata/hypercase.json":   string(supplied.Marshal()),
 			"p/testdata/hypercase.json": string(unsupplied.Marshal()),
-			"q/testdata/hypercase.json": string(lift.Marshal()),
+			"q/testdata/hypercase.json": string(converter.Marshal()),
 			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) +
 				"-- via/import/sheet/A1 --\n" + v,
 		}

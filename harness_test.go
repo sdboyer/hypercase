@@ -50,7 +50,7 @@ func init() {
 	}
 	register, ok := registrations[name]
 	if !ok {
-		register, ok = liftRegistrations[name]
+		register, ok = converterRegistrations[name]
 	}
 	if !ok {
 		register, ok = rawRegistrations[name]

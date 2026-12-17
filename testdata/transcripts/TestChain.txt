@@ -1,13 +1,13 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where the lift returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where the lift returned an error, so it has no product for the input.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where the lift returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
     what ran, in order:
         import ran
         parse ran on empty
@@ -347,7 +347,7 @@ reads circular dangling
 the export makes no output of evaluate
 $ cat testdata/hypercase.json
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -398,7 +398,7 @@ $ cat testdata/hypercase.json
       "perturbations": []
     }
   ],
-  "lifts": [
+  "converters": [
     {
       "name": "import",
       "description": "Imports the export as a script, as its import/ tree says.",
@@ -412,7 +412,7 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "export",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
@@ -479,24 +479,24 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "import"
           ]
         },
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the input.",
+          "description": "Why the converter has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the lift writes to stderr.",
+          "description": "What the converter writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -516,14 +516,14 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "parse",
             "import"
           ]
         },
         {
           "corpus": "script",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -531,12 +531,12 @@ $ cat testdata/hypercase.json
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the input.",
+          "description": "Why the converter has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the lift writes to stderr.",
+          "description": "What the converter writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -555,7 +555,7 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse",
             "import"
@@ -563,7 +563,7 @@ $ cat testdata/hypercase.json
         },
         {
           "corpus": "script",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse"
           ]
@@ -620,13 +620,13 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "import"
           ]
         },
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,
@@ -644,13 +644,13 @@ $ cat testdata/hypercase.json
 }
 $ go test  # chain
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: lifting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/unclosed: lifting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/unclosed: lifting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
-    export/prices/variant/unclosed: lifting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the lift's error.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty

@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -39,7 +39,7 @@
       "perturbations": []
     }
   ],
-  "lifts": [
+  "converters": [
     {
       "name": "parse",
       "description": "Parses the script, as its parse/ tree says.",
@@ -54,25 +54,25 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "repack",
             "unpack"
           ]
         },
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the input.",
+          "description": "Why the converter has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the lift writes to stderr.",
+          "description": "What the converter writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -91,7 +91,7 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "unpack"
           ]
         }
@@ -160,7 +160,7 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "parse",
             "repack",
             "unpack"
@@ -168,7 +168,7 @@
         },
         {
           "corpus": "script",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -176,12 +176,12 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the input.",
+          "description": "Why the converter has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the lift writes to stderr.",
+          "description": "What the converter writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -200,18 +200,18 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the input.",
+          "description": "Why the converter has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the lift writes to stderr.",
+          "description": "What the converter writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -230,7 +230,7 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse",
             "repack",
@@ -239,7 +239,7 @@
         },
         {
           "corpus": "script",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse"
           ]
@@ -296,14 +296,14 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "repack",
             "unpack"
           ]
         },
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,

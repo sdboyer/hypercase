@@ -4,7 +4,9 @@
 use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{INPUTS_ALL, INPUTS_FUNC, Lift, Output, Path, Registry, Suite};
+use hypercase::internal::registry::{
+    Converter, INPUTS_ALL, INPUTS_FUNC, Output, Path, Registry, Suite,
+};
 use hypercase::toolchain::MANIFEST;
 
 use crate::fixture_test::strings;
@@ -241,8 +243,8 @@ pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, Stri
     files
 }
 
-/// Declares the file lift import, which makes a sheet of a CSV, and the
-/// suite calc, which runs on sheets, the CSVs' among them. Go:
+/// Declares the file converter import, which makes a sheet of a CSV, and
+/// the suite calc, which runs on sheets, the CSVs' among them. Go:
 /// productRegistry.
 pub(crate) fn product_registry() -> Registry {
     let csv = corpus_type("csv", "A CSV export.", "example.com/m.CSV", Vec::new());
@@ -252,16 +254,16 @@ pub(crate) fn product_registry() -> Registry {
         description: description.to_owned(),
         inputs: inputs.to_owned(),
     };
-    let path = |corpus: &str, lifts: &[&str]| Path {
+    let path = |corpus: &str, converters: &[&str]| Path {
         corpus: corpus.to_owned(),
-        lifts: strings(lifts),
+        converters: strings(converters),
     };
     Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         corpus_root: ".".to_owned(),
         root_package: true,
         codes: true,
-        lifts: vec![Lift {
+        converters: vec![Converter {
             name: "import".to_owned(),
             description: "Imports the CSV as a sheet.".to_owned(),
             input: csv.go_type.clone(),
@@ -319,10 +321,11 @@ pub(crate) fn unlisted(typ: &str, perturbation: &str) -> String {
     )
 }
 
-/// Go: TestProducts. A file lift's product, under via/<lift>/, is files of
-/// the lift's case, each shown as via/<lift>/<path>, after the case's own
-/// files. A change to the product alone ranks the lift's case bytes
-/// changed, and each case past the lift ranks on its own files.
+/// Go: TestProducts. A file converter's product, under via/<converter>/, is
+/// files of the converter's case, each shown as via/<converter>/<path>,
+/// after the case's own files. A change to the product alone ranks the
+/// converter's case bytes changed, and each case past the converter ranks
+/// on its own files.
 #[test]
 fn test_products() {
     const HEAD: &str = "A CSV.\n-- in/csv/x.csv --\n4\n";
@@ -353,7 +356,7 @@ fn test_products() {
             text: none(),
         },
         Case {
-            name: "the product and a case past the lift, each its own case's",
+            name: "the product and a case past the converter, each its own case's",
             a: passed("4") + calc4,
             b: passed("5") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n5\n",
             want: "bytes changed\n  csv/x calc: passed\n    stdout.txt changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
@@ -402,14 +405,14 @@ fn test_products() {
             text: [unlisted("csv", "t"), unlisted("csv", "t")],
         },
         Case {
-            name: "a lift's case appears with its product",
+            name: "a converter's case appears with its product",
             a: HEAD.to_owned(),
             b: passed("4"),
             want: "appeared\n  csv/x import: passed\n    via/import/sheet/A1 added\n",
             problem: "",
             text: none(),
         },
-        // A product's file is mapped as via/<lift>/<path>.
+        // A product's file is mapped as via/<converter>/<path>.
         Case {
             name: "a product file's ranges alone",
             a: passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
@@ -483,17 +486,17 @@ fn test_products() {
 }
 
 /// Go: TestProductsLeftOut. A revision whose registries declare no file
-/// lift of a via/<lift>/ section's name leaves the section out, and the
-/// report compares no product of its case with the other revision's,
-/// either way round, so a product only one revision places is no change of
-/// its case. The report says so, as a problem at that revision, on the page and
-/// in the plain text.
+/// converter of a via/<converter>/ section's name leaves the section out,
+/// and the report compares no product of its case with the other
+/// revision's, either way round, so a product only one revision places is
+/// no change of its case. The report says so, as a problem at that
+/// revision, on the page and in the plain text.
 #[test]
 fn test_products_left_out() {
     const X: &str = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/sheet/A1 --\nV\n-- out/import/outcome --\npassed\n";
     let mut plain = product_registry();
-    plain.lifts[0].file = false;
-    plain.lifts[0].product_files = Vec::new();
+    plain.converters[0].file = false;
+    plain.converters[0].product_files = Vec::new();
     // The revision that leaves the product out.
     let table: &[(&str, usize)] = &[("at a", 0), ("at b", 1)];
     cases(table.iter().map(|&(name, at)| {
@@ -507,7 +510,7 @@ fn test_products_left_out() {
             let g = Repo::new();
             let c = revisions(&g, &mods);
             let want = format!(
-                "problems\n  at {}\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n",
+                "problems\n  at {}\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n",
                 c[at]
             );
             let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
@@ -522,7 +525,7 @@ fn test_products_left_out() {
                 ps,
                 &[
                     &format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[at]),
-                    "<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
+                    "<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
                 ],
             );
             lacks(

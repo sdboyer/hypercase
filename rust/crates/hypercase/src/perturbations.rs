@@ -670,7 +670,7 @@ impl Runner {
     /// case runs. Its owner's update replaces the variant's inputs with its
     /// declined section, which says why, and its owner's normal run
     /// compares the section as it does an outcome. What is left under
-    /// perturbation/<name>/out/ is each test's orphan. A file lift has
+    /// perturbation/<name>/out/ is each test's orphan. A file converter has
     /// no product on the variant, so its owner's update removes the
     /// committed one, which other cases read, unless a gaps line marks its
     /// case.
@@ -776,7 +776,7 @@ impl Runner {
                     ),
                 );
             }
-            let Some(l) = test.lift.as_ref().filter(|l| l.file) else {
+            let Some(l) = test.converter.as_ref().filter(|l| l.file) else {
                 continue;
             };
             if gap.is_some() {
@@ -947,7 +947,7 @@ pub(crate) fn emit_variant(
                     }
                     let made = holds_exactly(&view, &v.made);
                     c.set_view(r, &p, overlay_origin(view, &c.prefix, &committed.overlay));
-                    // A case before which lifting stops on the inputs may
+                    // A case before which converting stops on the inputs may
                     // be one the update, which stages the variant on what
                     // the perturbation makes, runs. Inputs that differ only in
                     // a delete line naming a path the base lacks give the
@@ -988,6 +988,6 @@ pub(crate) fn emit_variant(
             });
         }
     }
-    plan.work(move |_, t| cleanups.run_lift_cleanups(t));
+    plan.work(move |_, t| cleanups.run_converter_cleanups(t));
     plan.end();
 }

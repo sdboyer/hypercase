@@ -20,7 +20,7 @@ import (
 )
 
 // A Check is a corpus check: an assertion about a group of cases, read
-// from their committed files. It never runs a suite, a lift or a
+// from their committed files. It never runs a suite, a converter or a
 // perturbation. The package that registers it, with [Register] or [Own],
 // owns it, and [Test] runs it as the subtest checks/<Name>, once the
 // package's cases have run.
@@ -84,16 +84,17 @@ type Case struct {
 	Outcome archive.Outcome
 	// Entry is the case's test, as its package's registry records it.
 	Entry Entry
-	// Path names the lifts the test's input passes through from the
+	// Path names the converters the test's input passes through from the
 	// input's corpus type, nearest the test first, as the registry of the
-	// test's package records them: resolve, then parse, for evaluate's
-	// case of a sheet, and past a file lift, resolve, parse, then import,
-	// for its case of a CSV that import makes a sheet of. Each is a lift's
-	// test. Where the root-package check passes, each lift's case of the
-	// input is the one the case is built through: a package that uses a
-	// lift reaches it from each corpus by the path the lift's owner
-	// records. Path is empty for a test that consumes its corpus type, and
-	// for a suite that runs over its Corpus's raw input views.
+	// test's package records them: resolve, then parse, for evaluate's case
+	// of a sheet, and past a file converter, resolve, parse, then import,
+	// for its case of a CSV that import makes a sheet of. Each is a
+	// converter's test. Where the root-package check passes, each
+	// converter's case of the input is the one the case is built through: a
+	// package that uses a converter reaches it from each corpus by the path
+	// the converter's owner records. Path is empty for a test that consumes
+	// its corpus type, and for a suite that runs over its Corpus's raw
+	// input views.
 	Path []string
 	// Flaws are what the input states: the base's flaws, a
 	// hand-written variant's own, or what a perturbation gives and each
@@ -102,7 +103,7 @@ type Case struct {
 	// Files are the case's committed files, the outcome among them, by
 	// their paths under out/<Test>/.
 	Files map[string][]byte
-	// Product is a file lift's committed product, by its files' paths
+	// Product is a file converter's committed product, by its files' paths
 	// under via/<Test>/, and empty when the input commits none. It is
 	// nil for every other test.
 	Product map[string][]byte
@@ -123,7 +124,7 @@ type Case struct {
 
 // An Entry is a test as its package's registry records it.
 type Entry struct {
-	// Kind is "suite" or "lift".
+	// Kind is "suite" or "converter".
 	Kind        string
 	Name        string
 	Description string
@@ -403,7 +404,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 		path  []string
 	}
 	byCorpus := map[string][]corpusTest{}                          // corpus → its tests
-	products := map[string]bool{}                                  // the file lifts, by name
+	products := map[string]bool{}                                  // the file converters, by name
 	perturbations := map[string]map[string]registry.Perturbation{} // corpus → perturbation → its declaration
 	others := map[string]bool{}                                    // the other corpus roots below this one, by path
 	for _, f := range found {
@@ -424,7 +425,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 		// corpus has its path at its index.
 		add := func(e Entry, corpora []string, paths []registry.Path) {
 			for i, corpus := range corpora {
-				byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, paths[i].Lifts})
+				byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, paths[i].Converters})
 			}
 		}
 		for _, s := range g.Suites {
@@ -434,12 +435,12 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 			}
 			add(e, s.Corpora, s.Paths)
 		}
-		for _, l := range g.Lifts {
+		for _, l := range g.Converters {
 			if !l.Owned {
 				continue
 			}
 			products[l.Name] = l.File
-			add(Entry{Kind: "lift", Name: l.Name, Description: l.Description, Package: pkg}, l.Corpora, l.Paths)
+			add(Entry{Kind: "converter", Name: l.Name, Description: l.Description, Package: pkg}, l.Corpora, l.Paths)
 		}
 		for _, ct := range g.Types {
 			if perturbations[ct.Dir] == nil {
@@ -520,7 +521,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 							kase.Files[f] = s.Data
 						}
 					}
-					if e.Kind == "lift" && products[e.Name] {
+					if e.Kind == "converter" && products[e.Name] {
 						kase.Product = committedUnder(a, c.prefix+archive.Via+"/"+e.Name+"/")
 					}
 					if data, ok := kase.Files[archive.OutcomeFile]; ok {

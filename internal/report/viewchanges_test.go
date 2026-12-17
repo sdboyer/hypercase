@@ -101,7 +101,7 @@ func TestViewChanges(t *testing.T) {
 }
 
 // TestViewFile: a changed file's section is under its input's prefix, in
-// its test's out/ directory, or, for a file of a file lift's product,
+// its test's out/ directory, or, for a file of a file converter's product,
 // in its via/ directory, an output under a directory named via/ included.
 func TestViewFile(t *testing.T) {
 	for _, tc := range []struct {

@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -50,7 +50,7 @@
       "perturbations": []
     }
   ],
-  "lifts": [
+  "converters": [
     {
       "name": "import",
       "description": "Imports the export as a script, as its import/ tree says.",
@@ -64,7 +64,7 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
@@ -131,24 +131,24 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "import"
           ]
         },
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the input.",
+          "description": "Why the converter has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the lift writes to stderr.",
+          "description": "What the converter writes to stderr.",
           "inputs": "all"
         }
       ],
@@ -168,14 +168,14 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "parse",
             "import"
           ]
         },
         {
           "corpus": "script",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -183,12 +183,12 @@
       "outputs": [
         {
           "pattern": "error.txt",
-          "description": "Why the lift has no product for the input.",
+          "description": "Why the converter has no product for the input.",
           "inputs": "positions"
         },
         {
           "pattern": "stderr.txt",
-          "description": "What the lift writes to stderr.",
+          "description": "What the converter writes to stderr.",
           "inputs": "all"
         }
       ],

@@ -636,17 +636,17 @@ func TestHandleSpans(t *testing.T) {
 
 // TestNamesToKeep: a registry's names to keep are its corpora, by the
 // directories of its corpus types and of its suites' raw inputs; its
-// tests, the lifts and the suites; and its hypotheses and its cross-checks; each
+// tests, the converters and the suites; and its hypotheses and its cross-checks; each
 // with the word for its kind, as the doc names it. A corpus check, a flaw, a property
 // and a perturbation are none, and a step with no registry has none. A
-// lift's corpora are corpus types', as every step's registry shows, so
+// converter's corpora are corpus types', as every step's registry shows, so
 // the names to keep have them.
 func TestNamesToKeep(t *testing.T) {
 	r := &registry.Registry{
 		Flaws:      []registry.Flaw{{Name: "circular"}},
 		Properties: []registry.Property{{Name: "cyclic"}},
 		Types:      []registry.Type{{Dir: "csv", Perturbations: []registry.Perturbation{{Name: "looped"}}}},
-		Lifts: []registry.Lift{
+		Converters: []registry.Converter{
 			{Name: "import", File: true, Corpora: []string{"csv"}},
 			{Name: "parse", Corpora: []string{"csv", "sheet"}},
 		},
@@ -661,8 +661,8 @@ func TestNamesToKeep(t *testing.T) {
 		"csv":                  {"corpus"},
 		"evaluate":             {"test"},
 		"evaluators-agree":     {"cross-check"},
-		"import":               {"file lift"},
-		"parse":                {"value lift"},
+		"import":               {"file converter"},
+		"parse":                {"value converter"},
 		"parse-ignores-cycles": {"hypothesis"},
 		"sheet":                {"corpus"},
 	}
@@ -684,10 +684,10 @@ func TestNamesToKeep(t *testing.T) {
 		for _, ty := range r.Types {
 			dirs[ty.Dir] = true
 		}
-		for _, l := range r.Lifts {
+		for _, l := range r.Converters {
 			for _, c := range l.Corpora {
 				if !dirs[c] {
-					t.Errorf("%s's lift %s reaches the corpus %s, which is no corpus type's", stepDir(k), l.Name, c)
+					t.Errorf("%s's converter %s reaches the corpus %s, which is no corpus type's", stepDir(k), l.Name, c)
 				}
 			}
 		}

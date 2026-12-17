@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
-    Check, Classifier, Flaw, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink, Lift, Output,
-    Path, Perturbation, Registry, Suite, Type,
+    Check, Classifier, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink,
+    Output, Path, Perturbation, Registry, Suite, Type,
 };
 use hypercase::toolchain::MANIFEST;
 
@@ -76,11 +76,11 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         "*example.com/sheets/sheet.Graph",
     );
     let corpora = strings(&["sheet"]);
-    // A test's path from the sheet, through lifts.
-    let path = |lifts: &[&str]| {
+    // A test's path from the sheet, through converters.
+    let path = |converters: &[&str]| {
         vec![Path {
             corpus: "sheet".to_owned(),
-            lifts: strings(lifts),
+            converters: strings(converters),
         }]
     };
     let output = |pattern: &str, description: &str, inputs: &str| Output {
@@ -93,7 +93,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         "The error, and each line it points at.",
         INPUTS_POSITIONS,
     )];
-    let parse = Lift {
+    let parse = Converter {
         name: "parse".to_owned(),
         description: "Parses every cell.".to_owned(),
         input: sheet.go_type.clone(),
@@ -102,9 +102,9 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         corpora: corpora.clone(),
         paths: path(&[]),
         outputs: error_txt.clone(),
-        ..Lift::default()
+        ..Converter::default()
     };
-    let resolve = Lift {
+    let resolve = Converter {
         name: "resolve".to_owned(),
         description: "Orders the cells so that each comes after the cells it refers to.".to_owned(),
         input: parsed.to_owned(),
@@ -113,7 +113,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         corpora: corpora.clone(),
         paths: path(&["parse"]),
         outputs: error_txt,
-        ..Lift::default()
+        ..Converter::default()
     };
     let mut used = parse.clone();
     used.owned = false;
@@ -170,7 +170,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                 issue_links: links.clone(),
                 flaws: flaws.clone(),
                 types: vec![owner],
-                lifts: vec![parse, resolve],
+                converters: vec![parse, resolve],
                 suites: vec![evaluate],
                 checks: Some(vec![Check {
                     name: "codes".to_owned(),
@@ -196,7 +196,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                 issue_links: links.clone(),
                 flaws: flaws.clone(),
                 types: vec![sheet.clone()],
-                lifts: vec![used],
+                converters: vec![used],
                 suites: vec![format],
                 ..Registry::default()
             }),

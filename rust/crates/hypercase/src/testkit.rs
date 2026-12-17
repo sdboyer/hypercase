@@ -74,15 +74,15 @@ pub(crate) fn init() {
     }
 }
 
-/// One record of a child's run: a case's result and fate, a note's
-/// closing, or a run of a lift's function. Its JSON is Go's: the names of
-/// Go's fields' tags, each its field's name in camelCase, in their order,
-/// each but the first six left out where it is empty. A map that is empty
-/// is as Go's that is nil. Go: Observed.
+/// One record of a child's run: a case's result and fate, a note's closing,
+/// or a run of a converter's function. Its JSON is Go's: the names of Go's
+/// fields' tags, each its field's name in camelCase, in their order, each
+/// but the first six left out where it is empty. A map that is empty is as
+/// Go's that is nil. Go: Observed.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Observed {
-    /// "case", "note" or "lift".
+    /// "case", "note" or "converter".
     pub record: String,
     pub update: bool,
     /// The package's directory, from the workspace root.
@@ -118,7 +118,7 @@ pub struct Observed {
     /// The files of the input's view.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub root: BTreeMap<String, String>,
-    /// The file lifts on the case's path, the last first.
+    /// The file converters on the case's path, the last first.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub path: Vec<String>,
     /// The case's test failed.
@@ -153,12 +153,12 @@ pub struct Observed {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub declined: bool,
 
-    // A lift's run.
-    /// The lift whose function ran on the input.
+    // A converter's run.
+    /// The converter whose function ran on the input.
     #[serde(skip_serializing_if = "json::is_empty")]
-    pub lift: String,
-    /// The lift ran in a normal run's staging of the input as its update
-    /// stages it, not in the run itself.
+    pub converter: String,
+    /// The converter ran in a normal run's staging of the input as its
+    /// update stages it, not in the run itself.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub as_update: bool,
 }
@@ -214,8 +214,8 @@ fn files(view: Option<&View>) -> BTreeMap<String, String> {
 }
 
 /// Sets the run's hooks to append a record of each case's result, each
-/// note's closing and each lift's run to the file at `path`. The file is
-/// opened once, and each record written whole with one write, so a child
+/// note's closing and each converter's run to the file at `path`. The file
+/// is opened once, and each record written whole with one write, so a child
 /// that exits leaves every record it made. Go: observeTo.
 fn observe_to(path: String) {
     let f: RefCell<Option<File>> = RefCell::new(None);
@@ -238,7 +238,7 @@ fn observe_to(path: String) {
             .write_all(&data)
             .unwrap_or_else(|e| panic!("write {path}: {e}"));
     });
-    let (case, note, lift) = (write.clone(), write.clone(), write);
+    let (case, note, converter) = (write.clone(), write.clone(), write);
     OBSERVE.with(|ob| {
         let mut ob = ob.borrow_mut();
         ob.case = Some(Rc::new(move |r, c, test, res, failed| {
@@ -307,14 +307,14 @@ fn observe_to(path: String) {
             .to_owned();
             note(o);
         }));
-        ob.lift = Some(Rc::new(move |r, c, update, l| {
-            lift(Observed {
-                record: "lift".to_owned(),
+        ob.converter = Some(Rc::new(move |r, c, update, l| {
+            converter(Observed {
+                record: "converter".to_owned(),
                 update: r.update,
                 pkg: r.rel(&r.pkg_dir),
                 input: c.name.clone(),
                 prefix: c.prefix.clone(),
-                lift: l.name.clone(),
+                converter: l.name.clone(),
                 as_update: update && !r.update,
                 ..Observed::default()
             });

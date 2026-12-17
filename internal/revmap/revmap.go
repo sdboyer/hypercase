@@ -33,9 +33,9 @@ const Name = "inputs"
 
 // A File is the reverse map of one output file.
 type File struct {
-	// Path names the output file: its path under its test's directory,
-	// or, for a file lift's product file, its section below the input's
-	// prefix, via/<lift>/<path>.
+	// Path names the output file: its path under its test's directory, or,
+	// for a file converter's product file, its section below the input's
+	// prefix, via/<converter>/<path>.
 	Path string
 	// All records that the file depends on all of the case's inputs, as
 	// its declaration's AllInputs states. Such a file has no Ranges.

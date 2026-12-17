@@ -18,36 +18,36 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{LIFT_FIELDS, type_entry};
+use super::{CONVERTER_FIELDS, type_entry};
 use crate::internal::json;
-use crate::internal::registry::{Lift, Output, Path, Perturbation, Type};
+use crate::internal::registry::{Converter, Output, Path, Perturbation, Type};
 use crate::internal::registrytest::{self, Populated};
 
-/// TestLiftFields: the root-package check compares each key of a lift's
-/// registry entry across the registries that hold it, but for those that
-/// may differ between them: LIFT_FIELDS has an entry for each other key,
-/// by its name, and an entry's value moves when any key under its key
-/// does, and with no other key. The keys are those encoding/json writes
-/// for an entry with every field set, and each holds a leaf, which moves
-/// it.
+/// TestConverterFields: the root-package check compares each key of a
+/// converter's registry entry across the registries that hold it, but for
+/// those that may differ between them: CONVERTER_FIELDS has an entry for
+/// each other key, by its name, and an entry's value moves when any key
+/// under its key does, and with no other key. The keys are those
+/// encoding/json writes for an entry with every field set, and each holds a
+/// leaf, which moves it.
 #[test]
-fn test_lift_fields() {
-    // The entries are grouped by name. A package owns the lift or only
+fn test_converter_fields() {
+    // The entries are grouped by name. A package owns the converter or only
     // uses it, and the corpora that reach it, and the paths from them, are
     // each package's own.
     let exempt = ["name", "owned", "corpora", "paths"];
-    let Value::Object(full) = registrytest::full::<Lift>() else {
-        panic!("encoding/json writes a lift's registry entry as no object");
+    let Value::Object(full) = registrytest::full::<Converter>() else {
+        panic!("encoding/json writes a converter's registry entry as no object");
     };
     let keys: Vec<&str> = full.keys().map(String::as_str).collect();
-    let (ls, mut errs) = leaves::<Lift>();
-    errs.extend(unleaved::<Lift>(&ls));
+    let (ls, mut errs) = leaves::<Converter>();
+    errs.extend(unleaved::<Converter>(&ls));
     for l in &ls {
-        for e in LIFT_FIELDS {
+        for e in CONVERTER_FIELDS {
             let moved = (e.value)(&l.set) != (e.value)(&l.base);
             if moved != (e.name == l.top) {
                 errs.push(format!(
-                    "LIFT_FIELDS' {} entry moves with {}: {moved}, want {}",
+                    "CONVERTER_FIELDS' {} entry moves with {}: {moved}, want {}",
                     e.name,
                     l.path,
                     e.name == l.top
@@ -56,21 +56,21 @@ fn test_lift_fields() {
         }
     }
     for key in &keys {
-        let compared = LIFT_FIELDS.iter().any(|e| e.name == *key);
+        let compared = CONVERTER_FIELDS.iter().any(|e| e.name == *key);
         if compared && exempt.contains(key) {
             errs.push(format!(
-                "a lift's {key} is compared, and exempt from comparison"
+                "a converter's {key} is compared, and exempt from comparison"
             ));
         } else if !compared && !exempt.contains(key) {
             errs.push(format!(
-                "a lift's {key} is neither compared nor exempt from comparison.\nGive LIFT_FIELDS an entry for it, or exempt it here, saying why its entries may differ."
+                "a converter's {key} is neither compared nor exempt from comparison.\nGive CONVERTER_FIELDS an entry for it, or exempt it here, saying why its entries may differ."
             ));
         }
     }
-    for e in LIFT_FIELDS {
+    for e in CONVERTER_FIELDS {
         if !keys.contains(&e.name) {
             errs.push(format!(
-                "LIFT_FIELDS has an entry for {}, which no key of a lift's registry entry is",
+                "CONVERTER_FIELDS has an entry for {}, which no key of a converter's registry entry is",
                 e.name
             ));
         }
@@ -78,7 +78,7 @@ fn test_lift_fields() {
     for key in exempt {
         if !keys.contains(&key) {
             errs.push(format!(
-                "{key} is exempt, and no key of a lift's registry entry"
+                "{key} is exempt, and no key of a converter's registry entry"
             ));
         }
     }
@@ -406,7 +406,7 @@ macro_rules! leaves {
     };
 }
 
-leaves!(Lift {
+leaves!(Converter {
     name,
     description,
     input,
@@ -435,7 +435,7 @@ leaves!(Perturbation {
     owned,
 });
 
-leaves!(Path { corpus, lifts });
+leaves!(Path { corpus, converters });
 
 leaves!(Output {
     pattern,

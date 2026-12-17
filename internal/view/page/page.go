@@ -141,11 +141,11 @@ func isHash(name, commit string) bool {
 	return strings.Trim(strings.ToLower(name), "0123456789abcdef") == ""
 }
 
-// Files returns, for each archive, by path, each of its sections that is
-// a file a case shows, by section name, as HTML: each file of a variant's
+// Files returns, for each archive, by path, each of its sections that is a
+// file a case shows, by section name, as HTML: each file of a variant's
 // input, under in/, and each file of a case, under out/<test>/ and
-// via/<lift>/, but its outcome and inputs files, which hold no output. A
-// section that isn't UTF-8, or that the loader dropped, is left out. An
+// via/<converter>/, but its outcome and inputs files, which hold no output.
+// A section that isn't UTF-8, or that the loader dropped, is left out. An
 // inputs file a case lists among its files, one beside a case the run
 // doesn't run, is a file the run fails, which a case shows though the
 // loader drops its maps. It fails where a file's lexer takes longer than

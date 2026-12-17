@@ -23,10 +23,10 @@ use jenny::fs::Fs;
 use jenny::quote::quote;
 
 pub mod chain;
+pub mod converters;
 pub mod crosschecks;
 pub mod hypotheses;
 pub mod inputs;
-pub mod lifts;
 pub mod outcomes;
 pub mod perturbations;
 pub mod raw;
@@ -657,7 +657,7 @@ fn replace_bytes(data: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     out
 }
 
-/// [`judge_err`] of the error a lift's code under test returned, if it
+/// [`judge_err`] of the error a converter's code under test returned, if it
 /// returned one.
 pub fn judge_result<V>(t: &T, r: &Result<V, Error>, ps: &[Flaw]) {
     judge_err(t, r.as_ref().err().map(|e| e as &dyn std::fmt::Display), ps);
@@ -954,7 +954,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         outputs.push(do_output("a.txt", "The file a, which ?.txt matches too."));
         outputs.push(do_output("*/*", "A file one directory down."));
         register![
-            lifts::project_render(),
+            converters::project_render(),
             root_package(),
             script_type(),
             own![with_outputs(echo(), outputs)],
@@ -1145,7 +1145,7 @@ pub fn registration(name: &str) -> Option<Box<dyn FnOnce() -> Registration>> {
     let table = [
         REGISTRATIONS,
         raw::REGISTRATIONS,
-        lifts::REGISTRATIONS,
+        converters::REGISTRATIONS,
         strip::REGISTRATIONS,
         perturbations::REGISTRATIONS,
         outcomes::REGISTRATIONS,
@@ -1226,7 +1226,7 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
         "shared-ladder",
         &[pkg(".", "ladder-a"), pkg("b", "ladder-b")],
     ),
-    ("no-archive", &[pkg(".", "lift-only")]),
+    ("no-archive", &[pkg(".", "converter-only")]),
     ("no-product", &[pkg(".", "picked")]),
     ("variants", &[pkg(".", "variants")]),
     ("perturbations", &[pkg(".", "perturbations")]),
@@ -1277,7 +1277,7 @@ mod tests {
         for (n, _) in REGISTRATIONS
             .iter()
             .chain(raw::REGISTRATIONS)
-            .chain(lifts::REGISTRATIONS)
+            .chain(converters::REGISTRATIONS)
             .chain(strip::REGISTRATIONS)
             .chain(perturbations::REGISTRATIONS)
             .chain(outcomes::REGISTRATIONS)

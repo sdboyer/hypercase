@@ -16,15 +16,17 @@ use std::sync::OnceLock;
 use hypercase::archive::{self, View};
 use hypercase::decl::{Inputs, InputsFn, Output, Project, Range, UpdateVar};
 use hypercase::internal::json;
-use hypercase::{FileLift, Lift, Suite, root_package, r#use};
+use hypercase::{Converter, FileConverter, Suite, root_package, r#use};
 use jenny::fs::Fs;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::chain::{
-    Export, chain, chain_b_using, export_type, import_lift, plain_export_type, unterminated,
+    Export, chain, chain_b_using, export_type, import_converter, plain_export_type, unterminated,
 };
-use super::lifts::{Parsed, calc, evaluate, format, ladder, lift_outputs, outline, parse, resolve};
+use super::converters::{
+    Parsed, calc, converter_outputs, evaluate, format, ladder, outline, parse, resolve,
+};
 use super::{
     FIXTURE_UPDATE, Registered, Script, echo, project, script_type, steered, with_outputs,
 };
@@ -48,18 +50,18 @@ pub fn stating(inputs: Option<Inputs>, outputs: Vec<Output>) -> Vec<Output> {
 
 /// parse's copy whose error.txt and stderr.txt state nothing. Go:
 /// parseNone.
-pub fn parse_none() -> Lift<Script, Parsed> {
+pub fn parse_none() -> Converter<Script, Parsed> {
     let l = parse();
-    Lift {
+    Converter {
         outputs: stating(None, l.outputs.clone()),
         ..l
     }
 }
 
 /// import's copy whose product files state nothing. Go: importNone.
-pub fn import_none() -> FileLift<Export, Script> {
-    let l = import_lift();
-    FileLift {
+pub fn import_none() -> FileConverter<Export, Script> {
+    let l = import_converter();
+    FileConverter {
         product: stating(None, l.product.clone()),
         ..l
     }
@@ -198,9 +200,9 @@ pub fn view_digest(files: &BTreeMap<String, String>) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// One declaration of stderr.txt, which the lift parse_shared and the suite
-/// chatty each declare: the file comes from parse/stderr, whole, in the
-/// view each one's case runs on. Go: sharedStderr.
+/// One declaration of stderr.txt, which the converter parse_shared and the
+/// suite chatty each declare: the file comes from parse/stderr, whole, in
+/// the view each one's case runs on. Go: sharedStderr.
 pub fn shared_stderr() -> Output {
     Output {
         pattern: "stderr.txt".to_owned(),
@@ -216,9 +218,9 @@ pub fn shared_stderr() -> Output {
 }
 
 /// parse, declaring [`shared_stderr`]. Go: parseShared.
-pub fn parse_shared() -> Lift<Script, Parsed> {
-    Lift {
-        outputs: vec![lift_outputs().remove(0), shared_stderr()],
+pub fn parse_shared() -> Converter<Script, Parsed> {
+    Converter {
+        outputs: vec![converter_outputs().remove(0), shared_stderr()],
         ..parse()
     }
 }
@@ -261,10 +263,10 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         ]
     }),
     // . owns parse_none, and ./b uses it.
-    ("inputs-none-lift-a", || {
+    ("inputs-none-converter-a", || {
         ladder(project(), own![parse_none(), resolve(), evaluate()])
     }),
-    ("inputs-none-lift-b", || {
+    ("inputs-none-converter-b", || {
         register![
             project(),
             script_type(),
@@ -291,7 +293,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![parse(), resolve(), evaluate(), format(), calc()],
         )
     }),
-    // One declaration, shared_stderr, of a lift and of a suite.
+    // One declaration, shared_stderr, of a converter and of a suite.
     ("inputs-shared", || {
         ladder(project(), own![parse_shared(), chatty()])
     }),
@@ -325,8 +327,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![with_outputs(echo(), vec![o])]
         ]
     }),
-    ("inputs-lift-positions", || {
-        let l = Lift {
+    ("inputs-converter-positions", || {
+        let l = Converter {
             outputs: vec![output(
                 "stderr.txt",
                 "What it writes.",
@@ -336,8 +338,8 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         };
         register![project(), script_type(), own![l]]
     }),
-    ("inputs-lift-func", || {
-        let l = Lift {
+    ("inputs-converter-func", || {
+        let l = Converter {
             outputs: vec![output(
                 "*.txt",
                 "Its files.",
@@ -348,13 +350,13 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         register![project(), script_type(), own![l]]
     }),
     ("inputs-product-positions", || {
-        let l = FileLift {
+        let l = FileConverter {
             product: vec![output(
                 "parse/*",
                 "What parse does.",
                 Some(Inputs::FromPositions),
             )],
-            ..import_lift()
+            ..import_converter()
         };
         register![
             project(),

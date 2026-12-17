@@ -1,6 +1,6 @@
 [package]
 name = "step06"
-description = "Step 6 of the walkthrough: a corpus type and its lifts."
+description = "Step 6 of the walkthrough: a corpus type and its converters."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

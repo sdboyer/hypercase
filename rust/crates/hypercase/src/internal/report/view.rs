@@ -14,7 +14,7 @@ use super::report::{corpus_root, find_module};
 use super::{Problem, Rev, bad_range};
 use crate::archive::{FAILED, OUTCOME_FILE, PANICKED, PASSED, SKIPPED, STATES, STOPPED, Section};
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
-use crate::internal::registry::{self, Lift, RAW_INPUT, Suite};
+use crate::internal::registry::{self, Converter, RAW_INPUT, Suite};
 use crate::internal::{base64, crosscheck, revmap, utf8, view};
 
 #[cfg(test)]
@@ -466,19 +466,19 @@ fn view_flaws(
     out
 }
 
-/// One registry's entry for a test: a suite, or a lift its package owns or
-/// uses. Go: testDecl.
+/// One registry's entry for a test: a suite, or a converter its package
+/// owns or uses. Go: testDecl.
 struct TestDecl<'a> {
     f: &'a Found,
     suite: Option<&'a Suite>,
-    lift: Option<&'a Lift>,
+    converter: Option<&'a Converter>,
 }
 
 impl TestDecl<'_> {
-    /// The entry is a suite, or a lift its package owns: one that claims
-    /// the test.
+    /// The entry is a suite, or a converter its package owns: one that
+    /// claims the test.
     fn claims(&self) -> bool {
-        self.suite.is_some() || self.lift.is_some_and(|l| l.owned)
+        self.suite.is_some() || self.converter.is_some_and(|l| l.owned)
     }
 }
 
@@ -487,7 +487,7 @@ fn raw_id(corpus: &str) -> String {
     format!("raw:{corpus}")
 }
 
-/// Every test the registries list, a lift that packages only use among
+/// Every test the registries list, a converter that packages only use among
 /// them, and every test a case or a gaps line names that none lists, by
 /// name, with whether the project of the registry that declares each
 /// supplies Codes, and each suite that consumes the raw input view of its
@@ -510,14 +510,14 @@ fn view_tests(
             decls.entry(&su.name).or_default().push(TestDecl {
                 f,
                 suite: Some(su),
-                lift: None,
+                converter: None,
             });
         }
-        for l in &f.reg.lifts {
+        for l in &f.reg.converters {
             decls.entry(&l.name).or_default().push(TestDecl {
                 f,
                 suite: None,
-                lift: Some(l),
+                converter: Some(l),
             });
         }
     }
@@ -540,7 +540,7 @@ fn view_tests(
         ps.iter()
             .map(|p| view::Path {
                 corpus: p.corpus.clone(),
-                lifts: p.lifts.clone(),
+                converters: p.converters.clone(),
             })
             .collect()
     };
@@ -559,7 +559,7 @@ fn view_tests(
         let sc = s.tests.get(n);
         let mut owners = Vec::new();
         for d in ds {
-            let Some(l) = d.lift else {
+            let Some(l) = d.converter else {
                 continue;
             };
             if l.owned {
@@ -572,9 +572,9 @@ fn view_tests(
         let d = match sc {
             Some(sc) if sc.conflict => {
                 // The report shows none of a test's declarations that two
-                // registries claim, and nor does the model: only the kind of
-                // the first claim, a suite or a lift its registry owns, and
-                // the corpora they claim it over.
+                // registries claim, and nor does the model: only the kind
+                // of the first claim, a suite or a converter its registry
+                // owns, and the corpora they claim it over.
                 c.conflict = true;
                 c.registries.extend(sc.registries.iter().cloned());
                 c.registries.sort();
@@ -586,7 +586,7 @@ fn view_tests(
                     c.kind = if d.suite.is_some() {
                         view::SUITE
                     } else {
-                        view::LIFT
+                        view::CONVERTER
                     }
                     .to_owned();
                 }
@@ -597,8 +597,8 @@ fn view_tests(
                 .iter()
                 .filter(|x| x.f.path == sc.registries[0] && x.claims())
                 .last(),
-            // A lift that packages only use: the first registry's entry, with
-            // every one's corpora and paths.
+            // A converter that packages only use: the first registry's
+            // entry, with every one's corpora and paths.
             None => ds.first(),
         };
         let Some(d) = d else {
@@ -631,8 +631,8 @@ fn view_tests(
             tests.insert(n.to_owned(), c);
             continue;
         }
-        let l = d.lift.expect("an entry is a suite or a lift");
-        c.kind = view::LIFT.to_owned();
+        let l = d.converter.expect("an entry is a suite or a converter");
+        c.kind = view::CONVERTER.to_owned();
         if owners.len() == 1 {
             c.owner = owners.remove(0);
             c.registries = vec![d.f.path.clone()];
@@ -645,13 +645,15 @@ fn view_tests(
         c.corpora = Some(l.corpora.clone());
         c.paths = Some(paths(&l.paths));
         if sc.is_none() {
-            // No registry owns the lift, and each that uses it lists the
-            // corpora whose types reach its input in its package, each with
-            // its path, so the test runs over all of them.
+            // No registry owns the converter, and each that uses it lists
+            // the corpora whose types reach its input in its package, each
+            // with its path, so the test runs over all of them.
             let mut corpora = BTreeSet::new();
             let mut ps: Vec<view::Path> = Vec::new();
             for x in ds {
-                let xl = x.lift.expect("a lift no registry owns has only lifts");
+                let xl = x
+                    .converter
+                    .expect("a converter no registry owns has only converters");
                 corpora.extend(xl.corpora.iter().cloned());
                 for p in paths(&xl.paths) {
                     if !ps.contains(&p) {
@@ -662,8 +664,13 @@ fn view_tests(
             // Each may list none, and the page reads the test's corpora as a
             // list.
             c.corpora = Some(corpora.into_iter().collect());
-            // Go: slices.SortFunc, by corpus, then lifts; no two are equal.
-            ps.sort_by(|a, b| a.corpus.cmp(&b.corpus).then_with(|| a.lifts.cmp(&b.lifts)));
+            // Go: slices.SortFunc, by corpus, then converters; no two are
+            // equal.
+            ps.sort_by(|a, b| {
+                a.corpus
+                    .cmp(&b.corpus)
+                    .then_with(|| a.converters.cmp(&b.converters))
+            });
             c.paths = Some(ps);
         }
         c.outputs = outputs(&l.outputs);
@@ -683,8 +690,8 @@ fn sorted_or_none(it: impl Iterator<Item = String>) -> Option<Vec<String>> {
 
 /// The type graph's nodes, by ID: each corpus type, each raw input view a
 /// suite consumes, which `raw` gives by suite with its corpus, and each
-/// stage a lift goes between or a suite consumes, each with its depth
-/// through the lifts. Go: viewTypes.
+/// stage a converter goes between or a suite consumes, each with its depth
+/// through the converters. Go: viewTypes.
 fn view_types(
     s: &Snapshot,
     regs: &[&Found],
@@ -718,7 +725,7 @@ fn view_types(
             }
         }
     }
-    let mut into: BTreeMap<String, Vec<String>> = BTreeMap::new(); // a type → the types lifts reach it from
+    let mut into: BTreeMap<String, Vec<String>> = BTreeMap::new(); // a type → the types converters reach it from
     for c in tests.values() {
         if let Some(corpus) = raw.get(&c.name) {
             add(&mut types, &c.consumes, RAW_INPUT, corpus, true);
@@ -730,10 +737,10 @@ fn view_types(
             into.entry(c.to.clone()).or_default().push(c.from.clone());
         }
     }
-    // A type's depth is the most lifts any chain takes to reach it. A chain
-    // that comes back to a type it passed through stops there, so on a
-    // cycle of lifts, which fails a run but can be committed, depths depend
-    // on where the walk starts: at each type in turn, by ID.
+    // A type's depth is the most converters any chain takes to reach it. A
+    // chain that comes back to a type it passed through stops there, so on
+    // a cycle of converters, which fails a run but can be committed, depths
+    // depend on where the walk starts: at each type in turn, by ID.
     fn walk(
         id: &str,
         into: &BTreeMap<String, Vec<String>>,
@@ -793,13 +800,13 @@ fn view_corpora(
             type_of.insert(&t.corpus, id);
         }
     }
-    // at is where a test sits in a matrix: lifts, then suites, then the
-    // tests no registry lists; then the depth of the type it consumes.
+    // at is where a test sits in a matrix: converters, then suites, then
+    // the tests no registry lists; then the depth of the type it consumes.
     let depth_of = |id: &str| types.get(id).map_or(0, |t| t.depth);
     let at = |name: &str| -> (u8, usize) {
         let c = &tests[name];
         match c.kind.as_str() {
-            view::LIFT => (0, depth_of(&c.from)),
+            view::CONVERTER => (0, depth_of(&c.from)),
             view::SUITE => (1, depth_of(&c.consumes)),
             _ => (2, 0),
         }
@@ -850,10 +857,10 @@ fn view_corpora(
 
 /// A problem for each case that a gaps line marks and that ran nothing,
 /// which the run refuses ([`Verdict::misplaced`](super::load::Verdict)):
-/// one the probe skipped, or where lifting stopped. They come by where the
-/// line is, then by the case's address, since a `variant/*` line marks the
-/// cases of several variants. The report and the view each list them with
-/// the snapshot's problems. Go: misplacedGaps.
+/// one the probe skipped, or where converting stopped. They come by where
+/// the line is, then by the case's address, since a `variant/*` line marks
+/// the cases of several variants. The report and the view each list them
+/// with the snapshot's problems. Go: misplacedGaps.
 pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
     let mut out = Vec::new();
     for (ck, r#where) in &s.gap_at {
@@ -862,7 +869,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
         }
         let c = &s.cases[ck];
         // A case that ran nothing says stopped or skipped, and each has a
-        // detail: the lift, or the probe's reason.
+        // detail: the converter, or the probe's reason.
         let detail = String::from_utf8_lossy(
             c.outcome
                 .as_ref()
@@ -873,7 +880,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
         let why = if c.state() == SKIPPED {
             format!("{}'s probe skipped it: {detail}", ck.test)
         } else {
-            format!("lifting stopped at {detail}")
+            format!("converting stopped at {detail}")
         };
         out.push(Problem {
             at: s.rev.name.clone(),
@@ -1054,11 +1061,11 @@ const ERROR_FILE: &str = "error.txt";
 /// What a test can reach is what its registry says: passed, failed and
 /// panicked, by any case; with each set of codes some case's error has,
 /// where it declares error.txt, since no registry lists the codes; stopped
-/// at each lift on its paths; and, for a suite, skipped where its registry
-/// records a probe. A state a case reaches that the registry says none can
-/// is unpredicted. A test that no registry declares, or that two claim,
-/// predicts nothing, and each state a case of it reaches is reached. Go:
-/// endStates.
+/// at each converter on its paths; and, for a suite, skipped where its
+/// registry records a probe. A state a case reaches that the registry says
+/// none can is unpredicted. A test that no registry declares, or that two
+/// claim, predicts nothing, and each state a case of it reaches is reached.
+/// Go: endStates.
 fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::EndState> {
     let mut t = Tally {
         cases,
@@ -1109,19 +1116,19 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
                 );
             }
         }
-        let mut lifts: Vec<&str> = Vec::new();
+        let mut converters: Vec<&str> = Vec::new();
         for p in c.paths.iter().flatten() {
-            for l in p.lifts.iter().rev() {
-                if !lifts.contains(&l.as_str()) {
-                    lifts.push(l);
+            for l in p.converters.iter().rev() {
+                if !converters.contains(&l.as_str()) {
+                    converters.push(l);
                 }
             }
         }
-        for l in lifts {
+        for l in converters {
             t.add(
                 view::EndState {
                     state: STOPPED.to_owned(),
-                    lift: l.to_owned(),
+                    converter: l.to_owned(),
                     basis: view::POSSIBLE.to_owned(),
                     ..view::EndState::default()
                 },
@@ -1149,24 +1156,24 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
     }
     // What cases reach that the declaration doesn't predict, or every
     // state, for a test with no declaration: each state, set of codes and
-    // lift, sorted, each once. Go: left.
+    // converter, sorted, each once. Go: left.
     let rest: BTreeSet<(String, String, String)> = cases
         .iter()
         .zip(&t.taken)
         .filter(|(_, taken)| !**taken)
         .map(|(kase, _)| {
-            let lift = if kase.state == STOPPED {
+            let converter = if kase.state == STOPPED {
                 kase.detail.clone()
             } else {
                 String::new()
             };
-            (kase.state.clone(), set_of(kase), lift)
+            (kase.state.clone(), set_of(kase), converter)
         })
         .collect();
-    for (state, set, lift) in rest {
+    for (state, set, converter) in rest {
         let mut es = view::EndState {
             state: state.clone(),
-            lift: lift.clone(),
+            converter: converter.clone(),
             basis: view::REACHED.to_owned(),
             ..view::EndState::default()
         };
@@ -1177,7 +1184,9 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
             es.basis = view::UNPREDICTED.to_owned();
         }
         t.add(es, &|kase| {
-            kase.state == state && set_of(kase) == set && (state != STOPPED || kase.detail == lift)
+            kase.state == state
+                && set_of(kase) == set
+                && (state != STOPPED || kase.detail == converter)
         });
     }
     // Each state's place, as archive::STATES orders them; a state that isn't

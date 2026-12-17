@@ -26,23 +26,22 @@ func lines(section string, start, end int) revmap.Range {
 	return revmap.Range{Section: section, Start: start, End: end}
 }
 
-// TestInputLines: beside each changed file, folded under "input lines",
-// the page shows the lines its ranges point at, each numbered as its
-// revision's section numbers it, with a line that stands for those left
-// out between two lines apart: over B's map for a file at B, and over A's
-// for a file only at A. Where the file's map changed, it shows both
-// revisions' ranges, one excerpt marking whose ranges hold each line where
-// the section and its note are the same at both, and each revision's over
-// its own lines where they aren't. A section whose bytes changed shows its
-// line diff, folded, after its last excerpt. A map of all inputs, or of no
-// ranges, is shown as such. Ranges are shown into a hand variant's
-// overlay, a perturbation's variant's own inputs, a file lift's product and
-// a variant's product.
+// TestInputLines: beside each changed file, folded under "input lines", the
+// page shows the lines its ranges point at, each numbered as its revision's
+// section numbers it, with a line that stands for those left out between
+// two lines apart: over B's map for a file at B, and over A's for a file
+// only at A. Where the file's map changed, it shows both revisions' ranges,
+// one excerpt marking whose ranges hold each line where the section and its
+// note are the same at both, and each revision's over its own lines where
+// they aren't. A section whose bytes changed shows its line diff, folded,
+// after its last excerpt. A map of all inputs, or of no ranges, is shown as
+// such. Ranges are shown into a hand variant's overlay, a perturbation's
+// variant's own inputs, a file converter's product and a variant's product.
 //
 // Lines that may not be the ones the case read carry a note: past a file
-// lift whose case a gap marks while it has committed files, in the
+// converter whose case a gap marks while it has committed files, in the
 // base, a variant or a perturbation's variant, and in the own inputs of a
-// perturbation's variant no registry owns. A gap that marks a lift's
+// perturbation's variant no registry owns. A gap that marks a converter's
 // case the revision doesn't have gives no note. A range into a section the
 // archive doesn't hold, or past its last line, is a problem at its
 // revision, and the page shows no lines of it. The text list shows no
@@ -182,8 +181,8 @@ func TestInputLines(t *testing.T) {
 		excerpt("perturbation/u/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre>`+"\n"+
 			`<p class="note">No registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the case read.</p></div>`)
 
-	gapNote := func(lift string) string {
-		return `<p class="note">The case of ` + lift + ` that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what ` + lift + ` makes now, and they may not be the lines this case read.</p></div>`
+	gapNote := func(converter string) string {
+		return `<p class="note">The case of ` + converter + ` that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what ` + converter + ` makes now, and they may not be the lines this case read.</p></div>`
 	}
 	via := change(t, page, "csv/via", "calc")
 	holds(t, "via calc's change", via, excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)

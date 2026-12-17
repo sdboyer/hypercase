@@ -1,6 +1,6 @@
 [package]
 name = "tutorial"
-description = "The tutorial's project, which its steps from 3 on register, and the files a file lift or a perturbation makes from a sheet."
+description = "The tutorial's project, which its steps from 3 on register, and the files a file converter or a perturbation makes from a sheet."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

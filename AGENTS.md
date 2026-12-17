@@ -17,7 +17,7 @@ works. Every change follows the rules below.
    its cause, never retried or skipped.
 3. **Descriptions everywhere.** Everything a project registers with hypercase
    carries a description, and the framework enforces it. That covers flaws,
-   corpus types, lifts, suites, every output declaration (`stdout.txt`,
+   corpus types, converters, suites, every output declaration (`stdout.txt`,
    `stderr.txt` and `error.txt` included), perturbations, classifiers, corpus
    checks, properties, hypotheses and their predicates. It also covers each
    archive's comment, which describes its base input, each hand-written

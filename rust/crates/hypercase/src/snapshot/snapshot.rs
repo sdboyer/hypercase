@@ -459,7 +459,7 @@ fn check_dir<T: CorpusType>(typ: &Type<T>) -> Result<(), jenny::Error> {
 /// reads the archive as the runner does, makes the base's input view from
 /// its in/ sections as the runner does, and makes the value of the type
 /// from it. So what a project checks after load is what its tests see.
-/// Running lifts on the result is the project's choice.
+/// Running converters on the result is the project's choice.
 ///
 /// A read error fails load, and so does an archive the runner doesn't run
 /// as an archive of `typ`: one outside `testdata/<typ.dir>/`, a file name

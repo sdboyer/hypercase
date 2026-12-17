@@ -61,8 +61,8 @@ impl Runner {
             }
             g.types.push(rt);
         }
-        for l in &self.lifts {
-            g.lifts.push(registry::Lift {
+        for l in &self.converters {
+            g.converters.push(registry::Converter {
                 name: l.name.clone(),
                 description: l.description.clone(),
                 input: go_type_name(l.input),
@@ -76,7 +76,7 @@ impl Runner {
             });
         }
         for c in &self.tests {
-            if c.lift.is_some() {
+            if c.converter.is_some() {
                 continue;
             }
             let mut consumes = go_type_name(c.consumes);

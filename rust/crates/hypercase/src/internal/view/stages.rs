@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Case, Input, InputFile, LIFT, Model, Output, Range, Row, Section, Test, Text, case_at,
+    CONVERTER, Case, Input, InputFile, Model, Output, Range, Row, Section, Test, Text, case_at,
     new_variant, rows_by_input, sections_of, variant_of,
 };
 use crate::internal::{diff, json, registry};
@@ -20,35 +20,35 @@ pub const STAGE_INPUT: &str = "input";
 /// The kind of a variant's input view: the base's with the variant's own
 /// `in/` sections laid over it, less what it deletes. Go: StageVariant.
 pub const STAGE_VARIANT: &str = "variant";
-/// The kind of a file lift's product, under `via/<lift>/`. Go:
+/// The kind of a file converter's product, under `via/<converter>/`. Go:
 /// StageProduct.
 pub const STAGE_PRODUCT: &str = "product";
-/// The kind of a lift's own files, under `out/<lift>/`: what its case
-/// wrote, a value lift's rendering of its product among them, and its
-/// error. Go: StageLift.
-pub const STAGE_LIFT: &str = "lift";
+/// The kind of a converter's own files, under `out/<converter>/`: what its
+/// case wrote, a value converter's rendering of its product among them, and
+/// its error. Go: StageConverter.
+pub const STAGE_CONVERTER: &str = "converter";
 /// The kind of a suite's outputs, under `out/<suite>/`. Go: StageTest.
 pub const STAGE_TEST: &str = "test";
 
 /// One place a case's input passes through on its way to its test's
-/// outputs: the archive's input, the variant's, each lift's on the test's
-/// path, and the test's outputs. A row's stages are those of its cases'
-/// paths, each once, in the order the first path that passes each reaches
-/// it: a lift's stage is the same on every path through it.
+/// outputs: the archive's input, the variant's, each converter's on the
+/// test's path, and the test's outputs. A row's stages are those of its
+/// cases' paths, each once, in the order the first path that passes each
+/// reaches it: a converter's stage is the same on every path through it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Stage {
     /// Names the stage among its row's: `in` for the input, the variant's
     /// prefix less its slash (`variant/<name>` or `perturbation/<name>`),
-    /// `via/<lift>` for a file lift's product, and `out/<test>` for a
-    /// test's own files.
+    /// `via/<converter>` for a file converter's product, and `out/<test>`
+    /// for a test's own files.
     pub id: String,
     pub kind: String,
     /// The variant's name, or the test's, or empty for the input.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub name: String,
-    /// The lift or the suite whose case the stage shows, or empty for the
-    /// input and the variant.
+    /// The converter or the suite whose case the stage shows, or empty for
+    /// the input and the variant.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub test: String,
     /// The stage's files, by path.
@@ -62,12 +62,12 @@ pub struct Stage {
     /// empty.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub error: String,
-    /// A value lift's stage whose case wrote no file of its own: none but
-    /// its error.txt, its stderr.txt or its failure. A value lift's product
-    /// is a value no archive commits, so its stage shows what its case
-    /// wrote with WriteFile, or, where it wrote nothing, the lift alone. A
-    /// file lift's product is its own stage's, so the stage of its own
-    /// files is never opaque.
+    /// A value converter's stage whose case wrote no file of its own: none
+    /// but its error.txt, its stderr.txt or its failure. A value
+    /// converter's product is a value no archive commits, so its stage
+    /// shows what its case wrote with WriteFile, or, where it wrote
+    /// nothing, the converter alone. A file converter's product is its own
+    /// stage's, so the stage of its own files is never opaque.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub opaque: bool,
     /// What a stage's files are laid out as: `input` for an input view, the
@@ -91,8 +91,8 @@ pub struct StageFile {
     pub path: String,
     pub section: String,
     /// The description of the output declaration of the file's test that
-    /// its path matches, a lift's product declaration for a file of its
-    /// product, or empty where the file is an input view's, or where no
+    /// its path matches, a converter's product declaration for a file of
+    /// its product, or empty where the file is an input view's, or where no
     /// declaration, or more than one, matches it, as
     /// [`registry::one_match`](crate::internal::registry::one_match)
     /// decides.
@@ -101,12 +101,12 @@ pub struct StageFile {
     /// For each stage before this one on a path of the row, by its ID, the
     /// files of it that this file comes from, as its inputs map says,
     /// composed through the stages between: a file that comes from lines of
-    /// a file lift's product comes from the lines of the input that the
-    /// product's file comes from. An inputs map is a file's, not a line's,
-    /// so through a stage, a file comes from the whole of the lines its
-    /// source there comes from. A stage none of whose files this one comes
-    /// from is absent. Go: nil, written `null`, for a file of a stage no
-    /// path composes.
+    /// a file converter's product comes from the lines of the input that
+    /// the product's file comes from. An inputs map is a file's, not a
+    /// line's, so through a stage, a file comes from the whole of the lines
+    /// its source there comes from. A stage none of whose files this one
+    /// comes from is absent. Go: nil, written `null`, for a file of a stage
+    /// no path composes.
     pub from: Option<BTreeMap<String, Vec<Source>>>,
     /// Under the changes view, how the file differs from the file of its
     /// path in the same stage at the base, or `None` where the two have the
@@ -125,10 +125,10 @@ pub struct Source {
     /// order, or none where it comes from the whole file.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub lines: Vec<[usize; 2]>,
-    /// For a file of a value lift's stage, which no later file's inputs map
-    /// names, the stage at which the two meet: the lift's input view, some
-    /// of whose lines both come from. The file is then a source as a whole.
-    /// It is empty for a source an inputs map names.
+    /// For a file of a value converter's stage, which no later file's
+    /// inputs map names, the stage at which the two meet: the converter's
+    /// input view, some of whose lines both come from. The file is then a
+    /// source as a whole. It is empty for a source an inputs map names.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub at: String,
 }
@@ -203,7 +203,7 @@ pub fn new_line_diff(a: &[u8], b: &[u8]) -> LineDiff {
     d
 }
 
-/// Files a lift's case can have though it wrote none itself: inputs is
+/// Files a converter's case can have though it wrote none itself: inputs is
 /// among a case's files where the run doesn't run it, as one committed
 /// beside it is a file the run fails. Go: framework.
 const FRAMEWORK: [&str; 4] = ["error.txt", "stderr.txt", "failure", "inputs"];
@@ -391,16 +391,16 @@ fn diff_file(path: &str, a: &Section, in_a: bool, c: &Section, in_c: bool) -> Op
     Some(fd)
 }
 
-/// The lifts of a test's paths from a corpus, nearest the test first: one
-/// with no lifts where the test records none from it, as a test no registry
-/// alone declares doesn't. Go: pathsOf.
+/// The converters of a test's paths from a corpus, nearest the test first:
+/// one with no converters where the test records none from it, as a test no
+/// registry alone declares doesn't. Go: pathsOf.
 fn paths_of<'t>(decl: &'t Test, corpus: &str) -> Vec<&'t [String]> {
     let mut out: Vec<&[String]> = decl
         .paths
         .iter()
         .flatten()
         .filter(|p| p.corpus == corpus)
-        .map(|p| p.lifts.as_slice())
+        .map(|p| p.converters.as_slice())
         .collect();
     if out.is_empty() {
         out.push(&[]);
@@ -440,8 +440,8 @@ impl<'a> Stager<'a> {
         let mut paths = Vec::new();
         for kase in &self.row.cases {
             let mut kp = Vec::new();
-            for lifts in paths_of(self.decl(&kase.test), corpus) {
-                let p = self.path(lifts, &kase.test);
+            for converters in paths_of(self.decl(&kase.test), corpus) {
+                let p = self.path(converters, &kase.test);
                 self.compose(&p);
                 kp.push(p);
             }
@@ -450,21 +450,21 @@ impl<'a> Stager<'a> {
         (self.stages, paths)
     }
 
-    /// The stages of a path of lifts to a test, by ID, making each the row
-    /// doesn't have yet. Go: stager.path.
-    fn path(&mut self, lifts: &[String], test: &str) -> Vec<String> {
+    /// The stages of a path of converters to a test, by ID, making each the
+    /// row doesn't have yet. Go: stager.path.
+    fn path(&mut self, converters: &[String], test: &str) -> Vec<String> {
         let mut ids = vec![self.input()];
         if !self.row.prefix.is_empty() {
             ids.push(self.variant());
         }
-        for lift in lifts.iter().rev() {
-            if self.decl(lift).file {
-                ids.push(self.product(lift));
+        for converter in converters.iter().rev() {
+            if self.decl(converter).file {
+                ids.push(self.product(converter));
             } else {
-                ids.push(self.own(lift));
+                ids.push(self.own(converter));
             }
         }
-        if self.decl(test).kind == LIFT && self.decl(test).file {
+        if self.decl(test).kind == CONVERTER && self.decl(test).file {
             ids.push(self.product(test));
         }
         ids.push(self.own(test));
@@ -519,32 +519,33 @@ impl<'a> Stager<'a> {
         })
     }
 
-    /// A file lift's product's stage. Go: stager.product.
-    fn product(&mut self, lift: &str) -> String {
-        self.add(format!("via/{lift}"), |b| {
+    /// A file converter's product's stage. Go: stager.product.
+    fn product(&mut self, converter: &str) -> String {
+        self.add(format!("via/{converter}"), |b| {
             let mut s = Stage {
                 kind: STAGE_PRODUCT.to_owned(),
-                name: lift.to_owned(),
-                test: lift.to_owned(),
+                name: converter.to_owned(),
+                test: converter.to_owned(),
                 ..Stage::default()
             };
-            let kase = case_at(b.row, lift);
+            let kase = case_at(b.row, converter);
             for p in kase.iter().flat_map(|k| &k.product) {
                 s.files.push(StageFile {
                     path: p.clone(),
-                    section: format!("{}via/{lift}/{p}", b.row.prefix),
-                    description: describe(&b.decl(lift).product_files, p),
+                    section: format!("{}via/{converter}/{p}", b.row.prefix),
+                    description: describe(&b.decl(converter).product_files, p),
                     ..StageFile::default()
                 });
             }
             if kase.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
-                s.error = format!("{}out/{lift}/error.txt", b.row.prefix);
+                s.error = format!("{}out/{converter}/error.txt", b.row.prefix);
             }
             s
         })
     }
 
-    /// A test's own files' stage: a lift's or a suite's. Go: stager.own.
+    /// A test's own files' stage: a converter's or a suite's. Go:
+    /// stager.own.
     fn own(&mut self, test: &str) -> String {
         self.add(format!("out/{test}"), |b| {
             let mut s = Stage {
@@ -554,8 +555,8 @@ impl<'a> Stager<'a> {
                 ..Stage::default()
             };
             let decl = b.decl(test);
-            if decl.kind == LIFT {
-                s.kind = STAGE_LIFT.to_owned();
+            if decl.kind == CONVERTER {
+                s.kind = STAGE_CONVERTER.to_owned();
                 s.opaque = !decl.file;
             }
             let kase = case_at(b.row, test);
@@ -579,13 +580,13 @@ impl<'a> Stager<'a> {
 
     /// The index on a path of the input view that the test of the stage at
     /// `k` reads, or `None` for the input, which reads none: the nearest
-    /// stage on disk before the test's first, which for a file lift's own
-    /// files is its product's. Go: stager.inputOf, which gives -1 for
+    /// stage on disk before the test's first, which for a file converter's
+    /// own files is its product's. Go: stager.inputOf, which gives -1 for
     /// `None`.
     fn input_of(&self, p: &[String], k: usize) -> Option<usize> {
         let s = self.stage(&p[k]);
         let mut first = k;
-        if s.kind == STAGE_LIFT && k > 0 {
+        if s.kind == STAGE_CONVERTER && k > 0 {
             let before = self.stage(&p[k - 1]);
             if before.kind == STAGE_PRODUCT && before.test == s.test {
                 first = k - 1;
@@ -607,7 +608,7 @@ impl<'a> Stager<'a> {
                 let (ranges, all) = self.map_of(&self.stages[sk], &self.stages[sk].files[fi]);
                 for e in 0..k {
                     let mut src = self.sources(p, e, k, input, &ranges, all);
-                    if src.is_empty() && self.stage(&p[e]).kind == STAGE_LIFT {
+                    if src.is_empty() && self.stage(&p[e]).kind == STAGE_CONVERTER {
                         src = self.meet(p, e, &self.stages[sk].files[fi]);
                     }
                     if !src.is_empty() {
@@ -714,10 +715,10 @@ impl<'a> Stager<'a> {
         out
     }
 
-    /// The files of the lift's stage at `e` on a path that a later file
-    /// meets: whose sources at the lift's input view overlap the later
-    /// file's there. No inputs map names a value lift's files, so this is
-    /// how a later file pairs with them. Go: stager.meet.
+    /// The files of the converter's stage at `e` on a path that a later
+    /// file meets: whose sources at the converter's input view overlap the
+    /// later file's there. No inputs map names a value converter's files,
+    /// so this is how a later file pairs with them. Go: stager.meet.
     fn meet(&self, p: &[String], e: usize, f: &StageFile) -> Vec<Source> {
         let Some(input) = self.input_of(p, e) else {
             return Vec::new();
@@ -805,7 +806,7 @@ fn view_files(files: &[InputFile]) -> Vec<StageFile> {
 }
 
 /// Whether a stage's files are an input view a test reads: an input, a
-/// variant's or a file lift's product. Go: onDisk.
+/// variant's or a file converter's product. Go: onDisk.
 fn on_disk(s: &Stage) -> bool {
     s.kind == STAGE_INPUT || s.kind == STAGE_VARIANT || s.kind == STAGE_PRODUCT
 }

@@ -44,19 +44,20 @@ pub fn of(section: &str) -> Option<Case> {
 }
 
 /// Whether the named section, one whose name gives a case, is part of that
-/// case. An `out/<test>/…` is. A `via/<test>/…` is a file lift's product,
-/// part of the lift's case and of no other test's, so it is unless
-/// `file_lifts` gives its test false. `file_lifts` says, of the tests over
-/// the archive's corpus that the caller knows, which are file lifts. A
-/// test it doesn't hold may be a file lift, so a `via/` of one is part of
-/// its case; an empty map, Go's nil, knows no test.
-pub fn part(section: &str, file_lifts: &BTreeMap<String, bool>) -> bool {
+/// case. An `out/<test>/…` is. A `via/<test>/…` is a file converter's
+/// product, part of the converter's case and of no other test's, so it is
+/// unless `file_converters` gives its test false. `file_converters` says,
+/// of the tests over the archive's corpus that the caller knows, which are
+/// file converters. A test it doesn't hold may be a file converter, so a
+/// `via/` of one is part of its case; an empty map, Go's nil, knows no
+/// test.
+pub fn part(section: &str, file_converters: &BTreeMap<String, bool>) -> bool {
     let (_, rest) = split_input(section);
     let Some(test) = rest.strip_prefix("via/") else {
         return true;
     };
     let (test, _) = cut(test, "/");
-    file_lifts.get(test).copied().unwrap_or(true)
+    file_converters.get(test).copied().unwrap_or(true)
 }
 
 /// The gaps line that marks a case.

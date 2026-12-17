@@ -25,9 +25,9 @@ use crate::run::{Called, Runner, and_list, call, committed_under, problem_list};
 use crate::toolchain::{ROOT_POSSESSIVE, TEST_FILE, UPDATE_ORDER};
 
 /// A corpus check: an assertion about a group of cases, read from their
-/// committed files. It never runs a suite, a lift or a perturbation. The
-/// package that registers it owns it, and [`main`](crate::main) runs it as
-/// the case `checks/<name>`, once the package's cases have run.
+/// committed files. It never runs a suite, a converter or a perturbation.
+/// The package that registers it owns it, and [`main`](crate::main) runs it
+/// as the case `checks/<name>`, once the package's cases have run.
 ///
 /// Its findings are a golden, `testdata/checks/<name>.txt` in the package's
 /// directory: one finding per line, sorted byte by byte, each once. A
@@ -127,16 +127,17 @@ pub struct Case {
     pub outcome: Option<Outcome>,
     /// The case's test, as its package's registry records it.
     pub entry: Entry,
-    /// The lifts the test's input passes through from the input's corpus
-    /// type, nearest the test first, as the registry of the test's package
-    /// records them: resolve, then parse, for evaluate's case of a sheet,
-    /// and past a file lift, resolve, parse, then import, for its case of a
-    /// CSV that import makes a sheet of. Each is a lift's test. Where the
-    /// root-package check passes, each lift's case of the input is the one
-    /// the case is built through: a package that uses a lift reaches it
-    /// from each corpus by the path the lift's owner records. It is empty
-    /// for a test that consumes its corpus type, and for a suite that runs
-    /// over its corpus's raw input views.
+    /// The converters the test's input passes through from the input's
+    /// corpus type, nearest the test first, as the registry of the test's
+    /// package records them: resolve, then parse, for evaluate's case of a
+    /// sheet, and past a file converter, resolve, parse, then import, for
+    /// its case of a CSV that import makes a sheet of. Each is a
+    /// converter's test. Where the root-package check passes, each
+    /// converter's case of the input is the one the case is built through:
+    /// a package that uses a converter reaches it from each corpus by the
+    /// path the converter's owner records. It is empty for a test that
+    /// consumes its corpus type, and for a suite that runs over its
+    /// corpus's raw input views.
     pub path: Vec<String>,
     /// What the input states: the base's flaws, a hand-written
     /// variant's own, or what a perturbation gives and each flaw it keeps
@@ -145,7 +146,7 @@ pub struct Case {
     /// The case's committed files, the outcome among them, by their paths
     /// under `out/<test>/`.
     pub files: BTreeMap<String, Vec<u8>>,
-    /// A file lift's committed product, by its files' paths under
+    /// A file converter's committed product, by its files' paths under
     /// `via/<test>/`, and empty when the input commits none. It is `None`
     /// for every other test.
     pub product: Option<BTreeMap<String, Vec<u8>>>,
@@ -176,11 +177,11 @@ pub struct Entry {
     pub classifier: Option<String>,
 }
 
-/// What a test is. Go: the strings "suite" and "lift".
+/// What a test is. Go: the strings "suite" and "converter".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TestKind {
     Suite,
-    Lift,
+    Converter,
 }
 
 impl Registrations {
@@ -540,7 +541,7 @@ impl Runner {
         }
         // corpus → its tests
         let mut tests: BTreeMap<String, Vec<CorpusTest>> = BTreeMap::new();
-        // the file lifts, by name
+        // the file converters, by name
         let mut products: HashMap<String, bool> = HashMap::new();
         // corpus → perturbation → its declaration
         let mut perturbations: HashMap<String, HashMap<String, registry::Perturbation>> =
@@ -574,7 +575,7 @@ impl Runner {
                 for (i, corpus) in corpora.iter().enumerate() {
                     tests.entry(corpus.clone()).or_default().push(CorpusTest {
                         entry: e.clone(),
-                        path: paths[i].lifts.clone(),
+                        path: paths[i].converters.clone(),
                     });
                 }
             };
@@ -588,13 +589,13 @@ impl Runner {
                 };
                 add(e, &s.corpora, &s.paths);
             }
-            for l in &g.lifts {
+            for l in &g.converters {
                 if !l.owned {
                     continue;
                 }
                 products.insert(l.name.clone(), l.file);
                 let e = Entry {
-                    kind: TestKind::Lift,
+                    kind: TestKind::Converter,
                     name: l.name.clone(),
                     description: l.description.clone(),
                     package: pkg.clone(),
@@ -719,7 +720,7 @@ impl Runner {
                         let e = &test.entry;
                         let files =
                             committed_under(a.archive(), &format!("{}{OUT}/{}/", c.prefix, e.name));
-                        let product = (e.kind == TestKind::Lift
+                        let product = (e.kind == TestKind::Converter
                             && products.get(&e.name).copied().unwrap_or(false))
                         .then(|| {
                             committed_under(a.archive(), &format!("{}{VIA}/{}/", c.prefix, e.name))

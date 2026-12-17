@@ -586,8 +586,8 @@ func TestPointing(t *testing.T) {
 		t.Errorf("a second click on the line leaves %+v marked, want nothing", got)
 	}
 
-	// With the lift's product on the left, the right's file comes from its
-	// files whole.
+	// With the converter's product on the left, the right's file comes from
+	// its files whole.
 	do(t, ctx, load(link(page, c.Address, "", "")))
 	pointAt(t, ctx, right)
 	got = eval[hot](t, ctx, hotJS)
@@ -1059,7 +1059,7 @@ func TestTodoOpens(t *testing.T) {
 
 // TestTodoApproveHandles: given a base, a case to approve opens with its
 // left pane on what its test received and its right on its output, as
-// the model gives them, not at its path's last two stages: a file lift
+// the model gives them, not at its path's last two stages: a file converter
 // whose product changed opens on its input and its product.
 func TestTodoApproveHandles(t *testing.T) {
 	t.Parallel()
@@ -2242,4 +2242,90 @@ func TestUntil(t *testing.T) {
 			t.Errorf("until of a script that throws fails the test with errors %q and fatal errors %q; want one error, with the script and its error, and no fatal one", f.errors, f.fatals)
 		}
 	})
+}
+
+// TestStageWords: the rail names each stage's kind with the code's
+// words: a file converter's product, a file converter's own outputs, a
+// value converter's, and a test's. A converter that two packages claim
+// shows none of its declaration, so its stage is a converter, neither
+// file nor value. A stopped case says where converting stopped.
+func TestStageWords(t *testing.T) {
+	t.Parallel()
+	const rail = `[...document.querySelectorAll('#case .rail button.node')].map(b => [b.title, b.querySelector('.fw').textContent])`
+	open := func(ctx context.Context, page string, m *view.Model, input, test string) {
+		t.Helper()
+		c := caseOf(t, rowOf(t, m, input), test)
+		do(t, ctx, load(link(page, c.Address, "", "")))
+		if !shown(t, ctx).Open {
+			t.Fatalf("%s opens no panel", c.Address)
+		}
+	}
+	ctx := tab(t)
+	page, m := serve(t, toy(t), "")
+	for _, tt := range []struct {
+		input, test string
+		want        [][2]string
+	}{
+		{"csv/prices", "evaluate", [][2]string{{"in", "input"}, {"via/import", "file converter"}, {"out/parse", "value converter"}, {"out/resolve", "value converter"}, {"out/evaluate", "test"}}},
+		{"csv/prices", "import", [][2]string{{"in", "input"}, {"via/import", "file converter"}, {"out/import", "file converter’s own"}}},
+	} {
+		open(ctx, page, m, tt.input, tt.test)
+		if got := eval[[][2]string](t, ctx, rail); !slices.Equal(got, tt.want) {
+			t.Errorf("%s#%s's rail names its stages %q, want %q", tt.input, tt.test, got, tt.want)
+		}
+	}
+
+	// Here the toy's cli package, which uses import, owns it too, as the
+	// root package does. And a gap marks csv/wrapped#evaluate, a stopped
+	// case, so that the panel shows it.
+	g := toy(t)
+	read := func(p string) []byte {
+		data, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	reg := func(p string) map[string]any {
+		var r map[string]any
+		if err := json.Unmarshal(read(p), &r); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	importOf := func(r map[string]any) int {
+		for i, c := range r["converters"].([]any) {
+			if c.(map[string]any)["name"] == "import" {
+				return i
+			}
+		}
+		t.Fatal("no converter named import")
+		return -1
+	}
+	root, cli := reg("step11/testdata/hypercase.json"), reg("step11/cli/testdata/hypercase.json")
+	cli["converters"].([]any)[importOf(cli)] = root["converters"].([]any)[importOf(root)]
+	data, err := json.MarshalIndent(cli, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const wrapped = "step11/testdata/csv/wrapped.txtar"
+	marked := strings.Replace(string(read(wrapped)), "-- flaws --\n", "-- gaps --\nevaluate Stopped at parse. Waits on sheets#1.\n-- flaws --\n", 1)
+	if marked == string(read(wrapped)) {
+		t.Fatalf("%s has no flaws section to put the gap before", wrapped)
+	}
+	g.Write(map[string]string{"step11/cli/testdata/hypercase.json": string(data) + "\n", wrapped: marked})
+	page, m = serve(t, g, "")
+	if i := slices.IndexFunc(m.Tests, func(x view.Test) bool { return x.Name == "import" }); i < 0 || !m.Tests[i].Conflict {
+		t.Fatalf("with two packages owning import, the model doesn't record a conflict over it")
+	}
+	open(ctx, page, m, "csv/prices", "import")
+	if got, want := eval[[][2]string](t, ctx, rail), [][2]string{{"in", "input"}, {"out/import", "converter"}}; !slices.Equal(got, want) {
+		t.Errorf("with import claimed twice, csv/prices#import's rail names its stages %q, want %q", got, want)
+	}
+
+	open(ctx, page, m, "csv/wrapped", "evaluate")
+	outcome := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome'); return d ? d.querySelector('.val').textContent : ''; })()`)
+	if want := "stopped converting stopped at parse, so it ran nothing"; !strings.HasPrefix(outcome, want) {
+		t.Errorf("csv/wrapped#evaluate's outcome reads %q, want it to start %q", outcome, want)
+	}
 }

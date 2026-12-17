@@ -389,15 +389,15 @@ func TestMarkedRanNothing(t *testing.T) {
 	t.Run("stopped", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "perturbations")
-		s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the lifts run on as they should")
-		s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the lifts run on as they should")
+		s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the converters run on as they should")
+		s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the converters run on as they should")
 		s.passes(s.update("tr-ladder-eval"))
 		s.edit(twice, "mark looped's stopped case, and record another outcome for it", func(a *archive.Archive) {
 			insert("gaps", "perturbation/looped evaluate Waits on sheets#9.\n", "out/")(a)
 			set("perturbation/looped/out/evaluate/outcome", "passed\n")(a)
 		})
 		before := s.read(twice)
-		stopped := "gaps, line 1, marks the case, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input, so the case runs nothing."
+		stopped := "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing."
 		s.fails(s.update("tr-ladder-eval"), stopped)
 		s.same(twice, before)
 		r := s.normal("tr-ladder-eval")
@@ -442,13 +442,13 @@ func TestVariantOutcomes(t *testing.T) {
 }
 
 // TestStoppedPerturbationVariant: a stopped case of a perturbation's variant
-// says to fix the lift or the perturbation's jenny, which makes the
+// says to fix the converter or the perturbation's jenny, which makes the
 // variant's inputs, where an input's says to fix the input.
 func TestStoppedPerturbationVariant(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
-	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the lifts run on as they should")
-	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the lifts run on as they should")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the converters run on as they should")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the converters run on as they should")
 	s.passes(s.update("tr-ladder-eval"))
 	s.hasSections(twice, map[string]string{"perturbation/looped/out/evaluate/outcome": "stopped resolve\n"})
 	s.edit(twice, "mark looped's stopped case, and record a file for it", func(a *archive.Archive) {
@@ -457,15 +457,15 @@ func TestStoppedPerturbationVariant(t *testing.T) {
 	})
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
-		"gaps, line 1, marks the case, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input, so the case runs nothing.\n    Remove the line, or fix the lift or looped's jenny, which makes the variant.",
-		"perturbation/looped/out/evaluate/a.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input.\n    If the case should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand;")
-	s.lacks(r, "fix the lift or the input", "out of their place")
+		"gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\n    Remove the line, or fix the converter or looped's jenny, which makes the variant.",
+		"perturbation/looped/out/evaluate/a.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\n    If the case should run, fix the converter or looped's jenny, which makes the variant. If not, delete the section by hand;")
+	s.lacks(r, "fix the converter or the input", "out of their place")
 	s.done()
 }
 
 // TestStoppedStalePerturbationVariant: a normal run reads a perturbation's
 // variant's committed inputs, and an update what the perturbation makes. When
-// they differ, a case before which lifting stops on the committed inputs
+// they differ, a case before which converting stops on the committed inputs
 // may be one the update runs: the normal run stages the variant as the
 // update does, and when the update runs the case, says so, of its outcome
 // and its files (#44). Here upper's committed inputs hold a resolve/error
@@ -473,8 +473,8 @@ func TestStoppedPerturbationVariant(t *testing.T) {
 func TestStoppedStalePerturbationVariant(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
-	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the lifts run on as they should")
-	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the lifts run on as they should")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the converters run on as they should")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the converters run on as they should")
 	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
 	s.passes(s.update("tr-ladder-eval"))
 	clean := s.read(twice)
@@ -484,7 +484,7 @@ func TestStoppedStalePerturbationVariant(t *testing.T) {
 	s.fails(r,
 		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/resolve/error is no longer made",
 		"perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the case, if anything, is its run's.",
-		"perturbation/upper/out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
+		"perturbation/upper/out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("tr-ladder-eval"))
 	s.same(twice, clean)
@@ -499,8 +499,8 @@ func TestStoppedStalePerturbationVariant(t *testing.T) {
 func TestOrphanStalePerturbationVariant(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
-	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the lifts run on as they should")
-	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the lifts run on as they should")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the converters run on as they should")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the converters run on as they should")
 	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
 	s.passes(s.update("tr-ladder-eval"))
 	clean := s.read(twice)
@@ -524,8 +524,8 @@ func TestOrphanStalePerturbationVariant(t *testing.T) {
 func TestOrphanSameViewPerturbationVariant(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
-	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the lifts run on as they should")
-	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the lifts run on as they should")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the converters run on as they should")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the converters run on as they should")
 	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
 	s.passes(s.update("tr-ladder-eval"))
 	s.edit(twice, "upper's committed inputs delete a path the base lacks, and evaluate's case of upper's variant commits a stray file", func(a *archive.Archive) {
@@ -552,8 +552,8 @@ func TestOrphanSameViewPerturbationVariant(t *testing.T) {
 func TestSkippedStalePerturbationVariant(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
-	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the lifts run on as they should")
-	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the lifts run on as they should")
+	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the converters run on as they should")
+	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the converters run on as they should")
 	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
 	s.passes(s.update("tr-ladder-eval"))
 	clean := s.read(twice)
@@ -743,16 +743,16 @@ func TestCheckSharedGaps(t *testing.T) {
 }
 
 // testPaths returns the paths a registry records for its test of the
-// given kind, suite or lift, and name.
+// given kind, suite or converter, and name.
 func (s *sandbox) testPaths(reg, kind, name string) []registry.Path {
 	s.t.Helper()
 	g, err := registry.Parse(s.read(reg))
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	if kind == "lift" {
-		if i := slices.IndexFunc(g.Lifts, func(l registry.Lift) bool { return l.Name == name }); i >= 0 {
-			return g.Lifts[i].Paths
+	if kind == "converter" {
+		if i := slices.IndexFunc(g.Converters, func(l registry.Converter) bool { return l.Name == name }); i >= 0 {
+			return g.Converters[i].Paths
 		}
 	} else if i := slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == name }); i >= 0 {
 		return g.Suites[i].Paths
@@ -773,7 +773,7 @@ func (s *sandbox) wantPaths(reg string, want map[string][]registry.Path) {
 	}
 }
 
-// TestCheckPaths: a case carries the path of lifts its test's input
+// TestCheckPaths: a case carries the path of converters its test's input
 // passes through from the case's corpus type, nearest the test first,
 // and none for a test that consumes its corpus type. The update records
 // a test's path from each of its corpora in its registry entry, which a
@@ -788,7 +788,7 @@ func TestCheckPaths(t *testing.T) {
 	s.passes(s.normal("two-types-paths"))
 	const reg, findings = "testdata/hypercase.json", "testdata/checks/paths.txt"
 	s.cat(findings)
-	const want = "grid format: through grid-parse\ngrid grid-parse: through no lift\nscript format: through parse\nscript parse: through no lift\n"
+	const want = "grid format: through grid-parse\ngrid grid-parse: through no converter\nscript format: through parse\nscript parse: through no converter\n"
 	if got := string(s.read(findings)); got != want {
 		t.Errorf("the cases' paths are\n%s\nwant\n%s", got, want)
 	}
@@ -796,9 +796,9 @@ func TestCheckPaths(t *testing.T) {
 		t.Errorf("alters-paths found %q, want nothing", got)
 	}
 	s.wantPaths(reg, map[string][]registry.Path{
-		"suite format":    {{Corpus: "grid", Lifts: []string{"grid-parse"}}, {Corpus: "script", Lifts: []string{"parse"}}},
-		"lift grid-parse": {{Corpus: "grid", Lifts: []string{}}},
-		"lift parse":      {{Corpus: "script", Lifts: []string{}}},
+		"suite format":         {{Corpus: "grid", Converters: []string{"grid-parse"}}, {Corpus: "script", Converters: []string{"parse"}}},
+		"converter grid-parse": {{Corpus: "grid", Converters: []string{}}},
+		"converter parse":      {{Corpus: "script", Converters: []string{}}},
 	})
 
 	// A path the registry records by hand fails a normal run, which
@@ -809,7 +809,7 @@ func TestCheckPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.Suites[slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == "format" })].Paths[1].Lifts = []string{"grid-parse"}
+	g.Suites[slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == "format" })].Paths[1].Converters = []string{"grid-parse"}
 	s.write(reg, g.Marshal(), "record format's path from script as grid-parse's, by hand")
 	s.fails(s.normal("two-types-paths"),
 		"testdata/hypercase.json differs from what the package registers (-committed +registered):",
@@ -822,9 +822,9 @@ func TestCheckPaths(t *testing.T) {
 }
 
 // TestCheckPathGaps: a check that makes a page of evaluate's cases leaves
-// out, by each case's Path, a case built through a lift's case that a gap
-// marks, as well as a case a gap marks. The gap marks the
-// lift's case, whose test fails, and the lift's product still reaches
+// out, by each case's Path, a case built through a converter's case that a
+// gap marks, as well as a case a gap marks. The gap marks the converter's
+// case, whose test fails, and the converter's product still reaches
 // evaluate's case, which runs on it. A gap on a test off evaluate's path
 // leaves nothing out, and nor does a gap on another case.
 func TestCheckPathGaps(t *testing.T) {

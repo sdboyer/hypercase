@@ -1,19 +1,19 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/interest
@@ -80,38 +80,38 @@ $ git add -A
 $ git commit -q -m the corpus, with format running on every sheet with a formula
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-format-skips
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/interest/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
         perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/loop/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
         perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/missing/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
         perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         perturbation/looped/out/format/inputs is recorded, and format's probe says the input isn't for it: a cell refers to itself
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
         perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself
@@ -186,23 +186,23 @@ $ edit testdata/cells/missing.txtar  # delete what format no longer writes
 $ edit testdata/cells/twice.txtar  # delete what format no longer writes
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-format-skips
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/interest/perturbation/looped: format's probe says the input isn't for it: a cell refers to itself
-    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/loop/perturbation/looped: format's probe says the input isn't for it: a cell refers to itself
-    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/missing/perturbation/looped: format's probe says the input isn't for it: a cell refers to itself
-    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     cells/twice/perturbation/looped: format's probe says the input isn't for it: a cell refers to itself
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
@@ -269,7 +269,7 @@ $ git add -A
 $ git commit -q -m format skips a sheet whose first formula refers to itself
 $ git diff HEAD~1 HEAD -- testdata/checks
 diff --git a/testdata/checks/circular.txt b/testdata/checks/circular.txt
-index c4dee49..de40490 100644
+index 39102a6..dbed818 100644
 --- a/testdata/checks/circular.txt
 +++ b/testdata/checks/circular.txt
 @@ -10,3 +10,4 @@ polarity cells/twice/perturbation/looped: P, by the predicate through parse

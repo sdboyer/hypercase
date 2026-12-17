@@ -18,7 +18,7 @@ use crate::decl::{
     CorpusType, CorpusView, Flaw, Inputs, Output, Perturbation, Project, Type, UpdateVar,
 };
 use crate::{
-    Check, FileLift, Item, Lift, Registration, Suite, own, root, root_package, r#use,
+    Check, Converter, FileConverter, Item, Registration, Suite, own, root, root_package, r#use,
 };
 
 pub(crate) struct Sheet(CorpusView);
@@ -102,8 +102,8 @@ fn perturbation(name: &'static str) -> Perturbation<Sheet> {
     }
 }
 
-fn stage(name: &'static str) -> Lift<Sheet, String> {
-    Lift {
+fn stage(name: &'static str) -> Converter<Sheet, String> {
+    Converter {
         name: Name::new(name),
         description: "Reads it.".to_owned(),
         outputs: Vec::new(),
@@ -111,8 +111,8 @@ fn stage(name: &'static str) -> Lift<Sheet, String> {
     }
 }
 
-fn file_lift(name: &'static str) -> FileLift<Sheet, Grid> {
-    FileLift {
+fn file_converter(name: &'static str) -> FileConverter<Sheet, Grid> {
+    FileConverter {
         name: Name::new(name),
         description: "Lays it out.".to_owned(),
         outputs: Vec::new(),
@@ -170,7 +170,7 @@ fn a_registration_holds_what_it_registers_in_order() {
         sheet_type().into(),
         suite::<Sheet>("b").into(),
         own([stage("parse").into(), suite::<String>("a").into()]).into(),
-        r#use([file_lift("layout").into()]).into(),
+        r#use([file_converter("layout").into()]).into(),
         own([check("tidy").into()]).into(),
         root("walkthrough/step05").into(),
         root_package().into(),
@@ -181,8 +181,12 @@ fn a_registration_holds_what_it_registers_in_order() {
     assert_eq!(r.types.len(), 1);
     let tests: Vec<&str> = r.tests.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(tests, ["b", "parse", "a"]);
-    let lifts: Vec<(&str, bool)> = r.lifts.iter().map(|l| (l.name.as_str(), l.owned)).collect();
-    assert_eq!(lifts, [("parse", true), ("layout", false)]);
+    let converters: Vec<(&str, bool)> = r
+        .converters
+        .iter()
+        .map(|l| (l.name.as_str(), l.owned))
+        .collect();
+    assert_eq!(converters, [("parse", true), ("layout", false)]);
     assert_eq!(r.checks.len(), 1);
     assert_eq!(
         (r.root.as_str(), r.root_set, r.root_package),
@@ -275,9 +279,9 @@ fn inputs() {
         },
     );
     refused(
-        "the lift layout declares the product file \"grid/*\" with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.",
+        "the converter layout declares the product file \"grid/*\" with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.",
         || {
-            let mut l = file_lift("layout");
+            let mut l = file_converter("layout");
             l.product = vec![output("grid/*", Some(Inputs::FromPositions))];
             vec![own([l.into()]).into()]
         },
@@ -303,10 +307,10 @@ fn test_names() {
         );
     }
     refused(
-        "the lift name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift.",
+        "the converter name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the converter.",
         || {
             vec![
-                own([Lift {
+                own([Converter {
                     name: Name::new("variant"),
                     ..stage("x")
                 }
@@ -323,7 +327,7 @@ fn test_names() {
     );
     refused(
         &format!(
-            "two tests are named parse: the lift parse, from {SHEET} to alloc::string::String, and the suite parse, over the raw input views of testdata/raw/. Test names are unique; rename one."
+            "two tests are named parse: the converter parse, from {SHEET} to alloc::string::String, and the suite parse, over the raw input views of testdata/raw/. Test names are unique; rename one."
         ),
         || {
             vec![
@@ -334,26 +338,26 @@ fn test_names() {
     );
     refused(
         &format!(
-            "two tests are named parse: the lift parse, from {SHEET} to alloc::string::String, and the file lift parse, from {SHEET} to {GRID}. Test names are unique; rename one."
+            "two tests are named parse: the converter parse, from {SHEET} to alloc::string::String, and the file converter parse, from {SHEET} to {GRID}. Test names are unique; rename one."
         ),
         || {
             vec![
                 own([stage("parse").into()]).into(),
-                own([file_lift("parse").into()]).into(),
+                own([file_converter("parse").into()]).into(),
             ]
         },
     );
 }
 
 #[test]
-fn lifts() {
+fn converters() {
     refused(
-        "the file lift layout declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.",
+        "the file converter layout declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.",
         || {
             vec![
-                own([FileLift {
+                own([FileConverter {
                     product: Vec::new(),
-                    ..file_lift("layout")
+                    ..file_converter("layout")
                 }
                 .into()])
                 .into(),
@@ -375,16 +379,18 @@ fn lifts() {
         ),
     ] {
         refused(
-            &format!("the lift layout declares a product file with the pattern {pattern:?}, {why}"),
+            &format!(
+                "the converter layout declares a product file with the pattern {pattern:?}, {why}"
+            ),
             || {
-                let mut l = file_lift("layout");
+                let mut l = file_converter("layout");
                 l.product = vec![output(pattern, Some(Inputs::All))];
                 vec![own([l.into()]).into()]
             },
         );
     }
     refused(
-        "the lift parse declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
+        "the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
         || {
             let mut l = stage("parse");
             l.outputs = vec![output("stdout.txt", Some(Inputs::All))];
@@ -392,23 +398,23 @@ fn lifts() {
         },
     );
     refused(
-        "the lift layout declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
+        "the converter layout declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.",
         || {
-            let mut l = file_lift("layout");
+            let mut l = file_converter("layout");
             l.outputs = vec![output("stdout.txt", Some(Inputs::All))];
             vec![own([l.into()]).into()]
         },
     );
     refused(
-        "the lift parse is given to hypercase.Own twice. Own it once.",
+        "the converter parse is given to hypercase.Own twice. Own it once.",
         || vec![own([stage("parse").into(), stage("parse").into()]).into()],
     );
     refused(
-        "the lift parse is given to hypercase.Use twice. Use it once.",
+        "the converter parse is given to hypercase.Use twice. Use it once.",
         || vec![r#use([stage("parse").into(), stage("parse").into()]).into()],
     );
     refused(
-        "the lift parse is given to both hypercase.Own and hypercase.Use. A package owns a lift, or only uses it: pass it to one.",
+        "the converter parse is given to both hypercase.Own and hypercase.Use. A package owns a converter, or only uses it: pass it to one.",
         || {
             vec![
                 r#use([stage("parse").into()]).into(),
@@ -418,20 +424,21 @@ fn lifts() {
     );
 }
 
-/// A value lift whose product is a registered corpus type is refused with
-/// Go's message for a hypercase.Lift whose product is shaped as a corpus
-/// type, whichever is registered first: Rust can't tell a type's shape, so
-/// a type the package registers as a corpus type is the one it refuses.
+/// A value converter whose product is a registered corpus type is refused
+/// with Go's message for a hypercase.Converter whose product is shaped as a
+/// corpus type, whichever is registered first: Rust can't tell a type's
+/// shape, so a type the package registers as a corpus type is the one it
+/// refuses.
 #[test]
-fn a_value_lift_to_a_corpus_type() {
-    let to_sheet = || Lift::<String, Sheet> {
+fn a_value_converter_to_a_corpus_type() {
+    let to_sheet = || Converter::<String, Sheet> {
         name: Name::new("parse"),
         description: "Reads it.".to_owned(),
         outputs: Vec::new(),
         run: Rc::new(|_, _| panic!("never run")),
     };
     let want = format!(
-        "the lift parse is a hypercase.Lift, and its product, {SHEET}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."
+        "the converter parse is a hypercase.Converter, and its product, {SHEET}, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."
     );
     refused(&want, || {
         vec![sheet_type().into(), own([to_sheet().into()]).into()]

@@ -11,17 +11,17 @@ use jenny::fs::Fs;
 use jenny::{Files, r#for};
 
 use super::{Origin, RangeFault, base_origin, line_count, made_origin, overlay_origin};
-use crate::FileLift;
+use crate::FileConverter;
 use crate::archive::{Archive, InputKind, Name, Outcome, Section, VariantInput, View};
 use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
 use crate::run::{AnInput, Runner, call};
 use crate::stages::{CorpusPlan, key};
-use crate::suite::{RegisteredLift, RegisteredType, Ty};
+use crate::suite::{RegisteredConverter, RegisteredType, Ty};
 
 // The types of TestOrigins' plan: a corpus type, and the products of two
-// file lifts, a from the corpus type and b from a's product.
+// file converters, a from the corpus type and b from a's product.
 struct OriginIn(CorpusView);
 struct OriginA(CorpusView);
 struct OriginB(CorpusView);
@@ -73,8 +73,8 @@ const KIND_MADE: &str = "made";
 const KIND_COMMITTED: &str = "committed";
 
 /// Where a case of each kind commits a file of each status, with no bytes
-/// lift on the path: the base's in/, or the input's own in/. A deleted file
-/// has none.
+/// converter on the path: the base's in/, or the input's own in/. A deleted
+/// file has none.
 fn own_section(kind: &str, status: &str) -> &'static str {
     match (kind, status) {
         (KIND_BASE, INHERITED) => "in/",
@@ -98,10 +98,10 @@ fn copies(view: &View) -> Result<Files, jenny::Error> {
     Ok(out)
 }
 
-/// A file lift from In to Out whose product copies its input view.
-fn copy_lift<In: CorpusType, Out: CorpusType>(name: &'static str) -> Rc<RegisteredLift> {
+/// A file converter from In to Out whose product copies its input view.
+fn copy_converter<In: CorpusType, Out: CorpusType>(name: &'static str) -> Rc<RegisteredConverter> {
     let j = r#for::<In>([]).new(name, |input: &In| copies(input.view()));
-    let l: FileLift<In, Out> = FileLift {
+    let l: FileConverter<In, Out> = FileConverter {
         name: Name::new(name),
         description: String::new(),
         outputs: Vec::new(),
@@ -115,7 +115,7 @@ fn copy_lift<In: CorpusType, Out: CorpusType>(name: &'static str) -> Rc<Register
         }),
         product_type: PhantomData,
     };
-    let mut l = l.lift();
+    let mut l = l.converter();
     l.owned = true;
     Rc::new(l)
 }
@@ -132,12 +132,12 @@ fn corpus_type<T: CorpusType>() -> Rc<RegisteredType> {
 }
 
 /// TestOrigins: the origin of the value a case reads names, for each file
-/// of the view the value comes from, the section the archive commits it
-/// in: where a normal run reads it, and where an update writes it. It is
+/// of the view the value comes from, the section the archive commits it in:
+/// where a normal run reads it, and where an update writes it. It is
 /// generated over every kind of input, every status of a path against the
-/// base, zero, one and two file lifts on the path, and both runs, and
-/// checked against own_section: past a file lift, every file is the last
-/// one's product's, under <prefix>via/<lift>/.
+/// base, zero, one and two file converters on the path, and both runs, and
+/// checked against own_section: past a file converter, every file is the
+/// last one's product's, under <prefix>via/<converter>/.
 #[test]
 fn test_origins() {
     let (t_in, t_a, t_b) = (
@@ -145,8 +145,8 @@ fn test_origins() {
         Ty::of::<OriginA>(),
         Ty::of::<OriginB>(),
     );
-    let la = copy_lift::<OriginIn, OriginA>("a");
-    let lb = copy_lift::<OriginA, OriginB>("b");
+    let la = copy_converter::<OriginIn, OriginA>("a");
+    let lb = copy_converter::<OriginA, OriginB>("b");
     let p = Rc::new(CorpusPlan {
         root: corpus_type::<OriginIn>(),
         producer: HashMap::from([(t_a, la.clone()), (t_b, lb.clone())]),
@@ -158,7 +158,7 @@ fn test_origins() {
         (key(&lb), corpus_type::<OriginB>()),
     ]);
     let consumes = [t_in, t_a, t_b];
-    let last_lift = ["", "a", "b"];
+    let last_converter = ["", "a", "b"];
 
     let base: BTreeMap<String, String> = [("sheet/a", "1\n"), ("sheet/b", "2\n")]
         .into_iter()
@@ -215,7 +215,7 @@ fn test_origins() {
                     continue; // an update stages a perturbation's variant on what it makes
                 }
                 for n in 0..3 {
-                    let name = format!("{kind}/{status}/lifts{n}/update{update}");
+                    let name = format!("{kind}/{status}/converters{n}/update{update}");
                     cases += 1;
                     let st = Staged {
                         name: &name,
@@ -234,7 +234,7 @@ fn test_origins() {
                     let want: Vec<String> = view.keys().cloned().collect();
                     assert_eq!(paths, want, "{name}: the view's paths");
                     for (path, st) in &status_of {
-                        let mut want = format!("{prefix}via/{}/{path}", last_lift[n]);
+                        let mut want = format!("{prefix}via/{}/{path}", last_converter[n]);
                         if n == 0 {
                             want = format!("{}{path}", own_section(kind, st));
                         }
@@ -279,16 +279,16 @@ struct Staged<'a> {
 }
 
 impl Staged<'_> {
-    /// Stages the case as a run does, with the file lifts on the plan's
-    /// path to typ, and returns the origin of the value it reaches. The
-    /// archive holds the base and the variant's sections, and, for a
-    /// normal run, what an update writes for each file lift: its accepted
-    /// outcome, and its product, which copies its input view. Go:
+    /// Stages the case as a run does, with the file converters on the
+    /// plan's path to typ, and returns the origin of the value it reaches.
+    /// The archive holds the base and the variant's sections, and, for a
+    /// normal run, what an update writes for each file converter: its
+    /// accepted outcome, and its product, which copies its input view. Go:
     /// stageOrigin.
     fn origin(
         &self,
         p: &Rc<CorpusPlan>,
-        products: &HashMap<*const RegisteredLift, Rc<RegisteredType>>,
+        products: &HashMap<*const RegisteredConverter, Rc<RegisteredType>>,
         typ: Ty,
     ) -> Option<Rc<Origin>> {
         let (name, kind, prefix) = (self.name, self.kind, self.prefix);
@@ -375,12 +375,12 @@ impl Staged<'_> {
             seen: Default::default(),
             state: RefCell::new(None),
             tr: None,
-            lift_cleanups: RefCell::new(Vec::new()),
+            converter_cleanups: RefCell::new(Vec::new()),
         };
         c.set_view(&r, p, from);
         match c.state().stage(&r, &c, typ) {
             Ok((_, got)) => Some(got),
-            Err(stop) => panic!("{name}: lifting stopped at {}", stop.failed),
+            Err(stop) => panic!("{name}: converting stopped at {}", stop.failed),
         }
     }
 }

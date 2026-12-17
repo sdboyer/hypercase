@@ -33,17 +33,17 @@ func TestStated(t *testing.T) {
 	}
 }
 
-// TestLiftInputsRoundTrip: a file lift's output and product declarations
-// reach the framework through its registered form, and each keeps its Inputs: an
-// InputsFunc that the framework calls as the lift declared it, AllInputs,
-// FromPositions, and none.
-func TestLiftInputsRoundTrip(t *testing.T) {
+// TestConverterInputsRoundTrip: a file converter's output and product
+// declarations reach the framework through its registered form, and each
+// keeps its Inputs: an InputsFunc that the framework calls as the converter
+// declared it, AllInputs, FromPositions, and none.
+func TestConverterInputsRoundTrip(t *testing.T) {
 	type in struct{ fs.FS }
 	type out struct{ fs.FS }
 	mapped := decl.InputsFunc(func(_ fs.FS, p string) ([]decl.Range, error) {
 		return []decl.Range{{Path: "src/" + p, Start: 1, End: 2}}, nil
 	})
-	l := FileLift[in, out]{
+	l := FileConverter[in, out]{
 		Name: "l",
 		Outputs: []decl.Output{
 			{Pattern: "error.txt", Description: "Why.", Inputs: decl.FromPositions},
@@ -58,7 +58,7 @@ func TestLiftInputsRoundTrip(t *testing.T) {
 		Run: func(*T, in) (jenny.Files, error) { return nil, nil },
 	}
 	for _, owned := range []bool{true, false} {
-		got := l.lift(owned)
+		got := l.converter(owned)
 		check := func(what string, got, want []decl.Output) {
 			if len(got) != len(want) {
 				t.Fatalf("owned %v: %s: %d declarations, want %d", owned, what, len(got), len(want))

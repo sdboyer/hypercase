@@ -68,8 +68,8 @@ pub enum Outcome {
     },
     /// The test panicked, after it read these flaws.
     Panicked { reads: BTreeSet<Name> },
-    /// Lifting stopped, at the named lift.
-    Stopped { lift: Name },
+    /// Converting stopped, at the named converter.
+    Stopped { converter: Name },
     /// The probe said the input is not for the test, for this reason.
     Skipped { reason: Detail },
 }
@@ -86,7 +86,7 @@ impl Outcome {
         }
     }
 
-    /// The outcome's detail: a classifier's, the lift where lifting
+    /// The outcome's detail: a classifier's, the converter where converting
     /// stopped, or the probe's reason. A panicked outcome has none.
     pub fn detail(&self) -> Option<&[u8]> {
         match self {
@@ -94,7 +94,7 @@ impl Outcome {
                 detail.as_ref().map(Detail::as_bytes)
             }
             Outcome::Panicked { .. } => None,
-            Outcome::Stopped { lift } => Some(lift.as_str().as_bytes()),
+            Outcome::Stopped { converter } => Some(converter.as_str().as_bytes()),
             Outcome::Skipped { reason } => Some(reason.as_bytes()),
         }
     }
@@ -128,7 +128,7 @@ impl Outcome {
     /// failed
     /// failed <detail>
     /// panicked
-    /// stopped <lift>
+    /// stopped <converter>
     /// skipped <reason>
     /// codes <code> <code>
     /// reads <flaw> <flaw>
@@ -326,14 +326,14 @@ impl Parts<'_> {
         if !self.detail.is_empty() {
             check_detail(self.detail)?;
         }
-        let lift = std::str::from_utf8(self.detail).ok();
+        let converter = std::str::from_utf8(self.detail).ok();
         match *state {
             PANICKED if !self.detail.is_empty() => Err(jenny::Error::new("panicked has no detail")),
             STOPPED if self.detail.is_empty() => Err(jenny::Error::new(
-                "stopped is followed by the lift where lifting stopped",
+                "stopped is followed by the converter where converting stopped",
             )),
-            STOPPED if !lift.is_some_and(valid_name) => Err(jenny::Error::new(format!(
-                "stopped is followed by the lift where lifting stopped, and {} is no lift's name",
+            STOPPED if !converter.is_some_and(valid_name) => Err(jenny::Error::new(format!(
+                "stopped is followed by the converter where converting stopped, and {} is no converter's name",
                 quote_bytes(self.detail)
             ))),
             SKIPPED if self.detail.is_empty() => Err(jenny::Error::new(
@@ -378,10 +378,10 @@ impl Parts<'_> {
             },
             b"panicked" => Outcome::Panicked { reads: reads() },
             b"stopped" => Outcome::Stopped {
-                lift: std::str::from_utf8(self.detail)
+                converter: std::str::from_utf8(self.detail)
                     .ok()
                     .and_then(Name::parse)
-                    .expect("a checked lift's name"),
+                    .expect("a checked converter's name"),
             },
             _ => Outcome::Skipped {
                 reason: Detail(self.detail.to_vec()),

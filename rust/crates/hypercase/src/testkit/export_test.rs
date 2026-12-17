@@ -13,26 +13,26 @@ use super::{Claims, Observed, strs};
 #[test]
 fn a_record_holds_the_first_six_fields_and_what_else_is_set() {
     let o = Observed {
-        record: "lift".to_owned(),
+        record: "converter".to_owned(),
         ..Observed::default()
     };
     assert_eq!(
         String::from_utf8(o.marshal()).unwrap(),
-        r#"{"record":"lift","update":false,"pkg":"","input":"","prefix":"","test":""}"#
+        r#"{"record":"converter","update":false,"pkg":"","input":"","prefix":"","test":""}"#
     );
     let o = Observed {
-        record: "lift".to_owned(),
+        record: "converter".to_owned(),
         update: true,
         pkg: "p".to_owned(),
         input: "corpus/a".to_owned(),
         prefix: "perturbation/t/".to_owned(),
-        lift: "l".to_owned(),
+        converter: "l".to_owned(),
         as_update: true,
         ..Observed::default()
     };
     assert_eq!(
         String::from_utf8(o.marshal()).unwrap(),
-        r#"{"record":"lift","update":true,"pkg":"p","input":"corpus/a","prefix":"perturbation/t/","test":"","lift":"l","asUpdate":true}"#
+        r#"{"record":"converter","update":true,"pkg":"p","input":"corpus/a","prefix":"perturbation/t/","test":"","converter":"l","asUpdate":true}"#
     );
 }
 
@@ -70,7 +70,7 @@ fn fields_are_in_go_order_by_their_tags() {
             ..Claims::default()
         }),
         declined: true,
-        lift: "l".to_owned(),
+        converter: "l".to_owned(),
         as_update: true,
     };
     assert_eq!(
@@ -81,7 +81,7 @@ fn fields_are_in_go_order_by_their_tags() {
             r#""product":{"sheet/p":"2"},"markedWithFiles":true,"onValue":true,"view":{"sheet/v":"3"},"#,
             r#""root":{"sheet/r":"4"},"path":["b","a"],"failed":true,"kind":2,"file":"out/echo/f","#,
             r#""body":"b","closing":"c","default":"d","form":"staged","this":"runs","#,
-            r#""claims":{"does":"runs"},"declined":true,"lift":"l","asUpdate":true}"#,
+            r#""claims":{"does":"runs"},"declined":true,"converter":"l","asUpdate":true}"#,
         )
     );
     assert_eq!(Observed::parse(&o.marshal()).unwrap(), o, "the round trip");

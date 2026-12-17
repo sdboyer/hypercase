@@ -16,8 +16,8 @@ use crate::register::refuse;
 use crate::run::{
     AnInput, Called, ERROR_FILE, FAILURE_FILE, Hooks, OUTCOME_FILE, Runner, and_list, call,
 };
-use crate::stages::{LiftRun, nothing};
-use crate::suite::{RegisteredLift, Test};
+use crate::stages::{ConverterRun, nothing};
+use crate::suite::{RegisteredConverter, Test};
 
 /// What an output declaration's Inputs states. Go: statement, whose
 /// statesOther, a value of decl.Inputs' kind that is none of its
@@ -73,13 +73,13 @@ pub(crate) fn check_inputs(kind: &str, name: &str, outputs: &[Output]) {
     }
 }
 
-/// Refuses the Inputs of a file lift's product declarations that break a
-/// rule of their own.
-pub(crate) fn check_product_inputs(l: &RegisteredLift) {
+/// Refuses the Inputs of a file converter's product declarations that break
+/// a rule of their own.
+pub(crate) fn check_product_inputs(l: &RegisteredConverter) {
     for o in &l.product {
         if stated(o.inputs.as_ref()) == Statement::Positions {
             refuse(&format!(
-                "the lift {} declares the product file {} with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.",
+                "the converter {} declares the product file {} with Inputs: decl.FromPositions, and Positions finds where an error points, which a product file never holds. Give it a decl.InputsFunc or decl.AllInputs.",
                 l.name,
                 quote(&o.pattern)
             ));
@@ -89,7 +89,7 @@ pub(crate) fn check_product_inputs(l: &RegisteredLift) {
 
 impl Runner {
     /// Fails the run on output declarations that state no Inputs, and on
-    /// FromPositions where the project has no Positions. A used lift's
+    /// FromPositions where the project has no Positions. A used converter's
     /// declarations are checked here, as no package that owns it may be
     /// run. Go: checkStatements.
     pub(crate) fn check_statements(&self, t: &mut NodeRun<'_>) {
@@ -123,14 +123,14 @@ impl Runner {
                 }
             }
         };
-        for l in &self.lifts {
+        for l in &self.converters {
             if !l.owned {
-                check(t, "lift", &l.name, &l.outputs);
+                check(t, "converter", &l.name, &l.outputs);
             }
             for o in &l.product {
                 if stated(o.inputs.as_ref()) == Statement::None {
                     t.error(format_args!(
-                        "the lift {} declares the product file {} with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.",
+                        "the converter {} declares the product file {} with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.",
                         l.name, o.pattern
                     ));
                 }
@@ -158,7 +158,7 @@ impl Runner {
 pub(crate) struct Origin {
     pub(crate) view: View,
     /// The section prefix of the view's files: the base's in/, or a bytes
-    /// lift's product's via/<lift>/ after the case's prefix.
+    /// converter's product's via/<converter>/ after the case's prefix.
     pub(crate) dir: String,
     /// The section prefix of the files the case lays over its base: its
     /// own in/.
@@ -218,8 +218,13 @@ pub(crate) fn made_origin(v: &PlannedVariant, prefix: &str) -> Origin {
     }
 }
 
-/// A file lift's product's origin: every file under the lift's via/.
-pub(crate) fn via_origin(l: &RegisteredLift, prefix: &str, product: &BTreeMap<String, Vec<u8>>) -> Origin {
+/// A file converter's product's origin: every file under the converter's
+/// via/.
+pub(crate) fn via_origin(
+    l: &RegisteredConverter,
+    prefix: &str,
+    product: &BTreeMap<String, Vec<u8>>,
+) -> Origin {
     Origin {
         view: View::new(product.clone()),
         dir: l.via_dir(prefix),
@@ -350,7 +355,7 @@ pub(crate) fn line_count(data: &[u8]) -> usize {
 }
 
 /// A file a case's inputs file maps: its path under out/<test>/, or in a
-/// file lift's product, its section, and its declaration.
+/// file converter's product, its section, and its declaration.
 struct Mapped<'a> {
     rel: String,
     section: String,
@@ -377,7 +382,7 @@ impl Runner {
         files: &BTreeMap<String, Vec<u8>>,
         unjudged: &BTreeSet<String>,
         out: &Called,
-        lr: Option<&LiftRun>,
+        lr: Option<&ConverterRun>,
     ) -> (Vec<u8>, bool, bool) {
         if !unjudged.is_empty() || lr.is_some_and(|lr| !lr.problems.is_empty()) {
             return (Vec::new(), false, false);
@@ -395,7 +400,7 @@ impl Runner {
             });
         }
         if let Some(lr) = lr {
-            let l = test.lift.as_ref().expect("a lift's test");
+            let l = test.converter.as_ref().expect("a converter's test");
             for p in lr.product.keys() {
                 each.push(Mapped {
                     rel: p.clone(),
@@ -423,7 +428,7 @@ impl Runner {
                 ranges: Vec::new(),
             };
             if f.product {
-                let l = test.lift.as_ref().expect("a lift's test");
+                let l = test.converter.as_ref().expect("a converter's test");
                 m.path = format!("{}{}", l.via_dir(""), f.rel).into_bytes();
             }
             let mut ranges = Vec::new();
