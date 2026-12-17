@@ -536,7 +536,7 @@
           // An input only the base has stands in for itself, its variants
           // the base's.
           const gin = goneInputs.get(io.archive);
-          const input = { archive: gin.archive, corpus: gin.corpus, name: gin.name, variants: gin.variants };
+          const input = { archive: gin.archive, corpus: gin.corpus, name: gin.name, address: gin.address, variants: gin.variants };
           const vOpen = expandable('v', io.archive) && S.vo.has(io.archive);
           if (S.mode === 'align') {
             const gv = gin.variants.find(x => alignKey(x) === S.align);
