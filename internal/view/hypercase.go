@@ -120,9 +120,11 @@ type Reach struct {
 // hypercases.
 type Input struct {
 	Corpus string `json:"corpus"`
-	// Archive is the archive's path, and Name its name.
+	// Archive is the archive's path, and Name its name. Address is the
+	// address of its base, <corpus>/<name>, as archive.CaseID writes it.
 	Archive string `json:"archive"`
 	Name    string `json:"name"`
+	Address string `json:"address"`
 	// Variants are the input's variant axis: the base, then its
 	// hand-written variants, in the corpus's row order, then the corpus
 	// type's perturbations, by name, each the variant it made, or the
@@ -664,7 +666,7 @@ func newInputs(g graph, corpus Corpus, tests []string, decls map[string]Test, se
 func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[string]Test, secs map[string]Section) Input {
 	first := rows[0].ID
 	at := archive.NewCaseID(first.Corpus(), first.Archive(), archive.InputID{}, "")
-	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: first.Archive(), Variants: []Variant{}, Hypercases: []Hypercase{}}
+	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: first.Archive(), Address: at.String(), Variants: []Variant{}, Hypercases: []Hypercase{}}
 	made := map[string]*Row{}
 	for i, r := range rows {
 		if r.Kind == PerturbationVariant {

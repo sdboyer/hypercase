@@ -197,13 +197,15 @@ pub struct GoneVariant {
 }
 
 /// An input only the base has: its corpus, its archive and its name, its
-/// row group's type at the base, and its variants there.
+/// address, as [`Input::address`](super::Input::address) gives it, its row
+/// group's type at the base, and its variants there.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct GoneInput {
     pub corpus: String,
     pub archive: String,
     pub name: String,
+    pub address: String,
     pub r#type: String,
     pub variants: Vec<GoneVariant>,
 }
@@ -749,6 +751,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
                 corpus: input.corpus.clone(),
                 archive: input.archive.clone(),
                 name: input.name.clone(),
+                address: input.address.clone(),
                 r#type: g.r#type.clone(),
                 variants: Vec::new(),
             };

@@ -168,12 +168,12 @@ func (m *Model) AddTodo() {
 	t := &todoer{m: m, taken: map[[2]string]bool{}, missing: map[string]bool{}, misplaced: map[string]bool{}, lists: map[string]*TodoList{}, rows: rowsByInput(m), names: map[string]string{}}
 	if m.Changes != nil {
 		for _, gi := range m.Changes.Inputs {
-			t.names[gi.Archive] = gi.Corpus + "/" + gi.Name
+			t.names[gi.Archive] = gi.Address
 		}
 	}
 	for _, g := range m.Matrix.Rows {
 		for _, in := range g.Inputs {
-			t.names[in.Archive] = in.Corpus + "/" + in.Name
+			t.names[in.Archive] = in.Address
 		}
 	}
 	var gaps []TodoCase
@@ -312,7 +312,7 @@ func (t *todoer) add(kind, group string, issue *Segment, files []FileChange, tc 
 // member in their hypercase.
 func (t *todoer) newCase(in *Input, vi int, test string, mb Member) TodoCase {
 	v := in.Variants[vi]
-	tc := TodoCase{Archive: in.Archive, Name: in.Corpus + "/" + in.Name, Input: v.Input, id: v.id, Kind: v.Kind, Variant: v.Name, Test: test, Standing: mb.Standing}
+	tc := TodoCase{Archive: in.Archive, Name: in.Address, Input: v.Input, id: v.id, Kind: v.Kind, Variant: v.Name, Test: test, Standing: mb.Standing}
 	if row, ok := t.rows[v.Input]; ok && test != "" && mb.Opens {
 		if kase, ok := caseAt(row, test); ok {
 			tc.Address = kase.Address

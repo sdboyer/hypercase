@@ -145,11 +145,13 @@ type GoneVariant struct {
 }
 
 // A GoneInput is an input only the base has: its corpus, its archive and
-// its name, its row group's type at the base, and its variants there.
+// its name, its address, as Input.Address gives it, its row group's type
+// at the base, and its variants there.
 type GoneInput struct {
 	Corpus   string        `json:"corpus"`
 	Archive  string        `json:"archive"`
 	Name     string        `json:"name"`
+	Address  string        `json:"address"`
 	Type     string        `json:"type"`
 	Variants []GoneVariant `json:"variants"`
 }
@@ -557,7 +559,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 			if hinputs[in.Archive] != nil {
 				continue
 			}
-			gi := GoneInput{Corpus: in.Corpus, Archive: in.Archive, Name: in.Name, Type: g.Type, Variants: []GoneVariant{}}
+			gi := GoneInput{Corpus: in.Corpus, Archive: in.Archive, Name: in.Name, Address: in.Address, Type: g.Type, Variants: []GoneVariant{}}
 			for _, v := range in.Variants {
 				gi.Variants = append(gi.Variants, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name})
 			}

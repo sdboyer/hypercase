@@ -291,11 +291,11 @@
   const opens = m => !!m.opens;
   // declared reports whether one registry alone declares a test.
   const declared = test => { const c = decls.get(test); return !!c && !!c.kind && !c.conflict; };
-  // inputLabel names an input: by its archive's name, or by its base's
-  // address, which names its corpus too, where its row group has more than
-  // one corpus, whose names can repeat, given a base counting those of its
+  // inputLabel names an input: by its archive's name, or by its address,
+  // which names its corpus too, where its row group has more than one
+  // corpus, whose names can repeat, given a base counting those of its
   // inputs only the base has.
-  const inputLabel = input => { const f = inputs.get(input.archive); return (C ? manyCorpora.has(input.archive) : f && X.rows[f.g].corpora.length > 1) ? input.variants.find(v => v.kind === 'base').input : input.name; };
+  const inputLabel = input => { const f = inputs.get(input.archive); return (C ? manyCorpora.has(input.archive) : f && X.rows[f.g].corpora.length > 1) ? input.address : input.name; };
   // declinedText is a perturbation's reason for declining the base.
   const declinedText = reason => reason ? prose(esc(reason)) : fw('no reason', '', 'its declined section gives no reason');
   // noVariantN counts an input's, or an option's, perturbations that made

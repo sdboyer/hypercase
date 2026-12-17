@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"os"
@@ -1869,6 +1870,45 @@ func TestRowGroups(t *testing.T) {
 	}
 	if mark := eval[string](t, ctx, `getComputedStyle(document.querySelector('#matrix td.act'), '::after').content`); mark != "none" {
 		t.Errorf("an entry a click acts on has a mark in it, of the content %s, want none", mark)
+	}
+}
+
+// TestInputLabels: an input's row is named by its archive's name, or,
+// where its row group has inputs of more than one corpus, whose archives'
+// names can repeat, by the input's address, which names its corpus too.
+func TestInputLabels(t *testing.T) {
+	t.Parallel()
+	_, m := serve(t, toy(t), "")
+	const csvPrices, sheetPrices = "step11/testdata/csv/prices.txtar", "step11/testdata/sheet/prices.txtar"
+	ctx := tab(t)
+	labels := func() map[string]string {
+		got := map[string]string{}
+		for _, archive := range []string{csvPrices, sheetPrices} {
+			pop, _ := json.Marshal([]string{"input", archive})
+			got[archive] = eval[string](t, ctx, `(document.querySelector(`+jsString(`#matrix th.rh button.name[data-pop='`+string(pop)+`']`)+`) || {}).textContent || ''`)
+		}
+		return got
+	}
+	do(t, ctx, load(servePage(t, m)))
+	if got, want := labels(), map[string]string{csvPrices: "prices", sheetPrices: "prices"}; !maps.Equal(got, want) {
+		t.Errorf("each corpus in a row group of its own, the inputs are named %q, want %q", got, want)
+	}
+	// Given the sheet corpus's type, the csv corpus shares its row group.
+	var sheetType string
+	for _, c := range m.Corpora {
+		if c.Name == "sheet" {
+			sheetType = c.Type
+		}
+	}
+	for i := range m.Corpora {
+		if m.Corpora[i].Name == "csv" {
+			m.Corpora[i].Type = sheetType
+		}
+	}
+	m.Matrix = view.NewMatrix(m)
+	do(t, ctx, load(servePage(t, m)))
+	if got, want := labels(), map[string]string{csvPrices: "csv/prices", sheetPrices: "sheet/prices"}; !maps.Equal(got, want) {
+		t.Errorf("in a row group of two corpora, the inputs are named %q, want %q", got, want)
 	}
 }
 

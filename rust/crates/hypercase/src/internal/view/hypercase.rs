@@ -138,6 +138,8 @@ pub struct Input {
     pub archive: String,
     /// The archive's name.
     pub name: String,
+    /// The address of its base, `<corpus>/<name>`.
+    pub address: String,
     /// The input's variant axis: the base, then its hand-written variants,
     /// in the corpus's row order, then the corpus type's perturbations, by
     /// name, each the variant it made, or the perturbation's having
@@ -779,10 +781,12 @@ fn new_input(
     none: &Test,
     secs: Option<&BTreeMap<&str, &Section>>,
 ) -> Input {
+    let name = archive_name(&rows[0].archive);
     let mut input = Input {
         corpus: corpus.name.clone(),
         archive: rows[0].archive.clone(),
-        name: archive_name(&rows[0].archive),
+        address: format!("{}/{name}", corpus.name),
+        name,
         ..Input::default()
     };
     let mut base = None;

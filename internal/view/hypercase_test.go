@@ -407,7 +407,8 @@ func TestNewMatrixNoPaths(t *testing.T) {
 // hand-written variants, then every perturbation of its type, by name,
 // made, declined with the reason its declined section gives, or missing
 // where the archive has neither; each variant's input view is the base's
-// with its own in/ laid over it and its delete applied.
+// with its own in/ laid over it and its delete applied. The input's
+// address is its base's.
 func TestNewMatrixVariants(t *testing.T) {
 	m := NewMatrix(sheets())
 	divide := input(t, m, divideA)
@@ -421,6 +422,9 @@ func TestNewMatrixVariants(t *testing.T) {
 	}
 	if !reflect.DeepEqual(divide.Variants, want) {
 		t.Errorf("divide's variants\n got %+v\nwant %+v", divide.Variants, want)
+	}
+	if divide.Name != "divide" || divide.Address != "sheet/divide" {
+		t.Errorf("divide is named %q, at %q; want divide, at sheet/divide", divide.Name, divide.Address)
 	}
 	var loop []string
 	for _, v := range input(t, m, loopA).Variants {
@@ -570,8 +574,8 @@ func TestCompare(t *testing.T) {
 
 	ch := Compare(base, head, changes)
 	if want := []GoneInput{
-		{Corpus: "grid", Archive: wideA, Name: "wide", Type: "Grid", Variants: []GoneVariant{{Archive: wideA, Input: "grid/wide", Kind: Base}}},
-		{Corpus: "sheet", Archive: emptyA, Name: "empty", Type: "Sheet", Variants: []GoneVariant{{Archive: emptyA, Input: "sheet/empty", Kind: Base}, {Archive: emptyA, Input: "sheet/empty/perturbation/looped", ID: "perturbation/looped", Kind: PerturbationVariant, Name: "looped"}, {Archive: emptyA, Input: "sheet/empty/perturbation/renamed", ID: "perturbation/renamed", Kind: PerturbationVariant, Name: "renamed"}, {Archive: emptyA, Input: "sheet/empty/perturbation/spill", ID: "perturbation/spill", Kind: PerturbationVariant, Name: "spill"}}},
+		{Corpus: "grid", Archive: wideA, Name: "wide", Address: "grid/wide", Type: "Grid", Variants: []GoneVariant{{Archive: wideA, Input: "grid/wide", Kind: Base}}},
+		{Corpus: "sheet", Archive: emptyA, Name: "empty", Address: "sheet/empty", Type: "Sheet", Variants: []GoneVariant{{Archive: emptyA, Input: "sheet/empty", Kind: Base}, {Archive: emptyA, Input: "sheet/empty/perturbation/looped", ID: "perturbation/looped", Kind: PerturbationVariant, Name: "looped"}, {Archive: emptyA, Input: "sheet/empty/perturbation/renamed", ID: "perturbation/renamed", Kind: PerturbationVariant, Name: "renamed"}, {Archive: emptyA, Input: "sheet/empty/perturbation/spill", ID: "perturbation/spill", Kind: PerturbationVariant, Name: "spill"}}},
 	}; !reflect.DeepEqual(ch.Inputs, want) {
 		t.Errorf("inputs only the base has\n got %+v\nwant %+v", ch.Inputs, want)
 	}

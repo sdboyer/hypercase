@@ -877,7 +877,8 @@ fn file(path: &str, section: &str) -> InputFile {
 /// hand-written variants, then every perturbation of its type, by name,
 /// made, declined with the reason its declined section gives, or missing
 /// where the archive has neither; each variant's input view is the base's
-/// with its own in/ laid over it and its delete applied.
+/// with its own in/ laid over it and its delete applied. The input's
+/// address is its base's.
 #[test]
 fn test_new_matrix_variants() {
     let m = new_matrix(&sheets());
@@ -942,6 +943,11 @@ fn test_new_matrix_variants() {
         },
     ];
     assert_eq!(divide.variants, want, "divide's variants");
+    assert_eq!(
+        (divide.name.as_str(), divide.address.as_str()),
+        ("divide", "sheet/divide"),
+        "divide's name and address"
+    );
     let mut got = Vec::new();
     for v in input(&m, LOOP_A).variants {
         let reason = if let Some(d) = &v.declined {
@@ -1309,6 +1315,7 @@ fn test_compare() {
             corpus: "grid".to_owned(),
             archive: WIDE_A.to_owned(),
             name: "wide".to_owned(),
+            address: "grid/wide".to_owned(),
             r#type: "Grid".to_owned(),
             variants: vec![gone_variant(WIDE_A, "grid/wide", BASE, "")],
         },
@@ -1316,6 +1323,7 @@ fn test_compare() {
             corpus: "sheet".to_owned(),
             archive: EMPTY_A.to_owned(),
             name: "empty".to_owned(),
+            address: "sheet/empty".to_owned(),
             r#type: "Sheet".to_owned(),
             variants: vec![
                 gone_variant(EMPTY_A, "sheet/empty", BASE, ""),
