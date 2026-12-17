@@ -218,33 +218,41 @@ func TestText(t *testing.T) {
 }
 
 // TestMarkdown: the Markdown report of the sheets fixture, with a link to
-// a view, is the same on every run, and the golden records it.
+// a view, is its head alone, the same on every run: the head of the report
+// with no view, with the link before the revisions. With no view, the
+// report has its details. The goldens record both.
 func TestMarkdown(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
+	const link = "[The view of this change](<https://example.com/view/sheets.html>)\n\n"
 	args := []string{"report", "--format", "markdown", "--view-url", "https://example.com/view/sheets.html", a, b}
 	md := ok(t, g, "step09", args...)
 	if again := ok(t, g, "step09", args...); again != md {
 		t.Error("two runs over the same revisions wrote different reports")
 	}
 	golden(t, "sheets.md", md)
+	full := ok(t, g, "step09", "report", "--format", "markdown", a, b)
+	golden(t, "sheets-details.md", full)
+	if head, cut := strings.CutSuffix(strings.Replace(md, link, "", 1), "\n"); !cut || !strings.HasPrefix(full, head+"\n\n<details>") {
+		t.Errorf("the report with a view, less its link, is no head of the report with none, before its details:\n%s", md)
+	}
 }
 
-// TestMarkdownCut: the Markdown report of the sheets fixture, capped below
-// its length, keeps its state and its link, and stops its details before
-// the first entry that doesn't fit, with a line that says so and points
-// to the view. It is no longer than the cap.
+// TestMarkdownCut: the Markdown report of the sheets fixture, with no
+// view and capped below its length, keeps its state, and stops its details
+// before the first entry that doesn't fit, with a line that says so and
+// names the HTML page. It is no longer than the cap.
 func TestMarkdownCut(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
 	const limit = 1650
-	md := ok(t, g, "step09", "report", "--format", "markdown", "--view-url", "https://example.com/view/sheets.html", "--max-bytes", fmt.Sprint(limit), a, b)
+	md := ok(t, g, "step09", "report", "--format", "markdown", "--max-bytes", fmt.Sprint(limit), a, b)
 	if len(md) > limit {
 		t.Errorf("the report is %d bytes, over the cap of %d", len(md), limit)
 	}
 	// The golden records a known gap, #130: a rank's heading gives the
-	// rank's whole count, here bytes changed: 4, over the two of its cases
-	// shown before the details stop.
+	// rank's whole count, here bytes changed: 4, over the three of its
+	// cases shown before the details stop.
 	golden(t, "sheets-cut.md", md)
 }
 
