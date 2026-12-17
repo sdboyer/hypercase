@@ -121,21 +121,24 @@
 // update; the update that follows writes the sections again from the inputs
 // and the code. The archives are the inputs of each corpus the registries
 // that record the corpus root declare, as a run lists the corpus's
-// directory, and the *.txtar files directly in the other directories
-// directly under the corpus root's testdata/. In a corpus's directory, an
-// entry whose name Go ignores, one starting with . or _, is passed over,
-// but a temp file a write left, and every other entry must be an archive,
-// a regular file <name>.txtar whose name follows the naming rule. Nothing
-// under testdata/ that strip reaches, testdata/ itself included, is a
-// symbolic link: strip refuses one, as the root-package check does, and as
-// a run and the report do in each corpus they read. It doesn't reach into
-// a nested module or another corpus root. With no flags it strips every
-// archive, and removes the registries that record the corpus root and the
-// findings files in their packages' testdata/checks/. It keeps a package's
-// registry while a findings file of the package is left, so that strip run
-// again finds it, and every registry while it leaves a *.txtar file as it
-// was, for a problem of form, a failed write or a place that is no
-// archive's, so that strip run again reads the registries as this run did.
+// directory, and every other *.txtar file under the corpus root's
+// testdata/, as the root-package check finds them: directly in testdata/,
+// or in a directory of no declared corpus, at any depth, but not inside a
+// nested module or another corpus root. In a corpus's directory, an entry
+// whose name Go ignores, one starting with . or _, is passed over, but a
+// temp file a write left, and every other entry must be an archive, a
+// regular file <name>.txtar whose name follows the naming rule, so strip
+// lists a corpus's directory whole, and a nested module's go.mod there
+// fails it. Nothing under testdata/ that strip reaches, testdata/ itself
+// included, is a symbolic link: strip refuses one, as the root-package
+// check does, and as a run and the report do in each corpus they read. With
+// no flags it strips every archive, and removes the registries that record
+// the corpus root and the findings files in their packages'
+// testdata/checks/. It keeps a package's registry while a findings file of
+// the package is left, so that strip run again finds it, and every registry
+// while it leaves a *.txtar file as it was, for a problem of form, a failed
+// write or a place that is no archive's, so that strip run again reads the
+// registries as this run did.
 // --test limits it to a test's sections, at every level, and
 // --perturbation to those under a perturbation's variant,
 // perturbation/<name>/; given together, they limit it to the test's
