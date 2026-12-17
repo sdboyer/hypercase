@@ -542,6 +542,12 @@ func TestHypothesisUnsettled(t *testing.T) {
 	r = s.update("hyp-unsettled-none")
 	s.passes(r)
 	s.contains(r, "the hypothesis first-row-empty can't be evaluated yet: "+grid+later)
+	// An input that states it in a directory below another is named with
+	// its directory.
+	s.write("testdata/x/y/a.txtar", []byte("An input two directories down.\n-- in/do/a --\nx\n-- properties --\nfirst-row-empty\n"), "state first-row-empty two directories down")
+	r = s.update("hyp-unsettled-none")
+	s.passes(r)
+	s.contains(r, "the hypothesis first-row-empty can't be evaluated yet: "+none+", and grid/one and x/y/a, which it would classify, are inputs of no case, since no registry has a test over testdata/grid/ and testdata/x/y/. Register a test over each corpus, or run the update that writes its registry"+later)
 	s.done()
 }
 

@@ -225,7 +225,9 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 					}
 					var findings []string
 					var err error
-					uncovered := func(property string) ([]string, []string, error) { return r.uncoveredCorpora(others, cases, property) }
+					uncovered := func(property string) ([]string, []uncoveredInput, error) {
+						return r.uncoveredCorpora(others, cases, property)
+					}
 					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(cases), uncovered) })
 					// The module's update runs packages at once, so another
 					// package may write a registry this one has read after
@@ -356,6 +358,10 @@ func (r *runner) orphanFindings(t *testing.T) {
 	}
 }
 
+// An uncoveredInput is an input of no case: its corpus's directory under
+// testdata/, and its name, as a case's name gives it.
+type uncoveredInput struct{ dir, name string }
+
 // uncoveredCorpora names the directories under the corpus root's
 // testdata/ whose archives are inputs of no case, since no registry read
 // has a test over their corpus, and the inputs there, as walk.Inputs lists
@@ -363,7 +369,7 @@ func (r *runner) orphanFindings(t *testing.T) {
 // others are the other corpus roots below it, by path, as readCases gives
 // them. An entry of such a directory that walk.Inputs refuses is a
 // *walk.EntryError.
-func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property string) (dirs, stating []string, err error) {
+func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property string) (dirs []string, stating []uncoveredInput, err error) {
 	covered := map[string]bool{}
 	for _, c := range cases {
 		covered[c.Type] = true
@@ -396,11 +402,11 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 			}
 			a := archive.Parse(data)
 			if states(a.Properties()) {
-				stating = append(stating, archive.NewCaseID(dir, in.Name, archive.InputID{}, "").String())
+				stating = append(stating, uncoveredInput{dir, archive.NewCaseID(dir, in.Name, archive.InputID{}, "").String()})
 			}
 			for _, v := range a.Variants() {
 				if v.ID.Kind() == archive.Variant && states(v.Properties) {
-					stating = append(stating, archive.NewCaseID(dir, in.Name, v.ID, "").String())
+					stating = append(stating, uncoveredInput{dir, archive.NewCaseID(dir, in.Name, v.ID, "").String()})
 				}
 			}
 		}
