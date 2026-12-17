@@ -2,11 +2,15 @@ package hypercase_test
 
 import (
 	"bytes"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"testing"
 
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/report"
 )
 
 // TestFixtureRegistries checks each fixture package's committed registry
@@ -50,5 +54,34 @@ func TestFixtureRegistries(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestFixtureViewInPlace: a fixture is a module of its own as committed,
+// so hypercase view runs in its directory where it is, inside an outer
+// module as hypercase's fixtures are, and shows the fixture's corpus root.
+func TestFixtureViewInPlace(t *testing.T) {
+	t.Parallel()
+	const at = "testdata/fixtures/basic"
+	files := map[string]string{"go.mod": "module example.com/outer\n\ngo 1.27\n"}
+	err := fs.WalkDir(os.DirFS(filepath.FromSlash(at)), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(filepath.Join(filepath.FromSlash(at), filepath.FromSlash(p)))
+		files[path.Join(at, p)] = string(data)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := gittest.New(t)
+	g.Write(files)
+	m, err := report.BuildView(report.ViewOptions{Dir: filepath.Join(g.Dir, filepath.FromSlash(at)), Env: gittest.Env()})
+	if err != nil {
+		t.Fatalf("hypercase view in %s: %v", at, err)
+	}
+	if m.Root != at || len(m.Corpora) == 0 {
+		t.Errorf("hypercase view in %s shows the corpus root %q with %d corpora, want %s with its corpora", at, m.Root, len(m.Corpora), at)
 	}
 }

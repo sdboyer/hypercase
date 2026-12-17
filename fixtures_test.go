@@ -702,6 +702,7 @@ var fixturePackages = map[string][]fixturePkg{
 	"cant-hold":        {{".", "echo"}},
 	"changed":          {{".", "echo"}},
 	"descriptions":     {{".", "echo"}},
+	"empty":            nil, // a module and its root package, and nothing else
 	"error":            {{".", "echo"}},
 	"expected":         {{".", "judged"}},
 	"fatal":            {{".", "echo"}},

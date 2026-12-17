@@ -39,7 +39,7 @@ func TestRawForm(t *testing.T) {
 				raw = append(raw, fixturePkg{p.dir, r})
 			}
 		}
-		if len(raw) == len(pkgs) {
+		if len(pkgs) > 0 && len(raw) == len(pkgs) {
 			pairs = append(pairs, pair{fixture, pkgs, raw})
 		}
 	}
