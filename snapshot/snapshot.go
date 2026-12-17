@@ -210,7 +210,7 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 	if hooks.AfterMkdir != nil {
 		hooks.AfterMkdir(corpusDir)
 	}
-	file := filepath.Join(corpusDir, name+".txtar")
+	file := under(c, corpusRoot(c).Archive(typ.Dir, name))
 	if err := archive.CreateFile(lockPath(c), file, data); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return "", fmt.Errorf("%s exists, and Create never replaces an input.\nName the new input otherwise, or remove the archive first.", file)
