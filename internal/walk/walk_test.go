@@ -153,6 +153,16 @@ func TestInputsEntries(t *testing.T) {
 	if err := os.Symlink("a.txtar", filepath.Join(dir, "b.txtar")); err != nil {
 		t.Fatal(err)
 	}
+	// A corpus's directory that is a link to a directory of archives.
+	if err := os.Mkdir(filepath.Join(dir, "real"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "real", "a.txtar"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real", filepath.Join(dir, "sheet")); err != nil {
+		t.Fatal(err)
+	}
 	for _, tt := range []struct {
 		what string
 		fsys fs.FS
@@ -162,6 +172,8 @@ func TestInputsEntries(t *testing.T) {
 		{"a link on disk", os.DirFS(dir), ".", "b.txtar is no archive a run reads: it is a symbolic link, and an archive is a regular file.\nRemove it, or replace it with a copy of what it names, if it names anything."},
 		{"a link in a tree", fstest.MapFS{"sheet/a.txtar": {}, "sheet/b.txtar": {Mode: fs.ModeSymlink}}, "sheet", "sheet/b.txtar is no archive a run reads: it is a symbolic link, and an archive is a regular file.\nRemove it, or replace it with a copy of what it names, if it names anything."},
 		{"a named pipe", fstest.MapFS{"sheet/a.txtar": {}, "sheet/b.txtar": {Mode: fs.ModeNamedPipe}}, "sheet", "sheet/b.txtar is no archive a run reads: it is not a regular file, and an archive is one.\nMove it out of the corpus's directory, or delete it."},
+		{"a corpus's directory that is a link on disk", os.DirFS(dir), "sheet", "testdata/ holds no symbolic links: sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything."},
+		{"a corpus's directory that is a link in a tree", fstest.MapFS{"real/a.txtar": {}, "sheet": {Mode: fs.ModeSymlink, Data: []byte("real")}}, "sheet", "testdata/ holds no symbolic links: sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything."},
 	} {
 		got, err := Inputs(tt.fsys, tt.dir, false)
 		var e *EntryError

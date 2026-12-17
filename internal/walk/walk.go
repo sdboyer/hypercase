@@ -54,6 +54,10 @@ func Testdata(td string, others map[string]bool, file func(p string, d fs.DirEnt
 // for the word it gives for them.
 const LinkFix = "Remove %s, or replace it with a copy of what it names, if it names anything"
 
+// oneLink words why the one symbolic link under testdata/, named name, is
+// refused.
+func oneLink(name string) string { return "testdata/ holds no symbolic links: " + name + " is one" }
+
 // LinkReason words why the symbolic links [Testdata] returned for td are
 // refused, naming each with name, and gives the word [LinkFix] takes for
 // them: "it" for one, "each" for more. The root-package check, hypercase
@@ -64,7 +68,7 @@ func LinkReason(td string, links []string, name func(string) string) (reason, it
 	case len(links) == 1 && links[0] == td:
 		return name(td) + " is a symbolic link, and a corpus root's testdata/ is a directory that holds none", "it"
 	case len(links) == 1:
-		return "testdata/ holds no symbolic links: " + name(links[0]) + " is one", "it"
+		return oneLink(name(links[0])), "it"
 	}
 	names := make([]string, len(links))
 	for i, l := range links {
@@ -175,12 +179,20 @@ type Input struct {
 // refuses any other entry, with an [*EntryError], as soon as it finds
 // it: a symbolic link, a directory, any other file that isn't a regular
 // one, a file whose name doesn't end in .txtar, and one whose archive's
-// name breaks the naming rule. A dir that doesn't exist lists no input.
+// name breaks the naming rule. A dir that doesn't exist lists no input,
+// and one that is itself a symbolic link, as [fs.Lstat] tells, is refused,
+// and nothing is read through it.
 func Inputs(fsys fs.FS, dir string, inFlight bool) ([]Input, error) {
-	entries, err := fs.ReadDir(fsys, dir)
-	if errors.Is(err, fs.ErrNotExist) {
+	fi, err := fs.Lstat(fsys, dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		return nil, nil
+	case err != nil:
+		return nil, err
+	case fi.Mode()&fs.ModeSymlink != 0:
+		return nil, &EntryError{Path: dir, Dir: true, Reason: "it is a symbolic link", Fix: fmt.Sprintf(LinkFix, "it")}
 	}
+	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -213,9 +225,12 @@ func Inputs(fsys fs.FS, dir string, inFlight bool) ([]Input, error) {
 }
 
 // An EntryError says why an entry of a corpus's directory is no input,
-// and what to do about it.
+// or why the directory itself is listed by no reader, and what to do about
+// it.
 type EntryError struct {
-	Path string // the entry's path in the tree listed
+	Path string // the entry's path in the tree listed, or the directory's
+	// Dir says the directory itself is refused: it is a symbolic link.
+	Dir bool
 	// Reason says why the entry is no archive a run reads, or is "" for
 	// a temp file a write left.
 	Reason string
@@ -223,9 +238,14 @@ type EntryError struct {
 }
 
 // What says what the entry is, naming it name: a temp file left by a
-// write that was cut short, or no archive a run reads, and why.
+// write that was cut short, or no archive a run reads, and why; or, for
+// the directory itself, a symbolic link, in the words [LinkReason] gives
+// one.
 func (e *EntryError) What(name string) string {
-	if e.Reason == "" {
+	switch {
+	case e.Dir:
+		return oneLink(name)
+	case e.Reason == "":
 		return name + " is a temp file left by a write that was cut short"
 	}
 	return name + " is no archive a run reads: " + e.Reason

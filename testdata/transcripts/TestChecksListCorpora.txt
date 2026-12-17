@@ -83,6 +83,54 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
 FAIL
 [exit 1]
 $ rm testdata/rows/notes.md  # the file removed again
+# testdata/rows moves to shared/, and a symbolic link to ../shared/rows.d takes its place
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
+    testdata/ holds no symbolic links: testdata/rows is one, so the update wrote nothing.
+        Remove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ go test  # hyp-unsettled
+    testdata/ holds no symbolic links: testdata/rows is one.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    the hypothesis circular can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    the hypothesis circular-stated can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    the hypothesis rowed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    the hypothesis shown can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    the hypothesis shown-parsed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/circular
+        --- FAIL: TestCorpus/checks/circular-stated
+        --- FAIL: TestCorpus/checks/rowed
+        --- FAIL: TestCorpus/checks/shown
+        --- FAIL: TestCorpus/checks/shown-parsed
+FAIL
+[exit 1]
+# testdata/rows moves back, in place of the link
 $ edit testdata/grid/one.txtar  # a corpus no test runs over
 $ edit testdata/grid/notes.md  # a file that is no archive, in a corpus no test runs over
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none

@@ -555,7 +555,8 @@ func TestHypothesisUnsettled(t *testing.T) {
 // they read as the run does. A file that is no archive in testdata/rows/,
 // which only ./b's count tests, fails each check of the root package in an
 // update, where the root-package check doesn't run, though no test of the
-// package runs over the corpus. One in testdata/grid/, a corpus no test
+// package runs over the corpus, and so does a symbolic link in place of
+// that directory in a normal run. One in testdata/grid/, a corpus no test
 // runs over, fails a hypothesis that looks there for an input that states
 // its property.
 func TestChecksListCorpora(t *testing.T) {
@@ -571,6 +572,16 @@ func TestChecksListCorpora(t *testing.T) {
 	s.fails(s.update("hyp-unsettled"), "the hypothesis rowed can't read its cases: "+fmt.Sprintf(notes, "rows")+". No check runs, and an update writes no findings."+fix)
 	s.unchanged(before)
 	s.remove("testdata/rows/notes.md", "the file removed again")
+
+	// A symbolic link in place of the corpus's directory: an update's walk
+	// of testdata/ refuses it before anything runs, and a normal run's
+	// checks list nothing through it.
+	before = s.snapshot()
+	s.link("testdata/rows", "")
+	s.fails(s.update("hyp-unsettled"), "testdata/ holds no symbolic links: testdata/rows is one, so the update wrote nothing.\nRemove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.")
+	s.fails(s.normal("hyp-unsettled"), "the hypothesis rowed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.\nRemove it, or replace it with a copy of what it names, if it names anything.")
+	s.unlink("testdata/rows")
+	s.unchanged(before)
 
 	s.write("testdata/grid/one.txtar", []byte("An input of a corpus no test runs over.\n-- in/do/a --\nx\n"), "a corpus no test runs over")
 	s.write("testdata/grid/notes.md", []byte("Notes.\n"), "a file that is no archive, in a corpus no test runs over")

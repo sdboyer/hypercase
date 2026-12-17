@@ -301,6 +301,30 @@ func TestCorpusEntryRefused(t *testing.T) {
 	ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
 }
 
+// TestCorpusDirLink: a corpus's directory that is a symbolic link, to a
+// directory of archives elsewhere in the repository, fails the report at
+// <b> and the view of the working tree, as the run's listing refuses it,
+// rather than showing the corpus with no archives.
+func TestCorpusDirLink(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	files := module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	g.Write(files)
+	base := g.Commit("the module")
+	if err := os.Rename(filepath.Join(g.Dir, "testdata", "sheet"), filepath.Join(g.Dir, "shared")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "shared"), filepath.Join(g.Dir, "testdata", "sheet")); err != nil {
+		t.Fatal(err)
+	}
+	head := g.Commit("the corpus's directory, moved, and a link in its place")
+	what := func(rev string) string {
+		return "testdata/ holds no symbolic links: testdata/sheet at " + rev + " is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n"
+	}
+	fails(t, g, "", 1, []string{"report", base, head}, "hypercase report: "+what(head))
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+what("the working tree"))
+}
+
 // TestUnreadBaseOnlyFormat: only a registry of the corpus root at <a> of a
 // format this hypercase doesn't read leaves <a> unread. One beside others
 // leaves the whole of <a> unread, so a case whose outcome differs there
