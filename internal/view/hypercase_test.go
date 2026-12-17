@@ -403,6 +403,41 @@ func TestNewMatrixNoPaths(t *testing.T) {
 	}
 }
 
+// TestNewMatrixReadsIDs: the view takes an input's corpus, archive and
+// variant from the address the loader gives its row, as ID, and parses no
+// name it is given. So a row whose name the address grammar refuses, by a
+// model written by hand, still gives its input, its variant, its case's
+// address and its perturbation's missing variant, each by its ID.
+func TestNewMatrixReadsIDs(t *testing.T) {
+	const a = "testdata/Sheet/x.txtar"
+	at := func(id archive.InputID) archive.CaseID { return archive.NewCaseID("Sheet", "x", id, "") }
+	calc := Case{Test: "calc", Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}
+	m := &Model{
+		Types: []Type{{ID: "Sheet", Corpus: "Sheet"}},
+		Tests: []Test{{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"Sheet"}, Paths: []Path{{Corpus: "Sheet", Converters: []string{}}}}},
+		Corpora: []Corpus{{
+			Name: "Sheet", Type: "Sheet", Perturbations: []Perturbation{{Name: "looped", Gives: []string{}, Keeps: []string{}, Owner: "sheets"}}, Tests: []string{"calc"},
+			Rows: []Row{
+				{Input: "Sheet/x", ID: at(archive.InputID{}), Archive: a, Kind: Base, Flaws: []Stated{}, Cases: []Case{calc}},
+				{Input: "Sheet/x/variant/v", ID: at(archive.VariantID("v")), Archive: a, Prefix: "variant/v/", Kind: HandVariant, Name: "v", Flaws: []Stated{}, Cases: []Case{calc}},
+			},
+		}},
+		Archives: []Archive{{Path: a, Sections: []Section{{Name: "in/sheet/A1", Data: "1\n"}, {Name: "variant/v/in/sheet/A1", Data: "2\n"}}}},
+	}
+	m.AddStages()
+	in := input(t, NewMatrix(m), a)
+	var got []string
+	for _, v := range in.Variants {
+		got = append(got, v.Input+" "+v.ID)
+	}
+	if want := []string{"Sheet/x ", "Sheet/x/variant/v variant/v", "Sheet/x/perturbation/looped perturbation/looped"}; in.Name != "x" || in.Address != "Sheet/x" || !slices.Equal(got, want) {
+		t.Errorf("the input is %s, at %s, with the variants %q; want x, at Sheet/x, with %q", in.Name, in.Address, got, want)
+	}
+	if got := m.Corpora[0].Rows[1].Cases[0].Address; got != "Sheet/x/variant/v#calc" {
+		t.Errorf("the variant's case is at %q, want Sheet/x/variant/v#calc", got)
+	}
+}
+
 // TestNewMatrixVariants: an input's variant axis is its base, its
 // hand-written variants, then every perturbation of its type, by name,
 // made, declined with the reason its declined section gives, or missing
