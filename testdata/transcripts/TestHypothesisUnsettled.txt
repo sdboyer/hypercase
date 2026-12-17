@@ -398,3 +398,16 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
         --- PASS: TestCorpus/checks/shown
         --- PASS: TestCorpus/checks/shown-parsed
 PASS
+$ edit testdata/cells/sub/a.txtar  # state first-row-empty below a corpus a test runs over
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
+    testdata/cells/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
+        Move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ go test  # hyp-unsettled-none
+    testdata/cells/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
+        Move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]

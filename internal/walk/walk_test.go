@@ -51,6 +51,40 @@ func TestTestdata(t *testing.T) {
 	}
 }
 
+// TestArchivesOutside: the archives outside a set of corpora are the
+// files ending in .txtar that Testdata reaches, but those in the
+// directory of a corpus of the set or below it: one directly in
+// testdata/, one in the directory of a corpus not in the set, and one
+// two directories down from one, in the walk's order. It returns the
+// links and the error Testdata does.
+func TestArchivesOutside(t *testing.T) {
+	td := t.TempDir()
+	for _, f := range []string{"a.txtar", "grid/notes.md", "grid/z.txtar", "nested/go.mod", "nested/n.txtar", "other/o.txtar", "sheet/sub/y.txtar", "sheet/x.txtar", "sheetx/w.txtar", "x/y/v.txtar"} {
+		p := filepath.Join(td, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("sheet", filepath.Join(td, "link")); err != nil {
+		t.Fatal(err)
+	}
+	archives, links, err := ArchivesOutside(td, map[string]bool{filepath.Join(td, "other"): true}, map[string]bool{"sheet": true})
+	var got []string
+	for _, p := range archives {
+		rel, _ := filepath.Rel(td, p)
+		got = append(got, filepath.ToSlash(rel))
+	}
+	if want := []string{"a.txtar", "grid/z.txtar", "sheetx/w.txtar", "x/y/v.txtar"}; err != nil || !slices.Equal(got, want) || !slices.Equal(links, []string{filepath.Join(td, "link")}) {
+		t.Errorf("ArchivesOutside gave %q, with the links %q and the error %v; want %q, and the link", got, links, err, want)
+	}
+	if _, _, err := ArchivesOutside(filepath.Join(td, "missing"), nil, nil); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("ArchivesOutside of a missing directory gave the error %v, want one that it doesn't exist", err)
+	}
+}
+
 // TestTestdataLinks: Testdata follows no symbolic link, and returns each
 // one under testdata/, whatever it names and wherever it sits: a link to
 // a directory, to a file, to another corpus root, under testdata/checks/,

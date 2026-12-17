@@ -376,14 +376,14 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 	}
 	td := r.abs(r.root.Testdata())
 	found := map[string]bool{}
-	_, err = walk.Testdata(td, others, func(p string, d fs.DirEntry) {
-		dir := filepath.ToSlash(mustRel(td, filepath.Dir(p)))
-		if strings.HasSuffix(d.Name(), ".txtar") && dir != "." && !covered[dir] {
-			found[dir] = true
-		}
-	})
+	outside, _, err := walk.ArchivesOutside(td, others, covered)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, err
+	}
+	for _, p := range outside {
+		if dir := filepath.ToSlash(mustRel(td, filepath.Dir(p))); dir != "." {
+			found[dir] = true
+		}
 	}
 	states := func(stmts []archive.Statement) bool {
 		return slices.ContainsFunc(stmts, func(st archive.Statement) bool { return st.Property == property })

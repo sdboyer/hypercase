@@ -464,7 +464,9 @@ func TestHypothesisRootCheck(t *testing.T) {
 // stopped at parse, which the stale registry has on none of show's paths.
 // A hypothesis that classifies no input fails an update where no input of
 // no case would be classified, and the update skips it, and a normal run
-// fails on it, where one would be.
+// fails on it, where one would be. An archive below the directory of a
+// corpus a test runs over is none of these: the run refuses its
+// directory, and no check runs.
 func TestHypothesisUnsettled(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "hypotheses-shared")
@@ -548,6 +550,15 @@ func TestHypothesisUnsettled(t *testing.T) {
 	r = s.update("hyp-unsettled-none")
 	s.passes(r)
 	s.contains(r, "the hypothesis first-row-empty can't be evaluated yet: "+none+", and grid/one and x/y/a, which it would classify, are inputs of no case, since no registry has a test over testdata/grid/ and testdata/x/y/. Register a test over each corpus, or run the update that writes its registry"+later)
+	// One below the directory of a corpus a test runs over is no input of
+	// that corpus: the run refuses the directory it is in as it lists the
+	// corpus, and no check runs.
+	s.write("testdata/cells/sub/a.txtar", []byte("An input below a corpus a test runs over.\n-- in/do/a --\nx\n-- properties --\nfirst-row-empty\n"), "state first-row-empty below a corpus a test runs over")
+	below := "testdata/cells/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\n    Move it out of the corpus's directory, or delete it."
+	for _, r := range []result{s.update("hyp-unsettled-none"), s.normal("hyp-unsettled-none")} {
+		s.fails(r, below)
+		s.lacks(r, "first-row-empty", "checks")
+	}
 	s.done()
 }
 

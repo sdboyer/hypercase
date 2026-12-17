@@ -50,6 +50,26 @@ func Testdata(td string, others map[string]bool, file func(p string, d fs.DirEnt
 	return links, err
 }
 
+// ArchivesOutside returns each file under td, a corpus root's testdata/,
+// that [Testdata] reaches and whose name [root.ArchiveName] takes as an
+// archive's, but those in the directory of one of corpora, by its name,
+// or below it: an archive directly in td, or in a directory of no corpus
+// among them. They come in the walk's order. It returns what Testdata
+// returns besides: each symbolic link it reaches, and the walk's error.
+// It is the one rule of which archives lie outside a set of corpora,
+// which the root-package check, hypercase strip and a hypothesis's hint
+// share.
+func ArchivesOutside(td string, others, corpora map[string]bool) (archives, links []string, err error) {
+	links, err = Testdata(td, others, func(p string, d fs.DirEntry) {
+		dir := path.Dir(root.Rel(td, p))
+		top, _, _ := strings.Cut(dir, "/")
+		if _, ok := root.ArchiveName(d.Name()); ok && (dir == "." || !corpora[top]) {
+			archives = append(archives, p)
+		}
+	})
+	return archives, links, err
+}
+
 // LinkFix is the fix for the symbolic links [LinkReason] words: a format
 // for the word it gives for them.
 const LinkFix = "Remove %s, or replace it with a copy of what it names, if it names anything"
@@ -122,7 +142,7 @@ func (e *PathError) Error() string { return e.Reason + ". " + e.Fix }
 // corpus root.
 func ArchivePath(rel string) *PathError {
 	file := rel[strings.LastIndex(rel, "/")+1:]
-	name, isArchive := strings.CutSuffix(file, ".txtar")
+	name, isArchive := root.ArchiveName(file)
 	below, under := root.CutTestdata(rel)
 	parts := strings.Split(below, "/")
 	const nameOne = "Name an archive of the corpus root, testdata/<corpus>/<archive>.txtar under it"
@@ -199,7 +219,7 @@ func Inputs(fsys fs.FS, dir string, inFlight bool) ([]Input, error) {
 	var inputs []Input
 	for _, e := range entries {
 		p := path.Join(dir, e.Name())
-		name, isArchive := strings.CutSuffix(e.Name(), ".txtar")
+		name, isArchive := root.ArchiveName(e.Name())
 		refuse := func(reason, fix string) error { return &EntryError{Path: p, Reason: reason, Fix: fix} }
 		const moveOut = "Move it out of the corpus's directory, or delete it"
 		switch {

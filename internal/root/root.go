@@ -258,8 +258,20 @@ func (c CorpusRoot) Corpus(dir string) string { return path.Join(c.dir, testdata
 // Archive returns the path of an archive, testdata/<corpus>/<name>.txtar
 // under the corpus root, a slash path from the module root.
 func (c CorpusRoot) Archive(corpus, name string) string {
-	return path.Join(c.dir, testdata, corpus, name+".txtar")
+	return path.Join(c.dir, testdata, corpus, ArchiveFile(name))
 }
+
+// archiveExt is the extension of an archive's file name.
+const archiveExt = ".txtar"
+
+// ArchiveFile returns the file name of the archive named name:
+// <name>.txtar.
+func ArchiveFile(name string) string { return name + archiveExt }
+
+// ArchiveName returns the name of the archive whose file is named file,
+// the file's name less .txtar, and reports whether file ends in .txtar,
+// as only an archive's file does.
+func ArchiveName(file string) (name string, ok bool) { return strings.CutSuffix(file, archiveExt) }
 
 // A NestedError is a corpus root that lies inside a module nested in the
 // module it is relative to.

@@ -259,12 +259,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			declared[d.Dir] = true
 		}
 	}
-	var paths []string
-	links, err := walk.Testdata(td, others, func(p string, d fs.DirEntry) {
-		if corpus, _, _ := strings.Cut(root.Rel(td, p), "/"); strings.HasSuffix(d.Name(), ".txtar") && !declared[corpus] {
-			paths = append(paths, p)
-		}
-	})
+	paths, links, err := walk.ArchivesOutside(td, others, declared)
 	if err != nil {
 		return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(td), err, again)
 	}

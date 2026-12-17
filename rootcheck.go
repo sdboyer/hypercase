@@ -355,14 +355,12 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	undeclared := map[string]bool{}       // directories, relative to td
 	linked := false
 	if _, err := os.Lstat(td); !errors.Is(err, fs.ErrNotExist) {
-		links, err := walk.Testdata(td, otherRoots, func(p string, d fs.DirEntry) {
-			dir := filepath.ToSlash(mustRel(td, filepath.Dir(p)))
-			if corpus, _, _ := strings.Cut(dir, "/"); strings.HasSuffix(d.Name(), ".txtar") && !declared[corpus] {
-				undeclared[dir] = true
-			}
-		})
+		outside, links, err := walk.ArchivesOutside(td, otherRoots, declared)
 		if err != nil {
 			t.Errorf("reading %s: %v", r.rel(td), err)
+		}
+		for _, p := range outside {
+			undeclared[filepath.ToSlash(mustRel(td, filepath.Dir(p)))] = true
 		}
 		if len(links) > 0 {
 			reason, it := walk.LinkReason(td, links, r.rel)
