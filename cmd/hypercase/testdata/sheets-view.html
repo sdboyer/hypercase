@@ -2212,8 +2212,8 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     switch (s.kind) {
       case 'input': return fw('input');
       case 'variant': return fw(KIND_SHORT[row.kind] || row.kind);
-      case 'product': return fw('converter');
-      case 'converter': return fw((decls.get(s.test) || {}).file ? 'converter’s own' : 'converter');
+      case 'product': return fw('file converter');
+      case 'converter': return fw((decls.get(s.test) || {}).file ? 'file converter’s own' : 'value converter');
       default: return fw('test');
     }
   }
@@ -2324,7 +2324,7 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
   function outcomeWords(kase, ran, test) {
     if (!kase.present) return fw('no outcome', '', 'the archive commits no outcome for it');
     const st = fw(kase.state, 's-' + kase.state);
-    let words = kase.state === 'stopped' ? `${st} conversion stopped at ${nm(kase.detail)}, so it ran nothing`
+    let words = kase.state === 'stopped' ? `${st} converting stopped at ${nm(kase.detail)}, so it ran nothing`
       : kase.state === 'skipped' && !ran ? `${st} by ${nm(test)}’s probe${kase.detail ? `: ${prose(esc(kase.detail))}` : ''}, so it ran nothing`
       : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
     if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;
