@@ -1632,13 +1632,18 @@
     if (l < 0 || l >= r) l = Math.max(0, r - 1);
     return { l, r };
   }
-  // KIND_WORD names a stage's kind: its framework word.
+  // stageWord names a stage's kind: its framework word. A converter two
+  // packages claim shows none of its declaration, so its stage doesn't say
+  // whether it is a file converter or a value converter.
   function stageWord(row, s) {
     switch (s.kind) {
       case 'input': return fw('input');
       case 'variant': return fw(KIND_SHORT[row.kind] || row.kind);
       case 'product': return fw('file converter');
-      case 'converter': return fw((decls.get(s.test) || {}).file ? 'file converter’s own' : 'value converter');
+      case 'converter': {
+        const d = decls.get(s.test) || {};
+        return fw(d.conflict ? 'converter' : d.file ? 'file converter’s own' : 'value converter');
+      }
       default: return fw('test');
     }
   }
