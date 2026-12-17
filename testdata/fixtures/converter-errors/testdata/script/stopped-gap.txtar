@@ -8,7 +8,6 @@ evaluate prints A1 wrongly. Waits on sheets#4.
 -- out/calc/inputs --
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/inputs --
@@ -20,11 +19,10 @@ parse
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/error.txt --
 A1 -> A1: cycle
 -- out/resolve/inputs --
 error.txt
 -- out/resolve/outcome --
 passed
-reads circular dangling
+reads circular

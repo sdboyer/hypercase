@@ -12,4 +12,3 @@ yes
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling

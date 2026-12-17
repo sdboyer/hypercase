@@ -16,22 +16,22 @@ import (
 
 // TestOutcomes: every case has an outcome, its test's verdict, whatever its
 // state: passed or failed, with the codes the project's Codes gives the
-// error the test wrote, sorted and each once, and the flaws the test
-// read; panicked; and skipped with the probe's reason. A classifier adds a
-// detail to a case that ran and returned, from what it consumed and what
-// the run produced.
+// error the test wrote, sorted and each once, and the flaws the input
+// states that the test read; panicked; and skipped with the probe's
+// reason. A classifier adds a detail to a case that ran and returned, from
+// what it consumed and what the run produced.
 func TestOutcomes(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "outcomes")
 	s.passes(s.update("outcomes"))
 	for _, c := range []struct{ name, outcome string }{
-		{"passed", "passed\nreads circular\n"},
+		{"passed", "passed\n"},
 		{"codes", "passed\ncodes S1 S2\nreads circular\n"},
 		{"no-codes", "passed\nreads circular\n"},
 		{"panicked", "panicked\n"},
 		{"skipped", "skipped the case is for no one\n"},
-		{"detail", "passed div-zero\nreads circular\n"},
-		{"file-detail", "passed big\nreads circular\n"},
+		{"detail", "passed div-zero\n"},
+		{"file-detail", "passed big\n"},
 		{"error-detail", "passed saw-error\ncodes S1\nreads circular\n"},
 	} {
 		s.hasSections("testdata/script/"+c.name+".txtar", map[string]string{"out/echo/outcome": c.outcome})
@@ -69,9 +69,37 @@ func TestClassifierReadsVerdict(t *testing.T) {
 	s.write(failed, []byte("echo's test fails, where a known gap marks the case.\n-- in/cl/failed --\nyes\n-- in/do/errorf --\nthe values are wrong\n-- gaps --\necho The values are wrong. Waits on sheets#9.\n"), "a known gap, whose classifier reads the verdict")
 	s.write(passed, []byte("echo's test passes.\n-- in/cl/failed --\nyes\n"), "a case whose classifier reads the verdict")
 	s.passes(s.update("outcomes"))
-	s.hasSections(failed, map[string]string{"out/echo/outcome": "failed saw-failure\nreads circular\n"})
-	s.hasSections(passed, map[string]string{"out/echo/outcome": "passed saw-pass\nreads circular\n"})
+	s.hasSections(failed, map[string]string{"out/echo/outcome": "failed saw-failure\n"})
+	s.hasSections(passed, map[string]string{"out/echo/outcome": "passed saw-pass\n"})
 	s.passes(s.normal("outcomes"))
+	s.done()
+}
+
+// TestReadsStated: a case's outcome lists the flaws its input states that
+// its test read, and no other. So when echo, which reads circular, starts
+// reading dangling too, the outcome of the sheet that states dangling
+// changes, and no other case's file does: not the circular sheet's, nor
+// the one that states no flaw.
+func TestReadsStated(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "empty")
+	const loop, calm, both = "testdata/script/loop.txtar", "testdata/script/calm.txtar", "testdata/script/both.txtar"
+	s.write(loop, []byte("A1 and B1 refer to each other.\n-- in/do/error --\nA1 -> B1 -> A1: cycle\n-- flaws --\ncircular\n"), "a circular sheet")
+	s.write(calm, []byte("A1 is a number.\n-- in/do/out/values.txt --\nA1 1\n"), "a sheet that states no flaw")
+	s.write(both, []byte("A1 refers to itself, and B1 to C1, which the sheet doesn't have.\n-- in/do/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\ndangling\n"), "a sheet that states both flaws")
+	s.passes(s.update("judged-circular"))
+	s.hasSections(loop, map[string]string{"out/echo/outcome": "passed\nreads circular\n"})
+	s.hasSections(calm, map[string]string{"out/echo/outcome": "passed\n"})
+	s.hasSections(both, map[string]string{"out/echo/outcome": "passed\nreads circular\n"})
+	before := map[string][]byte{loop: s.read(loop), calm: s.read(calm)}
+	r := s.normal("judged")
+	s.fails(r, "--- FAIL: TestCorpus/script/both/echo", "out/echo/outcome differs (-golden +got):\n      passed\n    - reads circular\n    + reads circular dangling")
+	s.contains(r, "--- PASS: TestCorpus/script/loop/echo", "--- PASS: TestCorpus/script/calm/echo")
+	s.passes(s.update("judged"))
+	s.same(loop, before[loop])
+	s.same(calm, before[calm])
+	s.hasSections(both, map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"})
+	s.passes(s.normal("judged"))
 	s.done()
 }
 
@@ -287,7 +315,7 @@ func TestKnownGapOutcomeCodes(t *testing.T) {
 	s.edit(negative, "drop the known gap's outcome", drop("out/echo/outcome"))
 	files := s.snapshot()
 	a := archive.Parse(edited)
-	set("out/echo/outcome", "failed\ncodes S1\nreads circular dangling\n")(a)
+	set("out/echo/outcome", "failed\ncodes S1\n")(a)
 	files[negative] = a.Format()
 	s.passes(s.update("judged-codes"))
 	s.unchanged(files)
@@ -347,7 +375,7 @@ func TestKnownGapOutcomeStaleInputs(t *testing.T) {
 	s.passes(s.update("tr-jenny"))
 	s.hasSections(twice, map[string]string{
 		"perturbation/upper/in/do/out/values.txt": doubled,
-		"perturbation/upper/out/echo/outcome":     "failed\nreads circular dangling\n",
+		"perturbation/upper/out/echo/outcome":     "failed\n",
 		"perturbation/upper/out/echo/values.txt":  doubled,
 	})
 	s.passes(s.normal("tr-jenny"))
@@ -428,14 +456,14 @@ func TestVariantOutcomes(t *testing.T) {
 	s := newSandbox(t, "perturbations")
 	s.passes(s.update("perturbations"))
 	s.hasSections(twice, map[string]string{
-		"out/echo/outcome":                       "passed\nreads circular dangling\n",
+		"out/echo/outcome":                       "passed\n",
 		"perturbation/looped/out/echo/error.txt": "A1 -> A1: cycle\n",
-		"perturbation/looped/out/echo/outcome":   "passed\nreads circular dangling\n",
-		"perturbation/upper/out/echo/outcome":    "passed\nreads circular dangling\n",
+		"perturbation/looped/out/echo/outcome":   "passed\nreads circular\n",
+		"perturbation/upper/out/echo/outcome":    "passed\n",
 	})
 	s.hasSections("testdata/script/errs.txtar", map[string]string{
 		"perturbation/upper/out/echo/error.txt": "A1 -> A1: cycle\n",
-		"perturbation/upper/out/echo/outcome":   "passed\nreads circular dangling\n",
+		"perturbation/upper/out/echo/outcome":   "passed\nreads circular\n",
 		"perturbation/looped/declined":          "the base's do/ tree already errs\n",
 	}, "perturbation/looped/")
 	s.done()
@@ -622,10 +650,10 @@ func TestChecks(t *testing.T) {
 
 	// A check reads committed files: a hand edit to an outcome moves the
 	// findings, as well as failing the case.
-	s.edit(twice, "record another outcome by hand", set("out/echo/outcome", "passed\n"))
+	s.edit(twice, "record another outcome by hand", set("out/echo/outcome", "passed\nreads circular\n"))
 	r := s.normal("tr-checks")
 	s.fails(r, "out/echo/outcome differs (-golden +got):", "testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):",
-		"- script/twice echo: passed; reads circular dangling; the suite echo of .", "+ script/twice echo: passed; the suite echo of .")
+		"- script/twice echo: passed; the suite echo of .", "+ script/twice echo: passed; reads circular; the suite echo of .")
 	s.passes(s.update("tr-checks"))
 	s.passes(s.normal("tr-checks"))
 

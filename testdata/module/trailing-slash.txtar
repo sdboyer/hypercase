@@ -14,7 +14,7 @@ registries.txt
   all inputs
 -- out/corpus-roots/outcome --
 passed
-reads invalid-corpus-root nested-corpus-root
+reads invalid-corpus-root
 -- out/corpus-roots/registries.txt --
 testdata/hypercase.json records the corpus root "sheets/"
   the run: refused: hypercase: hypercase.Root was given "sheets/", which is not a slash path relative to the module root, such as walkthrough/step05. Pass the corpus root's path.
@@ -33,7 +33,6 @@ dirs.txt
   all inputs
 -- out/packages/outcome --
 passed
-reads skipped-package
 -- perturbation/in-testdata/declined --
 the base states invalid-corpus-root, which in-testdata neither gives nor keeps
 -- perturbation/nested-module/in/module/inner/go.mod --
@@ -50,7 +49,7 @@ registries.txt
   all inputs
 -- perturbation/nested-module/out/corpus-roots/outcome --
 passed
-reads invalid-corpus-root nested-corpus-root
+reads invalid-corpus-root
 -- perturbation/nested-module/out/corpus-roots/registries.txt --
 inner/testdata/hypercase.json records the corpus root "sheets/"
   the run: refused: hypercase: hypercase.Root was given "sheets/", which is not a slash path relative to the module root, such as walkthrough/step05. Pass the corpus root's path.
@@ -73,6 +72,5 @@ dirs.txt
   all inputs
 -- perturbation/nested-module/out/packages/outcome --
 passed
-reads skipped-package
 -- perturbation/underscored/declined --
 the base states invalid-corpus-root, which underscored neither gives nor keeps

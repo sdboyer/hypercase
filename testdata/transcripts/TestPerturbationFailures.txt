@@ -141,7 +141,6 @@ values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
 passed
-reads circular dangling
 -- out/echo/values.txt --
 x
 $ cat testdata/script/same.txtar
@@ -154,7 +153,6 @@ values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
 passed
-reads circular dangling
 -- out/echo/values.txt --
 x
 $ cat testdata/script/probe-no.txtar
@@ -168,7 +166,6 @@ values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
 passed
-reads circular dangling
 -- out/echo/values.txt --
 x
 -- perturbation/poke/declined --

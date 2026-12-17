@@ -8,7 +8,6 @@ stdout.txt
   all inputs
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
 -- out/calc/stdout.txt --
 6,3
 -- out/evaluate/inputs --
@@ -33,7 +32,6 @@ parsed.txt
   in/sheet/B1
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/parse/parsed.txt --
 A1 =B1 * 2
 B1 3
@@ -46,7 +44,6 @@ B1
 A1
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
 -- variant/cycle/flaws --
@@ -64,7 +61,7 @@ error.txt
 -- variant/cycle/out/calc/outcome --
 passed
 codes S201
-reads circular dangling malformed
+reads circular
 -- variant/cycle/out/evaluate/outcome --
 stopped resolve
 -- variant/cycle/out/format/formulas.txt --
@@ -82,7 +79,6 @@ parsed.txt
   variant/cycle/in/sheet/B1
 -- variant/cycle/out/parse/outcome --
 passed
-reads malformed
 -- variant/cycle/out/parse/parsed.txt --
 A1 =B1 * 2
 B1 =A1
@@ -97,7 +93,7 @@ error.txt
 -- variant/cycle/out/resolve/outcome --
 passed
 codes S201
-reads circular dangling
+reads circular
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
 -- variant/missing/flaws --
@@ -113,7 +109,7 @@ error.txt
 -- variant/missing/out/calc/outcome --
 passed
 codes S202
-reads circular dangling malformed
+reads dangling
 -- variant/missing/out/evaluate/outcome --
 stopped resolve
 -- variant/missing/out/format/formulas.txt --
@@ -128,7 +124,6 @@ parsed.txt
   in/sheet/A1
 -- variant/missing/out/parse/outcome --
 passed
-reads malformed
 -- variant/missing/out/parse/parsed.txt --
 A1 =B1 * 2
 -- variant/missing/out/resolve/error.txt --
@@ -140,7 +135,7 @@ error.txt
 -- variant/missing/out/resolve/outcome --
 passed
 codes S202
-reads circular dangling
+reads dangling
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -152,7 +147,7 @@ error.txt
 -- perturbation/looped/out/calc/outcome --
 passed
 codes S201
-reads circular dangling malformed
+reads circular
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -168,7 +163,6 @@ parsed.txt
   perturbation/looped/in/sheet/A1
 -- perturbation/looped/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/looped/out/parse/parsed.txt --
 A1 =A1
 B1 3
@@ -181,7 +175,7 @@ error.txt
 -- perturbation/looped/out/resolve/outcome --
 passed
 codes S201
-reads circular dangling
+reads circular
 -- perturbation/renamed/in/sheet/A2 --
 =B2*2
 -- perturbation/renamed/in/sheet/B2 --
@@ -194,7 +188,6 @@ stdout.txt
   all inputs
 -- perturbation/renamed/out/calc/outcome --
 passed
-reads circular dangling malformed
 -- perturbation/renamed/out/calc/stdout.txt --
 ,
 6,3
@@ -220,7 +213,6 @@ parsed.txt
   perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/renamed/out/parse/parsed.txt --
 A2 =B2 * 2
 B2 3
@@ -233,4 +225,3 @@ B2
 A2
 -- perturbation/renamed/out/resolve/outcome --
 passed
-reads circular dangling

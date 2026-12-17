@@ -116,7 +116,6 @@ $ go test -run=TestCorpus/script/negative/  # judged
         out/echo/outcome differs (-golden +got):
         - failed
         + passed
-          reads circular dangling
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         out/echo/error.txt records an error, but the run has none.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
@@ -164,7 +163,6 @@ values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
 failed
-reads circular dangling
 -- out/echo/values.txt --
 A1 0.0
 $ go test -run=TestCorpus/script/div-zero/  # judged

@@ -228,7 +228,7 @@ func TestChainReadsCommitted(t *testing.T) {
 	for _, outcome := range []string{"panicked", "skipped by hand"} {
 		s.edit(prices, "import's committed outcome is "+outcome, set("out/import/outcome", outcome+"\n"))
 		s.fails(s.normal("chain"),
-			"out/import/outcome differs (-golden +got):\n- "+outcome+"\n+ passed\n+ reads unterminated",
+			"out/import/outcome differs (-golden +got):\n- "+outcome+"\n+ passed\nIf the change is intended",
 			"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
 			"out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome \""+outcome+"\", in out/import/outcome."+keep)
 		s.write(prices, clean, "restore it")
@@ -340,7 +340,7 @@ func TestChainTwice(t *testing.T) {
 	s.edit(sheet, "export's case has no committed outcome", drop("out/export/outcome"))
 	s.fails(s.normal("chain-twice"),
 		"out/export/outcome has no golden.",
-		"out/import/outcome differs (-golden +got):\n- passed\n- reads unterminated\n+ stopped export",
+		"out/import/outcome differs (-golden +got):\n- passed\n+ stopped export",
 		"via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has no committed outcome, out/export/outcome, which a normal run reads, so import has no product in this run."+updateRuns("import", "export"))
 	s.passes(s.update("chain-twice"))
 	s.same(sheet, clean)
@@ -378,7 +378,7 @@ func TestChainTwice(t *testing.T) {
 	// the path (#100). The update reruns import.
 	s.edit(sheet, "import's committed outcome names no converter, by hand", set("out/import/outcome", "stopped foo\n"))
 	s.fails(s.normal("chain-twice"),
-		"out/import/outcome differs (-golden +got):\n- stopped foo\n+ passed\n+ reads unterminated",
+		"out/import/outcome differs (-golden +got):\n- stopped foo\n+ passed\nIf the change is intended",
 		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped foo",
 		"out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped foo\", in out/import/outcome, which records that converting stopped at foo."+updateRuns("list", "import"))
 	s.passes(s.update("chain-twice"))
@@ -390,7 +390,7 @@ func TestChainTwice(t *testing.T) {
 	// The update reruns import.
 	s.edit(sheet, "import's committed outcome says blocked, by hand", set("out/import/outcome", "blocked export\n"))
 	s.fails(s.normal("chain-twice"),
-		"out/import/outcome differs (-golden +got):\n- blocked export\n+ passed\n+ reads unterminated",
+		"out/import/outcome differs (-golden +got):\n- blocked export\n+ passed\nIf the change is intended",
 		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped import",
 		"out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"blocked export\", in out/import/outcome."+updateRuns("list", "import"))
 	s.passes(s.update("chain-twice"))
@@ -1559,7 +1559,7 @@ func TestSameViewUnownedPerturbation(t *testing.T) {
 		set("perturbation/louder/out/parse/outcome", "panicked\n")(a)
 	})
 	r := s.normal("chain-a")
-	s.fails(r, "perturbation/louder/out/parse/outcome differs (-golden +got):\n- panicked\n+ passed\n+ reads malformed\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
+	s.fails(r, "perturbation/louder/out/parse/outcome differs (-golden +got):\n- panicked\n+ passed\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
 	s.lacks(r, "A case of the variant failed, and the archive's inputs", "on another value")
 	s.done()
 }

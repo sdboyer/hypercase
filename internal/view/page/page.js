@@ -1765,8 +1765,8 @@
     return words;
   }
   // caseHead is the case's title block: its input and variant, its test,
-  // its outcome, its gap, what it read, and how it changed since
-  // before, each on a line of its own.
+  // its outcome, its gap, the flaws its input states that its test read,
+  // and how it changed since before, each on a line of its own.
   function caseHead(archive, row, kase, test, v, f) {
     const mc = C ? memberChanges.get(hkey(archive, test) + '\u0000' + row.input) : null;
     if (!test) return dims([inputLine(inputLabel(f.input), v), ['view', fw('input view', '', 'the files the variant gives its tests')]]);
@@ -1781,7 +1781,7 @@
       kase.gap && (kase.misplaced
         ? ['misplaced gap', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gap belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
         : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
-      ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">no flaw</span>'],
+      ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">no flaw the input states</span>'],
       h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.converters)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);

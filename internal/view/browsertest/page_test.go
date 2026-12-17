@@ -1335,11 +1335,11 @@ func TestTodoLinkHandles(t *testing.T) {
 // TestFlawWords: the row header of each of an input's variants gives
 // the flaws the variant states in a stated-flaws wrapper, titled with
 // them; the input's popover's variants table gives each variant's flaws
-// under states; and a case's reads entry names the flaws its test reads,
-// or says it reads no flaw. An input's own row header gives none, though
-// the report gives an input's flaws beside it: so an input of one
-// variant, which has no variant rows, shows its flaws only in its
-// popover, which #124 records.
+// under states; and a case's reads entry names the flaws its input states
+// that its test read, or says it read none of them. An input's own row
+// header gives none, though the report gives an input's flaws beside it:
+// so an input of one variant, which has no variant rows, shows its flaws
+// only in its popover, which #124 records.
 func TestFlawWords(t *testing.T) {
 	t.Parallel()
 	page, m := serve(t, toy(t), "")
@@ -1389,13 +1389,15 @@ func TestFlawWords(t *testing.T) {
 		t.Errorf("csv/loop's popover's variants table is %q, want %q", table, want)
 	}
 
-	prices := rowOf(t, m, "csv/prices")
+	// calc reads circular, dangling and malformed, of which csv/prices
+	// states none and csv/loop states circular.
 	reads := `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'reads'); return d ? d.querySelector('.val').textContent : ''; })()`
-	for _, tt := range []struct{ test, want string }{
-		{"evaluate", "no flaw"},
-		{"calc", "circular, dangling, malformed"},
+	for _, tt := range []struct{ input, test, want string }{
+		{"csv/prices", "evaluate", "no flaw the input states"},
+		{"csv/prices", "calc", "no flaw the input states"},
+		{"csv/loop", "calc", "circular"},
 	} {
-		c := caseOf(t, prices, tt.test)
+		c := caseOf(t, rowOf(t, m, tt.input), tt.test)
 		do(t, ctx, load(link(page, c.Address, "", "")))
 		if got := eval[string](t, ctx, reads); got != tt.want {
 			t.Errorf("%s's reads entry is %q, want %q", c.Address, got, tt.want)

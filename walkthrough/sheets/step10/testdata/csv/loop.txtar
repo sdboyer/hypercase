@@ -18,7 +18,7 @@ error.txt
 -- out/calc/outcome --
 passed
 codes S201
-reads circular dangling malformed
+reads circular
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -37,11 +37,9 @@ via/import/sheet/B1
   in/csv/loop.csv
 -- out/import/outcome --
 passed
-reads out-of-range stray-quote unterminated
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
@@ -53,4 +51,4 @@ error.txt
 -- out/resolve/outcome --
 passed
 codes S201
-reads circular dangling
+reads circular

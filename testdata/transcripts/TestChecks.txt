@@ -55,18 +55,18 @@ $ go test  # tr-checks
     script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
     testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
-        + script/errs copy: passed; reads circular dangling; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
-          script/errs echo: passed; reads circular dangling; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
-        + script/errs/perturbation/upper copy: passed; reads circular dangling; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
-          script/errs/perturbation/upper echo: passed; reads circular dangling; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
-        + script/garbled copy: passed; reads circular dangling; the suite copy of ./b; states [malformed]; files [inputs outcome values.txt]
-          script/garbled echo: passed; reads circular dangling; the suite echo of .; states [malformed]; files [inputs outcome values.txt]
-        + script/twice copy: passed; reads circular dangling; the suite copy of ./b; states []; files [inputs outcome values.txt]
-          script/twice echo: passed; reads circular dangling; the suite echo of .; states []; files [inputs outcome values.txt]
-        + script/twice/perturbation/looped copy: passed; reads circular dangling; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
-          script/twice/perturbation/looped echo: passed; reads circular dangling; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
-        + script/twice/perturbation/upper copy: passed; reads circular dangling; the suite copy of ./b; states []; files [inputs outcome values.txt]
-          script/twice/perturbation/upper echo: passed; reads circular dangling; the suite echo of .; states []; files [inputs outcome values.txt]
+        + script/errs copy: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
+          script/errs echo: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+        + script/errs/perturbation/upper copy: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
+          script/errs/perturbation/upper echo: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+        + script/garbled copy: passed; the suite copy of ./b; states [malformed]; files [inputs outcome values.txt]
+          script/garbled echo: passed; the suite echo of .; states [malformed]; files [inputs outcome values.txt]
+        + script/twice copy: passed; the suite copy of ./b; states []; files [inputs outcome values.txt]
+          script/twice echo: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+        + script/twice/perturbation/looped copy: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
+          script/twice/perturbation/looped echo: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+        + script/twice/perturbation/upper copy: passed; the suite copy of ./b; states []; files [inputs outcome values.txt]
+          script/twice/perturbation/upper echo: passed; the suite echo of .; states []; files [inputs outcome values.txt]
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -169,18 +169,18 @@ $ go test ./b  # tr-b-checks
         --- PASS: TestCorpus/checks/cases
 PASS
 $ cat testdata/checks/cases.txt
-script/errs copy: passed; reads circular dangling; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
-script/errs echo: passed; reads circular dangling; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
-script/errs/perturbation/upper copy: passed; reads circular dangling; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
-script/errs/perturbation/upper echo: passed; reads circular dangling; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
-script/garbled copy: passed; reads circular dangling; the suite copy of ./b; states [malformed]; files [inputs outcome values.txt]
-script/garbled echo: passed; reads circular dangling; the suite echo of .; states [malformed]; files [inputs outcome values.txt]
-script/twice copy: passed; reads circular dangling; the suite copy of ./b; states []; files [inputs outcome values.txt]
-script/twice echo: passed; reads circular dangling; the suite echo of .; states []; files [inputs outcome values.txt]
-script/twice/perturbation/looped copy: passed; reads circular dangling; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
-script/twice/perturbation/looped echo: passed; reads circular dangling; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
-script/twice/perturbation/upper copy: passed; reads circular dangling; the suite copy of ./b; states []; files [inputs outcome values.txt]
-script/twice/perturbation/upper echo: passed; reads circular dangling; the suite echo of .; states []; files [inputs outcome values.txt]
+script/errs copy: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
+script/errs echo: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+script/errs/perturbation/upper copy: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
+script/errs/perturbation/upper echo: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+script/garbled copy: passed; the suite copy of ./b; states [malformed]; files [inputs outcome values.txt]
+script/garbled echo: passed; the suite echo of .; states [malformed]; files [inputs outcome values.txt]
+script/twice copy: passed; the suite copy of ./b; states []; files [inputs outcome values.txt]
+script/twice echo: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+script/twice/perturbation/looped copy: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
+script/twice/perturbation/looped echo: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+script/twice/perturbation/upper copy: passed; the suite copy of ./b; states []; files [inputs outcome values.txt]
+script/twice/perturbation/upper echo: passed; the suite echo of .; states []; files [inputs outcome values.txt]
 $ edit testdata/checks/cases.txt  # add a finding by hand
 $ go test  # tr-checks
     script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
@@ -188,9 +188,9 @@ $ go test  # tr-checks
     script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
     testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
         - a finding by hand
-          script/errs copy: passed; reads circular dangling; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
-          script/errs echo: passed; reads circular dangling; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
-          script/errs/perturbation/upper copy: passed; reads circular dangling; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
+          script/errs copy: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
+          script/errs echo: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+          script/errs/perturbation/upper copy: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -392,17 +392,17 @@ $ go test  # tr-checks
         echo: Does what the input's do/ tree says.
         out/echo/outcome differs (-golden +got):
           passed
-        + reads circular dangling
+        - reads circular
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
-          script/garbled copy: passed; reads circular dangling; the suite copy of ./b; states [malformed]; files [inputs outcome values.txt]
-          script/garbled echo: passed; reads circular dangling; the suite echo of .; states [malformed]; files [inputs outcome values.txt]
-          script/twice copy: passed; reads circular dangling; the suite copy of ./b; states []; files [inputs outcome values.txt]
-        - script/twice echo: passed; reads circular dangling; the suite echo of .; states []; files [inputs outcome values.txt]
-        + script/twice echo: passed; the suite echo of .; states []; files [inputs outcome values.txt]
-          script/twice/perturbation/looped copy: passed; reads circular dangling; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
-          script/twice/perturbation/looped echo: passed; reads circular dangling; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
-          script/twice/perturbation/upper copy: passed; reads circular dangling; the suite copy of ./b; states []; files [inputs outcome values.txt]
+          script/garbled copy: passed; the suite copy of ./b; states [malformed]; files [inputs outcome values.txt]
+          script/garbled echo: passed; the suite echo of .; states [malformed]; files [inputs outcome values.txt]
+          script/twice copy: passed; the suite copy of ./b; states []; files [inputs outcome values.txt]
+        - script/twice echo: passed; the suite echo of .; states []; files [inputs outcome values.txt]
+        + script/twice echo: passed; reads circular; the suite echo of .; states []; files [inputs outcome values.txt]
+          script/twice/perturbation/looped copy: passed; reads circular; the suite copy of ./b; states [circular]; files [error.txt inputs outcome values.txt]
+          script/twice/perturbation/looped echo: passed; reads circular; the suite echo of .; states [circular]; files [error.txt inputs outcome values.txt]
+          script/twice/perturbation/upper copy: passed; the suite copy of ./b; states []; files [inputs outcome values.txt]
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

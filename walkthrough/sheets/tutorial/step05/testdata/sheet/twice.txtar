@@ -9,7 +9,6 @@ table.txt
   all inputs
 -- out/evaluate/outcome --
 passed
-reads circular
 -- out/evaluate/table.txt --
   |    A    |    B    |
 --+---------+---------+

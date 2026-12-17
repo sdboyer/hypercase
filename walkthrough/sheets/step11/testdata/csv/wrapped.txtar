@@ -18,7 +18,7 @@ error.txt
 -- out/calc/outcome --
 passed
 codes S101
-reads circular dangling malformed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -30,7 +30,6 @@ via/import/sheet/B1
   in/csv/wrapped.csv:1-2
 -- out/import/outcome --
 passed
-reads out-of-range stray-quote unterminated
 -- out/parse/error.txt --
 B1: more than one line
   sheet/B1:2: 2

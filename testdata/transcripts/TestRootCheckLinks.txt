@@ -352,16 +352,16 @@ $ go test  # strip-a
         Remove it, or replace it with a copy of what it names, if it names anything.
     testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           export/prices/variant/doubled list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
-          export/prices/variant/doubled parse: passed; reads malformed; the converter parse of .; states []; files [inputs outcome]
-          export/prices/variant/doubled resolve: passed; reads circular dangling; the converter resolve of .; states []; files [inputs outcome]
+          export/prices/variant/doubled parse: passed; the converter parse of .; states []; files [inputs outcome]
+          export/prices/variant/doubled resolve: passed; the converter resolve of .; states []; files [inputs outcome]
         - script/plain evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         - script/plain list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
-        - script/plain parse: passed; reads malformed; the converter parse of .; states []; files [inputs outcome]
-        - script/plain resolve: passed; reads circular dangling; the converter resolve of .; states []; files [inputs outcome]
+        - script/plain parse: passed; the converter parse of .; states []; files [inputs outcome]
+        - script/plain resolve: passed; the converter resolve of .; states []; files [inputs outcome]
         - script/plain/variant/more evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         - script/plain/variant/more list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
-        - script/plain/variant/more parse: passed; reads malformed; the converter parse of .; states []; files [inputs outcome]
-        - script/plain/variant/more resolve: passed; reads circular dangling; the converter resolve of .; states []; files [inputs outcome]
+        - script/plain/variant/more parse: passed; the converter parse of .; states []; files [inputs outcome]
+        - script/plain/variant/more resolve: passed; the converter resolve of .; states []; files [inputs outcome]
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     what ran, in order:
         import ran

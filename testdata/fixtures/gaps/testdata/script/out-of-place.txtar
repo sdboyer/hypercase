@@ -20,4 +20,3 @@ b.txt
   in/do/out/b.txt
 -- out/echo/outcome --
 failed
-reads circular dangling

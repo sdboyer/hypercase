@@ -1,5 +1,5 @@
 outcome changed
-  sheet/negative evaluate: stopped parse -> passed; reads circular
+  sheet/negative evaluate: stopped parse -> passed
     table.txt added
   sheet/negative parse: failed -> passed
     error.txt removed

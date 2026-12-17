@@ -20,7 +20,6 @@ registries.txt
   all inputs
 -- out/corpus-roots/outcome --
 passed
-reads invalid-corpus-root nested-corpus-root
 -- out/corpus-roots/registries.txt --
 testdata/hypercase.json records the corpus root "."
   the run: the corpus root at .
@@ -61,7 +60,6 @@ dirs.txt
   all inputs
 -- out/packages/outcome --
 passed
-reads skipped-package
 -- perturbation/in-testdata/in/module/testdata/format/csv/csv_test.go --
 package csv_test
 -- perturbation/in-testdata/in/module/testdata/format/csv/testdata/hypercase.json --
@@ -86,7 +84,6 @@ registries.txt
   all inputs
 -- perturbation/in-testdata/out/corpus-roots/outcome --
 passed
-reads invalid-corpus-root nested-corpus-root
 -- perturbation/in-testdata/out/corpus-roots/registries.txt --
 the readers find no registry in the tree
 -- perturbation/in-testdata/out/packages/dirs.txt --
@@ -150,7 +147,6 @@ registries.txt
   all inputs
 -- perturbation/nested-module/out/corpus-roots/outcome --
 passed
-reads invalid-corpus-root nested-corpus-root
 -- perturbation/nested-module/out/corpus-roots/registries.txt --
 inner/testdata/hypercase.json records the corpus root "."
   the run: the corpus root at inner
@@ -195,7 +191,6 @@ dirs.txt
   all inputs
 -- perturbation/nested-module/out/packages/outcome --
 passed
-reads skipped-package
 -- perturbation/underscored/in/module/_x/format/csv/csv_test.go --
 package csv_test
 -- perturbation/underscored/in/module/_x/format/csv/testdata/hypercase.json --
@@ -220,7 +215,6 @@ registries.txt
   all inputs
 -- perturbation/underscored/out/corpus-roots/outcome --
 passed
-reads invalid-corpus-root nested-corpus-root
 -- perturbation/underscored/out/corpus-roots/registries.txt --
 the readers find no registry in the tree
 -- perturbation/underscored/out/packages/dirs.txt --

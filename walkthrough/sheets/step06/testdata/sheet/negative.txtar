@@ -14,7 +14,6 @@ error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
 failed
-reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -29,6 +28,5 @@ error.txt
   in/sheet/A1:1-1
 -- out/parse/outcome --
 failed
-reads malformed
 -- out/resolve/outcome --
 stopped parse

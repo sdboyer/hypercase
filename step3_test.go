@@ -445,7 +445,7 @@ func TestTConcurrent(t *testing.T) {
 	s.hasSections(fanout, map[string]string{
 		"out/echo/failure":    strings.Repeat("raced\n", 1024),
 		"out/echo/stderr.txt": strings.Repeat(".\n", 1024),
-		"out/echo/outcome":    "failed\nreads circular dangling\n",
+		"out/echo/outcome":    "failed\n",
 	})
 	s.passes(s.normal("judged"))
 	s.done()

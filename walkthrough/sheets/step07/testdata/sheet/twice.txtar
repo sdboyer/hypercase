@@ -8,7 +8,6 @@ stdout.txt
   all inputs
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
 -- out/calc/stdout.txt --
 6,3
 -- out/evaluate/inputs --
@@ -30,11 +29,9 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
 -- variant/cycle/flaws --
@@ -51,7 +48,7 @@ error.txt
   variant/cycle/in/sheet/B1:1-1
 -- variant/cycle/out/calc/outcome --
 passed
-reads circular dangling malformed
+reads circular
 -- variant/cycle/out/evaluate/outcome --
 stopped resolve
 -- variant/cycle/out/format/formulas.txt --
@@ -66,7 +63,6 @@ passed
 -- variant/cycle/out/parse/inputs --
 -- variant/cycle/out/parse/outcome --
 passed
-reads malformed
 -- variant/cycle/out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
@@ -77,7 +73,7 @@ error.txt
   variant/cycle/in/sheet/B1:1-1
 -- variant/cycle/out/resolve/outcome --
 passed
-reads circular dangling
+reads circular
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
 -- variant/missing/flaws --
@@ -92,7 +88,7 @@ error.txt
   in/sheet/A1:1-1
 -- variant/missing/out/calc/outcome --
 passed
-reads circular dangling malformed
+reads dangling
 -- variant/missing/out/evaluate/outcome --
 stopped resolve
 -- variant/missing/out/format/formulas.txt --
@@ -105,7 +101,6 @@ passed
 -- variant/missing/out/parse/inputs --
 -- variant/missing/out/parse/outcome --
 passed
-reads malformed
 -- variant/missing/out/resolve/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1*2
@@ -114,7 +109,7 @@ error.txt
   in/sheet/A1:1-1
 -- variant/missing/out/resolve/outcome --
 passed
-reads circular dangling
+reads dangling
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -125,7 +120,7 @@ error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/calc/outcome --
 passed
-reads circular dangling malformed
+reads circular
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -138,7 +133,6 @@ passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -147,7 +141,7 @@ error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/resolve/outcome --
 passed
-reads circular dangling
+reads circular
 -- perturbation/renamed/in/sheet/A2 --
 =B2*2
 -- perturbation/renamed/in/sheet/B2 --
@@ -160,7 +154,6 @@ stdout.txt
   all inputs
 -- perturbation/renamed/out/calc/outcome --
 passed
-reads circular dangling malformed
 -- perturbation/renamed/out/calc/stdout.txt --
 ,
 6,3
@@ -183,8 +176,6 @@ passed
 -- perturbation/renamed/out/parse/inputs --
 -- perturbation/renamed/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/renamed/out/resolve/inputs --
 -- perturbation/renamed/out/resolve/outcome --
 passed
-reads circular dangling

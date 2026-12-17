@@ -147,7 +147,6 @@ $ go test -run=TestCorpus/script/negative/  # probe
           error.txt
         variant/doubled/out/echo/outcome differs (-committed +got):
         - failed
-        - reads circular
         + panicked
         variant/doubled/out/echo/b.txt is no longer produced
         variant/doubled/out/echo/failure is no longer produced
@@ -175,7 +174,6 @@ $ go test -run=TestCorpus/script/negative/  # probe
           error.txt
         variant/doubled/out/echo/outcome differs (-committed +got):
         - failed
-        - reads circular
         + panicked
         variant/doubled/out/echo/b.txt is no longer produced
         variant/doubled/out/echo/failure is no longer produced
