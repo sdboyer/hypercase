@@ -16,9 +16,11 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/hooks"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -861,6 +863,42 @@ func TestStripCorpusEntries(t *testing.T) {
 		top := writeTree(t, files)
 		stripFails(t, top, "", 1, nil, tt.want)
 		sameTree(t, top, files)
+	}
+}
+
+// TestViaOfUnnamedTest: a via/gone/… of a test no registry names over the
+// corpus may be a file converter's product, so hypercase strip and the
+// report both take it as part of gone's case, as cases.Part has it. The
+// report places it in the case, and drops no section, and its problem is
+// that no registry claims gone; strip --test gone removes it with the
+// case's outcome.
+func TestViaOfUnnamedTest(t *testing.T) {
+	t.Parallel()
+	files := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- out/gone/outcome --\npassed\n-- via/gone/sheet/A1 --\n1\n"})
+	g := gittest.New(t)
+	g.Write(files)
+	m := model(t, g, "")
+	for _, a := range m.Archives {
+		for _, sec := range a.Sections {
+			if sec.Dropped {
+				t.Errorf("the view drops %s of %s", sec.Name, a.Path)
+			}
+		}
+	}
+	claims := view.Problem{Where: "testdata/sheet/", Msg: "the directory holds 1 case of the test gone, and no registry claims a test of that name over it."}
+	if !slices.Contains(m.Problems, claims) || len(m.Problems) != 1 {
+		t.Errorf("the view's problems are %+v, want %+v alone", m.Problems, claims)
+	}
+
+	top := writeTree(t, files)
+	if r := stripIn(t, top, "", "--test", "gone"); r.code != 0 || r.stderr != "" {
+		t.Fatalf("hypercase strip --test gone exited %d, printing:\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	a := archive.Parse([]byte(tree(t, top)["testdata/sheet/x.txtar"]))
+	for _, sec := range a.Sections {
+		if strings.HasPrefix(sec.Name, "out/gone/") || strings.HasPrefix(sec.Name, "via/gone/") {
+			t.Errorf("hypercase strip --test gone left %s", sec.Name)
+		}
 	}
 }
 

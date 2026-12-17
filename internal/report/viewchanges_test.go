@@ -143,7 +143,7 @@ func TestViewCompares(t *testing.T) {
 		Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: "a.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		Checks: []registry.Check{{Name: "names", Description: "Checks the names."}},
 	}
-	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- via/import/sheet/A1 --\n1\n")}}
+	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/sheet/A1 --\n1\n")}}
 	for _, tc := range []struct {
 		compares bool
 		want     []string

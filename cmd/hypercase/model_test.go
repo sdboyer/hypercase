@@ -191,7 +191,7 @@ func TestProblems(t *testing.T) {
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n" +
 			"-- gaps --\nnope Waits on sheets#1.\nperturbation/gone calc Waits on sheets#2.\n" +
 			"-- out/calc/outcome --\npassed\n-- out/old/outcome --\npassed\n-- out/format/stdout.txt --\n1\n" +
-			"-- via/import/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n" +
+			"-- via/calc/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n" +
 			"-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n" +
 			"-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- perturbation/t/about --\nNo.\n",
 	})
@@ -210,7 +210,7 @@ func TestProblems(t *testing.T) {
 		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope, and no registry claims a test of that name over testdata/sheet/.</li>",
 		x + ", gaps, line 2</code>: the line names perturbation/gone, and no corpus type of testdata/sheet/ lists a perturbation of that name.</li>",
-		x + ", via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
+		x + ", via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
 		x + ", delete</code>: the report can&#39;t place the section",
 		x + ", out/outcome</code>: the report can&#39;t place the section",
 		x + ", variant//out/calc/outcome</code>: the report can&#39;t place the section",
@@ -453,10 +453,12 @@ func TestPageDescribeConflict(t *testing.T) {
 // TestPageProducts: the page shows a change to a file converter's product
 // in the converter's case, with its line diff, and describes the
 // converter's product declarations with its outputs, each as
-// via/<converter>/<pattern>. A via/<converter>/ section whose converter no
-// registry declares as a file converter over its corpus is a problem, which
-// the report leaves out: a suite's, or a file converter's over another
-// corpus.
+// via/<converter>/<pattern>. A via/<converter>/ section of a test the
+// registries declare over its corpus as no file converter, a suite, is a
+// problem, which the report leaves out. One of a test no registry declares
+// over its corpus, a file converter's over another corpus, may be a file
+// converter's product, as hypercase strip and the root-package check have
+// it, so it is part of that test's case, which here has no outcome file.
 func TestPageProducts(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/sheet/A1 --\nV\n-- via/calc/sheet/A1 --\nV\n" +
@@ -484,5 +486,5 @@ func TestPageProducts(t *testing.T) {
 
 	holds(t, "the problems", section(t, page, `<section id="problems">`, "</section>"),
 		"<code>testdata/csv/x.txtar, via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
-		"<code>testdata/sheet/y.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>")
+		"<code>testdata/sheet/y.txtar, via/import/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>")
 }

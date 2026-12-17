@@ -45,9 +45,10 @@ type snapshot struct {
 	// owned holds the perturbations over each corpus that some registry owns,
 	// whose package writes their variants' own inputs.
 	owned map[string]map[string]bool
-	// fileConverters holds the names of the file converters any registry
-	// declares over each corpus, whose cases commit a product under
-	// via/<converter>/.
+	// fileConverters is what the registries say of the tests over each
+	// corpus, as registry.FileConverters reads them, as hypercase strip and
+	// the root-package check read them: whether each is a file converter,
+	// whose case commits a product under via/<converter>/.
 	fileConverters map[string]map[string]bool
 	inputs         map[inputKey]*inputAt
 	cases          map[caseKey]*caseAt
@@ -449,7 +450,6 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 		properties:     map[string]bool{},
 		perturbations:  map[string]map[string]registry.Perturbation{},
 		owned:          map[string]map[string]bool{},
-		fileConverters: map[string]map[string]bool{},
 		usedConverters: map[string]bool{},
 		leftOut:        map[caseKey]bool{},
 		inputs:         map[inputKey]*inputAt{},
@@ -464,6 +464,11 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 		findings:       map[checkKey][]string{},
 		unread:         map[checkKey]bool{},
 	}
+	parsed := make([]*registry.Registry, len(regs))
+	for i, f := range regs {
+		parsed[i] = f.reg
+	}
+	s.fileConverters = registry.FileConverters(parsed)
 	declared := map[string]bool{} // the corpora's directories
 	for _, f := range regs {
 		g := f.reg
@@ -515,14 +520,6 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 			claim(suite.Name, suite.Description, suite.Outputs, suite.Classifier, suite.Corpora, suite.Probe != nil && !*suite.Probe)
 		}
 		for _, l := range g.Converters {
-			if l.File {
-				for _, corpus := range l.Corpora {
-					if s.fileConverters[corpus] == nil {
-						s.fileConverters[corpus] = map[string]bool{}
-					}
-					s.fileConverters[corpus][l.Name] = true
-				}
-			}
 			if l.Owned {
 				// A file converter's product declarations are described
 				// with its outputs, each named via/<converter>/<pattern>,
@@ -589,7 +586,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 	var perturbations []inputKey        // the archive's perturbations' variants
 	var declined []inputKey             // the variants whose declined section the archive holds
 	withSections := map[inputKey]bool{} // the inputs a section is placed in
-	var cases []caseKey                 // the archive's cases, in the order found
+	var inArchive []caseKey             // the archive's cases, in the order found
 	inputOf := func(k inputKey) *inputAt {
 		if s.inputs[k] == nil {
 			s.inputs[k] = &inputAt{path: p}
@@ -617,7 +614,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		if c == nil {
 			c = &caseAt{files: map[string][]byte{}, product: map[string][]byte{}}
 			s.cases[ck] = c
-			cases = append(cases, ck)
+			inArchive = append(inArchive, ck)
 		}
 		return c
 	}
@@ -664,9 +661,10 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			c.known, c.outcome, c.line = true, o, o.Line()
 		case archive.Via:
 			// A file of a file converter's product, which belongs to the
-			// converter's case.
+			// converter's case. A via/ of a test the registries don't
+			// name over the corpus may be one, as cases.Part has it.
 			converter := m.Test()
-			if !s.fileConverters[corpus][converter] {
+			if !cases.Part(m, s.fileConverters[corpus]) {
 				drop(sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a file converter of that name over testdata/%s/, so the "+s.cmd+" leaves it out"+s.also(", and doesn't compare its case's product")+".", converter, corpus))
 				s.leftOut[caseKey{c: k, test: converter}] = true
 				continue
@@ -737,7 +735,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			}
 		}
 	}
-	for _, ck := range cases {
+	for _, ck := range inArchive {
 		c := s.cases[ck]
 		if c.known {
 			continue
@@ -768,7 +766,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		}
 		delete(s.cases, ck)
 	}
-	for _, ck := range cases {
+	for _, ck := range inArchive {
 		if c := s.cases[ck]; c != nil {
 			s.checkInputs(p, ck, c)
 		}
