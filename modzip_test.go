@@ -55,6 +55,33 @@ func TestModuleZip(t *testing.T) {
 	}
 }
 
+// TestDownloadOmits records why hypercase's own tests run only from a
+// checkout, which hypercase#197 waits on: a download leaves out the files
+// of every nested module, and each fixture under testdata/fixtures/ is a
+// module of its own, as walkthrough/sheets/ is, whose files TestDocs reads.
+// So a download of HEAD has no file under either, and HEAD's tree has
+// some. It skips where TestModuleZip skips.
+func TestDownloadOmits(t *testing.T) {
+	t.Parallel()
+	files, skip := headFiles(t, ".", os.Environ())
+	if skip != "" {
+		t.Skip(skip)
+	}
+	cf, err := modzip.CheckFiles(files)
+	if err != nil {
+		t.Fatalf("HEAD's files can't be a module zip: %v", err)
+	}
+	for _, dir := range []string{"testdata/fixtures/", "walkthrough/sheets/"} {
+		in := func(p string) bool { return strings.HasPrefix(p, dir) }
+		if i := slices.IndexFunc(cf.Valid, in); i >= 0 {
+			t.Errorf("a download of HEAD has %s, which no download had when hypercase#197 was filed.\nSay on hypercase#197 what changed, and change this test with it.", cf.Valid[i])
+		}
+		if !slices.ContainsFunc(cf.Omitted, func(f modzip.FileError) bool { return in(f.Path) }) {
+			t.Errorf("HEAD's tree has no file under %s, so this test checks nothing there.\nSay on hypercase#197 what changed, and change this test with it.", dir)
+		}
+	}
+}
+
 // TestModuleZipCases: moduleZipProblems refuses what a download of the
 // commit would, in repositories gittest makes, whose commits are built in
 // the index, so that no volume's case folding changes what they hold. It

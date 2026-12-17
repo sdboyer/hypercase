@@ -13,9 +13,11 @@ import (
 	"github.com/sdboyer/hypercase/internal/report"
 )
 
-// TestFixtureRegistries checks each fixture package's committed registry
-// against what its registration writes, so a test fails only on what it
-// sets out to change. HYPERCASE_UPDATE_GOLDEN=1 writes them.
+// TestFixtureRegistries checks that each fixture commits the module it runs
+// as, its go.mod and its root package's test file, and checks each fixture
+// package's committed registry against what its registration writes, so a
+// test fails only on what it sets out to change. HYPERCASE_UPDATE_GOLDEN=1
+// writes the registries.
 func TestFixtureRegistries(t *testing.T) {
 	t.Parallel()
 	entries, err := os.ReadDir(filepath.Join("testdata", "fixtures"))
@@ -23,6 +25,11 @@ func TestFixtureRegistries(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
+		for _, f := range []string{"go.mod", "corpus_test.go"} {
+			if fi, err := os.Stat(filepath.Join("testdata", "fixtures", e.Name(), f)); err != nil || !fi.Mode().IsRegular() {
+				t.Errorf("testdata/fixtures/%s commits no %s. A fixture is committed as the module it runs as. Copy go.mod and corpus_test.go from another fixture.", e.Name(), f)
+			}
+		}
 		pkgs, ok := fixturePackages[e.Name()]
 		if !ok {
 			t.Errorf("testdata/fixtures/%s is not in fixturePackages. Add it, with its packages and their registrations.", e.Name())
