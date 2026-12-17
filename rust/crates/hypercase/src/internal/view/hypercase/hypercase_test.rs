@@ -889,6 +889,11 @@ fn test_new_matrix_variants() {
     let variant =
         |input: &str, kind: &str, name: &str, files: Vec<InputFile>, deleted: &[&str]| Variant {
             input: input.to_owned(),
+            id: if name.is_empty() {
+                String::new()
+            } else {
+                format!("{kind}/{name}")
+            },
             kind: kind.to_owned(),
             name: name.to_owned(),
             files,
