@@ -16,6 +16,12 @@ are no case's.
 "csv/prices/variant/Cycle#evaluate"
 "csv/prices/in/sheet/A1#evaluate"
 "csv/prices/variant/cycle/about#evaluate"
+"sheet/a/"
+"sheet/a#."
+"sheet/a#x#y"
+"sheet/a#variant"
+"sheet/a#Calc"
+"sheet/a/variant/cycle/#calc"
 -- out/names/addresses.txt --
 "csv/prices#evaluate"
   corpus: csv
@@ -47,9 +53,9 @@ are no case's.
 "Csv/prices#evaluate"
   refused: "Csv/prices#evaluate" is no case's address: an address starts with a corpus's directory and an archive's name, as <corpus>/<archive>, each lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "csv/prices#"
-  refused: "csv/prices#" is no case's address: a test's name follows #, and is one path element
+  refused: "csv/prices#" is no case's address: a test's name follows #, and a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
 "csv/prices#calc/x"
-  refused: "csv/prices#calc/x" is no case's address: a test's name follows #, and is one path element
+  refused: "csv/prices#calc/x" is no case's address: a test's name follows #, and a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
 "csv/prices/variant#evaluate"
   refused: "csv/prices/variant#evaluate" is no case's address: "variant" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
 "csv/prices/variant/Cycle#evaluate"
@@ -58,6 +64,18 @@ are no case's.
   refused: "csv/prices/in/sheet/A1#evaluate" is no case's address: "in/sheet/A1" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
 "csv/prices/variant/cycle/about#evaluate"
   refused: "csv/prices/variant/cycle/about#evaluate" is no case's address: "variant/cycle/about" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+"sheet/a/"
+  refused: "sheet/a/" is no case's address: the address of that case is "sheet/a"
+"sheet/a#."
+  refused: "sheet/a#." is no case's address: a test's name follows #, and a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"sheet/a#x#y"
+  refused: "sheet/a#x#y" is no case's address: a test's name follows #, and a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"sheet/a#variant"
+  refused: "sheet/a#variant" is no case's address: a test's name follows #, and a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"sheet/a#Calc"
+  refused: "sheet/a#Calc" is no case's address: a test's name follows #, and a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation
+"sheet/a/variant/cycle/#calc"
+  refused: "sheet/a/variant/cycle/#calc" is no case's address: "variant/cycle/" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
 -- out/names/inputs --
 addresses.txt
   all inputs

@@ -339,7 +339,9 @@ func (r *registrations) addConverter(l *converter) {
 // uses is a test of the corpus root. It refuses the names an input's
 // subtests give its variants, too.
 func (r *registrations) checkTestName(kind, name, what string) {
-	if name == archive.Variant || name == archive.Perturbation {
+	// The name follows the naming rule, as the caller checked, so a name
+	// archive.ValidTestName refuses is one of those.
+	if !archive.ValidTestName(name) {
 		refuse(fmt.Sprintf("the %s name %s is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the %s.", kind, name, kind))
 	}
 	for _, c := range r.tests {

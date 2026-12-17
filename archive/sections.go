@@ -16,6 +16,12 @@ var nameRE = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 // archives, tests, flaws and properties.
 func ValidName(s string) bool { return nameRE.MatchString(s) }
 
+// ValidTestName reports whether s is a name a test may have: one the
+// naming rule accepts, other than variant and perturbation, the names an
+// input's subtests give its variants. Registration refuses any other
+// name of a suite or a converter.
+func ValidTestName(s string) bool { return ValidName(s) && s != Variant && s != Perturbation }
+
 // NameRule says the naming rule in words.
 const NameRule = "lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter"
 
