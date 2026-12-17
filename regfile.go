@@ -141,7 +141,7 @@ func goTypeName(t reflect.Type) string {
 // file beside it, left by a write that was cut short, fails every run.
 func (r *runner) checkRegistry(t *testing.T) {
 	t.Helper()
-	dir := filepath.Join(r.pkgDir, "testdata")
+	dir := r.abs(r.pkg.Testdata())
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("reading %s: %v", r.rel(dir), err)
@@ -151,7 +151,7 @@ func (r *runner) checkRegistry(t *testing.T) {
 			t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(filepath.Join(dir, e.Name())))
 		}
 	}
-	p := filepath.Join(dir, registry.Name)
+	p := r.abs(registry.PathOf(r.pkg))
 	want := r.ownRegistry().Marshal()
 	got, err := os.ReadFile(p)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

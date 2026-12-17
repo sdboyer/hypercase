@@ -14,12 +14,13 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/root"
 )
 
 // Testdata calls file with each file under td, a corpus root's testdata/,
 // in lexical order. It skips each directory below td that is another
-// corpus root, as others holds it by its path, or holds a go.mod, the root
-// of a nested module. It returns the walk's error, which ends it.
+// corpus root, as others has it by its path, or the root of a nested
+// module, by root.IsModule. It returns the walk's error, which ends it.
 //
 // No file under a corpus root's testdata/, td included, is a symbolic
 // link. Testdata follows none: it returns, in links, each one it reaches,
@@ -34,7 +35,7 @@ func Testdata(td string, others map[string]bool, file func(p string, d fs.DirEnt
 			return nil
 		}
 		if d.IsDir() {
-			if p != td && (others[p] || IsFile(filepath.Join(p, "go.mod"))) {
+			if p != td && (others[p] || root.IsModuleDir(p)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -112,23 +113,24 @@ func (e *PathError) Error() string { return e.Reason + ". " + e.Fix }
 // ArchivePath is [CheckPath]'s rule for rel, a slash path relative to the
 // corpus root.
 func ArchivePath(rel string) *PathError {
-	parts := strings.Split(rel, "/")
-	file := parts[len(parts)-1]
+	file := rel[strings.LastIndex(rel, "/")+1:]
 	name, isArchive := strings.CutSuffix(file, ".txtar")
+	below, under := root.CutTestdata(rel)
+	parts := strings.Split(below, "/")
 	const nameOne = "Name an archive of the corpus root, testdata/<corpus>/<archive>.txtar under it"
 	switch {
-	case parts[0] == ".." || parts[0] != "testdata" || len(parts) < 2:
+	case !under || below == "":
 		return &PathError{"it is not under the corpus root's testdata/, where a corpus's archives are", nameOne}
 	case !isArchive:
 		return &PathError{fmt.Sprintf("an archive's file name ends in .txtar, and %s doesn't", file), nameOne}
-	case len(parts) == 2:
+	case len(parts) == 1:
 		return &PathError{"an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/", "Move it into one, or delete it"}
-	case len(parts) > 3:
-		return &PathError{fmt.Sprintf("an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/%s/, so it is no input", parts[1]), "Move it into a corpus's directory, or delete it"}
-	case parts[1] == archive.ChecksDir:
+	case len(parts) > 2:
+		return &PathError{fmt.Sprintf("an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/%s/, so it is no input", parts[0]), "Move it into a corpus's directory, or delete it"}
+	case parts[0] == archive.ChecksDir:
 		return &PathError{fmt.Sprintf("testdata/%s/ holds corpus checks' findings, so no corpus has the directory", archive.ChecksDir), "Move the archive into a corpus's directory, or delete it"}
-	case !archive.ValidName(parts[1]):
-		return &PathError{fmt.Sprintf("the directory's name, %q, breaks the naming rule: %s, so no corpus has it", parts[1], archive.NameRule), "Rename the directory"}
+	case !archive.ValidName(parts[0]):
+		return &PathError{fmt.Sprintf("the directory's name, %q, breaks the naming rule: %s, so no corpus has it", parts[0], archive.NameRule), "Rename the directory"}
 	case !archive.ValidName(name):
 		return &PathError{fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes it", name, archive.NameRule), "Rename the archive"}
 	}

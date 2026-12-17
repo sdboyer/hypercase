@@ -174,7 +174,7 @@ func (e *SkippedError) Error() string {
 	if e.Skip == e.Dir {
 		return fmt.Sprintf("go test ./... skips %s: %s", e.Dir, e.Why)
 	}
-	return fmt.Sprintf("go test ./... skips %s, and so %s below it: %s", e.Skip, e.Dir, e.Why)
+	return fmt.Sprintf("go test ./... skips %s, and %s below it: %s", e.Skip, e.Dir, e.Why)
 }
 
 // PackageOf returns the package directory dir, a slash path from the root

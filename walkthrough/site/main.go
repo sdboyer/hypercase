@@ -116,6 +116,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/docmark"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view/page"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -1525,7 +1526,11 @@ const reportHow = "the page testdata/report.html, which report_test.go writes fr
 // registry returns the registry of the step whose package is dir, or nil
 // where it has none.
 func (g *gen) registry(dir string) (*registry.Registry, error) {
-	data, err := os.ReadFile(filepath.Join(g.sheets, "tutorial", dir, "testdata", registry.Name))
+	pkg, err := introot.PackageOf(os.DirFS(g.sheets), path.Join("tutorial", dir))
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(g.sheets, filepath.FromSlash(registry.PathOf(pkg))))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

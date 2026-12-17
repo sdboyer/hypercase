@@ -25,7 +25,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -34,6 +33,7 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/hooks"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/hypercase/root"
 )
@@ -203,7 +203,7 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 	if err != nil {
 		return "", fmt.Errorf("the sections for the input %s can't be written: %v.\nFix the section, or leave it out.", name, err)
 	}
-	corpusDir := filepath.Join(dir, "testdata", typ.Dir)
+	corpusDir := under(c, corpusRoot(c).Corpus(typ.Dir))
 	if err := os.MkdirAll(corpusDir, 0o755); err != nil {
 		return "", fmt.Errorf("creating %s: %v.\nFix what stopped it, and create the input again.", corpusDir, err)
 	}
@@ -211,7 +211,7 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 		hooks.AfterMkdir(corpusDir)
 	}
 	file := filepath.Join(corpusDir, name+".txtar")
-	if err := archive.CreateFile(lockPath(dir), file, data); err != nil {
+	if err := archive.CreateFile(lockPath(c), file, data); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return "", fmt.Errorf("%s exists, and Create never replaces an input.\nName the new input otherwise, or remove the archive first.", file)
 		}
@@ -220,9 +220,24 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 	return file, nil
 }
 
-// lockPath is the path of the lock of the corpus root dir, which Create,
+// lockPath is the path of the lock of the corpus root c, which Create,
 // RewriteInputs and every update take.
-func lockPath(dir string) string { return filepath.Join(dir, "testdata", archive.LockFile) }
+func lockPath(c root.Corpus) string { return under(c, corpusRoot(c).Lock()) }
+
+// corpusRoot is c's corpus root, relative to its module root. root.Find
+// made c, and parsed it, so it parses again.
+func corpusRoot(c root.Corpus) introot.CorpusRoot {
+	r, err := introot.ParseCorpusRoot(c.Rel())
+	if err != nil {
+		panic(err) // root.Find made c, and refuses what ParseCorpusRoot refuses
+	}
+	return r
+}
+
+// under returns rel, a slash path from c's module root, on disk.
+func under(c root.Corpus, rel string) string {
+	return filepath.Join(c.Module(), filepath.FromSlash(rel))
+}
 
 // recorded refuses a corpus root that no registry under its module root,
 // in a package with a _test.go file, records as its package's corpus
@@ -311,7 +326,7 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 	}
 	// dirPath names a corpus directory as the root-package check's refusal
 	// of an undeclared directory does, by its path from the module root.
-	dirPath := func(d string) string { return path.Join(c.Rel(), "testdata", d) + "/" }
+	dirPath := func(d string) string { return corpusRoot(c).Corpus(d) + "/" }
 	testedDeclare := "the registries in packages with tests declare none"
 	if len(declared) > 0 {
 		var ds []string
@@ -440,11 +455,11 @@ func checkPath(path string) (string, error) {
 	}
 	parts := strings.Split(filepath.ToSlash(abs), "/")
 	rel := parts[len(parts)-1]
-	if n := len(parts); n >= 3 && parts[n-3] == "testdata" {
+	if n := len(parts); n >= 3 && introot.IsTestdata(parts[n-3]) {
 		rel = strings.Join(parts[n-3:], "/")
 	} else {
 		for i := len(parts) - 1; i >= 0; i-- {
-			if parts[i] == "testdata" {
+			if introot.IsTestdata(parts[i]) {
 				rel = strings.Join(parts[i:], "/")
 				break
 			}
@@ -654,8 +669,7 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 			return fmt.Errorf("the section %s can't be held in an archive: %v.\nChange its content.", s.Name, err)
 		}
 	}
-	dir := c.Dir()
-	if err := checkUnder(dir, path); err != nil {
+	if err := checkUnder(c, path); err != nil {
 		return err
 	}
 	prefix := ""
@@ -669,7 +683,7 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 		refused = err
 		return nil, err
 	}
-	err := archive.Modify(lockPath(dir), path, func(current *archive.Archive, read []byte) (*archive.Archive, error) {
+	err := archive.Modify(lockPath(c), path, func(current *archive.Archive, read []byte) (*archive.Archive, error) {
 		if ps := current.Check(); len(ps) > 0 {
 			return refuse(formError(path, ps))
 		}
@@ -703,15 +717,15 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 }
 
 // checkUnder refuses an archive that isn't in a corpus directory of the
-// corpus root dir, dir/testdata/<corpus>/, since dir's lock covers no
+// corpus root c, testdata/<corpus>/ under it, since c's lock covers no
 // other, and a path where no archive can be read.
-func checkUnder(dir, path string) error {
+func checkUnder(c root.Corpus, path string) error {
 	abs, err := checkPath(path)
 	if err != nil {
 		return err
 	}
-	if !sameFile(filepath.Join(dir, "testdata"), filepath.Dir(filepath.Dir(abs))) {
-		return fmt.Errorf("%s isn't in a corpus's directory under %s, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.", path, dir)
+	if !sameFile(under(c, corpusRoot(c).Testdata()), filepath.Dir(filepath.Dir(abs))) {
+		return fmt.Errorf("%s isn't in a corpus's directory under %s, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.", path, c.Dir())
 	}
 	if fi, err := os.Stat(abs); err != nil {
 		return fmt.Errorf("reading %s: %v.\nName an archive that exists, and that can be read.", path, err)

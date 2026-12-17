@@ -83,6 +83,9 @@ func init() {
 		register, ok = crossCheckRegistrations[name]
 	}
 	if !ok {
+		register, ok = layoutRegistrations[name]
+	}
+	if !ok {
 		panic("selftest: no registration named " + name)
 	}
 	if p := os.Getenv(hooksEnv); p != "" {

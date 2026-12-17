@@ -151,7 +151,7 @@ func TestSkippedError(t *testing.T) {
 		want string
 	}{
 		{SkippedError{Dir: "_x", Skip: "_x", Why: "it skips each directory whose name starts with . or _"}, "go test ./... skips _x: it skips each directory whose name starts with . or _"},
-		{SkippedError{Dir: "testdata/p", Skip: "testdata", Why: "it skips each directory named testdata"}, "go test ./... skips testdata, and so testdata/p below it: it skips each directory named testdata"},
+		{SkippedError{Dir: "testdata/p", Skip: "testdata", Why: "it skips each directory named testdata"}, "go test ./... skips testdata, and testdata/p below it: it skips each directory named testdata"},
 	} {
 		if got := tt.e.Error(); got != tt.want {
 			t.Errorf("Error() = %q, want %q", got, tt.want)

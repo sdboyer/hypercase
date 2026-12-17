@@ -44,6 +44,28 @@ func TestFind(t *testing.T) {
 	}
 }
 
+// TestFindNested: a corpus root that lies inside a module nested in the
+// package's is refused, with the module it lies in, and so is one below
+// that module's root.
+func TestFindNested(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"go.mod", "a/x_test.go", "sub/go.mod", "sub/c/testdata/sheet/x.txtar"} {
+		p := filepath.Join(dir, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("module x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, rel := range []string{"sub", "sub/c"} {
+		_, err := Find(filepath.Join(dir, "a"), rel)
+		if want := "the corpus root " + rel + " lies inside the module at sub, nested in the module the corpus root is relative to"; err == nil || err.Error() != want {
+			t.Errorf("Find(a, %s) = %v, want it refused: %s", rel, err, want)
+		}
+	}
+}
+
 func mustEval(t *testing.T, p string) string {
 	t.Helper()
 	e, err := filepath.EvalSymlinks(p)

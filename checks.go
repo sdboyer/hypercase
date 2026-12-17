@@ -177,7 +177,7 @@ func (r *registrations) checkCheckName(name, kind string) {
 
 // findingsDir is the directory of the package's findings.
 func (r *runner) findingsDir() string {
-	return filepath.Join(r.pkgDir, "testdata", archive.ChecksDir)
+	return r.abs(r.pkg.Findings())
 }
 
 // runChecks runs the package's corpus checks, each the subtest
@@ -348,7 +348,7 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 	for _, c := range cases {
 		covered[c.Type] = true
 	}
-	td := filepath.Join(r.corpusRoot, "testdata")
+	td := r.abs(r.root.Testdata())
 	found := map[string]bool{}
 	var archives []string
 	_, err = walk.Testdata(td, others, func(p string, d fs.DirEntry) {
@@ -413,7 +413,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 			return nil, nil, err
 		}
 		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.root {
-			others[filepath.Join(r.moduleRoot, filepath.FromSlash(h.CorpusRoot.String()))] = true
+			others[r.abs(h.CorpusRoot.String())] = true
 			continue
 		}
 		g, err := registry.Parse(data)
@@ -457,7 +457,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 	for _, corpus := range slices.Sorted(maps.Keys(byCorpus)) {
 		tests := byCorpus[corpus]
 		slices.SortStableFunc(tests, func(a, b corpusTest) int { return strings.Compare(a.entry.Name, b.entry.Name) })
-		dir := filepath.Join(r.corpusRoot, "testdata", corpus)
+		dir := r.abs(r.root.Corpus(corpus))
 		entries, err := os.ReadDir(dir)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue // a declared directory with no archive yet

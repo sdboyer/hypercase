@@ -635,7 +635,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the package registered no decl.Project. Register the project, with its UpdateVar, from an init function.", "a package that registers no project"},
 		{"Errorf", "%s is set to %q. Set it to 1 to run an update, or unset it.", "an update variable set to other than 1"},
 		{"Errorf", "finding the package's directory: %v", "the package's directory, which can't be found"},
+		{"Errorf", "%v: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the module it lies in, so none of them would find the package's registry. Move the corpus root out of the module at %s, or move the package into that module.", "a corpus root inside a module nested in the package's"},
 		{"Errorf", "finding the module root: %v", "the module root, which can't be found"},
+		{"Errorf", "%v, and the report, the view, hypercase strip and the root-package check read registries only where go test ./... looks, so none of them would find the package's registry. The run writes nothing. Move the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod.", "a package in a directory go test ./... skips"},
 		{"Errorf", "the package registers the root-package check for the module-root corpus, and is not the module's root package, %s. Register hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", "a root-package check for the module-root corpus registered outside the root package"},
 	},
 	"runner.appliesToNoInput": {

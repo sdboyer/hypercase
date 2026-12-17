@@ -87,7 +87,7 @@ func Test(t *testing.T) {
 // corpus root's directory, outside that root's own testdata/.
 func (r *runner) refuseLinks(t *testing.T) bool {
 	t.Helper()
-	td := filepath.Join(r.corpusRoot, "testdata")
+	td := r.abs(r.root.Testdata())
 	if _, err := os.Lstat(td); errors.Is(err, fs.ErrNotExist) {
 		return false
 	}
@@ -113,10 +113,10 @@ type runner struct {
 	positions   func(in fs.FS, err error) []decl.Range
 	issueLinks  []decl.IssueLink
 	moduleRoot  string
-	pkgDir      string
+	pkg         introot.Pkg
+	pkgDir      string // the package's directory, on disk
 	root        introot.CorpusRoot
-	rootRel     string // the corpus root, relative to the module root
-	corpusRoot  string
+	corpusRoot  string // the corpus root's directory, on disk
 	rootPackage bool
 	flaws       []decl.Flaw
 	properties  []decl.Property
@@ -169,7 +169,6 @@ func newRunner(t *testing.T) (*runner, bool) {
 		positions:   project.Positions,
 		issueLinks:  slices.Clone(project.IssueLinks),
 		root:        corpusRoot,
-		rootRel:     corpusRoot.String(),
 		rootPackage: rootPackage,
 		flaws:       flaws,
 		properties:  properties,
@@ -204,14 +203,23 @@ func newRunner(t *testing.T) (*runner, bool) {
 		t.Errorf("finding the package's directory: %v", err)
 		return nil, false
 	}
-	r.pkgDir = wd
-	corpus, err := root.Find(wd, r.rootRel)
-	if err != nil {
+	corpus, err := root.Find(wd, r.root.String())
+	var nested *introot.NestedError
+	switch {
+	case errors.As(err, &nested):
+		t.Errorf("%v: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the module it lies in, so none of them would find the package's registry.\nMove the corpus root out of the module at %s, or move the package into that module.", err, nested.Nested)
+		return nil, false
+	case err != nil:
 		t.Errorf("finding the module root: %v", err)
 		return nil, false
 	}
 	r.moduleRoot, r.corpusRoot = corpus.Module(), corpus.Dir()
-	if rootPackage && r.root == introot.ModuleRoot() && r.pkgDir != r.moduleRoot {
+	if r.pkg, err = introot.PackageOf(os.DirFS(r.moduleRoot), r.rel(wd)); err != nil {
+		t.Errorf("%v, and the report, the view, hypercase strip and the root-package check read registries only where go test ./... looks, so none of them would find the package's registry. The run writes nothing.\nMove the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod.", err)
+		return nil, false
+	}
+	r.pkgDir = r.abs(r.pkg.Dir())
+	if rootPackage && r.root == introot.ModuleRoot() && r.pkg.Dir() != "." {
 		t.Errorf("the package registers the root-package check for the module-root corpus, and is not the module's root package, %s.\nRegister hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", r.moduleRoot)
 		return nil, false
 	}
@@ -292,7 +300,7 @@ func (r *runner) updateCmd() string {
 // otherwise. It quotes the root's path for a shell where the path needs
 // it.
 func (r *runner) stripCmd(flag string) string {
-	cmd := "hypercase strip --root " + shell.Quote(r.rootRel)
+	cmd := "hypercase strip --root " + shell.Quote(r.root.String())
 	if flag != "" {
 		cmd += " " + flag
 	}
@@ -303,16 +311,19 @@ func (r *runner) stripCmd(flag string) string {
 // message reads the same wherever go test ran.
 func (r *runner) rel(p string) string { return introot.Rel(r.moduleRoot, p) }
 
+// abs returns rel, a slash path from the module root, on disk.
+func (r *runner) abs(rel string) string { return filepath.Join(r.moduleRoot, filepath.FromSlash(rel)) }
+
 // rootName names the corpus root in a message.
 func (r *runner) rootName() string {
-	if r.rootRel == "." {
+	if r.root == introot.ModuleRoot() {
 		return "the module-root corpus"
 	}
-	return "the corpus root " + r.rootRel
+	return "the corpus root " + r.root.String()
 }
 
 func (r *runner) lockPath() string {
-	return filepath.Join(r.corpusRoot, "testdata", archive.LockFile)
+	return r.abs(r.root.Lock())
 }
 
 func (r *runner) checkDescriptions(t *testing.T) {
@@ -462,7 +473,7 @@ func (r *runner) runCorpora(t *testing.T) {
 // out, with a line in the log: the root-package check reports it.
 func (r *runner) planCorpus(t *testing.T, p *plan) []plannedArchive {
 	t.Helper()
-	dir := filepath.Join(r.corpusRoot, "testdata", p.root.dir)
+	dir := r.abs(r.root.Corpus(p.root.dir))
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("reading %s: %v", r.rel(dir), err)
@@ -2072,7 +2083,7 @@ func (r *runner) appliesToNoInput(t *testing.T) {
 		case st.total == 0:
 			var dirs []string
 			for _, d := range r.corpora[c.name] {
-				dirs = append(dirs, r.rel(filepath.Join(r.corpusRoot, "testdata", d))+"/")
+				dirs = append(dirs, r.root.Corpus(d)+"/")
 			}
 			what := "its corpus, " + andList(dirs) + ", holds"
 			if len(dirs) > 1 {

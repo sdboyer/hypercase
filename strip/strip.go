@@ -16,11 +16,11 @@ package strip
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/cases"
+	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -269,9 +269,7 @@ func CheckForm(a *archive.Archive) error {
 
 // lockPath is the corpus root's lock file, which every update under the
 // root takes around each read-modify-write of an archive.
-func lockPath(root string) string {
-	return filepath.Join(root, "testdata", archive.LockFile)
-}
+func lockPath(dir string) string { return introot.LockIn(dir) }
 
 // CheckPath reports why path is no archive of the corpus root, or nil
 // when it is one: a file of a corpus's directory,
