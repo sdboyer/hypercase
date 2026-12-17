@@ -32,10 +32,10 @@ import (
 // hand-written variant more.
 
 var stripRegistrations = map[string]func(){
-	"strip-a": func() { chain(project, exportType, own(importLift, parse, resolve, casesCheck)) },
+	"strip-a": func() { chain(project, exportType, own(importConverter, parse, resolve, casesCheck)) },
 	"strip-b": func() { stripB(exportType, own(evaluate, list, louder, exportCheck)) },
 	// louder dropped from the export type, as both packages register it.
-	"strip-a-plain": func() { chain(project, plainExportType, own(importLift, parse, resolve, casesCheck)) },
+	"strip-a-plain": func() { chain(project, plainExportType, own(importConverter, parse, resolve, casesCheck)) },
 	"strip-b-plain": func() { stripB(plainExportType, own(evaluate, list, exportCheck)) },
 	// A corpus root inside the module-root corpus's testdata/, with its own
 	// root-package check.
@@ -45,7 +45,7 @@ var stripRegistrations = map[string]func(){
 }
 
 func stripB(export decl.Type[Export], owned hypercase.Option) {
-	hypercase.Register(append([]any{project, scriptType, export, hypercase.Use(importLift, parse, resolve), owned}, chainFlaws...)...)
+	hypercase.Register(append([]any{project, scriptType, export, hypercase.Use(importConverter, parse, resolve), owned}, chainFlaws...)...)
 }
 
 // stripModule is the update over the whole fixture strip, as go test ./...
@@ -128,8 +128,8 @@ func (s *sandbox) settle(runs ...childRun) []result {
 	}
 }
 
-// stale leaves files that no update removes: a removed test's sections,
-// a dropped perturbation's, a dropped file lift's, an output the run no
+// stale leaves files that no update removes: a removed test's sections, a
+// dropped perturbation's, a dropped file converter's, an output the run no
 // longer produces, and a findings file no check writes.
 func (s *sandbox) stale() {
 	s.t.Helper()
@@ -138,7 +138,7 @@ func (s *sandbox) stale() {
 		set("variant/doubled/out/nutrition/outcome", "passed\n")(a)
 	})
 	s.edit(prices, "a dropped perturbation's sections", set("perturbation/gone/in/import/out/quote/A1", "3\n"))
-	s.edit(prices, "a dropped file lift's product", set("via/gone/quote/A1", "3\n"))
+	s.edit(prices, "a dropped file converter's product", set("via/gone/quote/A1", "3\n"))
 	s.edit(prices, "an output list no longer produces", set("out/list/old.txt", "stale\n"))
 	s.write("b/testdata/checks/old.txt", []byte("export/prices old\n"), "a findings file no check writes")
 }
@@ -253,9 +253,9 @@ func TestStripRootCheck(t *testing.T) {
 	s.done()
 }
 
-// TestStripRootCheckVia: via/ sections no file lift claims, as in
+// TestStripRootCheckVia: via/ sections no file converter claims, as in
 // TestChainRootCheck: via/nobody/…, of no test, and via/parse/…, of
-// parse, a lift whose product is a stage, whose case a gap marks.
+// parse, a converter whose product is a stage, whose case a gap marks.
 // The root-package check's messages name hypercase strip --test nobody
 // and --test parse, then the update. Running them leaves the check
 // passing: via/parse/… is part of no case, so strip removes it, and
@@ -265,7 +265,7 @@ func TestStripRootCheckVia(t *testing.T) {
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, false) })
 	s.settle(stripModule...)
-	s.edit(prices, "products no file lift makes", func(a *archive.Archive) {
+	s.edit(prices, "products no file converter makes", func(a *archive.Archive) {
 		insert("via/nobody/quote/A1", "3\n", "out/")(a)
 		insert("via/parse/quote/A1", "3\n", "out/")(a)
 		insert("variant/doubled/via/nobody/quote/A1", "3\n", "variant/doubled/out/")(a)
@@ -273,8 +273,8 @@ func TestStripRootCheckVia(t *testing.T) {
 	const update = " at the module root. It removes "
 	r := s.normal("strip-a")
 	s.fails(r,
-		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip --root . --test nobody"+update+"nobody's sections",
-		"testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip --root . --test parse"+update+"parse's sections")
+		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody"+update+"nobody's sections",
+		"testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test parse"+update+"parse's sections")
 	parse := s.printedStrip(r, "--test", "parse")
 	s.passes(s.strip(s.printedStrip(r, "--test", "nobody")...))
 	r = s.strip(parse...)
@@ -295,9 +295,9 @@ func TestStripRootCheckVia(t *testing.T) {
 // viaDisputed sets up TestStripRootCheckViaFileDisagree and
 // TestStripRootCheckViaUntested: a via/parse/… in parse's case, which a
 // gap marks, as in TestStripRootCheckVia, and a registry at reg, a
-// copy of ./b's, that records parse, which ./b uses, as a file lift,
+// copy of ./b's, that records parse, which ./b uses, as a file converter,
 // where the root package, its owner, records none. One registry that says
-// parse is a file lift is enough for strip to read the via/ as part of
+// parse is a file converter is enough for strip to read the via/ as part of
 // the marked case, and leave it.
 func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
@@ -308,12 +308,12 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	if err != nil {
 		t.Fatal(err)
 	}
-	i := slices.IndexFunc(g.Lifts, func(l registry.Lift) bool { return l.Name == "parse" })
-	if i < 0 || g.Lifts[i].Owned || g.Lifts[i].File {
-		t.Fatalf("%s records no parse that b uses and that is no file lift:\n%s", b, s.read(b))
+	i := slices.IndexFunc(g.Converters, func(l registry.Converter) bool { return l.Name == "parse" })
+	if i < 0 || g.Converters[i].Owned || g.Converters[i].File {
+		t.Fatalf("%s records no parse that b uses and that is no file converter:\n%s", b, s.read(b))
 	}
-	g.Lifts[i].File = true
-	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file lift")
+	g.Converters[i].File = true
+	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file converter")
 	s.edit(prices, "a product parse doesn't make, in parse's case, which a gap marks", insert("via/parse/quote/A1", "3\n", "out/"))
 	return s
 }
@@ -337,32 +337,32 @@ const (
 	// viaGap is the gap that marks parse's case.
 	viaGap = "parse Parses every quote. Waits on sheets#2.\n"
 	// viaLeft is strip's line for parse's marked case, which it leaves,
-	// with its via/ while a registry says parse is a file lift.
+	// with its via/ while a registry says parse is a file converter.
 	viaLeft = "testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"
 )
 
-// TestStripRootCheckViaFileDisagree: ./b's registry records parse as a
-// file lift (viaDisputed). The root-package check fails on the lift's
+// TestStripRootCheckViaFileDisagree: ./b's registry records parse as a file
+// converter (viaDisputed). The root-package check fails on the converter's
 // entries, which differ, and says to run the update. Strip, run then,
 // leaves via/parse/…, so the message for it names no strip: it says to
 // settle the registries first. The update does, and then the message says
-// to strip, and no gap keeps strip from the section, since parse is
-// no file lift. Strip removes it and leaves parse's known gap and its
-// entry in gaps, and the update then leaves the check passing.
+// to strip, and no gap keeps strip from the section, since parse is no file
+// converter. Strip removes it and leaves parse's known gap and its entry in
+// gaps, and the update then leaves the check passing.
 func TestStripRootCheckViaFileDisagree(t *testing.T) {
 	t.Parallel()
 	s := viaDisputed(t, "b/testdata/hypercase.json", false)
-	const claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, "
+	const claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
 	r := s.normal("strip-a")
-	s.fails(r, "the registries that own or use the lift parse differ in file:\n  file:\n    .: false\n    ./b: true\n",
-		claims+"first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps, which marks a case of theirs, keeps strip from removing them.")
+	s.fails(r, "the registries that own or use the converter parse differ in file:\n  file:\n    .: false\n    ./b: true\n",
+		claims+"first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps, which marks a case of theirs, keeps strip from removing them.")
 	s.lacks(r, "remove the gap")
 	r = s.strip("--test", "parse")
 	s.passes(r)
 	s.contains(r, viaLeft)
 	s.hasSections(prices, map[string]string{"via/parse/quote/A1": "3\n"})
 
-	s.note("run the update, as the lift's failure says")
+	s.note("run the update, as the converter's failure says")
 	s.settle(stripModule...)
 	r = s.normal("strip-a")
 	s.fails(r, claims+"run hypercase strip --root . --test parse at the module root.")
@@ -381,7 +381,7 @@ func TestStripRootCheckViaFileDisagree(t *testing.T) {
 }
 
 // TestStripRootCheckViaUntested: c, a package with no tests, holds a
-// registry that records parse as a file lift (viaDisputed), and the
+// registry that records parse as a file converter (viaDisputed), and the
 // hand-written variant doubled holds a via/parse/… too, in its parse
 // case, which its own gap marks. The root-package check doesn't
 // compare c's entries, and fails on the registry itself, saying to delete
@@ -396,13 +396,13 @@ func TestStripRootCheckViaUntested(t *testing.T) {
 	s := viaDisputed(t, "c/testdata/hypercase.json", true)
 	s.edit(prices, "a product parse doesn't make, in the variant's parse case, which its gap marks", insert("variant/doubled/via/parse/quote/A1", "6\n", "variant/doubled/out/"))
 	const (
-		claims      = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, "
+		claims      = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
 		variantLeft = "testdata/export/prices.txtar: left the case variant/doubled/parse, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"
 	)
 	gaps := map[string]string{"gaps": viaGap + "perturbation/louder " + viaGap, "variant/doubled/gaps": viaGap}
 	r := s.normal("strip-a")
 	s.fails(r, "c/testdata/hypercase.json is a registry, and c holds no _test.go file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.",
-		claims+"first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps and the gap on line 1 of variant/doubled/gaps, which mark cases of theirs, keep strip from removing them.")
+		claims+"first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps and the gap on line 1 of variant/doubled/gaps, which mark cases of theirs, keep strip from removing them.")
 	s.lacks(r, "differ in file", "remove the gap")
 	r = s.strip("--test", "parse")
 	s.passes(r)
@@ -504,7 +504,7 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 			s.fails(r,
 				"testdata/export/prices.txtar: no registry claims out/Old/outcome: no test named Old runs over the corpus export"+none+advice,
 				"testdata/export/prices.txtar: no registry claims out/my test/outcome: no test named my test runs over the corpus export"+none+advice,
-				"testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file lift named Old runs over the corpus export"+none+advice)
+				"testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file converter named Old runs over the corpus export"+none+advice)
 			s.lacks(r, "--test Old", "--test my test", "register")
 			for _, test := range []string{"Old", "my test"} {
 				if got := s.strip("--root", ".", "--test", test); got.code != 2 {
@@ -573,18 +573,18 @@ func TestStripRootCheckRefusedArchive(t *testing.T) {
 	s.done()
 }
 
-// TestStripFailingLift: import's jenny now fails on prices, an error on
-// an export that states no flaw import reads, so import's test fails
-// the case, and the case still holds the files it wrote when its test
-// passed. No update writes a case whose test fails, so the update leaves
-// them. hypercase strip --test import removes them, and the update then
-// writes nothing for import's case: its outcome and product are gone. The
-// cases past it, whose committed outcomes the strip left, fail: parse's in
-// the update, which writes nothing for them either, and evaluate's and
-// list's in ./b; a normal run finds no committed outcome of import's. This
-// is regeneration as it should be, a case, not a known gap: what an update
+// TestStripFailingConverter: import's jenny now fails on prices, an error
+// on an export that states no flaw import reads, so import's test fails the
+// case, and the case still holds the files it wrote when its test passed.
+// No update writes a case whose test fails, so the update leaves them.
+// hypercase strip --test import removes them, and the update then writes
+// nothing for import's case: its outcome and product are gone. The cases
+// past it, whose committed outcomes the strip left, fail: parse's in the
+// update, which writes nothing for them either, and evaluate's and list's
+// in ./b; a normal run finds no committed outcome of import's. This is
+// regeneration as it should be, a case, not a known gap: what an update
 // writes depends only on the inputs and the code, and the code fails.
-func TestStripFailingLift(t *testing.T) {
+func TestStripFailingConverter(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
@@ -602,13 +602,13 @@ func TestStripFailingLift(t *testing.T) {
 		}
 	}
 	s.fails(rs[0], "import failed:\n  an error, and the input states none of unterminated: import: the generator's error\n",
-		"The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it.")
-	s.fails(rs[1], "The case of the lift import, on evaluate's path, has a problem", "The case of the lift import, on list's path, has a problem")
+		"The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it.")
+	s.fails(rs[1], "The case of the converter import, on evaluate's path, has a problem", "The case of the converter import, on list's path, has a problem")
 	s.fails(s.normal("strip-a"), "out/parse/outcome differs (-golden +got):\n- passed\n- reads malformed\n+ stopped import\n")
 	s.fails(s.run("b", "strip-b", false),
 		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
 		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-		"lifting stopped at import, on list's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.")
+		"converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.")
 	s.done()
 }
 

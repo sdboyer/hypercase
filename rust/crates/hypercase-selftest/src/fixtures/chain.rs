@@ -2,10 +2,10 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! What of step 10's declarations the strip self-tests register: file
-//! lifts, whose product is a corpus type's input view, committed under
-//! `via/<lift>/`. [`Export`] is the corpus type of testdata/export/, and the
-//! file lift import makes a [`Script`] of each export, which step 6's
-//! ladder runs on:
+//! converters, whose product is a corpus type's input view, committed under
+//! `via/<converter>/`. [`Export`] is the corpus type of testdata/export/,
+//! and the file converter import makes a [`Script`] of each export, which
+//! step 6's ladder runs on:
 //!
 //! ```text
 //! Export → import → Script → parse → Parsed → resolve → Graph
@@ -60,15 +60,15 @@ use hypercase::decl::{
     CorpusType, CorpusView, Flaw, Inputs, InputsFn, Output, Perturbation, Project, Range, Type,
 };
 use hypercase::{
-    Check, Error, FileLift, Item, Lift, Registration, Suite, T, Used, root_package, r#use,
+    Check, Converter, Error, FileConverter, Item, Registration, Suite, T, Used, root_package, r#use,
 };
 use jenny::fs::Fs;
 use jenny::quote::quote_bytes;
 use jenny::{Files, Jenny, r#for, new_file, new_tree};
 
-use super::lifts::{
-    Grid, Parsed, evaluate, format, grid_type, lift_outputs, log_run, parse, project_render,
-    render_output, resolve, steer_lift, write_steered,
+use super::converters::{
+    Grid, Parsed, converter_outputs, evaluate, format, grid_type, log_run, parse, project_render,
+    render_output, resolve, steer_converter, write_steered,
 };
 use super::outcomes::paths_check;
 use super::{
@@ -97,8 +97,8 @@ impl CorpusType for Export {
 /// and a test checks it is type_name's.
 pub const EXPORT_TYPE: &str = "hypercase_selftest::fixtures::chain::Export";
 
-/// The stage unpack makes, which repack lifts on: the export's view. Go:
-/// Unpacked, held by a pointer.
+/// The stage unpack makes, which repack then converts: the export's view.
+/// Go: Unpacked, held by a pointer.
 pub struct Unpacked {
     view: View,
 }
@@ -141,9 +141,9 @@ impl From<CodedError> for jenny::Error {
 /// The fixtures' project, whose Codes finds a [`CodedError`]'s code, as
 /// Go's errors.As does, through the jenny's wrapping. Go: projectCodesAs.
 ///
-/// A file lift's error reaches Codes as jenny's error, a [`jenny::Error`],
-/// which holds the errors it wraps and joins, where std's errors have no
-/// join: [`jenny::Error::find`] is Go's errors.As over it.
+/// A file converter's error reaches Codes as jenny's error, a
+/// [`jenny::Error`], which holds the errors it wraps and joins, where std's
+/// errors have no join: [`jenny::Error::find`] is Go's errors.As over it.
 pub fn project_codes_as() -> Project {
     Project {
         codes: Some(Rc::new(|err| {
@@ -159,8 +159,8 @@ pub fn project_codes_as() -> Project {
     }
 }
 
-/// A file lift's generator, which the export's `<name>/` tree steers. Go:
-/// steerImport.
+/// A file converter's generator, which the export's `<name>/` tree steers.
+/// Go: steerImport.
 pub fn steer_import(name: &str, input: &View) -> Result<Files, jenny::Error> {
     log_run(format!("{name} ran"));
     let trimmed = |data: &[u8]| {
@@ -276,8 +276,8 @@ pub fn rendered(files: Option<&Files>) -> BTreeMap<String, Vec<u8>> {
     out
 }
 
-/// The product files of the file lift whose jenny [`steer_import`] steers
-/// as `name`: each comes from the instruction that makes it, as
+/// The product files of the file converter whose jenny [`steer_import`]
+/// steers as `name`: each comes from the instruction that makes it, as
 /// [`imported_from`] maps it. Go: importProduct.
 pub fn import_product(name: &'static str) -> Vec<Output> {
     let decl = |pattern: &str, description: &str| Output {
@@ -306,7 +306,7 @@ pub fn import_product(name: &'static str) -> Vec<Output> {
     ]
 }
 
-/// Maps a product file of the file lift whose jenny [`steer_import`]
+/// Maps a product file of the file converter whose jenny [`steer_import`]
 /// steers as `name` to the instruction of its input view that makes it,
 /// whole: `<name>/out/<path>`. The other instructions make files no archive
 /// holds, so no product of them is mapped. Where the view holds
@@ -344,7 +344,7 @@ pub fn whole_view() -> InputsFn {
     })
 }
 
-/// The declaration of a file lift's error.txt. Go: importOutputs.
+/// The declaration of a file converter's error.txt. Go: importOutputs.
 pub fn import_outputs() -> Vec<Output> {
     vec![Output {
         pattern: "error.txt".to_owned(),
@@ -368,10 +368,10 @@ fn read_trimmed(view: &View, p: &str) -> Option<String> {
 }
 
 /// Imports the export as a script, as its import/ tree says. Go:
-/// importLift.
-pub fn import_lift() -> FileLift<Export, Script> {
+/// importConverter.
+pub fn import_converter() -> FileConverter<Export, Script> {
     let j = import_jenny();
-    FileLift {
+    FileConverter {
         name: Name::new("import"),
         description: "Imports the export as a script, as its import/ tree says.".to_owned(),
         outputs: import_outputs(),
@@ -395,14 +395,14 @@ pub fn import_lift() -> FileLift<Export, Script> {
 }
 
 /// Unpacks the export, as its unpack/ tree says: the first of a ladder of
-/// two lifts to Script, the second a file lift. Go: unpack.
-pub fn unpack() -> Lift<Export, Unpacked> {
-    Lift {
+/// two converters to Script, the second a file converter. Go: unpack.
+pub fn unpack() -> Converter<Export, Unpacked> {
+    Converter {
         name: Name::new("unpack"),
         description: "Unpacks the export, as its unpack/ tree says.".to_owned(),
-        outputs: lift_outputs(),
+        outputs: converter_outputs(),
         run: Rc::new(|t, input: &Export| {
-            let err = steer_lift(t, "unpack", input.view());
+            let err = steer_converter(t, "unpack", input.view());
             judge_result(t, &err, &[unterminated()]);
             err?;
             Ok(Unpacked {
@@ -414,12 +414,12 @@ pub fn unpack() -> Lift<Export, Unpacked> {
 
 /// Repacks the unpacked export as a script, as its repack/ tree says, as
 /// import does its import/. Go: repack.
-pub fn repack() -> FileLift<Unpacked, Script> {
+pub fn repack() -> FileConverter<Unpacked, Script> {
     let j = r#for::<Unpacked>([]).new(
         "repack",
         |input: &Unpacked| -> Result<Files, jenny::Error> { steer_import("repack", &input.view) },
     );
-    FileLift {
+    FileConverter {
         name: Name::new("repack"),
         description: "Repacks the unpacked export as a script, as its repack/ tree says."
             .to_owned(),
@@ -434,11 +434,11 @@ pub fn repack() -> FileLift<Unpacked, Script> {
 
 /// A second path from Export to Parsed, beside import then parse. Go:
 /// importParsed.
-pub fn import_parsed() -> Lift<Export, Parsed> {
-    Lift {
+pub fn import_parsed() -> Converter<Export, Parsed> {
+    Converter {
         name: Name::new("import-parse"),
         description: "Parses the export without importing it.".to_owned(),
-        outputs: lift_outputs(),
+        outputs: converter_outputs(),
         run: Rc::new(|_, input: &Export| {
             Ok(Parsed {
                 view: input.view().clone(),
@@ -448,10 +448,10 @@ pub fn import_parsed() -> Lift<Export, Parsed> {
     }
 }
 
-/// A file lift to Export, which import lifts on, so a grid reaches Script
-/// through two file lifts: export follows the grid's export/ tree as
-/// import does its import/. Go: exportGrid.
-pub fn export_grid() -> FileLift<Grid, Export> {
+/// A file converter to Export, which import then converts, so a grid
+/// reaches Script through two file converters: export follows the grid's
+/// export/ tree as import does its import/. Go: exportGrid.
+pub fn export_grid() -> FileConverter<Grid, Export> {
     let j = r#for::<Grid>([]).new("export", |input: &Grid| -> Result<Files, jenny::Error> {
         steer_import("export", input.view())
     });
@@ -460,7 +460,7 @@ pub fn export_grid() -> FileLift<Grid, Export> {
         description: description.to_owned(),
         inputs: Some(Inputs::Func(imported_from("export"))),
     };
-    FileLift {
+    FileConverter {
         name: Name::new("export"),
         description: "Exports the grid, as its export/ tree says.".to_owned(),
         outputs: vec![Output {
@@ -664,13 +664,13 @@ pub fn chain(p: Project, items: impl IntoIterator<Item = Item>) -> Registration 
 /// uses import, parse and resolve, and owns evaluate, list and louder. Go:
 /// chainB.
 pub fn chain_b(p: Project) -> Registration {
-    chain_b_using(p, import_lift())
+    chain_b_using(p, import_converter())
 }
 
 /// [`chain_b`], using `import` in place of import. Go: chainB's
 /// registration, as chain-b-nooutputs and inputs-none-product-b repeat it
 /// with their copy of import.
-pub fn chain_b_using(p: Project, import: FileLift<Export, Script>) -> Registration {
+pub fn chain_b_using(p: Project, import: FileConverter<Export, Script>) -> Registration {
     let mut r = Registration::new();
     r.register(
         [
@@ -698,23 +698,23 @@ fn with_chain_flaws(items: impl IntoIterator<Item = Item>) -> Registration {
     r
 }
 
-/// import, with another product. Go: importLift's copies, given a Product
-/// of one declaration.
-fn import_with_product(pattern: &str, description: &str) -> FileLift<Export, Script> {
-    FileLift {
+/// import, with another product. Go: importConverter's copies, given a
+/// Product of one declaration.
+fn import_with_product(pattern: &str, description: &str) -> FileConverter<Export, Script> {
+    FileConverter {
         product: vec![Output {
             pattern: pattern.to_owned(),
             description: description.to_owned(),
             inputs: Some(Inputs::Func(imported_from("import"))),
         }],
-        ..import_lift()
+        ..import_converter()
     }
 }
 
 /// Registers the project, Script, the plain export type, unterminated and
-/// the lift, owned: the registration of each refusal of a file lift. Go:
-/// the refusals' Register calls.
-fn refused(l: FileLift<Export, Script>) -> Registration {
+/// the converter, owned: the registration of each refusal of a file
+/// converter. Go: the refusals' Register calls.
+fn refused(l: FileConverter<Export, Script>) -> Registration {
     register![
         project(),
         script_type(),
@@ -726,9 +726,9 @@ fn refused(l: FileLift<Export, Script>) -> Registration {
 
 /// Step 10's declaration sets, by name. Go: chainRegistrations.
 ///
-/// Go's file-no-run gives a file lift no Run, which doesn't compile here,
-/// as hypercase's doctest of FileLift shows, and the transcript's runs of
-/// it are rules of the rewrite table that drop them.
+/// Go's file-no-run gives a file converter no Run, which doesn't compile
+/// here, as hypercase's doctest of FileConverter shows, and the
+/// transcript's runs of it are rules of the rewrite table that drop them.
 pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("chain", || {
         chain(
@@ -736,7 +736,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             [
                 export_type().into(),
                 own![
-                    import_lift(),
+                    import_converter(),
                     parse(),
                     resolve(),
                     evaluate(),
@@ -748,7 +748,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
         )
     }),
     ("chain-writes", || {
-        let mut l = import_lift();
+        let mut l = import_converter();
         l.outputs.push(render_output());
         chain(
             project(),
@@ -762,9 +762,9 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     // call of it.
     ("chain-uncalled", || {
         let j = import_jenny();
-        let l = FileLift {
+        let l = FileConverter {
             run: Rc::new(move |_, input: &Export| Ok(j.generate(std::slice::from_ref(input))?)),
-            ..import_lift()
+            ..import_converter()
         };
         chain(
             project(),
@@ -777,9 +777,9 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     // chain-uncalled-empty's import returns an empty product, and records
     // no call of its pipeline.
     ("chain-uncalled-empty", || {
-        let l = FileLift {
+        let l = FileConverter {
             run: Rc::new(|_, _: &Export| Ok(Files::default())),
-            ..import_lift()
+            ..import_converter()
         };
         chain(
             project(),
@@ -791,11 +791,11 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     }),
     ("chain-unjudged", || {
         let j = import_jenny();
-        let l = FileLift {
+        let l = FileConverter {
             run: Rc::new(move |t, input: &Export| {
                 Ok(j.generate_with(|c| t.calls(c), std::slice::from_ref(input))?)
             }),
-            ..import_lift()
+            ..import_converter()
         };
         chain(
             project(),
@@ -811,7 +811,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             [
                 export_type().into(),
                 own![
-                    import_lift(),
+                    import_converter(),
                     parse(),
                     resolve(),
                     evaluate(),
@@ -829,7 +829,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             [
                 export_type().into(),
                 own![
-                    import_lift(),
+                    import_converter(),
                     parse(),
                     resolve(),
                     evaluate(),
@@ -847,7 +847,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             [
                 grid_type().into(),
                 plain_export_type().into(),
-                own![export_grid(), import_lift(), list(), paths_check()].into(),
+                own![export_grid(), import_converter(), list(), paths_check()].into(),
             ],
         )
     }),
@@ -857,7 +857,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             [
                 export_type().into(),
                 own![
-                    import_lift(),
+                    import_converter(),
                     parse(),
                     resolve(),
                     evaluate(),
@@ -873,7 +873,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project_render(),
             [
                 plain_export_type().into(),
-                own![import_lift(), parse(), resolve(), evaluate()].into(),
+                own![import_converter(), parse(), resolve(), evaluate()].into(),
             ],
         )
     }),
@@ -891,7 +891,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             [
                 plain_export_type().into(),
-                own![import_lift(), parse(), import_parsed(), format()].into(),
+                own![import_converter(), parse(), import_parsed(), format()].into(),
             ],
         )
     }),
@@ -901,7 +901,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             [
                 grid_type().into(),
                 plain_export_type().into(),
-                own![export_grid(), import_lift(), list()].into(),
+                own![export_grid(), import_converter(), list()].into(),
             ],
         )
     }),
@@ -913,7 +913,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             [
                 export_type().into(),
-                own![import_lift(), parse(), resolve()].into(),
+                own![import_converter(), parse(), resolve()].into(),
             ],
         )
     }),
@@ -922,7 +922,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             [
                 export_type().into(),
-                own![import_lift(), parse(), resolve(), paths_check()].into(),
+                own![import_converter(), parse(), resolve(), paths_check()].into(),
             ],
         )
     }),
@@ -932,7 +932,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project_render(),
             [
                 export_type().into(),
-                own![import_lift(), parse(), resolve()].into(),
+                own![import_converter(), parse(), resolve()].into(),
             ],
         )
     }),
@@ -950,7 +950,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             [
                 plain_export_type().into(),
                 own![parse(), resolve(), paths_check()].into(),
-                r#use([import_lift().into()]).into(),
+                r#use([import_converter().into()]).into(),
             ],
         )
     }),
@@ -959,7 +959,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project().into(),
             script_type().into(),
             plain_export_type().into(),
-            own![import_lift(), evaluate()].into(),
+            own![import_converter(), evaluate()].into(),
             r#use([parse().into(), resolve().into()]).into(),
         ])
     }),
@@ -972,7 +972,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             script_type().into(),
             plain_export_type().into(),
             own![evaluate()].into(),
-            r#use([import_lift().into(), parse().into(), resolve().into()]).into(),
+            r#use([import_converter().into(), parse().into(), resolve().into()]).into(),
         ])
     }),
     ("used-unowned-a-fixed", || {
@@ -980,7 +980,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             project(),
             [
                 plain_export_type().into(),
-                own![import_lift(), parse(), resolve(), paths_check()].into(),
+                own![import_converter(), parse(), resolve(), paths_check()].into(),
             ],
         )
     }),
@@ -996,7 +996,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             circular(),
             dangling(),
             own![evaluate()],
-            r#use([import_lift().into(), parse().into(), resolve().into()]),
+            r#use([import_converter().into(), parse().into(), resolve().into()]),
         ]
     }),
     ("chain-b-render", || chain_b(project_render())),
@@ -1005,9 +1005,9 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
     ("chain-b-nooutputs", || {
         chain_b_using(
             project(),
-            FileLift {
+            FileConverter {
                 outputs: Vec::new(),
-                ..import_lift()
+                ..import_converter()
             },
         )
     }),
@@ -1030,29 +1030,29 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             grid_type().into(),
             plain_export_type().into(),
             r#use([export_grid().into()]).into(),
-            own![import_lift(), list()].into(),
+            own![import_converter(), list()].into(),
         ])
     }),
     // Refusals.
-    ("file-value-lift", || {
+    ("file-value-converter", || {
         register![
             project(),
             script_type(),
             plain_export_type(),
-            own![Lift::<Export, Script> {
+            own![Converter::<Export, Script> {
                 name: Name::new("import"),
                 description: "Imports the export.".to_owned(),
                 outputs: Vec::new(),
                 run: Rc::new(|_, _: &Export| -> Result<Script, Error> {
-                    unreachable!("the registration refuses the lift")
+                    unreachable!("the registration refuses the converter")
                 }),
             }]
         ]
     }),
     ("file-no-product", || {
-        refused(FileLift {
+        refused(FileConverter {
             product: Vec::new(),
-            ..import_lift()
+            ..import_converter()
         })
     }),
     ("file-product-flat", || {
@@ -1071,7 +1071,7 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             root_package(),
             plain_export_type(),
             unterminated(),
-            own![import_lift()]
+            own![import_converter()]
         ]
     }),
     ("file-product-nodesc", || {

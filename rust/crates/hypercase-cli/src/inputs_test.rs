@@ -61,17 +61,17 @@ pub(crate) fn file_map(path: &str, ranges: Vec<Range>) -> File {
 /// its own lines where they aren't. A section whose bytes changed shows its
 /// line diff, folded, after its last excerpt. A map of all inputs, or of no
 /// ranges, is shown as such. Ranges are shown into a hand variant's
-/// overlay, a perturbation's variant's own inputs, a file lift's product and
-/// a variant's product.
+/// overlay, a perturbation's variant's own inputs, a file converter's
+/// product and a variant's product.
 ///
 /// Lines that may not be the ones the case read carry a note: past a file
-/// lift whose case a gaps line marks while it has committed files, in the
-/// base, a variant or a perturbation's variant, and in the own inputs of a
-/// perturbation's variant no registry owns. A gaps line that marks a lift's
-/// case the revision doesn't have gives no note. A range into a section the
-/// archive doesn't contain, or past its last line, is a problem at its
-/// revision, and the page shows no lines of it. The text list shows no
-/// lines.
+/// converter whose case a gaps line marks while it has committed files, in
+/// the base, a variant or a perturbation's variant, and in the own inputs
+/// of a perturbation's variant no registry owns. A gaps line that marks a
+/// converter's case the revision doesn't have gives no note. A range into a
+/// section the archive doesn't contain, or past its last line, is a problem
+/// at its revision, and the page shows no lines of it. The text list shows
+/// no lines.
 #[test]
 fn test_input_lines() {
     let mut reg = product_registry();
@@ -490,9 +490,9 @@ fn test_input_lines() {
         )],
     );
 
-    let gap_note = |lift: &str| {
+    let gap_note = |converter: &str| {
         format!(
-            r#"<p class="note">The case of {lift} that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what {lift} makes now, and they may not be the lines this case read.</p></div>"#
+            r#"<p class="note">The case of {converter} that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what {converter} makes now, and they may not be the lines this case read.</p></div>"#
         )
     };
     let one4 = r#"<span class="ctx">   1  4</span></pre>"#;

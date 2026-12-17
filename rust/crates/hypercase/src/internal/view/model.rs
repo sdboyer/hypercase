@@ -29,8 +29,8 @@ pub struct Model {
     pub flaws: Vec<Flaw>,
     /// The nodes of the type graph, by depth, then ID.
     pub types: Vec<Type>,
-    /// Every suite and lift the registries list, and every test a case or a
-    /// gaps line names that none lists, by name.
+    /// Every suite and converter the registries list, and every test a case
+    /// or a gaps line names that none lists, by name.
     pub tests: Vec<Test>,
     /// The corpora the registries declare, by directory, each with its
     /// matrix.
@@ -219,8 +219,8 @@ pub struct Flaw {
     pub packages: Vec<String>,
 }
 
-/// A node of the type graph: a corpus type, a stage some lift reaches or
-/// some test consumes, or the raw input view of a suite's corpus.
+/// A node of the type graph: a corpus type, a stage some converter reaches
+/// or some test consumes, or the raw input view of a suite's corpus.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Type {
@@ -233,39 +233,40 @@ pub struct Type {
     pub raw: bool,
     /// A corpus type's description.
     pub description: Text,
-    /// The most lifts any chain of lifts takes to reach the node from a node
-    /// no lift reaches, which orders tests by where they sit. A chain that
-    /// comes back to a node it passed through stops there, so on a cycle of
-    /// lifts, which a run refuses but a registry can record, depths are
-    /// those of a walk from each node in turn, by ID, and a lift on the
-    /// cycle can go to a lesser depth.
+    /// The most converters any chain of converters takes to reach the node
+    /// from a node no converter reaches, which orders tests by where they
+    /// sit. A chain that comes back to a node it passed through stops
+    /// there, so on a cycle of converters, which a run refuses but a
+    /// registry can record, depths are those of a walk from each node in
+    /// turn, by ID, and a converter on the cycle can go to a lesser depth.
     pub depth: usize,
     /// The packages that register a corpus type, by directory. No package
     /// owns a type.
     pub packages: Vec<String>,
 }
 
-/// The kind of a lift. Go: Lift.
-pub const LIFT: &str = "lift";
+/// The kind of a converter. Go: Converter.
+pub const CONVERTER: &str = "converter";
 /// The kind of a suite. Go: Suite.
 pub const SUITE: &str = "suite";
 
-/// A suite or a lift, as the registries declare it, with what its cases
-/// reach.
+/// A suite or a converter, as the registries declare it, with what its
+/// cases reach.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Test {
     pub name: String,
-    /// [`LIFT`] or [`SUITE`], or empty for a test no registry lists, which
-    /// a case or a gaps line names.
+    /// [`CONVERTER`] or [`SUITE`], or empty for a test no registry lists,
+    /// which a case or a gaps line names.
     pub kind: String,
     pub description: Text,
     /// The directory of the package that owns the test, or empty where none
-    /// does: a lift that packages only use, or a test no registry lists.
+    /// does: a converter that packages only use, or a test no registry
+    /// lists.
     pub owner: String,
-    /// The packages that only use a lift. A lift they only use runs over
-    /// every user's corpora, with every user's paths, and the rest of its
-    /// declaration is the first user's registry's, by path.
+    /// The packages that only use a converter. A converter they only use
+    /// runs over every user's corpora, with every user's paths, and the
+    /// rest of its declaration is the first user's registry's, by path.
     pub users: Vec<String>,
     /// More than one package claims the test, whose registries are then
     /// `registries`; the model then shows none of its declarations, as the
@@ -275,32 +276,34 @@ pub struct Test {
     /// The type node a suite consumes, a [`Type`]'s ID.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub consumes: String,
-    /// The type node a lift goes from, a [`Type`]'s ID.
+    /// The type node a converter goes from, a [`Type`]'s ID.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub from: String,
-    /// The type node a lift goes to, a [`Type`]'s ID.
+    /// The type node a converter goes to, a [`Type`]'s ID.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to: String,
-    /// The type a suite consumes, or a lift's input and product as
+    /// The type a suite consumes, or a converter's input and product as
     /// `input -> product`.
     pub go_type: String,
-    /// A file lift, whose product is committed under `via/<lift>/`.
+    /// A file converter, whose product is committed under
+    /// `via/<converter>/`.
     pub file: bool,
     /// The corpus directories the test runs over, or, for a test no
     /// registry lists, which runs over none, those its cases and gaps lines
     /// name. Go: nil for a test that two registries claim over no corpus.
     pub corpora: Option<Vec<String>>,
-    /// The lifts the test's input passes through from each of its corpora,
-    /// nearest the test first, or `None` for a test no registry alone
-    /// declares.
+    /// The converters the test's input passes through from each of its
+    /// corpora, nearest the test first, or `None` for a test no registry
+    /// alone declares.
     pub paths: Option<Vec<Path>>,
     /// Whether a suite has a probe, or `None` where no registry says: for a
-    /// lift, which has none, and for a test no registry declares alone.
+    /// converter, which has none, and for a test no registry declares
+    /// alone.
     pub probe: Option<bool>,
     /// The test's output declarations.
     pub outputs: Vec<Output>,
-    /// A file lift's product's output declarations, each by its path under
-    /// `via/<lift>/`.
+    /// A file converter's product's output declarations, each by its path
+    /// under `via/<converter>/`.
     pub product_files: Vec<Output>,
     pub classifier: Option<Classifier>,
     /// Every outcome the test's cases could reach, and every one they do
@@ -310,21 +313,22 @@ pub struct Test {
 
 impl Test {
     /// Whether a registry declares the test alone and says it has no probe:
-    /// a lift, or a suite whose registry records none. No case of such a
-    /// test is skipped, so the run runs it on a case whose outcome says
+    /// a converter, or a suite whose registry records none. No case of such
+    /// a test is skipped, so the run runs it on a case whose outcome says
     /// skipped, and fails that outcome. Go: Test.NoProbe.
     pub fn no_probe(&self) -> bool {
-        !self.conflict && (self.kind == LIFT || self.kind == SUITE && self.probe == Some(false))
+        !self.conflict
+            && (self.kind == CONVERTER || self.kind == SUITE && self.probe == Some(false))
     }
 }
 
-/// The lifts a test's input passes through from one corpus, nearest the
-/// test first.
+/// The converters a test's input passes through from one corpus, nearest
+/// the test first.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Path {
     pub corpus: String,
-    pub lifts: Vec<String>,
+    pub converters: Vec<String>,
 }
 
 /// An output declaration: its pattern, its description, and what its
@@ -346,8 +350,8 @@ pub struct Classifier {
 }
 
 /// The basis of an end state the registries say a case can reach: passed,
-/// failed and panicked always; stopped at each lift on its paths; skipped
-/// for a suite whose registry records a probe. Go: Possible.
+/// failed and panicked always; stopped at each converter on its paths;
+/// skipped for a suite whose registry records a probe. Go: Possible.
 pub const POSSIBLE: &str = "possible";
 /// The basis of an end state known only because some case reaches it: the
 /// codes of an error a case wrote, since no registry lists the codes a
@@ -355,9 +359,9 @@ pub const POSSIBLE: &str = "possible";
 pub const REACHED: &str = "reached";
 /// The basis of an end state some case reaches though the registries say
 /// none can: codes where the test declares no error.txt, or where the
-/// project supplies no Codes; stopped at a lift on none of its paths;
-/// skipped in a lift's test or in a suite's whose registry records that it
-/// has no probe. Go: Unpredicted.
+/// project supplies no Codes; stopped at a converter on none of its paths;
+/// skipped in a converter's test or in a suite's whose registry records
+/// that it has no probe. Go: Unpredicted.
 pub const UNPREDICTED: &str = "unpredicted";
 
 /// One outcome a test's cases can reach.
@@ -371,9 +375,9 @@ pub struct EndState {
     /// state is that set of codes'.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub codes: Vec<String>,
-    /// A stopped case's lift.
+    /// A stopped case's converter.
     #[serde(skip_serializing_if = "json::is_empty")]
-    pub lift: String,
+    pub converter: String,
     /// [`POSSIBLE`], [`REACHED`] or [`UNPREDICTED`].
     pub basis: String,
     /// How many of the test's cases reach the state.
@@ -390,9 +394,9 @@ pub struct Corpus {
     pub description: Text,
     /// Its corpus type's, by name.
     pub perturbations: Vec<Perturbation>,
-    /// Its matrix's tests: its lifts, then its suites, each by the depth of
-    /// the type it consumes, then by name; then the tests no registry
-    /// lists, by name.
+    /// Its matrix's tests: its converters, then its suites, each by the
+    /// depth of the type it consumes, then by name; then the tests no
+    /// registry lists, by name.
     pub tests: Vec<String>,
     /// Its inputs: by archive, then the base, then its hand-written variants
     /// by name, then its perturbations' variants by perturbation name.
@@ -476,9 +480,9 @@ pub struct Case {
     /// as committed: a known gap.
     pub known_gap: bool,
     /// The line marks one that ran nothing: one the probe skipped, or where
-    /// lifting stopped. A gaps line marks a case whose test fails, so the
-    /// run refuses such a line, and it is a problem with the archive, not a
-    /// known gap, which [`Model::problems`] names.
+    /// converting stopped. A gaps line marks a case whose test fails, so
+    /// the run refuses such a line, and it is a problem with the archive,
+    /// not a known gap, which [`Model::problems`] names.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub misplaced: bool,
     /// The gaps line is a `variant/*` line of the base's, which marks the
@@ -501,7 +505,7 @@ pub struct Case {
     /// that ran, inputs, which a case that didn't run has none of. A known
     /// gap's failure file, its test's failure text, is among them.
     pub files: Vec<String>,
-    /// A file lift's product's files under `via/<test>/`, by path.
+    /// A file converter's product's files under `via/<test>/`, by path.
     pub product: Vec<String>,
     /// Its inputs file, where it has one that parses: the reverse map of
     /// each of its files, by path.
@@ -510,9 +514,9 @@ pub struct Case {
     /// then its test, as `sheet/twice/variant/cycle#resolve`.
     pub address: String,
     /// Its paths, each the IDs of its row's stages its input passes on the
-    /// way to its test's outputs: the input, the variant, each lift's, the
-    /// test's. A test has one path from a corpus, but for a test that
-    /// records none, which has one with no lifts.
+    /// way to its test's outputs: the input, the variant, each converter's,
+    /// the test's. A test has one path from a corpus, but for a test that
+    /// records none, which has one with no converters.
     pub paths: Vec<Vec<String>>,
     /// The addresses of the nearest cases a page opens above it, below it,
     /// before it and after it in the matrix, or, given changes, the nearest

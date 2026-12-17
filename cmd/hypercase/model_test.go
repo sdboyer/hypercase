@@ -210,7 +210,7 @@ func TestProblems(t *testing.T) {
 		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope, and no registry claims a test of that name over testdata/sheet/.</li>",
 		x + ", gaps, line 2</code>: the line names perturbation/gone, and no corpus type of testdata/sheet/ lists a perturbation of that name.</li>",
-		x + ", via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
+		x + ", via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
 		x + ", delete</code>: the report can&#39;t place the section",
 		x + ", out/outcome</code>: the report can&#39;t place the section",
 		x + ", variant//out/calc/outcome</code>: the report can&#39;t place the section",
@@ -450,18 +450,19 @@ func TestPageDescribeConflict(t *testing.T) {
 		"each claim the test calc, and a test&#39;s name is unique per corpus root")
 }
 
-// TestPageProducts: the page shows a change to a file lift's product in
-// the lift's case, with its line diff, and describes the lift's product
-// declarations with its outputs, each as via/<lift>/<pattern>. A
-// via/<lift>/ section whose lift no registry declares as a file lift over
-// its corpus is a problem, which the report leaves out: a suite's, or a
-// file lift's over another corpus.
+// TestPageProducts: the page shows a change to a file converter's product
+// in the converter's case, with its line diff, and describes the
+// converter's product declarations with its outputs, each as
+// via/<converter>/<pattern>. A via/<converter>/ section whose converter no
+// registry declares as a file converter over its corpus is a problem, which
+// the report leaves out: a suite's, or a file converter's over another
+// corpus.
 func TestPageProducts(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/sheet/A1 --\nV\n-- via/calc/sheet/A1 --\nV\n" +
 		"-- out/calc/outcome --\npassed\n-- out/import/outcome --\npassed\n"
 	ra := productRegistry()
-	ra.Lifts[0].ProductFiles = append(ra.Lifts[0].ProductFiles, registry.Output{Pattern: "notes/*", Description: "A note, only at a.", Inputs: registry.InputsFunc})
+	ra.Converters[0].ProductFiles = append(ra.Converters[0].ProductFiles, registry.Output{Pattern: "notes/*", Description: "A note, only at a.", Inputs: registry.InputsFunc})
 	a := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "4")})
 	a["testdata/hypercase.json"] = string(ra.Marshal())
 	b := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "5")})
@@ -482,6 +483,6 @@ func TestPageProducts(t *testing.T) {
 			`<li><code>via/import/sheet/*</code>: One file per cell, as a sheet&#39;s in/sheet/ holds them. <span class="statement">Its ranges come from a function.</span></li></ul></dd>`)
 
 	holds(t, "the problems", section(t, page, `<section id="problems">`, "</section>"),
-		"<code>testdata/csv/x.txtar, via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
-		"<code>testdata/sheet/y.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>")
+		"<code>testdata/csv/x.txtar, via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
+		"<code>testdata/sheet/y.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>")
 }

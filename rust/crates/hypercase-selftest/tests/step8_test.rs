@@ -645,11 +645,11 @@ fn test_marked_ran_nothing() {
         let mut s = sandbox("TestMarkedRanNothing/stopped", "perturbations");
         s.remove(
             "testdata/script/errs.txtar",
-            "leave twice, whose inputs the lifts run on as they should",
+            "leave twice, whose inputs the converters run on as they should",
         );
         s.remove(
             "testdata/script/garbled.txtar",
-            "leave twice, whose inputs the lifts run on as they should",
+            "leave twice, whose inputs the converters run on as they should",
         );
         let r = s.update("tr-ladder-eval", &[]);
         s.passes(&r);
@@ -666,7 +666,7 @@ fn test_marked_ran_nothing() {
             },
         );
         let before = s.read(TWICE);
-        let stopped = "gaps, line 1, marks the case, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input, so the case runs nothing.";
+        let stopped = "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.";
         let r = s.update("tr-ladder-eval", &[]);
         s.fails(&r, &[stopped]);
         s.same(TWICE, &before);
@@ -747,17 +747,17 @@ fn test_variant_outcomes() {
 }
 
 /// Removes errs and garbled from the fixture perturbations, leaving twice,
-/// whose cases the lifts run on as they should.
+/// whose cases the converters run on as they should.
 fn twice_only(s: &mut Sandbox) {
     for a in ["errs", "garbled"] {
         s.remove(
             &format!("testdata/script/{a}.txtar"),
-            "leave twice, whose inputs the lifts run on as they should",
+            "leave twice, whose inputs the converters run on as they should",
         );
     }
 }
 
-/// A stopped case of a perturbation's variant says to fix the lift or the
+/// A stopped case of a perturbation's variant says to fix the converter or the
 /// perturbation's jenny, which makes the variant's inputs, where an input's says
 /// to fix the input.
 #[test]
@@ -795,18 +795,21 @@ fn test_stopped_perturbation_variant() {
         s.fails(
             &r,
             &[
-                "gaps, line 1, marks the case, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input, so the case runs nothing.\n    Remove the line, or fix the lift or looped's jenny, which makes the variant.",
-                "perturbation/looped/out/evaluate/a.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input.\n    If the case should run, fix the lift or looped's jenny, which makes the variant. If not, delete the section by hand;",
+                "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\n    Remove the line, or fix the converter or looped's jenny, which makes the variant.",
+                "perturbation/looped/out/evaluate/a.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\n    If the case should run, fix the converter or looped's jenny, which makes the variant. If not, delete the section by hand;",
             ],
         );
-        s.lacks(&r, &["fix the lift or the input", "out of their place"]);
+        s.lacks(
+            &r,
+            &["fix the converter or the input", "out of their place"],
+        );
         s.done();
     });
 }
 
 /// A normal run reads a perturbation's variant's committed inputs, and an
 /// update what the perturbation makes. When they differ, a case before which
-/// lifting stops on the committed inputs may be one the update runs: the
+/// converting stops on the committed inputs may be one the update runs: the
 /// normal run stages the variant as the update does, and when the update
 /// runs the case, says so, of its outcome and its files (#44). Here upper's
 /// committed inputs hold a resolve/error that upper doesn't make.
@@ -839,7 +842,7 @@ fn test_stopped_stale_perturbation_variant() {
             &[
                 "upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/resolve/error is no longer made",
                 &format!("perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {why}. What it writes for the case, if anything, is its run's."),
-                &format!("perturbation/upper/out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {why}. Delete nothing by hand before it has run."),
+                &format!("perturbation/upper/out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {why}. Delete nothing by hand before it has run."),
             ],
         );
         s.lacks(&r, &["delete the section by hand"]);
@@ -1319,15 +1322,15 @@ fn test_check_shared_gaps() {
     });
 }
 
-fn path(corpus: &str, lifts: &[&str]) -> registry::Path {
+fn path(corpus: &str, converters: &[&str]) -> registry::Path {
     registry::Path {
         corpus: corpus.to_owned(),
-        lifts: lifts.iter().map(|l| l.to_string()).collect(),
+        converters: converters.iter().map(|l| l.to_string()).collect(),
     }
 }
 
-/// A case carries the path of lifts its test's input passes through from
-/// the case's corpus type, nearest the test first, and none for a test
+/// A case carries the path of converters its test's input passes through
+/// from the case's corpus type, nearest the test first, and none for a test
 /// that consumes its corpus type. The update records a test's path from
 /// each of its corpora in its registry entry, which a normal run compares
 /// like a golden, and a check reads the path there, as the registry commits
@@ -1344,7 +1347,7 @@ fn test_check_paths() {
         s.passes(&r);
         let (reg, findings) = ("testdata/hypercase.json", "testdata/checks/paths.txt");
         s.cat(findings);
-        let want = "grid format: through grid-parse\ngrid grid-parse: through no lift\nscript format: through parse\nscript parse: through no lift\n";
+        let want = "grid format: through grid-parse\ngrid grid-parse: through no converter\nscript format: through parse\nscript parse: through no converter\n";
         let got = text(s.read(findings));
         if got != want {
             s.error(format!("the cases' paths are\n{got}\nwant\n{want}"));
@@ -1360,8 +1363,8 @@ fn test_check_paths() {
                     "suite format",
                     vec![path("grid", &["grid-parse"]), path("script", &["parse"])],
                 ),
-                ("lift grid-parse", vec![path("grid", &[])]),
-                ("lift parse", vec![path("script", &[])]),
+                ("converter grid-parse", vec![path("grid", &[])]),
+                ("converter parse", vec![path("script", &[])]),
             ],
         );
 
@@ -1376,7 +1379,7 @@ fn test_check_paths() {
             .iter_mut()
             .find(|c| c.name == "format")
             .expect("the suite format");
-        format.paths[1].lifts = vec!["grid-parse".to_owned()];
+        format.paths[1].converters = vec!["grid-parse".to_owned()];
         s.write(
             reg,
             &g.marshal(),
@@ -1400,11 +1403,11 @@ fn test_check_paths() {
 }
 
 /// A check that makes a page of evaluate's cases leaves out, by each case's
-/// Path, a case built through a lift's case that a gaps line marks, as well
-/// as a case a gaps line marks. The line marks the lift's case, whose test
-/// fails, and the lift's product still reaches evaluate's case, which runs
-/// on it. A line on a test off evaluate's path leaves nothing out, and nor
-/// does a line on another case.
+/// Path, a case built through a converter's case that a gaps line marks, as
+/// well as a case a gaps line marks. The line marks the converter's case,
+/// whose test fails, and the converter's product still reaches evaluate's
+/// case, which runs on it. A line on a test off evaluate's path leaves
+/// nothing out, and nor does a line on another case.
 #[test]
 fn test_check_path_gaps() {
     run("TestCheckPathGaps", || {

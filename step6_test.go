@@ -8,7 +8,8 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 )
 
-// Step 6: corpus types and lifts, over the ladder of fixtures_lifts_test.go.
+// Step 6: corpus types and converters, over the ladder of
+// fixtures_converters_test.go.
 
 // hasSections checks an archive holds each section, with its bytes, and
 // lacks each section whose name starts with one in lacking, but a case's
@@ -48,7 +49,7 @@ func TestLadder(t *testing.T) {
 	for _, a := range []string{"fine", "stray", "loop", "both", "noisy"} {
 		s.cat("testdata/script/" + a + ".txtar")
 	}
-	// A lift's case records its function's error once, and its stderr.
+	// A converter's case records its function's error once, and its stderr.
 	s.hasSections("testdata/script/stray.txtar", map[string]string{
 		"out/parse/error.txt":  "D1: not a number or a formula: \"total\"\n",
 		"out/parse/outcome":    "passed\nreads malformed\n",
@@ -66,7 +67,7 @@ func TestLadder(t *testing.T) {
 	}, "out/evaluate/", "out/parse/")
 	s.hasSections("testdata/script/both.txtar", map[string]string{"out/parse/error.txt": "D1: not a number\n", "out/resolve/outcome": "stopped parse\n"}, "out/resolve/")
 	s.hasSections("testdata/script/noisy.txtar", map[string]string{"out/parse/stderr.txt": "parse: a warning\n"}, "out/parse/error.txt")
-	// A lift and a suite's run receive the archive's name.
+	// A converter and a suite's run receive the archive's name.
 	s.hasSections("testdata/script/fine.txtar", map[string]string{
 		"out/parse/stderr.txt":     "archive: fine\n",
 		"out/evaluate/archive.txt": "fine\n",
@@ -79,24 +80,24 @@ func TestLadder(t *testing.T) {
 		"--- PASS: TestCorpus/script/stray/calc",
 		"--- PASS: TestCorpus/script/stray/parse",
 		"--- SKIP: TestCorpus/script/stray/evaluate",
-		"script/stray: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
-		"script/stray: lifting stopped at parse, on format's path, where the lift returned an error",
-		"script/stray: lifting stopped at parse, on resolve's path, where the lift returned an error",
-		"script/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
+		"script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
+		"script/stray: converting stopped at parse, on format's path, where the converter returned an error",
+		"script/stray: converting stopped at parse, on resolve's path, where the converter returned an error",
+		"script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
 		"--- PASS: TestCorpus/script/loop/format",
 		"--- PASS: TestCorpus/script/loop/resolve",
-		// Lifting stopped before it, so resolve's case isn't checked for the
-		// error both states.
-		"script/both: lifting stopped at parse, on resolve's path, where the lift returned an error",
+		// Converting stopped before it, so resolve's case isn't checked for
+		// the error both states.
+		"script/both: converting stopped at parse, on resolve's path, where the converter returned an error",
 	)
-	// The probe of a suite before which lifting stopped isn't called.
+	// The probe of a suite before which converting stopped isn't called.
 	s.lacks(r, "evaluate's probe says no")
 	s.done()
 }
 
 // TestCaseOrder: an input's cases run in test-name order, whatever order
-// they were registered in, and each lift's function runs once per input,
-// when the first case that needs its product runs.
+// they were registered in, and each converter's function runs once per
+// input, when the first case that needs its product runs.
 func TestCaseOrder(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
@@ -121,8 +122,8 @@ func TestCaseOrder(t *testing.T) {
 // product it shares makes them differ.
 func TestTwoOrders(t *testing.T) {
 	t.Parallel()
-	for _, fixture := range []string{"ladder", "lift-errors", "render", "chain", "chain-past"} {
-		reg := map[string]string{"ladder": "ladder", "lift-errors": "ladder", "render": "ladder-render", "chain": "chain", "chain-past": "chain-past"}[fixture]
+	for _, fixture := range []string{"ladder", "converter-errors", "render", "chain", "chain-past"} {
+		reg := map[string]string{"ladder": "ladder", "converter-errors": "ladder", "render": "ladder-render", "chain": "chain", "chain-past": "chain-past"}[fixture]
 		forward, reverse := newSandbox(t, fixture), newSandbox(t, fixture)
 		forward.update(reg)
 		reverse.runEnv("", reg, []string{fixtureUpdate + "=1", reverseEnv + "=1"})
@@ -153,32 +154,32 @@ func equalSnapshots(a, b map[string][]byte) bool {
 	return true
 }
 
-// TestLiftErrors: a lift's test judges its case as a suite's does, and a
-// case before which lifting stopped runs no test. The update writes no
-// case whose test fails or panics, but one a gap marks.
-func TestLiftErrors(t *testing.T) {
+// TestConverterErrors: a converter's test judges its case as a suite's
+// does, and a case before which converting stopped runs no test. The update
+// writes no case whose test fails or panics, but one a gap marks.
+func TestConverterErrors(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "lift-errors")
+	s := newSandbox(t, "converter-errors")
 	gapped := s.read("testdata/script/gapped.txtar")
 	panicsGapped := s.read("testdata/script/panics-gapped.txtar")
 	orphan := s.read("testdata/script/stopped-orphan.txtar")
 	unstatedArchive, panicsArchive := s.read("testdata/script/unstated.txtar"), s.read("testdata/script/panics.txtar")
 	unstated := "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this case."
 	quiet := "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this case."
-	stoppedGap := "gaps, line 1, marks the case, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input, so the case runs nothing.\nRemove the line, or fix the lift or the input."
-	stoppedOrphan := "out/evaluate/values.txt is recorded, and lifting stopped at resolve, on evaluate's path, where the lift has no product for the input.\nIf the case should run, fix the lift or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	stoppedGap := "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\nRemove the line, or fix the converter or the input."
+	stoppedOrphan := "out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
 	panics := "parse panicked: parse: boom\nFix the code. An update writes nothing for this case."
 	for _, update := range []bool{false, true} {
 		r := s.run("", "ladder", update)
 		s.fails(r, unstated, quiet, stoppedGap, stoppedOrphan, panics,
 			"--- PASS: TestCorpus/script/gapped/parse",
 			"--- PASS: TestCorpus/script/panics-gapped/parse",
-			"script/panics: lifting stopped at parse, on evaluate's path, where the lift panicked on the input.")
+			"script/panics: converting stopped at parse, on evaluate's path, where the converter panicked on the input.")
 		s.lacks(r, "--- FAIL: TestCorpus/script/gapped/", "--- FAIL: TestCorpus/script/panics-gapped/")
 	}
 	// The update writes nothing of the cases that fail or panic, keeps the
 	// known gaps' files, and leaves the orphan of the case before which
-	// lifting stopped in place.
+	// converting stopped in place.
 	s.same("testdata/script/unstated.txtar", unstatedArchive)
 	s.same("testdata/script/panics.txtar", panicsArchive)
 	s.same("testdata/script/gapped.txtar", gapped)
@@ -228,24 +229,25 @@ func TestRenderError(t *testing.T) {
 func TestPaths(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
-	twoPaths := "from the corpus type hypercase_test.Script, of testdata/script/, *hypercase_test.Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_test.Script → direct → *hypercase_test.Graph\n  hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph\nThere must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types."
+	twoPaths := "from the corpus type hypercase_test.Script, of testdata/script/, *hypercase_test.Graph, which the suite evaluate consumes, is reached by 2 paths:\n  hypercase_test.Script → direct → *hypercase_test.Graph\n  hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph\nThere must be exactly one path to each type a test consumes. Remove a converter, or give the paths distinct product types."
 	for _, reg := range []string{"two-paths", "split"} {
 		r := s.normal(reg)
 		s.fails(r, twoPaths, "No case runs until each type a test consumes is reached by one path.")
 		s.lacks(r, "--- PASS: TestCorpus/")
 	}
 	s.passes(s.update("split-second"))
-	// Under ladder, lifting stops before the cases of evaluate that direct
-	// let run, so their inputs files are orphans, for a person to delete.
+	// Under ladder, converting stops before the cases of evaluate that
+	// direct let run, so their inputs files are orphans, for a person to
+	// delete.
 	for _, a := range []string{"both", "loop"} {
-		s.edit("testdata/script/"+a+".txtar", "delete the inputs of evaluate's case, before which lifting stops under ladder", drop("out/evaluate/inputs"))
+		s.edit("testdata/script/"+a+".txtar", "delete the inputs of evaluate's case, before which converting stops under ladder", drop("out/evaluate/inputs"))
 	}
 	s.passes(s.update("ladder"))
 	r := s.normal("cycle")
-	s.fails(r, "*hypercase_test.Graph, which the lift back and the suite evaluate consume, is reached through the cycle resolve, back, so by more than one path:\n  hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph")
+	s.fails(r, "*hypercase_test.Graph, which the converter back and the suite evaluate consume, is reached through the cycle resolve, back, so by more than one path:\n  hypercase_test.Script → parse → *hypercase_test.Parsed → resolve → *hypercase_test.Graph")
 	s.lacks(r, "--- PASS: TestCorpus/")
-	s.fails(s.normal("unreached"), "the suite evaluate consumes *hypercase_test.Graph, which no registered corpus type reaches.\nRegister the lift that produces it, or the corpus type.")
-	s.fails(s.normal("fs-lift"), "the lift parse-raw consumes fs.FS, which no corpus type is. A lift consumes a corpus type, for the raw trees, or a stage another lift reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it.")
+	s.fails(s.normal("unreached"), "the suite evaluate consumes *hypercase_test.Graph, which no registered corpus type reaches.\nRegister the converter that produces it, or the corpus type.")
+	s.fails(s.normal("fs-converter"), "the converter parse-raw consumes fs.FS, which no corpus type is. A converter consumes a corpus type, for the raw trees, or a stage another converter reaches; only a suite runs over the raw input view, by naming a Corpus.\nDeclare a decl.Type for the archives' directory, and consume it.")
 	s.done()
 }
 
@@ -263,24 +265,25 @@ func TestTwoCorpusTypes(t *testing.T) {
 	s.done()
 }
 
-// TestLiftNoProduct: a lift that returns no product and no error fails at
-// its own case, and lifting stops there, before the tests over its
-// product, whose type is an interface: a suite with a probe, and a lift. Its case fails whether or
-// not a gap marks it: it has no outcome, so no verdict to mark.
-func TestLiftNoProduct(t *testing.T) {
+// TestConverterNoProduct: a converter that returns no product and no error
+// fails at its own case, and converting stops there, before the tests over
+// its product, whose type is an interface: a suite with a probe, and a
+// converter. Its case fails whether or not a gap marks it: it has no
+// outcome, so no verdict to mark.
+func TestConverterNoProduct(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "no-product")
 	none := s.read("testdata/script/none.txtar")
 	marked := s.read("testdata/script/marked.txtar")
-	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
+	const noProduct = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
 	want := []string{
 		"script/none: pick returns no product.\n" + noProduct,
 		"script/marked: pick returns no product, and a gap marks its case.\n" + noProduct,
 		"--- FAIL: TestCorpus/script/marked/pick",
 		"--- SKIP: TestCorpus/script/marked/walk",
-		"script/none: lifting stopped at pick, on walk's path, where the lift has no product for the input: it returned no product and no error.",
-		"script/none: lifting stopped at pick, on unpick's path, where the lift has no product for the input: it returned no product and no error.",
-		"script/none: lifting stopped at pick, on format's path, where the lift has no product for the input: it returned no product and no error.",
+		"script/none: converting stopped at pick, on walk's path, where the converter has no product for the input: it returned no product and no error.",
+		"script/none: converting stopped at pick, on unpick's path, where the converter has no product for the input: it returned no product and no error.",
+		"script/none: converting stopped at pick, on format's path, where the converter has no product for the input: it returned no product and no error.",
 		"--- FAIL: TestCorpus/script/none/pick",
 		"--- SKIP: TestCorpus/script/none/walk",
 		"--- SKIP: TestCorpus/script/none/unpick",
@@ -306,11 +309,12 @@ func TestLiftNoProduct(t *testing.T) {
 	s.done()
 }
 
-// TestLiftWriteFile: a value lift writes files with WriteFile, a rendering
-// of its product among them, as a suite's test does: they are its case's,
-// under out/<lift>/, its Outputs declare them, and a normal run compares
-// each with its golden, apart from the product the tests past it read.
-func TestLiftWriteFile(t *testing.T) {
+// TestConverterWriteFile: a value converter writes files with WriteFile, a
+// rendering of its product among them, as a suite's test does: they are its
+// case's, under out/<converter>/, its Outputs declare them, and a normal
+// run compares each with its golden, apart from the product the tests past
+// it read.
+func TestConverterWriteFile(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	const fine = "testdata/script/fine.txtar"
@@ -331,21 +335,21 @@ func TestLiftWriteFile(t *testing.T) {
 	s.done()
 }
 
-// TestLiftFatal: a lift whose Run ends through t.Fatal returns no product
-// and no error, a fault of its case, whose message quotes what the lift
-// said. An update writes nothing for the case, and lifting stops at the
-// lift for the cases past it. t.Fatal ends the run as testing.T's does, so
-// a recover in the code under test doesn't stop it. A runtime.Goexit that
-// T didn't make, as the testing.TB T embeds makes on FailNow, ends the
-// lift's run alone, as t.Fatal does, and a failure with no message before
-// it is said.
-func TestLiftFatal(t *testing.T) {
+// TestConverterFatal: a converter whose Run ends through t.Fatal returns no
+// product and no error, a fault of its case, whose message quotes what the
+// converter said. An update writes nothing for the case, and converting
+// stops at the converter for the cases past it. t.Fatal ends the run as
+// testing.T's does, so a recover in the code under test doesn't stop it. A
+// runtime.Goexit that T didn't make, as the testing.TB T embeds makes on
+// FailNow, ends the converter's run alone, as t.Fatal does, and a failure
+// with no message before it is said.
+func TestConverterFatal(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	const fine = "testdata/script/fine.txtar"
 	s.passes(s.update("ladder"))
 	s.edit(fine, "parse ends its run through t.Fatal", insert("in/parse/fatal", "can't read the script\n", "out/"))
-	const fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
+	const fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
 	s.fails(s.update("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
 	s.hasSections(fine, map[string]string{
 		"out/parse/outcome":   "passed\nreads malformed\n",
@@ -363,12 +367,12 @@ func TestLiftFatal(t *testing.T) {
 		insert("in/parse/goexit", "yes\n", "out/")(a)
 	})
 	r := s.normal("ladder")
-	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
 	s.contains(r, "--- PASS: TestCorpus/script/noisy/parse")
-	// A lift that fails with no message, then ends through one, says it
-	// failed.
+	// A converter that fails with no message, then ends through one, says
+	// it failed.
 	s.edit(fine, "parse fails with no message, then calls runtime.Goexit", insert("in/parse/fail", "yes\n", "out/"))
-	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
+	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through a runtime.Goexit that T didn't make, as t.TB.FailNow and t.TB.SkipNow make, so it returned no product and no error. It failed, with no message.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
 	// FailNow with no message is one fault: the failure it records is the
 	// fault's.
 	s.edit(fine, "parse calls t.FailNow", func(a *archive.Archive) {
@@ -377,114 +381,114 @@ func TestLiftFatal(t *testing.T) {
 		insert("in/parse/failnow", "yes\n", "out/")(a)
 	})
 	r = s.normal("ladder")
-	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the lift: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.")
 	s.lacks(r, "parse failed too")
 	s.done()
 }
 
-// TestLiftCleanup: a lift's cleanups run when its input's Go test ends,
-// once every case past the lift has read its product, with its Context,
-// the input's Go test's, canceled just before. They come after the lift's
-// verdict, so a failure from one panics, and says so. The panic fails the
-// input's Go test, which reports it, and the other inputs run on.
-func TestLiftCleanup(t *testing.T) {
+// TestConverterCleanup: a converter's cleanups run when its input's Go test
+// ends, once every case past the converter has read its product, with its
+// Context, the input's Go test's, canceled just before. They come after the
+// converter's verdict, so a failure from one panics, and says so. The panic
+// fails the input's Go test, which reports it, and the other inputs run on.
+func TestConverterCleanup(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	const fine = "testdata/script/fine.txtar"
 	s.edit(fine, "parse registers a cleanup", insert("in/parse/cleanup", "yes\n", "out/"))
 	r := s.update("ladder")
-	s.fails(r, "--- FAIL: TestCorpus/script/fine\n", "A cleanup of the lift parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A lift's cleanups run when its input's Go test ends, after the lift's verdict, so they call nothing of T's that writes.", "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/noisy/parse")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine\n", "A cleanup of the converter parse on fine panicked: hypercase: a failure came on the T of parse on fine after its run returned. Wait for the goroutines the run starts before it returns. A converter's cleanups run when its input's Go test ends, after the converter's verdict, so they call nothing of T's that writes.", "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/noisy/parse")
 	s.contains(r, "calc ran on fine\nparse ran on fine\nparse's context in its run on fine: <nil>\nresolve ran on fine\nevaluate's probe ran\nevaluate ran on fine\nformat's probe ran\nformat ran on fine\nparse's cleanup ran on fine, its context: context canceled\ncalc ran on loop\n")
 	s.done()
 }
 
-// TestLiftTMisuse: a lift's error is the one its Run returns, and a lift
-// writes no stdout.txt, so a lift that calls WriteError or Stdout misuses
-// T, a fault of its case. The update writes nothing for the case, and
-// lifting stops at the lift for the cases past it.
-func TestLiftTMisuse(t *testing.T) {
+// TestConverterTMisuse: a converter's error is the one its Run returns, and
+// a converter writes no stdout.txt, so a converter that calls WriteError or
+// Stdout misuses T, a fault of its case. The update writes nothing for the
+// case, and converting stops at the converter for the cases past it.
+func TestConverterTMisuse(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	misuses := []struct{ name, instruction, want string }{
-		{"write-error", "-- in/parse/write-error --\nA1: unexpected \"-\"\n", "The lift parse called WriteError, and a lift's error is the one its Run returns.\nFix the lift. An update writes nothing for this case."},
-		{"stdout", "-- in/parse/stdout --\nparsed\n", "The lift parse called Stdout, and a lift writes no stdout.txt.\nFix the lift: what it writes to Stderr is its stderr.txt. An update writes nothing for this case."},
+		{"write-error", "-- in/parse/write-error --\nA1: unexpected \"-\"\n", "The converter parse called WriteError, and a converter's error is the one its Run returns.\nFix the converter. An update writes nothing for this case."},
+		{"stdout", "-- in/parse/stdout --\nparsed\n", "The converter parse called Stdout, and a converter writes no stdout.txt.\nFix the converter: what it writes to Stderr is its stderr.txt. An update writes nothing for this case."},
 	}
 	var want []string
 	for _, m := range misuses {
-		s.write("testdata/script/"+m.name+".txtar", []byte("A lift that misuses T: "+m.name+".\n"+m.instruction), "a case whose lift misuses T")
+		s.write("testdata/script/"+m.name+".txtar", []byte("A converter that misuses T: "+m.name+".\n"+m.instruction), "a case whose converter misuses T")
 		want = append(want, "--- FAIL: TestCorpus/script/"+m.name+"/parse", m.want)
 	}
 	s.fails(s.update("ladder"), want...)
 	for _, m := range misuses {
 		s.hasSections("testdata/script/"+m.name+".txtar", nil, "out/parse/")
 		if _, ok := archive.Parse(s.read("testdata/script/" + m.name + ".txtar")).Section("out/parse/outcome"); ok {
-			t.Errorf("the update wrote parse's outcome for %s, whose lift misuses T", m.name)
+			t.Errorf("the update wrote parse's outcome for %s, whose converter misuses T", m.name)
 		}
 	}
 	s.fails(s.normal("ladder"), want...)
 	s.done()
 }
 
-func TestLiftRefusals(t *testing.T) {
+func TestConverterRefusals(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	for _, tt := range []struct{ reg, want string }{
-		{"fs-product", "panic: hypercase: the lift copy is a hypercase.Lift, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
-		{"lift-no-run", "panic: hypercase: the lift parse has no Run. Give it the function that makes its product."},
-		{"lift-stdout", "panic: hypercase: the lift parse declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration."},
-		{"lift-bad-name", `panic: hypercase: the lift name "Parse" breaks the naming rule`},
+		{"fs-product", "panic: hypercase: the converter copy is a hypercase.Converter, and its product, hypercase_test.Other, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper."},
+		{"converter-no-run", "panic: hypercase: the converter parse has no Run. Give it the function that makes its product."},
+		{"converter-stdout", "panic: hypercase: the converter parse declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration."},
+		{"converter-bad-name", `panic: hypercase: the converter name "Parse" breaks the naming rule`},
 		{"checks-dir", "panic: hypercase: the corpus type hypercase_test.Script declares the directory checks, a name reserved for the findings of corpus checks. Name another directory."},
 		{"type-twice", "panic: hypercase: the corpus type hypercase_test.Script is registered twice. Register it once."},
 		{"type-two-dirs", "panic: hypercase: the corpus type hypercase_test.Script is declared twice, with the directories script and grid. A corpus type has one directory; register one declaration."},
 		{"dir-twice", "panic: hypercase: two corpus types declare the directory script: hypercase_test.Script and hypercase_test.Grid. An archive's directory gives its type; declare another directory for one of them."},
 		{"dir-twice-calls", "panic: hypercase: two corpus types declare the directory script: hypercase_test.Script and hypercase_test.Grid."},
-		{"lift-suite-name", "panic: hypercase: two tests are named parse: the lift parse, from hypercase_test.Script to *hypercase_test.Parsed, and the suite parse, over hypercase_test.Script. Test names are unique; rename one."},
-		{"lift-suite-name-calls", "panic: hypercase: two tests are named parse: the suite parse, over hypercase_test.Script, and the lift parse, from hypercase_test.Script to *hypercase_test.Parsed. Test names are unique; rename one."},
-		{"two-lifts-name", "panic: hypercase: two tests are named parse: the lift parse, from hypercase_test.Script to *hypercase_test.Parsed, and the lift parse, from hypercase_test.Grid to *hypercase_test.Parsed. Test names are unique; rename one."},
-		{"own-and-use", "panic: hypercase: the lift parse is given to both hypercase.Own and hypercase.Use. A package owns a lift, or only uses it: pass it to one."},
-		{"own-and-use-calls", "panic: hypercase: the lift parse is given to both hypercase.Own and hypercase.Use."},
-		{"bare-lift", "panic: hypercase: Register was given the lift parse. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product."},
-		{"use-suite", "panic: hypercase: hypercase.Use was given the suite calc. It takes lifts only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it."},
-		{"own-other", "panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values."},
+		{"converter-suite-name", "panic: hypercase: two tests are named parse: the converter parse, from hypercase_test.Script to *hypercase_test.Parsed, and the suite parse, over hypercase_test.Script. Test names are unique; rename one."},
+		{"converter-suite-name-calls", "panic: hypercase: two tests are named parse: the suite parse, over hypercase_test.Script, and the converter parse, from hypercase_test.Script to *hypercase_test.Parsed. Test names are unique; rename one."},
+		{"two-converters-name", "panic: hypercase: two tests are named parse: the converter parse, from hypercase_test.Script to *hypercase_test.Parsed, and the converter parse, from hypercase_test.Grid to *hypercase_test.Parsed. Test names are unique; rename one."},
+		{"own-and-use", "panic: hypercase: the converter parse is given to both hypercase.Own and hypercase.Use. A package owns a converter, or only uses it: pass it to one."},
+		{"own-and-use-calls", "panic: hypercase: the converter parse is given to both hypercase.Own and hypercase.Use."},
+		{"bare-converter", "panic: hypercase: Register was given the converter parse. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product."},
+		{"use-suite", "panic: hypercase: hypercase.Use was given the suite calc. It takes converters only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it."},
+		{"own-other", "panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the package owns, hypercase.Suite, hypercase.Converter and hypercase.FileConverter values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values."},
 	} {
 		r := s.normal(tt.reg)
 		s.fails(r, tt.want)
 		s.lacks(r, "--- ")
 	}
 	// A pattern that matches stdout.txt among others, as one for the
-	// lift's renderings does, is accepted.
-	s.lacks(s.normal("lift-txt"), "panic: hypercase")
+	// converter's renderings does, is accepted.
+	s.lacks(s.normal("converter-txt"), "panic: hypercase")
 	s.done()
 }
 
-// TestLiftRelations: a lift's test that no archive reaches is no failure;
-// a suite's is. A lift's test that asks Has of a flaw the package
-// doesn't register fails each case it runs on, and one registered in a
-// later Register call is found.
-func TestLiftRelations(t *testing.T) {
+// TestConverterRelations: a converter's test that no archive reaches is no
+// failure; a suite's is. A converter's test that asks Has of a flaw the
+// package doesn't register fails each case it runs on, and one registered
+// in a later Register call is found.
+func TestConverterRelations(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "no-archive")
-	s.passes(s.normal("lift-only"))
+	s.passes(s.normal("converter-only"))
 	s.fails(s.update("calc-only"), "the suite calc applies to no input: its corpus, testdata/script/, holds no archive whose cases run.")
 	s.cat("testdata/hypercase.json")
 	s.write("testdata/script/fine.txtar", []byte("A script parse reads.\n"), "an archive parse runs on")
-	s.passes(s.update("lift-only"))
-	s.fails(s.normal("lift-reads-unregistered"), "--- FAIL: TestCorpus/script/fine/parse", "The test called Has with the flaw malformed, and the package registers no flaw of that name.\nRegister the flaw, or fix the test.")
-	s.passes(s.normal("lift-reads-later"))
+	s.passes(s.update("converter-only"))
+	s.fails(s.normal("converter-reads-unregistered"), "--- FAIL: TestCorpus/script/fine/parse", "The test called Has with the flaw malformed, and the package registers no flaw of that name.\nRegister the flaw, or fix the test.")
+	s.passes(s.normal("converter-reads-later"))
 	s.done()
 }
 
-func TestLiftDescriptions(t *testing.T) {
+func TestConverterDescriptions(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")
 	want := []string{
 		"the corpus type hypercase_test.Script, of testdata/script/, has no description.\nAdd one: it says what the type's inputs are, in prose.",
-		"the lift parse has no description.\nAdd one: it says what the lift does, in prose.",
-		"the lift parse declares the output error.txt with no description.\nAdd one: it says what the files hold, in prose.",
+		"the converter parse has no description.\nAdd one: it says what the converter does, in prose.",
+		"the converter parse declares the output error.txt with no description.\nAdd one: it says what the files hold, in prose.",
 	}
-	s.fails(s.normal("lift-nodesc"), want...)
+	s.fails(s.normal("converter-nodesc"), want...)
 	// An update fails too, and still writes the outputs.
-	s.fails(s.update("lift-nodesc"), want...)
+	s.fails(s.update("converter-nodesc"), want...)
 	s.hasSections("testdata/script/stray.txtar", map[string]string{"out/parse/error.txt": "D1: not a number or a formula: \"total\"\n"})
 	s.done()
 }

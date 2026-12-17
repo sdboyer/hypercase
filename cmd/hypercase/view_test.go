@@ -192,7 +192,7 @@ func TestViewBase(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	commit := g.Commit("the toy")
-	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- via/nolift/sheet/A1 --\n1\n"})
+	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- via/noconverter/sheet/A1 --\n1\n"})
 	// The view compares the revisions only with --base, and its problems
 	// say so only then.
 	const compares = ", and doesn't compare its case's product."
@@ -241,7 +241,7 @@ func TestViewBase(t *testing.T) {
 // directory named via/ in its test's out/ directory is the case's output,
 // not a file of a product, so its change's section is in out/, whatever
 // its path: under via/ and the test's name too, as a product's is. A file
-// of a lift's product is in via/.
+// of a converter's product is in via/.
 func TestViewOutputUnderVia(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -331,8 +331,8 @@ func TestViewUsage(t *testing.T) {
 
 // TestViewDeterministic: one revision gives the same model and the same
 // page, byte for byte, however often it is read. The odd module's is read
-// ten times, since what map order would move there, the type of a corpus
-// a raw suite runs over alone and the depths of a cycle of lifts, could
+// ten times, since what map order would move there, the type of a corpus a
+// raw suite runs over alone and the depths of a cycle of converters, could
 // come out the same a few times by chance.
 func TestViewDeterministic(t *testing.T) {
 	t.Parallel()
@@ -355,38 +355,38 @@ func TestViewDeterministic(t *testing.T) {
 }
 
 // Go types of the odd module: its corpus type, and the two stages a cycle
-// of lifts goes between.
+// of converters goes between.
 const (
 	oddSheet = "sheets.example.com/m.Sheet"
 	oddA     = "example.com/m.A"
 	oddB     = "example.com/m.B"
 )
 
-// oddModule makes a repository whose corpus holds what the registries
-// don't account for, and what the model must hold as it is: a test no
-// registry claims; a gap naming a test none has; a section no input
-// or case has; a section that isn't UTF-8; text that would end a script
-// element, or open an HTML comment, if it weren't escaped; cases whose
-// outcomes contradict what their cases state, both ways, and one a gap
-// marks; an inputs file's range past its section's end; a case with
-// no outcome file, and one its suite's probe skipped with an inputs file;
-// a suite, calc, that consumes the raw input view of the corpus alone,
-// beside the corpus's type; and a cycle of lifts, ab and ba, which a run
-// refuses but a registry records. Its suites have probes, so a case whose
-// outcome says skipped ran nothing.
+// oddModule makes a repository whose corpus holds what the registries don't
+// account for, and what the model must hold as it is: a test no registry
+// claims; a gap naming a test none has; a section no input or case has; a
+// section that isn't UTF-8; text that would end a script element, or open
+// an HTML comment, if it weren't escaped; cases whose outcomes contradict
+// what their cases state, both ways, and one a gap marks; an inputs file's
+// range past its section's end; a case with no outcome file, and one its
+// suite's probe skipped with an inputs file; a suite, calc, that consumes
+// the raw input view of the corpus alone, beside the corpus's type; and a
+// cycle of converters, ab and ba, which a run refuses but a registry
+// records. Its suites have probes, so a case whose outcome says skipped ran
+// nothing.
 func oddModule(t *testing.T) *gittest.Repo {
 	t.Helper()
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg.Suites[0].Probe, reg.Suites[1].Probe = new(true), new(true)
-	lift := func(name, from, to string, before ...string) registry.Lift {
-		return registry.Lift{
-			Name: name, Description: "Lifts " + from + ".", Input: from, Product: to, Owned: true,
-			Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Lifts: append([]string{}, before...)}},
+	converter := func(name, from, to string, before ...string) registry.Converter {
+		return registry.Converter{
+			Name: name, Description: "Converters " + from + ".", Input: from, Product: to, Owned: true,
+			Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet", Converters: append([]string{}, before...)}},
 			Outputs: []registry.Output{}, ProductFiles: []registry.Output{},
 		}
 	}
-	reg.Lifts = []registry.Lift{lift("parse", oddSheet, oddA), lift("ab", oddA, oddB, "parse"), lift("ba", oddB, oddA, "ab", "parse")}
+	reg.Converters = []registry.Converter{converter("parse", oddSheet, oddA), converter("ab", oddA, oddB, "parse"), converter("ba", oddB, oddA, "ab", "parse")}
 	files := module(map[string]string{
 		"ghost":      "An input with a test nobody claims.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- out/ghost/outcome --\nfailed\ncodes X1\n",
 		"gaps":       "An input whose gap names no test.\n-- in/sheet/A1 --\n1\n-- gaps --\nnowhere Waits on sheets#9.\n-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\nskipped no formulas\n",
@@ -408,7 +408,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 
 // TestViewOdd: the odd module's model holds what its registries and
 // archives hold, as they hold it. The corpus's type is its corpus type,
-// not the raw input view calc consumes. On the cycle of lifts, a type's
+// not the raw input view calc consumes. On the cycle of converters, a type's
 // depth is what the walk from each type in turn, by ID, gives it. The run
 // fails a case whose test's verdict says failed, but where a gap
 // marks it, under a test no registry declares as under any other.
@@ -497,7 +497,7 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	other := moduleRegistry()
 	other.RootPackage = false
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
-	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
+	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	files["b/testdata/hypercase.json"] = string(other.Marshal())
@@ -524,9 +524,9 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 // TestViewReferences: every case of the model is of a test the model
 // has and its corpus shows, in the corpus's test order, and its
 // outcome file, its files, its product's, its inputs file and the sections
-// its ranges point into are sections of its archive; every lift
+// its ranges point into are sections of its archive; every converter
 // goes between types the model holds, every suite consumes one, and every
-// path names lifts; every owner and user is a package; and each test's
+// path names converters; every owner and user is a package; and each test's
 // end states count each of its cases once. It holds for the toy, the
 // report's sheets fixture, and a corpus with what no registry accounts for.
 func TestViewReferences(t *testing.T) {
@@ -630,10 +630,10 @@ func checkReferences(t *testing.T, m *view.Model) {
 	}
 	for _, c := range m.Tests {
 		if c.From != "" && (!types[c.From] || !types[c.To]) {
-			t.Errorf("lift %s goes from %s to %s, which the model doesn't hold both of", c.Name, c.From, c.To)
+			t.Errorf("converter %s goes from %s to %s, which the model doesn't hold both of", c.Name, c.From, c.To)
 		}
-		if c.Kind == view.Lift && c.From == "" {
-			t.Errorf("lift %s goes from no type", c.Name)
+		if c.Kind == view.Converter && c.From == "" {
+			t.Errorf("converter %s goes from no type", c.Name)
 		}
 		if c.Kind == view.Suite && !types[c.Consumes] {
 			t.Errorf("suite %s consumes %q, which the model doesn't hold", c.Name, c.Consumes)
@@ -646,9 +646,9 @@ func checkReferences(t *testing.T, m *view.Model) {
 			if !slices.Contains(c.Corpora, p.Corpus) {
 				t.Errorf("test %s has a path from %s, which it doesn't run over", c.Name, p.Corpus)
 			}
-			for _, l := range p.Lifts {
-				if decls[l].Kind != view.Lift {
-					t.Errorf("test %s's path from %s names %s, which is no lift of the model", c.Name, p.Corpus, l)
+			for _, l := range p.Converters {
+				if decls[l].Kind != view.Converter {
+					t.Errorf("test %s's path from %s names %s, which is no converter of the model", c.Name, p.Corpus, l)
 				}
 			}
 		}
@@ -802,33 +802,34 @@ func TestViewLockFile(t *testing.T) {
 	fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/sheet/.#loop.txtar at the working tree is not a regular file, and an archive is one\n")
 }
 
-// TestViewUsedLift: a lift no registry owns, which two packages use, each
-// over its own corpus, runs over both, with both packages' paths, so a
-// case stopped at a lift on one package's path is stopped as its test
-// predicts. The rest of its declaration is the first user's registry's,
-// by path, here b's. No registry claims the test, as the loader's
-// problem says, since a lift is claimed by the package that owns it.
-func TestViewUsedLift(t *testing.T) {
+// TestViewUsedConverter: a converter no registry owns, which two packages
+// use, each over its own corpus, runs over both, with both packages' paths,
+// so a case stopped at a converter on one package's path is stopped as its
+// test predicts. The rest of its declaration is the first user's
+// registry's, by path, here b's. No registry claims the test, as the
+// loader's problem says, since a converter is claimed by the package that
+// owns it.
+func TestViewUsedConverter(t *testing.T) {
 	t.Parallel()
 	const sheet2 = "example.com/m.Sheet2"
-	used := func(corpus string, before ...string) registry.Lift {
-		return registry.Lift{
+	used := func(corpus string, before ...string) registry.Converter {
+		return registry.Converter{
 			Name: "resolve", Description: "Resolves " + corpus + ".", Input: oddSheet, Product: oddA,
-			Corpora: []string{corpus}, Paths: []registry.Path{{Corpus: corpus, Lifts: append([]string{}, before...)}},
+			Corpora: []string{corpus}, Paths: []registry.Path{{Corpus: corpus, Converters: append([]string{}, before...)}},
 			Outputs: []registry.Output{}, ProductFiles: []registry.Output{},
 		}
 	}
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
-	reg.Lifts = []registry.Lift{used("sheet")}
+	reg.Converters = []registry.Converter{used("sheet")}
 	other := moduleRegistry()
 	other.RootPackage = false
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: sheet2, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{}
-	other.Lifts = []registry.Lift{
+	other.Converters = []registry.Converter{
 		{
 			Name: "convert", Description: "Converts.", Input: sheet2, Product: oddSheet, Owned: true,
-			Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Lifts: []string{}}},
+			Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Converters: []string{}}},
 			Outputs: []registry.Output{{Pattern: "error.txt", Description: "Why not.", Inputs: registry.InputsAll}}, ProductFiles: []registry.Output{},
 		},
 		used("sheet2", "convert"),
@@ -849,7 +850,7 @@ func TestViewUsedLift(t *testing.T) {
 	if want := []string{"sheet", "sheet2"}; !reflect.DeepEqual(c.Corpora, want) {
 		t.Errorf("resolve runs over %q, want %q", c.Corpora, want)
 	}
-	if want := []view.Path{{Corpus: "sheet", Lifts: []string{}}, {Corpus: "sheet2", Lifts: []string{"convert"}}}; !reflect.DeepEqual(c.Paths, want) {
+	if want := []view.Path{{Corpus: "sheet", Converters: []string{}}, {Corpus: "sheet2", Converters: []string{"convert"}}}; !reflect.DeepEqual(c.Paths, want) {
 		t.Errorf("resolve's paths are %+v, want %+v", c.Paths, want)
 	}
 	if want := []string{".", "b"}; c.Owner != "" || !reflect.DeepEqual(c.Users, want) {
@@ -863,7 +864,7 @@ func TestViewUsedLift(t *testing.T) {
 		problems = append(problems, p.Where+": "+p.Msg)
 	}
 	holds(t, "the problems", strings.Join(problems, "\n"), "testdata/sheet/: the directory holds 1 case of the test resolve, and no registry claims a test of that name over it.")
-	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Lift == "convert" })
+	j := slices.IndexFunc(c.EndStates, func(es view.EndState) bool { return es.State == "stopped" && es.Converter == "convert" })
 	if j < 0 || c.EndStates[j].Basis != view.Possible || c.EndStates[j].Cases != 1 {
 		t.Errorf("resolve's end states are %+v, want stopped convert possible, with one case", c.EndStates)
 	}
@@ -908,10 +909,10 @@ func TestViewStrayGap(t *testing.T) {
 	}
 }
 
-// TestViewUnownedLiftNoCorpus: a lift no package owns, which every
-// registry that uses it lists over no corpus, is a test over a list of
-// no corpora, not over none, as the page reads it.
-func TestViewUnownedLiftNoCorpus(t *testing.T) {
+// TestViewUnownedConverterNoCorpus: a converter no package owns, which
+// every registry that uses it lists over no corpus, is a test over a list
+// of no corpora, not over none, as the page reads it.
+func TestViewUnownedConverterNoCorpus(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	edits := map[string]string{}
@@ -925,13 +926,13 @@ func TestViewUnownedLiftNoCorpus(t *testing.T) {
 			t.Fatal(err)
 		}
 		found := false
-		for _, l := range reg["lifts"].([]any) {
+		for _, l := range reg["converters"].([]any) {
 			if l := l.(map[string]any); l["name"] == "import" {
 				l["owned"], l["corpora"], l["paths"], found = false, []any{}, []any{}, true
 			}
 		}
 		if !found {
-			t.Fatalf("%s lists no lift import", p)
+			t.Fatalf("%s lists no converter import", p)
 		}
 		out, err := json.Marshal(reg)
 		if err != nil {
@@ -1018,7 +1019,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 }
 
 // TestViewNoProbeSkipped: an outcome that says skipped in a test with
-// no probe, a lift or a suite whose registry records none, is one the run
+// no probe, a converter or a suite whose registry records none, is one the run
 // runs and fails: the case is one the run fails, its member a case, and its inputs
 // file one the run reads, not a file it fails, whose maps the model
 // holds, and of which the loader records no problem.

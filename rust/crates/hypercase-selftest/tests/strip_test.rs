@@ -34,8 +34,8 @@ const fn child(pkg: &'static str, registration: &'static str) -> ChildRun<'stati
 const STRIP_MODULE: [ChildRun<'static>; 2] = [child("", "strip-a"), child("b", "strip-b")];
 
 /// Leaves files that no update removes: a removed test's sections, a
-/// dropped perturbation's, a dropped file lift's, an output the run no longer
-/// produces, and a findings file no check writes. Go: stale.
+/// dropped perturbation's, a dropped file converter's, an output the run no
+/// longer produces, and a findings file no check writes. Go: stale.
 fn stale(s: &mut Sandbox) {
     s.edit(PRICES, "a removed test's sections", |a| {
         set("out/nutrition/outcome", "passed\n")(a);
@@ -48,7 +48,7 @@ fn stale(s: &mut Sandbox) {
     );
     s.edit(
         PRICES,
-        "a dropped file lift's product",
+        "a dropped file converter's product",
         set("via/gone/quote/A1", "3\n"),
     );
     s.edit(
@@ -236,8 +236,8 @@ fn test_strip_root_check() {
     });
 }
 
-/// via/ sections no file lift claims, as in TestChainRootCheck:
-/// via/nobody/…, of no test, and via/parse/…, of parse, a lift whose
+/// via/ sections no file converter claims, as in TestChainRootCheck:
+/// via/nobody/…, of no test, and via/parse/…, of parse, a converter whose
 /// product is a stage, whose case a gaps line marks. The root-package
 /// check's messages name hypercase strip --test nobody and --test parse,
 /// then the update. Running them leaves the check passing: via/parse/… is
@@ -253,7 +253,7 @@ fn test_strip_root_check_via() {
             |a| mark_parse(a, false),
         );
         s.settle(&STRIP_MODULE);
-        s.edit(PRICES, "products no file lift makes", |a| {
+        s.edit(PRICES, "products no file converter makes", |a| {
             insert("via/nobody/quote/A1", "3\n", "out/")(a);
             insert("via/parse/quote/A1", "3\n", "out/")(a);
             insert(
@@ -267,8 +267,8 @@ fn test_strip_root_check_via() {
         s.fails(
             &r,
             &[
-                &format!("testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip --root . --test nobody{update}nobody's sections"),
-                &format!("testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, run hypercase strip --root . --test parse{update}parse's sections"),
+                &format!("testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody{update}nobody's sections"),
+                &format!("testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test parse{update}parse's sections"),
             ],
         );
         let parse = s.printed_strip(&r, &["--test", "parse"]);
@@ -307,10 +307,10 @@ fn test_strip_root_check_via() {
 /// Sets up TestStripRootCheckViaFileDisagree and
 /// TestStripRootCheckViaUntested: a via/parse/… in parse's case, which a
 /// gaps line marks, as in TestStripRootCheckVia, and a registry at `reg`, a
-/// copy of ./b's, that records parse, which ./b uses, as a file lift,
+/// copy of ./b's, that records parse, which ./b uses, as a file converter,
 /// where the root package, its owner, records none. One registry that says
-/// parse is a file lift is enough for strip to read the via/ as part of
-/// the marked case, and leave it. Go: viaDisputed.
+/// parse is a file converter is enough for strip to read the via/ as part
+/// of the marked case, and leave it. Go: viaDisputed.
 fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     let mut s = sandbox(test, "strip");
     s.edit(
@@ -321,18 +321,18 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     s.settle(&STRIP_MODULE);
     let b = "b/testdata/hypercase.json";
     let mut g = registry::parse(&s.read(b)).unwrap_or_else(|e| panic!("{e}"));
-    let i = g.lifts.iter().position(|l| l.name == "parse");
-    let Some(i) = i.filter(|&i| !g.lifts[i].owned && !g.lifts[i].file) else {
+    let i = g.converters.iter().position(|l| l.name == "parse");
+    let Some(i) = i.filter(|&i| !g.converters[i].owned && !g.converters[i].file) else {
         panic!(
-            "{b} records no parse that b uses and that is no file lift:\n{}",
+            "{b} records no parse that b uses and that is no file converter:\n{}",
             String::from_utf8_lossy(&s.read(b))
         );
     };
-    g.lifts[i].file = true;
+    g.converters[i].file = true;
     s.write(
         reg,
         &g.marshal(),
-        "a copy of b's registry, recording parse as a file lift",
+        "a copy of b's registry, recording parse as a file converter",
     );
     s.edit(
         PRICES,
@@ -373,17 +373,17 @@ fn mark_parse(a: &mut archive::Archive, variant: bool) {
 const VIA_GAP: &str = "parse Parses every quote. Waits on sheets#2.\n";
 
 /// Strip's line for parse's known gap, which it leaves, with its via/
-/// while a registry says parse is a file lift. Go: viaLeft.
+/// while a registry says parse is a file converter. Go: viaLeft.
 const VIA_LEFT: &str = "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
 
-/// ./b's registry records parse as a file lift ([`via_disputed`]). The
-/// root-package check fails on the lift's entries, which differ, and says
-/// to run the update. Strip, run then, leaves via/parse/…, so the message
-/// for it names no strip: it says to settle the registries first. The
-/// update does, and then the message says to strip, and no gaps line keeps
-/// strip from the section, since parse is no file lift. Strip removes it
-/// and leaves parse's known gap, gaps line and all, and the update then
-/// leaves the check passing.
+/// ./b's registry records parse as a file converter ([`via_disputed`]). The
+/// root-package check fails on the converter's entries, which differ, and
+/// says to run the update. Strip, run then, leaves via/parse/…, so the
+/// message for it names no strip: it says to settle the registries first.
+/// The update does, and then the message says to strip, and no gaps line
+/// keeps strip from the section, since parse is no file converter. Strip
+/// removes it and leaves parse's known gap, gaps line and all, and the
+/// update then leaves the check passing.
 #[test]
 fn test_strip_root_check_via_file_disagree() {
     run("TestStripRootCheckViaFileDisagree", || {
@@ -392,13 +392,13 @@ fn test_strip_root_check_via_file_disagree() {
             "b/testdata/hypercase.json",
             false,
         );
-        let claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, ";
+        let claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
             &[
-                "the registries that own or use the lift parse differ in file:\n  file:\n    .: false\n    ./b: true\n",
-                &format!("{claims}first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1, which marks a case of theirs, keeps strip from removing them."),
+                "the registries that own or use the converter parse differ in file:\n  file:\n    .: false\n    ./b: true\n",
+                &format!("{claims}first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1, which marks a case of theirs, keeps strip from removing them."),
             ],
         );
         s.lacks(&r, &["remove gaps line"]);
@@ -407,7 +407,7 @@ fn test_strip_root_check_via_file_disagree() {
         s.contains(&r, &[VIA_LEFT]);
         s.has_sections(PRICES, &[("via/parse/quote/A1", "3\n")], &[]);
 
-        s.note("run the update, as the lift's failure says");
+        s.note("run the update, as the converter's failure says");
         s.settle(&STRIP_MODULE);
         let r = s.normal("strip-a", &[]);
         s.fails(
@@ -436,7 +436,7 @@ fn test_strip_root_check_via_file_disagree() {
 }
 
 /// c, a package with no tests, holds a registry that records parse as a
-/// file lift ([`via_disputed`]), and the hand-written variant doubled
+/// file converter ([`via_disputed`]), and the hand-written variant doubled
 /// holds a via/parse/… too, in its parse case, which its own gaps line
 /// marks. The root-package check doesn't compare c's entries, and fails on
 /// the registry itself, saying to delete it. Strip reads every registry,
@@ -463,7 +463,7 @@ fn test_strip_root_check_via_untested() {
                 "variant/doubled/out/",
             ),
         );
-        let claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file lift named parse runs over the corpus export.\nIf a file lift should write them, register it. If not, ";
+        let claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
         let variant_left = "testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
         let root_gaps = format!("{VIA_GAP}perturbation/louder {VIA_GAP}");
         let gaps = [
@@ -475,7 +475,7 @@ fn test_strip_root_check_via_untested() {
             &r,
             &[
                 "c/testdata/hypercase.json is a registry, and c holds no tests/*.rs file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.",
-                &format!("{claims}first settle whether parse is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1 and variant/doubled/gaps line 1, which mark cases of theirs, keep strip from removing them."),
+                &format!("{claims}first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1 and variant/doubled/gaps line 1, which mark cases of theirs, keep strip from removing them."),
             ],
         );
         s.lacks(&r, &["differ in file", "remove gaps line"]);
@@ -601,7 +601,7 @@ fn strip_root_check_refused_name(how: &str) {
         &[
             &format!("testdata/export/prices.txtar: no registry claims out/Old/outcome: no test named Old runs over the corpus export{none}{advice}"),
             &format!("testdata/export/prices.txtar: no registry claims out/my test/outcome: no test named my test runs over the corpus export{none}{advice}"),
-            &format!("testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file lift named Old runs over the corpus export{none}{advice}"),
+            &format!("testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file converter named Old runs over the corpus export{none}{advice}"),
         ],
     );
     s.lacks(&r, &["--test Old", "--test my test", "register"]);
@@ -739,7 +739,7 @@ fn test_strip_root_check_refused_archive() {
 /// as it should be, a case, not a known gap: what an update writes depends
 /// only on the inputs and the code, and the code fails.
 #[test]
-fn test_strip_failing_lift() {
+fn test_strip_failing_converter() {
     run("TestStripFailingLift", || {
         let mut s = sandbox("TestStripFailingLift", "strip");
         s.settle(&STRIP_MODULE);
@@ -771,14 +771,14 @@ fn test_strip_failing_lift() {
             &rs[0],
             &[
                 "import failed:\n  an error, and the input states none of unterminated: import: the generator's error\n",
-                "The case of the lift import, on parse's path, has a problem, which that case reports, in the package that owns it.",
+                "The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it.",
             ],
         );
         s.fails(
             &rs[1],
             &[
-                "The case of the lift import, on evaluate's path, has a problem",
-                "The case of the lift import, on list's path, has a problem",
+                "The case of the converter import, on evaluate's path, has a problem",
+                "The case of the converter import, on list's path, has a problem",
             ],
         );
         let r = s.normal("strip-a", &[]);
@@ -792,7 +792,7 @@ fn test_strip_failing_lift() {
             &[
                 "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
                 "out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-                "lifting stopped at import, on list's path, where the lift has no committed outcome, out/import/outcome, which a normal run reads.",
+                "converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.",
             ],
         );
         s.done();

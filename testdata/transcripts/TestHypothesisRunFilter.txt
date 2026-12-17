@@ -1,19 +1,19 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
-    cells/negative: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on format's path, where the lift returned an error, so it has no product for the input.
-    cells/negative/perturbation/looped: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    cells/negative/perturbation/looped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/interest
@@ -76,8 +76,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp
         --- PASS: TestCorpus/checks/circular-stated
 PASS
 $ go test -run=TestCorpus/(cells|checks)/(twice|circular)  # hyp
-    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
-    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
     the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
@@ -102,8 +102,8 @@ $ go test -run=TestCorpus/(cells|checks)/(twice|circular)  # hyp
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/(cells|checks)/(twice|circular)  # hyp
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
@@ -127,14 +127,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/(cells|checks)/(twice|circular
         --- PASS: TestCorpus/checks/circular-stated
 PASS
 $ go test -skip=TestCorpus/cells/negative  # hyp
-    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
-    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/loop.txtar, out/resolve/error.txt, records the error.
-    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/loop.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/missing.txtar, out/resolve/error.txt, records the error.
-    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/missing.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
-    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, out/resolve/error.txt, records the error.
+    cells/interest/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/interest.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/loop.txtar, out/resolve/error.txt, records the error.
+    cells/loop/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/loop.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/missing.txtar, out/resolve/error.txt, records the error.
+    cells/missing/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/missing.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
     the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
@@ -189,14 +189,14 @@ $ go test -skip=TestCorpus/cells/negative  # hyp
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test -skip=TestCorpus/cells/negative  # hyp
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    cells/interest: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/interest/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/loop: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/loop/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/missing: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/missing/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/variant/cycle: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
-    cells/twice/perturbation/looped: lifting stopped at resolve, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    cells/interest: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/interest/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/loop/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/missing/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells

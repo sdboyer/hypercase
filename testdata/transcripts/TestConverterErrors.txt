@@ -1,0 +1,297 @@
+$ go test  # ladder
+    script/gapped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/panics-gapped: converting stopped at parse, on evaluate's path, where the converter panicked on the input.
+    script/panics-gapped: converting stopped at parse, on format's path, where the converter panicked on the input.
+    script/panics-gapped: converting stopped at parse, on resolve's path, where the converter panicked on the input.
+    script/panics: converting stopped at parse, on evaluate's path, where the converter panicked on the input.
+    script/panics: converting stopped at parse, on format's path, where the converter panicked on the input.
+    script/panics: parse panics on the script, which states malformed.
+        parse: Parses the script, as its parse/ tree says.
+        parse panicked: parse: boom
+        Fix the code. An update writes nothing for this case.
+    stack of the panic: [stack]
+    script/panics: converting stopped at parse, on resolve's path, where the converter panicked on the input.
+    script/quiet: The script states malformed, and parse accepts it.
+        parse: Parses the script, as its parse/ tree says.
+        parse failed:
+          no error, and the input states one of malformed
+        Fix the code or the test. An update writes nothing for this case.
+    script/stopped-gap: resolve errs on the script, and a gap names evaluate, before which converting stops at resolve.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.
+        Remove the line, or fix the converter or the input.
+    script/stopped-orphan: resolve now errs on the script, so evaluate's committed values are orphans.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
+        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/unstated: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    script/unstated: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    script/unstated: parse errs on a script that states nothing.
+        parse: Parses the script, as its parse/ tree says.
+        parse failed:
+          an error, and the input states none of malformed: A1: not a number
+        Fix the code or the test. An update writes nothing for this case.
+    script/unstated: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    what ran, in order:
+        calc ran on gapped
+        parse ran on gapped
+        calc ran on panics-gapped
+        parse ran on panics-gapped
+        calc ran on panics
+        parse ran on panics
+        calc ran on quiet
+        parse ran on quiet
+        resolve ran on quiet
+        evaluate's probe ran
+        evaluate ran on quiet
+        format's probe ran
+        format ran on quiet
+        calc ran on stopped-gap
+        parse ran on stopped-gap
+        resolve ran on stopped-gap
+        format's probe ran
+        format ran on stopped-gap
+        calc ran on stopped-orphan
+        parse ran on stopped-orphan
+        resolve ran on stopped-orphan
+        format's probe ran
+        format ran on stopped-orphan
+        calc ran on unstated
+        parse ran on unstated
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/gapped
+            --- PASS: TestCorpus/script/gapped/calc
+            --- SKIP: TestCorpus/script/gapped/evaluate
+            --- SKIP: TestCorpus/script/gapped/format
+            --- PASS: TestCorpus/script/gapped/parse
+            --- SKIP: TestCorpus/script/gapped/resolve
+        --- PASS: TestCorpus/script/panics-gapped
+            --- PASS: TestCorpus/script/panics-gapped/calc
+            --- SKIP: TestCorpus/script/panics-gapped/evaluate
+            --- SKIP: TestCorpus/script/panics-gapped/format
+            --- PASS: TestCorpus/script/panics-gapped/parse
+            --- SKIP: TestCorpus/script/panics-gapped/resolve
+        --- FAIL: TestCorpus/script/panics
+            --- PASS: TestCorpus/script/panics/calc
+            --- SKIP: TestCorpus/script/panics/evaluate
+            --- SKIP: TestCorpus/script/panics/format
+            --- FAIL: TestCorpus/script/panics/parse
+            --- SKIP: TestCorpus/script/panics/resolve
+        --- FAIL: TestCorpus/script/quiet
+            --- PASS: TestCorpus/script/quiet/calc
+            --- PASS: TestCorpus/script/quiet/evaluate
+            --- PASS: TestCorpus/script/quiet/format
+            --- FAIL: TestCorpus/script/quiet/parse
+            --- PASS: TestCorpus/script/quiet/resolve
+        --- FAIL: TestCorpus/script/stopped-gap
+            --- PASS: TestCorpus/script/stopped-gap/calc
+            --- FAIL: TestCorpus/script/stopped-gap/evaluate
+            --- PASS: TestCorpus/script/stopped-gap/format
+            --- PASS: TestCorpus/script/stopped-gap/parse
+            --- PASS: TestCorpus/script/stopped-gap/resolve
+        --- FAIL: TestCorpus/script/stopped-orphan
+            --- PASS: TestCorpus/script/stopped-orphan/calc
+            --- FAIL: TestCorpus/script/stopped-orphan/evaluate
+            --- PASS: TestCorpus/script/stopped-orphan/format
+            --- PASS: TestCorpus/script/stopped-orphan/parse
+            --- PASS: TestCorpus/script/stopped-orphan/resolve
+        --- FAIL: TestCorpus/script/unstated
+            --- PASS: TestCorpus/script/unstated/calc
+            --- SKIP: TestCorpus/script/unstated/evaluate
+            --- SKIP: TestCorpus/script/unstated/format
+            --- FAIL: TestCorpus/script/unstated/parse
+            --- SKIP: TestCorpus/script/unstated/resolve
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/gapped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    script/gapped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    script/gapped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    script/panics-gapped: converting stopped at parse, on evaluate's path, where the converter panicked on the input.
+    script/panics-gapped: converting stopped at parse, on format's path, where the converter panicked on the input.
+    script/panics-gapped: converting stopped at parse, on resolve's path, where the converter panicked on the input.
+    script/panics: converting stopped at parse, on evaluate's path, where the converter panicked on the input.
+    script/panics: converting stopped at parse, on format's path, where the converter panicked on the input.
+    script/panics: parse panics on the script, which states malformed.
+        parse: Parses the script, as its parse/ tree says.
+        parse panicked: parse: boom
+        Fix the code. An update writes nothing for this case.
+    stack of the panic: [stack]
+    script/panics: converting stopped at parse, on resolve's path, where the converter panicked on the input.
+    script/quiet: The script states malformed, and parse accepts it.
+        parse: Parses the script, as its parse/ tree says.
+        parse failed:
+          no error, and the input states one of malformed
+        Fix the code or the test. An update writes nothing for this case.
+    script/stopped-gap: resolve errs on the script, and a gap names evaluate, before which converting stops at resolve.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.
+        Remove the line, or fix the converter or the input.
+    script/stopped-orphan: resolve now errs on the script, so evaluate's committed values are orphans.
+        evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
+        out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
+        If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
+    script/unstated: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    script/unstated: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    script/unstated: parse errs on a script that states nothing.
+        parse: Parses the script, as its parse/ tree says.
+        parse failed:
+          an error, and the input states none of malformed: A1: not a number
+        Fix the code or the test. An update writes nothing for this case.
+    script/unstated: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    what ran, in order:
+        calc ran on gapped
+        parse ran on gapped
+        calc ran on panics-gapped
+        parse ran on panics-gapped
+        calc ran on panics
+        parse ran on panics
+        calc ran on quiet
+        parse ran on quiet
+        resolve ran on quiet
+        evaluate's probe ran
+        evaluate ran on quiet
+        format's probe ran
+        format ran on quiet
+        calc ran on stopped-gap
+        parse ran on stopped-gap
+        resolve ran on stopped-gap
+        format's probe ran
+        format ran on stopped-gap
+        calc ran on stopped-orphan
+        parse ran on stopped-orphan
+        resolve ran on stopped-orphan
+        format's probe ran
+        format ran on stopped-orphan
+        calc ran on unstated
+        parse ran on unstated
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- PASS: TestCorpus/script/gapped
+            --- PASS: TestCorpus/script/gapped/calc
+            --- SKIP: TestCorpus/script/gapped/evaluate
+            --- SKIP: TestCorpus/script/gapped/format
+            --- PASS: TestCorpus/script/gapped/parse
+            --- SKIP: TestCorpus/script/gapped/resolve
+        --- PASS: TestCorpus/script/panics-gapped
+            --- PASS: TestCorpus/script/panics-gapped/calc
+            --- SKIP: TestCorpus/script/panics-gapped/evaluate
+            --- SKIP: TestCorpus/script/panics-gapped/format
+            --- PASS: TestCorpus/script/panics-gapped/parse
+            --- SKIP: TestCorpus/script/panics-gapped/resolve
+        --- FAIL: TestCorpus/script/panics
+            --- PASS: TestCorpus/script/panics/calc
+            --- SKIP: TestCorpus/script/panics/evaluate
+            --- SKIP: TestCorpus/script/panics/format
+            --- FAIL: TestCorpus/script/panics/parse
+            --- SKIP: TestCorpus/script/panics/resolve
+        --- FAIL: TestCorpus/script/quiet
+            --- PASS: TestCorpus/script/quiet/calc
+            --- PASS: TestCorpus/script/quiet/evaluate
+            --- PASS: TestCorpus/script/quiet/format
+            --- FAIL: TestCorpus/script/quiet/parse
+            --- PASS: TestCorpus/script/quiet/resolve
+        --- FAIL: TestCorpus/script/stopped-gap
+            --- PASS: TestCorpus/script/stopped-gap/calc
+            --- FAIL: TestCorpus/script/stopped-gap/evaluate
+            --- PASS: TestCorpus/script/stopped-gap/format
+            --- PASS: TestCorpus/script/stopped-gap/parse
+            --- PASS: TestCorpus/script/stopped-gap/resolve
+        --- FAIL: TestCorpus/script/stopped-orphan
+            --- PASS: TestCorpus/script/stopped-orphan/calc
+            --- FAIL: TestCorpus/script/stopped-orphan/evaluate
+            --- PASS: TestCorpus/script/stopped-orphan/format
+            --- PASS: TestCorpus/script/stopped-orphan/parse
+            --- PASS: TestCorpus/script/stopped-orphan/resolve
+        --- FAIL: TestCorpus/script/unstated
+            --- PASS: TestCorpus/script/unstated/calc
+            --- SKIP: TestCorpus/script/unstated/evaluate
+            --- SKIP: TestCorpus/script/unstated/format
+            --- FAIL: TestCorpus/script/unstated/parse
+            --- SKIP: TestCorpus/script/unstated/resolve
+FAIL
+[exit 1]
+$ edit testdata/script/gapped.txtar  # parse's wrong error is reworded
+$ go test -run=TestCorpus/script/gapped/  # ladder
+    script/gapped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: parse errs on a valid script, a known gap.
+        parse: Parses the script, as its parse/ tree says.
+        gaps, line 1, marks the case: "parse errs on a valid script. Waits on sheets#3."
+        Its committed files record today's behavior, and the run now produces different ones:
+        out/parse/error.txt differs (-committed +got):
+        - A1: wrongly an error
+        + A1: wrongly an error, reworded
+        out/parse/failure differs (-committed +got):
+        - an error, and the input states none of malformed: A1: wrongly an error
+        + an error, and the input states none of malformed: A1: wrongly an error, reworded
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+    script/gapped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/panics-gapped: converting stopped at parse, on evaluate's path, where the converter panicked on the input.
+    script/panics-gapped: converting stopped at parse, on format's path, where the converter panicked on the input.
+    script/panics-gapped: converting stopped at parse, on resolve's path, where the converter panicked on the input.
+    what ran, in order:
+        calc ran on gapped
+        parse ran on gapped
+        calc ran on panics-gapped
+        parse ran on panics-gapped
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/gapped
+            --- PASS: TestCorpus/script/gapped/calc
+            --- SKIP: TestCorpus/script/gapped/evaluate
+            --- SKIP: TestCorpus/script/gapped/format
+            --- FAIL: TestCorpus/script/gapped/parse
+            --- SKIP: TestCorpus/script/gapped/resolve
+        --- PASS: TestCorpus/script/panics-gapped
+            --- PASS: TestCorpus/script/panics-gapped/calc
+            --- SKIP: TestCorpus/script/panics-gapped/evaluate
+            --- SKIP: TestCorpus/script/panics-gapped/format
+            --- PASS: TestCorpus/script/panics-gapped/parse
+            --- SKIP: TestCorpus/script/panics-gapped/resolve
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/gapped/  # ladder
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    script/gapped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    script/gapped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
+    script/gapped: parse errs on a valid script, a known gap.
+        parse: Parses the script, as its parse/ tree says.
+        gaps, line 1, marks the case: "parse errs on a valid script. Waits on sheets#3."
+        Its committed files record today's behavior, and the run now produces different ones:
+        out/parse/error.txt differs (-committed +got):
+        - A1: wrongly an error
+        + A1: wrongly an error, reworded
+        out/parse/failure differs (-committed +got):
+        - an error, and the input states none of malformed: A1: wrongly an error
+        + an error, and the input states none of malformed: A1: wrongly an error, reworded
+        If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
+    script/gapped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
+    script/panics-gapped: converting stopped at parse, on evaluate's path, where the converter panicked on the input.
+    script/panics-gapped: converting stopped at parse, on format's path, where the converter panicked on the input.
+    script/panics-gapped: converting stopped at parse, on resolve's path, where the converter panicked on the input.
+    what ran, in order:
+        calc ran on gapped
+        parse ran on gapped
+        calc ran on panics-gapped
+        parse ran on panics-gapped
+--- FAIL: TestCorpus
+    --- FAIL: TestCorpus/script
+        --- FAIL: TestCorpus/script/gapped
+            --- PASS: TestCorpus/script/gapped/calc
+            --- SKIP: TestCorpus/script/gapped/evaluate
+            --- SKIP: TestCorpus/script/gapped/format
+            --- FAIL: TestCorpus/script/gapped/parse
+            --- SKIP: TestCorpus/script/gapped/resolve
+        --- PASS: TestCorpus/script/panics-gapped
+            --- PASS: TestCorpus/script/panics-gapped/calc
+            --- SKIP: TestCorpus/script/panics-gapped/evaluate
+            --- SKIP: TestCorpus/script/panics-gapped/format
+            --- PASS: TestCorpus/script/panics-gapped/parse
+            --- SKIP: TestCorpus/script/panics-gapped/resolve
+FAIL
+[exit 1]

@@ -352,18 +352,18 @@ func viewFlaws(s *snapshot, regs []found, text func(string) view.Text) []view.Fl
 	return out
 }
 
-// A testDecl is one registry's entry for a test: a suite, or a lift its
-// package owns or uses.
+// A testDecl is one registry's entry for a test: a suite, or a converter
+// its package owns or uses.
 type testDecl struct {
-	f     found
-	suite *registry.Suite
-	lift  *registry.Lift
+	f         found
+	suite     *registry.Suite
+	converter *registry.Converter
 }
 
 // rawID is the ID of the type node of a corpus's raw input view.
 func rawID(corpus string) string { return "raw:" + corpus }
 
-// viewTests returns every test the registries list, a lift that
+// viewTests returns every test the registries list, a converter that
 // packages only use among them, and every test a case or a gap
 // names that none lists, by name, with whether the project of the
 // registry that declares each supplies Codes. A test that more than one
@@ -374,8 +374,8 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		for i := range f.reg.Suites {
 			decls[f.reg.Suites[i].Name] = append(decls[f.reg.Suites[i].Name], testDecl{f: f, suite: &f.reg.Suites[i]})
 		}
-		for i := range f.reg.Lifts {
-			decls[f.reg.Lifts[i].Name] = append(decls[f.reg.Lifts[i].Name], testDecl{f: f, lift: &f.reg.Lifts[i]})
+		for i := range f.reg.Converters {
+			decls[f.reg.Converters[i].Name] = append(decls[f.reg.Converters[i].Name], testDecl{f: f, converter: &f.reg.Converters[i]})
 		}
 	}
 	// The corpora whose cases or gaps name a test.
@@ -403,7 +403,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 	paths := func(ps []registry.Path) []view.Path {
 		out := []view.Path{}
 		for _, p := range ps {
-			out = append(out, view.Path{Corpus: p.Corpus, Lifts: append([]string{}, p.Lifts...)})
+			out = append(out, view.Path{Corpus: p.Corpus, Converters: append([]string{}, p.Converters...)})
 		}
 		return out
 	}
@@ -426,10 +426,10 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		sc, claimed := s.tests[n]
 		var owners []string
 		for _, d := range ds {
-			if d.lift != nil && d.lift.Owned {
+			if d.converter != nil && d.converter.Owned {
 				owners = append(owners, pkgOf(d.f))
 			}
-			if d.lift != nil && !d.lift.Owned && !slices.Contains(c.Users, pkgOf(d.f)) {
+			if d.converter != nil && !d.converter.Owned && !slices.Contains(c.Users, pkgOf(d.f)) {
 				c.Users = append(c.Users, pkgOf(d.f))
 			}
 		}
@@ -439,16 +439,16 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		case claimed && sc.conflict:
 			// The report shows none of a test's declarations that two
 			// registries claim, and nor does the model: only the kind of
-			// the first claim, a suite or a lift its registry owns, and
-			// the corpora they claim it over.
+			// the first claim, a suite or a converter its registry owns,
+			// and the corpora they claim it over.
 			c.Conflict = true
 			c.Registries = append(c.Registries, sc.registries...)
 			slices.Sort(c.Registries)
 			c.Corpora = slices.Sorted(maps.Keys(sc.corpora))
 			if i := slices.IndexFunc(ds, func(x testDecl) bool {
-				return x.f.path == sc.registries[0] && (x.suite != nil || x.lift.Owned)
+				return x.f.path == sc.registries[0] && (x.suite != nil || x.converter.Owned)
 			}); i >= 0 {
-				c.Kind = view.Lift
+				c.Kind = view.Converter
 				if ds[i].suite != nil {
 					c.Kind = view.Suite
 				}
@@ -456,12 +456,12 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 			continue
 		case claimed:
 			for i, x := range ds {
-				if x.f.path == sc.registries[0] && (x.suite != nil || x.lift.Owned) {
+				if x.f.path == sc.registries[0] && (x.suite != nil || x.converter.Owned) {
 					d = &ds[i]
 				}
 			}
 		case len(ds) > 0:
-			d = &ds[0] // a lift that packages only use: the first registry's entry, with every one's corpora and paths
+			d = &ds[0] // a converter that packages only use: the first registry's entry, with every one's corpora and paths
 		}
 		if d == nil {
 			c.Corpora = slices.Sorted(maps.Keys(named[n]))
@@ -486,8 +486,8 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 			}
 			continue
 		}
-		l := d.lift
-		c.Kind = view.Lift
+		l := d.converter
+		c.Kind = view.Converter
 		if len(owners) == 1 {
 			c.Owner = owners[0]
 			c.Registries = []string{d.f.path}
@@ -499,17 +499,17 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		c.Corpora = append(c.Corpora, l.Corpora...)
 		c.Paths = paths(l.Paths)
 		if !claimed {
-			// No registry owns the lift, and each that uses it lists the
-			// corpora whose types reach its input in its package, each
+			// No registry owns the converter, and each that uses it lists
+			// the corpora whose types reach its input in its package, each
 			// with its path, so the test runs over all of them.
 			corpora := map[string]bool{}
 			c.Paths = []view.Path{}
 			for _, x := range ds {
-				for _, cp := range x.lift.Corpora {
+				for _, cp := range x.converter.Corpora {
 					corpora[cp] = true
 				}
-				for _, p := range paths(x.lift.Paths) {
-					if !slices.ContainsFunc(c.Paths, func(q view.Path) bool { return q.Corpus == p.Corpus && slices.Equal(q.Lifts, p.Lifts) }) {
+				for _, p := range paths(x.converter.Paths) {
+					if !slices.ContainsFunc(c.Paths, func(q view.Path) bool { return q.Corpus == p.Corpus && slices.Equal(q.Converters, p.Converters) }) {
 						c.Paths = append(c.Paths, p)
 					}
 				}
@@ -518,7 +518,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 			// as a list.
 			c.Corpora = append([]string{}, slices.Sorted(maps.Keys(corpora))...)
 			slices.SortFunc(c.Paths, func(a, b view.Path) int {
-				return cmp.Or(cmp.Compare(a.Corpus, b.Corpus), slices.Compare(a.Lifts, b.Lifts))
+				return cmp.Or(cmp.Compare(a.Corpus, b.Corpus), slices.Compare(a.Converters, b.Converters))
 			})
 		}
 		c.Outputs = outputs(l.Outputs)
@@ -528,8 +528,8 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 }
 
 // viewTypes returns the type graph's nodes, by ID: each corpus type, each
-// raw input view a suite consumes, and each stage a lift goes between or a
-// suite consumes, each with its depth through the lifts.
+// raw input view a suite consumes, and each stage a converter goes between
+// or a suite consumes, each with its depth through the converters.
 func viewTypes(s *snapshot, regs []found, tests map[string]*view.Test, text func(string) view.Text) map[string]view.Type {
 	types := map[string]*view.Type{}
 	add := func(id, goType, corpus string, raw bool) *view.Type {
@@ -549,7 +549,7 @@ func viewTypes(s *snapshot, regs []found, tests map[string]*view.Test, text func
 			}
 		}
 	}
-	into := map[string][]string{} // a type → the types lifts reach it from
+	into := map[string][]string{} // a type → the types converters reach it from
 	for _, name := range slices.Sorted(maps.Keys(tests)) {
 		c := tests[name]
 		switch {
@@ -563,10 +563,10 @@ func viewTypes(s *snapshot, regs []found, tests map[string]*view.Test, text func
 			into[c.To] = append(into[c.To], c.From)
 		}
 	}
-	// A type's depth is the most lifts any chain takes to reach it. A chain
-	// that comes back to a type it passed through stops there, so on a
-	// cycle of lifts, which fails a run but can be committed, depths depend
-	// on where the walk starts: at each type in turn, by ID.
+	// A type's depth is the most converters any chain takes to reach it. A
+	// chain that comes back to a type it passed through stops there, so on
+	// a cycle of converters, which fails a run but can be committed, depths
+	// depend on where the walk starts: at each type in turn, by ID.
 	depth := map[string]int{}
 	visiting := map[string]bool{}
 	var walk func(id string) int
@@ -619,12 +619,12 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 			typeOf[t.Corpus] = id
 		}
 	}
-	// at is where a test sits in a matrix: lifts, then suites, then the
-	// tests no registry lists; then the depth of the type it consumes.
+	// at is where a test sits in a matrix: converters, then suites, then
+	// the tests no registry lists; then the depth of the type it consumes.
 	at := func(name string) (int, int) {
 		c := tests[name]
 		switch c.Kind {
-		case view.Lift:
+		case view.Converter:
 			return 0, types[c.From].Depth
 		case view.Suite:
 			return 1, types[c.Consumes].Depth
@@ -673,12 +673,12 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 	return out
 }
 
-// misplacedGaps returns a problem for each case that a gap marks and
-// that ran nothing, which the run refuses (verdict.misplaced): one the
-// probe skipped, or where lifting stopped. They come by where the gap is,
-// then by the case's address, since a variant/* gap marks the cases of
-// several variants. The report and the view each list them with the
-// snapshot's problems.
+// misplacedGaps returns a problem for each case that a gap marks and that
+// ran nothing, which the run refuses (verdict.misplaced): one the probe
+// skipped, or where converting stopped. They come by where the gap is, then
+// by the case's address, since a variant/* gap marks the cases of several
+// variants. The report and the view each list them with the snapshot's
+// problems.
 func misplacedGaps(s *snapshot) []Problem {
 	var out []Problem
 	for ck, where := range s.gapAt {
@@ -686,7 +686,7 @@ func misplacedGaps(s *snapshot) []Problem {
 			continue
 		}
 		c := s.cases[ck]
-		why := fmt.Sprintf("lifting stopped at %s", c.outcome.Detail)
+		why := fmt.Sprintf("converting stopped at %s", c.outcome.Detail)
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
 		}
@@ -785,10 +785,10 @@ const errorFile = "error.txt"
 // What a test can reach is what its registry says: passed, failed and
 // panicked, by any case; with each set of codes some case's error has,
 // where it declares error.txt, since no registry lists the codes; stopped
-// at each lift on its paths; and, for a suite, skipped where its registry
-// records a probe. A state a case reaches that the registry says none can
-// is unpredicted. A test that no registry declares, or that two claim,
-// predicts nothing, and each state a case of it reaches is reached.
+// at each converter on its paths; and, for a suite, skipped where its
+// registry records a probe. A state a case reaches that the registry says
+// none can is unpredicted. A test that no registry declares, or that two
+// claim, predicts nothing, and each state a case of it reaches is reached.
 func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 	taken := make([]bool, len(cases))
 	var out []view.EndState
@@ -835,16 +835,16 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 				add(view.EndState{State: state, Codes: strings.Split(set, " "), Basis: basis}, with(state, set))
 			}
 		}
-		var lifts []string
+		var converters []string
 		for _, p := range c.Paths {
-			for _, l := range slices.Backward(p.Lifts) {
-				if !slices.Contains(lifts, l) {
-					lifts = append(lifts, l)
+			for _, l := range slices.Backward(p.Converters) {
+				if !slices.Contains(converters, l) {
+					converters = append(converters, l)
 				}
 			}
 		}
-		for _, l := range lifts {
-			add(view.EndState{State: archive.Stopped, Lift: l, Basis: view.Possible}, func(kase view.Case) bool {
+		for _, l := range converters {
+			add(view.EndState{State: archive.Stopped, Converter: l, Basis: view.Possible}, func(kase view.Case) bool {
 				return kase.State == archive.Stopped && kase.Detail == l
 			})
 		}
@@ -856,7 +856,7 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 	// What cases reach that the declaration doesn't predict, or every
 	// state, for a test with no declaration.
 	type left struct {
-		state, set, lift string
+		state, set, converter string
 	}
 	var rest []left
 	for i, kase := range cases {
@@ -865,17 +865,17 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 		}
 		l := left{state: kase.State, set: strings.Join(kase.Codes, " ")}
 		if kase.State == archive.Stopped {
-			l.lift = kase.Detail
+			l.converter = kase.Detail
 		}
 		if !slices.Contains(rest, l) {
 			rest = append(rest, l)
 		}
 	}
 	slices.SortFunc(rest, func(a, b left) int {
-		return cmp.Or(cmp.Compare(a.state, b.state), cmp.Compare(a.set, b.set), cmp.Compare(a.lift, b.lift))
+		return cmp.Or(cmp.Compare(a.state, b.state), cmp.Compare(a.set, b.set), cmp.Compare(a.converter, b.converter))
 	})
 	for _, l := range rest {
-		es := view.EndState{State: l.state, Lift: l.lift, Basis: view.Reached}
+		es := view.EndState{State: l.state, Converter: l.converter, Basis: view.Reached}
 		if l.set != "" {
 			es.Codes = strings.Split(l.set, " ")
 		}
@@ -883,7 +883,7 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 			es.Basis = view.Unpredicted
 		}
 		add(es, func(kase view.Case) bool {
-			return kase.State == l.state && strings.Join(kase.Codes, " ") == l.set && (l.state != archive.Stopped || kase.Detail == l.lift)
+			return kase.State == l.state && strings.Join(kase.Codes, " ") == l.set && (l.state != archive.Stopped || kase.Detail == l.converter)
 		})
 	}
 	// Each state's place, as archive.States orders them.

@@ -1,7 +1,7 @@
 findings changed
   step12 circular
-    - polarity sheet/blank: unclassified; lifting stopped at parse before the predicate
-    + polarity sheet/empty: unclassified; lifting stopped at parse before the predicate
+    - polarity sheet/blank: unclassified; converting stopped at parse before the predicate
+    + polarity sheet/empty: unclassified; converting stopped at parse before the predicate
   step12 codes
     - C103
     + C104

@@ -1,6 +1,6 @@
 [package]
 name = "step10"
-description = "Step 10 of the walkthrough: chaining, through a file lift from a CSV export to a sheet."
+description = "Step 10 of the walkthrough: chaining, through a file converter from a CSV export to a sheet."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

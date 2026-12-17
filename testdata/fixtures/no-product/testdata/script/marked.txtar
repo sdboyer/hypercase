@@ -3,7 +3,7 @@ pick returns no product, and a gap marks its case.
 -- in/walk/out/values.txt --
 A1 6
 -- gaps --
-pick The lift picks the script. Waits on sheets#14.
+pick The converter picks the script. Waits on sheets#14.
 -- out/format/outcome --
 stopped pick
 -- out/unpick/outcome --

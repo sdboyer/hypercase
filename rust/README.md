@@ -2,7 +2,7 @@
 
 A Rust implementation of hypercase, ported from the Go implementation at
 commit `38d7609`, and being caught up with main at `95db1046`. Its
-registries are format 15, as main's are. Where the two read the same
+registries are format 16, as main's are. Where the two read the same
 corpus, they are meant to write the same bytes: the same registries,
 records, archives, transcripts and reports.
 
@@ -60,8 +60,10 @@ so that its line is removed, and when it fails in another way:
 
 Each self-test replays the transcript of Go's test of the same name: it
 compares its run with `testdata/transcripts/<test>.txt`, where a subtest's
-name has `-` in place of `/`. A transcript that no self-test replays would
-fail nothing, so `unreplayed.txt` lists those transcripts, one per line, as
+name has `-` in place of `/`. A Go test renamed since `95db1046` is named
+here, in its self-test and in `pending.txt`, by the name its vendored
+transcript has. A transcript that no self-test replays would fail nothing,
+so `unreplayed.txt` lists those transcripts, one per line, as
 `<transcript> <reason>`, each named by its file's name without `.txt`.
 The reason is a part of catching up, or `form` followed by why. A
 transcript whose test `pending.txt` lists needs no line: a test listed as
@@ -109,3 +111,7 @@ implementations share them. It highlights a plain-text file and a CSV file
 as Go's chroma does, byte for byte, and shows a file of any other
 extension as plain text; its documentation says how its files are checked
 against Go's.
+
+The registry's tests read the key paths of the current registry format,
+`internal/registry/testdata/keys-<N>.txt`, from the Go tree too, since the
+vendored goldens predate that format.

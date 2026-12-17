@@ -179,31 +179,32 @@ func productModule(archives map[string]string) map[string]string {
 	return files
 }
 
-// productRegistry declares the file lift import, which makes a sheet of
-// a CSV, and the suite calc, which runs on sheets, the CSVs' among them.
+// productRegistry declares the file converter import, which makes a sheet
+// of a CSV, and the suite calc, which runs on sheets, the CSVs' among them.
 func productRegistry() registry.Registry {
 	csv := registry.Type{Dir: "csv", Description: "A CSV export.", GoType: "example.com/m.CSV"}
 	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"}
 	return registry.Registry{
 		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: ".", RootPackage: true, Codes: true,
 		Types: []registry.Type{csv, sheet},
-		Lifts: []registry.Lift{{
+		Converters: []registry.Converter{{
 			Name: "import", Description: "Imports the CSV as a sheet.", Input: csv.GoType, Product: sheet.GoType,
 			Owned: true, File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}},
 			Outputs:      []registry.Output{{Pattern: "error.txt", Description: "Why the importer rejects the CSV.", Inputs: registry.InputsAll}},
 			ProductFiles: []registry.Output{{Pattern: "sheet/*", Description: "One file per cell, as a sheet's in/sheet/ holds them.", Inputs: registry.InputsFunc}},
 		}},
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"csv", "sheet"},
-			Paths: []registry.Path{{Corpus: "csv", Lifts: []string{"import"}}, {Corpus: "sheet"}}, Probe: new(false)}},
+			Paths: []registry.Path{{Corpus: "csv", Converters: []string{"import"}}, {Corpus: "sheet"}}, Probe: new(false)}},
 	}
 }
 
-// TestProducts: a file lift's product, under via/<lift>/, is files of the
-// lift's case, each shown as via/<lift>/<path>, after the case's own
-// files. A change to the product alone ranks the lift's case bytes
-// changed, and each case past the lift ranks on its own files.
-// problemsText is the problems section --format text writes, where text[i] is
-// the problem at c[i], if any. The report lists b's problems before a's.
+// TestProducts: a file converter's product, under via/<converter>/, is
+// files of the converter's case, each shown as via/<converter>/<path>,
+// after the case's own files. A change to the product alone ranks the
+// converter's case bytes changed, and each case past the converter ranks on
+// its own files. problemsText is the problems section --format text writes,
+// where text[i] is the problem at c[i], if any. The report lists b's
+// problems before a's.
 func problemsText(c []string, text [2]string) string {
 	var s string
 	for _, i := range []int{1, 0} {
@@ -247,7 +248,7 @@ func TestProducts(t *testing.T) {
 			want: "bytes changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
 		},
 		{
-			name: "the product and a case past the lift, each its own case's",
+			name: "the product and a case past the converter, each its own case's",
 			a:    passed("4") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n4\n",
 			b:    passed("5") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n5\n",
 			want: "bytes changed\n  csv/x calc: passed\n    stdout.txt changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
@@ -282,13 +283,13 @@ func TestProducts(t *testing.T) {
 			text: [2]string{unlisted("csv", "t"), unlisted("csv", "t")},
 		},
 		{
-			name: "a lift's case appears with its product",
+			name: "a converter's case appears with its product",
 			a:    head,
 			b:    passed("4"),
 			want: "appeared\n  csv/x import: passed\n    via/import/sheet/A1 added\n",
 		},
 		{
-			// A product's file is mapped as via/<lift>/<path>.
+			// A product's file is mapped as via/<converter>/<path>.
 			name: "a product file's ranges alone",
 			a:    passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
 			b:    passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv:1-1\n",
@@ -336,17 +337,17 @@ func TestProducts(t *testing.T) {
 	}
 }
 
-// TestProductsLeftOut: a revision whose registries declare no file lift
-// of a via/<lift>/ section's name leaves the section out, and the report
-// compares no product of its case with the other revision's, either way
-// round, so a product only one revision places is no change of its case.
-// The report says so, as a problem at that revision, on the page and in
-// the plain text.
+// TestProductsLeftOut: a revision whose registries declare no file
+// converter of a via/<converter>/ section's name leaves the section out,
+// and the report compares no product of its case with the other revision's,
+// either way round, so a product only one revision places is no change of
+// its case. The report says so, as a problem at that revision, on the page
+// and in the plain text.
 func TestProductsLeftOut(t *testing.T) {
 	t.Parallel()
 	const x = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/sheet/A1 --\nV\n-- out/import/outcome --\npassed\n"
 	plain := productRegistry()
-	plain.Lifts[0].File, plain.Lifts[0].ProductFiles = false, nil
+	plain.Converters[0].File, plain.Converters[0].ProductFiles = false, nil
 	for _, tt := range []struct {
 		name string
 		at   int // the revision that leaves the product out
@@ -360,13 +361,13 @@ func TestProductsLeftOut(t *testing.T) {
 			mods[tt.at]["testdata/hypercase.json"] = string(plain.Marshal())
 			g := gittest.New(t)
 			c := revisions(t, g, mods[0], mods[1])
-			want := "problems\n  at " + c[tt.at] + "\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n"
+			want := "problems\n  at " + c[tt.at] + "\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n"
 			if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 				t.Errorf("got:\n%s\nwant the problem, and no change:\n%s", got, want)
 			}
 			ps := section(t, ok(t, g, "", "report", c[0], c[1]), `<section id="problems">`, "</section>")
 			holds(t, "the problems", ps, `<h3>At <span class="rev">`+c[tt.at]+`</span></h3>`,
-				"<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>")
+				"<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>")
 			lacks(t, "the problems", ps, `<h3>At <span class="rev">`+c[1-tt.at]+`</span></h3>`)
 		})
 	}

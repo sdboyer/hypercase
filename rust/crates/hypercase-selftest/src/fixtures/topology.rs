@@ -1,21 +1,22 @@
 // Ported from github.com/sdboyer/hypercase/closings_topology_test.go (38d7609).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! The topologies' declarations: every shape a chain of lifts takes, where
-//! each hand-picked grid of the closings' self-test takes one. A topology
-//! is a chain of one to [`MAX_CHAIN`] lifts from the corpus type [`Top0`],
-//! of testdata/top0/, each a file lift (B) or a stage (N), then the suite
-//! list over the type the chain ends in, and the package that owns each of
-//! them: the workspace's root package, a, or ./b, with a owning one at
-//! least, and every stage. A package uses the lifts on its tests' paths
-//! that it doesn't own.
+//! The topologies' declarations: every shape a chain of converters takes,
+//! where each hand-picked grid of the closings' self-test takes one. A
+//! topology is a chain of one to [`MAX_CHAIN`] converters from the corpus
+//! type [`Top0`], of testdata/top0/, each a file converter (B) or a stage
+//! (N), then the suite list over the type the chain ends in, and the
+//! package that owns each of them: the workspace's root package, a, or ./b,
+//! with a owning one at least, and every stage. A package uses the
+//! converters on its tests' paths that it doesn't own.
 //!
-//! The lift at position k is lk, whose test passes where it errs just on
-//! an input that states the flaw pk. It follows its input view's lk/
-//! tree: a file lift as [`steer_import`] does, making its lk/out/ tree its
-//! product, and a stage as [`steer_lift`] does, passing its input view on.
-//! So the base's data, data/A1 and data/B1, sits below the out/ tree of
-//! each file lift in turn, and list lists the view the chain ends in.
+//! The converter at position k is lk, whose test passes where it errs just
+//! on an input that states the flaw pk. It follows its input view's lk/
+//! tree: a file converter as [`steer_import`] does, making its lk/out/ tree
+//! its product, and a stage as [`steer_converter`] does, passing its input
+//! view on. So the base's data, data/A1 and data/B1, sits below the out/
+//! tree of each file converter in turn, and list lists the view the chain
+//! ends in.
 //!
 //! A [`Branching`] is a topology of two branches from Top0, and
 //! [`CYCLE_REGISTRATIONS`] the registrations of the self-test of a used
@@ -30,32 +31,35 @@ use std::rc::Rc;
 use hypercase::archive::{self, Name, View};
 use hypercase::decl::{CorpusType, CorpusView, Flaw, Inputs, Output, Perturbation, Type};
 use hypercase::internal::registry;
-use hypercase::{FileLift, Item, Lift, Owned, Registration, Suite, Used, own, root_package, r#use};
+use hypercase::{
+    Converter, FileConverter, Item, Owned, Registration, Suite, Used, own, root_package, r#use,
+};
 use jenny::fs::Fs;
 use jenny::quote::quote_bytes;
 use jenny::{Files, r#for, new_file};
 
 use super::chain::{imported_from, steer_import, whole_view};
-use super::lifts::{lift_outputs, steer_lift};
+use super::converters::{converter_outputs, steer_converter};
 use super::{Registered, project};
 use super::{judge_err, judge_result};
 
 /// The longest chain a topology has. On a case's path, a closing tells
-/// apart the lift that fails, F, the last file lift at or before it, R,
-/// which the update reruns, the file lift whose committed product the
-/// scenario edits, E, the last file lift, L, and the last one the case's
-/// package doesn't own, U. Chains of up to four lifts stand them, and the
-/// case, in every order but the eight that ORDERS_PAST_MAX_CHAIN lists,
-/// which take five lifts, and the self-test of the orders checks that the
-/// grids give each of the others. Go: maxChain.
+/// apart the converter that fails, F, the last file converter at or before
+/// it, R, which the update reruns, the file converter whose committed
+/// product the scenario edits, E, the last file converter, L, and the last
+/// one the case's package doesn't own, U. Chains of up to four converters
+/// stand them, and the case, in every order but the eight that
+/// ORDERS_PAST_MAX_CHAIN lists, which take five converters, and the
+/// self-test of the orders checks that the grids give each of the others.
+/// Go: maxChain.
 pub const MAX_CHAIN: usize = 4;
 
-/// The names of the lifts at each position, from 1: lk at k.
-const LIFTS: [&str; MAX_CHAIN + 1] = ["", "l1", "l2", "l3", "l4"];
+/// The names of the converters at each position, from 1: lk at k.
+const CONVERTERS: [&str; MAX_CHAIN + 1] = ["", "l1", "l2", "l3", "l4"];
 
 /// The corpus type Top0, of testdata/top0/. Go: Top0.
 pub struct Top0(CorpusView);
-/// The product of the file lift at position 1, a corpus type of
+/// The product of the file converter at position 1, a corpus type of
 /// testdata/top1/, which holds no archive. Go: Top1B.
 pub struct Top1B(CorpusView);
 /// Go: Top2B.
@@ -133,23 +137,23 @@ pub const TOP1B_TYPE: &str = "hypercase_selftest::fixtures::topology::Top1B";
 pub const TOP2N_TYPE: &str = "hypercase_selftest::fixtures::topology::Top2N";
 pub const TOP3N_TYPE: &str = "hypercase_selftest::fixtures::topology::Top3N";
 
-/// A value a topology's lift or list takes, which gives the input view it
-/// comes from. Go: topologyValue.
+/// A value a topology's converter or list takes, which gives the input view
+/// it comes from. Go: topologyValue.
 pub trait TopologyValue: 'static {
     fn topology_view(&self) -> &View;
 }
 
-/// A chain's kinds, a letter for each lift, B or N, and its owners, a
-/// letter for each lift and then list's, a or b. Where `perturbation` is set,
-/// Top0 has the perturbation t, which a owns. `starts` gives, for a and then
-/// b, the position of the first lift the package registers, after the
-/// corpus type it starts from: 1, after Top0, or k+1, after the product of
-/// the file lift at k, and 0 for 1. Where `shadow` is set, b registers, in
-/// place of the stage at that position, which a owns, a copy of it it
-/// owns, named for it with an x: l2x for l2. Where `third` is set, a third
-/// package, ./c, starts at that position, as starts gives it, and owns
-/// listc, a copy of list, using every lift from its start, a's stage at the
-/// shadow's position among them. Go: topology.
+/// A chain's kinds, a letter for each converter, B or N, and its owners, a
+/// letter for each converter and then list's, a or b. Where `perturbation`
+/// is set, Top0 has the perturbation t, which a owns. `starts` gives, for a
+/// and then b, the position of the first converter the package registers,
+/// after the corpus type it starts from: 1, after Top0, or k+1, after the
+/// product of the file converter at k, and 0 for 1. Where `shadow` is set,
+/// b registers, in place of the stage at that position, which a owns, a
+/// copy of it it owns, named for it with an x: l2x for l2. Where `third` is
+/// set, a third package, ./c, starts at that position, as starts gives it,
+/// and owns listc, a copy of list, using every converter from its start,
+/// a's stage at the shadow's position among them. Go: topology.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Topology {
     pub kinds: String,
@@ -178,7 +182,7 @@ impl Topology {
         self.owners.as_bytes()[i]
     }
 
-    /// The position of the first lift the package `pkg`, a, b or c,
+    /// The position of the first converter the package `pkg`, a, b or c,
     /// registers. Go: start.
     pub fn start(&self, pkg: u8) -> usize {
         if pkg == b'c' {
@@ -247,12 +251,12 @@ impl Topology {
         out
     }
 
-    /// The registration of the package `pkg`, a, b or c: the flaws of
-    /// its chain, the corpus type it starts from and each file lift's
-    /// product past it, the tests it owns, and the lifts it uses, those
-    /// on its tests' paths from its start that it doesn't own, but for b
-    /// the stage its shadow replaces, whose copy it owns. c owns listc. Go:
-    /// register.
+    /// The registration of the package `pkg`, a, b or c: the flaws of its
+    /// chain, the corpus type it starts from and each file converter's
+    /// product past it, the tests it owns, and the converters it uses,
+    /// those on its tests' paths from its start that it doesn't own, but
+    /// for b the stage its shadow replaces, whose copy it owns. c owns
+    /// listc. Go: register.
     pub fn register(&self, pkg: u8) -> Registration {
         let start = self.start(pkg);
         let mut items: Vec<Item> = vec![project().into()];
@@ -300,7 +304,7 @@ impl Topology {
         r
     }
 
-    /// The topology's test at index `i`: the lift at position i+1, or
+    /// The topology's test at index `i`: the converter at position i+1, or
     /// list, past the chain, named `name` where it is given. Go: test,
     /// and renamed of what it gives.
     pub fn test(&self, i: usize, name: Option<&str>) -> Test {
@@ -310,20 +314,20 @@ impl Topology {
         }
         let k = i + 1;
         if k == 1 {
-            return topology_lift::<Top0>(&self.kinds, k, name);
+            return topology_converter::<Top0>(&self.kinds, k, name);
         }
         let b = self.kind(k - 1) == b'B';
         match (k, b) {
-            (2, true) => topology_lift::<Top1B>(&self.kinds, k, name),
-            (2, false) => topology_lift::<Top1N>(&self.kinds, k, name),
-            (3, true) => topology_lift::<Top2B>(&self.kinds, k, name),
-            (3, false) => topology_lift::<Top2N>(&self.kinds, k, name),
-            (_, true) => topology_lift::<Top3B>(&self.kinds, k, name),
-            (_, false) => topology_lift::<Top3N>(&self.kinds, k, name),
+            (2, true) => topology_converter::<Top1B>(&self.kinds, k, name),
+            (2, false) => topology_converter::<Top1N>(&self.kinds, k, name),
+            (3, true) => topology_converter::<Top2B>(&self.kinds, k, name),
+            (3, false) => topology_converter::<Top2N>(&self.kinds, k, name),
+            (_, true) => topology_converter::<Top3B>(&self.kinds, k, name),
+            (_, false) => topology_converter::<Top3N>(&self.kinds, k, name),
         }
     }
 
-    /// The package that owns the lift at position `k` that the package
+    /// The package that owns the converter at position `k` that the package
     /// `pkg` registers: b for its shadow. Go: owner.
     pub fn owner(&self, pkg: u8, k: usize) -> u8 {
         if k == self.shadow && pkg == b'b' {
@@ -334,7 +338,7 @@ impl Topology {
 
     /// The positions of the corpus types from which the package `pkg`
     /// reaches the test at position `j`: its start's, and each file
-    /// lift's past it, before j. Go: corpora.
+    /// converter's past it, before j. Go: corpora.
     pub fn corpora(&self, pkg: u8, j: usize) -> Vec<usize> {
         let start = self.start(pkg);
         let mut out = vec![start - 1];
@@ -346,10 +350,10 @@ impl Topology {
         out
     }
 
-    /// The lifts the package `pkg` reaches the test at position `j`
+    /// The converters the package `pkg` reaches the test at position `j`
     /// through from the corpus type at position `c`, nearest the test
-    /// first. Go: lifts.
-    pub fn lifts(&self, pkg: u8, j: usize, c: usize) -> Vec<String> {
+    /// first. Go: converters.
+    pub fn converters(&self, pkg: u8, j: usize, c: usize) -> Vec<String> {
         let mut out = Vec::new();
         let mut m = j as isize - 1;
         while m > c as isize {
@@ -365,8 +369,8 @@ impl Topology {
     }
 
     /// Whether each package starts at or before the first test it owns,
-    /// listc for c, and each lift a package uses has an owner that starts
-    /// at or before it. Go: usesOwned.
+    /// listc for c, and each converter a package uses has an owner that
+    /// starts at or before it. Go: usesOwned.
     pub fn uses_owned(&self) -> bool {
         for p in self.pkgs() {
             let mut first = self.owners.find(p as char).map_or(0, |i| i + 1);
@@ -386,9 +390,10 @@ impl Topology {
         true
     }
 
-    /// What the root-package check reads of the lifts the package `pkg`
-    /// uses: each one's name and owner, and its paths in pkg's registry
-    /// and in its owner's, each as route shows it. Go: usedSignature.
+    /// What the root-package check reads of the converters the package
+    /// `pkg` uses: each one's name and owner, and its paths in pkg's
+    /// registry and in its owner's, each as route shows it. Go:
+    /// usedSignature.
     pub fn used_signature(&self, pkg: u8) -> String {
         let mut b = String::new();
         for k in self.start(pkg)..self.last(pkg) {
@@ -396,19 +401,19 @@ impl Topology {
             if o == pkg {
                 continue;
             }
-            let lift = format!("l{k}");
-            b.push_str(&format!("{lift}, owned by {}:", pkg_dir(o)));
+            let converter = format!("l{k}");
+            b.push_str(&format!("{converter}, owned by {}:", pkg_dir(o)));
             for c in self.corpora(pkg, k) {
                 b.push_str(&format!(
                     " {};",
-                    used_route(&format!("top{c}"), &self.lifts(pkg, k, c), &lift)
+                    used_route(&format!("top{c}"), &self.converters(pkg, k, c), &converter)
                 ));
             }
             b.push_str(" owned:");
             for c in self.corpora(o, k) {
                 b.push_str(&format!(
                     " {};",
-                    used_route(&format!("top{c}"), &self.lifts(o, k, c), &lift)
+                    used_route(&format!("top{c}"), &self.converters(o, k, c), &converter)
                 ));
             }
             b.push('\n');
@@ -417,10 +422,10 @@ impl Topology {
     }
 
     /// The root-package check's failures over the topology, from its
-    /// description alone: one for each package that uses a lift, and each
-    /// corpus it reaches the lift from that the lift's owner doesn't reach
-    /// it from alike, as where the user starts earlier, or reaches it by
-    /// another path, as through b's shadow. Go: refusals.
+    /// description alone: one for each package that uses a converter, and
+    /// each corpus it reaches the converter from that the converter's owner
+    /// doesn't reach it from alike, as where the user starts earlier, or
+    /// reaches it by another path, as through b's shadow. Go: refusals.
     pub fn refusals(&self) -> Vec<UsedRefusal> {
         let mut out = Vec::new();
         for u in self.pkgs() {
@@ -429,20 +434,20 @@ impl Topology {
                 if o == u {
                     continue;
                 }
-                let lift = format!("l{k}");
+                let converter = format!("l{k}");
                 for c in self.corpora(u, k) {
                     let corpus = format!("top{c}");
                     let mut r = UsedRefusal {
                         user: pkg_dir(u),
                         owner: pkg_dir(o),
                         corpus: corpus.clone(),
-                        lift: lift.clone(),
-                        mine: used_route(&corpus, &self.lifts(u, k, c), &lift),
+                        converter: converter.clone(),
+                        mine: used_route(&corpus, &self.converters(u, k, c), &converter),
                         theirs: String::new(),
                     };
                     if !self.corpora(o, k).contains(&c) {
-                    } else if self.lifts(u, k, c) != self.lifts(o, k, c) {
-                        r.theirs = used_route(&corpus, &self.lifts(o, k, c), &lift);
+                    } else if self.converters(u, k, c) != self.converters(o, k, c) {
+                        r.theirs = used_route(&corpus, &self.converters(o, k, c), &converter);
                     } else {
                         continue;
                     }
@@ -478,7 +483,7 @@ impl Topology {
                     .into_iter()
                     .map(|c| registry::Path {
                         corpus: format!("top{c}"),
-                        lifts: self.lifts(p, j, c),
+                        converters: self.converters(p, j, c),
                     })
                     .collect();
                 if let Some(ps) = got.iter().find(|(name, _)| *name == test).map(|(_, ps)| ps)
@@ -495,15 +500,14 @@ impl Topology {
     }
 }
 
-/// Every chain of one to [`MAX_CHAIN`] lifts, crossed with every
-/// assignment of its file lifts and list to a and b in which a owns one at
-/// least, with a owning every stage. A stage's owner moves only the
-/// stage's own case: a package runs the stages on its tests' paths in
-/// both runs, owned or used, where it reads a file lift's committed
-/// product in a normal run unless it owns the lift. And where b owns a
-/// stage, swapping a and b gives a topology here in which a does, whose
-/// cases stand to the file lifts' owners as the stage's did. Go:
-/// topologies.
+/// Every chain of one to [`MAX_CHAIN`] converters, crossed with every
+/// assignment of its file converters and list to a and b in which a owns
+/// one at least, with a owning every stage. A stage's owner moves only the
+/// stage's own case: a package runs the stages on its tests' paths in both
+/// runs, owned or used, where it reads a file converter's committed product
+/// in a normal run unless it owns the converter. And where b owns a stage,
+/// swapping a and b gives a topology here in which a does, whose cases
+/// stand to the file converters' owners as the stage's did. Go: topologies.
 pub fn topologies() -> Vec<Topology> {
     let mut chains = vec![String::new()];
     let mut all = Vec::new();
@@ -541,18 +545,19 @@ fn stages_owned_by_b(kinds: &str, owners: &str) -> bool {
 /// The longest chain [`used_path_topologies`] gives. Go: maxUsedChain.
 pub const MAX_USED_CHAIN: usize = 3;
 
-/// The topologies, of chains of one to [`MAX_USED_CHAIN`] lifts, in which
-/// packages reach the lifts they use in every way the root-package check
-/// tells apart, and [`topologies`] doesn't give: a and b each own a test,
-/// a package starts from Top0 or from the product of any file lift before
-/// the first test it owns, owns or uses each lift past its start up to
-/// its last test, and finds the owner of each lift it uses starting at
-/// or before it; and b may register, in place of a stage a owns that b
-/// would use, a copy of it it owns, its shadow. So a package uses a lift
-/// from a corpus its owner doesn't run it over where the user starts
-/// earlier, and by another path where one of them reaches it through the
-/// shadow, and each beside topologies that differ in a start or a shadow,
-/// which the check accepts. Go: usedPathTopologies.
+/// The topologies, of chains of one to [`MAX_USED_CHAIN`] converters, in
+/// which packages reach the converters they use in every way the
+/// root-package check tells apart, and [`topologies`] doesn't give: a and b
+/// each own a test, a package starts from Top0 or from the product of any
+/// file converter before the first test it owns, owns or uses each
+/// converter past its start up to its last test, and finds the owner of
+/// each converter it uses starting at or before it; and b may register, in
+/// place of a stage a owns that b would use, a copy of it it owns, its
+/// shadow. So a package uses a converter from a corpus its owner doesn't
+/// run it over where the user starts earlier, and by another path where one
+/// of them reaches it through the shadow, and each beside topologies that
+/// differ in a start or a shadow, which the check accepts. Go:
+/// usedPathTopologies.
 pub fn used_path_topologies() -> Vec<Topology> {
     let have: BTreeSet<Topology> = topologies().into_iter().collect();
     let mut out = Vec::new();
@@ -610,10 +615,10 @@ pub fn used_path_topologies() -> Vec<Topology> {
     out
 }
 
-/// The topologies of [`topologies`], of chains of up to
-/// [`MAX_USED_CHAIN`] lifts, and of [`used_path_topologies`], with ./c
-/// added, from each start from which the lifts it uses have owners that
-/// start at or before them. Go: thirdPackageCandidates.
+/// The topologies of [`topologies`], of chains of up to [`MAX_USED_CHAIN`]
+/// converters, and of [`used_path_topologies`], with ./c added, from each
+/// start from which the converters it uses have owners that start at or
+/// before them. Go: thirdPackageCandidates.
 pub fn third_package_candidates() -> Vec<Topology> {
     let mut bases: Vec<Topology> = topologies()
         .into_iter()
@@ -638,13 +643,13 @@ pub fn third_package_candidates() -> Vec<Topology> {
     out
 }
 
-/// [`third_package_candidates`], one for each signature c's lifts give, as
-/// [`Topology::used_signature`] words it. The pruning rests on the check
-/// of used paths reading no more of c's uses than the signature holds: it
-/// compares each use with the lift's owner's entry alone. No run checks
-/// the root-package check over the candidates it drops, and the self-test
-/// of the signatures checks refusals, the oracle, alone. What a and b do,
-/// the topologies without c vary. Go: thirdPackageTopologies.
+/// [`third_package_candidates`], one for each signature c's converters
+/// give, as [`Topology::used_signature`] words it. The pruning rests on the
+/// check of used paths reading no more of c's uses than the signature
+/// holds: it compares each use with the converter's owner's entry alone. No
+/// run checks the root-package check over the candidates it drops, and the
+/// self-test of the signatures checks refusals, the oracle, alone. What a
+/// and b do, the topologies without c vary. Go: thirdPackageTopologies.
 pub fn third_package_topologies() -> Vec<Topology> {
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
@@ -656,17 +661,17 @@ pub fn third_package_topologies() -> Vec<Topology> {
     out
 }
 
-/// One failure of the root-package check over a lift a package uses: the
-/// user's directory, the owner's, the corpus, the lift, the user's path
-/// from the corpus to the lift, and the owner's, or none where the owner
-/// doesn't run the lift over the corpus, each path as route shows it. Go:
-/// usedRefusal, whose order of fields its sort keeps.
+/// One failure of the root-package check over a converter a package uses:
+/// the user's directory, the owner's, the corpus, the converter, the user's
+/// path from the corpus to the converter, and the owner's, or none where
+/// the owner doesn't run the converter over the corpus, each path as route
+/// shows it. Go: usedRefusal, whose order of fields its sort keeps.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UsedRefusal {
     pub user: String,
     pub owner: String,
     pub corpus: String,
-    pub lift: String,
+    pub converter: String,
     pub mine: String,
     pub theirs: String,
 }
@@ -677,15 +682,15 @@ impl UsedRefusal {
     pub fn sprint(&self) -> String {
         format!(
             "{{{} {} {} {} {} {}}}",
-            self.user, self.owner, self.corpus, self.lift, self.mine, self.theirs
+            self.user, self.owner, self.corpus, self.converter, self.mine, self.theirs
         )
     }
 
     /// The refusal as Go's `%+v` shows it, in a list of refusals.
     pub fn plus_v(&self) -> String {
         format!(
-            "{{user:{} owner:{} corpus:{} lift:{} mine:{} theirs:{}}}",
-            self.user, self.owner, self.corpus, self.lift, self.mine, self.theirs
+            "{{user:{} owner:{} corpus:{} converter:{} mine:{} theirs:{}}}",
+            self.user, self.owner, self.corpus, self.converter, self.mine, self.theirs
         )
     }
 }
@@ -703,15 +708,15 @@ pub fn refusal_lines(rs: &[UsedRefusal]) -> String {
         .join("\n")
 }
 
-/// The path from the corpus to the lift through `lifts`, nearest the lift
-/// first, as route shows it. Go: usedRoute.
-pub fn used_route(corpus: &str, lifts: &[String], lift: &str) -> String {
+/// The path from the corpus to the converter through `converters`, nearest
+/// the converter first, as route shows it. Go: usedRoute.
+pub fn used_route(corpus: &str, converters: &[String], converter: &str) -> String {
     let mut s = format!("testdata/{corpus}/");
-    for l in lifts.iter().rev() {
+    for l in converters.iter().rev() {
         s.push_str(" → ");
         s.push_str(l);
     }
-    format!("{s} → {lift}")
+    format!("{s} → {converter}")
 }
 
 /// The directory of the package `pkg`, a, b or c, as the root-package
@@ -723,10 +728,10 @@ pub fn pkg_dir(pkg: u8) -> String {
     format!("./{}", pkg as char)
 }
 
-/// The tests, suites and lifts, owned or used, that the registry of the
-/// package in the directory `dir` records, by name, with their paths, in
-/// the order the registry lists them: lifts, then suites. `read` reads a
-/// file of the sandbox. Go: registryTests.
+/// The tests, suites and converters, owned or used, that the registry of
+/// the package in the directory `dir` records, by name, with their paths,
+/// in the order the registry lists them: converters, then suites. `read`
+/// reads a file of the sandbox. Go: registryTests.
 pub fn registry_tests(
     read: &dyn Fn(&str) -> Vec<u8>,
     dir: &str,
@@ -739,7 +744,7 @@ pub fn registry_tests(
             Some(e) => e.1 = paths.to_vec(),
             None => got.push((name.to_owned(), paths.to_vec())),
         };
-    for l in &g.lifts {
+    for l in &g.converters {
         put(&l.name, &l.paths);
     }
     for c in &g.suites {
@@ -749,8 +754,8 @@ pub fn registry_tests(
 }
 
 /// A test of a topology or a branching, made for its registration: a
-/// lift, which a package owns or uses, or a suite, which a package owns
-/// and none uses.
+/// converter, which a package owns or uses, or a suite, which a package
+/// owns and none uses.
 pub struct Test {
     owned: Owned,
     used: Option<Used>,
@@ -762,7 +767,7 @@ impl Test {
         self.owned
     }
 
-    /// The lift as a package that doesn't own it uses it.
+    /// The converter as a package that doesn't own it uses it.
     pub fn used(self) -> Used {
         self.used
             .unwrap_or_else(|| panic!("selftest: a package uses a suite"))
@@ -777,14 +782,14 @@ impl Test {
 pub fn topology_top0() -> Type<Top0> {
     Type {
         dir: Name::new("top0"),
-        description: "Trees of instructions, under in/<lift>/, that a chain of lifts follows, and the data, under in/data/ or below a file lift's tree.".to_owned(),
+        description: "Trees of instructions, under in/<converter>/, that a chain of converters follows, and the data, under in/data/ or below a file converter's tree.".to_owned(),
         perturbations: Vec::new(),
     }
 }
 
 /// The perturbation t of Top0: it makes the base's input view with t/made
 /// added, and the base's t/add/ tree laid over it, so that a scenario that
-/// adds to that tree makes a lift fail on what t makes, and not on the
+/// adds to that tree makes a converter fail on what t makes, and not on the
 /// inputs the archive holds for its variant. Go: topologyPerturbation.
 pub fn topology_perturbation() -> Perturbation<Top0> {
     Perturbation {
@@ -814,19 +819,19 @@ pub fn topology_perturbation() -> Perturbation<Top0> {
     }
 }
 
-/// The flaw pk, which the lift at position k errs on. Go:
+/// The flaw pk, which the converter at position k errs on. Go:
 /// topologyFlaw.
 pub fn topology_flaw(k: usize) -> Flaw {
     Flaw {
         name: Name::parse(&format!("p{k}")).expect("a flaw's name"),
-        description: format!("The input is one the lift l{k} errs on."),
+        description: format!("The input is one the converter l{k} errs on."),
     }
 }
 
-/// The corpus type of the products of the file lift at position k, of
+/// The corpus type of the products of the file converter at position k, of
 /// testdata/topk/. Go: topologyType.
 pub fn topology_type(k: usize) -> Item {
-    let description = format!("The products of the file lift l{k}.");
+    let description = format!("The products of the file converter l{k}.");
     match k {
         1 => Type::<Top1B> {
             dir: Name::new("top1"),
@@ -855,35 +860,35 @@ pub fn topology_type(k: usize) -> Item {
     }
 }
 
-/// The lift at position k of a chain, on `In`, the type the lift before
-/// it makes, named `name` where it is given. Go: topologyLift.
-fn topology_lift<In: TopologyValue>(kinds: &str, k: usize, name: Option<&str>) -> Test {
+/// The converter at position k of a chain, on `In`, the type the converter
+/// before it makes, named `name` where it is given. Go: topologyConverter.
+fn topology_converter<In: TopologyValue>(kinds: &str, k: usize, name: Option<&str>) -> Test {
     let b = kinds.as_bytes()[k - 1] == b'B';
     match (k, b) {
-        (1, true) => lift_test(topology_file::<In, Top1B>(kinds, k), name),
-        (1, false) => lift_test(topology_stage::<In, Top1N>(k), name),
-        (2, true) => lift_test(topology_file::<In, Top2B>(kinds, k), name),
-        (2, false) => lift_test(topology_stage::<In, Top2N>(k), name),
-        (3, true) => lift_test(topology_file::<In, Top3B>(kinds, k), name),
-        (3, false) => lift_test(topology_stage::<In, Top3N>(k), name),
-        (_, true) => lift_test(topology_file::<In, Top4B>(kinds, k), name),
-        (_, false) => lift_test(topology_stage::<In, Top4N>(k), name),
+        (1, true) => converter_test(topology_file::<In, Top1B>(kinds, k), name),
+        (1, false) => converter_test(topology_stage::<In, Top1N>(k), name),
+        (2, true) => converter_test(topology_file::<In, Top2B>(kinds, k), name),
+        (2, false) => converter_test(topology_stage::<In, Top2N>(k), name),
+        (3, true) => converter_test(topology_file::<In, Top3B>(kinds, k), name),
+        (3, false) => converter_test(topology_stage::<In, Top3N>(k), name),
+        (_, true) => converter_test(topology_file::<In, Top4B>(kinds, k), name),
+        (_, false) => converter_test(topology_stage::<In, Top4N>(k), name),
     }
 }
 
-/// A lift or a suite whose name can be set: Go's renamed sets the Name
+/// A converter or a suite whose name can be set: Go's renamed sets the Name
 /// field of a copy of the declaration, by reflection.
 trait Named {
     fn set_name(&mut self, name: Name);
 }
 
-impl<In: 'static, Out: 'static> Named for Lift<In, Out> {
+impl<In: 'static, Out: 'static> Named for Converter<In, Out> {
     fn set_name(&mut self, name: Name) {
         self.name = name;
     }
 }
 
-impl<In: 'static, Out: CorpusType> Named for FileLift<In, Out> {
+impl<In: 'static, Out: CorpusType> Named for FileConverter<In, Out> {
     fn set_name(&mut self, name: Name) {
         self.name = name;
     }
@@ -903,9 +908,9 @@ fn renamed<L: Named>(mut l: L, name: Option<&str>) -> L {
     l
 }
 
-/// A lift as a test, made twice by `l`: as its package owns it, and as
+/// A converter as a test, made twice by `l`: as its package owns it, and as
 /// another uses it.
-fn lift_test<L: Named>(l: impl Fn() -> L, name: Option<&str>) -> Test
+fn converter_test<L: Named>(l: impl Fn() -> L, name: Option<&str>) -> Test
 where
     Owned: From<L>,
     Used: From<L>,
@@ -916,10 +921,10 @@ where
     }
 }
 
-/// Where the tree of the lift at position `j` sits, or the data, for j
-/// past the chain, in the input view the lift at position `from` makes, or
-/// in the input's, for from 0: below the out/ tree of each file lift
-/// between them. Go: topologyTree.
+/// Where the tree of the converter at position `j` sits, or the data, for j
+/// past the chain, in the input view the converter at position `from`
+/// makes, or in the input's, for from 0: below the out/ tree of each file
+/// converter between them. Go: topologyTree.
 pub fn topology_tree(kinds: &str, from: usize, j: usize) -> String {
     let mut b = String::new();
     for m in from + 1..j {
@@ -933,12 +938,13 @@ pub fn topology_tree(kinds: &str, from: usize, j: usize) -> String {
     b + &format!("l{j}/")
 }
 
-/// The file lift at position k of a chain of `kinds`: its product holds
-/// the trees of the lifts past it, up to the data. Go: topologyFile.
+/// The file converter at position k of a chain of `kinds`: its product
+/// holds the trees of the converters past it, up to the data. Go:
+/// topologyFile.
 fn topology_file<In: TopologyValue, Out: CorpusType>(
     kinds: &str,
     k: usize,
-) -> impl Fn() -> FileLift<In, Out> {
+) -> impl Fn() -> FileConverter<In, Out> {
     let mut product = Vec::new();
     for j in k + 1..=kinds.len() {
         product.push((
@@ -953,26 +959,26 @@ fn topology_file<In: TopologyValue, Out: CorpusType>(
     topology_file_of::<In, Out>(k, product)
 }
 
-/// The file lift at position k, whose product holds the files `product`
-/// declares, by pattern and description, each from what the lift's tree
-/// makes. Go: topologyFileOf.
+/// The file converter at position k, whose product holds the files
+/// `product` declares, by pattern and description, each from what the
+/// converter's tree makes. Go: topologyFileOf.
 fn topology_file_of<In: TopologyValue, Out: CorpusType>(
     k: usize,
     product: Vec<(String, String)>,
-) -> impl Fn() -> FileLift<In, Out> {
-    let name = LIFTS[k];
+) -> impl Fn() -> FileConverter<In, Out> {
+    let name = CONVERTERS[k];
     move || {
         let j = r#for::<In>([]).new(name, move |input: &In| -> Result<Files, jenny::Error> {
             steer_import(name, input.topology_view())
         });
-        FileLift {
-            name: Name::parse(name).expect("a lift's name"),
+        FileConverter {
+            name: Name::parse(name).expect("a converter's name"),
             description: format!(
                 "Makes its input view's {name}/out/ tree its product, as its {name}/ tree says."
             ),
             outputs: vec![Output {
                 pattern: "error.txt".to_owned(),
-                description: "Why the lift errs on the input.".to_owned(),
+                description: "Why the converter errs on the input.".to_owned(),
                 inputs: Some(Inputs::FromPositions),
             }],
             product: product
@@ -1001,14 +1007,14 @@ fn topology_file_of<In: TopologyValue, Out: CorpusType>(
 /// topologyStage.
 fn topology_stage<In: TopologyValue, Out: From<View> + 'static>(
     k: usize,
-) -> impl Fn() -> Lift<In, Out> {
-    let name = LIFTS[k];
-    move || Lift {
-        name: Name::parse(name).expect("a lift's name"),
+) -> impl Fn() -> Converter<In, Out> {
+    let name = CONVERTERS[k];
+    move || Converter {
+        name: Name::parse(name).expect("a converter's name"),
         description: format!("Passes its input view on, as its {name}/ tree says."),
-        outputs: lift_outputs(),
+        outputs: converter_outputs(),
         run: Rc::new(move |t, input: &In| {
-            let err = steer_lift(t, name, input.topology_view());
+            let err = steer_converter(t, name, input.topology_view());
             judge_result(t, &err, &[topology_flaw(k)]);
             err?;
             Ok(Out::from(input.topology_view().clone()))
@@ -1064,12 +1070,12 @@ pub fn topology_suite<In: TopologyValue>() -> Suite<In> {
 }
 
 /// A topology of two branches from Top0, where [`topologies`] gives chains
-/// alone: the file lifts l1 and l2 take Top0 and make Top1B and Top2B, the
-/// stages l3 and l4 take those, and the suites list3 and list4 list what l3
-/// and l4 make. `owners` gives the owner, a or b, of the tests of
+/// alone: the file converters l1 and l2 take Top0 and make Top1B and Top2B,
+/// the stages l3 and l4 take those, and the suites list3 and list4 list
+/// what l3 and l4 make. `owners` gives the owner, a or b, of the tests of
 /// [`BRANCH_TESTS`], in their order, and `late`, for a and then b, that the
 /// package starts from Top1B and Top2B, and not from Top0. A package
-/// registers the tests it owns, the lifts before them on their branch,
+/// registers the tests it owns, the converters before them on their branch,
 /// from its start, that it doesn't own, as used, and the corpus type of
 /// each branch it registers a test of. Go: branching.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1083,11 +1089,11 @@ pub struct Branching {
 pub const BRANCH_TESTS: [&str; 6] = ["l1", "l2", "l3", "l4", "list3", "list4"];
 
 /// Every branching in which a and b each own a test, and a package that
-/// starts late owns neither file lift: one starts from Top0. A package
-/// uses a lift from a corpus its owner doesn't run it over where it starts
-/// early and the owner late, and two such uses on two branches are two
-/// failures; every package reaches a test from a corpus by one path, so
-/// none uses a lift by another. Go: branchings.
+/// starts late owns neither file converter: one starts from Top0. A package
+/// uses a converter from a corpus its owner doesn't run it over where it
+/// starts early and the owner late, and two such uses on two branches are
+/// two failures; every package reaches a test from a corpus by one path, so
+/// none uses a converter by another. Go: branchings.
 pub fn branchings() -> Vec<Branching> {
     let mut out = Vec::new();
     for mask in 0..(1usize << BRANCH_TESTS.len()) {
@@ -1132,7 +1138,7 @@ impl Branching {
     }
 
     /// The indices in [`BRANCH_TESTS`] of the tests the package `pkg`
-    /// owns, and of the lifts it uses. Go: tests.
+    /// owns, and of the converters it uses. Go: tests.
     pub fn tests(&self, pkg: u8) -> (Vec<usize>, Vec<usize>) {
         let owned: Vec<usize> = (0..BRANCH_TESTS.len())
             .filter(|&i| self.owner_at(i) == pkg)
@@ -1151,29 +1157,29 @@ impl Branching {
 
     /// The paths by which the package `pkg` reaches the test at index `i`
     /// in [`BRANCH_TESTS`], as a registry records them: from Top0, where the
-    /// package starts there, through the lifts before the test on its
-    /// branch, and from the product of the branch's file lift, past it,
+    /// package starts there, through the converters before the test on its
+    /// branch, and from the product of the branch's file converter, past it,
     /// through the stage, for a suite. Go: paths.
     pub fn paths(&self, pkg: u8, i: usize) -> Vec<registry::Path> {
         let (branch, depth) = (i % 2 + 1, i / 2);
         let (value, file) = (format!("l{}", branch + 2), format!("l{branch}"));
         let mut out = Vec::new();
         if !self.late[(pkg - b'a') as usize] {
-            let lifts = match depth {
+            let converters = match depth {
                 1 => vec![file.clone()],
                 2 => vec![value.clone(), file.clone()],
                 _ => Vec::new(),
             };
             out.push(registry::Path {
                 corpus: "top0".to_owned(),
-                lifts,
+                converters,
             });
         }
         if depth > 0 {
-            let lifts = if depth == 2 { vec![value] } else { Vec::new() };
+            let converters = if depth == 2 { vec![value] } else { Vec::new() };
             out.push(registry::Path {
                 corpus: format!("top{branch}"),
-                lifts,
+                converters,
             });
         }
         out
@@ -1181,8 +1187,8 @@ impl Branching {
 
     /// The branching's test at index `i` in [`BRANCH_TESTS`]. Go: test.
     pub fn test(&self, i: usize) -> Test {
-        // The product of the file lift at position j, which holds the tree
-        // of the stage at position k.
+        // The product of the file converter at position j, which holds the
+        // tree of the stage at position k.
         let product = |k: usize| {
             vec![
                 (
@@ -1193,10 +1199,10 @@ impl Branching {
             ]
         };
         match i {
-            0 => lift_test(topology_file_of::<Top0, Top1B>(1, product(3)), None),
-            1 => lift_test(topology_file_of::<Top0, Top2B>(2, product(4)), None),
-            2 => lift_test(topology_stage::<Top1B, Top3N>(3), None),
-            3 => lift_test(topology_stage::<Top2B, Top4N>(4), None),
+            0 => converter_test(topology_file_of::<Top0, Top1B>(1, product(3)), None),
+            1 => converter_test(topology_file_of::<Top0, Top2B>(2, product(4)), None),
+            2 => converter_test(topology_stage::<Top1B, Top3N>(3), None),
+            3 => converter_test(topology_stage::<Top2B, Top4N>(4), None),
             4 => Test::suite(renamed(topology_suite::<Top3N>(), Some("list3")).into()),
             _ => Test::suite(renamed(topology_suite::<Top4N>(), Some("list4")).into()),
         }
@@ -1232,29 +1238,29 @@ impl Branching {
     }
 
     /// The root-package check's failures over the branching, from its
-    /// description alone: one for each package that uses a lift, and each
-    /// corpus it reaches the lift from that the lift's owner doesn't reach
-    /// it from alike. Go: refusals.
+    /// description alone: one for each package that uses a converter, and
+    /// each corpus it reaches the converter from that the converter's owner
+    /// doesn't reach it from alike. Go: refusals.
     pub fn refusals(&self) -> Vec<UsedRefusal> {
         let mut out = Vec::new();
         for u in *b"ab" {
             let (_, used) = self.tests(u);
             for i in used {
-                let (o, lift) = (self.owner_at(i), BRANCH_TESTS[i]);
+                let (o, converter) = (self.owner_at(i), BRANCH_TESTS[i]);
                 let theirs = self.paths(o, i);
                 for p in self.paths(u, i) {
                     let mut r = UsedRefusal {
                         user: pkg_dir(u),
                         owner: pkg_dir(o),
                         corpus: p.corpus.clone(),
-                        lift: lift.to_owned(),
-                        mine: used_route(&p.corpus, &p.lifts, lift),
+                        converter: converter.to_owned(),
+                        mine: used_route(&p.corpus, &p.converters, converter),
                         theirs: String::new(),
                     };
                     match theirs.iter().find(|q| q.corpus == p.corpus) {
                         None => {}
-                        Some(q) if p.lifts != q.lifts => {
-                            r.theirs = used_route(&p.corpus, &q.lifts, lift);
+                        Some(q) if p.converters != q.converters => {
+                            r.theirs = used_route(&p.corpus, &q.converters, converter);
                         }
                         Some(_) => continue,
                     }
@@ -1266,7 +1272,7 @@ impl Branching {
     }
 
     /// Checks that the registry of each package of the branching, in the
-    /// sandbox at `read`, records the tests it owns and the lifts it
+    /// sandbox at `read`, records the tests it owns and the converters it
     /// uses, and each one's paths as [`Branching::paths`] gives them, and
     /// returns what is wrong. Go: checkPaths.
     pub fn check_paths(&self, read: &dyn Fn(&str) -> Vec<u8>) -> Vec<String> {
@@ -1336,7 +1342,7 @@ pub fn registration(name: &str) -> Option<Box<dyn FnOnce() -> Registration>> {
 
 /// The registrations of the self-test of a used path's way that closes a
 /// cycle: . owns the stages l2, from Top0, and l3, from l2's product, and
-/// the file lift l1, from l3's product to Top1B, and ./b starts from
+/// the file converter l1, from l3's product to Top1B, and ./b starts from
 /// Top1B, owns l2b, a stage from Top1B to l2's product, and list, over
 /// l3's, and uses l3. cycle-a-l2b has . use l2b too, and cycle-a-l2b-no-l1
 /// also gives up l1. Go: cycleRegistrations.
@@ -1386,22 +1392,22 @@ fn cycle_register(mut items: Vec<Item>) -> Registration {
     r
 }
 
-fn cycle_l2() -> Lift<Top0, Top2N> {
+fn cycle_l2() -> Converter<Top0, Top2N> {
     topology_stage::<Top0, Top2N>(2)()
 }
 
-fn cycle_l3() -> Lift<Top2N, Top3N> {
+fn cycle_l3() -> Converter<Top2N, Top3N> {
     topology_stage::<Top2N, Top3N>(3)()
 }
 
-fn cycle_l1() -> FileLift<Top3N, Top1B> {
+fn cycle_l1() -> FileConverter<Top3N, Top1B> {
     topology_file_of::<Top3N, Top1B>(
         1,
         vec![("data/*".to_owned(), "The data list lists.".to_owned())],
     )()
 }
 
-fn cycle_l2b() -> Lift<Top1B, Top2N> {
+fn cycle_l2b() -> Converter<Top1B, Top2N> {
     renamed(topology_stage::<Top1B, Top2N>(2)(), Some("l2b"))
 }
 

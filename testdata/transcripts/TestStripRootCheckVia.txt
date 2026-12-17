@@ -86,12 +86,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/export/prices.txtar  # products no file lift makes
+$ edit testdata/export/prices.txtar  # products no file converter makes
 $ go test  # strip-a
-    testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file lift named nobody runs over the corpus export.
-        If a file lift should write them, register it. If not, run hypercase strip --root . --test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file lift named parse runs over the corpus export.
-        If a file lift should write them, register it. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file converter named nobody runs over the corpus export.
+        If a file converter should write them, register it. If not, run hypercase strip --root . --test nobody at the module root. It removes nobody's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.
+        If a file converter should write them, register it. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         import ran
         parse ran on prices

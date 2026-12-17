@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -45,7 +45,7 @@
       "perturbations": []
     }
   ],
-  "lifts": [
+  "converters": [
     {
       "name": "export",
       "description": "Exports the grid, as its export/ tree says.",
@@ -59,7 +59,7 @@
       "paths": [
         {
           "corpus": "grid",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
@@ -101,11 +101,11 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": []
+          "converters": []
         },
         {
           "corpus": "grid",
-          "lifts": [
+          "converters": [
             "export"
           ]
         }
@@ -174,20 +174,20 @@
       "paths": [
         {
           "corpus": "export",
-          "lifts": [
+          "converters": [
             "import"
           ]
         },
         {
           "corpus": "grid",
-          "lifts": [
+          "converters": [
             "import",
             "export"
           ]
         },
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,

@@ -12,14 +12,14 @@ import (
 
 // A case's failure is a list of notes, each one problem of the case: its
 // body says what is wrong, and its last line, its closing, what to do. One
-// function, close, gives every closing, from what the package's update
-// does with the case, as the staging tells: the note's own default where
-// the update does with the case what this run does, what the update does
-// where it does otherwise, and that the package can't tell where it
-// doesn't own every file lift on the case's path. A note's default is all
-// a message site gives of its closing, and report, which takes the notes
-// and the staging, is the one way a case's notes fail its test. The notes
-// of a perturbation's variant that are about no one case close on their
+// function, close, gives every closing, from what the package's update does
+// with the case, as the staging tells: the note's own default where the
+// update does with the case what this run does, what the update does where
+// it does otherwise, and that the package can't tell where it doesn't own
+// every file converter on the case's path. A note's default is all a
+// message site gives of its closing, and report, which takes the notes and
+// the staging, is the one way a case's notes fail its test. The notes of a
+// perturbation's variant that are about no one case close on their
 // defaults, and fail the variant's test through report too.
 
 // A noteKind is what a note is about, which decides what its closing says
@@ -31,8 +31,8 @@ const (
 	// the project's hooks did wrong on the input, a failure of its test
 	// among them.
 	aboutFault noteKind = iota
-	// aboutFile is a file the case made, or a file lift's product file,
-	// that differs from its golden or has none.
+	// aboutFile is a file the case made, or a file converter's product
+	// file, that differs from its golden or has none.
 	aboutFile
 	// aboutOutcome is the case's outcome, which differs from its golden or
 	// has none.
@@ -40,8 +40,8 @@ const (
 	// aboutOrphan is a file the case commits under out/<test>/ that this
 	// run doesn't produce.
 	aboutOrphan
-	// aboutProductOrphan is a file of a file lift's committed product that
-	// this run of the lift doesn't make.
+	// aboutProductOrphan is a file of a file converter's committed product
+	// that this run of the converter doesn't make.
 	aboutProductOrphan
 	// aboutGap is a gap that marks a case that ran nothing.
 	aboutGap
@@ -118,29 +118,30 @@ type claims struct {
 	// Variant names the perturbation on whose output the update stages the
 	// input, a variant of it, where this run reads its committed inputs.
 	Variant string `json:"variant,omitempty"`
-	// Reruns names the file lift the update reruns, whose outcome and
+	// Reruns names the file converter the update reruns, whose outcome and
 	// product this run reads from the archive: the last on the case's path
 	// that the update reaches.
 	Reruns string `json:"reruns,omitempty"`
-	// Reads names the last file lift on the case's path, whose outcome
+	// Reads names the last file converter on the case's path, whose outcome
 	// and product this run reads from the archive, where, in the update,
-	// lifting stops at a lift before every file lift there, so it reaches
-	// none of them, and stages no variant.
+	// converting stops at a converter before every file converter there, so
+	// it reaches none of them, and stages no variant.
 	Reads string `json:"reads,omitempty"`
-	// Unwritten names the file lift on the case's path whose case the
+	// Unwritten names the file converter on the case's path whose case the
 	// update writes nothing for, as a problem of the case keeps it from
 	// being written, so the update writes nothing for the case either.
 	Unwritten string `json:"unwritten,omitempty"`
-	// CantTell names the file lift on the case's path that the package
+	// CantTell names the file converter on the case's path that the package
 	// doesn't own, so it can't tell what the update does with the case: a
-	// normal run of the package reads the lift's outcome and product from
-	// the archive, and only the package that owns it runs it. A lift before
-	// it may fail in the update, which then reaches it in no package, so
-	// CantTell says nothing of what the update reruns.
+	// normal run of the package reads the converter's outcome and product
+	// from the archive, and only the package that owns it runs it. A
+	// converter before it may fail in the update, which then reaches it in
+	// no package, so CantTell says nothing of what the update reruns.
 	CantTell string `json:"cantTell,omitempty"`
-	// PastFresh records, of a file lift's case that is a known gap, that the
-	// update writes the cases past the lift from what it makes now, and leaves
-	// the case's committed outcome and product in place.
+	// PastFresh records, of a file converter's case that is a known gap,
+	// that the update writes the cases past the converter from what it
+	// makes now, and leaves the case's committed outcome and product in
+	// place.
 	PastFresh bool `json:"pastFresh,omitempty"`
 	// RunWrites records that what the update writes for the case, if
 	// anything, is its run's.
@@ -182,11 +183,11 @@ type claims struct {
 
 // A staging is what a normal run tells of what the package's update does
 // with one case, which the case's closings say. The update may stage the
-// input otherwise than this run: on what a perturbation makes, where this run
-// reads a variant's committed inputs, and rerunning each file lift on the
-// case's path, where this run reads what the archive commits for it. It is
-// told once, when a closing first needs it, since telling may run lifts
-// again.
+// input otherwise than this run: on what a perturbation makes, where this
+// run reads a variant's committed inputs, and rerunning each file converter
+// on the case's path, where this run reads what the archive commits for it.
+// It is told once, when a closing first needs it, since telling may run
+// converters again.
 type staging struct {
 	r    *runner
 	c    *anInput
@@ -207,18 +208,18 @@ type staging struct {
 	declined bool
 
 	told bool
-	// last is the last file lift on the case's path, nil where there is
-	// none, and unowned the last there that the package doesn't own, which
-	// keeps it from telling: only the package that owns a file lift runs
-	// it in a normal run.
-	last, unowned *lift
+	// last is the last file converter on the case's path, nil where there
+	// is none, and unowned the last there that the package doesn't own,
+	// which keeps it from telling: only the package that owns a file
+	// converter runs it in a normal run.
+	last, unowned *converter
 	// f is the case's fate in the update, and otherwise says whether the
 	// update does otherwise with the case than this run. reran is the last
-	// file lift on the case's path that the update runs, nil where it runs
-	// none.
+	// file converter on the case's path that the update runs, nil where it
+	// runs none.
 	f         updateFate
 	otherwise bool
-	reran     *lift
+	reran     *converter
 }
 
 // staging makes a case's staging, untold: this is the case's fate in this
@@ -253,7 +254,7 @@ func (st *staging) tell() {
 		return
 	}
 	s := st.c.state
-	last, unowned := s.plan.fileLiftsOnPath(st.test.consumes)
+	last, unowned := s.plan.fileConvertersOnPath(st.test.consumes)
 	st.last = last
 	switch {
 	case last == nil && s.made == nil:
@@ -264,7 +265,7 @@ func (st *staging) tell() {
 	}
 	st.f = s.updateFate(st.test)
 	// A case this run ran meets another value in the update when the last
-	// file lift on its path makes another product, or, with none, when
+	// file converter on its path makes another product, or, with none, when
 	// the update stages the variant on what the perturbation makes.
 	if st.f.same(st.this) && !(st.ran && st.this.runs() && s.restages(st.test)) {
 		return
@@ -297,14 +298,15 @@ func (st *staging) close(n note) (string, claims) {
 		c = st.tail(n)
 		c.claims.Does, c.claims.Another = fateWords(st.f), st.f.runs() && st.ran
 		if b := st.f.stop; b != nil && b.broken {
-			c.claims.Unwritten = b.lift.name
+			c.claims.Unwritten = b.converter.name
 		}
 		if st.reran != nil {
 			c.claims.Reruns = st.reran.name
 		} else if st.c.state.made == nil {
-			// The update reaches no file lift on the case's path, so lifting
-			// stops there at a lift before them all, and this run differs
-			// from it by reading the last one's outcome and product.
+			// The update reaches no file converter on the case's path, so
+			// converting stops there at a converter before them all, and
+			// this run differs from it by reading the last one's outcome
+			// and product.
 			c.claims.Reads = st.last.name
 		}
 	default:
@@ -323,12 +325,12 @@ func (st *staging) tail(n note) closing {
 	u := st.r.updateCmd()
 	f := st.f
 	if f.stop != nil && f.stop.broken {
-		// The update writes nothing for the case, past the lift whose case
-		// it writes nothing for: what is left to do is that case's.
+		// The update writes nothing for the case, past the converter whose
+		// case it writes nothing for: what is left to do is that case's.
 		if n.kind == aboutOrphan || n.kind == aboutProductOrphan {
-			return closing{advice: fmt.Sprintf("Fix what %s's case reports, and delete nothing by hand before %s has run.", f.stop.lift.name, u)}
+			return closing{advice: fmt.Sprintf("Fix what %s's case reports, and delete nothing by hand before %s has run.", f.stop.converter.name, u)}
 		}
-		return closing{advice: fmt.Sprintf("Fix what %s's case reports.", f.stop.lift.name)}
+		return closing{advice: fmt.Sprintf("Fix what %s's case reports.", f.stop.converter.name)}
 	}
 	switch n.kind {
 	case aboutOutcome:
@@ -362,7 +364,7 @@ func (st *staging) tail(n note) closing {
 		case f.skip != "":
 			return closing{"If the suite should run on the input, fix the probe. If not, delete the section by hand;", claims{Leaves: n.file}}
 		}
-		return closing{fmt.Sprintf("If the case should run, fix the lift or %s. If not, delete the section by hand;", st.c.inputsAt()), claims{Leaves: n.file}}
+		return closing{fmt.Sprintf("If the case should run, fix the converter or %s. If not, delete the section by hand;", st.c.inputsAt()), claims{Leaves: n.file}}
 	case aboutProductOrphan:
 		switch {
 		case f.runs() && st.ran:
@@ -370,15 +372,15 @@ func (st *staging) tail(n note) closing {
 		case f.runs():
 			return closing{advice: "Delete nothing by hand before it has run."}
 		}
-		// A lift's test has no probe, so lifting stops before the lift in
-		// the update, which replaces its product with none.
+		// A converter's test has no probe, so converting stops before the
+		// converter in the update, which replaces its product with none.
 		return closing{claims: claims{Removes: n.file}}
 	case aboutGap:
 		switch {
 		case f.skip != "":
 			return closing{advice: "Remove the line, or fix the probe."}
 		case f.stop != nil:
-			return closing{advice: fmt.Sprintf("Remove the line, or fix the lift or %s.", st.c.inputsAt())}
+			return closing{advice: fmt.Sprintf("Remove the line, or fix the converter or %s.", st.c.inputsAt())}
 		}
 	}
 	return closing{advice: "Run it, fix what it reports, and read the diff before committing."}
@@ -398,8 +400,8 @@ func (st *staging) faultWrites() claims {
 }
 
 // writesOutcome is what the update writes for a case it skips, or before
-// which lifting stops, otherwise than this run: that outcome. tail gives
-// the closing past a lift whose case the update writes nothing for.
+// which converting stops, otherwise than this run: that outcome. tail gives
+// the closing past a converter whose case the update writes nothing for.
 func (st *staging) writesOutcome() claims {
 	if st.f.skip != "" {
 		return st.writes(archive.Outcome{State: archive.Skipped, Detail: st.f.skip})
@@ -467,7 +469,7 @@ func (st *staging) text(n note, c closing) string {
 		// Where the closing says what the update does with the case, its
 		// fate's sentence says it.
 		l, test := cl.Unwritten, st.test.name
-		says = append(says, said{fmt.Sprintf("An update writes nothing for the case of the lift %s, on %s's path, nor for this case.", l, test), fmt.Sprintf("an update writes nothing for the case of the lift %s, on %s's path, nor for this case.", l, test)})
+		says = append(says, said{fmt.Sprintf("An update writes nothing for the case of the converter %s, on %s's path, nor for this case.", l, test), fmt.Sprintf("an update writes nothing for the case of the converter %s, on %s's path, nor for this case.", l, test)})
 	}
 	if cl.Nothing {
 		s := said{"An update writes nothing for this case", "an update writes nothing for this case"}
@@ -592,26 +594,26 @@ func (st *staging) does(cl claims) string {
 	case fateSkipped:
 		return fmt.Sprintf("%s skips %s: %s, and %s's probe says the input isn't for it: %s", u, test, how, test, detail)
 	case fateBroken:
-		// The update reruns the lift whose case it writes nothing for: the
-		// last file lift it runs on the case's path, as Reruns names it. Its
-		// claims name the lift three times, and the sentence names the one
-		// Does does, and says once whose outcome and product a normal run
-		// reads, in how.
+		// The update reruns the converter whose case it writes nothing for:
+		// the last file converter it runs on the case's path, as Reruns
+		// names it. Its claims name the converter three times, and the
+		// sentence names the one Does does, and says once whose outcome and
+		// product a normal run reads, in how.
 		if cl.Reruns != detail || cl.Unwritten != detail {
-			panic(fmt.Sprintf("hypercase: an update that writes nothing for a case past the lift %s, whose claims say it reruns %q, and writes nothing for the case of %q", detail, cl.Reruns, cl.Unwritten))
+			panic(fmt.Sprintf("hypercase: an update that writes nothing for a case past the converter %s, whose claims say it reruns %q, and writes nothing for the case of %q", detail, cl.Reruns, cl.Unwritten))
 		}
-		return fmt.Sprintf("%s writes nothing for %s: %s, and it writes nothing for the case of the lift %s, on %s's path.", u, test, how, detail, test)
+		return fmt.Sprintf("%s writes nothing for %s: %s, and it writes nothing for the case of the converter %s, on %s's path.", u, test, how, detail, test)
 	case fateStopped:
-		// The update runs every lift on the case's path, so the lift where
-		// lifting stops there has no product for the input. One before every
-		// file lift on the path, with no variant, leaves the update nothing
-		// it stages otherwise than this run: what differs is the outcome
-		// and product of the last one, which this run reads from the
-		// archive, as Reads names it.
+		// The update runs every converter on the case's path, so the
+		// converter where converting stops there has no product for the
+		// input. One before every file converter on the path, with no
+		// variant, leaves the update nothing it stages otherwise than this
+		// run: what differs is the outcome and product of the last one,
+		// which this run reads from the archive, as Reads names it.
 		if cl.Reads != "" {
-			return fmt.Sprintf("%s doesn't run %s: lifting stopped at %s, on %s's path, where the lift has no product for the input, before %s, whose outcome and product a normal run reads from the archive.", u, test, detail, test, cl.Reads)
+			return fmt.Sprintf("%s doesn't run %s: converting stopped at %s, on %s's path, where the converter has no product for the input, before %s, whose outcome and product a normal run reads from the archive.", u, test, detail, test, cl.Reads)
 		}
-		return fmt.Sprintf("%s doesn't run %s: %s, and lifting stopped at %s, on %s's path, where the lift has no product for the input.", u, test, how, detail, test)
+		return fmt.Sprintf("%s doesn't run %s: %s, and converting stopped at %s, on %s's path, where the converter has no product for the input.", u, test, how, detail, test)
 	}
 	panic(fmt.Sprintf("hypercase: no words for what an update does with a case, %q", cl.Does))
 }
@@ -626,15 +628,15 @@ const (
 	fateFault    = "fault"
 )
 
-// fateWords words a fate: runs, stopped <lift>, broken <lift>, skipped
-// <why>, panicked <fault> or fault <fault>. It panics on a fate its words
-// don't hold whole, one whose fields no one kind of fate gives.
+// fateWords words a fate: runs, stopped <converter>, broken <converter>,
+// skipped <why>, panicked <fault> or fault <fault>. It panics on a fate its
+// words don't hold whole, one whose fields no one kind of fate gives.
 func fateWords(f updateFate) string {
 	var words string
 	var whole updateFate
 	switch {
 	case f.stop != nil && f.stop.broken:
-		words, whole = fateBroken+" "+f.stop.lift.name, updateFate{stop: f.stop}
+		words, whole = fateBroken+" "+f.stop.converter.name, updateFate{stop: f.stop}
 	case f.stop != nil:
 		words, whole = fateStopped+" "+f.stop.failed, updateFate{stop: f.stop}
 	case f.skip != "":
@@ -669,13 +671,13 @@ func report(t *testing.T, header string, ns notes, st *staging) {
 
 // observe is nil but in hypercase's own tests, which set its functions in
 // the test binaries they run as children, to see each case's result and
-// fate in every run, each note's closing, and each run of a lift's
+// fate in every run, each note's closing, and each run of a converter's
 // function, and check what a normal run says the update does against what
 // the update did.
 var observe struct {
-	kase func(c *anInput, test *aTest, res *caseResult, failed bool)
-	note func(st *staging, n note, closing string, cl claims)
-	lift func(s *inputState, l *lift)
+	kase      func(c *anInput, test *aTest, res *caseResult, failed bool)
+	note      func(st *staging, n note, closing string, cl claims)
+	converter func(s *inputState, l *converter)
 }
 
 // outcomeLine is an outcome as its file holds it, less its newline.

@@ -249,19 +249,19 @@ func TestSnapshotFailedCreate(t *testing.T) {
 }
 
 // TestSnapshotUntestedRegistry: a package, b, that registers a corpus type
-// and a lift over it, and no suite, passes its first update with no input
-// yet, and the update writes its registry, so Create then writes an input
-// into the type's directory, testdata/grid/. Once b holds no _test.go
+// and a converter over it, and no suite, passes its first update with no
+// input yet, and the update writes its registry, so Create then writes an
+// input into the type's directory, testdata/grid/. Once b holds no _test.go
 // file, Create refuses that directory, naming b's registry, and writes
 // nothing. The root-package check still counts the directory as declared:
-// it fails on b's registry, and not on the archive in testdata/grid/, as
-// it does once b's registry is gone.
+// it fails on b's registry, and not on the archive in testdata/grid/, as it
+// does once b's registry is gone.
 func TestSnapshotUntestedRegistry(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "")
 	s.registers("ladder")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "give b its tests")
-	s.passes(s.run("b", "grid-lift", true))
+	s.passes(s.run("b", "grid-converter", true))
 	if !s.exists("b/testdata/hypercase.json") {
 		t.Fatal("b's first update wrote no registry")
 	}

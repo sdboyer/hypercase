@@ -133,12 +133,12 @@ type TodoCase struct {
 	// shows of it by: its address, or, where it has none, its list's kind,
 	// its group's kind, its input and its test.
 	Key string `json:"key"`
-	// L and R are the stages a page's handles open the case at, by ID:
-	// its test's immediate input and its output. Its immediate input is
-	// what its test received, the stage just before the test's first on
-	// the case's first path. Its output is the test's stage that holds
-	// the first of its files that changed since the base, or else the
-	// test's last: a file lift's own files, after its product. Both are ""
+	// L and R are the stages a page's handles open the case at, by ID: its
+	// test's immediate input and its output. Its immediate input is what
+	// its test received, the stage just before the test's first on the
+	// case's first path. Its output is the test's stage that holds the
+	// first of its files that changed since the base, or else the test's
+	// last: a file converter's own files, after its product. Both are ""
 	// where the head has no stages of the case.
 	L string `json:"l,omitempty"`
 	R string `json:"r,omitempty"`

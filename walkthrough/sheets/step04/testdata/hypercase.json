@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step04",
   "rootPackage": true,
@@ -14,7 +14,7 @@
   ],
   "properties": [],
   "types": [],
-  "lifts": [],
+  "converters": [],
   "suites": [
     {
       "name": "evaluate",
@@ -26,7 +26,7 @@
       "paths": [
         {
           "corpus": "sheet",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,

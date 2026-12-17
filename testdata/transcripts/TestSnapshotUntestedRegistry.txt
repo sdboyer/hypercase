@@ -12,7 +12,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
 FAIL
 [exit 1]
 $ edit b/corpus_test.go  # give b its tests
-$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # grid-lift
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # grid-converter
 --- PASS: TestCorpus
     --- PASS: TestCorpus/grid
 PASS

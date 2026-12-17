@@ -13,10 +13,10 @@ use hypercase::decl::Type;
 use hypercase::{Item, Owned, RegisterOption, Registration, Used, root, root_package, r#use};
 
 use super::chain::{
-    Export, chain, chain_flaws, export_check, export_type, import_lift, list, louder,
+    Export, chain, chain_flaws, export_check, export_type, import_converter, list, louder,
     plain_export_type,
 };
-use super::lifts::{evaluate, parse, resolve};
+use super::converters::{evaluate, parse, resolve};
 use super::outcomes::cases_check;
 use super::{Registered, echo, project, script_type};
 
@@ -56,10 +56,10 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
 ];
 
 /// What the root package owns: import, parse, resolve and the check
-/// cases. Go: strip-a's own(importLift, parse, resolve, casesCheck).
+/// cases. Go: strip-a's own(importConverter, parse, resolve, casesCheck).
 fn owned_a() -> RegisterOption {
     hypercase::own([
-        Owned::from(import_lift()),
+        Owned::from(import_converter()),
         parse().into(),
         resolve().into(),
         cases_check().into(),
@@ -75,7 +75,12 @@ fn strip_b(export: Type<Export>, owned: RegisterOption) -> Registration {
             Item::from(project()),
             script_type().into(),
             export.into(),
-            r#use([Used::from(import_lift()), parse().into(), resolve().into()]).into(),
+            r#use([
+                Used::from(import_converter()),
+                parse().into(),
+                resolve().into(),
+            ])
+            .into(),
             owned.into(),
         ]
         .into_iter()

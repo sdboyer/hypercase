@@ -16,7 +16,7 @@ use hypercase::archive::{self, InputKind};
 
 use crate::closings::observe::{Check, Updated, Verdict};
 use crate::closings::{
-    CaseKey, LiftKey, NoteCheck, UPGRADED, case_sections, inputs, marked, reads_committed,
+    CaseKey, ConverterKey, NoteCheck, UPGRADED, case_sections, inputs, marked, reads_committed,
     same_case, section, view_files,
 };
 
@@ -105,49 +105,48 @@ fn variant(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     u.holds()
 }
 
-/// The lift a closing says the update reruns is the last file lift on the
-/// case's path whose function the package's update ran on the input, as its
-/// records of each run of a lift show, and none where the closing says
-/// nothing of what the update does with the input: in its default, and
-/// where the package can't tell.
+/// The converter a closing says the update reruns is the last file
+/// converter on the case's path whose function the package's update ran on
+/// the input, as its records of each run of a converter show, and none
+/// where the closing says nothing of what the update does with the input:
+/// in its default, and where the package can't tell.
 fn reruns(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     let mut want = "";
     if !c.cl.does.is_empty()
-        && let Some(l) = u
-            .case
-            .path
-            .iter()
-            .find(|l| u.lifts.contains(&LiftKey::new(&c.n.pkg, &c.n.input, l)))
+        && let Some(l) = u.case.path.iter().find(|l| {
+            u.converters
+                .contains(&ConverterKey::new(&c.n.pkg, &c.n.input, l))
+        })
     {
         want = l;
     }
     if c.cl.reruns != want {
-        return u.verdict(format!("the closing says the update reruns {:?}, and the last file lift on the case's path, {:?}, whose function the update ran on the input is {want:?}", c.cl.reruns, u.case.path));
+        return u.verdict(format!("the closing says the update reruns {:?}, and the last file converter on the case's path, {:?}, whose function the update ran on the input is {want:?}", c.cl.reruns, u.case.path));
     }
     u.holds()
 }
 
 /// Where the closing says what the update does with the case, and the
-/// update stages no variant and runs no file lift on the case's path, as
-/// its records of each run of a lift show, the closing names the last of
-/// them, and this run's case took what the archive commits for it. At an
-/// outcome other than passed or failed, or beside a committed error.txt,
-/// lifting stops before the case, at the lift a stopped outcome names, or
-/// at the lift itself. A passed or failed one gives its product, which is
-/// the case's input view, or which a lift past it fails on: one that isn't
-/// a file lift, and isn't the lift the update fails before them.
+/// update stages no variant and runs no file converter on the case's path,
+/// as its records of each run of a converter show, the closing names the
+/// last of them, and this run's case took what the archive commits for it.
+/// At an outcome other than passed or failed, or beside a committed
+/// error.txt, converting stops before the case, at the converter a stopped
+/// outcome names, or at the converter itself. A passed or failed one gives
+/// its product, which is the case's input view, or which a converter past
+/// it fails on: one that isn't a file converter, and isn't the converter
+/// the update fails before them.
 fn reads(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
-    let reached = u
-        .case
-        .path
-        .iter()
-        .any(|l| u.lifts.contains(&LiftKey::new(&c.n.pkg, &c.n.input, l)));
+    let reached = u.case.path.iter().any(|l| {
+        u.converters
+            .contains(&ConverterKey::new(&c.n.pkg, &c.n.input, l))
+    });
     let mut want = "";
     if !c.cl.does.is_empty() && c.cl.variant.is_empty() && !u.case.path.is_empty() && !reached {
         want = &u.case.path[0];
     }
     if c.cl.reads != want {
-        return u.verdict(format!("the closing says a normal run reads {:?}'s outcome and product, where the update reaches no file lift on the case's path, and the last of {:?}, which the update reaches none of: {}, is {want:?}", c.cl.reads, u.case.path, !reached));
+        return u.verdict(format!("the closing says a normal run reads {:?}'s outcome and product, where the update reaches no file converter on the case's path, and the last of {:?}, which the update reaches none of: {}, is {want:?}", c.cl.reads, u.case.path, !reached));
     }
     if want.is_empty() {
         return u.holds();
@@ -162,9 +161,9 @@ fn reads(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     ))
 }
 
-/// Where the update writes nothing for a case past a file lift whose case
-/// it writes nothing for, its fate there, a closing that says what the
-/// update does with the case names the lift, as does the update's own
+/// Where the update writes nothing for a case past a file converter whose
+/// case it writes nothing for, its fate there, a closing that says what the
+/// update does with the case names the converter, as does the update's own
 /// note of the case. The update wrote neither case, as each of its records
 /// of them, in every package, says, and the archive holds both as they
 /// were.
@@ -177,7 +176,7 @@ fn unwritten(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
         want = l;
     }
     if c.cl.unwritten != want {
-        return u.verdict(format!("the closing says the update writes nothing for the case of the lift {:?}, and the lift whose case the update's fate of the case, {:?}, says it writes nothing for is {want:?}", c.cl.unwritten, u.case.fate));
+        return u.verdict(format!("the closing says the update writes nothing for the case of the converter {:?}, and the converter whose case the update's fate of the case, {:?}, says it writes nothing for is {want:?}", c.cl.unwritten, u.case.fate));
     }
     if want.is_empty() {
         return u.holds();
@@ -191,33 +190,33 @@ fn unwritten(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
                 && (k.test == want || k.test == c.n.test && k.pkg == c.n.pkg)
         })
         .collect();
-    let mut lift = false;
+    let mut converter = false;
     for k in recs {
-        lift = lift || k.test == want;
+        converter = converter || k.test == want;
         let o = &u.cases[k];
         if o.ran && o.writable {
-            return u.verdict(format!("the closing says the update writes nothing for the case of the lift {want}, nor for {}, and the update of {} wrote {}'s", c.n.test, k.pkg, k.test));
+            return u.verdict(format!("the closing says the update writes nothing for the case of the converter {want}, nor for {}, and the update of {} wrote {}'s", c.n.test, k.pkg, k.test));
         }
     }
     for test in [want, c.n.test.as_str()] {
         if case_sections(&c.before, &c.n.prefix, test) != case_sections(&u.after, &c.n.prefix, test)
         {
-            return u.verdict(format!("the closing says the update writes nothing for the case of the lift {want}, nor for {}, and {test}'s changed", c.n.test));
+            return u.verdict(format!("the closing says the update writes nothing for the case of the converter {want}, nor for {}, and {test}'s changed", c.n.test));
         }
     }
-    if !lift {
-        return u.verdict(format!("the closing says the update writes nothing for the case of the lift {want}, and no package's update records the case"));
+    if !converter {
+        return u.verdict(format!("the closing says the update writes nothing for the case of the converter {want}, and no package's update records the case"));
     }
     u.holds()
 }
 
-/// The file lift a closing says the package can't tell past is the last
-/// on the case's path that the package doesn't own, as the grid's
+/// The file converter a closing says the package can't tell past is the
+/// last on the case's path that the package doesn't own, as the grid's
 /// registrations say. Only its owner runs it in a normal run: this
 /// package's normal run ran its function on the input nowhere, in its
 /// staging as the update stages it neither, and took what the archive
-/// commits for it, as its record of the case past the lift, the next file
-/// lift on the path or the case itself, shows.
+/// commits for it, as its record of the case past the converter, the next
+/// file converter on the path or the case itself, shows.
 fn cant_tell(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     let mut want = "";
     if c.case && !c.n.update {
@@ -227,19 +226,19 @@ fn cant_tell(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
                 .map_or("", String::as_str);
     }
     if c.cl.cant_tell != want {
-        return u.verdict(format!("the closing says the package can't tell, as it doesn't own {:?}, and the file lift on the case's path it doesn't own is {want:?}", c.cl.cant_tell));
+        return u.verdict(format!("the closing says the package can't tell, as it doesn't own {:?}, and the file converter on the case's path it doesn't own is {want:?}", c.cl.cant_tell));
     }
     if want.is_empty() {
         return u.holds();
     }
-    if u.normal_lifts
-        .contains(&LiftKey::new(&c.n.pkg, &c.n.input, want))
+    if u.normal_converters
+        .contains(&ConverterKey::new(&c.n.pkg, &c.n.input, want))
     {
         return u.verdict(format!("the closing says only the package that owns {want} runs it in a normal run, and this package's normal run ran it on the input"));
     }
     let Some(i) = u.case.path.iter().position(|l| l == want) else {
         return u.verdict(format!(
-            "the closing names {want}, which no file lift on the case's path, {:?}, is",
+            "the closing names {want}, which no file converter on the case's path, {:?}, is",
             u.case.path
         ));
     };
@@ -267,16 +266,15 @@ fn cant_tell(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     ))
 }
 
-/// The cases past a lift whose case is a known gap fail in normal runs
-/// when the update writes them from what the lift makes now, and a normal
-/// run reads the known gap's committed outcome and product, which the
-/// update leaves in place: a normal run after the update fails such a
-/// case, and gives it another fate, other files or another product than
-/// the update wrote. A known gap's note of a case with cases past it,
-/// closing on its default, says so just where they do. A staged closing
-/// says what the update does with the case, and to run it and fix what it
-/// reports: the update's own note of the case closes on its default, and
-/// says it.
+/// The cases past a converter whose case is a known gap fail in normal runs
+/// when the update writes them from what the converter makes now, and a
+/// normal run reads the known gap's committed outcome and product, which
+/// the update leaves in place: a normal run after the update fails such a
+/// case, and gives it another fate, other files or another product than the
+/// update wrote. A known gap's note of a case with cases past it, closing
+/// on its default, says so just where they do. A staged closing says what
+/// the update does with the case, and to run it and fix what it reports:
+/// the update's own note of the case closes on its default, and says it.
 fn past_fresh(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     let pf = c.cl.past_fresh;
     if !c.case && pf {
@@ -491,7 +489,7 @@ fn writes(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
         }
         return u.holds();
     }
-    // A file of the case's, or of its file lift's product.
+    // A file of the case's, or of its file converter's product.
     let mut want = None;
     if let Some(rel) = w.strip_prefix(&format!("{}out/{}/", c.n.prefix, c.n.test)) {
         want = u.case.files.get(rel);

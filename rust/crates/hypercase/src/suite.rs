@@ -12,13 +12,13 @@ use crate::decl::{Output, ProbeFn};
 use crate::perturbations::Perturbation;
 use crate::t::T;
 
-/// A test of the matrix: it covers a class of outputs, or one command.
-/// `In` is the type the suite consumes: a corpus type, for the raw trees,
-/// or a stage, the product of a value lift. The suite runs over every
-/// archive whose corpus type reaches `In` through the registered lifts, and
-/// its files for an input are that case's files, under `out/<name>/`. A
-/// suite over the raw input views of a directory with no corpus type is a
-/// [`RawSuite`].
+/// A test of the matrix: it covers a class of outputs, or one command. `In`
+/// is the type the suite consumes: a corpus type, for the raw trees, or a
+/// stage, the product of a value converter. The suite runs over every
+/// archive whose corpus type reaches `In` through the registered
+/// converters, and its files for an input are that case's files, under
+/// `out/<name>/`. A suite over the raw input views of a directory with no
+/// corpus type is a [`RawSuite`].
 ///
 /// A suite has its function. Go's Register refuses a suite with no Run,
 /// "the suite echo has no Run"; here it doesn't compile:
@@ -36,7 +36,7 @@ use crate::t::T;
 /// ```
 pub struct Suite<In: 'static> {
     /// The test's name, and that of its directory, `out/<name>/`. Test
-    /// names are unique per corpus root, lifts' and suites' together.
+    /// names are unique per corpus root, converters' and suites' together.
     pub name: Name,
     /// What the suite does. It is required.
     pub description: String,
@@ -159,7 +159,7 @@ pub(crate) type ErasedProbe = Rc<dyn Fn(&dyn Any) -> Result<(), String>>;
 /// An erased suite's function.
 pub(crate) type ErasedRun = Rc<dyn Fn(&T, &dyn Any)>;
 
-/// A test with its type erased: a suite's, or a lift's. Go: aTest.
+/// A test with its type erased: a suite's, or a converter's. Go: aTest.
 pub(crate) struct Test {
     pub(crate) name: String,
     pub(crate) description: String,
@@ -168,26 +168,26 @@ pub(crate) struct Test {
     pub(crate) outputs: Vec<Output>,
     pub(crate) consumes: Ty,
     pub(crate) probe: Option<ErasedProbe>,
-    /// A suite's function; none for a lift's test.
+    /// A suite's function; none for a converter's test.
     pub(crate) run: Option<ErasedRun>,
     /// A suite's classifier, if it has one.
     pub(crate) classifier: Option<ErasedClassifier>,
-    /// The test's lift, for a lift's test.
-    pub(crate) lift: Option<Rc<RegisteredLift>>,
+    /// The test's converter, for a converter's test.
+    pub(crate) converter: Option<Rc<RegisteredConverter>>,
 }
 
 impl Test {
     /// What the test is, in a message.
     pub(crate) fn kind(&self) -> &'static str {
-        if self.lift.is_some() {
-            return "lift";
+        if self.converter.is_some() {
+            return "converter";
         }
         "suite"
     }
 
     /// The test and what it consumes, in a message.
     pub(crate) fn describe(&self) -> String {
-        if let Some(l) = &self.lift {
+        if let Some(l) = &self.converter {
             return l.describe();
         }
         if !self.corpus.is_empty() {
@@ -207,8 +207,8 @@ impl Test {
 }
 
 /// The patterns of declarations that match a path. Go: the loops of
-/// aTest.declared and lift.declaredProduct, which drop path.Match's error
-/// as a mismatch.
+/// aTest.declared and converter.declaredProduct, which drop path.Match's
+/// error as a mismatch.
 fn declared_in(outputs: &[Output], p: &str) -> Vec<String> {
     outputs
         .iter()
@@ -239,7 +239,7 @@ impl<In: 'static> Suite<In> {
             probe,
             run: Some(run),
             classifier: self.classifier.map(Classifier::erase),
-            lift: None,
+            converter: None,
         }
     }
 }
@@ -276,55 +276,61 @@ pub(crate) struct RegisteredType {
     pub(crate) perturbations: Vec<Rc<Perturbation>>,
 }
 
-/// An erased value lift's function. Go: lift.run.
+/// An erased value converter's function. Go: converter.run.
 pub(crate) type ValueRunFn = Rc<dyn Fn(&T, &dyn Any) -> Result<Rc<dyn Any>, Error>>;
 
-/// An erased file lift's function. Go: lift.files.
+/// An erased file converter's function. Go: converter.files.
 pub(crate) type FileRunFn = Rc<dyn Fn(&T, &dyn Any) -> Result<jenny::Files, Error>>;
 
-/// A registered [`Lift`](crate::Lift) or [`FileLift`](crate::FileLift),
-/// owned or used. Go: lift, of lift.go.
-pub(crate) struct RegisteredLift {
+/// A registered [`Converter`](crate::Converter) or
+/// [`FileConverter`](crate::FileConverter), owned or used. Go: converter,
+/// of converter.go.
+pub(crate) struct RegisteredConverter {
     pub(crate) name: String,
     pub(crate) description: String,
     pub(crate) outputs: Vec<Output>,
     pub(crate) input: Ty,
     pub(crate) output: Ty,
     pub(crate) owned: bool,
-    /// A value lift's function.
+    /// A value converter's function.
     pub(crate) run: Option<ValueRunFn>,
-    /// A file lift's: its product is a corpus type, whose input view
+    /// A file converter's: its product is a corpus type, whose input view
     /// `files` makes, and whose files `product` declares.
     pub(crate) file: bool,
     pub(crate) files: Option<FileRunFn>,
     pub(crate) product: Vec<Output>,
 }
 
-impl RegisteredLift {
-    /// The lift, its kind and what it lifts, in a message. Go: describe.
+impl RegisteredConverter {
+    /// The converter, its kind and what it converts, in a message. Go:
+    /// describe.
     pub(crate) fn describe(&self) -> String {
-        let kind = if self.file { "file lift" } else { "lift" };
+        let kind = if self.file {
+            "file converter"
+        } else {
+            "converter"
+        };
         format!(
             "the {kind} {}, from {} to {}",
             self.name, self.input, self.output
         )
     }
 
-    /// The prefix of a file lift's product's sections in an input whose
-    /// sections start with `prefix`.
+    /// The prefix of a file converter's product's sections in an input
+    /// whose sections start with `prefix`.
     pub(crate) fn via_dir(&self, prefix: &str) -> String {
         format!("{prefix}{VIA}/{}/", self.name)
     }
 
-    /// The patterns of a file lift's product declarations that match a
+    /// The patterns of a file converter's product declarations that match a
     /// file's path in its product.
     pub(crate) fn declared_product(&self, p: &str) -> Vec<String> {
         declared_in(&self.product, p)
     }
 }
 
-/// The lift's test, in the package that owns it. Go: lift.test.
-pub(crate) fn lift_test(l: &Rc<RegisteredLift>) -> Test {
+/// The converter's test, in the package that owns it. Go: converter.test.
+pub(crate) fn converter_test(l: &Rc<RegisteredConverter>) -> Test {
     Test {
         name: l.name.clone(),
         description: l.description.clone(),
@@ -334,11 +340,11 @@ pub(crate) fn lift_test(l: &Rc<RegisteredLift>) -> Test {
         probe: None,
         run: None,
         classifier: None,
-        lift: Some(l.clone()),
+        converter: Some(l.clone()),
     }
 }
 
-// Go's isCorpusShape, which tells a value lift whose product is shaped as a
-// corpus type, has no counterpart: a file lift's product is a CorpusType,
-// and registration refuses a value lift whose product is a registered
-// corpus type.
+// Go's isCorpusShape, which tells a value converter whose product is shaped
+// as a corpus type, has no counterpart: a file converter's product is a
+// CorpusType, and registration refuses a value converter whose product is a
+// registered corpus type.

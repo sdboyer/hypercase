@@ -283,7 +283,7 @@ pub(super) fn check_out(section: &str, rest: &str) -> Vec<Problem> {
     Vec::new()
 }
 
-/// The problems of the name of one file of a file lift's product:
+/// The problems of the name of one file of a file converter's product:
 /// `section` is the whole name, and `rest` its part below via/, empty for a
 /// section named via itself. The product is an input view, laid out as an
 /// archive's in/ is. Go: checkVia.
@@ -292,18 +292,18 @@ pub(super) fn check_via_name(section: &str, rest: &str) -> Vec<Problem> {
     if !prefix.ends_with('/') {
         prefix.push('/');
     }
-    let (lift, file) = cut(rest, "/");
+    let (converter, file) = cut(rest, "/");
     let (tree, below) = cut(file, "/");
-    if lift.is_empty() || file.is_empty() {
+    if converter.is_empty() || file.is_empty() {
         return vec![problem(
             section,
-            format!("a product belongs under its lift, as {prefix}<lift>/<tree>/<file>"),
+            format!("a product belongs under its converter, as {prefix}<converter>/<tree>/<file>"),
         )];
     }
     if below.is_empty() {
         return vec![problem(
             section,
-            format!("a product's file belongs in a tree, as {prefix}{lift}/<tree>/<file>"),
+            format!("a product's file belongs in a tree, as {prefix}{converter}/<tree>/<file>"),
         )];
     }
     if tree == PARAMS_TREE {
@@ -315,17 +315,17 @@ pub(super) fn check_via_name(section: &str, rest: &str) -> Vec<Problem> {
     Vec::new()
 }
 
-/// The problems of form that the sections of a file lift's product would
-/// have: the product's files are at paths in its input view, and its
-/// sections are `via/<lift>/<path>`, after the prefix of the input's
+/// The problems of form that the sections of a file converter's product
+/// would have: the product's files are at paths in its input view, and its
+/// sections are `via/<converter>/<path>`, after the prefix of the input's
 /// sections. It reports a file outside any tree or in the tree params, and
 /// one that is also the directory of another. Go: CheckVia.
-pub fn check_via(prefix: &str, lift: &str, paths: &[String]) -> Vec<Problem> {
+pub fn check_via(prefix: &str, converter: &str, paths: &[String]) -> Vec<Problem> {
     let mut ps = Vec::new();
     let mut names = Vec::new();
     for p in paths {
-        let name = format!("{prefix}{VIA}/{lift}/{p}");
-        ps.extend(check_via_name(&name, &format!("{lift}/{p}")));
+        let name = format!("{prefix}{VIA}/{converter}/{p}");
+        ps.extend(check_via_name(&name, &format!("{converter}/{p}")));
         names.push(name);
     }
     ps.extend(conflicts(&names));

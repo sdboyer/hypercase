@@ -3,7 +3,7 @@ panic: hypercase: Register was given the perturbation looped. List it in its cor
 [stack]
 [exit 2]
 $ go test  # tr-use
-panic: hypercase: hypercase.Use was given the perturbation looped. It takes lifts only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.
+panic: hypercase: hypercase.Use was given the perturbation looped. It takes converters only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.
 [stack]
 [exit 2]
 $ go test  # tr-own-twice
@@ -42,11 +42,11 @@ $ go test  # suite-perturbation
 panic: hypercase: the suite name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite.
 [stack]
 [exit 2]
-$ go test  # lift-variant
-panic: hypercase: the lift name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift.
+$ go test  # converter-variant
+panic: hypercase: the converter name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the converter.
 [stack]
 [exit 2]
-$ go test  # lift-perturbation
-panic: hypercase: the lift name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the lift.
+$ go test  # converter-perturbation
+panic: hypercase: the converter name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the converter.
 [stack]
 [exit 2]

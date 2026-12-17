@@ -90,20 +90,21 @@ impl Runner {
             }
         }
 
-        // Tests, lifts, types, flaws and root-package checks, merged
+        // Tests, converters, types, flaws and root-package checks, merged
         // across packages. A map whose keys Go sorts before it reads them
         // is a BTreeMap.
         // suite → the packages that own it
         let mut suite_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        // lift → the packages that own it
-        let mut lift_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        // lift → the packages with no test file whose registries own it
-        let mut untested_lifts: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        // converter → the packages that own it
+        let mut converter_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        // converter → the packages with no test file whose registries own
+        // it
+        let mut untested_converters: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // corpus → the tests over it
         let mut claimed: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        // corpus → the file lifts whose tests are over it
+        // corpus → the file converters whose tests are over it
         let mut products: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        // lift → the packages that only use it
+        // converter → the packages that only use it
         let mut used_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // the corpus types' directories, and the suites' Corpus
         let mut declared: BTreeSet<String> = BTreeSet::new();
@@ -122,9 +123,9 @@ impl Runner {
         // property → the hypotheses whose predicates classify it, each as
         // "the hypothesis <name> in <package>"
         let mut predicates: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        // lift → the entries of the registries with tests that own or use
-        // it, in the order of the packages
-        let mut lift_entries: BTreeMap<String, Vec<LiftEntry>> = BTreeMap::new();
+        // converter → the entries of the registries with tests that own or
+        // use it, in the order of the packages
+        let mut converter_entries: BTreeMap<String, Vec<ConverterEntry>> = BTreeMap::new();
         // directory → the perturbations its corpus types list
         let mut perturbations: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         // directory → the perturbations its corpus types list in packages with
@@ -146,16 +147,17 @@ impl Runner {
         for g in &regs {
             // A registry in a package with no test file records what no
             // test runs, so its package owns and uses nothing: no test,
-            // lift or perturbation. Nor does a perturbation it lists need an
-            // owner, nor is its entry of a lift compared with the others',
-            // which are compared for what each package's runs do with the
-            // lift. Its sections stay claimed, since the registry's own error
-            // reports them, and the lifts and perturbations it owns are kept
-            // apart, so a message that finds no owner names it. What still
-            // counts where registries are compared is its root-package
-            // check, its corpus types and its flaws, the stricter
-            // choice: a second root-package check, or a corpus type or
-            // flaw another package declares differently, still fails.
+            // converter or perturbation. Nor does a perturbation it lists
+            // need an owner, nor is its entry of a converter compared with
+            // the others', which are compared for what each package's runs
+            // do with the converter. Its sections stay claimed, since the
+            // registry's own error reports them, and the converters and
+            // perturbations it owns are kept apart, so a message that finds
+            // no owner names it. What still counts where registries are
+            // compared is its root-package check, its corpus types and its
+            // flaws, the stricter choice: a second root-package check, or a
+            // corpus type or flaw another package declares differently,
+            // still fails.
             if g.reg.root_package {
                 root_pkgs.push(g.pkg.clone());
             }
@@ -187,14 +189,14 @@ impl Runner {
                         .push(g.pkg.clone());
                 }
             }
-            for l in &g.reg.lifts {
+            for l in &g.reg.converters {
                 if g.tested {
-                    lift_entries
+                    converter_entries
                         .entry(l.name.clone())
                         .or_default()
-                        .push(LiftEntry {
+                        .push(ConverterEntry {
                             pkg: g.pkg.clone(),
-                            lift: l.clone(),
+                            converter: l.clone(),
                         });
                 }
                 if !l.owned {
@@ -216,9 +218,9 @@ impl Runner {
                     }
                 }
                 let owners = if g.tested {
-                    &mut lift_pkgs
+                    &mut converter_pkgs
                 } else {
-                    &mut untested_lifts
+                    &mut untested_converters
                 };
                 owners
                     .entry(l.name.clone())
@@ -294,16 +296,16 @@ impl Runner {
                 self.root_name()
             ));
         }
-        // Lifts and suites draw their names from one set, the test names,
-        // so the duplicate-test check runs over both. A lift that no
-        // package owns draws from it too, since owning it would make it a
-        // test.
-        let tests: BTreeSet<&String> = suite_pkgs.keys().chain(lift_pkgs.keys()).collect();
+        // Converters and suites draw their names from one set, the test
+        // names, so the duplicate-test check runs over both. A converter
+        // that no package owns draws from it too, since owning it would
+        // make it a test.
+        let tests: BTreeSet<&String> = suite_pkgs.keys().chain(converter_pkgs.keys()).collect();
         let none = Vec::new();
         for name in tests {
             let (holders, why, fix) = duplicate_test(
                 suite_pkgs.get(name).unwrap_or(&none),
-                lift_pkgs.get(name).unwrap_or(&none),
+                converter_pkgs.get(name).unwrap_or(&none),
                 used_pkgs.get(name).unwrap_or(&none),
             );
             if !holders.is_empty() {
@@ -311,31 +313,37 @@ impl Runner {
             }
         }
         for (name, users) in &used_pkgs {
-            if lift_pkgs.get(name).is_some_and(|pkgs| !pkgs.is_empty()) {
+            if converter_pkgs
+                .get(name)
+                .is_some_and(|pkgs| !pkgs.is_empty())
+            {
                 continue;
             }
             let mut untested = String::new();
             let mut fix =
-                "Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use."
+                "Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use."
                     .to_owned();
-            if let Some(pkgs) = untested_lifts.get(name).filter(|pkgs| !pkgs.is_empty()) {
-                let (why, restore) = untested_owners("lift", pkgs);
+            if let Some(pkgs) = untested_converters
+                .get(name)
+                .filter(|pkgs| !pkgs.is_empty())
+            {
+                let (why, restore) = untested_owners("converter", pkgs);
                 untested = format!(" {why}");
                 fix = format!(
-                    "{restore} own the lift in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use."
+                    "{restore} own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use."
                 );
             }
-            // Owning the lift while a suite holds its name would make the
-            // test owned twice, so the fix waits on the collision's, which
-            // the duplicate-test check reports.
+            // Owning the converter while a suite holds its name would make
+            // the test owned twice, so the fix waits on the collision's,
+            // which the duplicate-test check reports.
             if suite_pkgs.get(name).is_some_and(|pkgs| !pkgs.is_empty()) {
                 fix = format!(
-                    "Once no suite shares the lift's name, {}",
+                    "Once no suite shares the converter's name, {}",
                     lower_first(&fix)
                 );
             }
             t.error(format_args!(
-                "the lift {name} is used by {}, and no package owns it, so its error is recorded nowhere.{untested}\n{fix}",
+                "the converter {name} is used by {}, and no package owns it, so its error is recorded nowhere.{untested}\n{fix}",
                 and_list(users)
             ));
         }
@@ -434,16 +442,16 @@ impl Runner {
                 ));
             }
         }
-        for (name, entries) in &lift_entries {
+        for (name, entries) in &converter_entries {
             let mut differ = Vec::new();
             let mut blocks = Vec::new();
-            let file_lift = entries.iter().any(|e| e.lift.file);
-            for f in LIFT_FIELDS {
+            let file_converter = entries.iter().any(|e| e.converter.file);
+            for f in CONVERTER_FIELDS {
                 // value → packages
                 let mut pkgs: HashMap<String, Vec<String>> = HashMap::new();
                 let mut order = Vec::new();
                 for e in entries {
-                    let v = (f.value)(&e.lift);
+                    let v = (f.value)(&e.converter);
                     if !pkgs.contains_key(&v) {
                         order.push(v.clone());
                     }
@@ -461,18 +469,18 @@ impl Runner {
             if differ.is_empty() {
                 continue;
             }
-            let why = if file_lift {
-                "a package that only uses a file lift tells by its own declaration whether an update writes the lift's case, and so the cases past it"
+            let why = if file_converter {
+                "a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it"
             } else {
-                "a package that only uses a lift runs its own declaration of it to stage the cases past it, and the lift's case, which the package that owns it writes, records what the owner's declaration does"
+                "a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does"
             };
             t.error(format_args!(
-                "the registries that own or use the lift {name} differ in {}:\n{}\nEvery package that owns or uses a lift registers one declaration of it: {why}. Declare the lift once, in a package the others import, and register that declaration. {stale}",
+                "the registries that own or use the converter {name} differ in {}:\n{}\nEvery package that owns or uses a converter registers one declaration of it: {why}. Declare the converter once, in a package the others import, and register that declaration. {stale}",
                 and_list(&differ),
                 blocks.join("\n")
             ));
         }
-        self.used_paths(t, &lift_entries, &lift_pkgs);
+        self.used_paths(t, &converter_entries, &converter_pkgs);
 
         // The archives, and the directories that hold them, as hypercase
         // strip walks them. A corpus root with no testdata/ holds none.
@@ -526,22 +534,23 @@ impl Runner {
 
         let flaws = |name: &str| flaw_entries.contains_key(name);
         let properties = |name: &str| prop_entries.contains_key(name);
-        // What the registries say of the file lifts over each corpus, read
-        // as strip reads them, to say which gaps lines keep it from removing
-        // a section. And the lifts whose entries in them, owned or used, in
-        // a package with tests or not, differ on whether the lift is a file
-        // lift. The check fails on the registries that make them differ, by
-        // the lift's entries, which it compares across the packages with
-        // tests, or by a registry's own failure, in a package with none.
-        // Their fix may change what strip reads, so the check's advice on
-        // which gaps lines keep strip from a lift's via/ waits on them
-        // agreeing.
+        // What the registries say of the file converters over each corpus,
+        // read as strip reads them, to say which gaps lines keep it from
+        // removing a section. And the converters whose entries in them,
+        // owned or used, in a package with tests or not, differ on whether
+        // the converter is a file converter. The check fails on the
+        // registries that make them differ, by the converter's entries,
+        // which it compares across the packages with tests, or by a
+        // registry's own failure, in a package with none. Their fix may
+        // change what strip reads, so the check's advice on which gaps
+        // lines keep strip from a converter's via/ waits on them agreeing.
         let parsed: Vec<registry::Registry> = regs.into_iter().map(|g| g.reg).collect();
-        let file_lifts = registry::file_lifts(&parsed);
-        // lift → what its entries say of whether it is a file lift
+        let file_converters = registry::file_converters(&parsed);
+        // converter → what its entries say of whether it is a file
+        // converter
         let mut says: HashMap<&str, BTreeSet<bool>> = HashMap::new();
         for g in &parsed {
-            for l in &g.lifts {
+            for l in &g.converters {
                 says.entry(&l.name).or_default().insert(l.file);
             }
         }
@@ -550,7 +559,7 @@ impl Runner {
             .filter(|(_, s)| s.len() > 1)
             .map(|(name, _)| name)
             .collect();
-        let (no_names, no_lifts) = (BTreeSet::new(), BTreeMap::new());
+        let (no_names, no_converters) = (BTreeSet::new(), BTreeMap::new());
         for (corpus, files) in &archives {
             for file in files {
                 self.check_archive(
@@ -560,7 +569,7 @@ impl Runner {
                         corpus,
                         tests: claimed.get(corpus).unwrap_or(&no_names),
                         products: products.get(corpus).unwrap_or(&no_names),
-                        file_lifts: file_lifts.get(corpus).unwrap_or(&no_lifts),
+                        file_converters: file_converters.get(corpus).unwrap_or(&no_converters),
                         disputed: &disputed,
                         perturbations: perturbations.get(corpus).unwrap_or(&no_names),
                         flaws: &flaws,
@@ -572,43 +581,43 @@ impl Runner {
     }
 }
 
-/// Words the failure of a name that two or more tests hold: who holds
-/// it, why that fails, and the fix, which root_check's message gives in
-/// turn. It returns "" for each when fewer hold it. `suites` are the
-/// packages that own the name as a suite, `lifts` those that own it as a
-/// lift, and `users` those that use the lift. Each suite's owner counts as
-/// one test, and each lift's owner as one. When no package owns the
-/// lift, its users together count as one test, the one owning the lift
-/// would make; when one does, they count for nothing. The fix leaves one
-/// test of the name. Only a lift's owners are offered hypercase.Use, and
-/// only when more than one owns the lift, since a lift that one package
-/// owns has an owner it needs. Go: duplicateTest, returning `(holders,
-/// why, fix)`.
+/// Words the failure of a name that two or more tests hold: who holds it,
+/// why that fails, and the fix, which root_check's message gives in turn.
+/// It returns "" for each when fewer hold it. `suites` are the packages
+/// that own the name as a suite, `converters` those that own it as a
+/// converter, and `users` those that use the converter. Each suite's owner
+/// counts as one test, and each converter's owner as one. When no package
+/// owns the converter, its users together count as one test, the one owning
+/// the converter would make; when one does, they count for nothing. The fix
+/// leaves one test of the name. Only a converter's owners are offered
+/// hypercase.Use, and only when more than one owns the converter, since a
+/// converter that one package owns has an owner it needs. Go:
+/// duplicateTest, returning `(holders, why, fix)`.
 fn duplicate_test(
     suites: &[String],
-    lifts: &[String],
+    converters: &[String],
     mut users: &[String],
 ) -> (String, &'static str, String) {
-    if !lifts.is_empty() {
+    if !converters.is_empty() {
         users = &[];
     }
-    let mut n = suites.len() + lifts.len();
+    let mut n = suites.len() + converters.len();
     if !users.is_empty() {
         n += 1;
     }
     if n < 2 {
         return (String::new(), "", String::new());
     }
-    // A lift owner that only reads the lift's product removes its test
-    // with hypercase.Use, so that is how the fix says to remove one.
+    // A converter owner that only reads the converter's product removes its
+    // test with hypercase.Use, so that is how the fix says to remove one.
     let mut use_hint = String::new();
-    if lifts.len() > 1 {
+    if converters.len() > 1 {
         use_hint = format!(
-            " Of {}, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.",
-            and_list(lifts)
+            " Of {}, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.",
+            and_list(converters)
         );
     }
-    if lifts.is_empty() && users.is_empty() {
+    if converters.is_empty() && users.is_empty() {
         (
             format!("owned by {}", pkgs_as(suites, "suite")),
             "Test names are unique per corpus root, and one package owns each test.",
@@ -616,30 +625,33 @@ fn duplicate_test(
         )
     } else if suites.is_empty() {
         (
-            format!("owned by {}", pkgs_as(lifts, "lift")),
+            format!("owned by {}", pkgs_as(converters, "converter")),
             "Test names are unique per corpus root, and one package owns each test.",
-            leave_one(n, "one of the lifts", "the lifts") + &use_hint,
+            leave_one(n, "one of the converters", "the converters") + &use_hint,
         )
-    } else if !lifts.is_empty() {
+    } else if !converters.is_empty() {
         (
             format!(
                 "owned by {}, and by {}",
                 pkgs_as(suites, "suite"),
-                pkgs_as(lifts, "lift")
+                pkgs_as(converters, "converter")
             ),
-            "Lifts share the suites' test names, which are unique per corpus root, and one package owns each test.",
-            leave_one(n, "the suite or the lift", "the tests") + &use_hint,
+            "Converters share the suites' test names, which are unique per corpus root, and one package owns each test.",
+            leave_one(n, "the suite or the converter", "the tests") + &use_hint,
         )
     } else {
         (
             format!(
                 "owned by {}, and used by {}",
                 pkgs_as(suites, "suite"),
-                pkgs_as(users, "lift")
+                pkgs_as(users, "converter")
             ),
-            "Lifts share the suites' test names, which are unique per corpus root. No package owns the lift, and owning it would add a test of the name.",
-            leave_one(n, "the suite or the lift", "the suites and the lift")
-                + " To remove the lift, drop it from hypercase.Use in every package that uses it.",
+            "Converters share the suites' test names, which are unique per corpus root. No package owns the converter, and owning it would add a test of the name.",
+            leave_one(
+                n,
+                "the suite or the converter",
+                "the suites and the converter",
+            ) + " To remove the converter, drop it from hypercase.Use in every package that uses it.",
         )
     }
 }
@@ -655,7 +667,7 @@ fn leave_one(n: usize, two: &str, many: &str) -> String {
 }
 
 /// Names packages, and what each holds a test's name as: "./b as a
-/// suite", ". and ./b, each as a lift". Go: pkgsAs.
+/// suite", ". and ./b, each as a converter". Go: pkgsAs.
 fn pkgs_as(pkgs: &[String], kind: &str) -> String {
     if let [pkg] = pkgs {
         return format!("{pkg} as a {kind}");
@@ -679,70 +691,71 @@ struct TrKey {
     name: String,
 }
 
-/// One registry's entry of a lift, and the registry's package. Go:
-/// liftEntry.
-struct LiftEntry {
+/// One registry's entry of a converter, and the registry's package. Go:
+/// converterEntry.
+struct ConverterEntry {
     pkg: String,
-    lift: registry::Lift,
+    converter: registry::Converter,
 }
 
-/// Shows a lift's path from a corpus, from the corpus to the lift:
-/// `testdata/export/ → import → parse`. `lifts` run from the corpus. Go:
-/// route.
-fn route(corpus: &str, lifts: &[String], lift: &str) -> String {
+/// Shows a converter's path from a corpus, from the corpus to the
+/// converter: `testdata/export/ → import → parse`. `converters` run from
+/// the corpus. Go: route.
+fn route(corpus: &str, converters: &[String], converter: &str) -> String {
     let mut s = format!("testdata/{corpus}/");
-    for l in lifts {
+    for l in converters {
         s += " → ";
         s += l;
     }
-    format!("{s} → {lift}")
+    format!("{s} → {converter}")
 }
 
 impl Runner {
-    /// Fails where a package that uses a lift reaches it from a corpus
-    /// otherwise than the lift's owner does, so that the lift's cases the
-    /// owner writes are the ones the user's cases past it are built
-    /// through, as a corpus check reads them on a case's path. A lift with
-    /// no owner, or two, has no one path to compare with, and root_check
-    /// fails on it otherwise. `entries` are each lift's entries in the
-    /// registries of the packages with tests, in the order of the
-    /// packages, and `owners` each lift's owners among them.
+    /// Fails where a package that uses a converter reaches it from a corpus
+    /// otherwise than the converter's owner does, so that the converter's
+    /// cases the owner writes are the ones the user's cases past it are
+    /// built through, as a corpus check reads them on a case's path. A
+    /// converter with no owner, or two, has no one path to compare with,
+    /// and root_check fails on it otherwise. `entries` are each converter's
+    /// entries in the registries of the packages with tests, in the order
+    /// of the packages, and `owners` each converter's owners among them.
     ///
-    /// It fails once for each user, lift and corpus the user reaches the
-    /// lift from otherwise than its owner: each failure is one conflict,
-    /// whatever others share its cause. It states the conflict, and what
-    /// must become true to end it, either way, and not the registrations
-    /// that make it so: those depend on the lifts and corpus types each
-    /// package registers beside, and on the other packages that use them,
-    /// and the maintainers choose the way. Go: usedPaths.
+    /// It fails once for each user, converter and corpus the user reaches
+    /// the converter from otherwise than its owner: each failure is one
+    /// conflict, whatever others share its cause. It states the conflict,
+    /// and what must become true to end it, either way, and not the
+    /// registrations that make it so: those depend on the converters and
+    /// corpus types each package registers beside, and on the other
+    /// packages that use them, and the maintainers choose the way. Go:
+    /// usedPaths.
     fn used_paths(
         &self,
         t: &mut NodeRun<'_>,
-        entries: &BTreeMap<String, Vec<LiftEntry>>,
+        entries: &BTreeMap<String, Vec<ConverterEntry>>,
         owners: &BTreeMap<String, Vec<String>>,
     ) {
         for (name, entries) in entries {
             let [owner] = owners.get(name).map(Vec::as_slice).unwrap_or_default() else {
                 continue;
             };
-            // corpus → the owner's lifts from it, from the corpus
+            // corpus → the owner's converters from it, from the corpus
             let mut owned: HashMap<&str, Vec<String>> = HashMap::new();
             for e in entries {
-                if e.lift.owned {
-                    for p in &e.lift.paths {
-                        owned.insert(&p.corpus, reversed(&p.lifts));
+                if e.converter.owned {
+                    for p in &e.converter.paths {
+                        owned.insert(&p.corpus, reversed(&p.converters));
                     }
                 }
             }
             for u in entries {
-                if u.lift.owned {
+                if u.converter.owned {
                     continue;
                 }
-                for p in &u.lift.paths {
-                    let mine = reversed(&p.lifts);
+                for p in &u.converter.paths {
+                    let mine = reversed(&p.converters);
                     match owned.get(p.corpus.as_str()) {
                         None => t.error(format_args!(
-                            "the lift {name} is used by {} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {}'s cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            "the converter {name} is used by {} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                             u.pkg,
                             route(&p.corpus, &mine, name),
                             p.corpus,
@@ -753,7 +766,7 @@ impl Runner {
                             self.update_cmd()
                         )),
                         Some(theirs) if mine != *theirs => t.error(format_args!(
-                            "the lift {name} is used by {} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {}'s cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either {} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {}'s. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                            "the converter {name} is used by {} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {}'s cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either {} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                             u.pkg,
                             route(&p.corpus, &mine, name),
                             route(&p.corpus, theirs, name),
@@ -776,42 +789,43 @@ fn reversed(s: &[String]) -> Vec<String> {
     s.iter().rev().cloned().collect()
 }
 
-/// One field of a lift's registry entry that [`LIFT_FIELDS`] compares: its
-/// key in the registry, and its value as the root-package check shows it.
-pub(crate) struct LiftField {
+/// One field of a converter's registry entry that [`CONVERTER_FIELDS`]
+/// compares: its key in the registry, and its value as the root-package
+/// check shows it.
+pub(crate) struct ConverterField {
     pub(crate) name: &'static str,
-    pub(crate) value: fn(&registry::Lift) -> String,
+    pub(crate) value: fn(&registry::Converter) -> String,
 }
 
-/// The fields of a lift's registry entry that every registry that owns or
-/// uses the lift records alike, each by its key in the registry and as the
-/// root-package check shows it. Whether a package owns the lift differs
-/// between them, and so may the corpora that reach it, and the paths from
-/// them, where the owner runs the lift over each corpus a user reaches it
-/// from, by the user's path, which root_check compares apart. Go:
-/// liftFields.
-pub(crate) const LIFT_FIELDS: &[LiftField] = &[
-    LiftField {
+/// The fields of a converter's registry entry that every registry that owns
+/// or uses the converter records alike, each by its key in the registry and
+/// as the root-package check shows it. Whether a package owns the converter
+/// differs between them, and so may the corpora that reach it, and the
+/// paths from them, where the owner runs the converter over each corpus a
+/// user reaches it from, by the user's path, which root_check compares
+/// apart. Go: converterFields.
+pub(crate) const CONVERTER_FIELDS: &[ConverterField] = &[
+    ConverterField {
         name: "description",
         value: |l| quote(&l.description),
     },
-    LiftField {
+    ConverterField {
         name: "input",
         value: |l| l.input.clone(),
     },
-    LiftField {
+    ConverterField {
         name: "product",
         value: |l| l.product.clone(),
     },
-    LiftField {
+    ConverterField {
         name: "file",
         value: |l| l.file.to_string(),
     },
-    LiftField {
+    ConverterField {
         name: "outputs",
         value: |l| outputs_entry(&l.outputs),
     },
-    LiftField {
+    ConverterField {
         name: "productFiles",
         value: |l| outputs_entry(&l.product_files),
     },
@@ -836,9 +850,9 @@ fn outputs_entry(outs: &[registry::Output]) -> String {
         .join(", ")
 }
 
-/// Words what the root-package check knows of a lift or perturbation that no
-/// package owns, and that the registries of `pkgs`, which hold no test
-/// file, record their packages own: why no test runs it, and the first
+/// Words what the root-package check knows of a converter or perturbation
+/// that no package owns, and that the registries of `pkgs`, which hold no
+/// test file, record their packages own: why no test runs it, and the first
 /// half of the fix, which the caller ends. Go: untestedOwners, returning
 /// `(why, restore)`.
 fn untested_owners(what: &str, pkgs: &[String]) -> (String, String) {
@@ -891,14 +905,14 @@ struct ArchiveContext<'a> {
     corpus: &'a str,
     /// The tests over the corpus.
     tests: &'a BTreeSet<String>,
-    /// The file lifts among `tests` that a registry owns, in a package
+    /// The file converters among `tests` that a registry owns, in a package
     /// with tests or not.
     products: &'a BTreeSet<String>,
     /// What the registries say of the tests over the corpus as strip
-    /// reads them (see [`registry::file_lifts`]).
-    file_lifts: &'a BTreeMap<String, bool>,
-    /// The lifts whose entries in the registries differ on whether they
-    /// are file lifts.
+    /// reads them (see [`registry::file_converters`]).
+    file_converters: &'a BTreeMap<String, bool>,
+    /// The converters whose entries in the registries differ on whether
+    /// they are file converters.
     disputed: &'a BTreeSet<&'a str>,
     /// The corpus type's perturbations.
     perturbations: &'a BTreeSet<String>,
@@ -909,7 +923,7 @@ struct ArchiveContext<'a> {
 }
 
 /// Sections no registry claims, as [`Runner::check_archive`] groups them:
-/// a test's outputs and a file lift's product, in any case, and a
+/// a test's outputs and a file converter's product, in any case, and a
 /// perturbation's variant, whole, when no corpus type lists the perturbation.
 /// Go: checkArchive's claim.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -922,22 +936,22 @@ struct Claim {
     strip: String,
     /// What names them.
     whose: String,
-    /// The lift, for a claim of a file lift's product.
-    lift: String,
+    /// The converter, for a claim of a file converter's product.
+    converter: String,
 }
 
 /// A claim of the sections of the test named test, of which `fact` says why
-/// no registry claims them, and `register` what to do if one should. A
-/// name that breaks the naming rule, by [`valid_name`], no test or lift
-/// can have, and hypercase strip refuses it as --test, so such a claim
-/// has no register and no strip. Go: checkArchive's testClaim.
+/// no registry claims them, and `register` what to do if one should. A name
+/// that breaks the naming rule, by [`valid_name`], no test or converter can
+/// have, and hypercase strip refuses it as --test, so such a claim has no
+/// register and no strip. Go: checkArchive's testClaim.
 fn test_claim(
     what: String,
     fact: String,
     register: &str,
     test: &str,
     whose: String,
-    lift: &str,
+    converter: &str,
 ) -> Claim {
     if !valid_name(test) {
         return Claim {
@@ -947,7 +961,7 @@ fn test_claim(
             ),
             strip: String::new(),
             whose,
-            lift: lift.to_owned(),
+            converter: converter.to_owned(),
         };
     }
     Claim {
@@ -955,7 +969,7 @@ fn test_claim(
         why: format!("{fact}.\n{register}"),
         strip: format!("--test {test}"),
         whose,
-        lift: lift.to_owned(),
+        converter: converter.to_owned(),
     }
 }
 
@@ -1066,7 +1080,7 @@ impl Runner {
         let marks = cases::marks(&a);
         // Go: appending to unclaimed, then keep.
         let mut add = |c: Claim, section: &str| {
-            if let Some(l) = strip_keeps(&marks, section, cx.file_lifts) {
+            if let Some(l) = strip_keeps(&marks, section, cx.file_converters) {
                 let ls = kept.entry(c.clone()).or_default();
                 if !ls.contains(&l) {
                     ls.push(l);
@@ -1088,7 +1102,7 @@ impl Runner {
                     ),
                     strip: format!("--perturbation {name}"),
                     whose: format!("the sections under perturbation/{name}/"),
-                    lift: String::new(),
+                    converter: String::new(),
                 };
                 add(c, &s.name);
                 continue;
@@ -1112,8 +1126,8 @@ impl Runner {
                 if !cx.products.contains(l) {
                     let c = test_claim(
                         format!("{VIA}/{l}"),
-                        format!("no file lift named {l} runs over the corpus {corpus}"),
-                        "If a file lift should write them, register it",
+                        format!("no file converter named {l} runs over the corpus {corpus}"),
+                        "If a file converter should write them, register it",
                         l,
                         format!("{l}'s sections"),
                         l,
@@ -1142,18 +1156,19 @@ impl Runner {
                 ));
                 continue;
             }
-            // Whether a gaps line keeps strip from removing a lift's product
-            // turns on whether the lift is a file lift, so while the
-            // registries differ on that, the advice waits on them.
-            if !ls.is_empty() && cx.disputed.contains(c.lift.as_str()) {
+            // Whether a gaps line keeps strip from removing a converter's
+            // product turns on whether the converter is a file converter,
+            // so while the registries differ on that, the advice waits on
+            // them.
+            if !ls.is_empty() && cx.disputed.contains(c.converter.as_str()) {
                 let keeps = if let [l] = ls.as_slice() {
                     format!("{l}, which marks a case of theirs, keeps")
                 } else {
                     format!("{}, which mark cases of theirs, keep", and_list(ls))
                 };
                 t.error(format_args!(
-                    "{rel}: no registry claims {sections}: {}. If not, first settle whether {} is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether {keeps} strip from removing them.",
-                    c.why, c.lift
+                    "{rel}: no registry claims {sections}: {}. If not, first settle whether {} is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether {keeps} strip from removing them.",
+                    c.why, c.converter
                 ));
                 continue;
             }
@@ -1184,15 +1199,15 @@ impl Runner {
 /// removing an archive's section, as strip reads the archive's cases: the
 /// line that marks the case the section is part of, or `None` when none
 /// does. `marks` are the cases the archive's gaps lines mark, and
-/// `file_lifts` says which tests over its corpus are file lifts. Go:
-/// stripKeeps, returning `(string, bool)`.
+/// `file_converters` says which tests over its corpus are file converters.
+/// Go: stripKeeps, returning `(string, bool)`.
 fn strip_keeps(
     marks: &BTreeMap<cases::Case, cases::Mark>,
     section: &str,
-    file_lifts: &BTreeMap<String, bool>,
+    file_converters: &BTreeMap<String, bool>,
 ) -> Option<String> {
     let c = cases::of(section)?;
-    if !cases::part(section, file_lifts) {
+    if !cases::part(section, file_converters) {
         return None;
     }
     let m = marks.get(&c)?;

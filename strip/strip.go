@@ -4,12 +4,12 @@
 // command does. A person runs it; no update does, and no package's tests
 // run it as hypercase.Test runs them.
 //
-// It tells the sections apart by name alone, as [archive.HandWritten]
-// does: it reads no registry and runs no Go. The sections of a case a
-// gap marks are left in place unless the selection says to strip them
-// too. Whether a via/<test>/… section is part of a case turns on whether
-// the test is a file lift, which no name tells, so the caller says what it
-// knows in [Selection.FileLifts].
+// It tells the sections apart by name alone, as [archive.HandWritten] does:
+// it reads no registry and runs no Go. The sections of a case a gap marks
+// are left in place unless the selection says to strip them too. Whether a
+// via/<test>/… section is part of a case turns on whether the test is a
+// file converter, which no name tells, so the caller says what it knows in
+// [Selection.FileConverters].
 //
 // The package doesn't import testing.
 package strip
@@ -39,16 +39,16 @@ type Selection struct {
 	Perturbation string
 	// Gaps strips the sections of cases a gap marks too.
 	Gaps bool
-	// FileLifts says, of the tests over the archive's corpus that the
-	// caller knows, which are file lifts: true for a file lift, false
-	// for any other test. A via/<test>/… section is a file lift's
-	// product, part of the lift's case, and of no other test's. So a
-	// case a gap marks keeps its via/<test>/… unless FileLifts
-	// gives its test false, and then that section is removed like one of
-	// no case. A test FileLifts doesn't name may be a file lift, so its
-	// case keeps its via/<test>/… when a gap marks it. nil knows
-	// no test.
-	FileLifts map[string]bool
+	// FileConverters says, of the tests over the archive's corpus that the
+	// caller knows, which are file converters: true for a file converter,
+	// false for any other test. A via/<test>/… section is a file
+	// converter's product, part of the converter's case, and of no other
+	// test's. So a case a gap marks keeps its via/<test>/… unless
+	// FileConverters gives its test false, and then that section is removed
+	// like one of no case. A test FileConverters doesn't name may be a file
+	// converter, so its case keeps its via/<test>/… when a gap marks it.
+	// nil knows no test.
+	FileConverters map[string]bool
 }
 
 // Selects reports whether sel selects the named section: an
@@ -94,7 +94,7 @@ type Gap struct {
 	Line int
 	// Sections are the case's sections left, in archive order: its
 	// out/<Test>/…, and its via/<Test>/… unless the selection's
-	// FileLifts says the test is no file lift.
+	// FileConverters says the test is no file converter.
 	Sections []string
 }
 
@@ -109,7 +109,7 @@ func Plan(a *archive.Archive, sel Selection) Result {
 		if !selected(s.Name, sel) {
 			continue
 		}
-		if c, ok := cases.Of(s.Name); ok && !sel.Gaps && cases.Part(s.Name, sel.FileLifts) {
+		if c, ok := cases.Of(s.Name); ok && !sel.Gaps && cases.Part(s.Name, sel.FileConverters) {
 			if m, ok := marked[c]; ok {
 				i, seen := gaps[c]
 				if !seen {

@@ -48,8 +48,8 @@ func (r *runner) ownRegistry() registry.Registry {
 		}
 		g.Types = append(g.Types, rt)
 	}
-	for _, l := range r.lifts {
-		g.Lifts = append(g.Lifts, registry.Lift{
+	for _, l := range r.converters {
+		g.Converters = append(g.Converters, registry.Converter{
 			Name:         l.name,
 			Description:  l.description,
 			Input:        goTypeName(l.in),
@@ -63,7 +63,7 @@ func (r *runner) ownRegistry() registry.Registry {
 		})
 	}
 	for _, c := range r.tests {
-		if c.lift != nil {
+		if c.converter != nil {
 			continue
 		}
 		consumes := goTypeName(c.consumes)

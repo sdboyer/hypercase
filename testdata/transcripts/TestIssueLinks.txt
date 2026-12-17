@@ -7,7 +7,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo-links
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -33,7 +33,7 @@ $ cat testdata/hypercase.json
       "perturbations": []
     }
   ],
-  "lifts": [],
+  "converters": [],
   "suites": [
     {
       "name": "echo",
@@ -45,7 +45,7 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,

@@ -1177,7 +1177,7 @@ inputs by, stays empty until step 12:
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,
@@ -1200,7 +1200,7 @@ inputs by, stays empty until step 12:
   ],
   "properties": [],
   "types": [],
-  "lifts": [],
+  "converters": [],
   "suites": [
     {
       "name": "evaluate",
@@ -1212,7 +1212,7 @@ inputs by, stays empty until step 12:
       "paths": [
         {
           "corpus": "sheet",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,
@@ -1490,7 +1490,7 @@ var SheetType = decl.Type[Sheet]{
 	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 }
 
-var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
+var Parse = hypercase.Converter[Sheet, *sheet.Parsed]{
 	Name:        "parse",
 	Description: "Parses every cell.",
 	Outputs: []decl.Output{
@@ -1508,7 +1508,7 @@ var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
 	},
 }
 
-var Resolve = hypercase.Lift[*sheet.Parsed, *sheet.Graph]{
+var Resolve = hypercase.Converter[*sheet.Parsed, *sheet.Graph]{
 	Name:        "resolve",
 	Description: "Orders the cells so that each comes after the cells it refers to.",
 	Outputs: []decl.Output{
@@ -3578,7 +3578,7 @@ var Importer = jenny.For[CSV]().New("import", func(in CSV) (jenny.Files, error) 
 	return view(sheet.ImportCSV(in, paths[0]))
 })
 
-var Import = hypercase.FileLift[CSV, Sheet]{
+var Import = hypercase.FileConverter[CSV, Sheet]{
 	Name:        "import",
 	Description: "Turns each CSV field into a cell: row 1, field 2 is B1.",
 	Outputs: []decl.Output{
@@ -4679,13 +4679,13 @@ polarity came from, and one for each case that breaks a prediction, a
 <!-- source: walkthrough/sheets/step12/testdata/checks/circular.txt -->
 ```
 polarity csv/loop: P, by the predicate through import, then parse
-polarity csv/open-quote: unclassified; lifting stopped at import before the predicate
-polarity csv/past-xfd: unclassified; lifting stopped at import before the predicate
+polarity csv/open-quote: unclassified; converting stopped at import before the predicate
+polarity csv/past-xfd: unclassified; converting stopped at import before the predicate
 polarity csv/prices: anti-P, by the predicate through import, then parse
-polarity csv/stray-quote: unclassified; lifting stopped at import before the predicate
-polarity csv/wrapped: unclassified; lifting stopped at parse before the predicate
-polarity sheet/blank: unclassified; lifting stopped at parse before the predicate
-polarity sheet/directory: unclassified; lifting stopped at parse before the predicate
+polarity csv/stray-quote: unclassified; converting stopped at import before the predicate
+polarity csv/wrapped: unclassified; converting stopped at parse before the predicate
+polarity sheet/blank: unclassified; converting stopped at parse before the predicate
+polarity sheet/directory: unclassified; converting stopped at parse before the predicate
 polarity sheet/divide/perturbation/looped: P, by the predicate through parse
 polarity sheet/divide/perturbation/renamed: anti-P, by the predicate through parse
 polarity sheet/divide: anti-P, by the predicate through parse
@@ -4697,16 +4697,16 @@ polarity sheet/loop: P, stated and by the predicate through parse
 polarity sheet/missing/perturbation/renamed: neither, by the predicate through parse
 polarity sheet/missing: neither, by the predicate through parse
 polarity sheet/negative/perturbation/looped: P, by the predicate through parse
-polarity sheet/negative/perturbation/renamed: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative/perturbation/renamed parse)
-polarity sheet/negative/variant/doubled: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative/variant/doubled parse)
-polarity sheet/negative/variant/summed: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative/variant/summed parse)
-polarity sheet/negative: unclassified; lifting stopped at parse before the predicate (known gap: sheet/negative parse)
-polarity sheet/notes-directory: unclassified; lifting stopped at parse before the predicate
-polarity sheet/notes: unclassified; lifting stopped at parse before the predicate
+polarity sheet/negative/perturbation/renamed: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/perturbation/renamed parse)
+polarity sheet/negative/variant/doubled: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/variant/doubled parse)
+polarity sheet/negative/variant/summed: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/variant/summed parse)
+polarity sheet/negative: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative parse)
+polarity sheet/notes-directory: unclassified; converting stopped at parse before the predicate
+polarity sheet/notes: unclassified; converting stopped at parse before the predicate
 polarity sheet/prices/perturbation/looped: P, by the predicate through parse
 polarity sheet/prices/perturbation/renamed: anti-P, by the predicate through parse
 polarity sheet/prices: anti-P, by the predicate through parse
-polarity sheet/stray: unclassified; lifting stopped at parse before the predicate
+polarity sheet/stray: unclassified; converting stopped at parse before the predicate
 polarity sheet/twice/perturbation/looped: P, by the predicate through parse
 polarity sheet/twice/perturbation/renamed: anti-P, by the predicate through parse
 polarity sheet/twice/variant/cycle-missing: neither, by the predicate through parse

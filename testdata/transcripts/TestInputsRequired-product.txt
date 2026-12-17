@@ -1,20 +1,20 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # inputs-none-product-a
-    the lift import declares the product file parse/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file resolve/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file evaluate/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file evaluate/out/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file quote/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file names/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file inputs/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file list/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file parse/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file resolve/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file evaluate/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file evaluate/out/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file quote/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file names/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file inputs/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file list/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:
         import ran
@@ -37,22 +37,22 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # inputs-none-product-a
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # inputs-none-product-b
-    the lift import declares the product file parse/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file resolve/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file evaluate/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file evaluate/out/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file quote/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file names/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file inputs/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file list/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file parse/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file resolve/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file evaluate/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file evaluate/out/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file quote/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file names/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file inputs/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file list/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
     what ran, in order:
         import ran
         parse ran on prices
@@ -76,22 +76,22 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # inputs-none-product-b
 FAIL
 [exit 1]
 $ go test  # inputs-none-product-a
-    the lift import declares the product file parse/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file resolve/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file evaluate/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file evaluate/out/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file quote/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file names/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file inputs/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file list/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file parse/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file resolve/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file evaluate/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file evaluate/out/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file quote/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file names/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file inputs/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file list/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
     what ran, in order:
         import ran
         parse ran on prices
@@ -113,22 +113,22 @@ $ go test  # inputs-none-product-a
 FAIL
 [exit 1]
 $ go test ./b  # inputs-none-product-b
-    the lift import declares the product file parse/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file resolve/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file evaluate/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file evaluate/out/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file quote/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file names/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file inputs/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
-    the lift import declares the product file list/* with no Inputs.
-        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file parse/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file resolve/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file evaluate/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file evaluate/out/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file quote/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file names/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file inputs/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
+    the converter import declares the product file list/* with no Inputs.
+        State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.
     what ran, in order:
         parse ran on prices
         resolve ran on prices

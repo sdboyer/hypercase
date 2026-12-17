@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -30,7 +30,7 @@
       ]
     }
   ],
-  "lifts": [
+  "converters": [
     {
       "name": "parse",
       "description": "Reads each cell of the sheet, and the cells each formula refers to.",
@@ -44,7 +44,7 @@
       "paths": [
         {
           "corpus": "cells",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
@@ -69,7 +69,7 @@
       "paths": [
         {
           "corpus": "cells",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -95,7 +95,7 @@
       "paths": [
         {
           "corpus": "cells",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse"
           ]
@@ -121,7 +121,7 @@
       "paths": [
         {
           "corpus": "cells",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -152,7 +152,7 @@
           "paths": [
             {
               "corpus": "cells",
-              "lifts": [
+              "converters": [
                 "parse"
               ]
             }

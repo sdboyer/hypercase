@@ -2268,20 +2268,20 @@ const STARTS: &[(&str, &[&str])] = &[
 /// free. A function is named as [`Func::key`] names it, and a message as
 /// [`message`] gives it. Go: messageSites, each of whose rows is one here,
 /// under the function that ports the one Go lists it under, but those of
-/// Go's testing values. Go lists where the package passes, keeps or uses
-/// a testing.TB, or a T, which embeds one, and runT's report of a
-/// cleanup's panic past a Goexit through that embedded testing.TB: a T
-/// here holds no handle, so none of these is a site. And Go's
-/// runner.stopped skips a case past a lift that returned no product and no
-/// error, which a Rust lift can't: its run returns one or the other.
+/// Go's testing values. Go lists where the package passes, keeps or uses a
+/// testing.TB, or a T, which embeds one, and runT's report of a cleanup's
+/// panic past a Goexit through that embedded testing.TB: a T here holds no
+/// handle, so none of these is a site. And Go's runner.stopped skips a case
+/// past a converter that returned no product and no error, which a Rust
+/// converter can't: its run returns one or the other.
 const MESSAGE_SITES: &[(&str, &[Row])] = &[
     (
-        "AnInput::run_lift_cleanups",
+        "AnInput::run_converter_cleanups",
         &[
             (
                 "error",
-                "A cleanup of the lift {} on {} panicked: {}",
-                "a lift's cleanup's panic, on the input's Go test, past every case of the input",
+                "A cleanup of the converter {} on {} panicked: {}",
+                "a converter's cleanup's panic, on the input's Go test, past every case of the input",
             ),
             ("log", "stack of the panic: {}", "the stack of that panic"),
         ],
@@ -2361,8 +2361,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. If not, first settle whether {} is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether {keeps} strip from removing them.",
-                "sections no registry claims, of a lift the registries differ on, in the root-package check",
+                "{rel}: no registry claims {sections}: {}. If not, first settle whether {} is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether {keeps} strip from removing them.",
+                "sections no registry claims, of a converter the registries differ on, in the root-package check",
             ),
             (
                 "error",
@@ -2396,8 +2396,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the lift {} declares the product file {} with no description. Add one: it says what the files hold, in prose.",
-                "a lift's product file declared with no description",
+                "the converter {} declares the product file {} with no description. Add one: it says what the files hold, in prose.",
+                "a converter's product file declared with no description",
             ),
             (
                 "error",
@@ -2471,8 +2471,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the file lift {}'s product, {}, is a corpus type the package doesn't register. Register the corpus type, whose input view the lift's product is.",
-                "a file lift's product, a corpus type the package doesn't register",
+                "the file converter {}'s product, {}, is a corpus type the package doesn't register. Register the corpus type, whose input view the converter's product is.",
+                "a file converter's product, a corpus type the package doesn't register",
             ),
             (
                 "log",
@@ -2501,8 +2501,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the lift {} declares the product file {} with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.",
-                "a lift's product file declared with no Inputs",
+                "the converter {} declares the product file {} with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.",
+                "a converter's product file declared with no Inputs",
             ),
             (
                 "error",
@@ -2600,17 +2600,17 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}: {} There must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.",
+                "from the corpus type {}, of testdata/{}/, {}, which {}, is reached {how}: {} There must be exactly one path to each type a test consumes. Remove a converter, or give the paths distinct product types.",
                 "a type reached by more than one path, before any case runs",
             ),
             (
                 "error",
-                "{} fs.FS, which no corpus type is. A lift consumes a corpus type, for the raw trees, or a stage another lift reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.",
+                "{} fs.FS, which no corpus type is. A converter consumes a corpus type, for the raw trees, or a stage another converter reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.",
                 "a test that consumes fs.FS, before any case runs",
             ),
             (
                 "error",
-                "{} {}, which no registered corpus type reaches. Register the lift that produces it, or the corpus type.",
+                "{} {}, which no registered corpus type reaches. Register the converter that produces it, or the corpus type.",
                 "a type no corpus type reaches, before any case runs",
             ),
             (
@@ -2685,8 +2685,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the lift {name} is used by {}, and no package owns it, so its error is recorded nowhere.{untested} {fix}",
-                "a lift packages use and no package owns, in the root-package check",
+                "the converter {name} is used by {}, and no package owns it, so its error is recorded nowhere.{untested} {fix}",
+                "a converter packages use and no package owns, in the root-package check",
             ),
             (
                 "error",
@@ -2720,8 +2720,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the registries that own or use the lift {name} differ in {}: {} Every package that owns or uses a lift registers one declaration of it: {why}. Declare the lift once, in a package the others import, and register that declaration. {stale}",
-                "a lift's differing registry entries, in the root-package check",
+                "the registries that own or use the converter {name} differ in {}: {} Every package that owns or uses a converter registers one declaration of it: {why}. Declare the converter once, in a package the others import, and register that declaration. {stale}",
+                "a converter's differing registry entries, in the root-package check",
             ),
             (
                 "error",
@@ -2851,43 +2851,43 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where {} holds no {}, the lift's outcome, which the cases past it read in a normal run.",
-                "a case before which lifting stopped at a lift with no committed outcome, which it skips: it fails nothing",
+                "{}: converting stopped at {}, on {}'s path, where {} holds no {}, the converter's outcome, which the cases past it read in a normal run.",
+                "a case before which converting stopped at a converter with no committed outcome, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: the lift {}, on {}'s path, has the committed outcome {}, in {}, {}, which records that lifting stopped at {}.",
-                "a case past a file lift whose committed outcome records that lifting stopped at another lift, which it skips: it fails nothing",
+                "{}: the converter {}, on {}'s path, has the committed outcome {}, in {}, {}, which records that converting stopped at {}.",
+                "a case past a file converter whose committed outcome records that converting stopped at another converter, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where {}, {}, records the lift's outcome as {}.",
-                "a case before which lifting stopped at a file lift by its committed outcome, which it skips: it fails nothing",
+                "{}: converting stopped at {}, on {}'s path, where {}, {}, records the converter's outcome as {}.",
+                "a case before which converting stopped at a file converter by its committed outcome, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where the lift returned an error, so it has no product for the input, and {}, {}, records the error.",
-                "a case before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing",
+                "{}: converting stopped at {}, on {}'s path, where the converter returned an error, so it has no product for the input, and {}, {}, records the error.",
+                "a case before which converting stopped at a converter whose committed error matches, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where the lift returned an error, so it has no product for the input.",
-                "a case before which lifting stopped at a lift that returned an error no section records yet, as in an update, which it skips: it fails nothing",
+                "{}: converting stopped at {}, on {}'s path, where the converter returned an error, so it has no product for the input.",
+                "a case before which converting stopped at a converter that returned an error no section records yet, as in an update, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where {}, {}, records the lift's error.",
-                "a case before which lifting stopped at a file lift by its committed error, which it skips: it fails nothing",
+                "{}: converting stopped at {}, on {}'s path, where {}, {}, records the converter's error.",
+                "a case before which converting stopped at a file converter by its committed error, which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where the lift has no product for the input: its run ended before it returned.",
-                "a case before which lifting stopped at a lift whose run ended through FailNow, which the lift's own case reports, and which it skips: it fails nothing",
+                "{}: converting stopped at {}, on {}'s path, where the converter has no product for the input: its run ended before it returned.",
+                "a case before which converting stopped at a converter whose run ended through FailNow, which the converter's own case reports, and which it skips: it fails nothing",
             ),
             (
                 "skip",
-                "{}: lifting stopped at {}, on {}'s path, where the lift panicked on the input.",
-                "a case before which lifting stopped at a lift that panicked, which the lift's own case reports, and which it skips: it fails nothing",
+                "{}: converting stopped at {}, on {}'s path, where the converter panicked on the input.",
+                "a case before which converting stopped at a converter that panicked, which the converter's own case reports, and which it skips: it fails nothing",
             ),
         ],
     ),
@@ -2896,13 +2896,13 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the lift {name} is used by {} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {}'s cases past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
-                "a lift used from a corpus its owner doesn't run it over, in the root-package check",
+                "the converter {name} is used by {} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "a converter used from a corpus its owner doesn't run it over, in the root-package check",
             ),
             (
                 "error",
-                "the lift {name} is used by {} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {}'s cases past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either {} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {}'s. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
-                "a lift used by a path other than its owner's, in the root-package check",
+                "the converter {name} is used by {} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "a converter used by a path other than its owner's, in the root-package check",
             ),
         ],
     ),

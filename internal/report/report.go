@@ -135,10 +135,11 @@ type Change struct {
 	Before, After string
 	// Files are the case's other files that were added, changed or removed,
 	// or whose reverse maps alone changed, by path, then, for a file
-	// lift's case, its product's, by path. Its inputs file is none of them.
+	// converter's case, its product's, by path. Its inputs file is none of
+	// them.
 	Files []FileChange
 	// Inputs is how its inputs file changed, as a file's How says: added,
-	// changed or removed, or "" where it didn't. Of a file lift's case
+	// changed or removed, or "" where it didn't. Of a file converter's case
 	// whose product the report leaves out, its product's maps aren't
 	// compared.
 	Inputs string
@@ -167,9 +168,9 @@ type Change struct {
 }
 
 // A FileChange is one file of a case that changed, by its path under the
-// test's directory, or, for a file of a file lift's product, by its
-// path from the input's via/, as via/<lift>/<path>: its bytes, with a line
-// diff from A to B, or its reverse map alone.
+// test's directory, or, for a file of a file converter's product, by its
+// path from the input's via/, as via/<converter>/<path>: its bytes, with a
+// line diff from A to B, or its reverse map alone.
 type FileChange struct {
 	// Path is the file's path in its case's out/ directory, or, for a
 	// file of the case's product, Product, its path under via/, which

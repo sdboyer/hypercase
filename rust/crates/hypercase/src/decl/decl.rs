@@ -9,8 +9,8 @@ use jenny::quote::quote;
 use super::CorpusView;
 use crate::archive::{Name, View};
 
-/// hypercase's error: what the code under test returns, which a test
-/// writes with [`T::write_error`](crate::T::write_error), what a lift's run
+/// hypercase's error: what the code under test returns, which a test writes
+/// with [`T::write_error`](crate::T::write_error), what a converter's run
 /// returns when its input has no product, and what a classifier, an inputs
 /// map or a corpus check returns when it fails. Any Rust error converts
 /// into it, with `?` or `into`, and so does a string. Its `Display` is its
@@ -26,12 +26,12 @@ pub type Error = Box<dyn std::error::Error + Send + Sync + 'static>;
 ///
 /// Its hooks, `render_error`, `codes` and `positions`, each receive an
 /// error that a test wrote with [`T::write_error`](crate::T::write_error),
-/// or that a lift's run returned, as it was given: an [`Error`]. A hook
-/// finds an error type of its own with `downcast_ref`, and in the errors an
-/// error wraps through `source`, where Go's uses errors.As or errors.Is. A
-/// file lift's run that returns jenny's error, a [`jenny::Error`],
-/// returns what its jenny's generator returned inside jenny's wrapping,
-/// which Go's errors.As follows through Unwrap: there,
+/// or that a converter's run returned, as it was given: an [`Error`]. A
+/// hook finds an error type of its own with `downcast_ref`, and in the
+/// errors an error wraps through `source`, where Go's uses errors.As or
+/// errors.Is. A file converter's run that returns jenny's error, a
+/// [`jenny::Error`], returns what its jenny's generator returned inside
+/// jenny's wrapping, which Go's errors.As follows through Unwrap: there,
 /// `downcast_ref::<jenny::Error>()` gives it, and [`jenny::Error::find`] is
 /// Go's errors.As over it.
 ///
@@ -71,27 +71,28 @@ pub struct Project {
     /// root.
     pub update_var: UpdateVar,
     /// Renders an error that a test wrote with
-    /// [`T::write_error`](crate::T::write_error), or that a lift's run
+    /// [`T::write_error`](crate::T::write_error), or that a converter's run
     /// returned, for the case's error.txt. It receives the case's input
     /// view, so it can quote the input the error points at, and the error,
     /// and what it returns ends with a newline. Without it, error.txt is
     /// the error's text and a newline. A panic's error.txt is never
     /// rendered: it is the panic value.
     pub render_error: Option<RenderErrorFn>,
-    /// The codes of an error that a test wrote or a lift returned, for the
-    /// codes line of the case's outcome, sorted, each once. A code is not
-    /// empty, and has no space, semicolon, carriage return or newline.
+    /// The codes of an error that a test wrote or a converter returned, for
+    /// the codes line of the case's outcome, sorted, each once. A code is
+    /// not empty, and has no space, semicolon, carriage return or newline.
     /// Without it, an outcome has no codes line.
     pub codes: Option<CodesFn>,
-    /// Where in the case's input view an error that a test wrote or a lift
-    /// returned points: the ranges of an error.txt whose declaration states
-    /// [`Inputs::FromPositions`]. It receives that view, the one
-    /// `render_error` receives, so it can read what turns a position into a
-    /// path in the view, such as a file that names the root the error's
-    /// positions are under. It may be called for such an error.txt on any
-    /// run of its case, so it is a function of its arguments alone. Every
-    /// package that registers such a declaration, owned or used, supplies
-    /// it. A panic's error.txt has no error to give it, and so no ranges.
+    /// Where in the case's input view an error that a test wrote or a
+    /// converter returned points: the ranges of an error.txt whose
+    /// declaration states [`Inputs::FromPositions`]. It receives that view,
+    /// the one `render_error` receives, so it can read what turns a
+    /// position into a path in the view, such as a file that names the root
+    /// the error's positions are under. It may be called for such an
+    /// error.txt on any run of its case, so it is a function of its
+    /// arguments alone. Every package that registers such a declaration,
+    /// owned or used, supplies it. A panic's error.txt has no error to give
+    /// it, and so no ranges.
     pub positions: Option<PositionsFn>,
     /// Links from the text that names an issue, in a gaps line or a
     /// description, to the issue: one per issue tracker the project's gaps
@@ -144,7 +145,7 @@ fn env_var_name(s: &str) -> bool {
 
 /// A span of lines in one file of a case's input view: the view
 /// [`Project::render_error`] receives, the input's view with its variant's
-/// overlay laid over it, or, past a file lift, the last one's product.
+/// overlay laid over it, or, past a file converter, the last one's product.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Range {
     /// The file's slash path in the view: sheet/A1.
@@ -162,13 +163,13 @@ pub struct Range {
 #[derive(Clone)]
 pub enum Inputs {
     /// A map of each file to its ranges. It receives one output file, by
-    /// its path under the test's directory, or, for a file lift's
+    /// its path under the test's directory, or, for a file converter's
     /// product, by its path in the product, and the case's input view, the
-    /// one [`Project::render_error`] receives, which past a file lift is
-    /// the last one's product; for a file lift's own declarations, it is
-    /// the lift's input view. It is called for each file of each run of
-    /// the case, so it is a function of its arguments alone. An error.txt
-    /// declaration takes none. Go: InputsFunc.
+    /// one [`Project::render_error`] receives, which past a file converter
+    /// is the last one's product; for a file converter's own declarations,
+    /// it is the converter's input view. It is called for each file of each
+    /// run of the case, so it is a function of its arguments alone. An
+    /// error.txt declaration takes none. Go: InputsFunc.
     Func(InputsFn),
     /// Each of the declaration's files depends on the whole input view. It
     /// is the explicit escape from a map, and the case's inputs file says

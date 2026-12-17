@@ -28,7 +28,7 @@ var parser = jenny.For[Sheet]().New("parse", func(in Sheet) (jenny.Files, error)
 	return tutorial.Files(sheet.ParseTableFS(in))
 })
 
-var parse = hypercase.FileLift[Sheet, Cells]{
+var parse = hypercase.FileConverter[Sheet, Cells]{
 	Name:        "parse",
 	Description: "Parses the ASCII table into one file per non-empty cell.",
 	Outputs: []decl.Output{

@@ -31,7 +31,7 @@ import (
 // test stops it.
 //
 // T's Skip, Skipf and SkipNow fail the case: a probe decides which inputs
-// are for a suite, and a lift has no probe. Each ends the test's run.
+// are for a suite, and a converter has no probe. Each ends the test's run.
 //
 // T.Run and T.Parallel panic, and fail the case whether or not a gap
 // marks it: hypercase expands inputs and tests itself, so a subtest or a
@@ -46,18 +46,18 @@ import (
 // they come, so on a known gap, whose failure and files are compared,
 // the test orders them. The run's goroutines finish before it returns, and
 // a suite's cleanups run then: once they have, a call of T's that writes
-// panics. Cleanup says when a lift's run.
+// panics. Cleanup says when a converter's run.
 type T struct {
 	testing.TB
 
-	archive string
-	test    string // the test's name
-	isLift  bool   // a lift's test
-	stated  []string
-	flaw    func(name string) (decl.Flaw, bool) // nil for a lift another package owns
+	archive     string
+	test        string // the test's name
+	isConverter bool   // a converter's test
+	stated      []string
+	flaw        func(name string) (decl.Flaw, bool) // nil for a converter another package owns
 
 	// ctx is a suite's Context, which cancel cancels just before its
-	// cleanups run. A lift has neither: its Context is its input's Go
+	// cleanups run. A converter has neither: its Context is its input's Go
 	// test's, which runs its cleanups.
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -93,9 +93,9 @@ type wrote struct {
 // newT is the T of one run of a test on an input: tb is the Go test it
 // embeds, stated the flaws the input states, and flaw finds a
 // flaw the package registers, by name.
-func newT(tb testing.TB, archive, test string, isLift bool, stated []string, flaw func(string) (decl.Flaw, bool)) *T {
-	t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, flaw: flaw, reads: map[string]bool{}}
-	if !isLift {
+func newT(tb testing.TB, archive, test string, isConverter bool, stated []string, flaw func(string) (decl.Flaw, bool)) *T {
+	t := &T{TB: tb, archive: archive, test: test, isConverter: isConverter, stated: stated, flaw: flaw, reads: map[string]bool{}}
+	if !isConverter {
 		t.ctx, t.cancel = context.WithCancel(tb.Context())
 	}
 	return t
@@ -124,8 +124,8 @@ func (t *T) lock(what string) {
 	if t.returned {
 		t.mu.Unlock()
 		msg := fmt.Sprintf("hypercase: %s came on the T of %s on %s after its run returned. Wait for the goroutines the run starts before it returns.", what, t.test, t.archive)
-		if t.isLift {
-			msg += " A lift's cleanups run when its input's Go test ends, after the lift's verdict, so they call nothing of T's that writes."
+		if t.isConverter {
+			msg += " A converter's cleanups run when its input's Go test ends, after the converter's verdict, so they call nothing of T's that writes."
 		}
 		panic(msg)
 	}
@@ -142,9 +142,9 @@ func (t *T) fault(body, advice string) {
 
 // WriteFile writes a file of the case, at a slash path under the test's
 // directory, out/<test>/. The test's Outputs declare it, and an update
-// writes it as the case's golden. A lift writes its files as a suite's test
-// does, a rendering of its product among them: they are its own case's,
-// and never part of its product, which is what its Run returns.
+// writes it as the case's golden. A converter writes its files as a suite's
+// test does, a rendering of its product among them: they are its own
+// case's, and never part of its product, which is what its Run returns.
 func (t *T) WriteFile(path string, data []byte) {
 	t.lock("a call of WriteFile")
 	defer t.mu.Unlock()
@@ -155,15 +155,15 @@ func (t *T) WriteFile(path string, data []byte) {
 // error.txt: through the project's RenderError, with the ranges of its
 // inputs file from the project's Positions, where error.txt's declaration
 // states decl.FromPositions, and the codes of its outcome from the
-// project's Codes. Writing an error doesn't fail the test. A test writes
-// at most one error, and never a nil one. A lift's error is the one its
-// Run returns, so a lift calls none.
+// project's Codes. Writing an error doesn't fail the test. A test writes at
+// most one error, and never a nil one. A converter's error is the one its
+// Run returns, so a converter calls none.
 func (t *T) WriteError(err error) {
 	t.lock("a call of WriteError")
 	defer t.mu.Unlock()
 	switch {
-	case t.isLift:
-		t.fault(fmt.Sprintf("The lift %s called WriteError, and a lift's error is the one its Run returns.", t.test), "Fix the lift.")
+	case t.isConverter:
+		t.fault(fmt.Sprintf("The converter %s called WriteError, and a converter's error is the one its Run returns.", t.test), "Fix the converter.")
 	case err == nil:
 		t.fault("The test called WriteError with a nil error.", "Fix the test: write the error the code under test returned, when it returned one.")
 	case t.wroteErr:
@@ -173,13 +173,13 @@ func (t *T) WriteError(err error) {
 	}
 }
 
-// Stdout returns the writer of the case's stdout.txt. A lift writes no
+// Stdout returns the writer of the case's stdout.txt. A converter writes no
 // stdout.txt.
 func (t *T) Stdout() io.Writer {
 	t.lock("a call of Stdout")
 	defer t.mu.Unlock()
-	if t.isLift {
-		t.fault(fmt.Sprintf("The lift %s called Stdout, and a lift writes no stdout.txt.", t.test), "Fix the lift: what it writes to Stderr is its stderr.txt.")
+	if t.isConverter {
+		t.fault(fmt.Sprintf("The converter %s called Stdout, and a converter writes no stdout.txt.", t.test), "Fix the converter: what it writes to Stderr is its stderr.txt.")
 		return io.Discard
 	}
 	return tWriter{t, &t.stdout, "a write to Stdout"}
@@ -204,13 +204,13 @@ func (w tWriter) Write(p []byte) (int, error) {
 // Archive returns the name of the case's archive.
 func (t *T) Archive() string { return t.archive }
 
-// Has reports whether the input states any of the flaws given, and
-// records that the test read each: the case's outcome lists the flaws
-// its test read. Each is a flaw the package registers, as it registers
-// it. A package that uses a lift another package owns needn't register
-// what the lift reads: the owner's run checks it. Registration can't see
-// what a test reads, so a call of Has is checked as it runs: one that no
-// input's run reaches is never checked.
+// Has reports whether the input states any of the flaws given, and records
+// that the test read each: the case's outcome lists the flaws its test
+// read. Each is a flaw the package registers, as it registers it. A package
+// that uses a converter another package owns needn't register what the
+// converter reads: the owner's run checks it. Registration can't see what a
+// test reads, so a call of Has is checked as it runs: one that no input's
+// run reaches is never checked.
 func (t *T) Has(flaws ...decl.Flaw) bool {
 	t.lock("a call of Has")
 	defer t.mu.Unlock()
@@ -235,10 +235,10 @@ func (t *T) Has(flaws ...decl.Flaw) bool {
 }
 
 // Calls records one call a jenny made, as jenny.Jenny.GenerateWith reports
-// it: a file lift's Run passes it to GenerateWith, as the observer of the
-// pipeline that makes its product. A call of kind jenny.Check, a check of
-// jenny's own that failed, fails the case whether or not a gap marks
-// it. A test that observes one call itself wraps Calls:
+// it: a file converter's Run passes it to GenerateWith, as the observer of
+// the pipeline that makes its product. A call of kind jenny.Check, a check
+// of jenny's own that failed, fails the case whether or not a gap marks it.
+// A test that observes one call itself wraps Calls:
 //
 //	func(c jenny.Call) { t.Calls(c); ... }
 func (t *T) Calls(c jenny.Call) {
@@ -299,19 +299,19 @@ func (t *T) Fatalf(format string, args ...any) {
 // runs before the case's files and verdict are made, so it may fail the
 // case. Its FailNow ends only that cleanup, and the rest run.
 //
-// A lift's cleanups run when its input's Go test ends, after every case
-// of the input, since the cases past the lift read its product. They
-// come after the lift's verdict, so they call nothing of T's that writes:
-// such a call panics. A panic in one, that one or any other, fails the
-// input's Go test, which reports it, and the rest run.
+// A converter's cleanups run when its input's Go test ends, after every
+// case of the input, since the cases past the converter read its product.
+// They come after the converter's verdict, so they call nothing of T's that
+// writes: such a call panics. A panic in one, that one or any other, fails
+// the input's Go test, which reports it, and the rest run.
 func (t *T) Cleanup(f func()) {
 	t.lock("a call of Cleanup")
 	defer t.mu.Unlock()
-	if t.isLift {
+	if t.isConverter {
 		t.TB.Cleanup(func() {
 			defer func() {
 				if v := recover(); v != nil {
-					t.TB.Errorf("A cleanup of the lift %s on %s panicked: %v", t.test, t.archive, v)
+					t.TB.Errorf("A cleanup of the converter %s on %s panicked: %v", t.test, t.archive, v)
 					t.TB.Logf("stack of the panic:\n%s", debug.Stack())
 				}
 			}()
@@ -323,10 +323,10 @@ func (t *T) Cleanup(f func()) {
 }
 
 // Context returns a context canceled just before the test's cleanups run,
-// as testing.T's is. A lift's is its input's Go test's, which runs the
-// lift's cleanups.
+// as testing.T's is. A converter's is its input's Go test's, which runs the
+// converter's cleanups.
 func (t *T) Context() context.Context {
-	if t.isLift {
+	if t.isConverter {
 		return t.TB.Context()
 	}
 	return t.ctx
@@ -397,8 +397,8 @@ func (t *T) fail(msg string) {
 
 func (t *T) skip(msg string) {
 	why := "A test can't skip a case: a probe decides which inputs are for a suite."
-	if t.isLift {
-		why = "A lift can't skip a case: a lift runs on every input of the type it consumes."
+	if t.isConverter {
+		why = "A converter can't skip a case: a converter runs on every input of the type it consumes."
 	}
 	if msg = strings.TrimSuffix(msg, "\n"); msg != "" {
 		msg = ": " + msg
@@ -420,7 +420,7 @@ func (t *T) failure() []byte {
 }
 
 // lookup finds a flaw the package registers, by the name of p; p
-// itself, for a lift another package owns.
+// itself, for a converter another package owns.
 func (t *T) lookup(p decl.Flaw) (decl.Flaw, bool) {
 	if t.flaw == nil {
 		return p, true

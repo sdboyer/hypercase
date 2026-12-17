@@ -28,14 +28,15 @@ pub struct Selection {
     /// Strips the sections of cases a gaps line marks too.
     pub gaps: bool,
     /// Of the tests over the archive's corpus that the caller knows, which
-    /// are file lifts: true for a file lift, false for any other test. A
-    /// `via/<test>/…` section is a file lift's product, part of the lift's
-    /// case, and of no other test's. So a case a gaps line marks keeps its
-    /// `via/<test>/…` unless file_lifts gives its test false, and then that
-    /// section is removed like one of no case. A test file_lifts doesn't
-    /// name may be a file lift, so its case keeps its `via/<test>/…` when a
-    /// gaps line marks it. `None` knows no test.
-    pub file_lifts: Option<BTreeMap<String, bool>>,
+    /// are file converters: true for a file converter, false for any other
+    /// test. A `via/<test>/…` section is a file converter's product, part
+    /// of the converter's case, and of no other test's. So a case a gaps
+    /// line marks keeps its `via/<test>/…` unless file_converters gives its
+    /// test false, and then that section is removed like one of no case. A
+    /// test file_converters doesn't name may be a file converter, so its
+    /// case keeps its `via/<test>/…` when a gaps line marks it. `None`
+    /// knows no test.
+    pub file_converters: Option<BTreeMap<String, bool>>,
 }
 
 impl Selection {
@@ -91,9 +92,9 @@ pub struct Gap {
     pub gaps: String,
     /// The line's number in `gaps`.
     pub line: usize,
-    /// The case's sections left, in archive order: its `out/<test>/…`,
-    /// and its `via/<test>/…` unless the selection's file_lifts says the
-    /// test is no file lift.
+    /// The case's sections left, in archive order: its `out/<test>/…`, and
+    /// its `via/<test>/…` unless the selection's file_converters says the
+    /// test is no file converter.
     pub sections: Vec<String>,
 }
 
@@ -102,8 +103,8 @@ pub struct Gap {
 /// check, the one kind `archive` strips.
 pub fn plan(a: &CheckedArchive, sel: &Selection) -> StripResult {
     let marked = cases::marks(a);
-    let no_lifts = BTreeMap::new();
-    let lifts = sel.file_lifts.as_ref().unwrap_or(&no_lifts);
+    let no_converters = BTreeMap::new();
+    let converters = sel.file_converters.as_ref().unwrap_or(&no_converters);
     let mut r = StripResult::default();
     // Each marked case's index in r.gaps.
     let mut gaps: HashMap<Case, usize> = HashMap::new();
@@ -113,7 +114,7 @@ pub fn plan(a: &CheckedArchive, sel: &Selection) -> StripResult {
         }
         if let Some(c) = cases::of(&s.name)
             && !sel.gaps
-            && cases::part(&s.name, lifts)
+            && cases::part(&s.name, converters)
             && let Some(m) = marked.get(&c)
         {
             let i = match gaps.get(&c) {

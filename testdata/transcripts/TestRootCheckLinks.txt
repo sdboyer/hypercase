@@ -352,16 +352,16 @@ $ go test  # strip-a
         Remove it, or replace it with a copy of what it names, if it names anything.
     testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):
           export/prices/variant/doubled list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
-          export/prices/variant/doubled parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
-          export/prices/variant/doubled resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+          export/prices/variant/doubled parse: passed; reads malformed; the converter parse of .; states []; files [inputs outcome]
+          export/prices/variant/doubled resolve: passed; reads circular dangling; the converter resolve of .; states []; files [inputs outcome]
         - script/plain evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         - script/plain list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
-        - script/plain parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
-        - script/plain resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+        - script/plain parse: passed; reads malformed; the converter parse of .; states []; files [inputs outcome]
+        - script/plain resolve: passed; reads circular dangling; the converter resolve of .; states []; files [inputs outcome]
         - script/plain/variant/more evaluate: passed; the suite evaluate of ./b; states []; files [inputs outcome values.txt]
         - script/plain/variant/more list: passed; the suite list of ./b; states []; files [files.txt inputs outcome]
-        - script/plain/variant/more parse: passed; reads malformed; the lift parse of .; states []; files [inputs outcome]
-        - script/plain/variant/more resolve: passed; reads circular dangling; the lift resolve of .; states []; files [inputs outcome]
+        - script/plain/variant/more parse: passed; reads malformed; the converter parse of .; states []; files [inputs outcome]
+        - script/plain/variant/more resolve: passed; reads circular dangling; the converter resolve of .; states []; files [inputs outcome]
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     what ran, in order:
         import ran
@@ -609,12 +609,12 @@ $ go test  # strip-a
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
     no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
-    the lift import is used by ./b, and no package owns it, so its error is recorded nowhere.
-        Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use.
-    the lift parse is used by ./b, and no package owns it, so its error is recorded nowhere.
-        Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use.
-    the lift resolve is used by ./b, and no package owns it, so its error is recorded nowhere.
-        Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use.
+    the converter import is used by ./b, and no package owns it, so its error is recorded nowhere.
+        Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.
+    the converter parse is used by ./b, and no package owns it, so its error is recorded nowhere.
+        Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.
+    the converter resolve is used by ./b, and no package owns it, so its error is recorded nowhere.
+        Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.
     testdata is a symbolic link, and a corpus root's testdata/ is a directory that holds none.
         Remove it, or replace it with a copy of what it names, if it names anything.
     testdata/checks/cases.txt, the corpus check cases's findings, has no golden.

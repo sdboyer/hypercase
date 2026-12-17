@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::changes::changes_test::member_of;
 use super::super::{
-    AXIS_PATHS, AXIS_TEST_VARIANTS, AXIS_VARIANTS, Archive, BASE, BY_TYPE, Case, CaseChange,
-    Changes, Corpus, Declined, FileChange, GoneInput, GoneTest, GoneVariant, HAND_VARIANT,
-    Hypercase, Input, InputFile, KIND_APPEARED, KIND_BYTES, KIND_DISAPPEARED, KIND_GAP,
-    KIND_OUTCOME, KIND_RANGES, KIND_STANDING, LIFT, LINE_ADD, LINE_DEL, Line, MARK_FAILED,
+    AXIS_PATHS, AXIS_TEST_VARIANTS, AXIS_VARIANTS, Archive, BASE, BY_TYPE, CONVERTER, Case,
+    CaseChange, Changes, Corpus, Declined, FileChange, GoneInput, GoneTest, GoneVariant,
+    HAND_VARIANT, Hypercase, Input, InputFile, KIND_APPEARED, KIND_BYTES, KIND_DISAPPEARED,
+    KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, LINE_ADD, LINE_DEL, Line, MARK_FAILED,
     MARK_GAP, MARK_PASSED, Matrix, Member, MemberChange, Model, NOT_RUN, PERTURBATION_VARIANT,
     Package, Path, Perturbation, Reach, Row, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NA,
     STAND_NO_OUTCOME, STAND_NONE, STAND_STOPPED, STAND_UNREACHED, STAND_UNRECORDED, SUITE, Section,
@@ -38,11 +38,11 @@ pub(crate) fn text(s: &str) -> Text {
     }])
 }
 
-/// A path from a corpus through lifts.
-pub(crate) fn path(corpus: &str, lifts: &[&str]) -> Path {
+/// A path from a corpus through converters.
+pub(crate) fn path(corpus: &str, converters: &[&str]) -> Path {
     Path {
         corpus: corpus.to_owned(),
-        lifts: strs(lifts),
+        converters: strs(converters),
     }
 }
 
@@ -101,12 +101,12 @@ pub(crate) fn suite(name: &str, consumes: &str, corpora: &[&str], paths: Vec<Pat
     }
 }
 
-/// A lift between two types.
-fn lift(name: &str, from: &str, to: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
+/// A converter between two types.
+fn converter(name: &str, from: &str, to: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
     Test {
         from: from.to_owned(),
         to: to.to_owned(),
-        ..test(name, LIFT, corpora, paths)
+        ..test(name, CONVERTER, corpora, paths)
     }
 }
 
@@ -188,7 +188,7 @@ pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -
     }
 }
 
-/// A model of a small sheets project. Its lifts go from CSV to Sheet
+/// A model of a small sheets project. Its converters go from CSV to Sheet
 /// (import), Sheet to Parsed (parse), Parsed to Graph (resolve), and Grid
 /// to Graph (gridparse); calc consumes Sheet, format Parsed, evaluate Graph,
 /// and count the raw input view of the grid corpus. The csv corpus runs
@@ -198,7 +198,7 @@ pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -
 /// hand-written variant, broken, and looped's variant; renamed declined it,
 /// as its declined section says, and spill's variant is missing: neither it
 /// nor a declined section is there. loop has only its base, and looped
-/// declined it. empty's base is malformed, so lifting stops at parse, and
+/// declined it. empty's base is malformed, so converting stops at parse, and
 /// looped and renamed declined it for one reason. The grid corpus's wide
 /// has a gaps line on an evaluate case that doesn't exist. One package,
 /// sheets, owns the perturbations. Go: sheets.
@@ -241,22 +241,22 @@ pub(crate) fn sheets() -> Model {
                 &["sheet"],
                 vec![path("sheet", &["parse"])],
             ),
-            lift(
+            converter(
                 "gridparse",
                 "Grid",
                 "Graph",
                 &["grid"],
                 vec![path("grid", &[])],
             ),
-            lift("import", "CSV", "Sheet", &["csv"], vec![path("csv", &[])]),
-            lift(
+            converter("import", "CSV", "Sheet", &["csv"], vec![path("csv", &[])]),
+            converter(
                 "parse",
                 "Sheet",
                 "Parsed",
                 &["csv", "sheet"],
                 vec![path("csv", &["import"]), path("sheet", &[])],
             ),
-            lift(
+            converter(
                 "resolve",
                 "Parsed",
                 "Graph",
@@ -490,18 +490,19 @@ fn section_of<'a>(a: &'a mut Archive, name: &str) -> &'a mut Section {
 }
 
 /// Go: TestNewMatrixOrder. Rows grouped by corpus type and tests by the
-/// type each test consumes, both in lift order, a staircase: depth first
-/// from each type no lift reaches, by ID, so the chain CSV, Sheet, Parsed
-/// stays together, the grid corpus's raw input view comes just before its
-/// type, and Graph, which both chains reach, comes after both; in a test
-/// group, suites, then lifts; each test with one variant, itself.
+/// type each test consumes, both in converter order, a staircase: depth
+/// first from each type no converter reaches, by ID, so the chain CSV,
+/// Sheet, Parsed stays together, the grid corpus's raw input view comes
+/// just before its type, and Graph, which both chains reach, comes after
+/// both; in a test group, suites, then converters; each test with one
+/// variant, itself.
 #[test]
 fn test_new_matrix_order() {
     let m = new_matrix(&sheets());
     assert_eq!(
         m.order,
         strs(&["CSV", "Sheet", "Parsed", "raw:grid", "Grid", "Graph"]),
-        "lift order"
+        "converter order"
     );
     let mut groups = Vec::new();
     for cg in &m.test_groups {
@@ -556,9 +557,9 @@ fn test_new_matrix_order() {
     );
 }
 
-/// Go: TestNewMatrixOrderCycle. On a cycle of lifts, which a run refuses
-/// but a registry can record, the types no walk from a root reaches come
-/// after the rest, and every type is in the order once.
+/// Go: TestNewMatrixOrderCycle. On a cycle of converters, which a run
+/// refuses but a registry can record, the types no walk from a root reaches
+/// come after the rest, and every type is in the order once.
 #[test]
 fn test_new_matrix_order_cycle() {
     let m = Model {
@@ -571,21 +572,21 @@ fn test_new_matrix_order_cycle() {
         tests: vec![
             Test {
                 name: "ab".to_owned(),
-                kind: LIFT.to_owned(),
+                kind: CONVERTER.to_owned(),
                 from: "A".to_owned(),
                 to: "B".to_owned(),
                 ..Test::default()
             },
             Test {
                 name: "ba".to_owned(),
-                kind: LIFT.to_owned(),
+                kind: CONVERTER.to_owned(),
                 from: "B".to_owned(),
                 to: "A".to_owned(),
                 ..Test::default()
             },
             Test {
                 name: "rs".to_owned(),
-                kind: LIFT.to_owned(),
+                kind: CONVERTER.to_owned(),
                 from: "R".to_owned(),
                 to: "S".to_owned(),
                 ..Test::default()
@@ -596,7 +597,7 @@ fn test_new_matrix_order_cycle() {
     assert_eq!(
         new_matrix(&m).order,
         strs(&["R", "S", "B", "A"]),
-        "lift order"
+        "converter order"
     );
 }
 
@@ -978,7 +979,7 @@ fn opens(standing: &str, reason: &str) -> Member {
 }
 
 /// Go: TestNewMatrixHypercases. Each hypercase has a member for each
-/// variant of its input: a case, or why it is none, stopped at a lift,
+/// variant of its input: a case, or why it is none, stopped at a converter,
 /// skipped by the probe, declined, with no outcome, or unreached, by type or
 /// because the test doesn't run over the corpus; with the cases counted and
 /// marked, and the n/a counted apart; a variant with no outcome with the
@@ -1012,7 +1013,7 @@ fn test_new_matrix_hypercases() {
         ]
     };
     let vs = strs(&[AXIS_VARIANTS]); // the axes a sheet input's hypercases expand: its variants
-    let sheet_path = |lifts: &[&str]| Some(vec![path("sheet", lifts)]);
+    let sheet_path = |converters: &[&str]| Some(vec![path("sheet", converters)]);
     let h = |test: &str| Hypercase {
         test: test.to_owned(),
         expands: vs.clone(),
@@ -1238,10 +1239,10 @@ fn gone_test(name: &str, r#type: &str) -> GoneTest {
 }
 
 /// Go: TestCompare. A variant that appears, a perturbation that no longer
-/// declines the base, a case where lifting now stops, whose known gap goes,
-/// an outcome, an expectation and an inputs file that change are each a
-/// member change of their hypercase, of the kinds the report ranks its case
-/// on, and those it doesn't, and a hypercase with none isn't listed; a
+/// declines the base, a case where converting now stops, whose known gap
+/// goes, an outcome, an expectation and an inputs file that change are each
+/// a member change of their hypercase, of the kinds the report ranks its
+/// case on, and those it doesn't, and a hypercase with none isn't listed; a
 /// hand-written variant only the base has is gone, and an input and a test
 /// only the base has are named, with their types.
 #[test]
@@ -1278,7 +1279,7 @@ fn test_compare() {
         "A1 already refers to itself\n",
     ));
     // At the base, resolve ran on divide's base, with a known gap; at the
-    // head, lifting stops at parse.
+    // head, converting stops at parse.
     base.corpora[2].rows[0].cases[1].gap = text("resolve is slow on divide (#3)");
     head.corpora[1].rows[0].cases[1] = kase("resolve", "stopped", "parse");
     let changes = [
@@ -1759,7 +1760,7 @@ fn test_compare_gone_no_variant() {
 /// view would have, raw: and the corpus's name, as raw::Sheet is for a
 /// corpus named :Sheet, isn't reached by type from that corpus: only the
 /// model's raw flag makes a type node the corpus's raw input view. The
-/// sheet corpus reaches it through a lift.
+/// sheet corpus reaches it through a converter.
 #[test]
 fn test_new_matrix_raw_flag() {
     let model = Model {
@@ -1769,7 +1770,7 @@ fn test_new_matrix_raw_flag() {
             type_node("raw::Sheet", "", false),
         ],
         tests: vec![
-            lift(
+            converter(
                 "parse",
                 "x::Sheet",
                 "raw::Sheet",
@@ -1867,8 +1868,8 @@ fn test_new_matrix_declined_not_utf8() {
 }
 
 /// Go: TestNewMatrixOrderRaw. A corpus's raw input view comes just before
-/// its corpus type, even where a type no lift reaches sorts after the view
-/// and reaches the corpus type through lifts.
+/// its corpus type, even where a type no converter reaches sorts after the
+/// view and reaches the corpus type through converters.
 #[test]
 fn test_new_matrix_order_raw() {
     let m = Model {
@@ -1880,7 +1881,7 @@ fn test_new_matrix_order_raw() {
         tests: vec![
             Test {
                 name: "import".to_owned(),
-                kind: LIFT.to_owned(),
+                kind: CONVERTER.to_owned(),
                 from: "x.CSV".to_owned(),
                 to: "x.Sheet".to_owned(),
                 ..Test::default()
@@ -1901,7 +1902,7 @@ fn test_new_matrix_order_raw() {
     assert_eq!(
         new_matrix(&m).order,
         strs(&["x.CSV", "raw:sheet", "x.Sheet"]),
-        "lift order"
+        "converter order"
     );
     // The view leaves its corpus type a root, which sorts by its own ID
     // among the roots, before raw: and after it.
@@ -1928,12 +1929,12 @@ fn test_new_matrix_order_raw() {
     assert_eq!(
         new_matrix(&m).order,
         strs(&["raw:a", "example.com/a.A", "m.M", "zz.Z"]),
-        "lift order"
+        "converter order"
     );
 }
 
-/// Go: TestNewMatrixEmpty. A model with no types has an empty lift order,
-/// a list in its JSON as every list of the model is.
+/// Go: TestNewMatrixEmpty. A model with no types has an empty converter
+/// order, a list in its JSON as every list of the model is.
 #[test]
 fn test_new_matrix_empty() {
     let data = json::marshal(&new_matrix(&Model::default())).expect("a matrix encodes");
@@ -1945,11 +1946,11 @@ fn test_new_matrix_empty() {
 }
 
 /// Go: TestNewMatrixConflict. A test that two registries claim, with the
-/// kind of either, may be a lift, of which the model has no types, so what
-/// the corpora it runs over reach past it isn't known: a test such a corpus
-/// doesn't run is not run there, not unreached by type, and its type's row
-/// group may reach every test group of a known type. Its cases are marked
-/// by their verdicts, as any test's are.
+/// kind of either, may be a converter, of which the model has no types, so
+/// what the corpora it runs over reach past it isn't known: a test such a
+/// corpus doesn't run is not run there, not unreached by type, and its
+/// type's row group may reach every test group of a known type. Its cases
+/// are marked by their verdicts, as any test's are.
 #[test]
 fn test_new_matrix_conflict() {
     let conflicted = |kind: &str| {
@@ -1963,7 +1964,7 @@ fn test_new_matrix_conflict() {
         };
         model
     };
-    for kind in [LIFT, SUITE] {
+    for kind in [CONVERTER, SUITE] {
         let m = new_matrix(&conflicted(kind));
         assert_eq!(
             hypercase(&m, PRICES_A, "format").unreached,
@@ -1976,7 +1977,7 @@ fn test_new_matrix_conflict() {
             "parse a conflicted {kind}: divide × parse"
         );
     }
-    let m = new_matrix(&conflicted(LIFT));
+    let m = new_matrix(&conflicted(CONVERTER));
     for g in &m.rows {
         if g.r#type != "CSV" && g.r#type != "Sheet" {
             continue;
@@ -2172,7 +2173,7 @@ fn test_compare_missing_declined() {
 }
 
 /// Go: TestNoProbe. A test a registry declares alone with no probe is a
-/// lift, or a suite of a registry that records it has none; one with a
+/// converter, or a suite of a registry that records it has none; one with a
 /// probe, one of a registry that doesn't say, and one two registries claim
 /// aren't.
 #[test]
@@ -2184,11 +2185,11 @@ fn test_no_probe() {
         ..Test::default()
     };
     for (test, want) in [
-        (t(LIFT, None, false), true),
+        (t(CONVERTER, None, false), true),
         (t(SUITE, Some(false), false), true),
         (t(SUITE, Some(true), false), false),
         (t(SUITE, None, false), false),
-        (t(LIFT, None, true), false),
+        (t(CONVERTER, None, true), false),
         (Test::default(), false),
     ] {
         assert_eq!(test.no_probe(), want, "{test:?}: no_probe");
@@ -2207,7 +2208,7 @@ fn test_new_matrix_no_probe_skipped() {
     let m = &h.members[0];
     assert!(
         m.standing == STAND_CASE && m.opens && h.na == 0 && h.failed == 1 && h.mark == MARK_FAILED,
-        "divide × parse, its base skipped under a lift: {h:?}, want a case the run fails"
+        "divide × parse, its base skipped under a converter: {h:?}, want a case the run fails"
     );
     let mut model = sheets();
     let c = case_of(&mut model.corpora[2].rows[0], "calc");

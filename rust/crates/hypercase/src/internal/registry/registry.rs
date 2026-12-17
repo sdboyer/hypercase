@@ -25,7 +25,7 @@ use crate::toolchain::{IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, TEST_SOURCE, TE
 // names is refused, as Go's decoder refuses it under DisallowUnknownFields.
 
 /// The version of what a registry holds. It changes on any change to that.
-pub const FORMAT: i64 = 15;
+pub const FORMAT: i64 = 16;
 
 /// A registry's file name, in its package's `testdata/` directory. Go:
 /// Name.
@@ -63,8 +63,8 @@ pub struct Registry {
     pub properties: Vec<Property>,
     /// JSON: `types`.
     pub types: Vec<Type>,
-    /// JSON: `lifts`.
-    pub lifts: Vec<Lift>,
+    /// JSON: `converters`.
+    pub converters: Vec<Converter>,
     /// JSON: `suites`.
     pub suites: Vec<Suite>,
     /// The corpus checks, hypotheses and cross-checks the package
@@ -140,34 +140,34 @@ pub struct Perturbation {
     pub owned: bool,
 }
 
-/// A registered lift, which the package owns or only uses.
+/// A registered converter, which the package owns or only uses.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
-pub struct Lift {
+pub struct Converter {
     /// JSON: `name`.
     pub name: String,
     /// JSON: `description`.
     pub description: String,
-    /// The type the lift goes from. JSON: `input`.
+    /// The type the converter goes from. JSON: `input`.
     pub input: String,
-    /// The type the lift goes to. JSON: `product`.
+    /// The type the converter goes to. JSON: `product`.
     pub product: String,
-    /// The package owns the lift's test. JSON: `owned`.
+    /// The package owns the converter's test. JSON: `owned`.
     pub owned: bool,
-    /// A file lift: its product is a corpus type's input view, which each
-    /// case commits under `via/<name>/`, beside the lift's case's files
-    /// under `out/<name>/`. JSON: `file`.
+    /// A file converter: its product is a corpus type's input view, which
+    /// each case commits under `via/<name>/`, beside the converter's case's
+    /// files under `out/<name>/`. JSON: `file`.
     pub file: bool,
-    /// The directories of the corpus types that reach the lift's input,
-    /// under the corpus root's `testdata/`. JSON: `corpora`.
+    /// The directories of the corpus types that reach the converter's
+    /// input, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
-    /// The paths of lifts the lift's input passes through, one from each of
-    /// `corpora`. JSON: `paths`.
+    /// The paths of converters the converter's input passes through, one
+    /// from each of `corpora`. JSON: `paths`.
     pub paths: Vec<Path>,
     /// JSON: `outputs`.
     pub outputs: Vec<Output>,
-    /// A file lift's product's files, by their paths under `via/<name>/`.
-    /// Any other lift's is empty. JSON: `productFiles`.
+    /// A file converter's product's files, by their paths under
+    /// `via/<name>/`. Any other converter's is empty. JSON: `productFiles`.
     pub product_files: Vec<Output>,
 }
 
@@ -186,8 +186,8 @@ pub struct Suite {
     /// The directories of the corpus types that reach the type the suite
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
-    /// The paths of lifts the suite's input passes through, one from each
-    /// of `corpora`. JSON: `paths`.
+    /// The paths of converters the suite's input passes through, one from
+    /// each of `corpora`. JSON: `paths`.
     pub paths: Vec<Path>,
     /// Whether the suite has a probe. It is an `Option` so that [`parse`]
     /// refuses a registry that doesn't say. JSON: `probe`. Go: a pointer.
@@ -199,19 +199,19 @@ pub struct Suite {
     pub classifier: Option<Classifier>,
 }
 
-/// The path of lifts a test's input passes through from one corpus type,
-/// the one path the package plans from it, or from a suite's Corpus.
+/// The path of converters a test's input passes through from one corpus
+/// type, the one path the package plans from it, or from a suite's Corpus.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
 pub struct Path {
     /// The corpus type's directory, or the suite's Corpus, under the corpus
     /// root's `testdata/`. JSON: `corpus`.
     pub corpus: String,
-    /// The path's lifts, the nearest to the test first: from a sheet to a
-    /// graph, resolve, then parse. It is empty for a test that consumes
-    /// the corpus type, and for a suite over its Corpus's raw input views.
-    /// JSON: `lifts`.
-    pub lifts: Vec<String>,
+    /// The path's converters, the nearest to the test first: from a sheet
+    /// to a graph, resolve, then parse. It is empty for a test that
+    /// consumes the corpus type, and for a suite over its Corpus's raw
+    /// input views. JSON: `converters`.
+    pub converters: Vec<String>,
 }
 
 /// A corpus check, a hypothesis or a cross-check the package registers.
@@ -228,8 +228,7 @@ pub struct Check {
     /// a cross-check. JSON: `hypothesis`, null for none.
     pub hypothesis: Option<Hypothesis>,
     /// The cross-check the check evaluates, or `None` for a corpus check or
-    /// a hypothesis. A registry of a format before 15 records none. JSON:
-    /// `crossCheck`, null for none.
+    /// a hypothesis. JSON: `crossCheck`, null for none.
     pub cross_check: Option<CrossCheck>,
 }
 
@@ -273,9 +272,9 @@ pub struct Predicate {
     /// The directories of the corpus types that reach the type it
     /// consumes, under the corpus root's `testdata/`. JSON: `corpora`.
     pub corpora: Vec<String>,
-    /// The paths of lifts the predicate's input passes through, one from
-    /// each of `corpora`: the lifts each polarity it gives followed. JSON:
-    /// `paths`.
+    /// The paths of converters the predicate's input passes through, one
+    /// from each of `corpora`: the converters each polarity it gives
+    /// followed. JSON: `paths`.
     pub paths: Vec<Path>,
 }
 
@@ -366,20 +365,20 @@ pub fn variant_flaws(
 }
 
 /// What the registries say of the tests over each corpus, by corpus and
-/// then test: whether the test is a file lift, whose `via/<test>/…` is
-/// part of its case. A test is one when any of their entries for a lift of
-/// its name over the corpus, owned or used, records a file lift. Every
-/// other test they record over the corpus, a suite or a lift, is none. So
-/// registries that disagree on a lift make it a file lift, and a known gap
-/// keeps its `via/`. The root-package check fails on each registry that
-/// makes them disagree. `hypercase strip` and the root-package check both
-/// read the registries through it, so that the check's advice on a known
-/// gap's `via/` is what strip does.
-pub fn file_lifts(regs: &[Registry]) -> BTreeMap<String, BTreeMap<String, bool>> {
-    let mut lifts: BTreeMap<String, BTreeMap<String, bool>> = BTreeMap::new();
+/// then test: whether the test is a file converter, whose `via/<test>/…` is
+/// part of its case. A test is one when any of their entries for a
+/// converter of its name over the corpus, owned or used, records a file
+/// converter. Every other test they record over the corpus, a suite or a
+/// converter, is none. So registries that disagree on a converter make it a
+/// file converter, and a known gap keeps its `via/`. The root-package check
+/// fails on each registry that makes them disagree. `hypercase strip` and
+/// the root-package check both read the registries through it, so that the
+/// check's advice on a known gap's `via/` is what strip does.
+pub fn file_converters(regs: &[Registry]) -> BTreeMap<String, BTreeMap<String, bool>> {
+    let mut converters: BTreeMap<String, BTreeMap<String, bool>> = BTreeMap::new();
     let mut test = |name: &str, file: bool, corpora: &[String]| {
         for c in corpora {
-            let b = lifts
+            let b = converters
                 .entry(c.clone())
                 .or_default()
                 .entry(name.to_owned())
@@ -391,11 +390,11 @@ pub fn file_lifts(regs: &[Registry]) -> BTreeMap<String, BTreeMap<String, bool>>
         for s in &r.suites {
             test(&s.name, false, &s.corpora);
         }
-        for l in &r.lifts {
+        for l in &r.converters {
             test(&l.name, l.file, &l.corpora);
         }
     }
-    lifts
+    converters
 }
 
 impl Registry {
@@ -421,14 +420,14 @@ impl Registry {
             t.perturbations = trs;
         }
         r.types = types;
-        let mut lifts = sorted(&r.lifts, |l| l.name.clone());
-        for l in &mut lifts {
+        let mut converters = sorted(&r.converters, |l| l.name.clone());
+        for l in &mut converters {
             l.corpora = sorted(&l.corpora, String::clone);
             l.paths = sorted(&l.paths, |p| p.corpus.clone());
             l.outputs = sorted(&l.outputs, |o| o.pattern.clone());
             l.product_files = sorted(&l.product_files, |o| o.pattern.clone());
         }
-        r.lifts = lifts;
+        r.converters = converters;
         let mut suites = sorted(&r.suites, |s| s.name.clone());
         for s in &mut suites {
             s.corpora = sorted(&s.corpora, String::clone);
@@ -505,7 +504,7 @@ impl Registry {
 /// A sorted copy of `s`, by `key`, keeping the order of elements of one
 /// key. Go: sorted, which returns a non-nil slice, so that an empty list
 /// is written as `[]`, and sortedPaths, which sorts paths by their corpus
-/// and keeps each path's lifts in their order, non-nil too.
+/// and keeps each path's converters in their order, non-nil too.
 fn sorted<T: Clone>(s: &[T], key: impl Fn(&T) -> String) -> Vec<T> {
     let mut out = s.to_vec();
     out.sort_by_key(|a| key(a));
@@ -569,9 +568,9 @@ fn head_format(data: &[u8]) -> Result<i64, jenny::Error> {
 /// Parses a registry. One of another format version is a [`FormatError`].
 /// So that every reader of today's registries reads the tests and paths
 /// the update writes, it refuses one the update couldn't have written: it
-/// lists each suite and lift under a name of its own, a test runs over
+/// lists each suite and converter under a name of its own, a test runs over
 /// each of its corpora once, and its paths are one from each, in their
-/// order, and name only lifts the registry lists, each once, never the
+/// order, and name only converters the registry lists, each once, never the
 /// test itself, and none for a suite over the raw input view; each output
 /// declaration records one of the statements of inputs, in a place
 /// registration admits it; it lists its corpus checks, an empty list for
@@ -676,11 +675,11 @@ pub fn one_match<S: AsRef<str>>(patterns: &[S], p: &str) -> Option<usize> {
 /// The output file that holds a test's error. Go: errorFile.
 const ERROR_FILE: &str = "error.txt";
 
-/// The first output declaration, a suite's, a lift's or a product file's,
-/// whose inputs the update couldn't have written: one that records none of
-/// the four statements, [`INPUTS_POSITIONS`] on a pattern that isn't
-/// error.txt or on a product file, or [`INPUTS_FUNC`] on an output pattern
-/// that matches error.txt. Registration refuses each of these. Go:
+/// The first output declaration, a suite's, a converter's or a product
+/// file's, whose inputs the update couldn't have written: one that records
+/// none of the four statements, [`INPUTS_POSITIONS`] on a pattern that
+/// isn't error.txt or on a product file, or [`INPUTS_FUNC`] on an output
+/// pattern that matches error.txt. Registration refuses each of these. Go:
 /// checkInputs.
 fn check_inputs(r: &Registry) -> Result<(), jenny::Error> {
     let check = |kind: &str, name: &str, what: &str, outs: &[Output]| -> Result<(), jenny::Error> {
@@ -725,33 +724,33 @@ fn check_inputs(r: &Registry) -> Result<(), jenny::Error> {
     for s in &r.suites {
         check("suite", &s.name, "output", &s.outputs)?;
     }
-    for l in &r.lifts {
-        check("lift", &l.name, "output", &l.outputs)?;
-        check("lift", &l.name, "product file", &l.product_files)?;
+    for l in &r.converters {
+        check("converter", &l.name, "output", &l.outputs)?;
+        check("converter", &l.name, "product file", &l.product_files)?;
     }
     Ok(())
 }
 
-/// The first name the registry lists twice among its suites and lifts,
-/// owned or used: registration refuses a second test, or lift, of one
+/// The first name the registry lists twice among its suites and converters,
+/// owned or used: registration refuses a second test, or converter, of one
 /// name. Go: checkNames.
 fn check_names(r: &Registry) -> Result<(), jenny::Error> {
-    let mut kinds: BTreeMap<&str, &str> = BTreeMap::new(); // name → "suite" or "lift"
+    let mut kinds: BTreeMap<&str, &str> = BTreeMap::new(); // name → "suite" or "converter"
     let suites = r.suites.iter().map(|s| ("suite", s.name.as_str()));
-    let lifts = r.lifts.iter().map(|l| ("lift", l.name.as_str()));
-    for (kind, name) in suites.chain(lifts) {
+    let converters = r.converters.iter().map(|l| ("converter", l.name.as_str()));
+    for (kind, name) in suites.chain(converters) {
         match kinds.get(name) {
             None => {
                 kinds.insert(name, kind);
             }
             Some(&was) if was == kind => {
                 return Err(jenny::Error::new(format!(
-                    "the registry lists the {kind} {name} twice, where each suite and lift a package registers, owned or used, has a name of its own"
+                    "the registry lists the {kind} {name} twice, where each suite and converter a package registers, owned or used, has a name of its own"
                 )));
             }
             Some(_) => {
                 return Err(jenny::Error::new(format!(
-                    "the registry lists a suite and a lift named {name}, where each suite and lift a package registers, owned or used, has a name of its own"
+                    "the registry lists a suite and a converter named {name}, where each suite and converter a package registers, owned or used, has a name of its own"
                 )));
             }
         }
@@ -759,8 +758,8 @@ fn check_names(r: &Registry) -> Result<(), jenny::Error> {
     Ok(())
 }
 
-/// The first test, suite or lift, owned or used, that the registry lists
-/// as running over one corpus twice. Go: checkCorpora.
+/// The first test, suite or converter, owned or used, that the registry
+/// lists as running over one corpus twice. Go: checkCorpora.
 fn check_corpora(r: &Registry) -> Result<(), jenny::Error> {
     let check = |kind: &str, name: &str, corpora: &[String]| -> Result<(), jenny::Error> {
         for (i, c) in corpora.iter().enumerate() {
@@ -775,8 +774,8 @@ fn check_corpora(r: &Registry) -> Result<(), jenny::Error> {
     for s in &r.suites {
         check("suite", &s.name, &s.corpora)?;
     }
-    for l in &r.lifts {
-        check("lift", &l.name, &l.corpora)?;
+    for l in &r.converters {
+        check("converter", &l.name, &l.corpora)?;
     }
     Ok(())
 }
@@ -839,11 +838,11 @@ fn check_property_names(r: &Registry) -> Result<(), jenny::Error> {
 /// property the registry doesn't list, one with no predictions, or with a
 /// prediction whose test is empty, or named twice, or that predicts
 /// nothing, and one whose predicate runs over a corpus twice, or whose
-/// paths are not one from each corpus, naming only lifts the registry
+/// paths are not one from each corpus, naming only converters the registry
 /// lists, each once. It also refuses two hypotheses whose predicates
 /// classify one property. Go: checkHypotheses.
 fn check_hypotheses(r: &Registry) -> Result<(), jenny::Error> {
-    let lifts: Vec<&str> = r.lifts.iter().map(|l| l.name.as_str()).collect();
+    let converters: Vec<&str> = r.converters.iter().map(|l| l.name.as_str()).collect();
     // property → the hypothesis whose predicate classifies it
     let mut predicated: BTreeMap<&str, &str> = BTreeMap::new();
     for c in r.checks.as_deref().unwrap_or_default() {
@@ -901,18 +900,25 @@ fn check_hypotheses(r: &Registry) -> Result<(), jenny::Error> {
                 )));
             }
         }
-        check_paths_of(&lifts, what, &c.name, false, &pred.corpora, &pred.paths)?;
+        check_paths_of(
+            &converters,
+            what,
+            &c.name,
+            false,
+            &pred.corpora,
+            &pred.paths,
+        )?;
     }
     Ok(())
 }
 
-/// The first test, suite or lift, owned or used, whose paths the update
-/// couldn't have written. Go: checkPaths.
+/// The first test, suite or converter, owned or used, whose paths the
+/// update couldn't have written. Go: checkPaths.
 fn check_paths(r: &Registry) -> Result<(), jenny::Error> {
-    let lifts: Vec<&str> = r.lifts.iter().map(|l| l.name.as_str()).collect();
+    let converters: Vec<&str> = r.converters.iter().map(|l| l.name.as_str()).collect();
     for s in &r.suites {
         check_paths_of(
-            &lifts,
+            &converters,
             "suite",
             &s.name,
             s.consumes == RAW_INPUT,
@@ -920,19 +926,26 @@ fn check_paths(r: &Registry) -> Result<(), jenny::Error> {
             &s.paths,
         )?;
     }
-    for l in &r.lifts {
-        check_paths_of(&lifts, "lift", &l.name, false, &l.corpora, &l.paths)?;
+    for l in &r.converters {
+        check_paths_of(
+            &converters,
+            "converter",
+            &l.name,
+            false,
+            &l.corpora,
+            &l.paths,
+        )?;
     }
     Ok(())
 }
 
 /// Paths the update couldn't have written, of what is named `kind` and
 /// `name`: paths not one from each of its corpora, in their order, or one
-/// that names a lift not in `lifts`, or one lift twice, or, for a test,
-/// the test itself, or that names a lift where `raw` says it runs over the
-/// raw input view. Go: checkPathsOf.
+/// that names a converter not in `converters`, or one converter twice, or,
+/// for a test, the test itself, or that names a converter where `raw` says
+/// it runs over the raw input view. Go: checkPathsOf.
 fn check_paths_of(
-    lifts: &[&str],
+    converters: &[&str],
     kind: &str,
     name: &str,
     raw: bool,
@@ -940,7 +953,7 @@ fn check_paths_of(
     paths: &[Path],
 ) -> Result<(), jenny::Error> {
     let from: Vec<String> = paths.iter().map(|p| p.corpus.clone()).collect();
-    let test = kind == "suite" || kind == "lift";
+    let test = kind == "suite" || kind == "converter";
     let noun = if test { "test" } else { "predicate" };
     if from != corpora {
         return Err(jenny::Error::new(format!(
@@ -950,29 +963,29 @@ fn check_paths_of(
         )));
     }
     for p in paths {
-        if raw && !p.lifts.is_empty() {
+        if raw && !p.converters.is_empty() {
             return Err(jenny::Error::new(format!(
-                "the {kind} {name} consumes the raw input view, and its path from testdata/{}/ names {}, where a suite over the raw input view passes through no lift",
+                "the {kind} {name} consumes the raw input view, and its path from testdata/{}/ names {}, where a suite over the raw input view passes through no converter",
                 p.corpus,
-                p.lifts.join(", ")
+                p.converters.join(", ")
             )));
         }
-        for (i, l) in p.lifts.iter().enumerate() {
+        for (i, l) in p.converters.iter().enumerate() {
             if test && l == name {
                 return Err(jenny::Error::new(format!(
-                    "the {kind} {name}'s path from testdata/{}/ names the {kind} itself, where a test's path names the lifts before it",
+                    "the {kind} {name}'s path from testdata/{}/ names the {kind} itself, where a test's path names the converters before it",
                     p.corpus
                 )));
             }
-            if !lifts.contains(&l.as_str()) {
+            if !converters.contains(&l.as_str()) {
                 return Err(jenny::Error::new(format!(
-                    "the {kind} {name}'s path from testdata/{}/ names {l}, and the registry lists no lift of that name, where every lift on a {noun}'s path is one its package registers",
+                    "the {kind} {name}'s path from testdata/{}/ names {l}, and the registry lists no converter of that name, where every converter on a {noun}'s path is one its package registers",
                     p.corpus
                 )));
             }
-            if p.lifts[..i].contains(l) {
+            if p.converters[..i].contains(l) {
                 return Err(jenny::Error::new(format!(
-                    "the {kind} {name}'s path from testdata/{}/ names {l} twice, where a {noun}'s path names each lift before it once",
+                    "the {kind} {name}'s path from testdata/{}/ names {l} twice, where a {noun}'s path names each converter before it once",
                     p.corpus
                 )));
             }
@@ -1086,7 +1099,7 @@ fn check_cross_checks(r: &Registry) -> Result<(), jenny::Error> {
 }
 
 /// The oldest format version [`parse_any`] reads. Go: Oldest.
-pub const OLDEST: i64 = 14;
+pub const OLDEST: i64 = 16;
 
 /// Parses a registry of any format version from [`OLDEST`] to [`FORMAT`],
 /// as a tool reads the registries that other revisions committed. One of an
@@ -1146,40 +1159,16 @@ struct Added {
 }
 
 /// What each format version after [`OLDEST`] added to the one before it,
-/// by its key, which a registry of an older format doesn't have. Each
-/// format's keys are in Go's `testdata/keys-<N>.txt`, which TestFormatKeys
-/// checks the table against. Go: added.
-const ADDED: &[Added] = &[Added {
-    format: 15,
-    key: "checks[].crossCheck",
-    holds: |p| p.checks.iter().flatten().any(|c| c.cross_check),
-}];
+/// by its key, which a registry of an older format doesn't have. No format
+/// after OLDEST adds a key yet. Each format's keys are in Go's
+/// `testdata/keys-<N>.txt`, which TestFormatKeys checks the table against.
+/// Go: added.
+const ADDED: &[Added] = &[];
 
 /// Which of [`ADDED`]'s keys a registry has, a key given as null included.
 /// It has a field for each key in ADDED. Go: presence.
 #[derive(Default, Deserialize)]
-#[serde(default)]
-struct Presence {
-    /// JSON: `checks`, which may be null, as Go's nil slice reads it.
-    checks: Option<Vec<CheckPresence>>,
-}
-
-/// Which of [`ADDED`]'s keys under `checks[]` a check has. Go:
-/// checkPresence, whose json.RawMessage holds a key given as null too.
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct CheckPresence {
-    /// The check has `crossCheck`, null or not.
-    #[serde(deserialize_with = "present")]
-    cross_check: bool,
-}
-
-/// That the key is there, whatever its value, null included: serde calls a
-/// field's deserializer only for a key the JSON has, and a field it
-/// doesn't call it for keeps its default, false.
-fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
-    serde::de::IgnoredAny::deserialize(d).map(|_| true)
-}
+struct Presence {}
 
 /// The type a suite over the raw input view consumes, as
 /// [`Suite::consumes`] names it: the archives of the one directory in its

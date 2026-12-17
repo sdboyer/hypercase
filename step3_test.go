@@ -321,7 +321,7 @@ func TestProblemsOfForm(t *testing.T) {
 	want := []string{
 		"testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n",
 		"ni/do/out/values.txt: ni is not one of the framework's top-level names",
-		"via/A1: a product belongs under its lift, as via/<lift>/<tree>/<file>",
+		"via/A1: a product belongs under its converter, as via/<converter>/<tree>/<file>",
 		"via/import/A1: a product's file belongs in a tree, as via/import/<tree>/<file>",
 		"via/import/params/x: the tree name params is reserved in every input view, a product's included",
 		"in/do/out/values.txt: the section appears twice",

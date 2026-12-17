@@ -13,53 +13,53 @@ import (
 	"github.com/sdboyer/hypercase/internal/registrytest"
 )
 
-// TestLiftFields: the root-package check compares each key of a lift's
-// registry entry across the registries that hold it, but for those that
-// may differ between them: liftFields has an entry for each other key, by
-// its name, and an entry's value moves when any key under its key does,
-// and with no other key. The keys are those encoding/json writes for an
-// entry with every field set, and each holds a leaf, which moves it.
-func TestLiftFields(t *testing.T) {
-	// The entries are grouped by name. A package owns the lift or only
+// TestConverterFields: the root-package check compares each key of a
+// converter's registry entry across the registries that hold it, but for
+// those that may differ between them: converterFields has an entry for each
+// other key, by its name, and an entry's value moves when any key under its
+// key does, and with no other key. The keys are those encoding/json writes
+// for an entry with every field set, and each holds a leaf, which moves it.
+func TestConverterFields(t *testing.T) {
+	// The entries are grouped by name. A package owns the converter or only
 	// uses it, and the corpora that reach it, and the paths from them, are
 	// each package's own.
 	exempt := []string{"name", "owned", "corpora", "paths"}
-	typ := reflect.TypeFor[registry.Lift]()
+	typ := reflect.TypeFor[registry.Converter]()
 	full, ok := registrytest.Full(t, typ).(map[string]any)
 	if !ok {
-		t.Fatalf("encoding/json writes a lift's registry entry as no object")
+		t.Fatalf("encoding/json writes a converter's registry entry as no object")
 	}
 	keys := slices.Sorted(maps.Keys(full))
 	ls := leaves(t, typ)
 	unleaved(t, typ, ls)
 	for _, l := range ls {
-		base, set := l.base.Interface().(registry.Lift), l.set.Interface().(registry.Lift)
-		for _, e := range liftFields {
+		base, set := l.base.Interface().(registry.Converter), l.set.Interface().(registry.Converter)
+		for _, e := range converterFields {
 			if moved := e.value(set) != e.value(base); moved != (e.name == l.top) {
-				t.Errorf("liftFields' %s entry moves with %s: %v, want %v", e.name, l.path, moved, e.name == l.top)
+				t.Errorf("converterFields' %s entry moves with %s: %v, want %v", e.name, l.path, moved, e.name == l.top)
 			}
 		}
 	}
 	for _, key := range keys {
 		compared := false
-		for _, e := range liftFields {
+		for _, e := range converterFields {
 			compared = compared || e.name == key
 		}
 		switch {
 		case compared && slices.Contains(exempt, key):
-			t.Errorf("a lift's %s is compared, and exempt from comparison", key)
+			t.Errorf("a converter's %s is compared, and exempt from comparison", key)
 		case !compared && !slices.Contains(exempt, key):
-			t.Errorf("a lift's %s is neither compared nor exempt from comparison.\nGive liftFields an entry for it, or exempt it here, saying why its entries may differ.", key)
+			t.Errorf("a converter's %s is neither compared nor exempt from comparison.\nGive converterFields an entry for it, or exempt it here, saying why its entries may differ.", key)
 		}
 	}
-	for _, e := range liftFields {
+	for _, e := range converterFields {
 		if !slices.Contains(keys, e.name) {
-			t.Errorf("liftFields has an entry for %s, which no key of a lift's registry entry is", e.name)
+			t.Errorf("converterFields has an entry for %s, which no key of a converter's registry entry is", e.name)
 		}
 	}
 	for _, key := range exempt {
 		if !slices.Contains(keys, key) {
-			t.Errorf("%s is exempt, and no key of a lift's registry entry", key)
+			t.Errorf("%s is exempt, and no key of a converter's registry entry", key)
 		}
 	}
 }

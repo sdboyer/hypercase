@@ -38,11 +38,13 @@ func sheetsRegistries(link, codes string) map[string]string {
 	owner.Perturbations = []registry.Perturbation{looped}
 	const parsed, graph = "*example.com/sheets/sheet.Parsed", "*example.com/sheets/sheet.Graph"
 	corpora := []string{"sheet"}
-	// path is a test's path from the sheet, through lifts.
-	path := func(lifts ...string) []registry.Path { return []registry.Path{{Corpus: "sheet", Lifts: lifts}} }
+	// path is a test's path from the sheet, through converters.
+	path := func(converters ...string) []registry.Path {
+		return []registry.Path{{Corpus: "sheet", Converters: converters}}
+	}
 	errorTxt := []registry.Output{{Pattern: "error.txt", Description: "The error, and each line it points at.", Inputs: registry.InputsPositions}}
-	parse := registry.Lift{Name: "parse", Description: "Parses every cell.", Input: sheet.GoType, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt}
-	resolve := registry.Lift{Name: "resolve", Description: "Orders the cells so that each comes after the cells it refers to.", Input: parsed, Product: graph, Owned: true, Corpora: corpora, Paths: path("parse"), Outputs: errorTxt}
+	parse := registry.Converter{Name: "parse", Description: "Parses every cell.", Input: sheet.GoType, Product: parsed, Owned: true, Corpora: corpora, Paths: path(), Outputs: errorTxt}
+	resolve := registry.Converter{Name: "resolve", Description: "Orders the cells so that each comes after the cells it refers to.", Input: parsed, Product: graph, Owned: true, Corpora: corpora, Paths: path("parse"), Outputs: errorTxt}
 	used := parse
 	used.Owned = false
 	suite := func(name, desc, consumes string, paths []registry.Path, output registry.Output) registry.Suite {
@@ -62,15 +64,15 @@ func sheetsRegistries(link, codes string) map[string]string {
 		"step09/testdata/hypercase.json": string(registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", RootPackage: true, Codes: true, Positions: true,
 			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
-			Lifts:  []registry.Lift{parse, resolve},
-			Suites: []registry.Suite{evaluate},
-			Checks: []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
+			Converters: []registry.Converter{parse, resolve},
+			Suites:     []registry.Suite{evaluate},
+			Checks:     []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
 		}.Marshal()),
 		"step09/testdata/checks/codes.txt": codes,
 		"step09/format/testdata/hypercase.json": string(registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
-			Lifts:  []registry.Lift{used},
-			Suites: []registry.Suite{format},
+			Converters: []registry.Converter{used},
+			Suites:     []registry.Suite{format},
 		}.Marshal()),
 		"step09/cli/testdata/hypercase.json": string(registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: "step09", Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},

@@ -399,22 +399,22 @@ fn test_variant_problems() {
             &[],
         ),
         (
-            "via with no lift",
+            "via with no converter",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/x --\nx\n",
             &[
-                "variant/cycle/via/x: a product belongs under its lift, as variant/cycle/via/<lift>/<tree>/<file>",
+                "variant/cycle/via/x: a product belongs under its converter, as variant/cycle/via/<converter>/<tree>/<file>",
             ],
         ),
         (
             "bare via",
             "-- via --\nx\n",
-            &["via: a product belongs under its lift, as via/<lift>/<tree>/<file>"],
+            &["via: a product belongs under its converter, as via/<converter>/<tree>/<file>"],
         ),
         (
             "variant's bare via",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via --\nx\n",
             &[
-                "variant/cycle/via: a product belongs under its lift, as variant/cycle/via/<lift>/<tree>/<file>",
+                "variant/cycle/via: a product belongs under its converter, as variant/cycle/via/<converter>/<tree>/<file>",
             ],
         ),
         (

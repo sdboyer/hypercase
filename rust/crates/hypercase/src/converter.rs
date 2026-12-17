@@ -1,0 +1,218 @@
+// Ported from github.com/sdboyer/hypercase/lift.go (38d7609).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+use std::any::Any;
+use std::marker::PhantomData;
+use std::rc::Rc;
+
+use crate::archive::Name;
+use crate::decl::{CorpusType, Error, Output};
+use crate::suite::{FileRunFn, RegisteredConverter, Ty, ValueRunFn, typed};
+use crate::t::T;
+
+/// A value converter: a test that makes, from each input of the type it
+/// consumes, a corpus type or the product of another converter, a value of
+/// the type it reaches, which the tests past it consume. It runs once per
+/// input, for whichever case first needs its product, and its own case is
+/// tested once, as every test's is. Its case's files go under
+/// `out/<name>/`: error.txt when its run returns an error, stderr.txt when
+/// it writes to [`T::stderr`], and each file it writes with
+/// [`T::write_file`], such as a rendering of its product. Go: Converter.
+///
+/// ```
+/// # use std::rc::Rc;
+/// # use hypercase::archive::Name;
+/// # use hypercase::Converter;
+/// let count: Converter<String, usize> = Converter {
+///     name: Name::new("count"),
+///     description: "Counts the lines.".to_owned(),
+///     outputs: Vec::new(),
+///     run: Rc::new(|_t, input: &String| Ok(input.lines().count())),
+/// };
+/// ```
+///
+/// A converter has its run. Go's Register refuses one with no Run, "the
+/// converter count has no Run"; here it doesn't compile:
+///
+/// ```compile_fail,E0063
+/// # use hypercase::archive::Name;
+/// # use hypercase::Converter;
+/// let count: Converter<String, usize> = Converter {
+///     name: Name::new("count"),
+///     description: "Counts the lines.".to_owned(),
+///     outputs: Vec::new(),
+/// };
+/// ```
+pub struct Converter<In: 'static, Out: 'static> {
+    /// The test's name, and that of its directory, `out/<name>/`.
+    /// Converters and suites share one name space.
+    pub name: Name,
+    /// What the converter does. It is required.
+    pub description: String,
+    /// The declarations of the case's files, error.txt, stderr.txt and
+    /// those `run` writes with [`T::write_file`], as a suite declares its
+    /// outputs, each with a description.
+    pub outputs: Vec<Output>,
+    /// Makes the product from the input. An error it returns means only
+    /// that the input has no product: it is the case's error.txt, and every
+    /// test past the converter is stopped there. Whether erring was right
+    /// is the converter's own call, made through its T, as a suite's test
+    /// makes it. A [`T::fatal`], or any other end of its run but a return,
+    /// is a fault, as a panic is: the input has no product, and the
+    /// converter's case fails. The tests that read its product get it by
+    /// reference, read-only.
+    pub run: ConverterRunFn<In, Out>,
+}
+
+/// A value converter's function: [`Converter::run`].
+pub type ConverterRunFn<In, Out> = Rc<dyn Fn(&T, &In) -> Result<Out, Error>>;
+
+/// A file converter: a converter whose product is files, the input view of
+/// the corpus type `Out`. Its product is committed in the input's archive
+/// under `via/<name>/`, laid out as the type's in/ would be:
+/// `via/<name>/sheet/A1` is sheet/A1 in the view its readers get. A normal
+/// run gives the tests past it the committed product, and an update the
+/// product the converter makes. The files its run writes with
+/// [`T::write_file`] are its case's, under `out/<name>/`, as a value
+/// converter's are, and never part of the product. Go: FileConverter.
+///
+/// ```
+/// # use std::marker::PhantomData;
+/// # use std::rc::Rc;
+/// # use hypercase::archive::{Name, View};
+/// # use hypercase::decl::{CorpusType, CorpusView};
+/// # use hypercase::FileConverter;
+/// # struct Grid(CorpusView);
+/// # impl CorpusType for Grid {
+/// #     fn from_view(v: CorpusView) -> Grid { Grid(v) }
+/// #     fn view(&self) -> &View { self.0.view() }
+/// # }
+/// let grid = jenny::r#for::<String>([])
+///     .new("grid", |_: &String| -> Result<jenny::Files, jenny::Error> { Ok(jenny::Files::default()) });
+/// let import: FileConverter<String, Grid> = FileConverter {
+///     name: Name::new("import"),
+///     description: "Makes a grid of the lines.".to_owned(),
+///     outputs: Vec::new(),
+///     product: Vec::new(),
+///     run: Rc::new(move |t, input: &String| {
+///         Ok(grid.generate_with(|c| t.calls(c), std::slice::from_ref(input))?)
+///     }),
+///     product_type: PhantomData,
+/// };
+/// ```
+///
+/// A file converter has its run, and its product is a corpus type. Go's
+/// Register refuses one with no Run, "the file converter import has no
+/// Run", and a value converter whose product is shaped as a corpus type is
+/// no file converter; here neither compiles:
+///
+/// ```compile_fail,E0063
+/// # use std::marker::PhantomData;
+/// # use hypercase::archive::{Name, View};
+/// # use hypercase::decl::{CorpusType, CorpusView};
+/// # use hypercase::FileConverter;
+/// # struct Grid(CorpusView);
+/// # impl CorpusType for Grid {
+/// #     fn from_view(v: CorpusView) -> Grid { Grid(v) }
+/// #     fn view(&self) -> &View { self.0.view() }
+/// # }
+/// let import: FileConverter<String, Grid> = FileConverter {
+///     name: Name::new("import"),
+///     description: "Makes a grid of the lines.".to_owned(),
+///     outputs: Vec::new(),
+///     product: Vec::new(),
+///     product_type: PhantomData,
+/// };
+/// ```
+///
+/// ```compile_fail,E0277
+/// # use std::marker::PhantomData;
+/// # use std::rc::Rc;
+/// # use hypercase::archive::Name;
+/// # use hypercase::FileConverter;
+/// let import: FileConverter<String, usize> = FileConverter {
+///     name: Name::new("import"),
+///     description: "Makes a grid of the lines.".to_owned(),
+///     outputs: Vec::new(),
+///     product: Vec::new(),
+///     run: Rc::new(|_t, _input: &String| Ok(jenny::Files::default())),
+///     product_type: PhantomData,
+/// };
+/// ```
+pub struct FileConverter<In: 'static, Out: CorpusType> {
+    /// The test's name, and that of its directory, `out/<name>/`, and of
+    /// its product's, `via/<name>/`. Converters and suites share one name
+    /// space.
+    pub name: Name,
+    /// What the converter does. It is required.
+    pub description: String,
+    /// The declarations of the case's files, error.txt, stderr.txt and
+    /// those `run` writes with [`T::write_file`], as a suite declares its
+    /// outputs, each with a description.
+    pub outputs: Vec<Output>,
+    /// The declarations of the product's files, by their paths in its
+    /// input view, as `outputs` declares the case's files: sheet/*. Each
+    /// file is in a tree, a top-level directory of the view, and the tree
+    /// params is reserved, as in every input view. A file no declaration
+    /// matches fails the converter's case, and so does one that two match.
+    pub product: Vec<Output>,
+    /// Makes the product's files from the input, by their paths in its
+    /// input view, through the jenny pipeline that makes them, which it
+    /// calls with `generate_with(|c| t.calls(c), …)`: [`T::calls`] records
+    /// each call the pipeline makes, and a run that returns a product with
+    /// no call recorded, an empty one included, fails the converter's case.
+    /// The framework validates the files as a jenny FS does, and a file it
+    /// refuses fails the case. An error the run returns means only that the
+    /// input has no product, as a value converter's does.
+    pub run: FileConverterRunFn<In>,
+    /// The corpus type the product is.
+    pub product_type: PhantomData<fn() -> Out>,
+}
+
+/// A file converter's function: [`FileConverter::run`].
+pub type FileConverterRunFn<In> = Rc<dyn Fn(&T, &In) -> Result<jenny::Files, Error>>;
+
+impl<In: 'static, Out: 'static> Converter<In, Out> {
+    /// The converter's registered form, which its registration owns or only
+    /// uses. Go: Converter.converter.
+    pub(crate) fn converter(self) -> RegisteredConverter {
+        let run = self.run;
+        RegisteredConverter {
+            name: self.name.as_str().to_owned(),
+            description: self.description,
+            outputs: self.outputs,
+            input: Ty::of::<In>(),
+            output: Ty::of::<Out>(),
+            owned: false,
+            run: Some(Rc::new(move |t: &T, input: &dyn Any| {
+                let out = run(t, typed::<In>(input))?;
+                Ok(Rc::new(out) as Rc<dyn Any>)
+            }) as ValueRunFn),
+            file: false,
+            files: None,
+            product: Vec::new(),
+        }
+    }
+}
+
+impl<In: 'static, Out: CorpusType> FileConverter<In, Out> {
+    /// The converter's registered form, which its registration owns or only
+    /// uses. Go: FileConverter.converter.
+    pub(crate) fn converter(self) -> RegisteredConverter {
+        let run = self.run;
+        RegisteredConverter {
+            name: self.name.as_str().to_owned(),
+            description: self.description,
+            outputs: self.outputs,
+            input: Ty::of::<In>(),
+            output: Ty::of::<Out>(),
+            owned: false,
+            run: None,
+            file: true,
+            files: Some(
+                Rc::new(move |t: &T, input: &dyn Any| run(t, typed::<In>(input))) as FileRunFn,
+            ),
+            product: self.product,
+        }
+    }
+}

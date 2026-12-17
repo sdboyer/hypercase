@@ -312,12 +312,12 @@ type CaseChange struct {
 	Inputs string       `json:"inputs,omitempty"`
 }
 
-// A FileChange is one file of a case that changed, as the report gives
-// it: by its path under its test's directory, or, for a file of a file
-// lift's product, as via/<lift>/<path>; with Section, the archive section
-// that contains it at the head, or at the base for a file only it has. How
-// is added, changed or removed, or FileRangesOnly where the file's bytes
-// are the same at both and its reverse map isn't.
+// A FileChange is one file of a case that changed, as the report gives it:
+// by its path under its test's directory, or, for a file of a file
+// converter's product, as via/<converter>/<path>; with Section, the archive
+// section that contains it at the head, or at the base for a file only it
+// has. How is added, changed or removed, or FileRangesOnly where the file's
+// bytes are the same at both and its reverse map isn't.
 type FileChange struct {
 	Path    string `json:"path"`
 	Section string `json:"section"`

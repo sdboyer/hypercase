@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BASE, Case, Corpus, LIFT, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
+    BASE, CONVERTER, Case, Corpus, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
     plain_text, sections_of,
 };
 use crate::archive::{SKIPPED, STOPPED};
@@ -18,9 +18,9 @@ pub(crate) mod hypercase_test;
 
 /// The revision's hypercases, laid out as a page shows them. Down its side
 /// are inputs, archives' bases, grouped by their corpus's type, in row
-/// groups; across its top are tests, every suite and lift, grouped by the
-/// type each consumes, in test groups. Both kinds of group are in lift
-/// order, so each chain of lifts stays together.
+/// groups; across its top are tests, every suite and converter, grouped by
+/// the type each consumes, in test groups. Both kinds of group are in
+/// converter order, so each chain of converters stays together.
 ///
 /// Where an input meets a test is a hypercase: the cases the test ran on
 /// the input's variants. A hypercase has only its own cases. Each of its
@@ -29,30 +29,31 @@ pub(crate) mod hypercase_test;
 /// the test's variants across the top; and the paths from the input's type
 /// to the test's, for each pair of a row group and a test group. A member
 /// that is no case of the hypercase stands in it with a reason: stopped,
-/// where lifting stopped at a lift on the path, skipped by the test's
-/// probe, declined, missing, with no variant and no recorded decline, or
-/// with no outcome.
+/// where converting stopped at a converter on the path, skipped by the
+/// test's probe, declined, missing, with no variant and no recorded
+/// decline, or with no outcome.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Matrix {
-    /// Every type node in lift order: a topological order of the lift
-    /// graph, depth first from each type no lift reaches, by ID, so each
-    /// chain of lifts stays together. The raw input view of a corpus comes
-    /// just before its corpus type. On a cycle of lifts, which a run refuses
-    /// but a registry can record, the types no walk from such a type
-    /// reaches come last, in the reverse of a postorder walk from each in
-    /// turn, last ID first. A lift that two registries claim has no types
-    /// in the model, so the graph has no edge of it.
+    /// Every type node in converter order: a topological order of the
+    /// converter graph, depth first from each type no converter reaches, by
+    /// ID, so each chain of converters stays together. The raw input view
+    /// of a corpus comes just before its corpus type. On a cycle of
+    /// converters, which a run refuses but a registry can record, the types
+    /// no walk from such a type reaches come last, in the reverse of a
+    /// postorder walk from each in turn, last ID first. A converter that
+    /// two registries claim has no types in the model, so the graph has no
+    /// edge of it.
     pub order: Vec<String>,
-    /// The test groups: one for each type some test consumes, in lift
+    /// The test groups: one for each type some test consumes, in converter
     /// order, then one whose type is empty for the tests whose type the
     /// model doesn't know: a test no registry lists, or one two claim.
     pub test_groups: Vec<TestGroup>,
     /// The groups' tests, in their order: every test some corpus reaches,
     /// each once.
     pub tests: Vec<String>,
-    /// The row groups: one for each corpus type, in lift order, then one
-    /// whose type is empty for the corpora with no type.
+    /// The row groups: one for each corpus type, in converter order, then
+    /// one whose type is empty for the corpora with no type.
     pub rows: Vec<RowGroup>,
     /// The axes some hypercase expands, in the order [`AXIS_VARIANTS`],
     /// [`AXIS_PATHS`], [`AXIS_TEST_VARIANTS`]: those a page can expand for
@@ -69,8 +70,9 @@ pub const AXIS_PATHS: &str = "paths";
 /// AxisTestVariants.
 pub const AXIS_TEST_VARIANTS: &str = "testVariants";
 
-/// The tests that consume one type: its suites, by name, then the lifts
-/// from it, by where the type each makes is in lift order, then by name.
+/// The tests that consume one type: its suites, by name, then the
+/// converters from it, by where the type each makes is in converter order,
+/// then by name.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TestGroup {
@@ -112,18 +114,18 @@ pub struct RowGroup {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Reach {
-    /// The row group's type is the test group's, or a chain of lifts goes
-    /// from the one to the other, or the test group's is the raw input view
-    /// of one of the row group's corpora; or a test two registries claim,
-    /// which may be a lift, runs over one of the corpora, so what lies past
-    /// it isn't known.
+    /// The row group's type is the test group's, or a chain of converters
+    /// goes from the one to the other, or the test group's is the raw input
+    /// view of one of the row group's corpora; or a test two registries
+    /// claim, which may be a converter, runs over one of the corpora, so
+    /// what lies past it isn't known.
     pub by_type: bool,
-    /// The distinct paths of lifts that the test group's tests record from
-    /// the row group's corpora, each nearest the tests first, sorted: none
-    /// where no test of the group runs over any of the corpora, and `None`
-    /// where one that does records no path from one it runs over, as a test
-    /// two registries claim doesn't, whose paths the model leaves out. A
-    /// path from a test's own type has no lifts.
+    /// The distinct paths of converters that the test group's tests record
+    /// from the row group's corpora, each nearest the tests first, sorted:
+    /// none where no test of the group runs over any of the corpora, and
+    /// `None` where one that does records no path from one it runs over, as
+    /// a test two registries claim doesn't, whose paths the model leaves
+    /// out. A path from a test's own type has no converters.
     pub paths: Option<Vec<Vec<String>>>,
 }
 
@@ -205,8 +207,8 @@ pub struct InputFile {
     pub section: String,
 }
 
-/// Why a corpus doesn't reach a test: a test whose type no chain of lifts
-/// reaches from the corpus's. Go: ByType.
+/// Why a corpus doesn't reach a test: a test whose type no chain of
+/// converters reaches from the corpus's. Go: ByType.
 pub const BY_TYPE: &str = "type";
 /// Why a corpus doesn't reach a test: a test whose type the corpus's
 /// reaches, or may reach past a test two registries claim, or whose type
@@ -236,8 +238,8 @@ pub const STAND_CASE: &str = "case";
 /// the test. One whose outcome says skipped under a test with no probe is a
 /// case the run fails, since the run runs it. Go: StandNA.
 pub const STAND_NA: &str = "na";
-/// The standing of a variant where lifting stopped: a lift on the path had
-/// no product for it, so no input of its reaches the test. Go:
+/// The standing of a variant where converting stopped: a converter on the
+/// path had no product for it, so no input of its reaches the test. Go:
 /// StandStopped.
 pub const STAND_STOPPED: &str = "stopped";
 /// The standing of a variant with no outcome under a test the corpus
@@ -272,10 +274,10 @@ pub struct Hypercase {
     /// [`NOT_RUN`], or empty where it does.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub unreached: String,
-    /// The lifts the test's input passes through from the input's corpus,
-    /// as the test's paths give them, nearest the test first: none where
-    /// the test doesn't run over the corpus, and `None` where it does and
-    /// records no path from it, as a test no registry alone declares
+    /// The converters the test's input passes through from the input's
+    /// corpus, as the test's paths give them, nearest the test first: none
+    /// where the test doesn't run over the corpus, and `None` where it does
+    /// and records no path from it, as a test no registry alone declares
     /// doesn't, whose paths the model leaves out.
     pub paths: Option<Vec<Path>>,
     /// Each variant's standing in the hypercase, in the order of the
@@ -323,8 +325,8 @@ pub struct Member {
     /// [`STAND_NO_OUTCOME`], [`STAND_DECLINED`], [`STAND_MISSING`],
     /// [`STAND_UNRECORDED`] and [`STAND_UNREACHED`].
     pub standing: String,
-    /// The lift lifting stopped at, the reason the test's probe skipped it,
-    /// the reason the perturbation declined the base, as its
+    /// The converter converting stopped at, the reason the test's probe
+    /// skipped it, the reason the perturbation declined the base, as its
     /// [`Variant::declined`] gives it, or, for a variant with no outcome,
     /// the text of the gaps line that marks the case, if one does.
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -484,29 +486,31 @@ fn in_order(set: &BTreeSet<&str>, some: &[&str]) -> Vec<String> {
         .collect()
 }
 
-/// Orders a test group's tests: suites, then lifts, by where the type each
-/// makes is in lift order, then the tests no registry lists. Go: testRank.
+/// Orders a test group's tests: suites, then converters, by where the type
+/// each makes is in converter order, then the tests no registry lists. Go:
+/// testRank.
 fn test_rank(c: &Test, at: &BTreeMap<&str, usize>) -> usize {
     match c.kind.as_str() {
         SUITE => 0,
-        LIFT => 1 + at.get(c.to.as_str()).copied().unwrap_or(0),
+        CONVERTER => 1 + at.get(c.to.as_str()).copied().unwrap_or(0),
         _ => 1 + at.len(),
     }
 }
 
-/// The lift graph of a model: its type nodes in lift order, the type each
-/// test consumes, and which types each reaches through lifts. Go: graph.
+/// The converter graph of a model: its type nodes in converter order, the
+/// type each test consumes, and which types each reaches through
+/// converters. Go: graph.
 struct Graph {
     order: Vec<String>,
-    /// Each test's type: a suite's, the type a lift goes from. A test no
-    /// registry lists, or that two claim, has none.
+    /// Each test's type: a suite's, the type a converter goes from. A test
+    /// no registry lists, or that two claim, has none.
     consumes: BTreeMap<String, String>,
-    /// For each type, the types it reaches through lifts, its own among
-    /// them.
+    /// For each type, the types it reaches through converters, its own
+    /// among them.
     reaches: BTreeMap<String, BTreeSet<String>>,
     /// The corpora a test that two registries claim runs over: it may be a
-    /// lift, of which the model has no edge, so what they reach past it
-    /// isn't known.
+    /// converter, of which the model has no edge, so what they reach past
+    /// it isn't known.
     unknown: BTreeSet<String>,
     /// Each raw input view's type node, by ID, with its corpus.
     raw: BTreeMap<String, String>,
@@ -519,15 +523,16 @@ impl Graph {
         self.consumes.get(test).map_or("", String::as_str)
     }
 
-    /// Whether a corpus reaches a test's type through lifts: its type is the
-    /// test's, or reaches it, or the test consumes the corpus's raw input
-    /// view, or the raw input view of several corpora, which every corpus
-    /// has. Where a test two registries claim runs over the corpus, it is
-    /// true for every test whose type the model knows: that test may be a
-    /// lift, and what the corpus reaches past it isn't known. Go:
+    /// Whether a corpus reaches a test's type through converters: its type
+    /// is the test's, or reaches it, or the test consumes the corpus's raw
+    /// input view, or the raw input view of several corpora, which every
+    /// corpus has. Where a test two registries claim runs over the corpus,
+    /// it is true for every test whose type the model knows: that test may
+    /// be a converter, and what the corpus reaches past it isn't known. Go:
     /// graph.byType, which tells the corpus's raw input view by its ID,
-    /// `raw:<corpus>`; here the model's raw flag tells it, since a Rust type
-    /// path such as `raw::Sheet` is that ID for a corpus named `:Sheet`.
+    /// `raw:<corpus>`; here the model's raw flag tells it, since a Rust
+    /// type path such as `raw::Sheet` is that ID for a corpus named
+    /// `:Sheet`.
     fn by_type(&self, c: &Corpus, test: &str) -> bool {
         let t = self.consumes_of(test);
         !t.is_empty()
@@ -554,16 +559,16 @@ fn new_graph(m: &Model) -> Graph {
     };
     let known: BTreeSet<&str> = m.types.iter().map(|t| t.id.as_str()).collect();
     let ids: Vec<&str> = known.iter().copied().collect();
-    let mut lifts: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); // a type → the types lifts from it make
+    let mut converters: BTreeMap<&str, Vec<&str>> = BTreeMap::new(); // a type → the types converters from it make
     for c in &m.tests {
         match c.kind.as_str() {
             SUITE => {
                 g.consumes.insert(c.name.clone(), c.consumes.clone());
             }
-            LIFT => {
+            CONVERTER => {
                 g.consumes.insert(c.name.clone(), c.from.clone());
                 if known.contains(c.from.as_str()) && known.contains(c.to.as_str()) {
-                    let tos = lifts.entry(c.from.as_str()).or_default();
+                    let tos = converters.entry(c.from.as_str()).or_default();
                     if !tos.contains(&c.to.as_str()) {
                         tos.push(&c.to);
                     }
@@ -578,17 +583,17 @@ fn new_graph(m: &Model) -> Graph {
         .map(|c| (c.name.as_str(), c.r#type.as_str()))
         .collect();
     // The model gives a test two registries claim the kind of the first, so
-    // any of them may be a lift.
+    // any of them may be a converter.
     for c in &m.tests {
         if c.conflict {
             g.unknown.extend(c.corpora.iter().flatten().cloned());
         }
     }
-    // The order walks lifts; no lift goes to a raw input view, so each is a
-    // root, and moves after to just before its corpus type.
+    // The order walks converters; no converter goes to a raw input view, so
+    // each is a root, and moves after to just before its corpus type.
     let mut next: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut into: BTreeSet<&str> = BTreeSet::new();
-    for (&from, tos) in &lifts {
+    for (&from, tos) in &converters {
         let mut sorted = tos.clone();
         sorted.sort();
         next.insert(from, sorted);
@@ -628,7 +633,7 @@ fn new_graph(m: &Model) -> Graph {
 
     for &id in &ids {
         let mut r = BTreeSet::new();
-        visit(id, &lifts, &mut r);
+        visit(id, &converters, &mut r);
         g.reaches.insert(id.to_owned(), r);
     }
     g
@@ -666,13 +671,13 @@ fn walk_from<'a>(
     post
 }
 
-/// Adds to `r` the type `id`, and each type lifts reach from it. Go:
+/// Adds to `r` the type `id`, and each type converters reach from it. Go:
 /// newGraph's visit.
-fn visit<'a>(id: &'a str, lifts: &BTreeMap<&'a str, Vec<&'a str>>, r: &mut BTreeSet<String>) {
+fn visit<'a>(id: &'a str, converters: &BTreeMap<&'a str, Vec<&'a str>>, r: &mut BTreeSet<String>) {
     r.insert(id.to_owned());
-    for &n in lifts.get(id).into_iter().flatten() {
+    for &n in converters.get(id).into_iter().flatten() {
         if !r.contains(n) {
-            visit(n, lifts, r);
+            visit(n, converters, r);
         }
     }
 }
@@ -715,8 +720,8 @@ fn reach(
             if !of(&p.corpus) {
                 continue;
             }
-            if !paths.contains(&p.lifts) {
-                paths.push(p.lifts.clone());
+            if !paths.contains(&p.converters) {
+                paths.push(p.converters.clone());
             }
         }
     }

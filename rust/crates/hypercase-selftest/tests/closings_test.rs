@@ -19,22 +19,22 @@ use hypercase_selftest::closings::{
 
 /// TestClosings: every closing a run gives says what the update then does.
 /// Each grid takes a fixture whose archive one update has written, and runs
-/// scenarios on it: an edit of what a lift or the case makes now (the
+/// scenarios on it: an edit of what a converter or the case makes now (the
 /// code's side, F) crossed with an edit of what the archive commits for a
-/// file lift, a perturbation's variant or a case (the committed side, C).
-/// The hand-picked grids each take one fixture's chain of lifts and its
-/// packages; the topology grids take every chain of up to four lifts, with
-/// each assignment of its lifts and its suite to two packages that the
-/// topologies keep, and every way the hand-picked grids make one lift on
-/// the chain fail, crossed with each edit of what the archive commits that
-/// they make; and, in the perturbation grid, one chain with a perturbation's
-/// variant, on which the perturbation makes the stage before the file lift
-/// fail.
+/// file converter, a perturbation's variant or a case (the committed side,
+/// C). The hand-picked grids each take one fixture's chain of converters
+/// and its packages; the topology grids take every chain of up to four
+/// converters, with each assignment of its converters and its suite to two
+/// packages that the topologies keep, and every way the hand-picked grids
+/// make one converter on the chain fail, crossed with each edit of what the
+/// archive commits that they make; and, in the perturbation grid, one chain
+/// with a perturbation's variant, on which the perturbation makes the stage
+/// before the file converter fail.
 ///
 /// Each scenario runs a normal run, then an update, of each of the grid's
 /// packages, as `cargo test --workspace` runs them, in children that
 /// record each case's fate and files and whether its test failed, each run
-/// of a lift's function, and each note's closing and what it claims, in
+/// of a converter's function, and each note's closing and what it claims, in
 /// both runs. A packed grid's scenarios, every topology grid's but the
 /// perturbation grid's, are variants of one archive, which each run reads at
 /// once. Where a note is of a known gap with cases past it, or its
@@ -48,20 +48,20 @@ use hypercase_selftest::closings::{
 /// - In a normal run, a staged closing, which says what the update does,
 ///   only where the update does otherwise, with the fate the update then
 ///   has, in words that name it: it runs the case, on another value than
-///   the normal run's or not, stops lifting before it at the lift that
-///   fails, writes nothing for it past a lift whose case it writes nothing
-///   for, skips it for the probe's reason, or fails it with the probe's
-///   fault.
+///   the normal run's or not, stops converting before it at the converter
+///   that fails, writes nothing for it past a converter whose case it
+///   writes nothing for, skips it for the probe's reason, or fails it with
+///   the probe's fault.
 /// - In a normal run, a closing that says the package can't tell only in a
-///   package that doesn't own a file lift on the case's path, where every
-///   closing of such a case says so.
+///   package that doesn't own a file converter on the case's path, where
+///   every closing of such a case says so.
 /// - Each of its claims, which give every sentence it says of the update,
 ///   holds of what the update did (the claim checks): the outcome it
 ///   writes, a file it writes, removes or leaves in place, nothing for the
-///   case, the lift it reruns, the cases past a known gap's lift that then
-///   fail, a variant's inputs it writes, rewrites or removes. An update's own
-///   notes close on their defaults, and each claim one of them makes is
-///   checked as a normal run's is.
+///   case, the converter it reruns, the cases past a known gap's converter
+///   that then fail, a variant's inputs it writes, rewrites or removes. An
+///   update's own notes close on their defaults, and each claim one of them
+///   makes is checked as a normal run's is.
 /// - A note of a variant about no one case closes on its default.
 /// - No note's body mentions the update, which is its closing's to name:
 ///   not the update command, its variable, or the word "update", in any
@@ -76,9 +76,9 @@ use hypercase_selftest::closings::{
 /// grids together must reach every pair of a note's kind and the form of
 /// its closing that a note can give (closing pairs), every field of a
 /// closing's claims, set in some note and unset in another, and a closing
-/// in which the update stages a perturbation's variant on what the perturbation
-/// makes and lifting stops at a lift before every file lift on the case's
-/// path, where the closing names no file lift.
+/// in which the update stages a perturbation's variant on what the
+/// perturbation makes and converting stops at a converter before every file
+/// converter on the case's path, where the closing names no file converter.
 #[test]
 fn test_closings() {
     run("TestClosings", || {
@@ -231,10 +231,10 @@ fn test_closings() {
             }
         }
         if restaged.is_empty() {
-            errors.push("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and lifting stops at a lift before every file lift on the case's path.\nAdd a scenario that does to the perturbation grid.".to_owned());
+            errors.push("no scenario gives a closing in which the update stages a perturbation's variant on what the perturbation makes, and converting stops at a converter before every file converter on the case's path.\nAdd a scenario that does to the perturbation grid.".to_owned());
         } else {
             println!(
-                "the update stages a perturbation's variant, and lifting stops at a lift before every file lift on a case's path, first in {restaged}"
+                "the update stages a perturbation's variant, and converting stops at a converter before every file converter on a case's path, first in {restaged}"
             );
         }
         report(errors);

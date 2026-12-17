@@ -43,13 +43,13 @@
 //
 // A code span in a step's text that names a name to keep, one the step's
 // registry declares, is boxed: a corpus, by the directory of its archives
-// under testdata/; a test, which is a lift or a suite; or a hypothesis. A
-// span that names one of the step's files is a reference to the file
-// instead, and one in a link's text is code alone. The intro and the
-// steps' titles, which no one step's registry covers, box no name. A span
-// is boxed by its text alone, whatever the sentence means by it, so the
-// doc writes a name to keep as a bare code span only where it means that
-// corpus, test or hypothesis: the package sheet, say, as sheet.Eval.
+// under testdata/; a test, which is a converter or a suite; or a
+// hypothesis. A span that names one of the step's files is a reference to
+// the file instead, and one in a link's text is code alone. The intro and
+// the steps' titles, which no one step's registry covers, box no name. A
+// span is boxed by its text alone, whatever the sentence means by it, so
+// the doc writes a name to keep as a bare code span only where it means
+// that corpus, test or hypothesis: the package sheet, say, as sheet.Eval.
 //
 // A link lands where it does on GitHub. One whose destination starts with
 // a URL scheme GitHub links goes there: http, https, mailto, xmpp,
@@ -1540,12 +1540,12 @@ func (g *gen) registry(dir string) (*registry.Registry, error) {
 }
 
 // nameKinds returns, by name, the kinds of each name to keep that the
-// registry r declares, or none where r is nil, each as the doc names a
-// name of its kind: "corpus", for the directory of a corpus type's
-// archives or a suite's raw input under testdata/; "test", for a suite;
-// "value lift" or "file lift", for a lift; "hypothesis"; and "cross-check". A lift's
-// corpora are corpus types', since only a suite runs on raw input. A
-// corpus check, a flaw, a property and a perturbation are none.
+// registry r declares, or none where r is nil, each as the doc names a name
+// of its kind: "corpus", for the directory of a corpus type's archives or a
+// suite's raw input under testdata/; "test", for a suite; "value converter"
+// or "file converter", for a converter; "hypothesis"; and "cross-check". A
+// converter's corpora are corpus types', since only a suite runs on raw
+// input. A corpus check, a flaw, a property and a perturbation are none.
 func nameKinds(r *registry.Registry) map[string][]string {
 	kinds := map[string][]string{}
 	if r == nil {
@@ -1559,11 +1559,11 @@ func nameKinds(r *registry.Registry) map[string][]string {
 	for _, t := range r.Types {
 		add(t.Dir, "corpus")
 	}
-	for _, l := range r.Lifts {
+	for _, l := range r.Converters {
 		if l.File {
-			add(l.Name, "file lift")
+			add(l.Name, "file converter")
 		} else {
-			add(l.Name, "value lift")
+			add(l.Name, "value converter")
 		}
 	}
 	for _, s := range r.Suites {
@@ -1603,7 +1603,7 @@ func (g *gen) renderView(s *step) (view, error) {
 	if r == nil {
 		return view{}, nil
 	}
-	v := view{pane: true, wide: len(r.Lifts)+len(r.Suites) >= 3, page: "view/" + s.dir + ".html"}
+	v := view{pane: true, wide: len(r.Converters)+len(r.Suites) >= 3, page: "view/" + s.dir + ".html"}
 	var page []byte
 	if _, err := os.Stat(filepath.Join(dir, "report_test.go")); err == nil {
 		report, err := os.ReadFile(filepath.Join(dir, "testdata", "report.html"))

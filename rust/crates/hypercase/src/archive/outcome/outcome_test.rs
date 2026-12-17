@@ -73,7 +73,7 @@ fn test_outcome_format() {
         (
             "stopped resolve\n",
             Outcome::Stopped {
-                lift: Name::new("resolve"),
+                converter: Name::new("resolve"),
             },
         ),
         (
@@ -216,12 +216,12 @@ fn test_outcome_refused() {
         ),
         (
             "stopped\n",
-            "stopped is followed by the lift where lifting stopped",
+            "stopped is followed by the converter where converting stopped",
         ),
-        ("stopped Resolve\n", r#""Resolve" is no lift's name"#),
+        ("stopped Resolve\n", r#""Resolve" is no converter's name"#),
         (
             "stopped resolve parse\n",
-            r#""resolve parse" is no lift's name"#,
+            r#""resolve parse" is no converter's name"#,
         ),
         ("blocked resolve\n", r#"not "blocked""#),
         ("skipped\n", "skipped is followed by the probe's reason"),

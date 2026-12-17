@@ -22,7 +22,7 @@ use hypercase::archive::{self, Section, View};
 use hypercase::internal::{hooks, osfs};
 use hypercase::root::{self, Corpus};
 use hypercase::snapshot;
-use hypercase_selftest::fixtures::lifts::grid_type;
+use hypercase_selftest::fixtures::converters::grid_type;
 use hypercase_selftest::fixtures::{FIXTURE_UPDATE, project, script_type};
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, insert};
 use jenny::fs::Fs;
@@ -392,14 +392,14 @@ fn test_snapshot_failed_create() {
     });
 }
 
-/// A package, b, that registers a corpus type and a lift over it, and no
-/// suite, passes its first update with no input yet, and the update writes
-/// its registry, so create then writes an input into the type's directory,
-/// testdata/grid/. Once b holds no tests/*.rs file, create refuses that
-/// directory, naming b's registry, and writes nothing. The root-package
-/// check still counts the directory as declared: it fails on b's registry,
-/// and not on the archive in testdata/grid/, as it does once b's registry
-/// is gone.
+/// A package, b, that registers a corpus type and a converter over it, and
+/// no suite, passes its first update with no input yet, and the update
+/// writes its registry, so create then writes an input into the type's
+/// directory, testdata/grid/. Once b holds no tests/*.rs file, create
+/// refuses that directory, naming b's registry, and writes nothing. The
+/// root-package check still counts the directory as declared: it fails on
+/// b's registry, and not on the archive in testdata/grid/, as it does once
+/// b's registry is gone.
 #[test]
 fn test_snapshot_untested_registry() {
     run("TestSnapshotUntestedRegistry", || {
@@ -407,7 +407,7 @@ fn test_snapshot_untested_registry() {
         let mut s = sandbox("TestSnapshotUntestedRegistry", "");
         registers(&mut s, "ladder");
         s.write_package_tests("b", "give b its tests");
-        let r = s.run("b", "grid-lift", true, &[]);
+        let r = s.run("b", "grid-converter", true, &[]);
         s.passes(&r);
         if !s.exists("b/testdata/hypercase.json") {
             panic!("b's first update wrote no registry");

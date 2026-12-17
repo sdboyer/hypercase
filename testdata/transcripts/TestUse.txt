@@ -75,7 +75,7 @@ $ go test ./b  # ladder-b
 PASS
 $ edit testdata/script/bad.txtar  # an input parse wrongly errs on
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b
-    script/bad: lifting stopped at parse, on outline's path, where the lift returned an error, so it has no product for the input.
+    script/bad: converting stopped at parse, on outline's path, where the converter returned an error, so it has no product for the input.
     what ran, in order:
         parse ran on bad
         parse ran on x
@@ -89,7 +89,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b
             --- PASS: TestCorpus/script/x/outline
 PASS
 $ go test ./b  # ladder-b
-    script/bad: lifting stopped at parse, on outline's path, where the lift returned an error, so it has no product for the input.
+    script/bad: converting stopped at parse, on outline's path, where the converter returned an error, so it has no product for the input.
     what ran, in order:
         parse ran on bad
         parse ran on x
@@ -136,13 +136,13 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/bad: lifting stopped at parse, on evaluate's path, where the lift returned an error, so it has no product for the input.
+    script/bad: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
     script/bad: parse errs on the script, and nothing says it should.
         parse: Parses the script, as its parse/ tree says.
         parse failed:
           an error, and the input states none of malformed: A1: not a number
         Fix the code or the test. An update writes nothing for this case.
-    script/bad: lifting stopped at parse, on resolve's path, where the lift returned an error, so it has no product for the input.
+    script/bad: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
     what ran, in order:
         parse ran on bad
         parse ran on x

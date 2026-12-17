@@ -2,22 +2,23 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The topology grids: the closings' self-test's grids made from every
-//! shape a chain of lifts takes, where each hand-picked grid takes one
+//! shape a chain of converters takes, where each hand-picked grid takes one
 //! ([`crate::fixtures::topology`]), and what the self-tests of the
 //! topologies' paths run over them.
 //!
-//! A topology's grid crosses each way the hand-picked grids make a lift
-//! fail, for each lift on the chain, with each edit of what the archive
-//! commits that they make. A lift fails by erring on the input, which states
-//! the flaw it errs on or doesn't, by its jenny's fault, for a file
-//! lift, or by its panic. The archive commits a file lift's product with a
-//! file changed, a file short or a file extra, or with a lift's tree saying
-//! it fails, in each way, for each lift that reads the product, a lift's
-//! outcome beside an error.txt, or list's files stale or with a stray. Every
-//! scenario is a hand-written variant of one archive, which each run reads
-//! at once. [`perturbation_grid`] gives one chain the perturbation t, whose
-//! variant is one to an archive, so its scenarios each run on an archive of
-//! its own.
+//! A topology's grid crosses each way the hand-picked grids make a
+//! converter fail, for each converter on the chain, with each edit of what
+//! the archive commits that they make. A converter fails by erring on the
+//! input, which states the flaw it errs on or doesn't, by its jenny's
+//! fault, for a file converter, or by its panic. The archive commits a file
+//! converter's product with a file changed, a file short or a file extra,
+//! or with a converter's tree saying it fails, in each way, for each
+//! converter that reads the product, a converter's outcome beside an
+//! error.txt, or list's files stale or with a stray. Every scenario is a
+//! hand-written variant of one archive, which each run reads at once.
+//! [`perturbation_grid`] gives one chain the perturbation t, whose variant
+//! is one to an archive, so its scenarios each run on an archive of its
+//! own.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -41,19 +42,21 @@ pub fn topology_grids() -> Vec<ClosingGrid> {
 
 /// The base of a topology's archive at the corpus type at position
 /// `from`: the data, data/A1 and data/B1, below the out/ tree of each
-/// file lift past it.
+/// file converter past it.
 fn base_text(kinds: &str, from: usize) -> String {
     let at = topology_tree(kinds, from, kinds.len() + 1);
-    format!("A chain of lifts, each following its tree.\n-- in/{at}A1 --\n1\n-- in/{at}B1 --\n2\n")
+    format!(
+        "A chain of converters, each following its tree.\n-- in/{at}A1 --\n1\n-- in/{at}B1 --\n2\n"
+    )
 }
 
-/// The grid of the topology NB, a stage, l1, then a file lift, l2, then
+/// The grid of the topology NB, a stage, l1, then a file converter, l2, then
 /// list, which a owns, with the perturbation t. Its scenarios run on archives
 /// of their own, each of which the first update writes, with t's variant.
 /// One that adds l1's error to the base's t/add/ tree makes l1 err on what
 /// t makes, which the update stages the variant on, and not the inputs the
-/// archive holds for it: in the update, lifting stops at l1, before the
-/// variant's cases past it and every file lift on their paths. Each is
+/// archive holds for it: in the update, converting stops at l1, before the
+/// variant's cases past it and every file converter on their paths. Each is
 /// crossed with an edit of what the archive commits for the variant. Go:
 /// perturbationGrid.
 pub fn perturbation_grid() -> ClosingGrid {
@@ -66,7 +69,7 @@ pub fn perturbation_grid() -> ClosingGrid {
     let prep_archive = archive.clone();
     const V: &str = "perturbation/t/";
     let fails = vec![
-        edit("no lift fails", none()),
+        edit("no converter fails", none()),
         edit(
             "t makes l1 err",
             insert("in/t/add/l1/error", "l1 errs on the input\n", "out/"),
@@ -108,10 +111,10 @@ pub fn perturbation_grid() -> ClosingGrid {
 /// An edit of a variant, by the prefix its sections start with.
 pub type PrefixedEdit = Arc<dyn Fn(&str) -> EditFn + Send + Sync>;
 
-/// One side of a topology's scenario: an edit of the variant whose
-/// sections start with a prefix, which says what it does. `at` is the
-/// position of the lift it makes fail, for a way a lift fails, and of the
-/// file lift whose committed product it edits, for an edit of what the
+/// One side of a topology's scenario: an edit of the variant whose sections
+/// start with a prefix, which says what it does. `at` is the position of
+/// the converter it makes fail, for a way a converter fails, and of the
+/// file converter whose committed product it edits, for an edit of what the
 /// archive commits, and 0 for an edit that does neither. Go: topologyEdit.
 #[derive(Clone)]
 pub struct TopologyEdit {
@@ -121,7 +124,7 @@ pub struct TopologyEdit {
     pub f: PrefixedEdit,
 }
 
-/// One of a topology's scenarios: a way one lift fails, under the
+/// One of a topology's scenarios: a way one converter fails, under the
 /// variant's in/, crossed with an edit of what the archive commits for the
 /// variant. Go: topologyScenario.
 #[derive(Clone)]
@@ -145,14 +148,14 @@ fn set_at(name: String, data: String) -> PrefixedEdit {
     Arc::new(move |prefix| set(&format!("{prefix}{name}"), &data))
 }
 
-/// The topology's scenarios: each way the hand-picked grids make a lift on
-/// the chain fail, and none, crossed with each edit of what the archive
-/// commits that they make, and none. Go: scenarios.
+/// The topology's scenarios: each way the hand-picked grids make a
+/// converter on the chain fail, and none, crossed with each edit of what
+/// the archive commits that they make, and none. Go: scenarios.
 pub fn scenarios(tp: &Topology) -> Vec<TopologyScenario> {
     let n = tp.kinds.len();
     let kind = |k: usize| tp.kinds.as_bytes()[k - 1];
     let none_at: PrefixedEdit = Arc::new(|_| none());
-    let mut fails = vec![tedit("none", "no lift fails", 0, none_at.clone())];
+    let mut fails = vec![tedit("none", "no converter fails", 0, none_at.clone())];
     let mut commits = vec![tedit(
         "none",
         "the archive commits what the first update wrote",
@@ -217,9 +220,9 @@ pub fn scenarios(tp: &Topology) -> Vec<TopologyScenario> {
                 k,
                 set_at(format!("{dk}Z9"), "9\n".to_owned()),
             ));
-            // A lift that reads the product, up to the next file lift,
-            // fails on what it commits, in each way, where it doesn't on
-            // what lk makes.
+            // A converter that reads the product, up to the next file
+            // converter, fails on what it commits, in each way, where it
+            // doesn't on what lk makes.
             for j in k + 1..=n {
                 let lj = format!("l{j}");
                 let at = format!("via/l{k}/{}", topology_tree(&tp.kinds, k, j));
@@ -305,7 +308,7 @@ pub fn grid(tp: &Topology) -> ClosingGrid {
         g.pkgs.push(GridPkg::new("b", &tp.registration(b'b')));
     }
     // Each test's case, in the package that owns it, past the last file
-    // lift on its path that the package doesn't own.
+    // converter on its path that the package doesn't own.
     let test_name = |i: usize| {
         if i == n {
             "list".to_owned()
@@ -329,7 +332,7 @@ pub fn grid(tp: &Topology) -> ClosingGrid {
         let (f, c) = (&sc.fail, &sc.commit);
         let prefix = format!("{}/", packed_prefix(&sc.name));
         // A variant changes a file of the base: each adds its name, in a
-        // tree no lift reads, which no file lift's product holds.
+        // tree no converter reads, which no file converter's product holds.
         b.push_str(&format!(
             "-- {prefix}about --\n{}{}, and {}.\n-- {prefix}in/scenario/name --\n{}\n",
             f.does[..1].to_uppercase(),
@@ -364,17 +367,18 @@ pub fn grid(tp: &Topology) -> ClosingGrid {
     g
 }
 
-/// Words the order in which the lifts a closing tells apart stand on the
-/// path of a case, and the case, c, on a chain of `kinds`: the case is the
-/// test at position `c`, list's past the chain. The lift at position `f`
-/// fails, F, for f other than 0, and R is the last file lift at or before
-/// it, where it is on the case's path; E is the file lift at position
-/// `e`, whose committed product the scenario edits, for e other than 0; L
-/// is the last file lift on the case's path, and U the last there that
-/// `unowned` says the case's package doesn't own. A lift past the case is
-/// none of its: neither the case's run nor what the archive commits for it
-/// reads what that lift makes. Labels at one position are joined by =, in
-/// their order, and positions by <, along the chain. Go: pathOrder.
+/// Words the order in which the converters a closing tells apart stand on
+/// the path of a case, and the case, c, on a chain of `kinds`: the case is
+/// the test at position `c`, list's past the chain. The converter at
+/// position `f` fails, F, for f other than 0, and R is the last file
+/// converter at or before it, where it is on the case's path; E is the file
+/// converter at position `e`, whose committed product the scenario edits,
+/// for e other than 0; L is the last file converter on the case's path, and
+/// U the last there that `unowned` says the case's package doesn't own. A
+/// converter past the case is none of its: neither the case's run nor what
+/// the archive commits for it reads what that converter makes. Labels at
+/// one position are joined by =, in their order, and positions by <, along
+/// the chain. Go: pathOrder.
 pub fn path_order(
     kinds: &str,
     c: usize,
@@ -424,8 +428,8 @@ pub fn path_order(
 }
 
 /// The shortest chain that gives an order, as [`chain_orders`] finds it:
-/// its kinds, the case's position, the failing lift's, the edited
-/// product's, and the last unowned file lift's, 0 for none. Go:
+/// its kinds, the case's position, the failing converter's, the edited
+/// product's, and the last unowned file converter's, 0 for none. Go:
 /// orderChain.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OrderChain {
@@ -436,10 +440,11 @@ pub struct OrderChain {
     pub last: usize,
 }
 
-/// Each order [`path_order`] words on some chain of up to `longest` lifts,
-/// of each kind, for each case, failing lift or none, edited product or
-/// none, and last file lift on the case's path that its package doesn't
-/// own or none, with the shortest such chain. Go: chainOrders.
+/// Each order [`path_order`] words on some chain of up to `longest`
+/// converters, of each kind, for each case, failing converter or none,
+/// edited product or none, and last file converter on the case's path that
+/// its package doesn't own or none, with the shortest such chain. Go:
+/// chainOrders.
 pub fn chain_orders(longest: usize) -> BTreeMap<String, OrderChain> {
     let mut out = BTreeMap::new();
     for n in 1..=longest {
@@ -478,8 +483,8 @@ pub fn chain_orders(longest: usize) -> BTreeMap<String, OrderChain> {
     out
 }
 
-/// The orders, as [`path_order`] words them, that only a chain of more
-/// than [`MAX_CHAIN`](crate::fixtures::topology::MAX_CHAIN) lifts gives.
+/// The orders, as [`path_order`] words them, that only a chain of more than
+/// [`MAX_CHAIN`](crate::fixtures::topology::MAX_CHAIN) converters gives.
 /// Go: ordersPastMaxChain.
 pub const ORDERS_PAST_MAX_CHAIN: [&str; 8] = [
     "E<R<F<U<L<c",
@@ -492,18 +497,18 @@ pub const ORDERS_PAST_MAX_CHAIN: [&str; 8] = [
     "U<R<F<L<E=c",
 ];
 
-/// The first line of a failure of the root-package check over a lift a
-/// package uses: the lift, the user, the user's path and its corpus, the
-/// owner, and the corpus the owner doesn't run the lift over, or the
-/// owner's path. Go: usedFailure, whose `\S` and `\w` are ASCII classes,
-/// spelled out here, where the regex crate's are Unicode's.
-const USED_FAILURE: &str = r"the lift ([^\t\n\f\r ]+) is used by ([^\t\n\f\r ]+) on the path (testdata/([0-9A-Za-z_]+)/(?: → [^\t\n\f\r ]+)*), and ([^\t\n\f\r ]+), which owns it, (?:doesn't run it over testdata/([0-9A-Za-z_]+)/|runs it on the path (testdata/[0-9A-Za-z_]+/(?: → [^\t\n\f\r ]+)*)), so ";
+/// The first line of a failure of the root-package check over a converter a
+/// package uses: the converter, the user, the user's path and its corpus,
+/// the owner, and the corpus the owner doesn't run the converter over, or
+/// the owner's path. Go: usedFailure, whose `\S` and `\w` are ASCII
+/// classes, spelled out here, where the regex crate's are Unicode's.
+const USED_FAILURE: &str = r"the converter ([^\t\n\f\r ]+) is used by ([^\t\n\f\r ]+) on the path (testdata/([0-9A-Za-z_]+)/(?: → [^\t\n\f\r ]+)*), and ([^\t\n\f\r ]+), which owns it, (?:doesn't run it over testdata/([0-9A-Za-z_]+)/|runs it on the path (testdata/[0-9A-Za-z_]+/(?: → [^\t\n\f\r ]+)*)), so ";
 
-/// Reads the root-package check's failures over lifts packages use in a
-/// run's messages, `out`, each as a [`UsedRefusal`], sorted, and says what
-/// is wrong: a failure that names its lift or its corpus twice otherwise,
-/// or a failure it can't read that speaks of a used lift. Go:
-/// usedFailures.
+/// Reads the root-package check's failures over converters packages use in
+/// a run's messages, `out`, each as a [`UsedRefusal`], sorted, and says
+/// what is wrong: a failure that names its converter or its corpus twice
+/// otherwise, or a failure it can't read that speaks of a used converter.
+/// Go: usedFailures.
 pub fn used_failures(out: &str) -> (Vec<UsedRefusal>, Vec<String>) {
     let re = regex::Regex::new(USED_FAILURE).expect("usedFailure compiles");
     let mut errors = Vec::new();
@@ -517,7 +522,7 @@ pub fn used_failures(out: &str) -> (Vec<UsedRefusal>, Vec<String>) {
             user: m[2].to_owned(),
             owner: m[5].to_owned(),
             corpus: m[4].to_owned(),
-            lift: m[1].to_owned(),
+            converter: m[1].to_owned(),
             mine: m[3].to_owned(),
             theirs: m[7].to_owned(),
         };
@@ -530,11 +535,11 @@ pub fn used_failures(out: &str) -> (Vec<UsedRefusal>, Vec<String>) {
         for p in [&r.mine, &r.theirs] {
             if !p.is_empty()
                 && (!p.starts_with(&format!("testdata/{}/", r.corpus))
-                    || !p.ends_with(&format!(" → {}", r.lift)))
+                    || !p.ends_with(&format!(" → {}", r.converter)))
             {
                 errors.push(format!(
                     "a failure over {} from testdata/{}/ gives the path {p}: {:?}",
-                    r.lift, r.corpus, m[0]
+                    r.converter, r.corpus, m[0]
                 ));
             }
         }
@@ -543,7 +548,7 @@ pub fn used_failures(out: &str) -> (Vec<UsedRefusal>, Vec<String>) {
     let n = out.matches(" is used by ").count();
     if n != ms.len() {
         errors.push(format!(
-            "of the {n} failures over used lifts, {} can be read:\n{out}",
+            "of the {n} failures over used converters, {} can be read:\n{out}",
             ms.len()
         ));
     }
@@ -560,8 +565,8 @@ pub fn messages(r: &Run) -> String {
 /// The first message of a run that a node gives other than the failed
 /// cases, which `cases` names by their paths, and the node that gives it.
 /// It passes over the log of what ran, and, where `root` is set, the
-/// root-package check's failures on used lifts. Go: failureOutside, which
-/// reads go test -v's output by the test each line follows; here each
+/// root-package check's failures on used converters. Go: failureOutside,
+/// which reads go test -v's output by the test each line follows; here each
 /// message of the record stream names its node.
 pub fn failure_outside(r: &Run, cases: &BTreeSet<String>, root: bool) -> Option<(String, String)> {
     for rec in &r.stream {
@@ -658,8 +663,8 @@ impl PathTopology for Branching {
     }
 
     /// A sandbox holding the branching's packages, a base archive at Top0,
-    /// whose data sits below each file lift's out/ tree, and one at the
-    /// product of each branch a late package registers, after the first
+    /// whose data sits below each file converter's out/ tree, and one at
+    /// the product of each branch a late package registers, after the first
     /// update, and the grid of its packages. Go: branching's sandbox.
     fn sandbox(&self, child: &str, test: &str) -> (Sandbox, ClosingGrid) {
         let mut s = Sandbox::new(child, test, "");
@@ -673,7 +678,7 @@ impl PathTopology for Branching {
         };
         s.write(
             "testdata/top0/base.txtar",
-            b"Two branches of lifts, each following its tree.\n-- in/l1/out/data/A1 --\n1\n-- in/l2/out/data/B1 --\n2\n",
+            b"Two branches of converters, each following its tree.\n-- in/l1/out/data/A1 --\n1\n-- in/l2/out/data/B1 --\n2\n",
             "the branching's base at Top0",
         );
         for b in 1..=2 {
@@ -714,7 +719,7 @@ mod tests {
     /// gives of each text.
     #[test]
     fn used_failures_reads_as_gos() {
-        let nbsp = "the lift pa\u{a0}rse is used by ./b on the path testdata/export/ → import → pa\u{a0}rse, and ., which owns it, doesn't run it over testdata/export/, so x";
+        let nbsp = "the converter pa\u{a0}rse is used by ./b on the path testdata/export/ → import → pa\u{a0}rse, and ., which owns it, doesn't run it over testdata/export/, so x";
         assert_eq!(
             used_failures(nbsp),
             (
@@ -722,14 +727,14 @@ mod tests {
                     user: "./b".to_owned(),
                     owner: ".".to_owned(),
                     corpus: "export".to_owned(),
-                    lift: "pa\u{a0}rse".to_owned(),
+                    converter: "pa\u{a0}rse".to_owned(),
                     mine: "testdata/export/ → import → pa\u{a0}rse".to_owned(),
                     theirs: String::new(),
                 }],
                 Vec::new()
             )
         );
-        let vt = "the lift p\u{b}q is used by ./b on the path testdata/grid/ → p\u{b}q, and ., which owns it, runs it on the path testdata/grid/ → l1 → p\u{b}q, so x";
+        let vt = "the converter p\u{b}q is used by ./b on the path testdata/grid/ → p\u{b}q, and ., which owns it, runs it on the path testdata/grid/ → l1 → p\u{b}q, so x";
         assert_eq!(
             used_failures(vt),
             (
@@ -737,20 +742,20 @@ mod tests {
                     user: "./b".to_owned(),
                     owner: ".".to_owned(),
                     corpus: "grid".to_owned(),
-                    lift: "p\u{b}q".to_owned(),
+                    converter: "p\u{b}q".to_owned(),
                     mine: "testdata/grid/ → p\u{b}q".to_owned(),
                     theirs: "testdata/grid/ → l1 → p\u{b}q".to_owned(),
                 }],
                 Vec::new()
             )
         );
-        let accented = "the lift parse is used by ./b on the path testdata/exporté/ → parse, and ., which owns it, doesn't run it over testdata/exporté/, so x";
+        let accented = "the converter parse is used by ./b on the path testdata/exporté/ → parse, and ., which owns it, doesn't run it over testdata/exporté/, so x";
         assert_eq!(
             used_failures(accented),
             (
                 Vec::new(),
                 vec![format!(
-                    "of the 1 failures over used lifts, 0 can be read:\n{accented}"
+                    "of the 1 failures over used converters, 0 can be read:\n{accented}"
                 )]
             )
         );

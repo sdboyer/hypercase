@@ -17,7 +17,7 @@ use std::rc::Rc;
 use std::thread::LocalKey;
 
 use hypercase::archive::{self, Archive, LOCK_FILE};
-use hypercase::internal::registry::{self, Lift, Path, Registry};
+use hypercase::internal::registry::{self, Converter, Path, Registry};
 use hypercase::internal::{diff, hooks, osfs, root, walk};
 use hypercase::toolchain::MANIFEST;
 use jenny::Error;
@@ -32,7 +32,7 @@ use crate::usage_test::usage_of;
 // packages over it, ., ./format and ./a/b/c, and a second corpus root,
 // step09. Its archives are the sheets': twice, a sheet with a hand-written
 // variant, cycle, and the variants of the perturbations looped and renamed;
-// and prices, a CSV that the file lift import makes a sheet of, with a
+// and prices, a CSV that the file converter import makes a sheet of, with a
 // hand-written variant, doubled, and the variant of the perturbation padded.
 // The packages' registries record only what strip reads, and two hold
 // findings.
@@ -490,7 +490,7 @@ fn test_strip_no_registry() {
 }
 
 /// Go: TestStripTest. --test limits strip to the test's sections, at every
-/// level, a file lift's via/ among them, and leaves the registries and
+/// level, a file converter's via/ among them, and leaves the registries and
 /// findings files.
 #[test]
 fn test_strip_test() {
@@ -870,7 +870,7 @@ fn gaps_module() -> BTreeMap<String, String> {
 }
 
 /// Go: TestStripGaps. Strip leaves the sections of a case a gaps line marks
-/// in place, a file lift's via/ among them, and lists the case; --gaps
+/// in place, a file converter's via/ among them, and lists the case; --gaps
 /// strips them too. Only the marked case's sections are left: a
 /// perturbation's inputs and the cases the line doesn't mark are stripped.
 /// Every gaps section keeps its bytes.
@@ -1071,7 +1071,7 @@ fn test_strip_gap_command() {
 }
 
 /// Twice with a via/resolve/… in a case a gaps line marks, resolve's, where
-/// resolve is a lift. Go: resolveViaTwice.
+/// resolve is a converter. Go: resolveViaTwice.
 fn resolve_via_twice() -> String {
     TWICE_FULL.replacen(
         "-- out/evaluate/outcome --",
@@ -1080,9 +1080,9 @@ fn resolve_via_twice() -> String {
     )
 }
 
-/// A lift over the corpus sheet or csv, with one path from it.
-fn lift(name: &str, file: bool, corpus: &str) -> Lift {
-    Lift {
+/// A converter over the corpus sheet or csv, with one path from it.
+fn converter(name: &str, file: bool, corpus: &str) -> Converter {
+    Converter {
         name: name.to_owned(),
         file,
         corpora: strings(&[corpus]),
@@ -1090,51 +1090,54 @@ fn lift(name: &str, file: bool, corpus: &str) -> Lift {
             corpus: corpus.to_owned(),
             ..Path::default()
         }],
-        ..Lift::default()
+        ..Converter::default()
     }
 }
 
-/// The workspace-root package's registry, recording the lifts over the
-/// corpora: resolve, which makes no bytes, and import, a file lift. Go:
-/// liftsRegistry.
-fn lifts_registry() -> String {
+/// The workspace-root package's registry, recording the converters over the
+/// corpora: resolve, which makes no bytes, and import, a file converter.
+/// Go: convertersRegistry.
+fn converters_registry() -> String {
     marshal(&Registry {
         update_var: SHEETS_VAR.to_owned(),
         corpus_root: ".".to_owned(),
-        lifts: vec![lift("resolve", false, "sheet"), lift("import", true, "csv")],
+        converters: vec![
+            converter("resolve", false, "sheet"),
+            converter("import", true, "csv"),
+        ],
         ..Registry::default()
     })
 }
 
 /// Go: TestStripGapsVia. A via/<test>/… goes with a marked case only for a
-/// file lift, as the runner reads a case. Where the registries say the test
-/// is a lift of no bytes, resolve here, a via/resolve/… is part of no case,
-/// and --test resolve removes it while it leaves the marked case's
-/// out/resolve/…. Where no registry says, it may be a file lift's, and is
-/// left with the case: the registries record no test, or one of them is
-/// of another format. Where they disagree, which the root-package check
-/// fails on, one saying it is a file lift is enough to leave it. A
-/// registry that names the corpus root and can't be read fails strip, and
-/// nothing is written: one that isn't a registry, and one whose paths
-/// don't follow its corpora.
+/// file converter, as the runner reads a case. Where the registries say the
+/// test is a converter of no bytes, resolve here, a via/resolve/… is part
+/// of no case, and --test resolve removes it while it leaves the marked
+/// case's out/resolve/…. Where no registry says, it may be a file
+/// converter's, and is left with the case: the registries record no test,
+/// or one of them is of another format. Where they disagree, which the
+/// root-package check fails on, one saying it is a file converter is enough
+/// to leave it. A registry that names the corpus root and can't be read
+/// fails strip, and nothing is written: one that isn't a registry, and one
+/// whose paths don't follow its corpora.
 #[test]
 fn test_strip_gaps_via() {
     let twice = resolve_via_twice();
-    let lifts = lifts_registry();
-    let older = lifts.replacen(
+    let converters = converters_registry();
+    let older = converters.replacen(
         &format!(r#""format": {}"#, registry::FORMAT),
         &format!(r#""format": {}"#, registry::FORMAT - 1),
         1,
     );
     assert!(
-        older != lifts,
+        older != converters,
         "the registry holds no format {}",
         registry::FORMAT
     );
     let bytes_resolve = marshal(&Registry {
         update_var: SHEETS_VAR.to_owned(),
         corpus_root: ".".to_owned(),
-        lifts: vec![lift("resolve", true, "sheet")],
+        converters: vec![converter("resolve", true, "sheet")],
         ..Registry::default()
     });
     const LEFT: &str = "testdata/sheet/twice.txtar: left the case resolve, which gaps line 1 marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases\n";
@@ -1142,14 +1145,14 @@ fn test_strip_gaps_via() {
     let six = format!("testdata/sheet/twice.txtar: removed 6 sections\n{LEFT}{NEXT_LINE}");
     let five = format!("testdata/sheet/twice.txtar: removed 5 sections\n{LEFT}{NEXT_LINE}");
     let table: [(&str, &str, &str, &str, &[&str]); 5] = [
-        ("known", &lifts, "", &six, &["via/resolve/sheet/A1"]),
+        ("known", &converters, "", &six, &["via/resolve/sheet/A1"]),
         ("unknown", &unknown, "", &five, &[]),
         ("older", &older, "", &five, &[]),
-        ("disagreeing", &lifts, &bytes_resolve, &five, &[]),
+        ("disagreeing", &converters, &bytes_resolve, &five, &[]),
         (
             "disagreeing the other way",
             &bytes_resolve,
-            &lifts,
+            &converters,
             &five,
             &[],
         ),
@@ -1207,7 +1210,7 @@ fn test_strip_gaps_via() {
     // The decoder's text is serde_json's, where Go's is encoding/json's
     // (`json: unknown field "nope"`).
     {
-        let nope = lifts.replacen("{\n", "{\n  \"nope\": 1,\n", 1);
+        let nope = converters.replacen("{\n", "{\n  \"nope\": 1,\n", 1);
         let files = with(
             &strip_module(),
             &[
@@ -1222,7 +1225,7 @@ fn test_strip_gaps_via() {
             1,
             &["--test", "resolve"],
             &[
-                "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: unknown field `nope`, expected one of `format`, `updateVar`, `corpusRoot`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `lifts`, `suites`, `checks` at line 2 column 8. So strip can't tell which of the tests it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip --test resolve again.\n",
+                "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: unknown field `nope`, expected one of `format`, `updateVar`, `corpusRoot`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `converters`, `suites`, `checks` at line 2 column 8. So strip can't tell which of the tests it registers are file converters. Nothing was removed.\nFix the file or delete it, then run hypercase strip --test resolve again.\n",
             ],
         );
         same_tree(&top.path, &files);
@@ -1231,10 +1234,10 @@ fn test_strip_gaps_via() {
     let no_paths = marshal(&Registry {
         update_var: SHEETS_VAR.to_owned(),
         corpus_root: ".".to_owned(),
-        lifts: vec![Lift {
+        converters: vec![Converter {
             name: "resolve".to_owned(),
             corpora: strings(&["sheet"]),
-            ..Lift::default()
+            ..Converter::default()
         }],
         ..Registry::default()
     });
@@ -1252,7 +1255,7 @@ fn test_strip_gaps_via() {
         1,
         &["--test", "resolve"],
         &[
-            "hypercase strip: testdata/hypercase.json can't be read as a registry: the lift resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. So strip can't tell which of the tests it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip --test resolve again.\n",
+            "hypercase strip: testdata/hypercase.json can't be read as a registry: the converter resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. So strip can't tell which of the tests it registers are file converters. Nothing was removed.\nFix the file or delete it, then run hypercase strip --test resolve again.\n",
         ],
     );
     same_tree(&top.path, &files);
@@ -1820,7 +1823,7 @@ fn test_strip_failed_write_rerun() {
     let files = with(
         &strip_module(),
         &[
-            ("testdata/hypercase.json", &lifts_registry()),
+            ("testdata/hypercase.json", &converters_registry()),
             ("testdata/sheet/twice.txtar", &resolve_via_twice()),
         ],
     );
@@ -1895,7 +1898,7 @@ fn test_strip_misplaced_rerun() {
     let files = with(
         &strip_module(),
         &[
-            ("testdata/hypercase.json", &lifts_registry()),
+            ("testdata/hypercase.json", &converters_registry()),
             ("testdata/sheet/twice.txtar", &resolve_via_twice()),
         ],
     );

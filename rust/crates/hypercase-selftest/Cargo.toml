@@ -12,7 +12,7 @@ workspace = true
 
 [dependencies]
 hypercase = { workspace = true, features = ["testkit"] }
-# The jennies of the fixtures' bytes lifts and perturbations, and the file
+# The jennies of the fixtures' bytes converters and perturbations, and the file
 # system trait of a suite's input view, which the fixtures' suites read.
 jenny.workspace = true
 # The regular expressions the closings' self-test reads the root-package

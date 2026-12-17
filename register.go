@@ -17,7 +17,7 @@ import (
 // Register registers what a package declares to hypercase: its project,
 // its flaws, its properties, its corpus types, its suites, its corpus
 // checks, hypotheses and cross-checks, and its options, among them the tests it owns
-// and the lifts it uses. A suite given to
+// and the converters it uses. A suite given to
 // Register is one the package owns, as one given to [Own] is. It is called
 // when the package is initialized, from an init function, before any test
 // runs. A test function runs what was registered with [Test], and
@@ -53,8 +53,8 @@ func Register(items ...any) {
 			reg.addTest(v.test())
 		case Check:
 			reg.addCheck(v)
-		case liftDecl:
-			refuse(fmt.Sprintf("Register was given the lift %s. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product.", v.lift(false).name))
+		case converterDecl:
+			refuse(fmt.Sprintf("Register was given the converter %s. Pass it to hypercase.Own, in the package that owns its test, or to hypercase.Use, in a package that only reads its product.", v.converter(false).name))
 		default:
 			e, _ := erase.Of(item)
 			switch e := e.(type) {
@@ -70,15 +70,16 @@ func Register(items ...any) {
 }
 
 // An Option is a registration that isn't a declaration: the tests the
-// package owns, the lifts it uses, where its corpus root is, or that it
-// runs the root-package check. [Register] takes it.
+// package owns, the converters it uses, where its corpus root is, or that
+// it runs the root-package check. [Register] takes it.
 type Option struct {
 	apply func(r *registrations)
 }
 
 // Own is the option that registers the tests the package owns: suites, and
-// lifts, [Lift] and [FileLift] values. The package runs their cases, and
-// writes and judges their sections. One package owns each test.
+// converters, [Converter] and [FileConverter] values. The package runs
+// their cases, and writes and judges their sections. One package owns each
+// test.
 //
 // Own also takes the corpus checks, hypotheses and cross-checks the package
 // owns, [Check], [Hypothesis] and [CrossCheck] values, as Register does: it
@@ -116,8 +117,8 @@ func Own(tests ...any) Option {
 				r.addCrossCheck(c)
 				continue
 			}
-			if l, ok := item.(liftDecl); ok {
-				r.addLift(l.lift(true))
+			if l, ok := item.(converterDecl); ok {
+				r.addConverter(l.converter(true))
 				continue
 			}
 			if e, _ := erase.Of(item); e != nil {
@@ -126,35 +127,36 @@ func Own(tests ...any) Option {
 					continue
 				}
 			}
-			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the tests the package owns, hypercase.Suite, hypercase.Lift and hypercase.FileLift values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values.", item))
+			refuse(fmt.Sprintf("hypercase.Own was given a %T. It takes the tests the package owns, hypercase.Suite, hypercase.Converter and hypercase.FileConverter values, the perturbations it owns, decl.Perturbation values, and the corpus checks, hypotheses and cross-checks it owns, hypercase.Check, hypercase.Hypothesis and hypercase.CrossCheck values.", item))
 		}
 	}}
 }
 
-// Use is the option that registers lifts, [Lift] and [FileLift] values,
-// whose products the package's tests read, and whose tests another package
-// owns. The package computes their products, and neither writes nor judges
-// their sections. Lifting still stops at a lift that has no product, before
-// the package's cases past it, and what the lift writes, to stderr and with
-// WriteFile, is dropped. A file lift's product is the exception in a normal run: the
-// package's cases past it read the product and the outcome the archive
-// commits, as every package's do, and the lift doesn't run.
-func Use(lifts ...any) Option {
+// Use is the option that registers converters, [Converter] and
+// [FileConverter] values, whose products the package's tests read, and
+// whose tests another package owns. The package computes their products,
+// and neither writes nor judges their sections. Converting still stops at a
+// converter that has no product, before the package's cases past it, and
+// what the converter writes, to stderr and with WriteFile, is dropped. A
+// file converter's product is the exception in a normal run: the package's
+// cases past it read the product and the outcome the archive commits, as
+// every package's do, and the converter doesn't run.
+func Use(converters ...any) Option {
 	return Option{apply: func(r *registrations) {
-		for _, item := range lifts {
-			if l, ok := item.(liftDecl); ok {
-				r.addLift(l.lift(false))
+		for _, item := range converters {
+			if l, ok := item.(converterDecl); ok {
+				r.addConverter(l.converter(false))
 				continue
 			}
 			if e, _ := erase.Of(item); e != nil {
 				if e, ok := e.(*erase.Perturbation); ok {
-					refuse(fmt.Sprintf("hypercase.Use was given the perturbation %s. It takes lifts only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.", e.Name))
+					refuse(fmt.Sprintf("hypercase.Use was given the perturbation %s. It takes converters only: every package that runs a corpus type runs its perturbations, from the type's declaration. Pass the perturbation to hypercase.Own in the package that owns it.", e.Name))
 				}
 			}
 			if c, ok := item.(testDecl); ok {
-				refuse(fmt.Sprintf("hypercase.Use was given the suite %s. It takes lifts only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it.", c.test().name))
+				refuse(fmt.Sprintf("hypercase.Use was given the suite %s. It takes converters only: a package runs only its own suites. Register the suite, or give it to hypercase.Own, in the package that runs it.", c.test().name))
 			}
-			refuse(fmt.Sprintf("hypercase.Use was given a %T. It takes lifts, hypercase.Lift and hypercase.FileLift values.", item))
+			refuse(fmt.Sprintf("hypercase.Use was given a %T. It takes converters, hypercase.Converter and hypercase.FileConverter values.", item))
 		}
 	}}
 }
@@ -202,8 +204,8 @@ type registrations struct {
 	// properties are what the package's hypotheses classify inputs by.
 	properties []decl.Property
 	types      []*corpusType
-	lifts      []*lift  // owned and used
-	tests      []*aTest // the owned suites and lifts
+	converters []*converter // owned and used
+	tests      []*aTest     // the owned suites and converters
 	// ownedPerturbations are the perturbations given to Own.
 	ownedPerturbations []*perturbation
 	checks             []Check
@@ -278,58 +280,58 @@ func (r *registrations) addTest(c *aTest) {
 	r.tests = append(r.tests, c)
 }
 
-func (r *registrations) addLift(l *lift) {
+func (r *registrations) addConverter(l *converter) {
 	if !validName(l.name) {
-		refuse(fmt.Sprintf("the lift name %q breaks the naming rule: %s. Rename the lift.", l.name, nameRule))
+		refuse(fmt.Sprintf("the converter name %q breaks the naming rule: %s. Rename the converter.", l.name, nameRule))
 	}
 	if l.file {
 		switch {
 		case l.files == nil:
-			refuse(fmt.Sprintf("the file lift %s has no Run. Give it the function that makes its product's files.", l.name))
+			refuse(fmt.Sprintf("the file converter %s has no Run. Give it the function that makes its product's files.", l.name))
 		case len(l.product) == 0:
-			refuse(fmt.Sprintf("the file lift %s declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.", l.name))
+			refuse(fmt.Sprintf("the file converter %s declares no Product. Declare the product's files in Product, each with a pattern and a description, as a suite declares its outputs.", l.name))
 		}
 		checkProductPatterns(l)
 		checkProductInputs(l)
 	} else {
 		switch {
 		case isCorpusShape(l.out):
-			refuse(fmt.Sprintf("the lift %s is a hypercase.Lift, and its product, %s, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileLift, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.", l.name, l.out))
+			refuse(fmt.Sprintf("the converter %s is a hypercase.Converter, and its product, %s, is shaped as a corpus type, whose input view is files. Declare it as a hypercase.FileConverter, whose Run makes the product's files, or make the product a stage, a type that isn't a named fs.FS wrapper.", l.name, l.out))
 		case l.run == nil:
-			refuse(fmt.Sprintf("the lift %s has no Run. Give it the function that makes its product.", l.name))
+			refuse(fmt.Sprintf("the converter %s has no Run. Give it the function that makes its product.", l.name))
 		}
 	}
-	checkPatterns("lift", l.name, l.outputs)
-	checkInputs("lift", l.name, l.outputs)
+	checkPatterns("converter", l.name, l.outputs)
+	checkInputs("converter", l.name, l.outputs)
 	for _, o := range l.outputs {
 		if o.Pattern == stdoutFile {
-			refuse(fmt.Sprintf("the lift %s declares the output stdout.txt, which a lift never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.", l.name))
+			refuse(fmt.Sprintf("the converter %s declares the output stdout.txt, which a converter never writes: what it writes to t.Stderr is its stderr.txt. Remove the declaration.", l.name))
 		}
 	}
-	for _, o := range r.lifts {
+	for _, o := range r.converters {
 		if o.name != l.name || o.in != l.in || o.out != l.out {
 			continue
 		}
 		switch {
 		case o.owned && l.owned:
-			refuse(fmt.Sprintf("the lift %s is given to hypercase.Own twice. Own it once.", l.name))
+			refuse(fmt.Sprintf("the converter %s is given to hypercase.Own twice. Own it once.", l.name))
 		case !o.owned && !l.owned:
-			refuse(fmt.Sprintf("the lift %s is given to hypercase.Use twice. Use it once.", l.name))
+			refuse(fmt.Sprintf("the converter %s is given to hypercase.Use twice. Use it once.", l.name))
 		default:
-			refuse(fmt.Sprintf("the lift %s is given to both hypercase.Own and hypercase.Use. A package owns a lift, or only uses it: pass it to one.", l.name))
+			refuse(fmt.Sprintf("the converter %s is given to both hypercase.Own and hypercase.Use. A package owns a converter, or only uses it: pass it to one.", l.name))
 		}
 	}
-	r.checkTestName("lift", l.name, l.describe())
-	r.lifts = append(r.lifts, l)
+	r.checkTestName("converter", l.name, l.describe())
+	r.converters = append(r.converters, l)
 	if l.owned {
 		r.tests = append(r.tests, l.test())
 	}
 }
 
-// checkTestName refuses a second test, or lift, of one name: lifts and
-// suites share the test names, and a lift the package uses is a test
-// of the corpus root. It refuses the names an input's subtests give its
-// variants, too.
+// checkTestName refuses a second test, or converter, of one name:
+// converters and suites share the test names, and a converter the package
+// uses is a test of the corpus root. It refuses the names an input's
+// subtests give its variants, too.
 func (r *registrations) checkTestName(kind, name, what string) {
 	if name == archive.Variant || name == archive.Perturbation {
 		refuse(fmt.Sprintf("the %s name %s is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the %s.", kind, name, kind))
@@ -339,7 +341,7 @@ func (r *registrations) checkTestName(kind, name, what string) {
 			refuse(fmt.Sprintf("two tests are named %s: %s, and %s. Test names are unique; rename one.", name, c.describe(), what))
 		}
 	}
-	for _, l := range r.lifts {
+	for _, l := range r.converters {
 		if l.name == name {
 			refuse(fmt.Sprintf("two tests are named %s: %s, and %s. Test names are unique; rename one.", name, l.describe(), what))
 		}
@@ -367,20 +369,20 @@ func checkPatterns(kind, name string, outputs []decl.Output) {
 	}
 }
 
-// checkProductPatterns refuses a file lift's product declaration whose
+// checkProductPatterns refuses a file converter's product declaration whose
 // pattern is no pattern of paths in an input view, or matches only files
 // no input view holds: one outside any tree, or in the tree params, which
 // every input view reserves. A pattern that could match a file of params,
-// such as */x, is left to the lift's case, which fails on such a file.
-func checkProductPatterns(l *lift) {
+// such as */x, is left to the converter's case, which fails on such a file.
+func checkProductPatterns(l *converter) {
 	for _, o := range l.product {
 		switch tree, _, _ := strings.Cut(o.Pattern, "/"); {
 		case !validPattern(o.Pattern):
-			refuse(fmt.Sprintf("the lift %s declares a product file with the pattern %q, which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the converter %s declares a product file with the pattern %q, which is not a pattern of slash paths in its product's input view, in the syntax of path.Match. Fix the pattern.", l.name, o.Pattern))
 		case !strings.Contains(o.Pattern, "/"):
-			refuse(fmt.Sprintf("the lift %s declares a product file with the pattern %q, which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the converter %s declares a product file with the pattern %q, which matches only files outside any tree. A product's file is in a tree, a top-level directory of its input view, as sheet/A1 is: fix the pattern.", l.name, o.Pattern))
 		case tree == archive.ParamsTree:
-			refuse(fmt.Sprintf("the lift %s declares a product file with the pattern %q, in the tree params, which every input view reserves. Fix the pattern.", l.name, o.Pattern))
+			refuse(fmt.Sprintf("the converter %s declares a product file with the pattern %q, in the tree params, which every input view reserves. Fix the pattern.", l.name, o.Pattern))
 		}
 	}
 }

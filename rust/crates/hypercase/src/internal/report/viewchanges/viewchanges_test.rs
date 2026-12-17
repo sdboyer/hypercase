@@ -247,8 +247,9 @@ fn test_view_changes() {
 }
 
 /// Go: TestViewFile. A changed file's section is under its input's prefix,
-/// in its test's out/ directory, or, for a file of a file lift's product,
-/// in its via/ directory, an output under a directory named via/ included.
+/// in its test's out/ directory, or, for a file of a file converter's
+/// product, in its via/ directory, an output under a directory named via/
+/// included.
 #[test]
 fn test_view_file() {
     for (path, product, prefix, test, section) in [

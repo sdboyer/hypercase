@@ -557,7 +557,7 @@ fn raw_suite(name: &str, dir: &str) -> registry::Suite {
         corpora: vec![dir.to_owned()],
         paths: vec![registry::Path {
             corpus: dir.to_owned(),
-            lifts: Vec::new(),
+            converters: Vec::new(),
         }],
         probe: Some(false),
         ..registry::Suite::default()

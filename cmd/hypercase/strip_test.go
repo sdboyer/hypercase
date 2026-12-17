@@ -26,7 +26,7 @@ import (
 // packages over it, ., ./format and ./a/b/c, and a second corpus root,
 // step09. Its archives are the sheets': twice, a sheet with a hand-written
 // variant, cycle, and the variants of the perturbations looped and renamed;
-// and prices, a CSV that the file lift import makes a sheet of, with a
+// and prices, a CSV that the file converter import makes a sheet of, with a
 // hand-written variant, doubled, and the variant of the perturbation padded.
 // The packages' registries record only what strip reads, and two hold
 // findings.
@@ -340,7 +340,7 @@ func TestStripNoRegistry(t *testing.T) {
 }
 
 // TestStripTest: --test limits strip to the test's sections, at every
-// level, a file lift's via/ among them, and leaves the registries and
+// level, a file converter's via/ among them, and leaves the registries and
 // findings files.
 func TestStripTest(t *testing.T) {
 	t.Parallel()
@@ -562,11 +562,11 @@ func gapsModule() map[string]string {
 	return with(stripModule(), map[string]string{"testdata/sheet/twice.txtar": twice, "testdata/csv/prices.txtar": prices})
 }
 
-// TestStripGaps: strip leaves the sections of a case a gap marks in
-// place, a file lift's via/ among them, and lists the case; --gaps strips
+// TestStripGaps: strip leaves the sections of a case a gap marks in place,
+// a file converter's via/ among them, and lists the case; --gaps strips
 // them too. Only the marked case's sections are left: a perturbation's
-// inputs and the cases no gap marks are stripped. Every gaps
-// section keeps its bytes.
+// inputs and the cases no gap marks are stripped. Every gaps section keeps
+// its bytes.
 func TestStripGaps(t *testing.T) {
 	t.Parallel()
 	files := gapsModule()
@@ -692,52 +692,52 @@ func TestStripGapCommand(t *testing.T) {
 }
 
 // resolveViaTwice is twice with a via/resolve/… in a case a gap
-// marks, resolve's, where resolve is a lift.
+// marks, resolve's, where resolve is a converter.
 func resolveViaTwice() string {
 	return strings.Replace(twiceFull, "-- out/evaluate/outcome --", "-- gaps --\nresolve Names the cycle's cells. Waits on sheets#5.\n-- via/resolve/sheet/A1 --\n6\n-- out/evaluate/outcome --", 1)
 }
 
-// liftsRegistry is the module-root package's registry, recording the
-// lifts over the corpora: resolve, which makes no bytes, and import, a
-// file lift.
-func liftsRegistry() string {
-	return string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Lifts: []registry.Lift{
+// convertersRegistry is the module-root package's registry, recording the
+// converters over the corpora: resolve, which makes no bytes, and import, a
+// file converter.
+func convertersRegistry() string {
+	return string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Converters: []registry.Converter{
 		{Name: "resolve", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}},
 		{Name: "import", File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}},
 	}}.Marshal())
 }
 
-// TestStripGapsVia: a via/<test>/… goes with a marked case only for a
-// file lift, as the runner reads a case. Where the registries say the
-// test is a lift of no bytes, resolve here, a via/resolve/… is part of
-// no case, and --test resolve removes it while it leaves the marked case's
-// out/resolve/…. Where no registry says, it may be a file lift's, and is
-// left with the case: the registries record no test, or one of them is
+// TestStripGapsVia: a via/<test>/… goes with a marked case only for a file
+// converter, as the runner reads a case. Where the registries say the test
+// is a converter of no bytes, resolve here, a via/resolve/… is part of no
+// case, and --test resolve removes it while it leaves the marked case's
+// out/resolve/…. Where no registry says, it may be a file converter's, and
+// is left with the case: the registries record no test, or one of them is
 // of another format. Where they disagree, which the root-package check
-// fails on, one saying it is a file lift is enough to leave it. A
+// fails on, one saying it is a file converter is enough to leave it. A
 // registry that names the corpus root and can't be read fails strip, and
-// nothing is written: one that isn't a registry, and one whose paths
-// don't follow its corpora.
+// nothing is written: one that isn't a registry, and one whose paths don't
+// follow its corpora.
 func TestStripGapsVia(t *testing.T) {
 	t.Parallel()
 	twice := resolveViaTwice()
-	lifts := liftsRegistry()
-	older := strings.Replace(lifts, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
-	if older == lifts {
+	converters := convertersRegistry()
+	older := strings.Replace(converters, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
+	if older == converters {
 		t.Fatalf("the registry holds no format %d", registry.Format)
 	}
-	bytesResolve := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Lifts: []registry.Lift{{Name: "resolve", File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}}.Marshal())
+	bytesResolve := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Converters: []registry.Converter{{Name: "resolve", File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}}.Marshal())
 	const left = "testdata/sheet/twice.txtar: left the case resolve, which the gap on line 1 of gaps marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases\n"
 	for _, tt := range []struct {
 		name, registry, format string
 		out                    string
 		removed                []string
 	}{
-		{"known", lifts, "", "testdata/sheet/twice.txtar: removed 6 sections\n" + left + nextLine, []string{"via/resolve/sheet/A1"}},
+		{"known", converters, "", "testdata/sheet/twice.txtar: removed 6 sections\n" + left + nextLine, []string{"via/resolve/sheet/A1"}},
 		{"unknown", stripRegistry(".", sheetsVar), "", "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
 		{"older", older, "", "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
-		{"disagreeing", lifts, bytesResolve, "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
-		{"disagreeing the other way", bytesResolve, lifts, "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
+		{"disagreeing", converters, bytesResolve, "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
+		{"disagreeing the other way", bytesResolve, converters, "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -762,15 +762,15 @@ func TestStripGapsVia(t *testing.T) {
 		})
 	}
 
-	files := with(stripModule(), map[string]string{"testdata/hypercase.json": strings.Replace(lifts, "{\n", "{\n  \"nope\": 1,\n", 1), "testdata/sheet/twice.txtar": twice})
+	files := with(stripModule(), map[string]string{"testdata/hypercase.json": strings.Replace(converters, "{\n", "{\n  \"nope\": 1,\n", 1), "testdata/sheet/twice.txtar": twice})
 	top := writeTree(t, files)
-	stripFails(t, top, "", 1, []string{"--test", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: json: unknown field \"nope\". So strip can't tell which of the tests it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip --test resolve again.\n")
+	stripFails(t, top, "", 1, []string{"--test", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: json: unknown field \"nope\". So strip can't tell which of the tests it registers are file converters. Nothing was removed.\nFix the file or delete it, then run hypercase strip --test resolve again.\n")
 	sameTree(t, top, files)
 
-	noPaths := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Lifts: []registry.Lift{{Name: "resolve", Corpora: []string{"sheet"}}}}.Marshal())
+	noPaths := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: ".", Converters: []registry.Converter{{Name: "resolve", Corpora: []string{"sheet"}}}}.Marshal())
 	files = with(stripModule(), map[string]string{"testdata/hypercase.json": noPaths, "testdata/sheet/twice.txtar": twice})
 	top = writeTree(t, files)
-	stripFails(t, top, "", 1, []string{"--test", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: the lift resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. So strip can't tell which of the tests it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run hypercase strip --test resolve again.\n")
+	stripFails(t, top, "", 1, []string{"--test", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: the converter resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. So strip can't tell which of the tests it registers are file converters. Nothing was removed.\nFix the file or delete it, then run hypercase strip --test resolve again.\n")
 	sameTree(t, top, files)
 }
 
@@ -1083,7 +1083,7 @@ func TestStripFailedWrite(t *testing.T) {
 // update by their variable. The test sets a hook, so it doesn't run in
 // parallel.
 func TestStripFailedWriteRerun(t *testing.T) {
-	files := with(stripModule(), map[string]string{"testdata/hypercase.json": liftsRegistry(), "testdata/sheet/twice.txtar": resolveViaTwice()})
+	files := with(stripModule(), map[string]string{"testdata/hypercase.json": convertersRegistry(), "testdata/sheet/twice.txtar": resolveViaTwice()})
 	once := writeTree(t, files)
 	want := stripIn(t, once, "")
 	if want.code != 0 || want.stderr != "" || !strings.Contains(want.stdout, "testdata/sheet/twice.txtar: left the case resolve") {
@@ -1124,7 +1124,7 @@ func TestStripFailedWriteRerun(t *testing.T) {
 // names the update by their variable.
 func TestStripMisplacedRerun(t *testing.T) {
 	t.Parallel()
-	files := with(stripModule(), map[string]string{"testdata/hypercase.json": liftsRegistry(), "testdata/sheet/twice.txtar": resolveViaTwice()})
+	files := with(stripModule(), map[string]string{"testdata/hypercase.json": convertersRegistry(), "testdata/sheet/twice.txtar": resolveViaTwice()})
 	once := writeTree(t, files)
 	if r := stripIn(t, once, ""); r.code != 0 || r.stderr != "" {
 		t.Fatalf("strip exited %d, printing:\n%s%s", r.code, r.stdout, r.stderr)

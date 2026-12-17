@@ -43,15 +43,15 @@ $ go test  # two-types-paths
 PASS
 $ cat testdata/checks/paths.txt
 grid format: through grid-parse
-grid grid-parse: through no lift
+grid grid-parse: through no converter
 script format: through parse
-script parse: through no lift
+script parse: through no converter
 $ edit testdata/hypercase.json  # record format's path from script as grid-parse's, by hand
 $ go test  # two-types-paths
     testdata/hypercase.json differs from what the package registers (-committed +registered):
                   {
                     "corpus": "script",
-                    "lifts": [
+                    "converters": [
         -             "grid-parse"
         +             "parse"
                     ]
@@ -60,11 +60,11 @@ $ go test  # two-types-paths
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     testdata/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):
           grid format: through grid-parse
-          grid grid-parse: through no lift
+          grid grid-parse: through no converter
         - script format: through parse
         + script format: grid-parse has no case of script/a
         + script format: through grid-parse
-          script parse: through no lift
+          script parse: through no converter
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     what ran, in order:
         grid-parse ran on b

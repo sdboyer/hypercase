@@ -141,12 +141,13 @@ pub struct Change {
     /// The outcome at B, as `before` is at A.
     pub after: Vec<u8>,
     /// The case's other files that were added, changed or removed, or whose
-    /// reverse maps alone changed, by path, then, for a file lift's case,
-    /// its product's, by path. Its inputs file is none of them.
+    /// reverse maps alone changed, by path, then, for a file converter's
+    /// case, its product's, by path. Its inputs file is none of them.
     pub files: Vec<FileChange>,
     /// How its inputs file changed, as a file's `how` says: added, changed
-    /// or removed, or empty where it didn't. Of a file lift's case whose
-    /// product the report leaves out, its product's maps aren't compared.
+    /// or removed, or empty where it didn't. Of a file converter's case
+    /// whose product the report leaves out, its product's maps aren't
+    /// compared.
     pub inputs: String,
     /// What the input states, at B, or at A for a case that disappeared.
     pub flaws: Vec<Flaw>,
@@ -172,9 +173,9 @@ pub struct Change {
     pub closed_shared: bool,
 }
 
-/// One file of a case that changed, by its path under the test's
-/// directory, or, for a file of a file lift's product, by its path from
-/// the input's `via/`, as `via/<lift>/<path>`: its bytes, with a line diff
+/// One file of a case that changed, by its path under the test's directory,
+/// or, for a file of a file converter's product, by its path from the
+/// input's `via/`, as `via/<converter>/<path>`: its bytes, with a line diff
 /// from A to B, or its reverse map alone.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileChange {

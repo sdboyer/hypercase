@@ -61,8 +61,8 @@ type hypBreaks struct {
 
 var hypRef = regexp.MustCompile(`[A-Z][0-9]+\*?`)
 
-func hypParse(b hypBreaks) hypercase.Lift[Cells, *hypParsed] {
-	return hypercase.Lift[Cells, *hypParsed]{
+func hypParse(b hypBreaks) hypercase.Converter[Cells, *hypParsed] {
+	return hypercase.Converter[Cells, *hypParsed]{
 		Name:        "parse",
 		Description: "Reads each cell of the sheet, and the cells each formula refers to.",
 		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why some cell can't be read.", Inputs: decl.AllInputs}},
@@ -99,8 +99,8 @@ func hypParse(b hypBreaks) hypercase.Lift[Cells, *hypParsed] {
 	}
 }
 
-func hypResolve(b hypBreaks) hypercase.Lift[*hypParsed, *hypResolved] {
-	return hypercase.Lift[*hypParsed, *hypResolved]{
+func hypResolve(b hypBreaks) hypercase.Converter[*hypParsed, *hypResolved] {
+	return hypercase.Converter[*hypParsed, *hypResolved]{
 		Name:        "resolve",
 		Description: "Refuses a sheet with a cycle, or with a reference to a missing cell.",
 		Outputs:     []decl.Output{{Pattern: "error.txt", Description: "Why the sheet's references can't be resolved.", Inputs: decl.AllInputs}},
@@ -390,7 +390,7 @@ var hypothesisRegistrations = map[string]func(){
 		h.Predicate = hypercase.Predicate[*hypParsed]{Description: "Gives none.", Classify: func(*hypParsed) (hypercase.Polarity, error) { return 0, nil }}
 		hypotheses(hypBreaks{}, h)
 	},
-	// A predicate over the corpus type follows no lift.
+	// A predicate over the corpus type follows no converter.
 	"hyp-predicate-cells": func() {
 		h := hypCircularHypothesis(hypBreaks{})
 		h.Predicate = hypercase.Predicate[Cells]{Description: "As circular's predicate, from the references in the cells' text.", Classify: func(in Cells) (hypercase.Polarity, error) {

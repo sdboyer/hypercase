@@ -368,7 +368,7 @@ fn test_problems() {
         format!("{X}, properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>"),
         format!("{X}, gaps, line 1</code>: the line names the test nope, and no registry claims a test of that name over testdata/sheet/.</li>"),
         format!("{X}, gaps, line 2</code>: the line names perturbation/gone, and no corpus type of testdata/sheet/ lists a perturbation of that name.</li>"),
-        format!("{X}, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>"),
+        format!("{X}, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>"),
         format!("{X}, delete</code>: the report can&#39;t place the section"),
         format!("{X}, out/outcome</code>: the report can&#39;t place the section"),
         format!("{X}, variant//out/calc/outcome</code>: the report can&#39;t place the section"),
@@ -859,12 +859,13 @@ fn test_page_describe_conflict() {
     );
 }
 
-/// Go: TestPageProducts. The page shows a change to a file lift's product
-/// in the lift's case, with its line diff, and describes the lift's product
-/// declarations with its outputs, each as via/<lift>/<pattern>. A
-/// via/<lift>/ section whose lift no registry declares as a file lift over
-/// its corpus is a problem, which the report leaves out: a suite's, or a
-/// file lift's over another corpus.
+/// Go: TestPageProducts. The page shows a change to a file converter's
+/// product in the converter's case, with its line diff, and describes the
+/// converter's product declarations with its outputs, each as
+/// via/<converter>/<pattern>. A via/<converter>/ section whose converter no
+/// registry declares as a file converter over its corpus is a problem,
+/// which the report leaves out: a suite's, or a file converter's over
+/// another corpus.
 #[test]
 fn test_page_products() {
     const X: &str = concat!(
@@ -872,7 +873,7 @@ fn test_page_products() {
         "-- out/calc/outcome --\npassed\n-- out/import/outcome --\npassed\n",
     );
     let mut ra = product_registry();
-    ra.lifts[0]
+    ra.converters[0]
         .product_files
         .push(output("notes/*", "A note, only at a.", INPUTS_FUNC));
     let mut a = product_module(&[("x", &X.replace('V', "4"))]);
@@ -921,8 +922,8 @@ fn test_page_products() {
         "the problems",
         section(&page, r#"<section id="problems">"#, "</section>"),
         &[
-            "<code>testdata/csv/x.txtar, via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file lift of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
-            "<code>testdata/sheet/y.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
+            "<code>testdata/csv/x.txtar, via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
+            "<code>testdata/sheet/y.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
         ],
     );
 }

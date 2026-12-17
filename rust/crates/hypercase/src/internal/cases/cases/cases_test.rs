@@ -47,13 +47,13 @@ fn test_of() {
 }
 
 /// An out/ section is part of its case. A via/ section is, unless what is
-/// known says its test is no file lift; a test nothing says may be one.
-/// Go: TestPart, whose nil map is an empty one.
+/// known says its test is no file converter; a test nothing says may be
+/// one. Go: TestPart, whose nil map is an empty one.
 #[test]
 fn test_part() {
     let known = BTreeMap::from([("import".to_owned(), true), ("resolve".to_owned(), false)]);
     let none = BTreeMap::new();
-    for (section, lifts, want) in [
+    for (section, converters, want) in [
         ("out/resolve/outcome", &known, true),
         ("via/import/sheet/A1", &known, true),
         ("via/resolve/sheet/A1", &known, false),
@@ -61,7 +61,11 @@ fn test_part() {
         ("via/nobody/A1", &known, true),
         ("via/resolve/sheet/A1", &none, true),
     ] {
-        assert_eq!(part(section, lifts), want, "part({section:?}, {lifts:?})");
+        assert_eq!(
+            part(section, converters),
+            want,
+            "part({section:?}, {converters:?})"
+        );
     }
 }
 

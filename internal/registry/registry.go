@@ -26,7 +26,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 15
+const Format = 16
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -56,10 +56,10 @@ type Registry struct {
 	Flaws      []Flaw      `json:"flaws"`
 	// Properties are the properties the package registers, which its
 	// hypotheses classify inputs by.
-	Properties []Property `json:"properties"`
-	Types      []Type     `json:"types"`
-	Lifts      []Lift     `json:"lifts"`
-	Suites     []Suite    `json:"suites"`
+	Properties []Property  `json:"properties"`
+	Types      []Type      `json:"types"`
+	Converters []Converter `json:"converters"`
+	Suites     []Suite     `json:"suites"`
 	// Checks are the corpus checks, hypotheses and cross-checks the package
 	// registers, sorted by name: an empty list for a package that registers
 	// none.
@@ -134,28 +134,29 @@ func VariantFlaws(gives, keeps, base []string) (flaws, neither []string) {
 	return flaws, nil
 }
 
-// A Lift is a registered lift, which the package owns or only uses.
-type Lift struct {
+// A Converter is a registered converter, which the package owns or only
+// uses.
+type Converter struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	// Input and Product are the Go types the lift goes from and to.
+	// Input and Product are the Go types the converter goes from and to.
 	Input   string `json:"input"`
 	Product string `json:"product"`
-	// Owned records that the package owns the lift's test.
+	// Owned records that the package owns the converter's test.
 	Owned bool `json:"owned"`
-	// File records a file lift: its product is a corpus type's input
-	// view, which each case commits under via/<Name>/, beside the lift's
-	// case's files under out/<Name>/.
+	// File records a file converter: its product is a corpus type's input
+	// view, which each case commits under via/<Name>/, beside the
+	// converter's case's files under out/<Name>/.
 	File bool `json:"file"`
 	// Corpora are the directories of the corpus types that reach the
-	// lift's input, under the corpus root's testdata/.
+	// converter's input, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
-	// Paths are the paths of lifts the lift's input passes through, one
-	// from each of Corpora.
+	// Paths are the paths of converters the converter's input passes
+	// through, one from each of Corpora.
 	Paths   []Path   `json:"paths"`
 	Outputs []Output `json:"outputs"`
-	// ProductFiles declares a file lift's product's files, by their paths
-	// under via/<Name>/. Any other lift's is empty.
+	// ProductFiles declares a file converter's product's files, by their
+	// paths under via/<Name>/. Any other converter's is empty.
 	ProductFiles []Output `json:"productFiles"`
 }
 
@@ -169,8 +170,8 @@ type Suite struct {
 	// Corpora are the directories of the corpus types that reach the type
 	// the suite consumes, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
-	// Paths are the paths of lifts the suite's input passes through, one
-	// from each of Corpora.
+	// Paths are the paths of converters the suite's input passes through,
+	// one from each of Corpora.
 	Paths []Path `json:"paths"`
 	// Probe records whether the suite has a probe. It is a pointer so that
 	// Parse refuses a registry that doesn't say.
@@ -181,18 +182,18 @@ type Suite struct {
 	Classifier *Classifier `json:"classifier"`
 }
 
-// A Path is the path of lifts a test's input passes through from one
+// A Path is the path of converters a test's input passes through from one
 // corpus type, the one path the package plans from it, or from a suite's
 // Corpus.
 type Path struct {
 	// Corpus is the corpus type's directory, or the suite's Corpus, under
 	// the corpus root's testdata/.
 	Corpus string `json:"corpus"`
-	// Lifts names the path's lifts, the nearest to the test first: from
-	// a sheet to a *sheet.Graph, resolve, then parse. It is empty for a
-	// test that consumes the corpus type, and for a suite over its
-	// Corpus's raw input views.
-	Lifts []string `json:"lifts"`
+	// Converters names the path's converters, the nearest to the test
+	// first: from a sheet to a *sheet.Graph, resolve, then parse. It is
+	// empty for a test that consumes the corpus type, and for a suite over
+	// its Corpus's raw input views.
+	Converters []string `json:"converters"`
 }
 
 // A Check is a corpus check, a hypothesis or a cross-check the package
@@ -205,7 +206,7 @@ type Check struct {
 	// corpus check or a cross-check.
 	Hypothesis *Hypothesis `json:"hypothesis"`
 	// CrossCheck is the cross-check the check evaluates, or nil for a corpus check
-	// or a hypothesis. A registry of a format before 15 records none.
+	// or a hypothesis.
 	CrossCheck *CrossCheck `json:"crossCheck"`
 }
 
@@ -242,8 +243,9 @@ type Predicate struct {
 	// Corpora are the directories of the corpus types that reach the type
 	// it consumes, under the corpus root's testdata/.
 	Corpora []string `json:"corpora"`
-	// Paths are the paths of lifts the predicate's input passes through,
-	// one from each of Corpora: the lifts each polarity it gives followed.
+	// Paths are the paths of converters the predicate's input passes
+	// through, one from each of Corpora: the converters each polarity it
+	// gives followed.
 	Paths []Path `json:"paths"`
 }
 
@@ -286,39 +288,40 @@ const (
 	InputsNone = "none"
 )
 
-// FileLifts returns what the registries say of the tests over each
-// corpus, by corpus and then test: whether the test is a file lift,
-// whose via/<test>/… is part of its case. A test is one when any of
-// their entries for a lift of its name over the corpus, owned or used,
-// records a file lift. Every other test they record over the corpus, a
-// suite or a lift, is none. So registries that disagree on a lift make it
-// a file lift, and a known gap keeps its via/. The root-package check
-// fails on each registry that makes them disagree: on the lift's entries
-// where the registries of packages with tests differ, and on a registry
-// in a package with none by its own failure, since it compares no such
-// registry's entries. hypercase strip and the root-package check both
-// read the registries through it, so that the check's advice on a known
-// gap's via/ is what strip does, and while they disagree on a lift, the
-// check's advice on a known gap's via/ of the lift waits on them.
-func FileLifts(regs []*Registry) map[string]map[string]bool {
-	lifts := map[string]map[string]bool{}
+// FileConverters returns what the registries say of the tests over each
+// corpus, by corpus and then test: whether the test is a file converter,
+// whose via/<test>/… is part of its case. A test is one when any of their
+// entries for a converter of its name over the corpus, owned or used,
+// records a file converter. Every other test they record over the corpus, a
+// suite or a converter, is none. So registries that disagree on a converter
+// make it a file converter, and a known gap keeps its via/. The
+// root-package check fails on each registry that makes them disagree: on
+// the converter's entries where the registries of packages with tests
+// differ, and on a registry in a package with none by its own failure,
+// since it compares no such registry's entries. hypercase strip and the
+// root-package check both read the registries through it, so that the
+// check's advice on a known gap's via/ is what strip does, and while they
+// disagree on a converter, the check's advice on a known gap's via/ of the
+// converter waits on them.
+func FileConverters(regs []*Registry) map[string]map[string]bool {
+	converters := map[string]map[string]bool{}
 	test := func(name string, file bool, corpora []string) {
 		for _, c := range corpora {
-			if lifts[c] == nil {
-				lifts[c] = map[string]bool{}
+			if converters[c] == nil {
+				converters[c] = map[string]bool{}
 			}
-			lifts[c][name] = lifts[c][name] || file
+			converters[c][name] = converters[c][name] || file
 		}
 	}
 	for _, r := range regs {
 		for _, s := range r.Suites {
 			test(s.Name, false, s.Corpora)
 		}
-		for _, l := range r.Lifts {
+		for _, l := range r.Converters {
 			test(l.Name, l.File, l.Corpora)
 		}
 	}
-	return lifts
+	return converters
 }
 
 // Marshal returns the registry's bytes: indented JSON, ending with a
@@ -343,15 +346,15 @@ func (r Registry) Marshal() []byte {
 		types[i] = t
 	}
 	r.Types = types
-	lifts := sorted(r.Lifts, func(l Lift) string { return l.Name })
-	for i, l := range lifts {
+	converters := sorted(r.Converters, func(l Converter) string { return l.Name })
+	for i, l := range converters {
 		l.Corpora = sorted(l.Corpora, func(n string) string { return n })
 		l.Paths = sortedPaths(l.Paths)
 		l.Outputs = sorted(l.Outputs, func(o Output) string { return o.Pattern })
 		l.ProductFiles = sorted(l.ProductFiles, func(o Output) string { return o.Pattern })
-		lifts[i] = l
+		converters[i] = l
 	}
-	r.Lifts = lifts
+	r.Converters = converters
 	suites := sorted(r.Suites, func(s Suite) string { return s.Name })
 	for i, s := range suites {
 		s.Corpora = sorted(s.Corpora, func(n string) string { return n })
@@ -400,11 +403,11 @@ func sorted[T any](s []T, key func(T) string) []T {
 }
 
 // sortedPaths returns a copy of ps sorted by corpus, never nil, with each
-// path's lifts in their order, never nil either.
+// path's converters in their order, never nil either.
 func sortedPaths(ps []Path) []Path {
 	out := sorted(ps, func(p Path) string { return p.Corpus })
 	for i, p := range out {
-		out[i].Lifts = append(make([]string, 0, len(p.Lifts)), p.Lifts...)
+		out[i].Converters = append(make([]string, 0, len(p.Converters)), p.Converters...)
 	}
 	return out
 }
@@ -419,15 +422,15 @@ func (e *FormatError) Error() string {
 
 // Parse parses a registry. One of another format version is a
 // [*FormatError]. So that every reader of today's registries reads the
-// tests and paths the update writes, Parse refuses one the update
-// couldn't have written: it lists each suite and lift under a name of its
-// own, a test runs over each of its corpora once, and its paths are one
-// from each, in their order, and name only lifts the registry lists, each
+// tests and paths the update writes, Parse refuses one the update couldn't
+// have written: it lists each suite and converter under a name of its own,
+// a test runs over each of its corpora once, and its paths are one from
+// each, in their order, and name only converters the registry lists, each
 // once, never the test itself, and none for a suite over the raw input
-// view; each output declaration records one of the statements of Inputs,
-// in a place registration admits it; it lists its corpus checks, an
-// empty list for none, each under a name of its own; and it records
-// whether each suite has a probe.
+// view; each output declaration records one of the statements of Inputs, in
+// a place registration admits it; it lists its corpus checks, an empty list
+// for none, each under a name of its own; and it records whether each suite
+// has a probe.
 func Parse(data []byte) (*Registry, error) {
 	var head struct {
 		Format int `json:"format"`
@@ -499,11 +502,12 @@ func OneMatch(patterns []string, p string) int {
 // errorFile is the output file that holds a test's error.
 const errorFile = "error.txt"
 
-// checkInputs reports the first output declaration, a suite's, a lift's or
-// a product file's, whose Inputs the update couldn't have written: one
-// that records none of the four statements, InputsPositions on a pattern
-// that isn't error.txt or on a product file, or InputsFunc on an output
-// pattern that matches error.txt. Registration refuses each of these.
+// checkInputs reports the first output declaration, a suite's, a
+// converter's or a product file's, whose Inputs the update couldn't have
+// written: one that records none of the four statements, InputsPositions on
+// a pattern that isn't error.txt or on a product file, or InputsFunc on an
+// output pattern that matches error.txt. Registration refuses each of
+// these.
 func (r *Registry) checkInputs() error {
 	check := func(kind, name, what string, outs []Output) error {
 		for _, o := range outs {
@@ -529,11 +533,11 @@ func (r *Registry) checkInputs() error {
 			return err
 		}
 	}
-	for _, l := range r.Lifts {
-		if err := check("lift", l.Name, "output", l.Outputs); err != nil {
+	for _, l := range r.Converters {
+		if err := check("converter", l.Name, "output", l.Outputs); err != nil {
 			return err
 		}
-		if err := check("lift", l.Name, "product file", l.ProductFiles); err != nil {
+		if err := check("converter", l.Name, "product file", l.ProductFiles); err != nil {
 			return err
 		}
 	}
@@ -541,19 +545,19 @@ func (r *Registry) checkInputs() error {
 }
 
 // checkNames reports the first name the registry lists twice among its
-// suites and lifts, owned or used: registration refuses a second test,
-// or lift, of one name.
+// suites and converters, owned or used: registration refuses a second test,
+// or converter, of one name.
 func (r *Registry) checkNames() error {
-	kinds := map[string]string{} // name → "suite" or "lift"
+	kinds := map[string]string{} // name → "suite" or "converter"
 	check := func(kind, name string) error {
 		switch was, ok := kinds[name]; {
 		case !ok:
 			kinds[name] = kind
 			return nil
 		case was == kind:
-			return fmt.Errorf("the registry lists the %s %s twice, where each suite and lift a package registers, owned or used, has a name of its own", kind, name)
+			return fmt.Errorf("the registry lists the %s %s twice, where each suite and converter a package registers, owned or used, has a name of its own", kind, name)
 		default:
-			return fmt.Errorf("the registry lists a suite and a lift named %s, where each suite and lift a package registers, owned or used, has a name of its own", name)
+			return fmt.Errorf("the registry lists a suite and a converter named %s, where each suite and converter a package registers, owned or used, has a name of its own", name)
 		}
 	}
 	for _, s := range r.Suites {
@@ -561,15 +565,15 @@ func (r *Registry) checkNames() error {
 			return err
 		}
 	}
-	for _, l := range r.Lifts {
-		if err := check("lift", l.Name); err != nil {
+	for _, l := range r.Converters {
+		if err := check("converter", l.Name); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// checkCorpora reports the first test, suite or lift, owned or used,
+// checkCorpora reports the first test, suite or converter, owned or used,
 // that the registry lists as running over one corpus twice.
 func (r *Registry) checkCorpora() error {
 	check := func(kind, name string, corpora []string) error {
@@ -585,8 +589,8 @@ func (r *Registry) checkCorpora() error {
 			return err
 		}
 	}
-	for _, l := range r.Lifts {
-		if err := check("lift", l.Name, l.Corpora); err != nil {
+	for _, l := range r.Converters {
+		if err := check("converter", l.Name, l.Corpora); err != nil {
 			return err
 		}
 	}
@@ -637,15 +641,15 @@ func (r *Registry) checkPropertyNames() error {
 
 // checkHypotheses reports the first hypothesis the update couldn't have
 // written: one whose property the registry doesn't list, one with no
-// predictions, or with a prediction whose test is empty, or named twice,
-// or that predicts nothing, and one whose predicate runs over a corpus
-// twice, or whose paths are not one from each corpus, naming only lifts
-// the registry lists, each once. It also reports two hypotheses whose
+// predictions, or with a prediction whose test is empty, or named twice, or
+// that predicts nothing, and one whose predicate runs over a corpus twice,
+// or whose paths are not one from each corpus, naming only converters the
+// registry lists, each once. It also reports two hypotheses whose
 // predicates classify one property.
 func (r *Registry) checkHypotheses() error {
-	lifts := map[string]bool{}
-	for _, l := range r.Lifts {
-		lifts[l.Name] = true
+	converters := map[string]bool{}
+	for _, l := range r.Converters {
+		converters[l.Name] = true
 	}
 	predicated := map[string]string{} // property → the hypothesis whose predicate classifies it
 	for _, c := range r.Checks {
@@ -682,27 +686,27 @@ func (r *Registry) checkHypotheses() error {
 				return fmt.Errorf("the %s %s runs over testdata/%s/ twice, where a registry lists each corpus a predicate runs over once", what, c.Name, d)
 			}
 		}
-		if err := checkPathsOf(lifts, what, c.Name, false, h.Predicate.Corpora, h.Predicate.Paths); err != nil {
+		if err := checkPathsOf(converters, what, c.Name, false, h.Predicate.Corpora, h.Predicate.Paths); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// checkPaths reports the first test, suite or lift, owned or used,
+// checkPaths reports the first test, suite or converter, owned or used,
 // whose paths the update couldn't have written.
 func (r *Registry) checkPaths() error {
-	lifts := map[string]bool{}
-	for _, l := range r.Lifts {
-		lifts[l.Name] = true
+	converters := map[string]bool{}
+	for _, l := range r.Converters {
+		converters[l.Name] = true
 	}
 	for _, s := range r.Suites {
-		if err := checkPathsOf(lifts, "suite", s.Name, s.Consumes == RawInput, s.Corpora, s.Paths); err != nil {
+		if err := checkPathsOf(converters, "suite", s.Name, s.Consumes == RawInput, s.Corpora, s.Paths); err != nil {
 			return err
 		}
 	}
-	for _, l := range r.Lifts {
-		if err := checkPathsOf(lifts, "lift", l.Name, false, l.Corpora, l.Paths); err != nil {
+	for _, l := range r.Converters {
+		if err := checkPathsOf(converters, "converter", l.Name, false, l.Corpora, l.Paths); err != nil {
 			return err
 		}
 	}
@@ -711,15 +715,15 @@ func (r *Registry) checkPaths() error {
 
 // checkPathsOf reports paths the update couldn't have written, of what is
 // named kind and name: paths not one from each of its corpora, in their
-// order, or one that names a lift not in lifts, or one lift twice, or, for
-// a test, the test itself, or that names a lift where raw says it runs over
-// the raw input view.
-func checkPathsOf(lifts map[string]bool, kind, name string, raw bool, corpora []string, paths []Path) error {
+// order, or one that names a converter not in converters, or one converter
+// twice, or, for a test, the test itself, or that names a converter where
+// raw says it runs over the raw input view.
+func checkPathsOf(converters map[string]bool, kind, name string, raw bool, corpora []string, paths []Path) error {
 	from := []string{}
 	for _, p := range paths {
 		from = append(from, p.Corpus)
 	}
-	test := kind == "suite" || kind == "lift"
+	test := kind == "suite" || kind == "converter"
 	noun := "test"
 	if !test {
 		noun = "predicate"
@@ -728,17 +732,17 @@ func checkPathsOf(lifts map[string]bool, kind, name string, raw bool, corpora []
 		return fmt.Errorf("the %s %s runs over %s, and has paths from %s, where a registry gives each %s one path from each corpus it runs over, in the same order", kind, name, dirList(corpora), dirList(from), noun)
 	}
 	for _, p := range paths {
-		if raw && len(p.Lifts) > 0 {
-			return fmt.Errorf("the %s %s consumes the raw input view, and its path from testdata/%s/ names %s, where a suite over the raw input view passes through no lift", kind, name, p.Corpus, strings.Join(p.Lifts, ", "))
+		if raw && len(p.Converters) > 0 {
+			return fmt.Errorf("the %s %s consumes the raw input view, and its path from testdata/%s/ names %s, where a suite over the raw input view passes through no converter", kind, name, p.Corpus, strings.Join(p.Converters, ", "))
 		}
-		for i, l := range p.Lifts {
+		for i, l := range p.Converters {
 			switch {
 			case test && l == name:
-				return fmt.Errorf("the %s %s's path from testdata/%s/ names the %s itself, where a test's path names the lifts before it", kind, name, p.Corpus, kind)
-			case !lifts[l]:
-				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s, and the registry lists no lift of that name, where every lift on a %s's path is one its package registers", kind, name, p.Corpus, l, noun)
-			case slices.Contains(p.Lifts[:i], l):
-				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s twice, where a %s's path names each lift before it once", kind, name, p.Corpus, l, noun)
+				return fmt.Errorf("the %s %s's path from testdata/%s/ names the %s itself, where a test's path names the converters before it", kind, name, p.Corpus, kind)
+			case !converters[l]:
+				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s, and the registry lists no converter of that name, where every converter on a %s's path is one its package registers", kind, name, p.Corpus, l, noun)
+			case slices.Contains(p.Converters[:i], l):
+				return fmt.Errorf("the %s %s's path from testdata/%s/ names %s twice, where a %s's path names each converter before it once", kind, name, p.Corpus, l, noun)
 			}
 		}
 	}
@@ -815,31 +819,21 @@ func (r *Registry) checkCrossChecks() error {
 }
 
 // Oldest is the oldest format version [ParseAny] reads.
-const Oldest = 14
+const Oldest = 16
 
 // added is what each format version after Oldest added to the one before
-// it, by its key, which a registry of an older format doesn't have. Each
-// format's keys are in testdata/keys-<N>.txt, which TestFormatKeys checks
-// the table against.
+// it, by its key, which a registry of an older format doesn't have. No
+// format after Oldest adds a key yet. Each format's keys are in
+// testdata/keys-<N>.txt, which TestFormatKeys checks the table against.
 var added = []struct {
 	format int
 	key    string
 	holds  func(presence) bool
-}{
-	{15, "checks[].crossCheck", func(p presence) bool {
-		return slices.ContainsFunc(p.Checks, func(c checkPresence) bool { return c.CrossCheck != nil })
-	}},
-}
+}{}
 
 // presence records which of added's keys a registry has, a key given as
 // null included. It has a field for each key in added.
-type presence struct {
-	Checks []checkPresence `json:"checks"`
-}
-
-type checkPresence struct {
-	CrossCheck json.RawMessage `json:"crossCheck"`
-}
+type presence struct{}
 
 // ParseAny parses a registry of any format version from [Oldest] to
 // [Format], as a tool reads the registries that other revisions committed.

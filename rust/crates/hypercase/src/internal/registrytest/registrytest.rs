@@ -13,8 +13,8 @@ use serde_json::Value;
 
 use crate::internal::json;
 use crate::internal::registry::{
-    Check, Classifier, CrossCheck, Flaw, Hypothesis, IssueLink, Lift, Output, Path, Perturbation,
-    Predicate, Prediction, Property, Registry, Suite, Type,
+    Check, Classifier, Converter, CrossCheck, Flaw, Hypothesis, IssueLink, Output, Path,
+    Perturbation, Predicate, Prediction, Property, Registry, Suite, Type,
 };
 
 /// A registry type with a value whose every field is set: each string
@@ -78,7 +78,7 @@ impl Populated for Registry {
             flaws: vec![Flaw::populated()],
             properties: vec![Property::populated()],
             types: vec![Type::populated()],
-            lifts: vec![Lift::populated()],
+            converters: vec![Converter::populated()],
             suites: vec![Suite::populated()],
             checks: Some(vec![Check::populated()]),
         }
@@ -136,9 +136,9 @@ impl Populated for Perturbation {
     }
 }
 
-impl Populated for Lift {
-    fn populated() -> Lift {
-        Lift {
+impl Populated for Converter {
+    fn populated() -> Converter {
+        Converter {
             name: "x".to_owned(),
             description: "x".to_owned(),
             input: "x".to_owned(),
@@ -172,7 +172,7 @@ impl Populated for Path {
     fn populated() -> Path {
         Path {
             corpus: "x".to_owned(),
-            lifts: vec!["x".to_owned()],
+            converters: vec!["x".to_owned()],
         }
     }
 }

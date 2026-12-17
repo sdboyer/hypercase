@@ -8,7 +8,7 @@ use jenny::Files;
 
 use super::{Statement, stated};
 use crate::archive::{Name, View};
-use crate::FileLift;
+use crate::FileConverter;
 use crate::decl::{Inputs, Output, Range};
 use crate::register::register_test::{Grid, Sheet};
 
@@ -46,13 +46,12 @@ fn output(pattern: &str, description: &str, inputs: Option<Inputs>) -> Output {
     }
 }
 
-/// TestLiftInputsRoundTrip: a file lift's output and product declarations
-/// reach the framework through its registered form, and each keeps its
-/// Inputs: a
-/// function that the framework calls as the lift declared it, AllInputs,
-/// FromPositions, and none.
+/// TestConverterInputsRoundTrip: a file converter's output and product
+/// declarations reach the framework through its registered form, and each
+/// keeps its Inputs: a function that the framework calls as the converter
+/// declared it, AllInputs, FromPositions, and none.
 #[test]
-fn test_lift_inputs_round_trip() {
+fn test_converter_inputs_round_trip() {
     let mapped = Inputs::Func(Rc::new(|_: &View, p: &str| {
         Ok(vec![Range {
             path: format!("src/{p}"),
@@ -60,7 +59,7 @@ fn test_lift_inputs_round_trip() {
             end: 2,
         }])
     }));
-    let l: FileLift<Sheet, Grid> = FileLift {
+    let l: FileConverter<Sheet, Grid> = FileConverter {
         name: Name::new("l"),
         description: String::new(),
         outputs: vec![
@@ -77,8 +76,9 @@ fn test_lift_inputs_round_trip() {
         product_type: PhantomData,
     };
     for owned in [true, false] {
-        // Go: l.lift(owned), of the FileLift value, which it copies.
-        let mut got = FileLift::<Sheet, Grid> {
+        // Go: l.converter(owned), of the FileConverter value, which it
+        // copies.
+        let mut got = FileConverter::<Sheet, Grid> {
             name: l.name.clone(),
             description: l.description.clone(),
             outputs: l.outputs.clone(),
@@ -86,7 +86,7 @@ fn test_lift_inputs_round_trip() {
             run: l.run.clone(),
             product_type: PhantomData,
         }
-        .lift();
+        .converter();
         got.owned = owned;
         let check = |what: &str, got: &[Output], want: &[Output]| {
             assert_eq!(

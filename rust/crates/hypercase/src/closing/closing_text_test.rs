@@ -84,7 +84,7 @@ impl TextStaging {
                 base: None,
                 seen: Default::default(),
                 state: RefCell::new(None),
-                lift_cleanups: RefCell::new(Vec::new()),
+                converter_cleanups: RefCell::new(Vec::new()),
                 tr: Some(Rc::new(Perturbation {
                     name: "tr".to_owned(),
                     description: String::new(),
@@ -104,7 +104,7 @@ impl TextStaging {
                 probe: None,
                 run: None,
                 classifier: None,
-                lift: None,
+                converter: None,
             },
         }
     }
@@ -141,10 +141,10 @@ struct ClaimAlone {
 /// For each field of a closing's claims, the claims with that field alone
 /// set: a string to "x", a bool to true, and does to each kind of fate, as
 /// fate_words words them, with the fields a fate's claims always hold
-/// beside it: a broken fate's reruns and unwritten name its lift. Go walks
-/// the fields by reflection; here each is named, and the destructuring
-/// below names every field, so a field added to Claims stops this from
-/// compiling until it is set here too. Go: claimsAlone.
+/// beside it: a broken fate's reruns and unwritten name its converter. Go
+/// walks the fields by reflection; here each is named, and the
+/// destructuring below names every field, so a field added to Claims stops
+/// this from compiling until it is set here too. Go: claimsAlone.
 fn claims_alone() -> Vec<ClaimAlone> {
     let Claims {
         does: _,
@@ -187,11 +187,11 @@ fn claims_alone() -> Vec<ClaimAlone> {
             does: w.clone(),
             ..Claims::default()
         };
-        if let Some((verb, lift)) = w.split_once(' ')
+        if let Some((verb, converter)) = w.split_once(' ')
             && verb == FATE_BROKEN
         {
-            cl.reruns = lift.to_owned();
-            cl.unwritten = lift.to_owned();
+            cl.reruns = converter.to_owned();
+            cl.unwritten = converter.to_owned();
         }
         add(&format!("Does {w}"), cl);
     }
@@ -368,11 +368,11 @@ fn claims_alone() -> Vec<ClaimAlone> {
     out
 }
 
-/// TestBrokenClaims: a broken fate's sentence names the lift does names,
-/// which its reruns and unwritten name too, as the claims of every broken
-/// fate the package tells do, and says once whose outcome and product a
-/// normal run reads. Claims that name another lift in either are the
-/// package's bug, which does refuses to word.
+/// TestBrokenClaims: a broken fate's sentence names the converter does
+/// names, which its reruns and unwritten name too, as the claims of every
+/// broken fate the package tells do, and says once whose outcome and
+/// product a normal run reads. Claims that name another converter in either
+/// are the package's bug, which does refuses to word.
 #[test]
 fn test_broken_claims() {
     let ts = TextStaging::new("FIXTURE_UPDATE_GOLDEN");
@@ -383,7 +383,7 @@ fn test_broken_claims() {
         unwritten: "l2".to_owned(),
         ..Claims::default()
     });
-    let want = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for echo: it reruns l2, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the lift l2, on echo's path.";
+    let want = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for echo: it reruns l2, whose outcome and product a normal run reads from the archive, and it writes nothing for the case of the converter l2, on echo's path.";
     assert_eq!(got, want, "a broken fate's sentence");
     for cl in [
         Claims {
@@ -408,7 +408,7 @@ fn test_broken_claims() {
         });
         assert!(
             out.panicked,
-            "does words the claims {cl:?}, whose lifts disagree"
+            "does words the claims {cl:?}, whose converters disagree"
         );
     }
 }

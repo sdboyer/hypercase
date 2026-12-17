@@ -305,7 +305,7 @@ func TestArchiveForm(t *testing.T) {
 		{"no state", head + "-- out/calc/outcome --\nfine\n", `out/calc/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "fine"`},
 		{"the word blocked, which no outcome states", head + "-- out/calc/outcome --\nblocked parse\n", `out/calc/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "blocked"`},
 		{"panicked with detail", head + "-- out/calc/outcome --\npanicked boom\n", "out/calc/outcome: panicked has no detail"},
-		{"stopped at nothing", head + "-- out/calc/outcome --\nstopped\n", "out/calc/outcome: stopped is followed by the lift where lifting stopped"},
+		{"stopped at nothing", head + "-- out/calc/outcome --\nstopped\n", "out/calc/outcome: stopped is followed by the converter where converting stopped"},
 		{"skipped for no reason", head + "-- out/calc/outcome --\nskipped\n", "out/calc/outcome: skipped is followed by the probe's reason"},
 		{"codes out of order", head + "-- out/calc/outcome --\nfailed\ncodes S2 S1\n", "out/calc/outcome: an outcome's codes are sorted byte by byte, each once, and S1 follows S2"},
 		{"a detail with a space at its end", head + "-- out/calc/outcome --\npassed div-zero \n", `out/calc/outcome: "div-zero " can't be held in an outcome: it is one line, not empty, with no space at either end`},

@@ -64,27 +64,27 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		}
 	}
 
-	// Tests, lifts, types, flaws and root-package checks, merged
+	// Tests, converters, types, flaws and root-package checks, merged
 	// across packages.
-	suitePkgs := map[string][]string{}              // suite → the packages that own it
-	liftPkgs := map[string][]string{}               // lift → the packages that own it
-	untestedLifts := map[string][]string{}          // lift → the packages with no _test.go file whose registries own it
-	claimed := map[string]map[string]bool{}         // corpus → the tests over it
-	products := map[string]map[string]bool{}        // corpus → the file lifts whose tests are over it
-	usedPkgs := map[string][]string{}               // lift → the packages that only use it
-	declared := map[string]bool{}                   // the corpus types' directories, and the suites' Corpus
-	typeEntries := map[string]map[string][]string{} // directory → type entry → packages
-	typeOrder := map[string][]string{}              // directory → type entries, in the order of the packages
-	flawEntries := map[string]map[string][]string{} // flaw → description → packages
-	flawOrder := map[string][]string{}              // flaw → descriptions, in the order of the packages
-	propEntries := map[string]map[string][]string{} // property → description → packages
-	propOrder := map[string][]string{}              // property → descriptions, in the order of the packages
-	predicates := map[string][]string{}             // property → the hypotheses whose predicates classify it, each as "the hypothesis <name> in <package>"
-	liftEntries := map[string][]liftEntry{}         // lift → the entries of the registries with tests that own or use it, in the order of the packages
-	perturbations := map[string]map[string]bool{}   // directory → the perturbations its corpus types list
-	needOwner := map[string]map[string]bool{}       // directory → the perturbations its corpus types list in packages with tests
-	trPkgs := map[trKey][]string{}                  // perturbation → the packages that own it
-	untestedTrs := map[trKey][]string{}             // perturbation → the packages with no _test.go file whose registries own it
+	suitePkgs := map[string][]string{}                // suite → the packages that own it
+	converterPkgs := map[string][]string{}            // converter → the packages that own it
+	untestedConverters := map[string][]string{}       // converter → the packages with no _test.go file whose registries own it
+	claimed := map[string]map[string]bool{}           // corpus → the tests over it
+	products := map[string]map[string]bool{}          // corpus → the file converters whose tests are over it
+	usedPkgs := map[string][]string{}                 // converter → the packages that only use it
+	declared := map[string]bool{}                     // the corpus types' directories, and the suites' Corpus
+	typeEntries := map[string]map[string][]string{}   // directory → type entry → packages
+	typeOrder := map[string][]string{}                // directory → type entries, in the order of the packages
+	flawEntries := map[string]map[string][]string{}   // flaw → description → packages
+	flawOrder := map[string][]string{}                // flaw → descriptions, in the order of the packages
+	propEntries := map[string]map[string][]string{}   // property → description → packages
+	propOrder := map[string][]string{}                // property → descriptions, in the order of the packages
+	predicates := map[string][]string{}               // property → the hypotheses whose predicates classify it, each as "the hypothesis <name> in <package>"
+	converterEntries := map[string][]converterEntry{} // converter → the entries of the registries with tests that own or use it, in the order of the packages
+	perturbations := map[string]map[string]bool{}     // directory → the perturbations its corpus types list
+	needOwner := map[string]map[string]bool{}         // directory → the perturbations its corpus types list in packages with tests
+	trPkgs := map[trKey][]string{}                    // perturbation → the packages that own it
+	untestedTrs := map[trKey][]string{}               // perturbation → the packages with no _test.go file whose registries own it
 	var rootPkgs []string
 	claim := func(name string, corpora []string) {
 		for _, corpus := range corpora {
@@ -108,17 +108,17 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 	for _, g := range regs {
 		// A registry in a package with no _test.go file records what no
-		// test runs, so its package owns and uses nothing: no test, lift
-		// or perturbation. Nor does a perturbation it lists need an owner, nor
-		// is its entry of a lift compared with the others', which are
-		// compared for what each package's runs do with the lift. Its
-		// sections stay claimed, since the registry's own error reports
-		// them, and the lifts and perturbations it owns are kept apart, so a
-		// message that finds no owner names it. What still counts where
-		// registries are compared is its root-package check, its corpus
-		// types and its flaws, the stricter choice: a second
-		// root-package check, or a corpus type or flaw another package
-		// declares differently, still fails.
+		// test runs, so its package owns and uses nothing: no test,
+		// converter or perturbation. Nor does a perturbation it lists need
+		// an owner, nor is its entry of a converter compared with the
+		// others', which are compared for what each package's runs do with
+		// the converter. Its sections stay claimed, since the registry's
+		// own error reports them, and the converters and perturbations it
+		// owns are kept apart, so a message that finds no owner names it.
+		// What still counts where registries are compared is its
+		// root-package check, its corpus types and its flaws, the stricter
+		// choice: a second root-package check, or a corpus type or flaw
+		// another package declares differently, still fails.
 		if g.reg.RootPackage {
 			rootPkgs = append(rootPkgs, g.pkg)
 		}
@@ -135,9 +135,9 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 				suitePkgs[s.Name] = append(suitePkgs[s.Name], g.pkg)
 			}
 		}
-		for _, l := range g.reg.Lifts {
+		for _, l := range g.reg.Converters {
 			if g.tested {
-				liftEntries[l.Name] = append(liftEntries[l.Name], liftEntry{g.pkg, l})
+				converterEntries[l.Name] = append(converterEntries[l.Name], converterEntry{g.pkg, l})
 			}
 			if !l.Owned {
 				if g.tested {
@@ -155,9 +155,9 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 				}
 			}
 			if g.tested {
-				liftPkgs[l.Name] = append(liftPkgs[l.Name], g.pkg)
+				converterPkgs[l.Name] = append(converterPkgs[l.Name], g.pkg)
 			} else {
-				untestedLifts[l.Name] = append(untestedLifts[l.Name], g.pkg)
+				untestedConverters[l.Name] = append(untestedConverters[l.Name], g.pkg)
 			}
 		}
 		for _, ct := range g.reg.Types {
@@ -210,39 +210,39 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	if len(rootPkgs) > 1 {
 		t.Errorf("%s register the root-package check for %s. It runs once per corpus root.\nRegister it in one package.", andList(rootPkgs), r.rootName())
 	}
-	// Lifts and suites draw their names from one set, the test names,
-	// so the duplicate-test check runs over both. A lift that no package
+	// Converters and suites draw their names from one set, the test names,
+	// so the duplicate-test check runs over both. A converter that no package
 	// owns draws from it too, since a package that owned it would run it as a test.
 	tests := map[string]bool{}
 	for name := range suitePkgs {
 		tests[name] = true
 	}
-	for name := range liftPkgs {
+	for name := range converterPkgs {
 		tests[name] = true
 	}
 	for _, name := range slices.Sorted(maps.Keys(tests)) {
-		if holders, why, fix := duplicateTest(suitePkgs[name], liftPkgs[name], usedPkgs[name]); holders != "" {
+		if holders, why, fix := duplicateTest(suitePkgs[name], converterPkgs[name], usedPkgs[name]); holders != "" {
 			t.Errorf("the test %s is %s. %s\n%s", name, holders, why, fix)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(usedPkgs)) {
-		if len(liftPkgs[name]) > 0 {
+		if len(converterPkgs[name]) > 0 {
 			continue
 		}
 		var untested string
-		fix := "Own the lift in one of them: give it to hypercase.Own in place of hypercase.Use."
-		if pkgs := untestedLifts[name]; len(pkgs) > 0 {
-			why, restore := untestedOwners("lift", pkgs)
+		fix := "Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use."
+		if pkgs := untestedConverters[name]; len(pkgs) > 0 {
+			why, restore := untestedOwners("converter", pkgs)
 			untested = " " + why
-			fix = restore + " own the lift in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use."
+			fix = restore + " own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use."
 		}
-		// Owning the lift while a suite holds its name would make the
+		// Owning the converter while a suite holds its name would make the
 		// test owned twice, so the fix waits on the collision's, which
 		// the duplicate-test check reports.
 		if len(suitePkgs[name]) > 0 {
-			fix = "Once no suite shares the lift's name, " + lowerFirst(fix)
+			fix = "Once no suite shares the converter's name, " + lowerFirst(fix)
 		}
-		t.Errorf("the lift %s is used by %s, and no package owns it, so its error is recorded nowhere.%s\n%s", name, andList(usedPkgs[name]), untested, fix)
+		t.Errorf("the converter %s is used by %s, and no package owns it, so its error is recorded nowhere.%s\n%s", name, andList(usedPkgs[name]), untested, fix)
 	}
 	// Registries that differ where the packages' code agrees are stale,
 	// such as one edited by hand, so each comparison's fix says how the
@@ -309,17 +309,17 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 			t.Errorf("%s each classify inputs by a predicate for the property %s. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements.", andList(hs), name)
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(liftEntries)) {
+	for _, name := range slices.Sorted(maps.Keys(converterEntries)) {
 		var differ, blocks []string
-		fileLift := false
-		for _, e := range liftEntries[name] {
-			fileLift = fileLift || e.lift.File
+		fileConverter := false
+		for _, e := range converterEntries[name] {
+			fileConverter = fileConverter || e.converter.File
 		}
-		for _, f := range liftFields {
+		for _, f := range converterFields {
 			pkgs := map[string][]string{} // value → packages
 			var order []string
-			for _, e := range liftEntries[name] {
-				v := f.value(e.lift)
+			for _, e := range converterEntries[name] {
+				v := f.value(e.converter)
 				if pkgs[v] == nil {
 					order = append(order, v)
 				}
@@ -337,13 +337,13 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		if len(differ) == 0 {
 			continue
 		}
-		why := "a package that only uses a lift runs its own declaration of it to stage the cases past it, and the lift's case, which the package that owns it writes, records what the owner's declaration does"
-		if fileLift {
-			why = "a package that only uses a file lift tells by its own declaration whether an update writes the lift's case, and so the cases past it"
+		why := "a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does"
+		if fileConverter {
+			why = "a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it"
 		}
-		t.Errorf("the registries that own or use the lift %s differ in %s:\n%s\nEvery package that owns or uses a lift registers one declaration of it: %s. Declare the lift once, in a package the others import, and register that declaration. %s", name, andList(differ), strings.Join(blocks, "\n"), why, stale)
+		t.Errorf("the registries that own or use the converter %s differ in %s:\n%s\nEvery package that owns or uses a converter registers one declaration of it: %s. Declare the converter once, in a package the others import, and register that declaration. %s", name, andList(differ), strings.Join(blocks, "\n"), why, stale)
 	}
-	r.usedPaths(t, liftEntries, liftPkgs)
+	r.usedPaths(t, converterEntries, converterPkgs)
 
 	// The archives, and the directories that hold them, as hypercase
 	// strip walks them. A corpus root with no testdata/ holds none.
@@ -382,23 +382,24 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 
 	flaws := func(name string) bool { _, ok := flawEntries[name]; return ok }
 	properties := func(name string) bool { _, ok := propEntries[name]; return ok }
-	// What the registries say of the file lifts over each corpus, read as
-	// strip reads them, to say which gaps keep it from removing a
-	// section. And the lifts whose entries in them, owned or used, in a
-	// package with tests or not, differ on whether the lift is a file
-	// lift. The check fails on the registries that make them differ, by
-	// the lift's entries, which it compares across the packages with
-	// tests, or by a registry's own failure, in a package with none. Their
-	// fix may change what strip reads, so the check's advice on which
-	// gaps keep strip from a lift's via/ waits on them agreeing.
+	// What the registries say of the file converters over each corpus, read
+	// as strip reads them, to say which gaps keep it from removing a
+	// section. And the converters whose entries in them, owned or used, in
+	// a package with tests or not, differ on whether the converter is a
+	// file converter. The check fails on the registries that make them
+	// differ, by the converter's entries, which it compares across the
+	// packages with tests, or by a registry's own failure, in a package
+	// with none. Their fix may change what strip reads, so the check's
+	// advice on which gaps keep strip from a converter's via/ waits on them
+	// agreeing.
 	var parsed []*registry.Registry
 	for _, g := range regs {
 		parsed = append(parsed, g.reg)
 	}
-	fileLifts := registry.FileLifts(parsed)
-	says := map[string]map[bool]bool{} // lift → what its entries say of whether it is a file lift
+	fileConverters := registry.FileConverters(parsed)
+	says := map[string]map[bool]bool{} // converter → what its entries say of whether it is a file converter
 	for _, g := range parsed {
-		for _, l := range g.Lifts {
+		for _, l := range g.Converters {
 			if says[l.Name] == nil {
 				says[l.Name] = map[bool]bool{}
 			}
@@ -412,56 +413,57 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	for _, corpus := range slices.Sorted(maps.Keys(archives)) {
 		tests := claimed[corpus]
 		for _, file := range archives[corpus] {
-			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, tests, products[corpus], fileLifts[corpus], disputed, perturbations[corpus], flaws, properties)
+			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, tests, products[corpus], fileConverters[corpus], disputed, perturbations[corpus], flaws, properties)
 		}
 	}
 }
 
-// duplicateTest words the failure of a name that two or more tests
-// hold: who holds it, why that fails, and the fix, which rootCheck's
-// message gives in turn. It returns "" for each when fewer hold it. suites
-// are the packages that own the name as a suite, lifts those that own it
-// as a lift, and users those that use the lift. Each suite's owner counts
-// as one test, and each lift's owner as one. When no package owns the
-// lift, its users together count as one test, the one owning the lift
-// would make; when one does, they count for nothing. The fix leaves one
-// test of the name. Only a lift's owners are offered hypercase.Use, and
-// only when more than one owns the lift, since a lift that one package
-// owns has an owner it needs.
-func duplicateTest(suites, lifts, users []string) (holders, why, fix string) {
-	if len(lifts) > 0 {
+// duplicateTest words the failure of a name that two or more tests hold:
+// who holds it, why that fails, and the fix, which rootCheck's message
+// gives in turn. It returns "" for each when fewer hold it. suites are the
+// packages that own the name as a suite, converters those that own it as a
+// converter, and users those that use the converter. Each suite's owner
+// counts as one test, and each converter's owner as one. When no package
+// owns the converter, its users together count as one test, the one owning
+// the converter would make; when one does, they count for nothing. The fix
+// leaves one test of the name. Only a converter's owners are offered
+// hypercase.Use, and only when more than one owns the converter, since a
+// converter that one package owns has an owner it needs.
+func duplicateTest(suites, converters, users []string) (holders, why, fix string) {
+	if len(converters) > 0 {
 		users = nil
 	}
-	n := len(suites) + len(lifts)
+	n := len(suites) + len(converters)
 	if len(users) > 0 {
 		n++
 	}
 	if n < 2 {
 		return "", "", ""
 	}
-	// A lift owner that only reads the lift's product stops owning it
-	// with hypercase.Use, so that is how the fix says to remove one.
+	// A converter owner that only reads the converter's product stops
+	// owning it with hypercase.Use, so that is how the fix says to remove
+	// one.
 	useHint := ""
-	if len(lifts) > 1 {
-		useHint = fmt.Sprintf(" Of %s, which own the lift, one that only reads its product stops owning it by giving the lift to hypercase.Use in place of hypercase.Own.", andList(lifts))
+	if len(converters) > 1 {
+		useHint = fmt.Sprintf(" Of %s, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.", andList(converters))
 	}
 	switch {
-	case len(lifts) == 0 && len(users) == 0:
+	case len(converters) == 0 && len(users) == 0:
 		holders = "owned by " + pkgsAs(suites, "suite")
 		why = "Test names are unique per corpus root, and one package owns each test."
 		fix = leaveOne(n, "one of the suites", "the suites")
 	case len(suites) == 0:
-		holders = "owned by " + pkgsAs(lifts, "lift")
+		holders = "owned by " + pkgsAs(converters, "converter")
 		why = "Test names are unique per corpus root, and one package owns each test."
-		fix = leaveOne(n, "one of the lifts", "the lifts") + useHint
-	case len(lifts) > 0:
-		holders = "owned by " + pkgsAs(suites, "suite") + ", and by " + pkgsAs(lifts, "lift")
-		why = "Lifts share the suites' test names, which are unique per corpus root, and one package owns each test."
-		fix = leaveOne(n, "the suite or the lift", "the tests") + useHint
+		fix = leaveOne(n, "one of the converters", "the converters") + useHint
+	case len(converters) > 0:
+		holders = "owned by " + pkgsAs(suites, "suite") + ", and by " + pkgsAs(converters, "converter")
+		why = "Converters share the suites' test names, which are unique per corpus root, and one package owns each test."
+		fix = leaveOne(n, "the suite or the converter", "the tests") + useHint
 	default:
-		holders = "owned by " + pkgsAs(suites, "suite") + ", and used by " + pkgsAs(users, "lift")
-		why = "Lifts share the suites' test names, which are unique per corpus root. No package owns the lift, and owning it would add a test of the name."
-		fix = leaveOne(n, "the suite or the lift", "the suites and the lift") + " To remove the lift, drop it from hypercase.Use in every package that uses it."
+		holders = "owned by " + pkgsAs(suites, "suite") + ", and used by " + pkgsAs(users, "converter")
+		why = "Converters share the suites' test names, which are unique per corpus root. No package owns the converter, and owning it would add a test of the name."
+		fix = leaveOne(n, "the suite or the converter", "the suites and the converter") + " To remove the converter, drop it from hypercase.Use in every package that uses it."
 	}
 	return holders, why, fix
 }
@@ -477,7 +479,7 @@ func leaveOne(n int, two, many string) string {
 }
 
 // pkgsAs names packages, and what each holds a test's name as: "./b as
-// a suite", ". and ./b, each as a lift".
+// a suite", ". and ./b, each as a converter".
 func pkgsAs(pkgs []string, kind string) string {
 	if len(pkgs) == 1 {
 		return pkgs[0] + " as a " + kind
@@ -491,68 +493,69 @@ func lowerFirst(s string) string { return strings.ToLower(s[:1]) + s[1:] }
 // trKey names a perturbation by its corpus directory and its name.
 type trKey struct{ dir, name string }
 
-// A liftEntry is one registry's entry of a lift, and the registry's
-// package.
-type liftEntry struct {
-	pkg  string
-	lift registry.Lift
+// A converterEntry is one registry's entry of a converter, and the
+// registry's package.
+type converterEntry struct {
+	pkg       string
+	converter registry.Converter
 }
 
-// route shows a lift's path from a corpus, from the corpus to the lift:
-// testdata/export/ → import → parse. lifts run from the corpus.
-func route(corpus string, lifts []string, lift string) string {
+// route shows a converter's path from a corpus, from the corpus to the
+// converter: testdata/export/ → import → parse. converters run from the
+// corpus.
+func route(corpus string, converters []string, converter string) string {
 	s := "testdata/" + corpus + "/"
-	for _, l := range lifts {
+	for _, l := range converters {
 		s += " → " + l
 	}
-	return s + " → " + lift
+	return s + " → " + converter
 }
 
-// usedPaths fails where a package that uses a lift reaches it from a
-// corpus otherwise than the lift's owner does, so that the lift's cases
-// the owner writes are the ones the user's cases past it are built
-// through, as a corpus check reads them on a case's Path. A lift with no
-// owner, or two, has no one path to compare with, and rootCheck fails on
-// it otherwise. entries are each lift's entries in the registries of the
-// packages with tests, in the order of the packages, and owners each
-// lift's owners among them.
+// usedPaths fails where a package that uses a converter reaches it from a
+// corpus otherwise than the converter's owner does, so that the converter's
+// cases the owner writes are the ones the user's cases past it are built
+// through, as a corpus check reads them on a case's Path. A converter with
+// no owner, or two, has no one path to compare with, and rootCheck fails on
+// it otherwise. entries are each converter's entries in the registries of
+// the packages with tests, in the order of the packages, and owners each
+// converter's owners among them.
 //
-// It fails once for each user, lift and corpus the user reaches the lift
-// from otherwise than its owner: each failure is one conflict, whatever
-// others share its cause. It states the conflict, and what must become
-// true to end it, either way, and not the registrations that make it so:
-// those depend on the lifts and corpus types each package registers
-// beside, and on the other packages that use them, and the maintainers
-// choose the way.
-func (r *runner) usedPaths(t *testing.T, entries map[string][]liftEntry, owners map[string][]string) {
+// It fails once for each user, converter and corpus the user reaches the
+// converter from otherwise than its owner: each failure is one conflict,
+// whatever others share its cause. It states the conflict, and what must
+// become true to end it, either way, and not the registrations that make it
+// so: those depend on the converters and corpus types each package
+// registers beside, and on the other packages that use them, and the
+// maintainers choose the way.
+func (r *runner) usedPaths(t *testing.T, entries map[string][]converterEntry, owners map[string][]string) {
 	t.Helper()
 	for _, name := range slices.Sorted(maps.Keys(entries)) {
 		if len(owners[name]) != 1 {
 			continue
 		}
 		owner := owners[name][0]
-		owned := map[string][]string{} // corpus → the owner's lifts from it, from the corpus
+		owned := map[string][]string{} // corpus → the owner's converters from it, from the corpus
 		for _, e := range entries[name] {
-			if e.lift.Owned {
-				for _, p := range e.lift.Paths {
-					owned[p.Corpus] = reversed(p.Lifts)
+			if e.converter.Owned {
+				for _, p := range e.converter.Paths {
+					owned[p.Corpus] = reversed(p.Converters)
 				}
 			}
 		}
 		for _, u := range entries[name] {
-			if u.lift.Owned {
+			if u.converter.Owned {
 				continue
 			}
-			for _, p := range u.lift.Paths {
-				mine := reversed(p.Lifts)
+			for _, p := range u.converter.Paths {
+				mine := reversed(p.Converters)
 				theirs, ok := owned[p.Corpus]
 				switch {
 				case !ok:
-					t.Errorf("the lift %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
+					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
 						name, u.pkg, route(p.Corpus, mine, name), owner, p.Corpus, u.pkg,
 						owner, name, p.Corpus, u.pkg, name, p.Corpus, r.updateCmd())
 				case !slices.Equal(mine, theirs):
-					t.Errorf("the lift %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through.\nA package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
+					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
 						name, u.pkg, route(p.Corpus, mine, name), owner, route(p.Corpus, theirs, name), name, u.pkg,
 						u.pkg, name, p.Corpus, owner, owner, u.pkg, r.updateCmd())
 				}
@@ -568,23 +571,23 @@ func reversed(s []string) []string {
 	return out
 }
 
-// liftFields are the fields of a lift's registry entry that every registry
-// that owns or uses the lift records alike, each by its name in the
-// registry and as the root-package check shows it. Whether a package owns
-// the lift differs between them, and so may the corpora that reach it,
-// and the paths from them, where the owner runs the lift over each corpus
-// a user reaches it from, by the user's path, which rootCheck compares
-// apart.
-var liftFields = []struct {
+// converterFields are the fields of a converter's registry entry that every
+// registry that owns or uses the converter records alike, each by its name
+// in the registry and as the root-package check shows it. Whether a package
+// owns the converter differs between them, and so may the corpora that
+// reach it, and the paths from them, where the owner runs the converter
+// over each corpus a user reaches it from, by the user's path, which
+// rootCheck compares apart.
+var converterFields = []struct {
 	name  string
-	value func(registry.Lift) string
+	value func(registry.Converter) string
 }{
-	{"description", func(l registry.Lift) string { return fmt.Sprintf("%q", l.Description) }},
-	{"input", func(l registry.Lift) string { return l.Input }},
-	{"product", func(l registry.Lift) string { return l.Product }},
-	{"file", func(l registry.Lift) string { return fmt.Sprint(l.File) }},
-	{"outputs", func(l registry.Lift) string { return outputsEntry(l.Outputs) }},
-	{"productFiles", func(l registry.Lift) string { return outputsEntry(l.ProductFiles) }},
+	{"description", func(l registry.Converter) string { return fmt.Sprintf("%q", l.Description) }},
+	{"input", func(l registry.Converter) string { return l.Input }},
+	{"product", func(l registry.Converter) string { return l.Product }},
+	{"file", func(l registry.Converter) string { return fmt.Sprint(l.File) }},
+	{"outputs", func(l registry.Converter) string { return outputsEntry(l.Outputs) }},
+	{"productFiles", func(l registry.Converter) string { return outputsEntry(l.ProductFiles) }},
 }
 
 // outputsEntry shows a registry's output declarations: each pattern, with
@@ -600,7 +603,7 @@ func outputsEntry(outs []registry.Output) string {
 	return strings.Join(es, ", ")
 }
 
-// untestedOwners words what the root-package check knows of a lift or
+// untestedOwners words what the root-package check knows of a converter or
 // perturbation that no package owns, and that the registries of pkgs, which
 // hold no _test.go file, record their packages own: why no test runs it,
 // and the first half of the fix, which the caller ends.
@@ -632,14 +635,14 @@ func typeEntry(ct registry.Type) string {
 }
 
 // checkArchive reports the problems of one archive as a whole. tests are
-// the tests over its corpus, products the file lifts among them that a
-// registry owns, in a package with tests or not, fileLifts what the
+// the tests over its corpus, products the file converters among them that a
+// registry owns, in a package with tests or not, fileConverters what the
 // registries say of the tests over it as strip reads them (see
-// [registry.FileLifts]), disputed the lifts whose entries in the
-// registries differ on whether they are file lifts, perturbations its
+// [registry.FileConverters]), disputed the converters whose entries in the
+// registries differ on whether they are file converters, perturbations its
 // corpus type's, and flaws and properties report whether a registry under
 // the corpus root lists a flaw, or a property, of a name.
-func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileLifts, disputed, perturbations map[string]bool, flaws, properties func(string) bool) {
+func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileConverters, disputed, perturbations map[string]bool, flaws, properties func(string) bool) {
 	t.Helper()
 	rel := r.rel(p)
 	// An archive hypercase strip refuses by its path runs no case, and
@@ -700,24 +703,24 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		marked(v.Prefix()+archive.Gaps, v.Gaps)
 	}
 
-	// Sections no registry claims: a test's outputs and a file lift's
+	// Sections no registry claims: a test's outputs and a file converter's
 	// product, in any case, and a perturbation's variant, whole, when no
 	// corpus type lists the perturbation. A claim's why says why no registry
 	// claims them, and its strip is the flag that limits hypercase strip
 	// to them, or "" where strip would refuse the flag; whose names them.
-	// A claim of a file lift's product names the lift.
-	type claim struct{ what, why, strip, whose, lift string }
+	// A claim of a file converter's product names the converter.
+	type claim struct{ what, why, strip, whose, converter string }
 	unclaimed := map[claim][]string{}
 	// testClaim builds a claim of the sections of the test named test, of
 	// which fact says why no registry claims them, and register what to
 	// do if one should. A name that breaks the naming rule, by
-	// archive.ValidName, no test or lift can have, and hypercase strip
+	// archive.ValidName, no test or converter can have, and hypercase strip
 	// refuses it as --test, so such a claim has no register and no strip.
-	testClaim := func(what, fact, register, test, whose, lift string) claim {
+	testClaim := func(what, fact, register, test, whose, converter string) claim {
 		if !archive.ValidName(test) {
-			return claim{what, fact + ", and none can, since the name breaks the naming rule: " + nameRule, "", whose, lift}
+			return claim{what, fact + ", and none can, since the name breaks the naming rule: " + nameRule, "", whose, converter}
 		}
-		return claim{what, fact + ".\n" + register, "--test " + test, whose, lift}
+		return claim{what, fact + ".\n" + register, "--test " + test, whose, converter}
 	}
 	// The gaps that keep strip from removing a claim's sections, as
 	// strip reads the archive's cases, knowing what the registries say of
@@ -725,7 +728,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	kept := map[claim][]string{}
 	marks := cases.Marks(a)
 	keep := func(c claim, section string) {
-		if l, ok := stripKeeps(marks, section, fileLifts); ok && !slices.Contains(kept[c], l) {
+		if l, ok := stripKeeps(marks, section, fileConverters); ok && !slices.Contains(kept[c], l) {
 			kept[c] = append(kept[c], l)
 		}
 	}
@@ -748,7 +751,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		}
 		if via, ok := strings.CutPrefix(rest, archive.Via+"/"); ok {
 			if l, _, _ := strings.Cut(via, "/"); !products[l] {
-				c := testClaim(archive.Via+"/"+l, fmt.Sprintf("no file lift named %s runs over the corpus %s", l, corpus), "If a file lift should write them, register it", l, l+"'s sections", l)
+				c := testClaim(archive.Via+"/"+l, fmt.Sprintf("no file converter named %s runs over the corpus %s", l, corpus), "If a file converter should write them, register it", l, l+"'s sections", l)
 				unclaimed[c] = append(unclaimed[c], s.Name)
 				keep(c, s.Name)
 			}
@@ -764,15 +767,15 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 			t.Errorf("%s: no registry claims %s: %s.\n%s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", rel, andList(unclaimed[c]), c.why, r.updateCmd(), r.stripCmd(""), r.rootName(), r.updateCmd())
 			continue
 		}
-		// Whether a gap keeps strip from removing a lift's product
-		// turns on whether the lift is a file lift, so while the
+		// Whether a gap keeps strip from removing a converter's product
+		// turns on whether the converter is a file converter, so while the
 		// registries differ on that, the advice waits on them.
-		if ls := kept[c]; len(ls) > 0 && disputed[c.lift] {
+		if ls := kept[c]; len(ls) > 0 && disputed[c.converter] {
 			keeps := fmt.Sprintf("%s, which marks a case of theirs, keeps", ls[0])
 			if len(ls) > 1 {
 				keeps = fmt.Sprintf("%s, which mark cases of theirs, keep", andList(ls))
 			}
-			t.Errorf("%s: no registry claims %s: %s. If not, first settle whether %s is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", rel, andList(unclaimed[c]), c.why, c.lift, keeps)
+			t.Errorf("%s: no registry claims %s: %s. If not, first settle whether %s is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", rel, andList(unclaimed[c]), c.why, c.converter, keeps)
 			continue
 		}
 		first := ""
@@ -789,10 +792,10 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 // --gaps, from removing an archive's section, as strip reads the
 // archive's cases, and whether one does: the gap that marks the case the
 // section is part of. marks are the cases the archive's gaps mark,
-// and fileLifts says which tests over its corpus are file lifts.
-func stripKeeps(marks map[cases.Case]cases.Mark, section string, fileLifts map[string]bool) (string, bool) {
+// and fileConverters says which tests over its corpus are file converters.
+func stripKeeps(marks map[cases.Case]cases.Mark, section string, fileConverters map[string]bool) (string, bool) {
 	c, ok := cases.Of(section)
-	if !ok || !cases.Part(section, fileLifts) {
+	if !ok || !cases.Part(section, fileConverters) {
 		return "", false
 	}
 	m, ok := marks[c]

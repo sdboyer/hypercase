@@ -1,5 +1,5 @@
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step10",
   "rootPackage": false,
@@ -62,7 +62,7 @@
       ]
     }
   ],
-  "lifts": [
+  "converters": [
     {
       "name": "import",
       "description": "Turns each CSV field into a cell: row 1, field 2 is B1.",
@@ -76,7 +76,7 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": []
+          "converters": []
         }
       ],
       "outputs": [
@@ -107,13 +107,13 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": [
+          "converters": [
             "import"
           ]
         },
         {
           "corpus": "sheet",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,

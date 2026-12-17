@@ -46,9 +46,9 @@ func TestRangesRank(t *testing.T) {
 	noInputs := func(state string) string {
 		return x + ": the case is " + state + ", and has no inputs file, which every case that ran has. So the report shows no ranges for its files."
 	}
-	// A product of calc, which no registry declares a file lift.
+	// A product of calc, which no registry declares a file converter.
 	const product = "-- via/calc/sheet/A1 --\n4\n"
-	const leftOut = "testdata/sheet/x.txtar, via/calc/sheet/A1: the section is a product of calc, and no registry declares a file lift of that name over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product."
+	const leftOut = "testdata/sheet/x.txtar, via/calc/sheet/A1: the section is a product of calc, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product."
 	productMap := func(stdout, via string) string {
 		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/sheet/A1\n  " + via + "\n")
 	}

@@ -10,8 +10,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::{
-    ADDED, Check, Classifier, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
-    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, Lift, OLDEST, Output, PARSE_CHECKS, Path,
+    ADDED, Check, Classifier, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL,
+    INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, IssueLink, OLDEST, Output, PARSE_CHECKS, Path,
     Perturbation, Predicate, Prediction, Property, RAW_INPUT, Registry, Suite, Type, find, find_fs,
     has_test_file, one_match, parse, parse_any, peek, variant_flaws,
 };
@@ -39,7 +39,7 @@ fn format_error_of(err: &jenny::Error) -> Option<i64> {
 /// TestParse: a registry of this hypercase's format reads back as what was
 /// marshaled; one of another format, older or newer, is a FormatError that
 /// names it; and what is no registry is refused as none. Marshal sorts a
-/// test's paths by corpus, and keeps each path's lifts in their order,
+/// test's paths by corpus, and keeps each path's converters in their order,
 /// the nearest to the test first, writing none as [], sorts the corpus
 /// checks by name, keeps a cross-check's tests, by name or by pattern, in
 /// their order and sorts its files, and records whether each suite has a
@@ -126,20 +126,20 @@ fn test_parse() {
     let want_paths = vec![
         Path {
             corpus: "csv".to_owned(),
-            lifts: strs(&["resolve", "parse", "import"]),
+            converters: strs(&["resolve", "parse", "import"]),
         },
         Path {
             corpus: "sheet".to_owned(),
-            lifts: strs(&["resolve", "parse"]),
+            converters: strs(&["resolve", "parse"]),
         },
     ];
     assert_eq!(got.suites[1].paths, want_paths, "evaluate's paths");
-    let ps = &got.lifts[1].paths;
+    let ps = &got.converters[1].paths;
     assert!(
         ps.len() == 1
             && text.contains(
                 "\"corpus\": \"sheet\",
-          \"lifts\": []"
+          \"converters\": []"
             ),
         "parse's path is written as {ps:?}, and the registry as\n{text}"
     );
@@ -242,15 +242,15 @@ fn parse_now() -> Registry {
         description: description.to_owned(),
         inputs: inputs.to_owned(),
     };
-    let path = |corpus: &str, lifts: &[&str]| Path {
+    let path = |corpus: &str, converters: &[&str]| Path {
         corpus: corpus.to_owned(),
-        lifts: strs(lifts),
+        converters: strs(converters),
     };
-    let lift = |name: &str, corpus: &str, paths: Vec<Path>| Lift {
+    let converter = |name: &str, corpus: &str, paths: Vec<Path>| Converter {
         name: name.to_owned(),
         corpora: strs(&[corpus]),
         paths,
-        ..Lift::default()
+        ..Converter::default()
     };
     Registry {
         update_var: "X".to_owned(),
@@ -314,18 +314,18 @@ fn parse_now() -> Registry {
                 classifier: None,
             },
         ],
-        lifts: vec![
-            Lift {
+        converters: vec![
+            Converter {
                 outputs: vec![out("error.txt", "Why it fails.", INPUTS_ALL)],
-                ..lift("parse", "sheet", vec![path("sheet", &[])])
+                ..converter("parse", "sheet", vec![path("sheet", &[])])
             },
-            lift("resolve", "sheet", vec![path("sheet", &["parse"])]),
+            converter("resolve", "sheet", vec![path("sheet", &["parse"])]),
             // A product file's pattern may match error.txt: no product file
             // is a case's error.txt.
-            Lift {
+            Converter {
                 file: true,
                 product_files: vec![out("*", "A file.", INPUTS_FUNC)],
-                ..lift("import", "csv", vec![path("csv", &[])])
+                ..converter("import", "csv", vec![path("csv", &[])])
             },
         ],
         properties: vec![Property {
@@ -408,7 +408,7 @@ struct ByHand {
 /// Edits of [`parse_now`]'s registry, read back by [`parse`], that the
 /// update couldn't have written, each with what [`parse`]'s error says.
 /// Each is written by hand, as Marshal, which sorts, doesn't write it. The
-/// lifts read back sorted: import, parse, resolve. Go: byHand.
+/// converters read back sorted: import, parse, resolve. Go: byHand.
 const BY_HAND: &[ByHand] = &[
     ByHand {
         edit: |r| {
@@ -432,58 +432,58 @@ const BY_HAND: &[ByHand] = &[
         want: "the suite calc runs over testdata/sheet/, and has paths from none,",
     },
     ByHand {
-        edit: |r| r.lifts[2].paths.clear(),
-        want: "the lift resolve runs over testdata/sheet/, and has paths from none,",
+        edit: |r| r.converters[2].paths.clear(),
+        want: "the converter resolve runs over testdata/sheet/, and has paths from none,",
     },
     ByHand {
-        edit: |r| r.suites[1].paths[0].lifts[2] = "nosuch".to_owned(),
-        want: "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no lift of that name, where every lift on a test's path is one its package registers",
+        edit: |r| r.suites[1].paths[0].converters[2] = "nosuch".to_owned(),
+        want: "the suite evaluate's path from testdata/csv/ names nosuch, and the registry lists no converter of that name, where every converter on a test's path is one its package registers",
     },
     ByHand {
-        edit: |r| r.lifts[2].paths[0].lifts = strs(&["resolve"]),
-        want: "the lift resolve's path from testdata/sheet/ names the lift itself, where a test's path names the lifts before it",
-    },
-    ByHand {
-        edit: |r| {
-            r.lifts[2].corpora = strs(&["sheet", "sheet"]);
-            let p = r.lifts[2].paths[0].clone();
-            r.lifts[2].paths.push(p);
-        },
-        want: "the lift resolve runs over testdata/sheet/ twice, where a registry lists each corpus a test runs over once",
-    },
-    ByHand {
-        edit: |r| r.suites[0].paths[0].lifts = strs(&["parse"]),
-        want: "the suite calc consumes the raw input view, and its path from testdata/sheet/ names parse, where a suite over the raw input view passes through no lift",
-    },
-    ByHand {
-        edit: |r| r.suites[1].paths[1].lifts = strs(&["resolve", "parse", "parse"]),
-        want: "the suite evaluate's path from testdata/sheet/ names parse twice, where a test's path names each lift before it once",
+        edit: |r| r.converters[2].paths[0].converters = strs(&["resolve"]),
+        want: "the converter resolve's path from testdata/sheet/ names the converter itself, where a test's path names the converters before it",
     },
     ByHand {
         edit: |r| {
-            let l = r.lifts[2].clone();
-            r.lifts.push(l);
+            r.converters[2].corpora = strs(&["sheet", "sheet"]);
+            let p = r.converters[2].paths[0].clone();
+            r.converters[2].paths.push(p);
         },
-        want: "the registry lists the lift resolve twice, where each suite and lift a package registers, owned or used, has a name of its own",
+        want: "the converter resolve runs over testdata/sheet/ twice, where a registry lists each corpus a test runs over once",
+    },
+    ByHand {
+        edit: |r| r.suites[0].paths[0].converters = strs(&["parse"]),
+        want: "the suite calc consumes the raw input view, and its path from testdata/sheet/ names parse, where a suite over the raw input view passes through no converter",
+    },
+    ByHand {
+        edit: |r| r.suites[1].paths[1].converters = strs(&["resolve", "parse", "parse"]),
+        want: "the suite evaluate's path from testdata/sheet/ names parse twice, where a test's path names each converter before it once",
+    },
+    ByHand {
+        edit: |r| {
+            let l = r.converters[2].clone();
+            r.converters.push(l);
+        },
+        want: "the registry lists the converter resolve twice, where each suite and converter a package registers, owned or used, has a name of its own",
     },
     ByHand {
         edit: |r| {
             let s = r.suites[0].clone();
             r.suites.push(s);
         },
-        want: "the registry lists the suite calc twice, where each suite and lift a package registers, owned or used, has a name of its own",
+        want: "the registry lists the suite calc twice, where each suite and converter a package registers, owned or used, has a name of its own",
     },
     ByHand {
         edit: |r| r.suites[0].name = "parse".to_owned(),
-        want: "the registry lists a suite and a lift named parse, where each suite and lift a package registers, owned or used, has a name of its own",
+        want: "the registry lists a suite and a converter named parse, where each suite and converter a package registers, owned or used, has a name of its own",
     },
     ByHand {
         edit: |r| r.suites[0].outputs[1].inputs = String::new(),
         want: r#"the suite calc declares the output stdout.txt with inputs "", where a registry records "func", "positions", "all" or "none""#,
     },
     ByHand {
-        edit: |r| r.lifts[0].product_files[0].inputs = "lines".to_owned(),
-        want: r#"the lift import declares the product file * with inputs "lines", where a registry records "func", "positions", "all" or "none""#,
+        edit: |r| r.converters[0].product_files[0].inputs = "lines".to_owned(),
+        want: r#"the converter import declares the product file * with inputs "lines", where a registry records "func", "positions", "all" or "none""#,
     },
     ByHand {
         edit: |r| r.suites[1].outputs[1].inputs = INPUTS_POSITIONS.to_owned(),
@@ -491,21 +491,21 @@ const BY_HAND: &[ByHand] = &[
     },
     ByHand {
         edit: |r| {
-            r.lifts[0].product_files[0] = Output {
+            r.converters[0].product_files[0] = Output {
                 pattern: "error.txt".to_owned(),
                 description: String::new(),
                 inputs: INPUTS_POSITIONS.to_owned(),
             }
         },
-        want: r#"the lift import declares the product file error.txt with inputs "positions", where only an output whose pattern is error.txt takes its ranges from Positions"#,
+        want: r#"the converter import declares the product file error.txt with inputs "positions", where only an output whose pattern is error.txt takes its ranges from Positions"#,
     },
     ByHand {
         edit: |r| r.suites[1].outputs[0].inputs = INPUTS_FUNC.to_owned(),
         want: r#"the suite evaluate declares the output e* with inputs "func", and the pattern matches error.txt, where error.txt's ranges come from Positions or the whole input view, never from a function"#,
     },
     ByHand {
-        edit: |r| r.lifts[1].outputs[0].inputs = INPUTS_FUNC.to_owned(),
-        want: r#"the lift parse declares the output error.txt with inputs "func", and the pattern matches error.txt,"#,
+        edit: |r| r.converters[1].outputs[0].inputs = INPUTS_FUNC.to_owned(),
+        want: r#"the converter parse declares the output error.txt with inputs "func", and the pattern matches error.txt,"#,
     },
     ByHand {
         edit: |r| r.checks = None,
@@ -582,17 +582,17 @@ const BY_HAND: &[ByHand] = &[
     },
     ByHand {
         edit: |r| {
-            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].lifts =
+            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].converters =
                 strs(&["nosuch"])
         },
-        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names nosuch, and the registry lists no lift of that name, where every lift on a predicate's path is one its package registers",
+        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names nosuch, and the registry lists no converter of that name, where every converter on a predicate's path is one its package registers",
     },
     ByHand {
         edit: |r| {
-            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].lifts =
+            hypothesis(r).predicate.as_mut().expect("a predicate").paths[1].converters =
                 strs(&["parse", "parse"])
         },
-        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each lift before it once",
+        want: "the predicate of the hypothesis circular's path from testdata/sheet/ names parse twice, where a predicate's path names each converter before it once",
     },
     ByHand {
         edit: |r| {
@@ -644,11 +644,13 @@ fn replace1(s: &str, old: &str, new: &str) -> String {
 /// TestParseAny: a registry of today's format reads in today's form; one
 /// with a key no format has, without a corpus root or with a null one, is
 /// no registry; and a format older than Oldest or newer than Format is a
-/// FormatError that names it. Parse still reads Format alone. ParseAny
-/// refuses what Parse refuses: each of byHand's edits breaks one of Parse's
-/// checks, each check is broken by one of them, and an edited registry,
-/// given at each format that has the key the check reads, is refused with
-/// the check's error.
+/// FormatError that names it. Oldest is Format, so no test here gives
+/// ParseAny a registry of an older format it reads, with or without a key
+/// a later format added: none exists until a format after Oldest adds one.
+/// Parse still reads Format alone. ParseAny refuses what Parse refuses:
+/// each of byHand's edits breaks one of Parse's checks, each check is
+/// broken by one of them, and an edited registry, given at each format that
+/// has the key the check reads, is refused with the check's error.
 #[test]
 fn test_parse_any() {
     let now = Registry {
@@ -664,7 +666,7 @@ fn test_parse_any() {
             corpora: strs(&["csv"]),
             paths: vec![Path {
                 corpus: "csv".to_owned(),
-                lifts: strs(&["import"]),
+                converters: strs(&["import"]),
             }],
             probe: Some(true),
             outputs: vec![Output {
@@ -674,7 +676,7 @@ fn test_parse_any() {
             }],
             ..Suite::default()
         }],
-        lifts: vec![Lift {
+        converters: vec![Converter {
             name: "import".to_owned(),
             file: true,
             product_files: vec![Output {
@@ -685,9 +687,9 @@ fn test_parse_any() {
             corpora: strs(&["csv"]),
             paths: vec![Path {
                 corpus: "csv".to_owned(),
-                lifts: Vec::new(),
+                converters: Vec::new(),
             }],
-            ..Lift::default()
+            ..Converter::default()
         }],
         checks: Some(vec![check("codes", "Lists the codes.")]),
         ..Registry::default()
@@ -828,15 +830,16 @@ fn test_parse_any() {
 
 /// The format that added the key one of Parse's checks reads, for each
 /// check of a key a format after Oldest added. A registry of an older
-/// format has no such key, so no edit of it breaks the check. Go:
-/// checkSince.
-const CHECK_SINCE: &[(&str, i64)] = &[("check_cross_checks", 15)];
+/// format has no such key, so no edit of it breaks the check. No format
+/// after Oldest adds a key yet. Go: checkSince.
+const CHECK_SINCE: &[(&str, i64)] = &[];
 
-/// The file that holds format `f`'s key paths: Go's testdata, vendored.
-/// Go: keysFile.
+/// The file that holds format `f`'s key paths: Go's testdata, read from the
+/// Go tree, as the page's script is, since the vendored goldens predate
+/// today's format. Go: keysFile.
 fn keys_file(f: i64) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../third_party/hypercase/internal/registry/testdata")
+        .join("../../../internal/registry/testdata")
         .join(format!("keys-{f}.txt"))
 }
 
@@ -855,16 +858,10 @@ fn format_keys() -> BTreeMap<i64, Vec<String>> {
 /// [`OLDEST`] to today's. A format that is no longer today's is history:
 /// some commit of main holds registries of it, and its keys never change.
 /// Today's keys change only with its sum, by hand. Go: keySums.
-const KEY_SUMS: &[(i64, &str)] = &[
-    (
-        14,
-        "3b648d6e7e2a93fb10ba9c69ea9181f1a1d08625aa72f3dffa0ce2c38ca9bdc4",
-    ),
-    (
-        15,
-        "9d4917c37dc1461f571778ca4e80ed5baff73f5633979fc321a37cb7a65915fe",
-    ),
-];
+const KEY_SUMS: &[(i64, &str)] = &[(
+    16,
+    "2cab0b66139de7935b49b4f8142acc38c00843f89b3ff2c8fbf50d544eb5923f",
+)];
 
 /// TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 /// of format N, as encoding/json writes them, each written while its format
@@ -874,11 +871,12 @@ const KEY_SUMS: &[(i64, &str)] = &[
 /// it holds, is in added, at that format. A registry of each format, holding
 /// every key its format holds, reads, and with any key a later format
 /// added, null or not, is refused as no registry, by that key and the
-/// format that added it.
+/// format that added it. Oldest is Format, so added is empty and that last
+/// refusal runs for no key, until a format after Oldest adds one.
 ///
 /// Go's HYPERCASE_UPDATE_GOLDEN=1 writes today's format's keys. The keys
-/// here are Go's, vendored, which nothing writes: today's format's keys
-/// must be those the registry's encoding writes.
+/// here are Go's, which nothing here writes: today's format's keys must be
+/// those the registry's encoding writes.
 #[test]
 fn test_format_keys() {
     let now = key_paths::<Registry>().join("\n") + "\n";
@@ -950,25 +948,25 @@ fn test_format_keys() {
     );
 
     // A registry that holds every key, and that the update could have
-    // written, so that ParseAny's checks of what it holds pass: its lift is
-    // named apart from its suite, the suite's path and the hypothesis's
-    // predicate's pass through the lift, each output declaration records
-    // one of the statements of Inputs, and the cross-check is a check of
-    // its own, of two tests, since no check is both a hypothesis and a
-    // cross-check.
+    // written, so that ParseAny's checks of what it holds pass: its
+    // converter is named apart from its suite, the suite's path and the
+    // hypothesis's predicate's pass through the converter, each output
+    // declaration records one of the statements of Inputs, and the
+    // cross-check is a check of its own, of two tests, since no check is
+    // both a hypothesis and a cross-check.
     let mut g = Registry::populated();
-    g.lifts[0].name = "y".to_owned();
-    g.lifts[0].paths[0].lifts = Vec::new();
-    g.suites[0].paths[0].lifts = strs(&["y"]);
+    g.converters[0].name = "y".to_owned();
+    g.converters[0].paths[0].converters = Vec::new();
+    g.suites[0].paths[0].converters = strs(&["y"]);
     hypothesis(&mut g)
         .predicate
         .as_mut()
         .expect("a populated predicate")
         .paths[0]
-        .lifts = strs(&["y"]);
+        .converters = strs(&["y"]);
     g.suites[0].outputs[0].inputs = INPUTS_ALL.to_owned();
-    g.lifts[0].outputs[0].inputs = INPUTS_ALL.to_owned();
-    g.lifts[0].product_files[0].inputs = INPUTS_ALL.to_owned();
+    g.converters[0].outputs[0].inputs = INPUTS_ALL.to_owned();
+    g.converters[0].product_files[0].inputs = INPUTS_ALL.to_owned();
     let checks = g.checks.as_mut().expect("populated checks");
     checks[0].cross_check = None;
     checks.push(Check {

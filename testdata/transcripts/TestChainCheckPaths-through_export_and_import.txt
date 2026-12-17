@@ -30,6 +30,6 @@ $ go test  # chain-twice-paths
         --- PASS: TestCorpus/checks/paths
 PASS
 $ cat testdata/checks/paths.txt
-grid export: through no lift
+grid export: through no converter
 grid import: through export
 grid list: through import, export

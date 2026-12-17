@@ -543,26 +543,26 @@ fn test_refusals() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The file lifts, by test, from pairs.
-fn lifts(ls: &[(&str, bool)]) -> Option<BTreeMap<String, bool>> {
+/// The file converters, by test, from pairs.
+fn converters(ls: &[(&str, bool)]) -> Option<BTreeMap<String, bool>> {
     Some(ls.iter().map(|&(c, b)| (c.to_owned(), b)).collect())
 }
 
 /// A case of test_gap_via.
 struct ViaCase {
     name: &'static str,
-    lifts: Option<BTreeMap<String, bool>>,
+    converters: Option<BTreeMap<String, bool>>,
     /// The sections plan removes.
     removed: &'static [&'static str],
     /// The sections of resolve's marked case.
     resolve: &'static [&'static str],
 }
 
-/// A via/<test>/… section is part of a marked case when file_lifts says
-/// the test is a file lift, or doesn't know the test, and of no case when
-/// file_lifts says it is no file lift: then the section is removed, and
-/// the case's out/<test>/… is left. Go: TestGapVia, whose cases are
-/// subtests, named here in each failure.
+/// A via/<test>/… section is part of a marked case when file_converters
+/// says the test is a file converter, or doesn't know the test, and of no
+/// case when file_converters says it is no file converter: then the section
+/// is removed, and the case's out/<test>/… is left. Go: TestGapVia, whose
+/// cases are subtests, named here in each failure.
 #[test]
 fn test_gap_via() {
     let a = parse(
@@ -589,19 +589,19 @@ accepted
     let cases = [
         ViaCase {
             name: "known",
-            lifts: lifts(&[("import", true), ("resolve", false)]),
+            converters: converters(&[("import", true), ("resolve", false)]),
             removed: &["via/resolve/sheet/A1"],
             resolve: &["out/resolve/outcome"],
         },
         ViaCase {
             name: "unknown",
-            lifts: None,
+            converters: None,
             removed: &[],
             resolve: &["via/resolve/sheet/A1", "out/resolve/outcome"],
         },
         ViaCase {
             name: "import alone",
-            lifts: lifts(&[("import", true)]),
+            converters: converters(&[("import", true)]),
             removed: &[],
             resolve: &["via/resolve/sheet/A1", "out/resolve/outcome"],
         },
@@ -609,19 +609,19 @@ accepted
     let mut problems = Vec::new();
     for ViaCase {
         name,
-        lifts,
+        converters,
         removed,
         resolve,
     } in cases
     {
         for sel in [
             Selection {
-                file_lifts: lifts.clone(),
+                file_converters: converters.clone(),
                 ..Selection::default()
             },
             Selection {
                 test: "resolve".to_owned(),
-                file_lifts: lifts.clone(),
+                file_converters: converters.clone(),
                 ..Selection::default()
             },
         ] {

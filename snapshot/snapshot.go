@@ -375,7 +375,7 @@ func checkDir[T ~struct{ fs.FS }](typ decl.Type[T]) error {
 // Load reads the archive at path back through its corpus type, typ: it reads
 // the archive as the runner does, makes the base's input view from its in/
 // sections as the runner does, and wraps the view in the type. So what a
-// project checks after Load is what its tests see. Running lifts on the
+// project checks after Load is what its tests see. Running converters on the
 // result is the project's choice.
 //
 // A read error fails Load, and so does an archive the runner doesn't run

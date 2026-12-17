@@ -98,8 +98,8 @@
   const prose = h => h ? `<span class="prose">${h}</span>` : '';
   // count is a number of a framework noun.
   const count = (n, one, many) => `${n} ${fw(n === 1 ? one : (many || one + 's'))}`;
-  const pathPlain = lifts => lifts.length ? 'via ' + [...lifts].reverse().join(' → ') : 'direct';
-  const pathText = lifts => lifts.length ? fw('via') + ' ' + [...lifts].reverse().map(nm).join(' → ') : fw('direct');
+  const pathPlain = converters => converters.length ? 'via ' + [...converters].reverse().join(' → ') : 'direct';
+  const pathText = converters => converters.length ? fw('via') + ' ' + [...converters].reverse().map(nm).join(' → ') : fw('direct');
 
   // ---- indexes ----
   const decls = new Map(M.tests.map(c => [c.name, c]));
@@ -302,7 +302,7 @@
   // any test group has from it, the number of path rows under each
   // variant; 0 where no registry records paths, before format 7.
   const pathExtent = g => Math.max(0, ...X.rows[g].reach.map(r => (r.paths || []).length));
-  const sameLifts = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const sameConverters = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   const reached = (g, ci) => X.rows[g].reach[ci];
 
   // ---- state, kept in the location's hash ----
@@ -703,15 +703,15 @@
       const reach = reached(row.g, dtest.g);
       const n = (reach.paths || []).length;
       const q = Math.min(row.p, Math.max(n, 1) - 1);
-      const lifts = n ? reach.paths[q] : null;
+      const converters = n ? reach.paths[q] : null;
       let c;
       // A hypercase with no path known from its corpus, as one a case of a
       // test that doesn't run over the corpus reaches, holds its cases in
       // each path row.
-      if (lifts && h.paths && h.paths.length && !h.paths.some(p => sameLifts(p.lifts, lifts))) {
+      if (converters && h.paths && h.paths.length && !h.paths.some(p => sameConverters(p.converters, converters))) {
         // other: another test of the group takes the path from this input.
-        const other = X.testGroups[dtest.g].tests.some(t => (input.hypercases[testAt.get(t.name)].paths || []).some(p => sameLifts(p.lifts, lifts)));
-        c = { kind: 'nottaken', h, lifts, other, key: ['nottaken', input.archive, row.v, q, dtest.g, other].join('\u0000') };
+        const other = X.testGroups[dtest.g].tests.some(t => (input.hypercases[testAt.get(t.name)].paths || []).some(p => sameConverters(p.converters, converters)));
+        c = { kind: 'nottaken', h, converters, other, key: ['nottaken', input.archive, row.v, q, dtest.g, other].join('\u0000') };
       } else c = held(row, dtest, h);
       // An entry with a key of its own merges by it, with the rows above
       // too; one without, a case's or a total's, merges only with its own
@@ -791,7 +791,7 @@
     else if (kase.knownGap) mark = 'gap';
     else if (kase.fails) mark = 'failed';
     const codes = (kase.codes || []).join(' ');
-    // The detail of an outcome that says stopped is a lift's name; any
+    // The detail of an outcome that says stopped is a converter's name; any
     // other's is the project's prose, which a matrix entry shortens.
     let detail = '';
     if (kase.detail && kase.state === 'stopped') detail = ' ' + nm(kase.detail);
@@ -806,7 +806,7 @@
     const vs = [...new Set(span.rows.map(r => r.kind === 'gone' ? variantLabel(r.gone) : r.v !== null ? variantLabel(r.input.variants[r.v]) : null).filter(x => x !== null))];
     const ts = [...new Set(span.dtests.map(dtest => dtest.test))];
     let t = `${list(ins, 'input')}${vs.length ? ' · ' + list(vs, 'variant') : ''} × ${list(ts, 'test')}`;
-    if (ins.length === 1 && ts.length === 1 && c.h && c.h.paths && c.h.paths.length) t += ` (${c.h.paths.map(p => pathPlain(p.lifts)).join('; ')})`;
+    if (ins.length === 1 && ts.length === 1 && c.h && c.h.paths && c.h.paths.length) t += ` (${c.h.paths.map(p => pathPlain(p.converters)).join('; ')})`;
     return t;
   }
   // entryHTML returns an entry's class and body, and its title.
@@ -820,8 +820,8 @@
       case 'unreached': return quiet({ cls: 'u', body: `<span class="whytext">${why(c, span)}</span>`, title: title + ': unreached: ' + unreachedWhy(c, span) });
       case 'away': return { cls: 'away', body: '', title: title + ': its total and its paths are above' };
       case 'nottaken': return quiet(c.other
-        ? { cls: 'abs st-nottaken', body: `${pathText(c.lifts)} ${fw('another test’s')}`, title: title + ': another test of the group takes this path from the input' }
-        : { cls: 'abs st-nottaken', body: `${pathText(c.lifts)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' });
+        ? { cls: 'abs st-nottaken', body: `${pathText(c.converters)} ${fw('another test’s')}`, title: title + ': another test of the group takes this path from the input' }
+        : { cls: 'abs st-nottaken', body: `${pathText(c.converters)} ${fw('not a path of')} ${nm(row.input.corpus)}`, title: title + ': no test of the group takes this path from the input; a test takes it from another corpus of the type' });
       case 'blank': return { cls: 'blank', body: '', title: title + ': no change' };
       case 'lost': {
         const m = c.change;
@@ -891,9 +891,9 @@
     return `${MARKS[ch.mark]}: ${ch.kinds.map(k => `${k.n} ${k.kind}`).join(', ')}${t ? ` (cases: ${t})` : ''}`;
   }
   // outcomeHTML is an outcome as an entry shows it, from its file on one
-  // line: the verdict as a chip, and its detail, a stopped one's lift as a
-  // name; then the codes of the error it wrote, as names. The flaws its
-  // test read are in the title.
+  // line: the verdict as a chip, and its detail, a stopped one's converter
+  // as a name; then the codes of the error it wrote, as names. The flaws
+  // its test read are in the title.
   function outcomeHTML(o) {
     const [first, ...rest] = o.split('; ');
     const at = first.indexOf(' '), state = at < 0 ? first : first.slice(0, at), detail = at < 0 ? '' : first.slice(at + 1);
@@ -1007,7 +1007,7 @@
       const t = tests.find(x => x.t.name === dtest.test).t;
       const c = decls.get(t.name) || {};
       const open = S.to.has(t.name), shown = open;
-      const tag = c.kind === 'lift' ? ' ' + fw('converter') : '';
+      const tag = c.kind === 'converter' ? ' ' + fw('converter') : '';
       // A test's variants have a handle where they have more than one
       // member.
       const toggle = expandable('t', t.name) ? `<div><button class="ax${open ? ' open' : ''}" data-act="to" ${data('k', t.name)} title="the test’s variants">${open ? '▾' : '▸'} ${plural(t.variants.length, 'variant')}</button></div>` : '';
@@ -1369,9 +1369,9 @@
     const c = decls.get(name);
     if (!c) return '';
     const declared = c.kind && !c.conflict;
-    const consumers = M.tests.filter(x => (x.paths || []).some(p => p.lifts.includes(name))).map(x => x.name);
+    const consumers = M.tests.filter(x => (x.paths || []).some(p => p.converters.includes(name))).map(x => x.name);
     let probe = '';
-    if (c.kind === 'lift') probe = fw('none', '', 'a converter has none');
+    if (c.kind === 'converter') probe = fw('none', '', 'a converter has none');
     else probe = c.probe ? fw('yes', '', 'a case it says isn’t for the test is n/a') : fw('none');
     // The reasons the probe gave, each with how many cases it skipped for
     // it.
@@ -1382,16 +1382,16 @@
     if (reasons.size) probe += `<div>${fw('skipped')} ` + [...reasons].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([d, n]) => `${d ? prose(esc(d)) : fw('with no reason')} (${n})`).join(', ') + '</div>';
     const outs = (os, prefix) => os.length ? `<table><tr><th>${fw('pattern')}</th><th>${fw('description')}</th><th>${fw('inputs')}</th></tr>` + os.map(o =>
       `<tr><td>${nm(prefix + o.pattern)}</td><td>${prose(text(o.description))}</td><td>${fw(STATEMENT[o.inputs] || o.inputs)}</td></tr>`).join('') + '</table>' : `<p>${fw('none')}</p>`;
-    return `<h3>${nm(c.name)} ${c.kind === 'lift' ? fw('converter', '', 'makes the input of later tests') : c.kind ? fw('test') : fw('no registry lists it')}</h3>` +
+    return `<h3>${nm(c.name)} ${c.kind === 'converter' ? fw('converter', '', 'makes the input of later tests') : c.kind ? fw('test') : fw('no registry lists it')}</h3>` +
       (c.conflict ? `<p>${fw('claimed by', '', 'each claims it, so the view shows neither one’s declaration')} ${c.registries.map(nm).join(', ')}</p>` : '') +
       (plain(c.description) ? `<p>${prose(text(c.description))}</p>` : '') +
       dl([
         declared && ['owner', c.owner ? nm(c.owner) : fw('none')],
-        declared && c.kind === 'lift' && c.users.length && ['used by', c.users.map(nm).join(', ')],
-        declared && ['consumes', c.kind === 'lift' ? `${typeHTML(c.from)} ${fw('making')} ${typeHTML(c.to)}` : typeHTML(c.consumes)],
+        declared && c.kind === 'converter' && c.users.length && ['used by', c.users.map(nm).join(', ')],
+        declared && ['consumes', c.kind === 'converter' ? `${typeHTML(c.from)} ${fw('making')} ${typeHTML(c.to)}` : typeHTML(c.consumes)],
         declared && ['paths', c.corpora.length ? c.corpora.map(cp => {
           const ps = (c.paths || []).filter(p => p.corpus === cp);
-          return `<div>${nm(cp)} ${ps.map(p => pathText(p.lifts)).join('; ')}</div>`;
+          return `<div>${nm(cp)} ${ps.map(p => pathText(p.converters)).join('; ')}</div>`;
         }).join('') : fw('none', '', 'it runs over no corpus')],
         declared && ['probe', probe],
         c.classifier && ['classifier', `${nm(c.classifier.name)} ${prose(text(c.classifier.description))}`],
@@ -1638,11 +1638,11 @@
       case 'input': return fw('input');
       case 'variant': return fw(KIND_SHORT[row.kind] || row.kind);
       case 'product': return fw('converter');
-      case 'lift': return fw((decls.get(s.test) || {}).file ? 'converter’s own' : 'converter');
+      case 'converter': return fw((decls.get(s.test) || {}).file ? 'converter’s own' : 'converter');
       default: return fw('test');
     }
   }
-  // stageState is the verdict of a lift's or a test's stage's case.
+  // stageState is the verdict of a converter's or a test's stage's case.
   function stageState(row, s) {
     if (!s.test) return '';
     const c = caseOf(row.input, s.test);
@@ -1753,7 +1753,7 @@
       : kase.state === 'skipped' && !ran ? `${st} by ${nm(test)}’s probe${kase.detail ? `: ${prose(esc(kase.detail))}` : ''}, so it ran nothing`
       : `${st}${kase.detail ? ' ' + prose(esc(kase.detail)) : ''}`;
     if (kase.codes.length) words += ` · ${fw('codes')} ${kase.codes.map(nm).join(' ')}`;
-    if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'lift' ? 'converter' : 'suite'} has no probe, so the run runs it and fails the outcome`;
+    if (kase.state === 'skipped' && ran) words += ` · the ${decls.get(test).kind === 'converter' ? 'converter' : 'suite'} has no probe, so the run runs it and fails the outcome`;
     else if (kase.closed) words += ' · its test passed, so its gap is closed, and the run fails it until the gap is removed';
     else if (kase.fails) words += ' · the run fails it';
     else if (kase.knownGap) words += ` · ${fw('a known gap', 'gap')}`;
@@ -1777,7 +1777,7 @@
         ? ['misplaced gap', `${prose(text(kase.gap))} <span class="what">The case ran nothing, so no gap belongs on it, and the run refuses this one: ${problem}.</span>`, 'd-problem']
         : [kase.closed ? 'closed gap' : 'known gap', prose(text(kase.gap)) + (kase.shared ? ' <span class="what">the base’s variant/* line, which marks each hand-written variant’s case whose failure is the base’s</span>' : '')]),
       ran && ['reads', kase.reads.length ? kase.reads.map(nm).join(', ') : '<span class="what">no flaw</span>'],
-      h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.lifts)).join('; ')} <span class="what">the rail shows the first</span>`],
+      h.paths && h.paths.length > 1 && ['paths', `${h.paths.map(p => pathText(p.converters)).join('; ')} <span class="what">the rail shows the first</span>`],
       mc && [{ html: `${fw('since')} ${side('before')}` }, changeWords(mc, true, true)],
     ]);
   }
@@ -2116,14 +2116,15 @@
     }
     return null;
   }
-  // flashStopped marks the lift's entries in the rows a stopped entry spans.
-  function flashStopped(td, lift) {
+  // flashStopped marks the converter's entries in the rows a stopped entry
+  // spans.
+  function flashStopped(td, converter) {
     const [i, j] = td.dataset.rc.split(',').map(Number);
     const sp = layout.span[i][j];
     document.querySelectorAll('td.flash').forEach(x => x.classList.remove('flash'));
     let first = null;
     sp.rows.forEach(r => {
-      const dtest = layout.dtests.find(c => c.test === lift && c.tv === null);
+      const dtest = layout.dtests.find(c => c.test === converter && c.tv === null);
       if (!dtest) return;
       const el = entryElement(r, dtest);
       if (el) { el.classList.add('flash'); first = first || el; }

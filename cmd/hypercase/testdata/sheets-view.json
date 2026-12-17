@@ -5,13 +5,13 @@
     "subject": ""
   },
   "root": "step11",
-  "format": 15,
+  "format": 16,
   "problems": [],
   "packages": [
     {
       "dir": "step11",
       "registry": "step11/testdata/hypercase.json",
-      "format": 15,
+      "format": 16,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -38,7 +38,7 @@
     {
       "dir": "step11/cli",
       "registry": "step11/cli/testdata/hypercase.json",
-      "format": 15,
+      "format": 16,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -47,7 +47,7 @@
     {
       "dir": "step11/format",
       "registry": "step11/format/testdata/hypercase.json",
-      "format": 15,
+      "format": 16,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -207,13 +207,13 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": [
+          "converters": [
             "import"
           ]
         },
         {
           "corpus": "sheet",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,
@@ -298,7 +298,7 @@
         },
         {
           "state": "stopped",
-          "lift": "import",
+          "converter": "import",
           "basis": "possible",
           "cases": 3
         }
@@ -328,7 +328,7 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse",
             "import"
@@ -336,7 +336,7 @@
         },
         {
           "corpus": "sheet",
-          "lifts": [
+          "converters": [
             "resolve",
             "parse"
           ]
@@ -381,19 +381,19 @@
         },
         {
           "state": "stopped",
-          "lift": "import",
+          "converter": "import",
           "basis": "possible",
           "cases": 3
         },
         {
           "state": "stopped",
-          "lift": "parse",
+          "converter": "parse",
           "basis": "possible",
           "cases": 10
         },
         {
           "state": "stopped",
-          "lift": "resolve",
+          "converter": "resolve",
           "basis": "possible",
           "cases": 14
         }
@@ -423,14 +423,14 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": [
+          "converters": [
             "parse",
             "import"
           ]
         },
         {
           "corpus": "sheet",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -467,13 +467,13 @@
         },
         {
           "state": "stopped",
-          "lift": "import",
+          "converter": "import",
           "basis": "possible",
           "cases": 3
         },
         {
           "state": "stopped",
-          "lift": "parse",
+          "converter": "parse",
           "basis": "possible",
           "cases": 10
         },
@@ -486,7 +486,7 @@
     },
     {
       "name": "import",
-      "kind": "lift",
+      "kind": "converter",
       "description": [
         {
           "text": "Turns each CSV field into a cell: row 1, field 2 is B1."
@@ -511,7 +511,7 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": null,
@@ -582,7 +582,7 @@
     },
     {
       "name": "parse",
-      "kind": "lift",
+      "kind": "converter",
       "description": [
         {
           "text": "Parses every cell."
@@ -607,13 +607,13 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": [
+          "converters": [
             "import"
           ]
         },
         {
           "corpus": "sheet",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": null,
@@ -673,7 +673,7 @@
         },
         {
           "state": "stopped",
-          "lift": "import",
+          "converter": "import",
           "basis": "possible",
           "cases": 3
         }
@@ -681,7 +681,7 @@
     },
     {
       "name": "resolve",
-      "kind": "lift",
+      "kind": "converter",
       "description": [
         {
           "text": "Orders the cells so that each comes after the cells it refers to."
@@ -704,14 +704,14 @@
       "paths": [
         {
           "corpus": "csv",
-          "lifts": [
+          "converters": [
             "parse",
             "import"
           ]
         },
         {
           "corpus": "sheet",
-          "lifts": [
+          "converters": [
             "parse"
           ]
         }
@@ -773,13 +773,13 @@
         },
         {
           "state": "stopped",
-          "lift": "import",
+          "converter": "import",
           "basis": "possible",
           "cases": 3
         },
         {
           "state": "stopped",
-          "lift": "parse",
+          "converter": "parse",
           "basis": "possible",
           "cases": 10
         }
@@ -1184,7 +1184,7 @@
             },
             {
               "id": "out/import",
-              "kind": "lift",
+              "kind": "converter",
               "name": "import",
               "test": "import",
               "files": [],
@@ -1193,7 +1193,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -1233,7 +1233,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -1617,7 +1617,7 @@
             },
             {
               "id": "out/import",
-              "kind": "lift",
+              "kind": "converter",
               "name": "import",
               "test": "import",
               "files": [
@@ -1650,7 +1650,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [],
@@ -1660,7 +1660,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -1913,7 +1913,7 @@
             },
             {
               "id": "out/import",
-              "kind": "lift",
+              "kind": "converter",
               "name": "import",
               "test": "import",
               "files": [
@@ -1946,7 +1946,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [],
@@ -1956,7 +1956,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -2421,7 +2421,7 @@
             },
             {
               "id": "out/import",
-              "kind": "lift",
+              "kind": "converter",
               "name": "import",
               "test": "import",
               "files": [],
@@ -2430,7 +2430,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -2473,7 +2473,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -2879,7 +2879,7 @@
             },
             {
               "id": "out/import",
-              "kind": "lift",
+              "kind": "converter",
               "name": "import",
               "test": "import",
               "files": [
@@ -2912,7 +2912,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [],
@@ -2922,7 +2922,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -3277,7 +3277,7 @@
             },
             {
               "id": "out/import",
-              "kind": "lift",
+              "kind": "converter",
               "name": "import",
               "test": "import",
               "files": [],
@@ -3286,7 +3286,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -3331,7 +3331,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -3657,7 +3657,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -3685,7 +3685,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -3960,7 +3960,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -3991,7 +3991,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -4341,7 +4341,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -4373,7 +4373,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -4874,7 +4874,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -4917,7 +4917,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -5457,7 +5457,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -5489,7 +5489,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -5898,7 +5898,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -5924,7 +5924,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -6279,7 +6279,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -6305,7 +6305,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -6685,7 +6685,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -6714,7 +6714,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -7166,7 +7166,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -7203,7 +7203,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -7690,7 +7690,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -7719,7 +7719,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -8095,7 +8095,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -8121,7 +8121,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -8528,7 +8528,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -8554,7 +8554,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -8888,7 +8888,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -8927,7 +8927,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -9265,7 +9265,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -9315,7 +9315,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -9682,7 +9682,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -9732,7 +9732,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -10100,7 +10100,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -10131,7 +10131,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -10531,7 +10531,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -10570,7 +10570,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -10841,7 +10841,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -10869,7 +10869,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -11129,7 +11129,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -11157,7 +11157,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -11498,7 +11498,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -11530,7 +11530,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -12014,7 +12014,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -12057,7 +12057,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -12597,7 +12597,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -12629,7 +12629,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -12990,7 +12990,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -13024,7 +13024,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [],
@@ -13351,7 +13351,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -13380,7 +13380,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -13847,7 +13847,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -13884,7 +13884,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -14349,7 +14349,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -14380,7 +14380,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -14833,7 +14833,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -14870,7 +14870,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -15350,7 +15350,7 @@
             },
             {
               "id": "out/parse",
-              "kind": "lift",
+              "kind": "converter",
               "name": "parse",
               "test": "parse",
               "files": [
@@ -15379,7 +15379,7 @@
             },
             {
               "id": "out/resolve",
-              "kind": "lift",
+              "kind": "converter",
               "name": "resolve",
               "test": "resolve",
               "files": [
@@ -17882,7 +17882,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -17903,7 +17903,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -17926,7 +17926,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -17949,7 +17949,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -17973,7 +17973,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -17997,7 +17997,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse",
                       "import"
@@ -18047,7 +18047,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -18068,7 +18068,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18095,7 +18095,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18122,7 +18122,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18150,7 +18150,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18178,7 +18178,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse",
                       "import"
@@ -18228,7 +18228,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -18249,7 +18249,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18276,7 +18276,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18303,7 +18303,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18331,7 +18331,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18359,7 +18359,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse",
                       "import"
@@ -18409,7 +18409,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -18430,7 +18430,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18453,7 +18453,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18476,7 +18476,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18500,7 +18500,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18524,7 +18524,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse",
                       "import"
@@ -18570,7 +18570,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -18591,7 +18591,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18618,7 +18618,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18645,7 +18645,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18673,7 +18673,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18701,7 +18701,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse",
                       "import"
@@ -18751,7 +18751,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -18772,7 +18772,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18795,7 +18795,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "import"
                     ]
                   }
@@ -18818,7 +18818,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18846,7 +18846,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "parse",
                       "import"
                     ]
@@ -18874,7 +18874,7 @@
                 "paths": [
                   {
                     "corpus": "csv",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse",
                       "import"
@@ -19013,7 +19013,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -19046,7 +19046,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -19079,7 +19079,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -19118,7 +19118,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -19157,7 +19157,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -19276,7 +19276,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -19309,7 +19309,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -19342,7 +19342,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -19381,7 +19381,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -19420,7 +19420,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -19563,7 +19563,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -19594,7 +19594,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -19625,7 +19625,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -19658,7 +19658,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -19691,7 +19691,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -19797,7 +19797,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -19830,7 +19830,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -19863,7 +19863,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -19898,7 +19898,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -19933,7 +19933,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -20044,7 +20044,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -20077,7 +20077,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -20110,7 +20110,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -20145,7 +20145,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -20180,7 +20180,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -20310,7 +20310,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -20341,7 +20341,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -20372,7 +20372,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -20405,7 +20405,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -20438,7 +20438,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -20553,7 +20553,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -20585,7 +20585,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -20617,7 +20617,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -20651,7 +20651,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -20685,7 +20685,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -20846,7 +20846,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -20885,7 +20885,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -20924,7 +20924,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -20969,7 +20969,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -21014,7 +21014,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -21136,7 +21136,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -21169,7 +21169,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -21202,7 +21202,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -21241,7 +21241,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -21280,7 +21280,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -21395,7 +21395,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -21428,7 +21428,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -21461,7 +21461,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -21500,7 +21500,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -21539,7 +21539,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -21682,7 +21682,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -21713,7 +21713,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -21744,7 +21744,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -21777,7 +21777,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -21810,7 +21810,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -21928,7 +21928,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -21961,7 +21961,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -21994,7 +21994,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -22033,7 +22033,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -22072,7 +22072,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]
@@ -22240,7 +22240,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -22279,7 +22279,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": []
+                    "converters": []
                   }
                 ],
                 "members": [
@@ -22318,7 +22318,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -22359,7 +22359,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "parse"
                     ]
                   }
@@ -22400,7 +22400,7 @@
                 "paths": [
                   {
                     "corpus": "sheet",
-                    "lifts": [
+                    "converters": [
                       "resolve",
                       "parse"
                     ]

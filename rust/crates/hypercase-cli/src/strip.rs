@@ -88,7 +88,7 @@ fn run_strip(ctx: &mut Context<'_>, path: &str, parsed: &Parsed) -> Result<(), F
         test: parsed.string("test"),
         perturbation: parsed.string("perturbation"),
         gaps: parsed.bool("gaps"),
-        file_lifts: None,
+        file_converters: None,
     };
     if strip_root(
         ctx.dir,
@@ -305,10 +305,10 @@ pub(crate) fn strip_root(
         if !h.update_var.is_empty() {
             vars.entry(h.update_var).or_default().push(rel(&f.path));
         }
-        // The tests it registers over each corpus, so that strip can
-        // tell a file lift's via/ from a section of no case. A registry
-        // of another format stores them in a form this strip doesn't
-        // read, and tells it of no test.
+        // The tests it registers over each corpus, so that strip can tell a
+        // file converter's via/ from a section of no case. A registry of
+        // another format stores them in a form this strip doesn't read, and
+        // tells it of no test.
         match registry::parse(&data) {
             Ok(reg) => regs.push(reg),
             Err(err) if err.find::<FormatError>().is_some() => continue,
@@ -316,14 +316,14 @@ pub(crate) fn strip_root(
                 return fail(
                     stderr,
                     format!(
-                        "{} can't be read as a registry: {err}. So strip can't tell which of the tests it registers are file lifts. Nothing was removed.\nFix the file or delete it, then run {again} again.",
+                        "{} can't be read as a registry: {err}. So strip can't tell which of the tests it registers are file converters. Nothing was removed.\nFix the file or delete it, then run {again} again.",
                         rel(&f.path)
                     ),
                 );
             }
         }
     }
-    let lifts = registry::file_lifts(&regs); // corpus → test → whether it is a file lift
+    let converters = registry::file_converters(&regs); // corpus → test → whether it is a file converter
     if vars.len() > 1 {
         let each: Vec<String> = vars
             .iter()
@@ -407,11 +407,11 @@ pub(crate) fn strip_root(
     // its path or for problems of form, or one whose write failed.
     let mut left_archive = false;
     for p in &paths {
-        // What the registries say of the file lifts over the corpus.
+        // What the registries say of the file converters over the corpus.
         let mut each = sel.clone();
         let in_td = root::rel(&td, p);
         let corpus = in_td.split_once('/').map_or(in_td.as_str(), |(c, _)| c);
-        each.file_lifts = lifts.get(corpus).cloned();
+        each.file_converters = converters.get(corpus).cloned();
         let r = match strip::archive(&corpus_root, p, &each) {
             Ok(r) => r,
             Err(err) => {

@@ -3,26 +3,27 @@
 
 //! The closings' self-test: every closing a run gives says what the update
 //! then does. Each grid takes a fixture whose archive one update has
-//! written, and runs scenarios on it: an edit of what a lift or the case
-//! makes now (the code's side, F) crossed with an edit of what the archive
-//! commits for a file lift, a perturbation's variant or a case (the committed
-//! side, C). The hand-picked grids, [`closing_grids`], each take one
-//! fixture's chain of lifts and its packages. The topology grids,
-//! [`topology::topology_grids`], take every chain of up to
-//! [`MAX_CHAIN`](crate::fixtures::topology::MAX_CHAIN) lifts, file lifts
-//! or stages, with each assignment of its lifts and its suite to two
-//! packages that [`topologies`](crate::fixtures::topology::topologies)
-//! keeps, and every way the hand-picked grids make one lift on the chain
-//! fail, crossed with each edit of what the archive commits that they
-//! make; and, in [`topology::perturbation_grid`], one chain with a
-//! perturbation's variant, on which the perturbation makes the stage before the
-//! file lift fail.
+//! written, and runs scenarios on it: an edit of what a converter or the
+//! case makes now (the code's side, F) crossed with an edit of what the
+//! archive commits for a file converter, a perturbation's variant or a case
+//! (the committed side, C). The hand-picked grids, [`closing_grids`], each
+//! take one fixture's chain of converters and its packages. The topology
+//! grids, [`topology::topology_grids`], take every chain of up to
+//! [`MAX_CHAIN`](crate::fixtures::topology::MAX_CHAIN) converters, file
+//! converters or stages, with each assignment of its converters and its
+//! suite to two packages that
+//! [`topologies`](crate::fixtures::topology::topologies) keeps, and every
+//! way the hand-picked grids make one converter on the chain fail, crossed
+//! with each edit of what the archive commits that they make; and, in
+//! [`topology::perturbation_grid`], one chain with a perturbation's
+//! variant, on which the perturbation makes the stage before the file
+//! converter fail.
 //!
 //! Each scenario runs a normal run, then an update, of each of the grid's
 //! packages, as `cargo test --workspace` runs them, in children that record
 //! each case's fate and files and whether its test failed, each run of a
-//! lift's function, and each note's closing and what it claims, in both
-//! runs ([`hypercase::testkit::Observed`]). A packed grid's scenarios,
+//! converter's function, and each note's closing and what it claims, in
+//! both runs ([`hypercase::testkit::Observed`]). A packed grid's scenarios,
 //! every topology grid's but the perturbation grid's, are variants of one
 //! archive, which each run reads at once. Where a note is of a known gap
 //! with cases past it, or its closing claims what normal runs after the
@@ -229,8 +230,8 @@ pub struct ClosingGrid {
     pub archive: String,
     /// The packages, as `cargo test --workspace` runs them.
     pub pkgs: Vec<GridPkg>,
-    /// In a package that doesn't own a file lift: each test past it,
-    /// "`<pkg>` `<test>`", and the lift.
+    /// In a package that doesn't own a file converter: each test past it,
+    /// "`<pkg>` `<test>`", and the converter.
     pub unowned: BTreeMap<String, String>,
     pub scenarios: Vec<GridScenario>,
     pub packed: bool,
@@ -354,9 +355,9 @@ impl ClosingGrid {
             after,
             self.owners(&s),
             cases(&update),
-            lift_runs(&update, false),
+            converter_runs(&update, false),
             cases(&normal),
-            lift_runs(&normal, true),
+            converter_runs(&normal, true),
         );
         let mut j = Judge::new(self, before, normal, update, u);
         if j.needs_post() {
@@ -491,9 +492,9 @@ impl ClosingGrid {
                 after.clone(),
                 owners.clone(),
                 cases(&up),
-                lift_runs(&up, false),
+                converter_runs(&up, false),
                 cases(&n),
-                lift_runs(&n, true),
+                converter_runs(&n, true),
             );
             let j = Judge::new(self, before.clone(), n, up, u);
             post = post || j.needs_post();
@@ -641,7 +642,7 @@ pub fn closing_pairs() -> (Vec<ClosingPair>, Vec<String>) {
         (
             "productOrphan",
             vec!["skipped", "panicked", "fault"],
-            "a file lift's product is a lift's, which has no probe to skip it or fail it",
+            "a file converter's product is a converter's, which has no probe to skip it or fail it",
         ),
         (
             "inputs",
@@ -751,11 +752,11 @@ pub fn claim_fields(cl: &Claims) -> [(&'static str, bool); 23] {
 }
 
 /// What a scenario's notes reach: the pairs of a normal run's notes, and
-/// the fields of the claims some note sets, and some note leaves unset,
-/// and whether a normal run's closing says the update stages a perturbation's
-/// variant on what the perturbation makes and lifting stops at a lift before
-/// every file lift on the case's path, where it names no file lift:
-/// restaged. Go: reach.
+/// the fields of the claims some note sets, and some note leaves unset, and
+/// whether a normal run's closing says the update stages a perturbation's
+/// variant on what the perturbation makes and converting stops at a
+/// converter before every file converter on the case's path, where it names
+/// no file converter: restaged. Go: reach.
 #[derive(Clone, Debug, Default)]
 pub struct Reach {
     pub pairs: Vec<ClosingPair>,
@@ -809,31 +810,32 @@ pub fn cases(obs: &[Observed]) -> BTreeMap<CaseKey, Observed> {
         .collect()
 }
 
-/// A lift whose function ran on an input, in a package. Go: liftKey.
+/// A converter whose function ran on an input, in a package. Go:
+/// converterKey.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct LiftKey {
+pub struct ConverterKey {
     pub pkg: String,
     pub c: String,
-    pub lift: String,
+    pub converter: String,
 }
 
-impl LiftKey {
-    pub fn new(pkg: &str, c: &str, lift: &str) -> LiftKey {
-        LiftKey {
+impl ConverterKey {
+    pub fn new(pkg: &str, c: &str, converter: &str) -> ConverterKey {
+        ConverterKey {
             pkg: pkg.to_owned(),
             c: c.to_owned(),
-            lift: lift.to_owned(),
+            converter: converter.to_owned(),
         }
     }
 }
 
-/// The lifts whose functions a run ran, on each input, in each package,
+/// The converters whose functions a run ran, on each input, in each package,
 /// but, where `as_update` is false, in a normal run's staging of an input as
-/// its update stages it. Go: liftRuns.
-pub fn lift_runs(obs: &[Observed], as_update: bool) -> BTreeSet<LiftKey> {
+/// its update stages it. Go: converterRuns.
+pub fn converter_runs(obs: &[Observed], as_update: bool) -> BTreeSet<ConverterKey> {
     obs.iter()
-        .filter(|o| o.record == "lift" && (as_update || !o.as_update))
-        .map(|o| LiftKey::new(&o.pkg, &o.input, &o.lift))
+        .filter(|o| o.record == "converter" && (as_update || !o.as_update))
+        .map(|o| ConverterKey::new(&o.pkg, &o.input, &o.converter))
         .collect()
 }
 
@@ -875,7 +877,7 @@ fn run_name(update: bool) -> &'static str {
 /// the archive before the runs, and, for a note of a case, this run's
 /// record of the case: the normal run's, or, for an update's note, the
 /// update's. What the runs did, the update and the normal run's records of
-/// the cases and lifts, is the check's other argument, an
+/// the cases and converters, is the check's other argument, an
 /// [`Updated`]. Go: noteCheck.
 pub struct NoteCheck<'a> {
     pub g: &'a ClosingGrid,
@@ -1194,11 +1196,11 @@ impl<'a> Judge<'a> {
     }
 
     /// Checks each case the update records against the archive after it: a
-    /// case it wrote holds its files, and a file lift's its product, and a
-    /// case it didn't write is as it was. Each range of an inputs file it
-    /// wrote names a section of the case's view's directories, which holds
-    /// the bytes the view had at the range's path, and lines of them
-    /// ([`inputs_held`]). Go: written.
+    /// case it wrote holds its files, and a file converter's its product,
+    /// and a case it didn't write is as it was. Each range of an inputs
+    /// file it wrote names a section of the case's view's directories,
+    /// which holds the bytes the view had at the range's path, and lines of
+    /// them ([`inputs_held`]). Go: written.
     fn written(&mut self) {
         let mut keys: Vec<&CaseKey> = self.u.cases.keys().collect();
         keys.sort_by(|a, b| format!("{} {}", a.c, a.test).cmp(&format!("{} {}", b.c, b.test)));
@@ -1239,11 +1241,11 @@ impl<'a> Judge<'a> {
         }
     }
 
-    /// Whether the last file lift on a case's path, the one whose product
-    /// the case's ranges name, has a case that a gaps line marks and that
-    /// has committed files in the update, in any package: the archive then
-    /// keeps the lift's committed product, and the case's view is what the
-    /// lift made. Go: gapOnPath.
+    /// Whether the last file converter on a case's path, the one whose
+    /// product the case's ranges name, has a case that a gaps line marks
+    /// and that has committed files in the update, in any package: the
+    /// archive then keeps the converter's committed product, and the case's
+    /// view is what the converter made. Go: gapOnPath.
     fn gap_on_path(&self, ur: &Observed) -> bool {
         let Some(last) = ur.path.first() else {
             return false;
@@ -1300,8 +1302,8 @@ pub struct Indexed {
     /// Each case's `out/<test>/` and `via/<test>/` sections, by name, under
     /// its input's prefix and its test.
     pub cases: BTreeMap<CaseAt, BTreeMap<String, String>>,
-    /// Each file lift's case's `via/<test>/` files, by their paths below
-    /// it.
+    /// Each file converter's case's `via/<test>/` files, by their paths
+    /// below it.
     pub products: BTreeMap<CaseAt, BTreeMap<String, String>>,
     /// Each perturbation's variant's in/ and delete sections, by name, under
     /// the perturbation's name.
@@ -1373,8 +1375,8 @@ pub fn case_sections(x: &Indexed, prefix: &str, test: &str) -> BTreeMap<String, 
         .unwrap_or_default()
 }
 
-/// A file lift's case's product in an archive, by its files' paths below
-/// `via/<test>/`. Go: product.
+/// A file converter's case's product in an archive, by its files' paths
+/// below `via/<test>/`. Go: product.
 pub fn product(x: &Indexed, prefix: &str, test: &str) -> BTreeMap<String, String> {
     x.products
         .get(&case_at(prefix, test))
@@ -1428,12 +1430,12 @@ pub fn view_files(view: &View) -> Result<BTreeMap<String, String>, String> {
 
 /// Says how the inputs file an update wrote for a case doesn't map it into
 /// the case's view, or "". Each range names a section under the directory
-/// that commits the view's files: past a file lift, the last one's
-/// product's, `<prefix>via/<lift>/`; otherwise in/, or the input's own
+/// that commits the view's files: past a file converter, the last one's
+/// product's, `<prefix>via/<converter>/`; otherwise in/, or the input's own
 /// `<prefix>in/`. The section holds the bytes the view had at its path, and
 /// the range's lines are lines of them, unless the update left the section
-/// as it was: past a file lift whose case a gaps line marks while it has
-/// committed files, `gap_past`, or in the own in/ of a perturbation's
+/// as it was: past a file converter whose case a gaps line marks while it
+/// has committed files, `gap_past`, or in the own in/ of a perturbation's
 /// variant no package owns, `unowned`. Go: inputsHeld.
 pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) -> String {
     let data = ur.files.get("inputs").map_or("", String::as_str);
@@ -1490,7 +1492,7 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) ->
 }
 
 /// Says how an archive doesn't hold what an update records it wrote for a
-/// case: its files, and a file lift's product, or "". Go: caseWritten.
+/// case: its files, and a file converter's product, or "". Go: caseWritten.
 pub fn case_written(x: &Indexed, ur: &Observed) -> String {
     let out = format!("{}out/{}/", ur.prefix, ur.test);
     for (p, data) in &ur.files {
@@ -1513,14 +1515,15 @@ pub fn case_written(x: &Indexed, ur: &Observed) -> String {
     String::new()
 }
 
-/// Checks that `r`, a normal run's record of a case with no file lift
-/// between it and the file lift `l` on its path, took what the archive
+/// Checks that `r`, a normal run's record of a case with no file converter
+/// between it and the file converter `l` on its path, took what the archive
 /// before the runs commits for `l`. At an outcome other than passed or
-/// failed, or one with an error.txt, lifting stops before the case, at the
-/// lift a stopped one names, or at `l` itself. Any other gives its
-/// product, which is the case's input view, or which a lift past `l` fails
-/// on: one that isn't a file lift on `path`, and whose stop isn't the fate
-/// `not_fate`. It returns what is wrong, or "". Go: readsCommitted.
+/// failed, or one with an error.txt, converting stops before the case, at
+/// the converter a stopped one names, or at `l` itself. Any other gives its
+/// product, which is the case's input view, or which a converter past `l`
+/// fails on: one that isn't a file converter on `path`, and whose stop
+/// isn't the fate `not_fate`. It returns what is wrong, or "". Go:
+/// readsCommitted.
 pub fn reads_committed(
     before: &Indexed,
     prefix: &str,
@@ -1537,7 +1540,7 @@ pub fn reads_committed(
     let (_, erred) = section(before, &format!("{prefix}out/{l}/error.txt"));
     let gives = matches!(o, Ok(Outcome::Passed { .. } | Outcome::Failed { .. })) && !erred;
     let want_fate = match &o {
-        Ok(Outcome::Stopped { lift }) => format!("stopped {}", lift.as_str()),
+        Ok(Outcome::Stopped { converter }) => format!("stopped {}", converter.as_str()),
         _ => format!("stopped {l}"),
     };
     let stopped_at = r.fate.strip_prefix("stopped ");
@@ -1556,7 +1559,7 @@ pub fn reads_committed(
             r.test, r.view
         ),
         Some(at) if path.iter().any(|p| p == at) || r.fate == not_fate => format!(
-            "the closing says a normal run reads {l}'s product, whose committed outcome gives it, and lifting stops before {} in the normal run at {at}, a file lift on its path or the lift the update fails",
+            "the closing says a normal run reads {l}'s product, whose committed outcome gives it, and converting stops before {} in the normal run at {at}, a file converter on its path or the converter the update fails",
             r.test
         ),
         _ => String::new(),
@@ -1989,7 +1992,7 @@ fn twice_c() -> Vec<GridEdit> {
 }
 
 /// The perturbations fixture's edits of twice's base, on a path with no
-/// file lift. Go: perturbationsF.
+/// file converter. Go: perturbationsF.
 fn perturbations_f() -> Vec<GridEdit> {
     vec![
         edit("B0 none", none()),
@@ -2149,7 +2152,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         gs.push(g);
     };
     let (chain_f, chain_c, louder_c) = (chain_f(), chain_c(), louder_c());
-    // chain: one package owns import, a file lift, and the ladder and
+    // chain: one package owns import, a file converter, and the ladder and
     // suites past it.
     add(
         "chain",
@@ -2264,7 +2267,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             ),
         ]]),
     );
-    // chain-twice: export, then import, two file lifts in sequence.
+    // chain-twice: export, then import, two file converters in sequence.
     let (twice_f, twice_c) = (twice_f(), twice_c());
     add(
         "chain-twice",
@@ -2368,7 +2371,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         .prep(PRICES, None),
     );
     add("chain-shared-gap-evaluate", cs_gap, cross(&[cs_f, cs_c]));
-    // perturbations: upper's variant, with no file lift on any path.
+    // perturbations: upper's variant, with no file converter on any path.
     let tr_remove = strs(&[
         "testdata/script/errs.txtar",
         "testdata/script/garbled.txtar",

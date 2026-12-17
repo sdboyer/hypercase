@@ -367,8 +367,8 @@ pub fn r#for<'a, I>(opts: impl IntoIterator<Item = BuilderOption<'a, I>>) -> Bui
 }
 
 impl<'a, I: 'static> Builder<'a, I> {
-    /// each lifts a single-input func to a many-input func, calling fn once
-    /// per input and labeling errors with the input's name.
+    /// each turns a single-input func into a many-input func, calling fn
+    /// once per input and labeling errors with the input's name.
     pub(crate) fn each(
         &self,
         r#fn: impl Fn(Obs<'_>, &I) -> Result<Files, Error> + 'a,

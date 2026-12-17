@@ -7,14 +7,14 @@
 //! An input is an archive: one txtar file under `testdata/<corpus>/`
 //! holding the input's description, its in/ files, and the goldens of each
 //! of its cases under `out/<test>/` ([`archive`]). A test is a [`Suite`],
-//! which runs the code under test on an input, or a lift ([`Lift`],
-//! [`FileLift`]), which turns one type into the next. A case is one input
-//! through one test, which judges it through its [`T`]. A corpus test
-//! target registers what it declares in a [`Registration`] and passes it to
-//! [`main`], which runs one Rust test per case and compares each case's
-//! files with its goldens, or, with the project's update variable set to 1,
-//! writes them. With [`records::ENV`] set, a run also writes what it did as
-//! [`records`].
+//! which runs the code under test on an input, or a converter
+//! ([`Converter`], [`FileConverter`]), which turns one type into the next.
+//! A case is one input through one test, which judges it through its [`T`].
+//! A corpus test target registers what it declares in a [`Registration`]
+//! and passes it to [`main`], which runs one Rust test per case and
+//! compares each case's files with its goldens, or, with the project's
+//! update variable set to 1, writes them. With [`records::ENV`] set, a run
+//! also writes what it did as [`records`].
 //!
 //! The declarations themselves are in [`decl`], and use nothing of the test
 //! harness, as do [`archive`], [`root`](mod@root), [`snapshot`] and
@@ -30,11 +30,11 @@
 mod checks;
 mod classify;
 mod closing;
+mod converter;
 mod crosschecks;
 mod harness;
 mod hypotheses;
 mod inputs;
-mod lift;
 mod perturbations;
 mod regfile;
 mod register;
@@ -55,10 +55,10 @@ pub use classify::*;
 // public function takes or returns one.
 #[doc(hidden)]
 pub use closing::CaseFailure;
+pub use converter::*;
 pub use crosschecks::CrossCheck;
 pub use decl::Error;
 pub use hypotheses::*;
-pub use lift::*;
 pub use register::*;
 pub use run::*;
 pub use suite::*;

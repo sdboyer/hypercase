@@ -557,32 +557,32 @@ type messageSite struct{ what, msg, reports string }
 // messageSites are the sites of each function but report, each by what it
 // is and its message, with what it reports. Their order is free.
 var messageSites = map[string][]messageSite{
-	"FileLift.lift": {
-		{"pass", "run", "the file lift's Run, given the lift's T, which records what Run reports through it: runLift follows that with the lift's run, whose case's note gives it"},
+	"FileConverter.converter": {
+		{"pass", "run", "the file converter's Run, given the converter's T, which records what Run reports through it: runConverter follows that with the converter's run, whose case's note gives it"},
 	},
-	"Lift.lift": {
-		{"pass", "run", "the value lift's Run, given the lift's T, which records what Run reports through it: runLift follows that with the lift's run, whose case's note gives it"},
+	"Converter.converter": {
+		{"pass", "run", "the value converter's Run, given the converter's T, which records what Run reports through it: runConverter follows that with the converter's run, whose case's note gives it"},
 	},
 	"anInput.mark": {
 		{"use", "out.t == nil", "whether the case's run, which has a T, ran its test, whose failure a variant/* line of the base's compares with the base's: no message"},
 	},
 	"anInput.setView": {
-		{"compose", "inputState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*lift]*liftRun{}, reads: map[*lift]*liftRead{}, update: r.update, }", "the input's Go test, which the input's state keeps to make each lift's T: no message"},
+		{"compose", "inputState{ r: r, c: c, tb: tb, plan: p, root: p.root.new(from.view), origin: from, runs: map[*converter]*converterRun{}, reads: map[*converter]*converterRead{}, update: r.update, }", "the input's Go test, which the input's state keeps to make each converter's T: no message"},
 	},
 	"inputState.newT": {
-		{"return", "return newT(tb, s.c.archive, test, isLift, s.c.flaws, s.r.flaw)", "a test's or a lift's T on the input, which records what it reports: no message"},
+		{"return", "return newT(tb, s.c.archive, test, isConverter, s.c.flaws, s.r.flaw)", "a test's or a converter's T on the input, which records what it reports: no message"},
 	},
-	"inputState.runLift": {
-		{"assign", "t := s.newT(s.tb, l.name, true)", "the lift's T on the input, which records what its Run reports: no message"},
-		{"pass", "l.run", "the value lift's Run, given its T: the lift's run records what it reports, and its case's note gives it"},
-		{"pass", "l.files", "the file lift's Run, given its T: the lift's run records what it reports, and its case's note gives it"},
+	"inputState.runConverter": {
+		{"assign", "t := s.newT(s.tb, l.name, true)", "the converter's T on the input, which records what its Run reports: no message"},
+		{"pass", "l.run", "the value converter's Run, given its T: the converter's run records what it reports, and its case's note gives it"},
+		{"pass", "l.files", "the file converter's Run, given its T: the converter's run records what it reports, and its case's note gives it"},
 	},
 	"inputState.updateFate": {
-		{"assign", "s.asUpdate.tb = s.tb", "the input's Go test, which the state an update would run keeps to make each lift's T: no message"},
+		{"assign", "s.asUpdate.tb = s.tb", "the input's Go test, which the state an update would run keeps to make each converter's T: no message"},
 	},
 	"newT": {
-		{"compose", "T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, flaw: flaw, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
-		{"assign", "t := &T{TB: tb, archive: archive, test: test, isLift: isLift, stated: stated, flaw: flaw, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
+		{"compose", "T{TB: tb, archive: archive, test: test, isConverter: isConverter, stated: stated, flaw: flaw, reads: map[string]bool{}}", "the Go test a T embeds, whose failure methods T overrides to record: no message"},
+		{"assign", "t := &T{TB: tb, archive: archive, test: test, isConverter: isConverter, stated: stated, flaw: flaw, reads: map[string]bool{}}", "a T, which records what its test reports: no message"},
 		{"return", "return t", "the T, with a suite's Context: no message"},
 	},
 	"runT": {
@@ -597,7 +597,7 @@ var messageSites = map[string][]messageSite{
 		{"Logf", "%s wrote to stderr: %s", "what the test wrote to stderr, on that path, where no case writes stderr.txt"},
 	},
 	"T.Cleanup": {
-		{"Errorf", "A cleanup of the lift %s on %s panicked: %v", "a lift's cleanup's panic, on the input's Go test, past every case of the input"},
+		{"Errorf", "A cleanup of the converter %s on %s panicked: %v", "a converter's cleanup's panic, on the input's Go test, past every case of the input"},
 		{"Logf", "stack of the panic: %s", "the stack of that panic"},
 	},
 	"T.Stdout": {
@@ -609,8 +609,8 @@ var messageSites = map[string][]messageSite{
 	"runner.outcome": {
 		{"use", "out.t == nil", "whether a case with no outcome had a test's run, which has a T, whose failure a note then reports: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
-		{"use", "out.t != nil", "whether the lift's run, which has a T, failed with a text, which its fault quotes: no message"},
-		{"use", "out.t != nil", "whether the lift's run, which has a T, failed with no text, which its fault says: no message"},
+		{"use", "out.t != nil", "whether the converter's run, which has a T, failed with a text, which its fault quotes: no message"},
+		{"use", "out.t != nil", "whether the converter's run, which has a T, failed with no text, which its fault says: no message"},
 		{"use", "out.t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
 	"runner.outputs": {
@@ -618,7 +618,7 @@ var messageSites = map[string][]messageSite{
 		{"use", "t != nil", "whether a test's run, which has a T, made the call: no message"},
 	},
 	"runner.runArchive": {
-		{"pass", "base.setView", "the archive's Go test, which the base's state keeps to make each lift's T: no message"},
+		{"pass", "base.setView", "the archive's Go test, which the base's state keeps to make each converter's T: no message"},
 	},
 	"Suite.test": {
 		{"pass", "run", "the suite's Run, which may fail the case's test through it: runCase follows that with failedTest's note"},
@@ -654,7 +654,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s: %s, line %d, names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name. List the perturbation, or remove the line.", "a gap naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no registry has a test of that name over the corpus %s. Register the test, or remove the line.", "a gap naming no test, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. If not, first settle whether %s is a file lift, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", "sections no registry claims, of a lift the registries differ on, in the root-package check"},
+		{"Errorf", "%s: no registry claims %s: %s. If not, first settle whether %s is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", "sections no registry claims, of a converter the registries differ on, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, in the root-package check"},
 	},
 	"runner.checkTestDescriptions": {
@@ -666,7 +666,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the property %s has no description. Add one: it says what the fact about an input is, in prose.", "a property with no description"},
 		{"Errorf", "the corpus type %s, of testdata/%s/, has no description. Add one: it says what the type's inputs are, in prose.", "a corpus type with no description"},
 		{"Errorf", "the perturbation %s, of the corpus type %s, has no description. Add one: it says what the perturbation changes, in prose, and it describes each variant the perturbation makes.", "a perturbation with no description"},
-		{"Errorf", "the lift %s declares the product file %s with no description. Add one: it says what the files hold, in prose.", "a lift's product file declared with no description"},
+		{"Errorf", "the converter %s declares the product file %s with no description. Add one: it says what the files hold, in prose.", "a converter's product file declared with no description"},
 		{"Errorf", "the suite %s's classifier %s has no description. Add one: it says what the classifier's details mean, in prose.", "a classifier with no description"},
 		{"Errorf", "the corpus check %s has no description. Add one: it says what the check asserts, in prose.", "a corpus check with no description"},
 		{"Errorf", "the hypothesis %s has no description. Add one: it says what the hypothesis claims, in prose.", "a hypothesis with no description"},
@@ -683,14 +683,14 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s differs from what the package registers (-committed +registered): %s Run %s to write it, and read the diff before committing.", "a registry that differs from what the package registers"},
 	},
 	"runner.checkRelations": {
-		{"Errorf", "the file lift %s's product, %s, is a corpus type the package doesn't register. Register the corpus type, whose input view the lift's product is.", "a file lift's product, a corpus type the package doesn't register"},
+		{"Errorf", "the file converter %s's product, %s, is a corpus type the package doesn't register. Register the corpus type, whose input view the converter's product is.", "a file converter's product, a corpus type the package doesn't register"},
 		{"Log", "No case runs until the registrations agree.", "that no case runs until the registrations agree"},
 	},
 	"runner.checkStatements": {
 		{"Errorf", "the %s %s declares the output %s with no Inputs. State where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.", "an error.txt declared with no Inputs"},
 		{"Errorf", "the %s %s declares the output %s with no Inputs, and the pattern matches %s. State decl.AllInputs, or change the pattern so it doesn't match %s and declare %s on its own, with decl.FromPositions or decl.AllInputs, and the rest with a decl.InputsFunc or decl.AllInputs.", "an output declared with no Inputs whose pattern matches error.txt"},
 		{"Errorf", "the %s %s declares the output %s with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.", "an output declared with no Inputs"},
-		{"Errorf", "the lift %s declares the product file %s with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the lift's input view it comes from, or decl.AllInputs.", "a lift's product file declared with no Inputs"},
+		{"Errorf", "the converter %s declares the product file %s with no Inputs. State where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.", "a converter's product file declared with no Inputs"},
 		{"Errorf", "the project has no Positions, and %s %s decl.FromPositions, which takes error.txt's ranges from it. Give the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions.", "declarations that state FromPositions in a project with no Positions"},
 	},
 	"runner.checkHypothesisRelations": {
@@ -717,9 +717,9 @@ var messageSites = map[string][]messageSite{
 		{"Logf", "%s has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.", "an archive whose problems of form keep its cases from running, which the root-package check reports"},
 	},
 	"runner.planPaths": {
-		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a lift, or give the paths distinct product types.", "a type reached by more than one path, before any case runs"},
-		{"Errorf", "%s fs.FS, which no corpus type is. A lift consumes a corpus type, for the raw trees, or a stage another lift reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.", "a test that consumes fs.FS, before any case runs"},
-		{"Errorf", "%s %s, which no registered corpus type reaches. Register the lift that produces it, or the corpus type.", "a type no corpus type reaches, before any case runs"},
+		{"Errorf", "from the corpus type %s, of testdata/%s/, %s, which %s, is reached %s: %s There must be exactly one path to each type a test consumes. Remove a converter, or give the paths distinct product types.", "a type reached by more than one path, before any case runs"},
+		{"Errorf", "%s fs.FS, which no corpus type is. A converter consumes a corpus type, for the raw trees, or a stage another converter reaches; only a suite runs over the raw input view, by naming a Corpus. Declare a decl.Type for the archives' directory, and consume it.", "a test that consumes fs.FS, before any case runs"},
+		{"Errorf", "%s %s, which no registered corpus type reaches. Register the converter that produces it, or the corpus type.", "a type no corpus type reaches, before any case runs"},
 		{"Log", "No case runs until each type a test consumes is reached by one path.", "that no case runs until each type has one path"},
 	},
 	"runner.refuseLinks": {
@@ -737,14 +737,14 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s is a registry, and %s holds no _test.go file, so no test compares it, and it still claims sections. Delete it, or restore the package's tests.", "a registry with no tests beside it, in the root-package check"},
 		{"Errorf", "%s register the root-package check for %s. It runs once per corpus root. Register it in one package.", "a root-package check registered twice"},
 		{"Errorf", "the test %s is %s. %s %s", "a test two registrations hold, in the root-package check"},
-		{"Errorf", "the lift %s is used by %s, and no package owns it, so its error is recorded nowhere.%s %s", "a lift packages use and no package owns, in the root-package check"},
+		{"Errorf", "the converter %s is used by %s, and no package owns it, so its error is recorded nowhere.%s %s", "a converter packages use and no package owns, in the root-package check"},
 		{"Errorf", "the corpus directory %s has two different corpus types: %s An archive's directory gives its type. %s", "a corpus directory with two corpus types, in the root-package check"},
 		{"Errorf", "the perturbation %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.%s %s", "a perturbation no package owns, in the root-package check"},
 		{"Errorf", "the perturbation %s, of testdata/%s/, is owned by %s. One package owns each perturbation. Own it in one of them.", "a perturbation two packages own, in the root-package check"},
 		{"Errorf", "the flaw %s has two different entries: %s Declare the flaw once, in a package the others import, and register that declaration. %s", "a flaw's differing entries, in the root-package check"},
 		{"Errorf", "the property %s has two different entries: %s Declare the property once, in a package the others import, and register that declaration. %s", "a property's differing entries, in the root-package check"},
 		{"Errorf", "%s each classify inputs by a predicate for the property %s. A corpus root has one predicate per property, so an input's polarity is one fact. Give the predicate to one hypothesis, and let the others classify by statements.", "a property two packages' hypotheses each give a predicate, in the root-package check"},
-		{"Errorf", "the registries that own or use the lift %s differ in %s: %s Every package that owns or uses a lift registers one declaration of it: %s. Declare the lift once, in a package the others import, and register that declaration. %s", "a lift's differing registry entries, in the root-package check"},
+		{"Errorf", "the registries that own or use the converter %s differ in %s: %s Every package that owns or uses a converter registers one declaration of it: %s. Declare the converter once, in a package the others import, and register that declaration. %s", "a converter's differing registry entries, in the root-package check"},
 		{"Errorf", "%s is a temp file left by a write that was cut short. Delete it.", "a registry temp file a write left, in the root-package check"},
 		{"Errorf", "reading %s: %v", "testdata/, which can't be read, in the root-package check"},
 		{"Errorf", "%s. Remove %s, or replace it with a copy of what it names, if it names anything.", "the symbolic links under testdata/, or testdata/ itself as one, as walk.LinkReason words them, in the root-package check"},
@@ -781,28 +781,28 @@ var messageSites = map[string][]messageSite{
 		{"Skipf", "the cross-check %s can't be checked yet: %v The module's update runs packages at once, so another package's update may yet write the files it compares, and this update writes no findings for the cross-check. An update checks it once those files settle, and until then a normal run fails on it.", "a cross-check whose every fault rests on a test another package registers, in an update, which it skips: that package may write the files it compares later in the update"},
 	},
 	"runner.runVariant": {
-		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each lift's T: no message"},
-		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each lift's T: no message"},
-		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each lift's T: no message"},
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
+		{"pass", "c.setView", "the variant's Go test, which the variant's state keeps to make each converter's T: no message"},
 		{"Skipf", "%s: the perturbation %s failed on the base, and the package that owns it reports why.", "a variant whose perturbation failed on the base, which the perturbation's owner reports: it fails nothing"},
 	},
 	"runner.skipped": {
 		{"Skipf", "%s: %s's probe says the input isn't for it: %s", "a case whose probe says the input isn't for it, with no note, which it skips: it fails nothing"},
 	},
 	"runner.stopped": {
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s holds no %s, the lift's outcome, which the cases past it read in a normal run.", "a case before which lifting stopped at a lift with no committed outcome, which it skips: it fails nothing"},
-		{"Skipf", "%s: the lift %s, on %s's path, has the committed outcome %q, in %s, %s, which records that lifting stopped at %s.", "a case past a file lift whose committed outcome records that lifting stopped at another lift, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's outcome as %q.", "a case before which lifting stopped at a file lift by its committed outcome, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift has no product for the input: it returned no product and no error.", "a case before which lifting stopped at a lift with no product and no error, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the input, and %s, %s, records the error.", "a case before which lifting stopped at a lift whose committed error matches, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift returned an error, so it has no product for the input.", "a case before which lifting stopped at a lift that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where %s, %s, records the lift's error.", "a case before which lifting stopped at a file lift by its committed error, which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift has no product for the input: its run ended before it returned.", "a case before which lifting stopped at a lift whose run ended through FailNow, which the lift's own case reports, and which it skips: it fails nothing"},
-		{"Skipf", "%s: lifting stopped at %s, on %s's path, where the lift panicked on the input.", "a case before which lifting stopped at a lift that panicked, which the lift's own case reports, and which it skips: it fails nothing"},
+		{"Skipf", "%s: converting stopped at %s, on %s's path, where %s holds no %s, the converter's outcome, which the cases past it read in a normal run.", "a case before which converting stopped at a converter with no committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: the converter %s, on %s's path, has the committed outcome %q, in %s, %s, which records that converting stopped at %s.", "a case past a file converter whose committed outcome records that converting stopped at another converter, which it skips: it fails nothing"},
+		{"Skipf", "%s: converting stopped at %s, on %s's path, where %s, %s, records the converter's outcome as %q.", "a case before which converting stopped at a file converter by its committed outcome, which it skips: it fails nothing"},
+		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter has no product for the input: it returned no product and no error.", "a case before which converting stopped at a converter with no product and no error, which it skips: it fails nothing"},
+		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter returned an error, so it has no product for the input, and %s, %s, records the error.", "a case before which converting stopped at a converter whose committed error matches, which it skips: it fails nothing"},
+		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter returned an error, so it has no product for the input.", "a case before which converting stopped at a converter that returned an error no section records yet, as in an update, which it skips: it fails nothing"},
+		{"Skipf", "%s: converting stopped at %s, on %s's path, where %s, %s, records the converter's error.", "a case before which converting stopped at a file converter by its committed error, which it skips: it fails nothing"},
+		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter has no product for the input: its run ended before it returned.", "a case before which converting stopped at a converter whose run ended through FailNow, which the converter's own case reports, and which it skips: it fails nothing"},
+		{"Skipf", "%s: converting stopped at %s, on %s's path, where the converter panicked on the input.", "a case before which converting stopped at a converter that panicked, which the converter's own case reports, and which it skips: it fails nothing"},
 	},
 	"runner.usedPaths": {
-		{"Errorf", "the lift %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a lift used from a corpus its owner doesn't run it over, in the root-package check"},
-		{"Errorf", "the lift %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a lift reaches it from each corpus by the path the lift's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a lift that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a lift used by a path other than its owner's, in the root-package check"},
+		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a converter used from a corpus its owner doesn't run it over, in the root-package check"},
+		{"Errorf", "the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.", "a converter used by a path other than its owner's, in the root-package check"},
 	},
 	"runner.write": {
 		{"Errorf", "%s changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it. Run %s again.", "an archive that changed while the update ran, which it doesn't write"},

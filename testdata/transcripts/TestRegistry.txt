@@ -6,7 +6,7 @@ $ go test  # echo
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -23,7 +23,7 @@ $ cat testdata/hypercase.json
       "perturbations": []
     }
   ],
-  "lifts": [],
+  "converters": [],
   "suites": [
     {
       "name": "echo",
@@ -35,7 +35,7 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,
@@ -97,7 +97,7 @@ $ go test  # echo-shout
         +       "paths": [
         +         {
         +           "corpus": "script",
-        +           "lifts": []
+        +           "converters": []
         +         }
         +       ],
         +       "probe": false,
@@ -275,7 +275,7 @@ $ go test  # echo-shout-checks
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 15,
+  "format": 16,
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -292,7 +292,7 @@ $ cat testdata/hypercase.json
       "perturbations": []
     }
   ],
-  "lifts": [],
+  "converters": [],
   "suites": [
     {
       "name": "echo",
@@ -304,7 +304,7 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,
@@ -357,7 +357,7 @@ $ cat testdata/hypercase.json
       "paths": [
         {
           "corpus": "script",
-          "lifts": []
+          "converters": []
         }
       ],
       "probe": false,

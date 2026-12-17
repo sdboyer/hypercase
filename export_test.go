@@ -32,9 +32,9 @@ func init() {
 type Claims = claims
 
 // An Observed is one record of a child's run: a case's result and fate,
-// a note's closing, or a run of a lift's function.
+// a note's closing, or a run of a converter's function.
 type Observed struct {
-	Record string `json:"record"` // "case", "note" or "lift"
+	Record string `json:"record"` // "case", "note" or "converter"
 	Update bool   `json:"update"`
 	Pkg    string `json:"pkg"` // the package's directory, from the module root
 	Input  string `json:"input"`
@@ -51,7 +51,7 @@ type Observed struct {
 	MarkedWithFiles bool              `json:"markedWithFiles,omitempty"`
 	// OnValue records that the case ran on a value, View the files of the
 	// input view the value comes from, Root those of the input's view,
-	// and Path the file lifts on the case's path, the last first.
+	// and Path the file converters on the case's path, the last first.
 	OnValue bool              `json:"onValue,omitempty"`
 	View    map[string]string `json:"view,omitempty"`
 	Root    map[string]string `json:"root,omitempty"`
@@ -74,11 +74,11 @@ type Observed struct {
 	Claims   *Claims `json:"claims,omitempty"`
 	Declined bool    `json:"declined,omitempty"`
 
-	// A lift's run: the lift whose function ran on the input, and whether
-	// it ran in a normal run's staging of the input as its update stages
-	// it, not in the run itself.
-	Lift     string `json:"lift,omitempty"`
-	AsUpdate bool   `json:"asUpdate,omitempty"`
+	// A converter's run: the converter whose function ran on the input, and
+	// whether it ran in a normal run's staging of the input as its update
+	// stages it, not in the run itself.
+	Converter string `json:"converter,omitempty"`
+	AsUpdate  bool   `json:"asUpdate,omitempty"`
 }
 
 // NoteKinds names each noteKind the package declares, by its value, as
@@ -198,11 +198,11 @@ func observeTo(path string) {
 		}
 		write(o)
 	}
-	observe.lift = func(s *inputState, l *lift) {
+	observe.converter = func(s *inputState, l *converter) {
 		r := s.r
 		write(Observed{
-			Record: "lift", Update: r.update, Pkg: r.rel(r.pkgDir), Input: s.c.name, Prefix: s.c.prefix,
-			Lift: l.name, AsUpdate: s.update && !r.update,
+			Record: "converter", Update: r.update, Pkg: r.rel(r.pkgDir), Input: s.c.name, Prefix: s.c.prefix,
+			Converter: l.name, AsUpdate: s.update && !r.update,
 		})
 	}
 }

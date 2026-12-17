@@ -17,7 +17,7 @@ var SheetType = decl.Type[Sheet]{
 	Description: "A spreadsheet: one file per cell under in/sheet/, holding a number or a formula.",
 }
 
-var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
+var Parse = hypercase.Converter[Sheet, *sheet.Parsed]{
 	Name:        "parse",
 	Description: "Parses every cell.",
 	Outputs: []decl.Output{
@@ -35,7 +35,7 @@ var Parse = hypercase.Lift[Sheet, *sheet.Parsed]{
 	},
 }
 
-var Resolve = hypercase.Lift[*sheet.Parsed, *sheet.Graph]{
+var Resolve = hypercase.Converter[*sheet.Parsed, *sheet.Graph]{
 	Name:        "resolve",
 	Description: "Orders the cells so that each comes after the cells it refers to.",
 	Outputs: []decl.Output{

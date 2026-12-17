@@ -3,14 +3,14 @@
 
 // A case's failure is a list of notes, each one problem of the case: its
 // body says what is wrong, and its last line, its closing, what to do. One
-// function, close, gives every closing, from what the package's update
-// does with the case, as the staging tells: the note's own default where
-// the update does with the case what this run does, what the update does
-// where it does otherwise, and that the package can't tell where it
-// doesn't own every file lift on the case's path. A note's default is all
-// a message site gives of its closing, and report, which takes the notes
-// and the staging, is the one way a case's notes fail its test. The notes
-// of a perturbation's variant that are about no one case close on their
+// function, close, gives every closing, from what the package's update does
+// with the case, as the staging tells: the note's own default where the
+// update does with the case what this run does, what the update does where
+// it does otherwise, and that the package can't tell where it doesn't own
+// every file converter on the case's path. A note's default is all a
+// message site gives of its closing, and report, which takes the notes and
+// the staging, is the one way a case's notes fail its test. The notes of a
+// perturbation's variant that are about no one case close on their
 // defaults, and fail the variant's test through report too.
 
 use std::cell::RefCell;
@@ -23,7 +23,7 @@ use crate::archive::{Name, Outcome};
 use crate::internal::json;
 use crate::run::{AnInput, CaseResult, ERROR_FILE, INPUTS_FILE, OUTCOME_FILE, Runner, and_list};
 use crate::stages::UpdateFate;
-use crate::suite::{RegisteredLift, Test};
+use crate::suite::{RegisteredConverter, Test};
 use crate::toolchain::ROOT_POSSESSIVE;
 
 pub use choke::CaseFailure;
@@ -38,8 +38,8 @@ pub(crate) enum NoteKind {
     /// hooks did wrong on the input, a failure of its test among them. Go:
     /// aboutFault.
     Fault = 0,
-    /// A file the case made, or a file lift's product file, that differs
-    /// from its golden or has none. Go: aboutFile.
+    /// A file the case made, or a file converter's product file, that
+    /// differs from its golden or has none. Go: aboutFile.
     File = 1,
     /// The case's outcome, which differs from its golden or has none. Go:
     /// aboutOutcome.
@@ -47,8 +47,8 @@ pub(crate) enum NoteKind {
     /// A file the case commits under out/<test>/ that this run doesn't
     /// produce. Go: aboutOrphan.
     Orphan = 3,
-    /// A file of a file lift's committed product that this run of the lift
-    /// doesn't make. Go: aboutProductOrphan.
+    /// A file of a file converter's committed product that this run of the
+    /// converter doesn't make. Go: aboutProductOrphan.
     ProductOrphan = 4,
     /// A gaps line that marks a case that ran nothing. Go: aboutGap.
     Gap = 5,
@@ -202,31 +202,31 @@ pub struct Claims {
     /// of it, where this run reads its committed inputs.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub variant: String,
-    /// The file lift the update reruns, whose outcome and product this run
-    /// reads from the archive: the last on the case's path that the update
-    /// reaches.
+    /// The file converter the update reruns, whose outcome and product this
+    /// run reads from the archive: the last on the case's path that the
+    /// update reaches.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reruns: String,
-    /// The last file lift on the case's path, whose outcome and product
-    /// this run reads from the archive, where, in the update, lifting stops
-    /// at a lift before every file lift there, so it reaches none of them,
-    /// and stages no variant.
+    /// The last file converter on the case's path, whose outcome and
+    /// product this run reads from the archive, where, in the update,
+    /// converting stops at a converter before every file converter there,
+    /// so it reaches none of them, and stages no variant.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reads: String,
-    /// The file lift on the case's path whose case the update writes
+    /// The file converter on the case's path whose case the update writes
     /// nothing for, as a problem of the case keeps it from being written,
     /// so the update writes nothing for the case either.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub unwritten: String,
-    /// The file lift on the case's path that the package doesn't own, so
-    /// it can't tell what the update does with the case: a normal run of
-    /// the package reads the lift's outcome and product from the archive,
-    /// and only the package that owns it runs it.
+    /// The file converter on the case's path that the package doesn't own,
+    /// so it can't tell what the update does with the case: a normal run of
+    /// the package reads the converter's outcome and product from the
+    /// archive, and only the package that owns it runs it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub cant_tell: String,
-    /// Of a file lift's case that is a known gap: the update writes the cases past the
-    /// lift from what it makes now, and leaves the case's committed outcome
-    /// and product in place.
+    /// Of a file converter's case that is a known gap: the update writes
+    /// the cases past the converter from what it makes now, and leaves the
+    /// case's committed outcome and product in place.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub past_fresh: bool,
     /// What the update writes for the case, if anything, is its run's.
@@ -282,13 +282,13 @@ pub struct Claims {
     pub owner_rewrites_inputs: String,
 }
 
-/// What a normal run tells of what the package's update does with one
-/// case, which the case's closings say. The update may stage the input
-/// otherwise than this run: on what a perturbation makes, where this run
-/// reads a variant's committed inputs, and rerunning each file lift on the
+/// What a normal run tells of what the package's update does with one case,
+/// which the case's closings say. The update may stage the input otherwise
+/// than this run: on what a perturbation makes, where this run reads a
+/// variant's committed inputs, and rerunning each file converter on the
 /// case's path, where this run reads what the archive commits for it. It is
-/// told once, when a closing first needs it, since telling may run lifts
-/// again. Go: staging.
+/// told once, when a closing first needs it, since telling may run
+/// converters again. Go: staging.
 pub(crate) struct Staging<'a> {
     pub(crate) r: &'a Runner,
     pub(crate) c: &'a AnInput,
@@ -309,17 +309,17 @@ pub(crate) struct Staging<'a> {
     pub(crate) declined: bool,
 
     told: bool,
-    /// The last file lift on the case's path, and the last there that the
-    /// package doesn't own, which keeps it from telling: only the package
-    /// that owns a file lift runs it in a normal run.
-    last: Option<Rc<RegisteredLift>>,
-    unowned: Option<Rc<RegisteredLift>>,
+    /// The last file converter on the case's path, and the last there that
+    /// the package doesn't own, which keeps it from telling: only the
+    /// package that owns a file converter runs it in a normal run.
+    last: Option<Rc<RegisteredConverter>>,
+    unowned: Option<Rc<RegisteredConverter>>,
     /// The case's fate in the update, and whether the update does otherwise
-    /// with the case than this run. reran is the last file lift on the
+    /// with the case than this run. reran is the last file converter on the
     /// case's path that the update runs.
     f: UpdateFate,
     otherwise: bool,
-    reran: Option<Rc<RegisteredLift>>,
+    reran: Option<Rc<RegisteredConverter>>,
 }
 
 impl<'a> Staging<'a> {
@@ -405,7 +405,7 @@ impl Staging<'_> {
         }
         let s = self.c.state();
         let test = self.test.expect("a case's staging");
-        let (last, unowned) = s.plan.file_lifts_on_path(test.consumes);
+        let (last, unowned) = s.plan.file_converters_on_path(test.consumes);
         self.last = last.clone();
         if last.is_none() && s.made.is_none() {
             return;
@@ -451,12 +451,12 @@ impl Staging<'_> {
             if let Some(b) = self.f.stop()
                 && b.broken
             {
-                c.claims.unwritten = b.lift.name.clone();
+                c.claims.unwritten = b.converter.name.clone();
             }
             if let Some(l) = &self.reran {
                 c.claims.reruns = l.name.clone();
             } else if self.c.state().made.is_none() {
-                c.claims.reads = self.last.as_ref().expect("a file lift").name.clone();
+                c.claims.reads = self.last.as_ref().expect("a file converter").name.clone();
             }
         } else {
             return (self.text(n, &n.def), n.def.claims.clone());
@@ -484,10 +484,10 @@ impl Staging<'_> {
             if n.kind == NoteKind::Orphan || n.kind == NoteKind::ProductOrphan {
                 return Closing::advice(format!(
                     "Fix what {}'s case reports, and delete nothing by hand before {u} has run.",
-                    b.lift.name
+                    b.converter.name
                 ));
             }
-            return Closing::advice(format!("Fix what {}'s case reports.", b.lift.name));
+            return Closing::advice(format!("Fix what {}'s case reports.", b.converter.name));
         }
         match n.kind {
             NoteKind::Outcome => {
@@ -545,7 +545,7 @@ impl Staging<'_> {
                 }
                 return Closing::new(
                     format!(
-                        "If the case should run, fix the lift or {}. If not, delete the section by hand;",
+                        "If the case should run, fix the converter or {}. If not, delete the section by hand;",
                         self.c.inputs_at()
                     ),
                     Claims {
@@ -575,7 +575,7 @@ impl Staging<'_> {
                 }
                 if f.stop().is_some() {
                     return Closing::advice(format!(
-                        "Remove the line, or fix the lift or {}.",
+                        "Remove the line, or fix the converter or {}.",
                         self.c.inputs_at()
                     ));
                 }
@@ -706,10 +706,10 @@ impl Staging<'_> {
             let (l, test) = (&cl.unwritten, self.test_name());
             says.push(Said::new(
                 format!(
-                    "An update writes nothing for the case of the lift {l}, on {test}'s path, nor for this case."
+                    "An update writes nothing for the case of the converter {l}, on {test}'s path, nor for this case."
                 ),
                 format!(
-                    "an update writes nothing for the case of the lift {l}, on {test}'s path, nor for this case."
+                    "an update writes nothing for the case of the converter {l}, on {test}'s path, nor for this case."
                 ),
             ));
         }
@@ -817,8 +817,8 @@ impl Staging<'_> {
         format!("{all}{sep}{}", rest.join(" "))
     }
 
-    /// What the update does with the case, as its claims' Does words it.
-    /// It panics on claims whose lifts disagree, which are the package's
+    /// What the update does with the case, as its claims' Does words it. It
+    /// panics on claims whose converters disagree, which are the package's
     /// bug.
     pub(crate) fn does(&self, cl: &Claims) -> String {
         let u = self.r.update_cmd();
@@ -843,24 +843,24 @@ impl Staging<'_> {
             FATE_BROKEN => {
                 if cl.reruns != detail || cl.unwritten != detail {
                     panic!(
-                        "hypercase: an update that writes nothing for a case past the lift {detail}, whose claims say it reruns {}, and writes nothing for the case of {}",
+                        "hypercase: an update that writes nothing for a case past the converter {detail}, whose claims say it reruns {}, and writes nothing for the case of {}",
                         quote(&cl.reruns),
                         quote(&cl.unwritten)
                     );
                 }
                 return format!(
-                    "{u} writes nothing for {test}: {how}, and it writes nothing for the case of the lift {detail}, on {test}'s path."
+                    "{u} writes nothing for {test}: {how}, and it writes nothing for the case of the converter {detail}, on {test}'s path."
                 );
             }
             FATE_STOPPED => {
                 if !cl.reads.is_empty() {
                     return format!(
-                        "{u} doesn't run {test}: lifting stopped at {detail}, on {test}'s path, where the lift has no product for the input, before {}, whose outcome and product a normal run reads from the archive.",
+                        "{u} doesn't run {test}: converting stopped at {detail}, on {test}'s path, where the converter has no product for the input, before {}, whose outcome and product a normal run reads from the archive.",
                         cl.reads
                     );
                 }
                 return format!(
-                    "{u} doesn't run {test}: {how}, and lifting stopped at {detail}, on {test}'s path, where the lift has no product for the input."
+                    "{u} doesn't run {test}: {how}, and converting stopped at {detail}, on {test}'s path, where the converter has no product for the input."
                 );
             }
             _ => {}
@@ -955,7 +955,7 @@ pub(crate) const FATE_VERBS: [&str; 6] = [
 /// kind gives, which UpdateFate has no value for.
 pub(crate) fn fate_words(f: &UpdateFate) -> String {
     match f {
-        UpdateFate::Stopped(b) if b.broken => format!("{FATE_BROKEN} {}", b.lift.name),
+        UpdateFate::Stopped(b) if b.broken => format!("{FATE_BROKEN} {}", b.converter.name),
         UpdateFate::Stopped(b) => format!("{FATE_STOPPED} {}", b.failed),
         UpdateFate::Skipped(why) => format!("{FATE_SKIPPED} {why}"),
         UpdateFate::Fault {
@@ -978,11 +978,11 @@ pub(crate) fn skipped(why: &str) -> Outcome {
     }
 }
 
-/// The outcome of a case before which lifting stopped at the lift
+/// The outcome of a case before which converting stopped at the converter
 /// `failed`.
 pub(crate) fn stopped(failed: &str) -> Outcome {
     Outcome::Stopped {
-        lift: Name::parse(failed).expect("a lift's name"),
+        converter: Name::parse(failed).expect("a converter's name"),
     }
 }
 
@@ -1036,9 +1036,9 @@ pub(crate) type CaseHook = Rc<dyn Fn(&Runner, &AnInput, &Test, &CaseResult, bool
 /// closing and its claims.
 pub(crate) type NoteHook = Rc<dyn Fn(&Staging<'_>, &Note, &str, &Claims)>;
 
-/// A hook on a lift's run: the runner, the case, whether the case's
-/// staging is an update's, and the lift.
-pub(crate) type LiftHook = Rc<dyn Fn(&Runner, &AnInput, bool, &RegisteredLift)>;
+/// A hook on a converter's run: the runner, the case, whether the case's
+/// staging is an update's, and the converter.
+pub(crate) type ConverterHook = Rc<dyn Fn(&Runner, &AnInput, bool, &RegisteredConverter)>;
 
 /// The self-tests' hooks into a run, which [`testkit`](crate::testkit)
 /// sets. Go: observe.
@@ -1046,7 +1046,7 @@ pub(crate) type LiftHook = Rc<dyn Fn(&Runner, &AnInput, bool, &RegisteredLift)>;
 pub(crate) struct Observe {
     pub(crate) case: Option<CaseHook>,
     pub(crate) note: Option<NoteHook>,
-    pub(crate) lift: Option<LiftHook>,
+    pub(crate) converter: Option<ConverterHook>,
 }
 
 thread_local! {

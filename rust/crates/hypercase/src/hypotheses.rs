@@ -88,10 +88,10 @@ impl fmt::Display for Polarity {
 }
 
 /// Classifies inputs for a hypothesis's property from their values of the
-/// type `In`: a corpus type, or a type a lift reaches, such as a parsed
-/// sheet. Its answer follows what the lifts on its path made of the input,
-/// so each polarity it gives names those lifts. Where lifting stops before
-/// `In`, the predicate classifies nothing.
+/// type `In`: a corpus type, or a type a converter reaches, such as a
+/// parsed sheet. Its answer follows what the converters on its path made of
+/// the input, so each polarity it gives names those converters. Where
+/// converting stops before `In`, the predicate classifies nothing.
 ///
 /// A predicate has its function. Go's Register refuses one with no
 /// Classify, "the hypothesis circular's predicate has no Classify"; here
@@ -354,12 +354,12 @@ impl Runner {
 }
 
 /// What one source said of an input: its polarity, or, from a predicate,
-/// where lifting stopped before it, or how it failed. Go: classification,
-/// whose polarity is 0 for none.
+/// where converting stopped before it, or how it failed. Go:
+/// classification, whose polarity is 0 for none.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Classification {
     polarity: Option<Polarity>,
-    /// The lift where lifting stopped before the predicate.
+    /// The converter where converting stopped before the predicate.
     stopped: String,
     /// How the predicate failed.
     failed: String,
@@ -417,7 +417,7 @@ struct HypothesisInput<'a> {
     /// What the predicate said, `None` where no predicate reaches the
     /// input.
     pred: Option<Classification>,
-    /// The predicate's lifts, nearest it first.
+    /// The predicate's converters, nearest it first.
     path: Vec<String>,
     cases: HashMap<&'a str, &'a Case>,
     pol: Option<Polarity>,
@@ -475,7 +475,7 @@ impl Runner {
     /// it came from, and one for each violated prediction. An input whose
     /// node ended before the predicate, a predicate's failure, a
     /// disagreement between the sources, a prediction of a test no case is
-    /// of or of a stopped lift on none of the test's paths, and a
+    /// of or of a stopped converter on none of the test's paths, and a
     /// hypothesis that classifies no input P or anti-P, are errors. The
     /// error is [`HypothesisError::Unsettled`] when a registry yet to be
     /// written may settle every fault it names: one of a test the package
@@ -531,7 +531,7 @@ impl Runner {
                     if h.predicate.is_some() {
                         for p in paths {
                             if p.corpus == c.r#type {
-                                input.path = p.lifts.clone();
+                                input.path = p.converters.clone();
                                 match own_classified.and_then(|m| m.get(&name)) {
                                     Some(got) => input.pred = Some(got.clone()),
                                     None => ended.push(name.clone()),
@@ -629,10 +629,13 @@ impl Runner {
                 continue;
             };
             for o in [&p.p, &p.anti_p].into_iter().flatten() {
-                let Outcome::Stopped { lift } = o else {
+                let Outcome::Stopped { converter } = o else {
                     continue;
                 };
-                if cs.iter().any(|c| c.path.iter().any(|l| l == lift.as_str())) {
+                if cs
+                    .iter()
+                    .any(|c| c.path.iter().any(|l| l == converter.as_str()))
+                {
                     continue;
                 }
                 let f = HypothesisFault {
@@ -640,7 +643,7 @@ impl Runner {
                         "it predicts {} of {}, and {} is on none of {}'s paths",
                         quote_bytes(&predicted(o)),
                         p.test,
-                        lift,
+                        converter,
                         p.test
                     ),
                     unsettled: !own,
@@ -899,7 +902,7 @@ fn polarity_text(input: &HypothesisInput<'_>) -> String {
     if let Some(p) = &input.pred
         && !p.stopped.is_empty()
     {
-        s += &format!("; lifting stopped at {} before the predicate", p.stopped);
+        s += &format!("; converting stopped at {} before the predicate", p.stopped);
         if input
             .cases
             .get(p.stopped.as_str())
@@ -921,15 +924,15 @@ fn stated_text(p: Polarity, property: &str) -> String {
     .to_string()
 }
 
-/// The lifts a predicate's answer followed, nearest the predicate first as
-/// a registry records them, in the order lifting runs them: " through
-/// import, then parse". It is "" for a predicate over its corpus type. Go:
-/// through.
-fn through(lifts: &[String]) -> String {
-    if lifts.is_empty() {
+/// The converters a predicate's answer followed, nearest the predicate
+/// first as a registry records them, in the order converting runs them: "
+/// through import, then parse". It is "" for a predicate over its corpus
+/// type. Go: through.
+fn through(converters: &[String]) -> String {
+    if converters.is_empty() {
         return String::new();
     }
-    let order: Vec<&str> = lifts.iter().rev().map(String::as_str).collect();
+    let order: Vec<&str> = converters.iter().rev().map(String::as_str).collect();
     format!(" through {}", order.join(", then "))
 }
 
@@ -957,14 +960,14 @@ fn committed(c: &Case) -> String {
 }
 
 /// The known gap behind a case: its own gaps line, or, for a case where
-/// lifting stopped, the line on the case of the lift where it stopped. Go:
-/// gapNote.
+/// converting stopped, the line on the case of the converter where it
+/// stopped. Go: gapNote.
 fn gap_note(input: &HypothesisInput<'_>, c: &Case) -> String {
     if !c.gap.is_empty() {
         return format!(" (known gap: {} {})", input.name, c.test);
     }
-    if let Some(Outcome::Stopped { lift }) = &c.outcome
-        && let Some(l) = input.cases.get(lift.as_str())
+    if let Some(Outcome::Stopped { converter }) = &c.outcome
+        && let Some(l) = input.cases.get(converter.as_str())
         && !l.gap.is_empty()
     {
         return format!(" (known gap: {} {})", input.name, l.test);

@@ -164,7 +164,7 @@ func TestCompareOrder(t *testing.T) {
 func TestCompareSummary(t *testing.T) {
 	base, head := sheets(), sheets()
 	// divide's broken goes, and wide comes, in its place; at the head,
-	// lifting stops at parse on divide's base; looped declined divide at
+	// converting stops at parse on divide's base; looped declined divide at
 	// the base, and runs on it at the head.
 	head.Corpora[2].Rows[1] = Row{Input: "sheet/divide/variant/wide", Archive: divideA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
 		{Test: "resolve", Present: true, Outcome: "passed", State: "passed"},
@@ -450,7 +450,7 @@ func quiet() *Model {
 	m := sheets()
 	m.Types = append(m.Types, Type{ID: "Notes", Corpus: "notes"}, Type{ID: "Drafts", Corpus: "drafts"})
 	at := slices.IndexFunc(m.Tests, func(c Test) bool { return c.Name == "parse" })
-	m.Tests = slices.Insert(m.Tests, at, Test{Name: "lint", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Lifts: []string{}}}})
+	m.Tests = slices.Insert(m.Tests, at, Test{Name: "lint", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Converters: []string{}}}})
 	m.Corpora = append(m.Corpora,
 		Corpus{Name: "notes", Type: "Notes", Perturbations: []Perturbation{}, Tests: []string{}, Rows: []Row{
 			{Input: "notes/todo", Archive: todoA, Kind: Base, Flaws: []Stated{}, Cases: []Case{}},
@@ -568,9 +568,9 @@ func TestCompareReportOnly(t *testing.T) {
 
 // TestCompareMarkNotRun: a case that ran nothing is never failed, as a
 // hypercase's mark counts its cases alone. A gap added to a case
-// where lifting stopped is misplaced, a problem with the archive and no
+// where converting stopped is misplaced, a problem with the archive and no
 // known gap, so it is neither failed nor gap, but passed, and the
-// change says it is misplaced; and a case whose lifting now stops, with
+// change says it is misplaced; and a case whose converting now stops, with
 // a file left beside it, which the run fails, is passed.
 func TestCompareMarkNotRun(t *testing.T) {
 	head := sheets()

@@ -33,19 +33,19 @@ func Of(section string) (Case, bool) {
 
 // Part reports whether the named section, one whose name gives a case, is
 // part of that case. An out/<test>/… is. A via/<test>/… is a file
-// lift's product, part of the lift's case and of no other test's, so it
-// is unless fileLifts gives its test false. fileLifts says, of the
-// tests over the archive's corpus that the caller knows, which are file
-// lifts. A test it doesn't hold may be a file lift, so a via/ of one is
-// part of its case; nil knows no test.
-func Part(section string, fileLifts map[string]bool) bool {
+// converter's product, part of the converter's case and of no other test's,
+// so it is unless fileConverters gives its test false. fileConverters says,
+// of the tests over the archive's corpus that the caller knows, which are
+// file converters. A test it doesn't hold may be a file converter, so a
+// via/ of one is part of its case; nil knows no test.
+func Part(section string, fileConverters map[string]bool) bool {
 	_, _, rest := archive.SplitInput(section)
 	test, ok := strings.CutPrefix(rest, archive.Via+"/")
 	if !ok {
 		return true
 	}
 	test, _, _ = strings.Cut(test, "/")
-	file, known := fileLifts[test]
+	file, known := fileConverters[test]
 	return file || !known
 }
 

@@ -586,8 +586,8 @@ func TestPointing(t *testing.T) {
 		t.Errorf("a second click on the line leaves %+v marked, want nothing", got)
 	}
 
-	// With the lift's product on the left, the right's file comes from its
-	// files whole.
+	// With the converter's product on the left, the right's file comes from
+	// its files whole.
 	do(t, ctx, load(link(page, c.Address, "", "")))
 	pointAt(t, ctx, right)
 	got = eval[hot](t, ctx, hotJS)
@@ -1059,7 +1059,7 @@ func TestTodoOpens(t *testing.T) {
 
 // TestTodoApproveHandles: given a base, a case to approve opens with its
 // left pane on what its test received and its right on its output, as
-// the model gives them, not at its path's last two stages: a file lift
+// the model gives them, not at its path's last two stages: a file converter
 // whose product changed opens on its input and its product.
 func TestTodoApproveHandles(t *testing.T) {
 	t.Parallel()
