@@ -529,9 +529,9 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 				for _, test := range tests {
 					e := test.entry
 					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: e.Name, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: e.Name}].Text, stated: c.properties}
-					kase.Files = committedUnder(a, c.id, archive.Out, e.Name)
+					kase.Files = committedUnder(a, c.id.OutDir(e.Name))
 					if e.Kind == "converter" && products[e.Name] {
-						kase.Product = committedUnder(a, c.id, archive.Via, e.Name)
+						kase.Product = committedUnder(a, c.id.ViaDir(e.Name))
 					}
 					if data, ok := kase.Files[archive.OutcomeFile]; ok {
 						if kase.Outcome, err = archive.ParseOutcome(data); err != nil {
