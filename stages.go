@@ -12,6 +12,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/jenny"
 )
 
@@ -26,6 +27,9 @@ type plan struct {
 	// predicates are the hypotheses whose predicates the corpus type
 	// reaches, by name.
 	predicates []*hypothesis
+	// inputs are the inputs of the corpus type's directory, as
+	// walk.Inputs lists them, where the package reads it.
+	inputs []walk.Input
 }
 
 // planPaths finds, from each corpus type, the one path to each type a test

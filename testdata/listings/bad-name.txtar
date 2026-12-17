@@ -1,0 +1,18 @@
+A corpus's directory with an archive whose name breaks the naming rule,
+Prices.txtar, beside a good one.
+-- in/dir/Prices.txtar --
+An archive.
+-- in/dir/a.txtar --
+Another archive.
+-- out/listing/inputs --
+listing.txt
+  all inputs
+-- out/listing/listing.txt --
+outside an update:
+  refused: dir/Prices.txtar is no archive a run reads: the archive's name, "Prices", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
+  Rename the archive.
+during an update:
+  refused: dir/Prices.txtar is no archive a run reads: the archive's name, "Prices", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
+  Rename the archive.
+-- out/listing/outcome --
+passed

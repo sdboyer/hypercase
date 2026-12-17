@@ -36,6 +36,14 @@ import (
 // compared with its golden, and the package's registry with its own. With
 // it set to 1, Test writes them.
 //
+// A corpus's inputs are the archives in its directory, testdata/<corpus>/
+// under the corpus root: each regular file <name>.txtar whose name follows
+// the naming rule. Test passes over an entry whose name Go ignores, one
+// starting with . or _, but a temp file a write left, and fails on any
+// other entry before any case runs or anything is written. An update
+// passes over a temp file too, since another package's write may be in
+// flight there.
+//
 // The package's registry is testdata/hypercase.json in its directory, and
 // the report, the view, hypercase strip and the root-package check look for
 // one only in a package go test ./... looks in. So Test refuses, and writes
@@ -56,6 +64,9 @@ func Test(t *testing.T) {
 	r.checkDescriptions(t)
 	r.checkStatements(t)
 	if r.update && r.refuseLinks(t) {
+		return
+	}
+	if !r.listCorpora(t) {
 		return
 	}
 	r.checkRegistry(t)
@@ -451,14 +462,86 @@ func (pc plannedArchive) inputs() int {
 	return n
 }
 
-// runCorpora runs the inputs of each corpus type the package's tests run
-// over, or whose perturbations it owns. It reads every archive first, outside
-// the subtests, and makes each perturbation's variants, so the count of each
-// suite's cases doesn't depend on -run.
+// reads reports whether the package reads the plan's corpus: whether its
+// tests run over the corpus type, or its hypotheses' predicates classify
+// its inputs, or it owns one of the type's perturbations.
+func (r *runner) reads(p *plan) bool {
+	return len(p.tests) > 0 || len(p.predicates) > 0 || slices.ContainsFunc(p.root.perturbations, func(tr *perturbation) bool { return r.owned[tr] })
+}
+
+// listCorpora lists the inputs of each corpus the package reads, with
+// walk.Inputs, before any case runs or anything is written, and reports
+// whether it listed them all. It fails the run on the first entry of a
+// corpus's directory that is no input. An update passes over a temp file
+// a write leaves, since another package's write may be in flight there;
+// a normal run fails on it. First, it fails the run on a symbolic link in
+// place of testdata/ or of a corpus's directory, or anywhere in one, which
+// a run would read through, in the words the root-package check, hypercase
+// strip and an update give it.
+func (r *runner) listCorpora(t *testing.T) bool {
+	t.Helper()
+	var read []*plan
+	for _, p := range r.plans {
+		if r.reads(p) {
+			read = append(read, p)
+		}
+	}
+	if len(read) == 0 {
+		return true
+	}
+	td := r.abs(r.root.Testdata())
+	var links []string
+	if fi, err := os.Lstat(td); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		links = []string{td}
+	}
+	for _, p := range read {
+		if links != nil && links[0] == td {
+			break
+		}
+		dir := r.abs(r.root.Corpus(p.root.dir))
+		if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		found, err := walk.Testdata(dir, nil, func(string, fs.DirEntry) {})
+		if err != nil {
+			t.Errorf("reading %s: %v", r.rel(dir), err)
+			return false
+		}
+		links = append(links, found...)
+	}
+	if len(links) > 0 {
+		reason, it := walk.LinkReason(td, links, r.rel)
+		t.Errorf("%s.\n"+walk.LinkFix+".", reason, it)
+		return false
+	}
+	fsys := os.DirFS(r.moduleRoot)
+	for _, p := range read {
+		dir := r.root.Corpus(p.root.dir)
+		inputs, err := walk.Inputs(fsys, dir, r.update)
+		var e *walk.EntryError
+		switch {
+		case errors.As(err, &e) && e.Reason == "":
+			t.Errorf("%s is a temp file left by a write that was cut short.\n%s.", e.Path, e.Fix)
+			return false
+		case errors.As(err, &e):
+			t.Errorf("%s is no archive a run reads: %s.\n%s.", e.Path, e.Reason, e.Fix)
+			return false
+		case err != nil:
+			t.Errorf("reading %s: %v", dir, err)
+			return false
+		}
+		p.inputs = inputs
+	}
+	return true
+}
+
+// runCorpora runs the inputs of each corpus the package reads. It reads
+// every archive first, outside the subtests, and makes each perturbation's
+// variants, so the count of each suite's cases doesn't depend on -run.
 func (r *runner) runCorpora(t *testing.T) {
 	t.Helper()
 	for _, p := range r.plans {
-		if len(p.tests) == 0 && len(p.predicates) == 0 && !slices.ContainsFunc(p.root.perturbations, func(tr *perturbation) bool { return r.owned[tr] }) {
+		if !r.reads(p) {
 			continue
 		}
 		archives := r.planCorpus(t, p)
@@ -477,27 +560,14 @@ func (r *runner) runCorpora(t *testing.T) {
 	}
 }
 
-// planCorpus reads a corpus's archives. One the package can't run is left
-// out, with a line in the log: the root-package check reports it.
+// planCorpus reads the archives listCorpora listed in a corpus. One with
+// problems of form is left out, with a line in the log: the root-package
+// check reports it.
 func (r *runner) planCorpus(t *testing.T, p *plan) []plannedArchive {
 	t.Helper()
-	dir := r.abs(r.root.Corpus(p.root.dir))
-	entries, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("reading %s: %v", r.rel(dir), err)
-		return nil
-	}
 	var archives []plannedArchive
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".txtar") {
-			continue
-		}
-		path := filepath.Join(dir, e.Name())
-		name := strings.TrimSuffix(e.Name(), ".txtar")
-		if !validName(name) {
-			t.Logf("%s: the archive's name breaks the naming rule, so none of its cases run. The root-package check reports it.", r.rel(path))
-			continue
-		}
+	for _, in := range p.inputs {
+		path, name := r.abs(in.Path), in.Name
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Errorf("reading %s: %v", r.rel(path), err)

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
+	"github.com/sdboyer/hypercase/internal/walk"
 )
 
 // A snapshot is a corpus root as one revision commits it: its registries,
@@ -389,6 +389,22 @@ func unreadBase(cmd string, fe *formatError, base, head Rev) string {
 		fe.path, base.Name, fe.format, reads, cmd, base.Name, head.Name)
 }
 
+// A refusedEntry is an entry of a corpus's directory, at a revision, that
+// walk.Inputs refuses.
+type refusedEntry struct {
+	rev Rev
+	err *walk.EntryError
+}
+
+func (e *refusedEntry) Error() string { return e.err.Message(e.err.Path + " at " + e.rev.Name) }
+
+// unlistedBase says that the base's corpus has an entry that is no input,
+// so cmd, the command, shows only the corpus at head. The base can't be
+// changed, so it gives no fix.
+func unlistedBase(cmd string, e *refusedEntry, head Rev) string {
+	return fmt.Sprintf("%s, so the %s shows no change since %s, only the corpus at %s.", e.err.What(e.err.Path+" at "+e.rev.Name), cmd, e.rev.Name, head.Name)
+}
+
 // unreadable is the error of a registry that can't be read. One of a
 // format older than registry.Oldest gives its format and the oldest this
 // hypercase reads, and one of a newer format than registry.Format says
@@ -416,7 +432,9 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 // load reads the corpus root at a revision, from the registries that
 // record it, for cmd, the command, which compares the revision with
 // another where compares says so: every archive in the corpora they
-// declare, and each of their packages' findings files.
+// declare, as walk.Inputs lists them, and each of their packages' findings
+// files. An entry of a corpus's directory that walk.Inputs refuses is a
+// *refusedEntry.
 func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []found) (*snapshot, error) {
 	s := &snapshot{
 		cmd:            cmd,
@@ -527,28 +545,21 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 	}
 	for _, corpus := range slices.Sorted(maps.Keys(declared)) {
 		dir := loc.at(loc.root.Corpus(corpus))
-		entries, err := fs.ReadDir(tree, dir)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue // a declared directory that doesn't exist yet
-		}
-		if err != nil {
+		inputs, err := walk.Inputs(tree, dir, false)
+		var e *walk.EntryError
+		switch {
+		case errors.As(err, &e):
+			return nil, &refusedEntry{rev: rev, err: e}
+		case err != nil:
 			return nil, fmt.Errorf("reading %s at %s: %w", dir, rev.Name, err)
 		}
-		for _, e := range entries {
-			name, ok := strings.CutSuffix(e.Name(), ".txtar")
-			if !ok || e.IsDir() {
-				continue
-			}
-			p := path.Join(dir, e.Name())
-			if !e.Type().IsRegular() {
-				return nil, fmt.Errorf("%s at %s is not a regular file, and an archive is one", p, rev.Name)
-			}
-			data, err := fs.ReadFile(tree, p)
+		for _, in := range inputs {
+			data, err := fs.ReadFile(tree, in.Path)
 			if err != nil {
-				return nil, fmt.Errorf("reading %s at %s: %w", p, rev.Name, err)
+				return nil, fmt.Errorf("reading %s at %s: %w", in.Path, rev.Name, err)
 			}
-			if err := s.addArchive(corpus, name, p, data); err != nil {
-				return nil, fmt.Errorf("%s at %s: %w", p, rev.Name, err)
+			if err := s.addArchive(corpus, in.Name, in.Path, data); err != nil {
+				return nil, fmt.Errorf("%s at %s: %w", in.Path, rev.Name, err)
 			}
 		}
 	}

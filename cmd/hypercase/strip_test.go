@@ -821,6 +821,49 @@ testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, te
 	}))
 }
 
+// TestStripCorpusEntries: strip lists the inputs of each corpus a registry
+// declares, sheet and csv here, as every reader of a corpus does. It
+// passes over an entry whose name Go ignores, an editor's lock file
+// .#twice.txtar and a directory of drafts _old/, and leaves them as they
+// are. Any other entry that is no input fails strip before it removes
+// anything: a file that is no archive, a directory, and an archive whose
+// name breaks the naming rule.
+func TestStripCorpusEntries(t *testing.T) {
+	t.Parallel()
+	declares := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Types: []registry.Type{
+		{Dir: "csv", Description: "A CSV export of a sheet.", GoType: "example.com/sheets.CSV", Perturbations: []registry.Perturbation{}},
+		{Dir: "sheet", Description: "A sheet.", GoType: "example.com/sheets.Sheet", Perturbations: []registry.Perturbation{}},
+	}}.Marshal())
+	files := with(stripModule(), map[string]string{
+		"testdata/hypercase.json":         declares,
+		"testdata/sheet/.#twice.txtar":    "someone@host.1234:1700000000",
+		"testdata/sheet/_old/twice.txtar": twiceFull,
+		"testdata/sheet/_old/notes.md":    "Notes.\n",
+	})
+	top := writeTree(t, files)
+	stripOK(t, top, "", fmt.Sprintf("testdata/csv/prices.txtar: removed %d sections\ntestdata/sheet/twice.txtar: removed %d sections\n", sectionCount(pricesFull)-sectionCount(pricesHand), sectionCount(twiceFull)-sectionCount(twiceHand))+nextLine)
+	sameTree(t, top, with(files, map[string]string{
+		"testdata/sheet/twice.txtar":          twiceHand,
+		"testdata/csv/prices.txtar":           pricesHand,
+		"testdata/hypercase.json":             "",
+		"testdata/checks/located.txt":         "",
+		"format/testdata/hypercase.json":      "",
+		"format/testdata/checks/formulas.txt": "",
+		"a/b/c/testdata/hypercase.json":       "",
+	}))
+
+	for _, tt := range []struct{ entry, data, want string }{
+		{"testdata/sheet/notes.md", "Notes.\n", "hypercase strip: testdata/sheet/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. Nothing was removed.\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it, then run hypercase strip again.\n"},
+		{"testdata/sheet/old/twice.txtar", twiceFull, "hypercase strip: testdata/sheet/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. Nothing was removed.\nMove it out of the corpus's directory, or delete it, then run hypercase strip again.\n"},
+		{"testdata/csv/Prices.txtar", pricesFull, "hypercase strip: testdata/csv/Prices.txtar is no archive a run reads: the archive's name, \"Prices\", breaks the naming rule: " + archive.NameRule + ", so none of its cases run, and no update writes it. Nothing was removed.\nRename the archive, then run hypercase strip again.\n"},
+	} {
+		files := with(files, map[string]string{tt.entry: tt.data})
+		top := writeTree(t, files)
+		stripFails(t, top, "", 1, nil, tt.want)
+		sameTree(t, top, files)
+	}
+}
+
 // TestStripRegistries: strip reads every registry under the module before
 // it removes anything. Registries that record different update variables
 // for the corpus root, or one that can't be read, such as one whose corpus

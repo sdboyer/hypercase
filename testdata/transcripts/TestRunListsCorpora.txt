@@ -1,0 +1,36 @@
+$ edit testdata/script/.DS_Store  # a file whose name Go ignores
+$ edit testdata/script/_drafts/draft.txtar  # a directory whose name Go ignores
+$ go test  # echo
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ edit testdata/script/notes.md  # a file that is no archive
+$ go test  # echo
+    testdata/script/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't.
+        If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    testdata/script/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't.
+        If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ rm testdata/script/notes.md  # the entry removed again
+$ edit testdata/script/old/twice.txtar  # a directory, with an archive in it
+$ go test  # echo
+    testdata/script/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
+        Move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
+    testdata/script/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
+        Move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ rm testdata/script/old/twice.txtar  # the entry removed again

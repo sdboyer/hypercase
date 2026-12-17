@@ -345,21 +345,19 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 	r.usedPaths(t, converterEntries, converterPkgs)
 
-	// The archives, and the directories that hold them, as hypercase
-	// strip walks them. A corpus root with no testdata/ holds none.
+	// The archives, as walk.Inputs lists each declared corpus's directory,
+	// and the other directories with archives in them, as hypercase strip
+	// walks them. A corpus root with no testdata/ has none. A symbolic
+	// link under testdata/ fails the check, which lists no corpus's
+	// directory while there is one, so as to read none through it.
 	td := r.abs(r.root.Testdata())
-	archives := map[string][]string{} // corpus → archive file names
-	undeclared := map[string]bool{}   // directories, relative to td
+	archives := map[string][]walk.Input{} // corpus → its inputs
+	undeclared := map[string]bool{}       // directories, relative to td
+	linked := false
 	if _, err := os.Lstat(td); !errors.Is(err, fs.ErrNotExist) {
 		links, err := walk.Testdata(td, otherRoots, func(p string, d fs.DirEntry) {
 			dir := filepath.ToSlash(mustRel(td, filepath.Dir(p)))
-			isCorpus := declared[dir]
-			switch {
-			case archive.IsTemp(d.Name()) && isCorpus:
-				t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(p))
-			case strings.HasSuffix(d.Name(), ".txtar") && isCorpus:
-				archives[dir] = append(archives[dir], d.Name())
-			case strings.HasSuffix(d.Name(), ".txtar"):
+			if corpus, _, _ := strings.Cut(dir, "/"); strings.HasSuffix(d.Name(), ".txtar") && !declared[corpus] {
 				undeclared[dir] = true
 			}
 		})
@@ -369,6 +367,24 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		if len(links) > 0 {
 			reason, it := walk.LinkReason(td, links, r.rel)
 			t.Errorf("%s.\n"+walk.LinkFix+".", reason, it)
+			linked = true
+		}
+	}
+	for _, corpus := range slices.Sorted(maps.Keys(declared)) {
+		if linked {
+			break
+		}
+		inputs, err := walk.Inputs(os.DirFS(r.moduleRoot), r.root.Corpus(corpus), false)
+		var e *walk.EntryError
+		switch {
+		case errors.As(err, &e) && e.Reason == "":
+			t.Errorf("%s is a temp file left by a write that was cut short.\n%s.", e.Path, e.Fix)
+		case errors.As(err, &e):
+			t.Errorf("%s is no archive a run reads: %s.\n%s.", e.Path, e.Reason, e.Fix)
+		case err != nil:
+			t.Errorf("reading %s: %v", r.root.Corpus(corpus), err)
+		default:
+			archives[corpus] = inputs
 		}
 	}
 	for _, dir := range slices.Sorted(maps.Keys(undeclared)) {
@@ -412,8 +428,8 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 	for _, corpus := range slices.Sorted(maps.Keys(archives)) {
 		tests := claimed[corpus]
-		for _, file := range archives[corpus] {
-			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, tests, products[corpus], fileConverters[corpus], disputed, perturbations[corpus], flaws, properties)
+		for _, in := range archives[corpus] {
+			r.checkArchive(t, r.abs(in.Path), corpus, tests, products[corpus], fileConverters[corpus], disputed, perturbations[corpus], flaws, properties)
 		}
 	}
 }
@@ -645,12 +661,6 @@ func typeEntry(ct registry.Type) string {
 func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileConverters, disputed, perturbations map[string]bool, flaws, properties func(string) bool) {
 	t.Helper()
 	rel := r.rel(p)
-	// An archive hypercase strip refuses by its path runs no case, and
-	// strip strips none of its sections, so the check reports that alone.
-	if e := walk.ArchivePath(filepath.ToSlash(mustRel(r.corpusRoot, p))); e != nil {
-		t.Errorf("%s is no archive a run reads: %s.\n%s.", rel, e.Reason, e.Fix)
-		return
-	}
 	data, err := os.ReadFile(p)
 	if err != nil {
 		t.Errorf("reading %s: %v", rel, err)

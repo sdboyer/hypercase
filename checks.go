@@ -204,12 +204,16 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 		for _, c := range r.checks {
 			t.Run(c.Name, func(t *testing.T) {
 				var reg *unreadableRegistry
+				var entry *walk.EntryError
 				switch {
 				case errors.As(err, &reg) && reg.tested:
 					t.Errorf("%s can't read its cases: %s can't be read: %v. No check runs, and an update writes no findings.\nRun %s to write it.", c.what(), reg.path, reg.err, r.updateCmd())
 					return
 				case errors.As(err, &reg):
 					t.Errorf("%s can't read its cases: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings.\nDelete %s.", c.what(), reg.path, reg.err, reg.dir, reg.path)
+					return
+				case errors.As(err, &entry):
+					t.Errorf("%s can't read its cases: %s. No check runs, and an update writes no findings.\n%s.", c.what(), entry.What(entry.Path), entry.Fix)
 					return
 				case err != nil:
 					t.Errorf("%s can't read its cases: %v\nFix what the message names. No check runs, and an update writes no findings.", c.what(), err)
@@ -266,9 +270,13 @@ func (r *runner) runChecks(t *testing.T, found []registry.Found) {
 // error, and otherwise compares the findings with their golden, or writes
 // them in an update.
 func (r *runner) judgeCheck(t *testing.T, c Check, p *called, findings []string, err error) {
+	var entry *walk.EntryError
 	switch {
 	case p.panicked:
 		t.Errorf("%s panicked: %v\nFix the check. An update writes no findings.", c.what(), p.panicValue)
+		return
+	case errors.As(err, &entry) && c.hypothesis != nil:
+		t.Errorf("%s can't read the inputs of no case: %s. An update writes no findings.\n%s.", c.what(), entry.What(entry.Path), entry.Fix)
 		return
 	case err != nil && c.hypothesis != nil:
 		t.Errorf("%s fails: %v.\nAn update writes no findings.", c.what(), err)
@@ -350,9 +358,11 @@ func (r *runner) orphanFindings(t *testing.T) {
 
 // uncoveredCorpora names the directories under the corpus root's
 // testdata/ whose archives are inputs of no case, since no registry read
-// has a test over their corpus, and the inputs there that state property,
-// P or anti-P, in their properties sections. others are the other corpus
-// roots below it, by path, as readCases gives them.
+// has a test over their corpus, and the inputs there, as walk.Inputs lists
+// them, that state property, P or anti-P, in their properties sections.
+// others are the other corpus roots below it, by path, as readCases gives
+// them. An entry of such a directory that walk.Inputs refuses is a
+// *walk.EntryError.
 func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property string) (dirs, stating []string, err error) {
 	covered := map[string]bool{}
 	for _, c := range cases {
@@ -360,12 +370,10 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 	}
 	td := r.abs(r.root.Testdata())
 	found := map[string]bool{}
-	var archives []string
 	_, err = walk.Testdata(td, others, func(p string, d fs.DirEntry) {
 		dir := filepath.ToSlash(mustRel(td, filepath.Dir(p)))
 		if strings.HasSuffix(d.Name(), ".txtar") && dir != "." && !covered[dir] {
 			found[dir] = true
-			archives = append(archives, p)
 		}
 	})
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -374,24 +382,30 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 	states := func(stmts []archive.Statement) bool {
 		return slices.ContainsFunc(stmts, func(st archive.Statement) bool { return st.Property == property })
 	}
-	for _, p := range archives {
-		data, err := os.ReadFile(p)
+	dirs = slices.Sorted(maps.Keys(found))
+	fsys := os.DirFS(r.moduleRoot)
+	for _, dir := range dirs {
+		inputs, err := walk.Inputs(fsys, r.root.Corpus(dir), r.update)
 		if err != nil {
-			return nil, nil, fmt.Errorf("reading %s: %w", r.rel(p), err)
+			return nil, nil, err
 		}
-		a := archive.Parse(data)
-		name := filepath.ToSlash(mustRel(td, p))
-		name = strings.TrimSuffix(name, ".txtar")
-		if states(a.Properties()) {
-			stating = append(stating, name)
-		}
-		for _, v := range a.Variants() {
-			if v.ID.Kind() == archive.Variant && states(v.Properties) {
-				stating = append(stating, name+"/"+v.ID.String())
+		for _, in := range inputs {
+			data, err := os.ReadFile(r.abs(in.Path))
+			if err != nil {
+				return nil, nil, fmt.Errorf("reading %s: %w", in.Path, err)
+			}
+			a := archive.Parse(data)
+			if states(a.Properties()) {
+				stating = append(stating, archive.NewCaseID(dir, in.Name, archive.InputID{}, "").String())
+			}
+			for _, v := range a.Variants() {
+				if v.ID.Kind() == archive.Variant && states(v.Properties) {
+					stating = append(stating, archive.NewCaseID(dir, in.Name, v.ID, "").String())
+				}
 			}
 		}
 	}
-	return slices.Sorted(maps.Keys(found)), stating, nil
+	return dirs, stating, nil
 }
 
 // readCases reads every case over the corpus root: each input of each
@@ -405,8 +419,9 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 // states, unless the archive records the decline, holding the variant's
 // declined section and none of its inputs. A variant whose decline the
 // archive records has no cases. A registry that registry.Parse refuses is
-// an *unreadableRegistry. It gives too the other corpus roots below this
-// one, by path, which registries name.
+// an *unreadableRegistry, and an entry of a corpus's directory that
+// walk.Inputs refuses is a *walk.EntryError. It gives too the other
+// corpus roots below this one, by path, which registries name.
 func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, error) {
 	// A corpusTest is a test over one corpus, and its path from the corpus.
 	type corpusTest struct {
@@ -467,23 +482,12 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 	for _, corpus := range slices.Sorted(maps.Keys(byCorpus)) {
 		tests := byCorpus[corpus]
 		slices.SortStableFunc(tests, func(a, b corpusTest) int { return strings.Compare(a.entry.Name, b.entry.Name) })
-		dir := r.abs(r.root.Corpus(corpus))
-		entries, err := os.ReadDir(dir)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue // a declared directory with no archive yet
-		}
+		inputs, err := walk.Inputs(os.DirFS(r.moduleRoot), r.root.Corpus(corpus), r.update)
 		if err != nil {
 			return nil, nil, err
 		}
-		for _, e := range entries {
-			name, ok := strings.CutSuffix(e.Name(), ".txtar")
-			if !ok || e.IsDir() {
-				continue
-			}
-			p := filepath.Join(dir, e.Name())
-			if !validName(name) {
-				return nil, nil, fmt.Errorf("%s: the archive's name breaks the naming rule", r.rel(p))
-			}
+		for _, in := range inputs {
+			name, p := in.Name, r.abs(in.Path)
 			data, err := os.ReadFile(p)
 			if err != nil {
 				return nil, nil, err

@@ -787,11 +787,10 @@ func TestViewChecks(t *testing.T) {
 	}
 }
 
-// TestViewLockFile: a file the run never reads as an archive, because its
-// name breaks the naming rule, is read as one by the loader, as the report
-// reads it at a commit, so an editor's lock file in the working tree, a
-// dangling link named .#<name>.txtar, fails the view. Today's behavior;
-// the view should leave out what the run does (#84).
+// TestViewLockFile: an editor's lock file in the working tree, a dangling
+// link named .#<name>.txtar, and a copy of a file's metadata, ._<name>.txtar,
+// have names Go ignores, so the view passes over them, as the run does,
+// and shows the one archive.
 func TestViewLockFile(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -799,7 +798,15 @@ func TestViewLockFile(t *testing.T) {
 	if err := os.Symlink("someone@host.1234:1700000000", filepath.Join(g.Dir, "testdata", "sheet", ".#loop.txtar")); err != nil {
 		t.Fatal(err)
 	}
-	fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/sheet/.#loop.txtar at the working tree is not a regular file, and an archive is one\n")
+	g.Write(map[string]string{"testdata/sheet/._loop.txtar": "Metadata.\n-- out/calc/outcome --\nfailed\n"})
+	m := model(t, g, "")
+	var paths []string
+	for _, a := range m.Archives {
+		paths = append(paths, a.Path)
+	}
+	if want := []string{"testdata/sheet/loop.txtar"}; !slices.Equal(paths, want) || len(m.Problems) != 0 {
+		t.Errorf("the view shows the archives %q, with the problems %+v; want %q, and none", paths, m.Problems, want)
+	}
 }
 
 // TestViewUsedConverter: a converter no registry owns, which two packages

@@ -69,9 +69,10 @@ type Report struct {
 	// repository.
 	Root string
 	// Unread, where it isn't "", says that the report read nothing at A,
-	// since a registry of the corpus root there is of a format this
-	// hypercase doesn't read, and so shows no change, only the corpus at
-	// B. The report then has no findings or changes, and no problem at A.
+	// and so shows no change, only the corpus at B: a registry of the
+	// corpus root there is of a format this hypercase doesn't read, or a
+	// corpus's directory there has an entry that is no input. The report
+	// then has no findings or changes, and no problem at A.
 	Unread string
 	// Problems are what the report found that it can't show as it is: at
 	// B, then at A.
@@ -222,7 +223,10 @@ type Flaw struct {
 // one of a format it doesn't read at B. At A, it reads nothing else, and
 // the report says so (Report.Unread): a change that moves the hypercase a
 // project requires to one that no longer reads the base's format is
-// reported on, not refused.
+// reported on, not refused. So is a corpus's directory with an entry that
+// is no input, as walk.Inputs refuses it: it fails the report at B, and
+// at A, which can't be changed, the report reads nothing more there and
+// says so.
 func Build(opts Options) (*Report, error) {
 	repo, err := gitfs.Open(opts.Dir, opts.Env)
 	if err != nil {
@@ -266,16 +270,27 @@ func Build(opts Options) (*Report, error) {
 		return nil, fmt.Errorf("no registry records the corpus root %s, at %s or at %s.\n%s", root, revs[0].Name, revs[1].Name, advice)
 	}
 	var snaps [2]*snapshot
+	var refused *refusedEntry
 	for i := range revs {
-		if snaps[i], err = load(command, unread == nil, revs[i], trees[i], locs[i], regs[i]); err != nil {
+		if snaps[i], err = load(command, unread == nil && refused == nil, revs[i], trees[i], locs[i], regs[i]); i == 0 && errors.As(err, &refused) {
+			// The base is read as one with no registry, which declares no
+			// corpus, as it is where its registry is unread.
+			if snaps[0], err = load(command, false, revs[0], trees[0], locs[0], nil); err != nil {
+				return nil, err
+			}
+		} else if err != nil {
 			return nil, err
 		}
 	}
 	a, b := snaps[0], snaps[1]
 	links := b.linker()
 	r := &Report{A: a.rev, B: b.rev, Root: root}
-	if unread != nil {
-		r.Unread = unreadBase(command, unread, a.rev, b.rev)
+	if unread != nil || refused != nil {
+		if unread != nil {
+			r.Unread = unreadBase(command, unread, a.rev, b.rev)
+		} else {
+			r.Unread = unlistedBase(command, refused, b.rev)
+		}
 		r.Problems = append(slices.Clone(b.problems), misplacedGaps(b)...)
 		r.Matrices = matrices(b, nil, b.flaws, links)
 		r.Corpora, r.Flaws = describe(a, b, links)

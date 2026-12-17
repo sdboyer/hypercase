@@ -545,6 +545,33 @@ func TestHypothesisUnsettled(t *testing.T) {
 	s.done()
 }
 
+// TestChecksListCorpora: the corpus checks list the inputs of each corpus
+// they read as the run does. A file that is no archive in testdata/rows/,
+// which only ./b's count tests, fails each check of the root package in an
+// update, where the root-package check doesn't run, though no test of the
+// package runs over the corpus. One in testdata/grid/, a corpus no test
+// runs over, fails a hypothesis that looks there for an input that states
+// its property.
+func TestChecksListCorpora(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "hypotheses-shared")
+	s.write("testdata/rows/two.txtar", []byte("Two rows, and the input states rowed.\n-- in/rows/r1 --\n1\n-- in/rows/r2 --\n2\n-- properties --\nrowed\n"), "a corpus only ./b tests")
+	s.passes(s.run("b", "hyp-b-rows", true))
+	s.passes(s.update("hyp-unsettled"))
+	const notes = "testdata/%s/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't"
+	const fix = "\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it."
+	s.write("testdata/rows/notes.md", []byte("Notes.\n"), "a file that is no archive, in a corpus only ./b tests")
+	before := s.snapshot()
+	s.fails(s.update("hyp-unsettled"), "the hypothesis rowed can't read its cases: "+fmt.Sprintf(notes, "rows")+". No check runs, and an update writes no findings."+fix)
+	s.unchanged(before)
+	s.remove("testdata/rows/notes.md", "the file removed again")
+
+	s.write("testdata/grid/one.txtar", []byte("An input of a corpus no test runs over.\n-- in/do/a --\nx\n"), "a corpus no test runs over")
+	s.write("testdata/grid/notes.md", []byte("Notes.\n"), "a file that is no archive, in a corpus no test runs over")
+	s.fails(s.update("hyp-unsettled-none"), "the hypothesis first-row-empty can't read the inputs of no case: "+fmt.Sprintf(notes, "grid")+". An update writes no findings."+fix)
+	s.done()
+}
+
 // TestHypothesisShared: ./b registers circular and a hypothesis over it,
 // loops, with no predicate, beside the root package's circular, which has
 // one. The root-package check refuses a second predicate for the

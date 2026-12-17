@@ -27,5 +27,7 @@ func registerCorpus() {
 		corpusRootsSuite,
 		nameListsType,
 		namesSuite,
+		corpusDirType,
+		listingSuite,
 	)
 }

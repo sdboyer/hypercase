@@ -1,0 +1,28 @@
+A corpus's directory with two archives, and entries Go ignores beside them,
+which every listing passes over: macOS's .DS_Store and an AppleDouble file,
+._a.txtar; an editor's lock file, .#a.txtar; and a directory of drafts,
+_drafts/.
+-- in/dir/a.txtar --
+An archive.
+-- in/dir/b-2.txtar --
+Another archive.
+-- in/dir/.DS_Store --
+Finder's settings.
+-- in/dir/._a.txtar --
+a.txtar's metadata.
+-- in/dir/.#a.txtar --
+someone@host.1234:1700000000
+-- in/dir/_drafts/c.txtar --
+A draft.
+-- out/listing/inputs --
+listing.txt
+  all inputs
+-- out/listing/listing.txt --
+outside an update:
+  a, at dir/a.txtar
+  b-2, at dir/b-2.txtar
+during an update:
+  a, at dir/a.txtar
+  b-2, at dir/b-2.txtar
+-- out/listing/outcome --
+passed

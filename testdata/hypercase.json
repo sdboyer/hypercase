@@ -23,6 +23,12 @@
   "properties": [],
   "types": [
     {
+      "dir": "listings",
+      "description": "A corpus's directory, under in/dir/: its entries, the archives and whatever else a person or a program leaves beside them, files and directories.",
+      "goType": "github.com/sdboyer/hypercase_test.CorpusDir",
+      "perturbations": []
+    },
+    {
       "dir": "module",
       "description": "A Go module's directory tree, under in/module/: its go.mod, the test files that make its packages, their registries, and any module nested in it.",
       "goType": "github.com/sdboyer/hypercase_test.ModuleTree",
@@ -88,6 +94,29 @@
         {
           "pattern": "registries.txt",
           "description": "Each registry the readers find in the tree, the corpus root it records, and whether the run and the readers each take it, with the corpus root's directory, or refuse it, and why.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "listing",
+      "description": "Lists the inputs of the corpus's directory with walk.Inputs, the one listing every reader of a corpus shares, as a normal run lists them and as an update does, while other packages' writes may be in flight.",
+      "consumes": "github.com/sdboyer/hypercase_test.CorpusDir",
+      "corpora": [
+        "listings"
+      ],
+      "paths": [
+        {
+          "corpus": "listings",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "listing.txt",
+          "description": "The inputs listed, by name and path, outside an update and during one; or the refusal of the first entry that is no input, with its fix.",
           "inputs": "all"
         }
       ],

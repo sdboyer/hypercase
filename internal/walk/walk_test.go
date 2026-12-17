@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"testing/fstest"
 )
 
 // TestTestdata: Testdata calls file with each file under testdata/, in
@@ -136,5 +137,46 @@ func TestIsFile(t *testing.T) {
 		if got := IsFile(p); got != want {
 			t.Errorf("IsFile(%s) = %v, want %v", p, got, want)
 		}
+	}
+}
+
+// TestInputsEntries: what an archive's in/ tree can't carry, which
+// hypercase's own corpus, testdata/listings/, can't show. A symbolic link
+// on disk, read through os.DirFS, and one in a tree, are refused, and so
+// is a file that is not regular. A directory that doesn't exist lists no
+// input, and one that can't be listed fails as it is.
+func TestInputsEntries(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txtar"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("a.txtar", filepath.Join(dir, "b.txtar")); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		what string
+		fsys fs.FS
+		dir  string
+		want string
+	}{
+		{"a link on disk", os.DirFS(dir), ".", "b.txtar is no archive a run reads: it is a symbolic link, and an archive is a regular file.\nRemove it, or replace it with a copy of what it names, if it names anything."},
+		{"a link in a tree", fstest.MapFS{"sheet/a.txtar": {}, "sheet/b.txtar": {Mode: fs.ModeSymlink}}, "sheet", "sheet/b.txtar is no archive a run reads: it is a symbolic link, and an archive is a regular file.\nRemove it, or replace it with a copy of what it names, if it names anything."},
+		{"a named pipe", fstest.MapFS{"sheet/a.txtar": {}, "sheet/b.txtar": {Mode: fs.ModeNamedPipe}}, "sheet", "sheet/b.txtar is no archive a run reads: it is not a regular file, and an archive is one.\nMove it out of the corpus's directory, or delete it."},
+	} {
+		got, err := Inputs(tt.fsys, tt.dir, false)
+		var e *EntryError
+		if !errors.As(err, &e) || err.Error() != tt.want || got != nil {
+			t.Errorf("Inputs of %s listed %v, with the error %v; want none, and the error %q", tt.what, got, err, tt.want)
+		}
+	}
+
+	got, err := Inputs(fstest.MapFS{"other/a.txtar": {}}, "sheet", false)
+	if got != nil || err != nil {
+		t.Errorf("Inputs of a directory that doesn't exist listed %v, with the error %v; want none, and no error", got, err)
+	}
+	_, err = Inputs(fstest.MapFS{"sheet": {}}, "sheet", false)
+	var e *EntryError
+	if err == nil || errors.As(err, &e) {
+		t.Errorf("Inputs of a file in place of the directory gave the error %v; want the error of listing it", err)
 	}
 }

@@ -1,0 +1,18 @@
+A corpus's directory with an archive, and a file beside it that is no
+archive, since its name doesn't end in .txtar: notes.md.
+-- in/dir/a.txtar --
+An archive.
+-- in/dir/notes.md --
+Notes on the corpus.
+-- out/listing/inputs --
+listing.txt
+  all inputs
+-- out/listing/listing.txt --
+outside an update:
+  refused: dir/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't.
+  If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+during an update:
+  refused: dir/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't.
+  If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+-- out/listing/outcome --
+passed

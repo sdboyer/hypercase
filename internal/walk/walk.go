@@ -7,9 +7,11 @@
 package walk
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -122,7 +124,7 @@ func ArchivePath(rel string) *PathError {
 	case !under || below == "":
 		return &PathError{"it is not under the corpus root's testdata/, where a corpus's archives are", nameOne}
 	case !isArchive:
-		return &PathError{fmt.Sprintf("an archive's file name ends in .txtar, and %s doesn't", file), nameOne}
+		return &PathError{notTxtar(file), nameOne}
 	case len(parts) == 1:
 		return &PathError{"an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/", "Move it into one, or delete it"}
 	case len(parts) > 2:
@@ -132,7 +134,103 @@ func ArchivePath(rel string) *PathError {
 	case !archive.ValidName(parts[0]):
 		return &PathError{fmt.Sprintf("the directory's name, %q, breaks the naming rule: %s, so no corpus has it", parts[0], archive.NameRule), "Rename the directory"}
 	case !archive.ValidName(name):
-		return &PathError{fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes it", name, archive.NameRule), "Rename the archive"}
+		return &PathError{badName(name), renameArchive}
 	}
 	return nil
 }
+
+// notTxtar says why a file named file is no archive.
+func notTxtar(file string) string {
+	return fmt.Sprintf("an archive's file name ends in .txtar, and %s doesn't", file)
+}
+
+// badName says why a file named <name>.txtar is no archive, and
+// renameArchive is the fix.
+func badName(name string) string {
+	return fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes it", name, archive.NameRule)
+}
+
+const renameArchive = "Rename the archive"
+
+// An Input is an archive a corpus's directory lists.
+type Input struct {
+	Name string // the archive's name: its file's name, less .txtar
+	Path string // the file's path in the tree listed
+}
+
+// Inputs lists the archives of dir, a corpus's directory in fsys, in
+// lexical order. It is the one rule of which files of a corpus's
+// directory are inputs, which the run, the corpus checks, the
+// root-package check, hypercase strip, the report and the view share.
+//
+// It passes over each entry whose name Go ignores, one starting with . or
+// _, such as an editor's lock file, but a temp file a write left
+// ([archive.IsTemp]), which it refuses as a write cut short. inFlight
+// says that other writes may be in flight in dir, as during an update,
+// where other packages write: it passes over a temp file then, since it
+// may be one of theirs. Every other entry must be a regular file named
+// <name>.txtar, whose name follows the naming rule, and is an input. It
+// refuses any other entry, with an [*EntryError], as soon as it finds
+// it: a symbolic link, a directory, any other file that isn't a regular
+// one, a file whose name doesn't end in .txtar, and one whose archive's
+// name breaks the naming rule. A dir that doesn't exist lists no input.
+func Inputs(fsys fs.FS, dir string, inFlight bool) ([]Input, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var inputs []Input
+	for _, e := range entries {
+		p := path.Join(dir, e.Name())
+		name, isArchive := strings.CutSuffix(e.Name(), ".txtar")
+		refuse := func(reason, fix string) error { return &EntryError{Path: p, Reason: reason, Fix: fix} }
+		const moveOut = "Move it out of the corpus's directory, or delete it"
+		switch {
+		case archive.IsTemp(e.Name()) && inFlight:
+		case archive.IsTemp(e.Name()):
+			return nil, refuse("", "Delete it")
+		case root.Ignored(e.Name()):
+		case e.Type()&fs.ModeSymlink != 0:
+			return nil, refuse("it is a symbolic link, and an archive is a regular file", fmt.Sprintf(LinkFix, "it"))
+		case e.IsDir():
+			return nil, refuse("it is a directory, and an archive is a regular file directly in its corpus's directory", moveOut)
+		case !e.Type().IsRegular():
+			return nil, refuse("it is not a regular file, and an archive is one", moveOut)
+		case !isArchive:
+			return nil, refuse(notTxtar(e.Name()), "If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it")
+		case !archive.ValidName(name):
+			return nil, refuse(badName(name), renameArchive)
+		default:
+			inputs = append(inputs, Input{Name: name, Path: p})
+		}
+	}
+	return inputs, nil
+}
+
+// An EntryError says why an entry of a corpus's directory is no input,
+// and what to do about it.
+type EntryError struct {
+	Path string // the entry's path in the tree listed
+	// Reason says why the entry is no archive a run reads, or is "" for
+	// a temp file a write left.
+	Reason string
+	Fix    string
+}
+
+// What says what the entry is, naming it name: a temp file left by a
+// write that was cut short, or no archive a run reads, and why.
+func (e *EntryError) What(name string) string {
+	if e.Reason == "" {
+		return name + " is a temp file left by a write that was cut short"
+	}
+	return name + " is no archive a run reads: " + e.Reason
+}
+
+// Message is the refusal of the entry, naming it name: what it is, then a
+// line with the fix.
+func (e *EntryError) Message(name string) string { return e.What(name) + ".\n" + e.Fix + "." }
+
+func (e *EntryError) Error() string { return e.Message(e.Path) }

@@ -247,12 +247,21 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		return fail("the registries that record %s record different update variables: %s. Nothing was removed.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, run its update, then run %s again.", rootName, strings.Join(each, "; "), again)
 	}
 
-	// The archives: every *.txtar under the root's testdata/, as the
-	// root-package check walks it, past nested modules and other corpus
-	// roots. A symbolic link under testdata/ fails strip.
+	// The archives: the inputs of each corpus the registries declare, as
+	// walk.Inputs lists them, and every other *.txtar under the root's
+	// testdata/, as the root-package check walks it, past nested modules
+	// and other corpus roots, in the walk's order. A symbolic link under
+	// testdata/ fails strip, and so does an entry of a corpus's directory
+	// that is no input.
+	declared := map[string]bool{}
+	for _, g := range regs {
+		for _, d := range g.Declarations() {
+			declared[d.Dir] = true
+		}
+	}
 	var paths []string
 	links, err := walk.Testdata(td, others, func(p string, d fs.DirEntry) {
-		if strings.HasSuffix(d.Name(), ".txtar") {
+		if corpus, _, _ := strings.Cut(root.Rel(td, p), "/"); strings.HasSuffix(d.Name(), ".txtar") && !declared[corpus] {
 			paths = append(paths, p)
 		}
 	})
@@ -263,6 +272,24 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		reason, it := walk.LinkReason(td, links, rel)
 		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, again)
 	}
+	onDisk := func(p string) string { return filepath.Join(mod, filepath.FromSlash(p)) }
+	for _, corpus := range slices.Sorted(maps.Keys(declared)) {
+		dir := rootRel.Corpus(corpus)
+		inputs, err := walk.Inputs(os.DirFS(mod), dir, false)
+		var e *walk.EntryError
+		switch {
+		case errors.As(err, &e):
+			return fail("%s. Nothing was removed.\n%s, then run %s again.", e.What(rel(onDisk(e.Path))), e.Fix, again)
+		case err != nil:
+			return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onDisk(dir)), err, again)
+		}
+		for _, in := range inputs {
+			paths = append(paths, onDisk(in.Path))
+		}
+	}
+	slices.SortFunc(paths, func(a, b string) int {
+		return slices.Compare(strings.Split(a, string(filepath.Separator)), strings.Split(b, string(filepath.Separator)))
+	})
 	if sel.Test != "" || sel.Perturbation != "" {
 		if ok, left := matches(corpusRoot, paths, sel); !ok && len(left) == 0 {
 			return fail("%s matches no section under %s: no archive holds %s.\nName a test or perturbation whose sections an archive holds.", flags(sel), rootName, what(sel))

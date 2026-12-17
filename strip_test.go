@@ -540,11 +540,11 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 }
 
 // TestStripRootCheckRefusedArchive: an archive whose name breaks the
-// naming rule, Bad.txtar, runs no case, and hypercase strip refuses it by
-// its path, so it strips none of its sections. The root-package check
-// reports that alone, as strip words it, and names no strip for a section
-// no registry claims in it. Renamed, it is an archive, and the check names
-// the strip that removes the section.
+// naming rule, Bad.txtar, fails the run before any case runs, and
+// hypercase strip refuses it in the same words, and removes nothing. The
+// run names no strip for a section no registry claims in it. Renamed, it
+// is an archive, and the root-package check names the strip that removes
+// the section.
 func TestStripRootCheckRefusedArchive(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
@@ -557,7 +557,7 @@ func TestStripRootCheckRefusedArchive(t *testing.T) {
 	s.lacks(r, "no registry claims", "hypercase strip")
 	before := s.read(bad)
 	if got := s.strip("--root", ".", "--test", "nobody"); got.code != 1 {
-		t.Errorf("hypercase strip --test nobody exited %d, not 1, where only an archive it refuses holds the section:\n%s", got.code, got.out)
+		t.Errorf("hypercase strip --test nobody exited %d, not 1, where a corpus has an archive it refuses:\n%s", got.code, got.out)
 	}
 	s.same(bad, before)
 
@@ -788,10 +788,11 @@ func TestUpdateLinks(t *testing.T) {
 // TestUpdateLinkOtherRoot: a registry in a package with no tests, c,
 // records another corpus root, testdata/export, a corpus's directory of
 // the module-root corpus. The root-package check leaves that directory to
-// that root's check, which no package runs (#58), so a normal run passes
-// with a symbolic link in place of an archive there. The update's walk
-// skips no other corpus root, so the update refuses the link and writes
-// nothing, where it would write the archive in the link's place.
+// that root's check, which no package runs, but a run refuses a symbolic
+// link in a corpus's directory it reads, so a normal run fails on one in
+// place of an archive there. The update's walk skips no other corpus
+// root, so the update refuses the link too and writes nothing, where it
+// would write the archive in the link's place.
 func TestUpdateLinkOtherRoot(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
@@ -801,7 +802,7 @@ func TestUpdateLinkOtherRoot(t *testing.T) {
 	s.remove("testdata/.hypercase.lock", "the lock, which the update takes to write an archive")
 	before := s.snapshot()
 	s.link(prices, "")
-	s.passes(s.normal("strip-a"))
+	s.fails(s.normal("strip-a"), "testdata/ holds no symbolic links: "+prices+" is one.\nRemove it, or replace it with a copy of what it names, if it names anything.")
 	s.fails(s.update("strip-a"), "testdata/ holds no symbolic links: "+prices+" is one, so the update wrote nothing.\nRemove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.")
 	if fi, err := os.Lstat(s.path(prices)); err != nil || fi.Mode()&fs.ModeSymlink == 0 {
 		t.Errorf("%s is no symbolic link after the update, which wrote in its place", prices)
@@ -868,26 +869,27 @@ func TestUpdateUnreadTestdata(t *testing.T) {
 	s.done()
 }
 
-// TestUpdateLinkNestedModule: a corpus's directory that holds a go.mod is
-// the root of a nested module to the walk, which skips it for the
-// root-package check, hypercase strip and the update alike, so the update
-// and the check agree: neither refuses a symbolic link in it. A normal
-// run passes, and the update writes the archive in the link's place. The
-// directory's cases run all the same, which is today's behavior: the
-// check and strip should read such a directory, or a run should not
-// (#58).
-func TestUpdateLinkNestedModule(t *testing.T) {
+// TestGoModInCorpusDir: a go.mod in a corpus's directory makes the
+// directory a nested module's root to the walk the root-package check,
+// hypercase strip and the update share, which skips it. It is no archive,
+// so a run fails on it before any case runs, a normal run and an update,
+// which writes nothing, and the check and strip refuse it as the run does.
+func TestGoModInCorpusDir(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
 	s.write("testdata/export/go.mod", []byte("module example.com/nested\n\ngo 1.27\n"), "a go.mod in a corpus's directory")
-	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/outcome", "out/import/"))
-	s.link(prices, "")
-	s.passes(s.normal("strip-a"))
-	s.passes(s.update("strip-a"))
-	if fi, err := os.Lstat(s.path(prices)); err != nil || fi.Mode()&fs.ModeSymlink != 0 {
-		t.Errorf("%s is still a symbolic link after the update, or is gone: %v", prices, err)
+	const want = "testdata/export/go.mod is no archive a run reads: an archive's file name ends in .txtar, and go.mod doesn't.\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it."
+	s.fails(s.normal("strip-a"), want)
+	before := s.snapshot()
+	s.fails(s.update("strip-a"), want)
+	s.unchanged(before)
+	r := s.strip()
+	if r.code != 1 {
+		t.Errorf("hypercase strip exited %d, not 1, with a go.mod in a corpus's directory:\n%s", r.code, r.out)
 	}
+	s.contains(r, "hypercase strip: testdata/export/go.mod is no archive a run reads: an archive's file name ends in .txtar, and go.mod doesn't. Nothing was removed.")
+	s.unchanged(before)
 	s.done()
 }
 
