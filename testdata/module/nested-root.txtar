@@ -1,0 +1,103 @@
+A module whose package format records the corpus root cli/corpus, which lies
+inside the module at cli, nested in format's module.
+-- in/module/go.mod --
+module example.com/sheets
+-- in/module/format/format_test.go --
+package format_test
+-- in/module/format/testdata/hypercase.json --
+{"corpusRoot": "cli/corpus"}
+-- in/module/cli/go.mod --
+module example.com/sheets/cli
+-- in/module/cli/cli_test.go --
+package cli_test
+-- flaws --
+nested-corpus-root
+-- out/corpus-roots/inputs --
+registries.txt
+  all inputs
+-- out/corpus-roots/outcome --
+passed
+reads invalid-corpus-root nested-corpus-root
+-- out/corpus-roots/registries.txt --
+format/testdata/hypercase.json records the corpus root "cli/corpus"
+  the run: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
+  the readers: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
+-- out/packages/dirs.txt --
+.
+  in the module at .
+  the run writes its registry at testdata/hypercase.json
+  the readers find a registry at testdata/hypercase.json
+cli
+  in the module at cli
+  the run writes its registry at cli/testdata/hypercase.json
+  the readers find a registry at cli/testdata/hypercase.json
+format
+  in the module at .
+  the run writes its registry at format/testdata/hypercase.json
+  the readers find a registry at format/testdata/hypercase.json
+format/testdata
+  in the module at .
+  the run refuses it: go test ./... skips format/testdata: it skips each directory named testdata
+  the readers find no registry at format/testdata/testdata/hypercase.json
+-- out/packages/inputs --
+dirs.txt
+  all inputs
+-- out/packages/outcome --
+passed
+reads skipped-package
+-- perturbation/in-testdata/declined --
+the base states nested-corpus-root, which in-testdata neither gives nor keeps
+-- perturbation/nested-module/in/module/inner/cli/cli_test.go --
+package cli_test
+-- perturbation/nested-module/in/module/inner/cli/go.mod --
+module example.com/sheets/cli
+-- perturbation/nested-module/in/module/inner/format/format_test.go --
+package format_test
+-- perturbation/nested-module/in/module/inner/format/testdata/hypercase.json --
+{"corpusRoot": "cli/corpus"}
+-- perturbation/nested-module/in/module/inner/go.mod --
+module example.com/sheets/inner
+-- perturbation/nested-module/delete --
+module/cli/cli_test.go
+module/cli/go.mod
+module/format/format_test.go
+module/format/testdata/hypercase.json
+-- perturbation/nested-module/out/corpus-roots/inputs --
+registries.txt
+  all inputs
+-- perturbation/nested-module/out/corpus-roots/outcome --
+passed
+reads invalid-corpus-root nested-corpus-root
+-- perturbation/nested-module/out/corpus-roots/registries.txt --
+inner/format/testdata/hypercase.json records the corpus root "cli/corpus"
+  the run: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
+  the readers: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
+-- perturbation/nested-module/out/packages/dirs.txt --
+.
+  in the module at .
+  the run writes its registry at testdata/hypercase.json
+  the readers find a registry at testdata/hypercase.json
+inner
+  in the module at inner
+  the run writes its registry at inner/testdata/hypercase.json
+  the readers find a registry at inner/testdata/hypercase.json
+inner/cli
+  in the module at inner/cli
+  the run writes its registry at inner/cli/testdata/hypercase.json
+  the readers find a registry at inner/cli/testdata/hypercase.json
+inner/format
+  in the module at inner
+  the run writes its registry at inner/format/testdata/hypercase.json
+  the readers find a registry at inner/format/testdata/hypercase.json
+inner/format/testdata
+  in the module at inner
+  the run refuses it: go test ./... skips format/testdata: it skips each directory named testdata
+  the readers find no registry at inner/format/testdata/testdata/hypercase.json
+-- perturbation/nested-module/out/packages/inputs --
+dirs.txt
+  all inputs
+-- perturbation/nested-module/out/packages/outcome --
+passed
+reads skipped-package
+-- perturbation/underscored/declined --
+the base states nested-corpus-root, which underscored neither gives nor keeps

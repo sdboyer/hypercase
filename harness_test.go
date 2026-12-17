@@ -46,6 +46,7 @@ const (
 func init() {
 	name := os.Getenv(fixtureEnv)
 	if name == "" {
+		registerCorpus()
 		return
 	}
 	register, ok := registrations[name]
@@ -94,11 +95,9 @@ func init() {
 	register()
 }
 
-// TestCorpus is the child's test. In the parent it does nothing.
+// TestCorpus runs hypercase's own corpus, and in a self-test's child, its
+// fixture's.
 func TestCorpus(t *testing.T) {
-	if os.Getenv(fixtureEnv) == "" {
-		t.Skip("runs in a self-test's child process")
-	}
 	if during, ok := duringTest[os.Getenv(fixtureEnv)]; ok {
 		during(t)
 	}

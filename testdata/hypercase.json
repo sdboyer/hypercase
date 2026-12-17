@@ -1,0 +1,115 @@
+{
+  "format": 16,
+  "updateVar": "HYPERCASE_UPDATE_GOLDEN",
+  "corpusRoot": ".",
+  "rootPackage": true,
+  "codes": false,
+  "positions": false,
+  "issueLinks": [],
+  "flaws": [
+    {
+      "name": "invalid-corpus-root",
+      "description": "A registry records a corpus root that isn't a slash path relative to the module root, such as sheets/."
+    },
+    {
+      "name": "nested-corpus-root",
+      "description": "A registry records a corpus root that lies inside a module nested in the registry's own module."
+    },
+    {
+      "name": "skipped-package",
+      "description": "A directory with a test file lies where go test ./... skips it: in or below a directory named testdata or vendor, or one whose name starts with . or _."
+    }
+  ],
+  "properties": [],
+  "types": [
+    {
+      "dir": "module",
+      "description": "A Go module's directory tree, under in/module/: its go.mod, the test files that make its packages, their registries, and any module nested in it.",
+      "goType": "github.com/sdboyer/hypercase_test.ModuleTree",
+      "perturbations": [
+        {
+          "name": "in-testdata",
+          "description": "Every file of the tree but its go.mod moved under testdata/, a directory go test ./... skips.",
+          "gives": [
+            "skipped-package"
+          ],
+          "keeps": [],
+          "probe": true,
+          "owned": true
+        },
+        {
+          "name": "nested-module",
+          "description": "Every file of the tree but its go.mod moved under inner/, with a go.mod of its own, so they make a module nested in the tree's.",
+          "gives": [],
+          "keeps": [
+            "invalid-corpus-root",
+            "nested-corpus-root",
+            "skipped-package"
+          ],
+          "probe": false,
+          "owned": true
+        },
+        {
+          "name": "underscored",
+          "description": "Every file of the tree but its go.mod moved under _x/, a directory go test ./... skips.",
+          "gives": [
+            "skipped-package"
+          ],
+          "keeps": [],
+          "probe": true,
+          "owned": true
+        }
+      ]
+    }
+  ],
+  "converters": [],
+  "suites": [
+    {
+      "name": "corpus-roots",
+      "description": "For each registry the readers find in the tree, whether the run would take the corpus root it records, by hypercase.Root and root.Find from the registry's package, and whether the readers take it, by registry.Peek and the module it lies in. It fails where they disagree.",
+      "consumes": "github.com/sdboyer/hypercase_test.ModuleTree",
+      "corpora": [
+        "module"
+      ],
+      "paths": [
+        {
+          "corpus": "module",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "registries.txt",
+          "description": "Each registry the readers find in the tree, the corpus root it records, and whether the run and the readers each take it, with the corpus root's directory, or refuse it, and why.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "packages",
+      "description": "For each directory of the tree, in the module the go command finds for it, whether the run would write a package's registry there, and whether the readers, the report, the view, hypercase strip and the root-package check, find a registry written there. It fails where they disagree.",
+      "consumes": "github.com/sdboyer/hypercase_test.ModuleTree",
+      "corpora": [
+        "module"
+      ],
+      "paths": [
+        {
+          "corpus": "module",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "dirs.txt",
+          "description": "Each directory of the tree, its module, whether the run writes its registry and where, or why the run refuses it, and whether the readers find a registry there.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    }
+  ],
+  "checks": []
+}
