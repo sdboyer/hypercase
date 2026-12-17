@@ -390,7 +390,7 @@ func checkDir[T ~struct{ fs.FS }](typ decl.Type[T]) error {
 	switch {
 	case !archive.ValidName(typ.Dir):
 		return fmt.Errorf("the corpus type's directory, %q, breaks the naming rule: %s.\nPass the corpus type the project registers.", typ.Dir, archive.NameRule)
-	case typ.Dir == archive.ChecksDir:
+	case !archive.ValidCorpusDir(typ.Dir):
 		return fmt.Errorf("the corpus type's directory, %s, is reserved for the findings of corpus checks.\nPass the corpus type the project registers.", typ.Dir)
 	}
 	return nil

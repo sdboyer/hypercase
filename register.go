@@ -264,7 +264,9 @@ func (r *registrations) addTest(c *aTest) {
 		refuse(fmt.Sprintf("the suite %s consumes fs.FS and names no Corpus. Name the directory of the archives it runs over, testdata/<corpus>/ under the corpus root, or consume a corpus type.", c.name))
 	case c.corpus != "" && !validName(c.corpus):
 		refuse(fmt.Sprintf("the suite %s names the corpus %q, which breaks the naming rule: %s. Rename the corpus's directory.", c.name, c.corpus, nameRule))
-	case c.corpus == archive.ChecksDir:
+	// The corpus follows the naming rule, as the case before checked, so
+	// one archive.ValidCorpusDir refuses is the reserved one.
+	case c.corpus != "" && !archive.ValidCorpusDir(c.corpus):
 		refuse(fmt.Sprintf("the suite %s names the corpus %s, a name reserved for the findings of corpus checks. Name another directory.", c.name, c.corpus))
 	}
 	for _, t := range r.types {
@@ -408,7 +410,9 @@ func (r *registrations) addType(e *erase.Type) {
 	switch {
 	case !validName(t.dir):
 		refuse(fmt.Sprintf("the corpus type %s declares the directory %q, which breaks the naming rule: %s. Rename the directory.", t.goType, t.dir, nameRule))
-	case t.dir == archive.ChecksDir:
+	// The directory follows the naming rule, as the case before checked,
+	// so one archive.ValidCorpusDir refuses is the reserved one.
+	case !archive.ValidCorpusDir(t.dir):
 		refuse(fmt.Sprintf("the corpus type %s declares the directory %s, a name reserved for the findings of corpus checks. Name another directory.", t.goType, t.dir))
 	}
 	for _, o := range r.types {

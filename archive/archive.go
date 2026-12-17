@@ -95,6 +95,11 @@ const ParamsTree = "params"
 // directory has it.
 const ChecksDir = "checks"
 
+// ValidCorpusDir reports whether s is a name a corpus's directory may
+// have: one the naming rule accepts, other than ChecksDir. Registration
+// refuses any other directory of a corpus type or of a suite's Corpus.
+func ValidCorpusDir(s string) bool { return ValidName(s) && s != ChecksDir }
+
 // topLevel is the closed set.
 var topLevel = map[string]bool{
 	In:           true,

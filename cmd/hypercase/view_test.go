@@ -329,6 +329,39 @@ func TestViewUsage(t *testing.T) {
 	fails(t, g, "step11", 1, []string{"view", "--rev", "HEAD"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command")
 }
 
+// TestViewCorpusDirRefused: a registry that names a corpus's directory
+// registration refuses, as a suite's corpus or a corpus type's directory,
+// can't be read, and the view says so, though an archive is there for it
+// to show.
+func TestViewCorpusDirRefused(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		dir  string
+		edit func(r *registry.Registry, dir string)
+		want string
+	}{
+		{"Sheet", func(r *registry.Registry, dir string) {
+			r.Suites[0].Corpora, r.Suites[0].Paths = []string{dir}, []registry.Path{{Corpus: dir}}
+		}, `the suite calc runs over the corpus "Sheet", where a corpus's directory has a name that follows the naming rule`},
+		{"Sheet", func(r *registry.Registry, dir string) {
+			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{}}}
+		}, `the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule`},
+		{"checks", func(r *registry.Registry, dir string) {
+			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{}}}
+		}, `the corpus type example.com/m.Sheet declares the directory "checks", where`},
+	} {
+		reg := moduleRegistry()
+		tt.edit(&reg, tt.dir)
+		g := gittest.New(t)
+		g.Write(map[string]string{
+			"go.mod":                          "module example.com/m\n\ngo 1.27\n",
+			"testdata/hypercase.json":         string(reg.Marshal()),
+			"testdata/" + tt.dir + "/x.txtar": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
+		})
+		fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/hypercase.json at the working tree can't be read: "+tt.want)
+	}
+}
+
 // TestViewDeterministic: one revision gives the same model and the same
 // page, byte for byte, however often it is read. The odd module's is read
 // ten times, since what map order would move there, the type of a corpus a

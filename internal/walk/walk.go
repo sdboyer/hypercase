@@ -135,10 +135,10 @@ func ArchivePath(rel string) *PathError {
 		return &PathError{"an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/", "Move it into one, or delete it"}
 	case len(parts) > 2:
 		return &PathError{fmt.Sprintf("an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/%s/, so it is no input", parts[0]), "Move it into a corpus's directory, or delete it"}
-	case parts[0] == archive.ChecksDir:
-		return &PathError{fmt.Sprintf("testdata/%s/ holds corpus checks' findings, so no corpus has the directory", archive.ChecksDir), "Move the archive into a corpus's directory, or delete it"}
 	case !archive.ValidName(parts[0]):
 		return &PathError{fmt.Sprintf("the directory's name, %q, breaks the naming rule: %s, so no corpus has it", parts[0], archive.NameRule), "Rename the directory"}
+	case !archive.ValidCorpusDir(parts[0]):
+		return &PathError{fmt.Sprintf("testdata/%s/ holds corpus checks' findings, so no corpus has the directory", archive.ChecksDir), "Move the archive into a corpus's directory, or delete it"}
 	case !archive.ValidName(name):
 		return &PathError{badName(name), renameArchive}
 	}
