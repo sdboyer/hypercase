@@ -63,7 +63,7 @@ func TestLadder(t *testing.T) {
 		"out/format/trail.txt":  "parse\n",
 		"out/evaluate/outcome":  "stopped resolve\n",
 		"out/parse/inputs":      "",
-		"out/parse/outcome":     "passed\nreads malformed\n",
+		"out/parse/outcome":     "passed\n",
 	}, "out/evaluate/", "out/parse/")
 	s.hasSections("testdata/script/both.txtar", map[string]string{"out/parse/error.txt": "D1: not a number\n", "out/resolve/outcome": "stopped parse\n"}, "out/resolve/")
 	s.hasSections("testdata/script/noisy.txtar", map[string]string{"out/parse/stderr.txt": "parse: a warning\n"}, "out/parse/error.txt")
@@ -352,7 +352,7 @@ func TestConverterFatal(t *testing.T) {
 	const fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
 	s.fails(s.update("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
 	s.hasSections(fine, map[string]string{
-		"out/parse/outcome":   "passed\nreads malformed\n",
+		"out/parse/outcome":   "passed\n",
 		"out/format/outcome":  "stopped parse\n",
 		"out/resolve/outcome": "stopped parse\n",
 	})

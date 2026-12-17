@@ -25,13 +25,11 @@ via/export/import/out/quote/A1
   in/export/out/import/out/quote/A1
 -- out/export/outcome --
 passed
-reads unterminated
 -- out/import/inputs --
 via/import/quote/A1
   via/export/import/out/quote/A1
 -- out/import/outcome --
 passed
-reads unterminated
 -- out/list/files.txt --
 1 files
 quote/A1 "3\n"
@@ -63,7 +61,6 @@ $ go test  # chain-twice
         import: Imports the export as a script, as its import/ tree says.
         out/import/outcome differs (-golden +got):
         - passed
-        - reads unterminated
         + stopped export
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import: it reruns export, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/import/inputs is recorded, and converting stopped at export, on import's path, where the converter has no committed outcome, out/export/outcome, which a normal run reads.
@@ -156,6 +153,10 @@ $ go test  # chain-twice
         + via/export/import/out/quote/A1
         +   in/export/out/import/out/quote/A1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+        out/export/outcome differs (-golden +got):
+          passed
+        - reads unterminated
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         out/export/error.txt records an error, but the run has none.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
         via/export/import/out/quote/A1 has no golden.
@@ -207,7 +208,6 @@ $ go test  # chain-twice
         out/import/outcome differs (-golden +got):
         - stopped foo
         + passed
-        + reads unterminated
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         list: Lists the files of the script's input view, with their bytes.
@@ -254,7 +254,6 @@ $ go test  # chain-twice
         out/import/outcome differs (-golden +got):
         - blocked export
         + passed
-        + reads unterminated
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.
         list: Lists the files of the script's input view, with their bytes.

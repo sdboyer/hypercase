@@ -297,38 +297,22 @@ $ go test  # chain-uncalled
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped: import makes a script with a cycle, on which resolve errs, and the export states.
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
@@ -337,18 +321,10 @@ $ go test  # chain-uncalled
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        variant/doubled/out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        perturbation/louder/out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -443,38 +419,22 @@ $ go test  # chain-uncalled-empty
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
     export/looped: import makes a script with a cycle, on which resolve errs, and the export states.
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
     export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         import: Imports the export as a script, as its import/ tree says.
@@ -489,18 +449,10 @@ $ go test  # chain-uncalled-empty
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        variant/doubled/out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         import's Run returned its product, and recorded no call of the jenny pipeline that makes it.
         Fix import's Run: call the pipeline with GenerateWith(t.Calls, in), so the case records each call it makes. An update writes nothing for this case.
-        perturbation/louder/out/import/outcome differs (-golden +got):
-          passed
-        - reads unterminated
-        Fix the problems above first. An update writes nothing for this case.
     what ran, in order:
         parse ran on empty
         resolve ran on empty

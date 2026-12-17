@@ -81,7 +81,6 @@ values.txt
   in/calc/out/values.txt
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/calc/values.txt --
 calc 1
 -- out/evaluate/archive.txt --
@@ -110,13 +109,11 @@ stderr.txt
   all inputs
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/parse/stderr.txt --
 archive: fine
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 $ cat testdata/script/stray.txtar
 parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
 -- in/parse/error --
@@ -158,7 +155,6 @@ circular
 -- out/calc/inputs --
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/inputs --
@@ -174,14 +170,13 @@ format 2
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/error.txt --
 A1 -> A1: cycle
 -- out/resolve/inputs --
 error.txt
 -- out/resolve/outcome --
 passed
-reads circular dangling
+reads circular
 $ cat testdata/script/both.txtar
 The script is malformed and circular. parse errs on it, so converting stops before resolve's case, and resolve's test never runs on it.
 -- in/parse/error --
@@ -220,7 +215,6 @@ parse: a warning
 -- out/calc/inputs --
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/evaluate/inputs --
 -- out/evaluate/outcome --
 passed
@@ -235,13 +229,11 @@ stderr.txt
   all inputs
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/parse/stderr.txt --
 parse: a warning
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 $ go test  # ladder
     script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
     script/both: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.

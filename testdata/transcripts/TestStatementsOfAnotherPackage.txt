@@ -40,7 +40,6 @@ A1 6
 A1 is not SIX.
 -- out/shout/outcome --
 failed
-reads circular
 -- out/shout/values.txt --
 A1 SIX
 $ go test  # pkg-a

@@ -583,6 +583,11 @@ var registrations = map[string]func(){
 	"judged": func() {
 		hypercase.Register(project, rootPkg, circular, dangling, malformed, scriptType, own(withJudge(echo, circular, dangling)))
 	},
+	// judged-circular is judged's echo before it reads dangling, with the
+	// same registry.
+	"judged-circular": func() {
+		hypercase.Register(project, rootPkg, circular, dangling, malformed, scriptType, own(withJudge(echo, circular)))
+	},
 	"has-unregistered": func() { hypercase.Register(project, rootPkg, scriptType, own(withJudge(echo, circular))) },
 	"has-registered-later": func() {
 		hypercase.Register(project, rootPkg, scriptType, own(withJudge(echo, circular, dangling)))

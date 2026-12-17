@@ -71,7 +71,6 @@ via/import/quote/B1
   in/import/out/quote/B1
 -- out/import/outcome --
 passed
-reads unterminated
 -- out/list/files.txt --
 3 files
 evaluate/out/values.txt "a1 3\n"
@@ -87,11 +86,9 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- perturbation/louder/in/import/out/evaluate/out/values.txt --
 A1 3
 -- perturbation/louder/via/import/evaluate/out/values.txt --
@@ -116,7 +113,6 @@ via/import/quote/B1
   in/import/out/quote/B1
 -- perturbation/louder/out/import/outcome --
 passed
-reads unterminated
 -- perturbation/louder/out/list/files.txt --
 3 files
 evaluate/out/values.txt "A1 3\n"
@@ -132,11 +128,9 @@ passed
 -- perturbation/louder/out/parse/inputs --
 -- perturbation/louder/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/louder/out/resolve/inputs --
 -- perturbation/louder/out/resolve/outcome --
 passed
-reads circular dangling
 $ go test  # chain-a
     what ran, in order:
         import ran
@@ -379,7 +373,6 @@ PASS
 -   in/import/out/quote/B1
   -- out/import/outcome --
   passed
-  reads unterminated
   -- out/list/files.txt --
 - 3 files
 + 2 files
@@ -411,7 +404,6 @@ PASS
 -   in/import/out/quote/B1
   -- perturbation/louder/out/import/outcome --
   passed
-  reads unterminated
   -- perturbation/louder/out/list/files.txt --
 - 3 files
 + 2 files

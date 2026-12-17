@@ -104,6 +104,10 @@ $ go test  # chain-twice
         -   in/export/out/import/out/quote/A1
         + error.txt
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+        out/export/outcome differs (-golden +got):
+          passed
+        + reads unterminated
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         via/export/import/out/quote/A1 is recorded, and export has no product for the input in this run.
         If it should make one, fix export or the input. If not, run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.
     grid/sheet: A grid that export makes an export of, whose import makes a script of one quoted cell.

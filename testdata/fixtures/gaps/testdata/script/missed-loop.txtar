@@ -13,7 +13,7 @@ values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
 failed
-reads circular dangling
+reads circular
 -- out/echo/values.txt --
 A1 0
 B1 0

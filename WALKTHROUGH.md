@@ -722,7 +722,6 @@ error.txt
   in/sheet/A1:1-1
 -- out/evaluate/outcome --
 failed
-reads circular
 ```
 
 `hypercase.json` gains the flaw, and `evaluate`'s `error.txt`.
@@ -1058,7 +1057,6 @@ stdout.txt
   all inputs
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
 -- out/calc/stdout.txt --
 6,3
 -- out/evaluate/inputs --
@@ -1067,7 +1065,6 @@ values.txt
   in/sheet/B1
 -- out/evaluate/outcome --
 passed
-reads circular dangling malformed
 -- out/evaluate/values.txt --
 A1 6
 B1 3
@@ -1078,7 +1075,6 @@ formulas.txt
   in/sheet/A1
 -- out/format/outcome --
 passed
-reads malformed
 ```
 
 `testdata/sheet/stray.txtar`. Every test reads the raw cells, so each one
@@ -1105,7 +1101,7 @@ error.txt
   in/sheet/D1:1-1
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
+reads malformed
 -- out/evaluate/error.txt --
 D1: not a number or a formula: "total"
 -- out/evaluate/inputs --
@@ -1113,7 +1109,7 @@ error.txt
   in/sheet/D1:1-1
 -- out/evaluate/outcome --
 passed
-reads circular dangling malformed
+reads malformed
 -- out/format/error.txt --
 D1: not a number or a formula: "total"
 -- out/format/inputs --
@@ -1146,7 +1142,6 @@ error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
 failed
-reads circular dangling malformed
 -- out/evaluate/error.txt --
 A1: unexpected "-"
 -- out/evaluate/failure --
@@ -1156,7 +1151,6 @@ error.txt
   in/sheet/A1:1-1
 -- out/evaluate/outcome --
 failed
-reads circular dangling malformed
 -- out/format/outcome --
 skipped no formulas
 ```
@@ -1685,7 +1679,7 @@ error.txt
   in/sheet/D1:1-1
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -1723,7 +1717,6 @@ error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
 failed
-reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -1738,7 +1731,6 @@ error.txt
   in/sheet/A1:1-1
 -- out/parse/outcome --
 failed
-reads malformed
 -- out/resolve/outcome --
 stopped parse
 ```
@@ -2052,7 +2044,6 @@ stdout.txt
   all inputs
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
 -- out/calc/stdout.txt --
 6,3
 -- out/evaluate/inputs --
@@ -2074,11 +2065,9 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
 -- variant/cycle/flaws --
@@ -2095,7 +2084,7 @@ error.txt
   variant/cycle/in/sheet/B1:1-1
 -- variant/cycle/out/calc/outcome --
 passed
-reads circular dangling malformed
+reads circular
 -- variant/cycle/out/evaluate/outcome --
 stopped resolve
 -- variant/cycle/out/format/formulas.txt --
@@ -2110,7 +2099,6 @@ passed
 -- variant/cycle/out/parse/inputs --
 -- variant/cycle/out/parse/outcome --
 passed
-reads malformed
 -- variant/cycle/out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
@@ -2121,7 +2109,7 @@ error.txt
   variant/cycle/in/sheet/B1:1-1
 -- variant/cycle/out/resolve/outcome --
 passed
-reads circular dangling
+reads circular
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
 -- variant/missing/flaws --
@@ -2136,7 +2124,7 @@ error.txt
   in/sheet/A1:1-1
 -- variant/missing/out/calc/outcome --
 passed
-reads circular dangling malformed
+reads dangling
 -- variant/missing/out/evaluate/outcome --
 stopped resolve
 -- variant/missing/out/format/formulas.txt --
@@ -2149,7 +2137,6 @@ passed
 -- variant/missing/out/parse/inputs --
 -- variant/missing/out/parse/outcome --
 passed
-reads malformed
 -- variant/missing/out/resolve/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1*2
@@ -2158,7 +2145,7 @@ error.txt
   in/sheet/A1:1-1
 -- variant/missing/out/resolve/outcome --
 passed
-reads circular dangling
+reads dangling
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -2169,7 +2156,7 @@ error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/calc/outcome --
 passed
-reads circular dangling malformed
+reads circular
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -2182,7 +2169,6 @@ passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -2191,7 +2177,7 @@ error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/resolve/outcome --
 passed
-reads circular dangling
+reads circular
 -- perturbation/renamed/in/sheet/A2 --
 =B2*2
 -- perturbation/renamed/in/sheet/B2 --
@@ -2204,7 +2190,6 @@ stdout.txt
   all inputs
 -- perturbation/renamed/out/calc/outcome --
 passed
-reads circular dangling malformed
 -- perturbation/renamed/out/calc/stdout.txt --
 ,
 6,3
@@ -2227,11 +2212,9 @@ passed
 -- perturbation/renamed/out/parse/inputs --
 -- perturbation/renamed/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/renamed/out/resolve/inputs --
 -- perturbation/renamed/out/resolve/outcome --
 passed
-reads circular dangling
 ```
 
 Where a perturbation declines a base, the update writes one section in place
@@ -2255,7 +2238,7 @@ error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
+reads dangling
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -2268,7 +2251,6 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/error.txt --
 A1: B1048576 doesn't exist
   sheet/A1:1: =B1048576
@@ -2277,7 +2259,7 @@ error.txt
   in/sheet/A1:1-1
 -- out/resolve/outcome --
 passed
-reads circular dangling
+reads dangling
 -- perturbation/looped/declined --
 the base states dangling, which looped neither gives nor keeps
 -- perturbation/renamed/declined --
@@ -2491,7 +2473,6 @@ error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
 failed
-reads circular dangling malformed
 -- out/parse/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
@@ -2502,7 +2483,6 @@ error.txt
   in/sheet/A1:1-1
 -- out/parse/outcome --
 failed
-reads malformed
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -2513,7 +2493,7 @@ error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/calc/outcome --
 passed
-reads circular dangling malformed
+reads circular
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -2526,7 +2506,6 @@ passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -2535,7 +2514,7 @@ error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/resolve/outcome --
 passed
-reads circular dangling
+reads circular
 -- perturbation/renamed/in/sheet/A2 --
 -3
 -- perturbation/renamed/delete --
@@ -2550,7 +2529,6 @@ error.txt
   perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/out/calc/outcome --
 failed
-reads circular dangling malformed
 -- perturbation/renamed/out/evaluate/outcome --
 stopped parse
 -- perturbation/renamed/out/format/outcome --
@@ -2565,7 +2543,6 @@ error.txt
   perturbation/renamed/in/sheet/A2:1-1
 -- perturbation/renamed/out/parse/outcome --
 failed
-reads malformed
 -- perturbation/renamed/out/resolve/outcome --
 stopped parse
 ```
@@ -2825,7 +2802,6 @@ stdout.txt
   all inputs
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
 -- out/calc/stderr.txt --
 A1: divides by zero
 -- out/calc/stdout.txt --
@@ -2851,11 +2827,9 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -2867,7 +2841,7 @@ error.txt
 -- perturbation/looped/out/calc/outcome --
 passed
 codes S201
-reads circular dangling malformed
+reads circular
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -2880,7 +2854,6 @@ passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -2890,7 +2863,7 @@ error.txt
 -- perturbation/looped/out/resolve/outcome --
 passed
 codes S201
-reads circular dangling
+reads circular
 -- perturbation/renamed/in/sheet/A2 --
 =B2/C2
 -- perturbation/renamed/in/sheet/B2 --
@@ -2908,7 +2881,6 @@ stdout.txt
   all inputs
 -- perturbation/renamed/out/calc/outcome --
 passed
-reads circular dangling malformed
 -- perturbation/renamed/out/calc/stderr.txt --
 A2: divides by zero
 -- perturbation/renamed/out/calc/stdout.txt --
@@ -2935,11 +2907,9 @@ passed
 -- perturbation/renamed/out/parse/inputs --
 -- perturbation/renamed/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/renamed/out/resolve/inputs --
 -- perturbation/renamed/out/resolve/outcome --
 passed
-reads circular dangling
 ```
 
 A sheet with no formulas has `format`'s outcome `skipped no formulas`, as
@@ -3269,7 +3239,7 @@ error.txt
 -- out/calc/outcome --
 passed
 codes S101
-reads circular dangling malformed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -3438,10 +3408,10 @@ change,
 <!-- source: walkthrough/sheets/step09/testdata/report.txt -->
 ```
 outcome changed
-  sheet/divide calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
-  sheet/divide/perturbation/renamed calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
+  sheet/divide calc: passed -> passed warned
+  sheet/divide/perturbation/renamed calc: passed -> passed warned
 disappeared
-  sheet/blank calc: passed; codes S101; reads circular dangling malformed
+  sheet/blank calc: passed; codes S101; reads malformed
     error.txt removed
   sheet/blank evaluate: stopped parse
   sheet/blank format: stopped parse
@@ -3449,12 +3419,12 @@ disappeared
     error.txt removed
   sheet/blank resolve: stopped parse
 bytes changed
-  sheet/notes calc: passed; codes S101; reads circular dangling malformed
+  sheet/notes calc: passed; codes S101; reads malformed
     error.txt changed
   sheet/notes parse: passed; codes S101; reads malformed
     error.txt changed
 appeared
-  sheet/empty calc: passed; codes S101; reads circular dangling malformed
+  sheet/empty calc: passed; codes S101; reads malformed
     error.txt added
   sheet/empty evaluate: stopped parse
   sheet/empty format: stopped parse
@@ -3670,7 +3640,6 @@ stdout.txt
   all inputs
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
 -- out/calc/stdout.txt --
 4,6,10
 -- out/evaluate/inputs --
@@ -3700,15 +3669,12 @@ via/import/sheet/C1
   in/csv/prices.csv
 -- out/import/outcome --
 passed
-reads out-of-range stray-quote unterminated
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 ```
 
 `testdata/csv/open-quote.txtar`. `import`'s test passes, since the CSV
@@ -3737,7 +3703,7 @@ error.txt
 -- out/import/outcome --
 passed
 codes C101
-reads out-of-range stray-quote unterminated
+reads unterminated
 -- out/parse/outcome --
 stopped import
 -- out/resolve/outcome --
@@ -3793,7 +3759,7 @@ error.txt
 -- out/calc/outcome --
 passed
 codes S201
-reads circular dangling malformed
+reads circular
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -3812,11 +3778,9 @@ via/import/sheet/B1
   in/csv/loop.csv
 -- out/import/outcome --
 passed
-reads out-of-range stray-quote unterminated
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
@@ -3828,7 +3792,7 @@ error.txt
 -- out/resolve/outcome --
 passed
 codes S201
-reads circular dangling
+reads circular
 ```
 
 `hypercase.json` gives every lift `"file"`, true for a file lift, and
@@ -4266,7 +4230,7 @@ error.txt
 -- out/calc/outcome --
 passed
 codes S101
-reads circular dangling malformed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -4278,7 +4242,6 @@ via/import/sheet/B1
   in/csv/wrapped.csv:1-2
 -- out/import/outcome --
 passed
-reads out-of-range stray-quote unterminated
 -- out/parse/error.txt --
 B1: more than one line
   sheet/B1:2: 2
@@ -4340,11 +4303,11 @@ findings changed
     - C103
     + C104
 outcome changed
-  csv/past-xfd import: passed; codes C103; reads out-of-range stray-quote unterminated -> passed; codes C104; reads out-of-range stray-quote unterminated
-  sheet/divide calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
-  sheet/divide/perturbation/renamed calc: passed; reads circular dangling malformed -> passed warned; reads circular dangling malformed
+  csv/past-xfd import: passed; codes C103; reads out-of-range -> passed; codes C104; reads out-of-range
+  sheet/divide calc: passed -> passed warned
+  sheet/divide/perturbation/renamed calc: passed -> passed warned
 disappeared
-  sheet/blank calc: passed; codes S101; reads circular dangling malformed
+  sheet/blank calc: passed; codes S101; reads malformed
     error.txt removed
   sheet/blank evaluate: stopped parse
   sheet/blank format: stopped parse
@@ -4352,11 +4315,11 @@ disappeared
     error.txt removed
   sheet/blank resolve: stopped parse
 bytes changed
-  csv/wrapped calc: passed; codes S101; reads circular dangling malformed
+  csv/wrapped calc: passed; codes S101; reads malformed
     error.txt changed
       - via/import/sheet/B1:2-2
       + via/import/sheet/A1:2-2
-  csv/wrapped import: passed; reads out-of-range stray-quote unterminated
+  csv/wrapped import: passed
     via/import/sheet/A1 changed
       - in/csv/wrapped.csv:1-1
       + in/csv/wrapped.csv:1-2
@@ -4367,16 +4330,16 @@ bytes changed
     error.txt changed
       - via/import/sheet/B1:2-2
       + via/import/sheet/A1:2-2
-  sheet/notes calc: passed; codes S101; reads circular dangling malformed
+  sheet/notes calc: passed; codes S101; reads malformed
     error.txt changed
   sheet/notes parse: passed; codes S101; reads malformed
     error.txt changed
-  sheet/notes-directory calc: passed; codes S101; reads circular dangling malformed
+  sheet/notes-directory calc: passed; codes S101; reads malformed
     error.txt changed
   sheet/notes-directory parse: passed; codes S101; reads malformed
     error.txt changed
 ranges changed
-  sheet/twice/variant/cycle calc: passed; codes S201; reads circular dangling malformed
+  sheet/twice/variant/cycle calc: passed; codes S201; reads circular
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1
@@ -4384,16 +4347,16 @@ ranges changed
     formulas.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
-  sheet/twice/variant/cycle parse: passed; reads malformed
+  sheet/twice/variant/cycle parse: passed
     parsed.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
-  sheet/twice/variant/cycle resolve: passed; codes S201; reads circular dangling
+  sheet/twice/variant/cycle resolve: passed; codes S201; reads circular
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1
 appeared
-  sheet/empty calc: passed; codes S101; reads circular dangling malformed
+  sheet/empty calc: passed; codes S101; reads malformed
     error.txt added
   sheet/empty evaluate: stopped parse
   sheet/empty format: stopped parse

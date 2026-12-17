@@ -386,7 +386,7 @@ type Case struct {
 	// Outcome is its outcome file on one line, its lines joined by "; ";
 	// State, Codes, Reads and Detail are as the outcome's parser gives
 	// them: the test's verdict, the codes of the error the case wrote, the
-	// flaws its test read, and the state's detail.
+	// flaws its input states that its test read, and the state's detail.
 	Outcome string   `json:"outcome"`
 	State   string   `json:"state"`
 	Codes   []string `json:"codes"`

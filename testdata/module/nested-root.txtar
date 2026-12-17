@@ -17,7 +17,7 @@ registries.txt
   all inputs
 -- out/corpus-roots/outcome --
 passed
-reads invalid-corpus-root nested-corpus-root
+reads nested-corpus-root
 -- out/corpus-roots/registries.txt --
 format/testdata/hypercase.json records the corpus root "cli/corpus"
   the run: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
@@ -44,7 +44,6 @@ dirs.txt
   all inputs
 -- out/packages/outcome --
 passed
-reads skipped-package
 -- perturbation/in-testdata/declined --
 the base states nested-corpus-root, which in-testdata neither gives nor keeps
 -- perturbation/nested-module/in/module/inner/cli/cli_test.go --
@@ -67,7 +66,7 @@ registries.txt
   all inputs
 -- perturbation/nested-module/out/corpus-roots/outcome --
 passed
-reads invalid-corpus-root nested-corpus-root
+reads nested-corpus-root
 -- perturbation/nested-module/out/corpus-roots/registries.txt --
 inner/format/testdata/hypercase.json records the corpus root "cli/corpus"
   the run: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
@@ -98,6 +97,5 @@ dirs.txt
   all inputs
 -- perturbation/nested-module/out/packages/outcome --
 passed
-reads skipped-package
 -- perturbation/underscored/declined --
 the base states nested-corpus-root, which underscored neither gives nor keeps

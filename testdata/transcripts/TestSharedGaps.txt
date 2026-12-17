@@ -39,7 +39,6 @@ an error, and the input states none of circular, dangling: A1: unexpected "-"
 error.txt
 -- out/echo/outcome --
 failed
-reads circular dangling
 -- variant/doubled/about --
 B1 doubles A1, and echo errs on A1 as on the base.
 -- variant/doubled/in/do/out/b.txt --
@@ -56,7 +55,6 @@ b.txt
 error.txt
 -- variant/doubled/out/echo/outcome --
 failed
-reads circular dangling
 -- variant/summed/about --
 C1 sums A1 and B1, and echo errs on A1 as on the base.
 -- variant/summed/in/do/out/c.txt --
@@ -73,7 +71,6 @@ c.txt
 error.txt
 -- variant/summed/out/echo/outcome --
 failed
-reads circular dangling
 -- variant/kept/about --
 B1 is a number too, and echo errs on A1 as on the base.
 -- variant/kept/gaps --
@@ -92,7 +89,6 @@ b.txt
 error.txt
 -- variant/kept/out/echo/outcome --
 failed
-reads circular dangling
 -- variant/moved/about --
 The number is in B1, so echo errs on B1.
 -- variant/moved/gaps --
@@ -107,7 +103,6 @@ an error, and the input states none of circular, dangling: B1: unexpected "-"
 error.txt
 -- variant/moved/out/echo/outcome --
 failed
-reads circular dangling
 -- variant/fixed/about --
 A1 is positive, so echo errs on nothing.
 -- variant/fixed/delete --
@@ -119,7 +114,6 @@ values.txt
   variant/fixed/in/do/out/values.txt
 -- variant/fixed/out/echo/outcome --
 passed
-reads circular dangling
 -- variant/fixed/out/echo/values.txt --
 a1 3
 $ go test  # variants

@@ -12,7 +12,7 @@ error.txt
 -- out/calc/outcome --
 passed
 codes S202
-reads circular dangling malformed
+reads dangling
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -27,7 +27,6 @@ parsed.txt
   in/sheet/A1
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/parse/parsed.txt --
 A1 =B1048576
 -- out/resolve/error.txt --
@@ -39,7 +38,7 @@ error.txt
 -- out/resolve/outcome --
 passed
 codes S202
-reads circular dangling
+reads dangling
 -- perturbation/looped/declined --
 the base states dangling, which looped neither gives nor keeps
 -- perturbation/renamed/declined --

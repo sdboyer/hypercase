@@ -42,7 +42,6 @@ values.txt
   in/calc/out/values.txt
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/calc/values.txt --
 6
 -- out/evaluate/inputs --
@@ -57,11 +56,9 @@ parse
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 $ go test  # ladder
     testdata/script/six.txtar: the archive has no description: its comment, the text before the first section, is empty
         Write the input's description, in prose, as the archive's comment, the text before its first section.

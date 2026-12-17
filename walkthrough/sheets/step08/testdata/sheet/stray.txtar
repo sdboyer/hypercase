@@ -18,7 +18,7 @@ error.txt
 -- out/calc/outcome --
 passed
 codes S101
-reads circular dangling malformed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --

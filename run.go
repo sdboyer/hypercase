@@ -1729,11 +1729,12 @@ func (r *runner) ranNothing(ns *notes, c *anInput, test *aTest, o archive.Outcom
 
 // outcome is a case's outcome, from what its run did, which its test's
 // classifier, if any, refines: panicked, or the test's verdict, passed or
-// failed, with the codes of the error it wrote and the flaws it read. It
-// reports a misuse of T, a code, a classifier or a detail that fails, a
-// converter whose run ended through FailNow or a runtime.Goexit that T
-// didn't make, and a converter that returned neither a product nor an
-// error; the case then has no outcome, and an update writes nothing for it.
+// failed, with the codes of the error it wrote and the flaws its input
+// states that it read. It reports a misuse of T, a code, a classifier or a
+// detail that fails, a converter whose run ended through FailNow or a
+// runtime.Goexit that T didn't make, and a converter that returned neither
+// a product nor an error; the case then has no outcome, and an update
+// writes nothing for it.
 // Each fails the case whether or not a gap marks it: the gap marks the
 // test's verdict as known to be wrong, and such a case has none. The test's
 // panic and its failure, if it panicked or failed, are then reported too,

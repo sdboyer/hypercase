@@ -8,10 +8,8 @@ circular
 -- out/calc/inputs --
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed

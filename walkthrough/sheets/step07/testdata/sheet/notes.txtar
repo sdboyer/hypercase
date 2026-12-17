@@ -13,7 +13,7 @@ error.txt
   in/sheet/notes
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
+reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --

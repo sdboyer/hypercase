@@ -12,4 +12,3 @@ error.txt
   in/sheet/A1:1-1
 -- out/evaluate/outcome --
 failed
-reads circular

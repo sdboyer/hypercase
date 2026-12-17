@@ -4,7 +4,6 @@ A1: not a number
 -- out/calc/inputs --
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --

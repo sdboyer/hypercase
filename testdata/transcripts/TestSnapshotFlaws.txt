@@ -45,7 +45,6 @@ A1 -> B1 -> A1: cycle
 -- out/calc/inputs --
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/inputs --
@@ -57,7 +56,6 @@ parse
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 $ edit testdata/script/cycle.txtar  # a person describes the input
 $ go test  # ladder
     script/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.

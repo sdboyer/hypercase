@@ -11,4 +11,3 @@ an error, and the input states none of circular, dangling: A1: unexpected "-"
 error.txt
 -- out/echo/outcome --
 failed
-reads circular dangling

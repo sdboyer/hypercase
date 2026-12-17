@@ -205,12 +205,12 @@ func (w tWriter) Write(p []byte) (int, error) {
 func (t *T) Archive() string { return t.archive }
 
 // Has reports whether the input states any of the flaws given, and records
-// that the test read each: the case's outcome lists the flaws its test
-// read. Each is a flaw the package registers, as it registers it. A package
-// that uses a converter another package owns needn't register what the
-// converter reads: the owner's run checks it. Registration can't see what a
-// test reads, so a call of Has is checked as it runs: one that no input's
-// run reaches is never checked.
+// that the test read each: the case's outcome lists those of the flaws its
+// test read that the input states. Each is a flaw the package registers,
+// as it registers it. A package that uses a converter another package owns
+// needn't register what the converter reads: the owner's run checks it.
+// Registration can't see what a test reads, so a call of Has is checked as
+// it runs: one that no input's run reaches is never checked.
 func (t *T) Has(flaws ...decl.Flaw) bool {
 	t.lock("a call of Has")
 	defer t.mu.Unlock()
@@ -428,11 +428,16 @@ func (t *T) lookup(p decl.Flaw) (decl.Flaw, bool) {
 	return t.flaw(p.Name)
 }
 
-// read returns the flaws the test read, sorted.
+// read returns the flaws the input states that the test read, sorted,
+// which the case's outcome lists. Has reports absent each flaw the input
+// doesn't state, so the outcome leaves out the test's reading one, and
+// doesn't change when the test starts or stops reading it.
 func (t *T) read() []string {
 	var names []string
 	for n := range t.reads {
-		names = append(names, n)
+		if slices.Contains(t.stated, n) {
+			names = append(names, n)
+		}
 	}
 	slices.Sort(names)
 	return names

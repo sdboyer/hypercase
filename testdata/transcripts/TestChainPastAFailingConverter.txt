@@ -107,6 +107,10 @@ $ go test  # chain-past
         out/unpack/inputs differs (-golden +got):
         + error.txt
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
+        out/unpack/outcome differs (-golden +got):
+          passed
+        + reads unterminated
+        If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     export/stuck: the converter repack, on evaluate's path, has the committed outcome "stopped unpack", in testdata/export/stuck.txtar, out/repack/outcome, which records that converting stopped at unpack.
     export/stuck: the converter repack, on list's path, has the committed outcome "stopped unpack", in testdata/export/stuck.txtar, out/repack/outcome, which records that converting stopped at unpack.
     export/stuck: the converter repack, on parse's path, has the committed outcome "stopped unpack", in testdata/export/stuck.txtar, out/repack/outcome, which records that converting stopped at unpack.

@@ -52,7 +52,7 @@ $ go test -run=TestCorpus/script/ghost/  # judged
         out/echo/outcome differs (-committed +got):
         - passed
         + failed
-          reads circular dangling
+        + reads dangling
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -70,7 +70,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/ghost/  # judged
         out/echo/outcome differs (-committed +got):
         - passed
         + failed
-          reads circular dangling
+        + reads dangling
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

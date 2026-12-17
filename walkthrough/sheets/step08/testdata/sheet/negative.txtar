@@ -19,7 +19,6 @@ error.txt
 -- out/calc/outcome --
 failed
 codes S101
-reads circular dangling malformed
 -- out/evaluate/outcome --
 stopped parse
 -- out/format/outcome --
@@ -35,7 +34,6 @@ error.txt
 -- out/parse/outcome --
 failed
 codes S101
-reads malformed
 -- out/resolve/outcome --
 stopped parse
 -- variant/doubled/about --
@@ -53,7 +51,6 @@ error.txt
 -- variant/doubled/out/calc/outcome --
 failed
 codes S101
-reads circular dangling malformed
 -- variant/doubled/out/evaluate/outcome --
 stopped parse
 -- variant/doubled/out/format/outcome --
@@ -69,7 +66,6 @@ error.txt
 -- variant/doubled/out/parse/outcome --
 failed
 codes S101
-reads malformed
 -- variant/doubled/out/resolve/outcome --
 stopped parse
 -- variant/summed/about --
@@ -89,7 +85,6 @@ error.txt
 -- variant/summed/out/calc/outcome --
 failed
 codes S101
-reads circular dangling malformed
 -- variant/summed/out/evaluate/outcome --
 stopped parse
 -- variant/summed/out/format/outcome --
@@ -105,7 +100,6 @@ error.txt
 -- variant/summed/out/parse/outcome --
 failed
 codes S101
-reads malformed
 -- variant/summed/out/resolve/outcome --
 stopped parse
 -- perturbation/looped/in/sheet/A1 --
@@ -119,7 +113,7 @@ error.txt
 -- perturbation/looped/out/calc/outcome --
 passed
 codes S201
-reads circular dangling malformed
+reads circular
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -132,7 +126,6 @@ passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -142,7 +135,7 @@ error.txt
 -- perturbation/looped/out/resolve/outcome --
 passed
 codes S201
-reads circular dangling
+reads circular
 -- perturbation/renamed/in/sheet/A2 --
 -3
 -- perturbation/renamed/delete --
@@ -158,7 +151,6 @@ error.txt
 -- perturbation/renamed/out/calc/outcome --
 failed
 codes S101
-reads circular dangling malformed
 -- perturbation/renamed/out/evaluate/outcome --
 stopped parse
 -- perturbation/renamed/out/format/outcome --
@@ -174,6 +166,5 @@ error.txt
 -- perturbation/renamed/out/parse/outcome --
 failed
 codes S101
-reads malformed
 -- perturbation/renamed/out/resolve/outcome --
 stopped parse

@@ -590,7 +590,7 @@ func TestStripFailingConverter(t *testing.T) {
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
 	s.edit(prices, "import's jenny now fails on the export, which states no flaw import reads", insert("in/import/fail", "the generator's error\n", "variant/"))
-	stale := map[string]string{"out/import/outcome": "passed\nreads unterminated\n", "via/import/quote/A1": "3\n"}
+	stale := map[string]string{"out/import/outcome": "passed\n", "via/import/quote/A1": "3\n"}
 	s.settle(stripModule...)
 	s.hasSections(prices, stale)
 
@@ -605,7 +605,7 @@ func TestStripFailingConverter(t *testing.T) {
 	s.fails(rs[0], "import failed:\n  an error, and the input states none of unterminated: import: the generator's error\n",
 		"The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it.")
 	s.fails(rs[1], "The case of the converter import, on evaluate's path, has a problem", "The case of the converter import, on list's path, has a problem")
-	s.fails(s.normal("strip-a"), "out/parse/outcome differs (-golden +got):\n- passed\n- reads malformed\n+ stopped import\n")
+	s.fails(s.normal("strip-a"), "out/parse/outcome differs (-golden +got):\n- passed\n+ stopped import\n")
 	s.fails(s.run("b", "strip-b", false),
 		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
 		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n",

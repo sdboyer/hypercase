@@ -38,7 +38,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged-codes
         out/echo/outcome differs (-committed +got):
           failed
         + codes S1
-          reads circular dangling
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -62,7 +61,6 @@ $ go test  # judged-codes
         out/echo/outcome differs (-committed +got):
           failed
         + codes S1
-          reads circular dangling
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
