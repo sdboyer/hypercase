@@ -102,6 +102,45 @@ func TestNestedModule(t *testing.T) {
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "no registry records the corpus root .,")
 }
 
+// TestNestedCorpusRoot: a registry whose corpus root lies inside a module
+// nested in its package's is refused by the report and the view, run in
+// that package, as strip refuses it: they read a corpus root's registries
+// in the module it lies in, and the registry is in another. Named with
+// --root, the corpus root is one of the nested module, whose corpus no
+// registry records.
+func TestNestedCorpusRoot(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	reg := moduleRegistry()
+	reg.CorpusRoot = mustRoot("sub/corp")
+	files := map[string]string{
+		"go.mod":                          "module example.com/top\n\ngo 1.27\n",
+		"a/x_test.go":                     "package a\n",
+		"a/testdata/hypercase.json":       string(reg.Marshal()),
+		"sub/go.mod":                      "module example.com/sub\n\ngo 1.27\n",
+		"sub/corp/testdata/sheet/x.txtar": mapped("An input.\n-- out/calc/outcome --\npassed\n"),
+	}
+	c := revisions(t, g, files, files)
+	const refused = "a/testdata/hypercase.json at %s records the corpus root sub/corp, which lies inside the module at sub, and not in the module at ., the package's, and the %s reads a corpus root's registries in the module it lies in.\nMove the corpus root out of the module at sub, or name it with --root, relative to the current directory, to show it as a corpus root of that module.\n"
+	fails(t, g, "a", 1, []string{"report", c[0], c[1]}, "hypercase report: "+fmt.Sprintf(refused, c[1], "report"))
+	fails(t, g, "a", 1, []string{"view"}, "hypercase view: "+fmt.Sprintf(refused, "the working tree", "view"))
+	fails(t, g, "", 1, []string{"report", "--root", "sub/corp", c[0], c[1]}, "no registry records the corpus root sub/corp, at "+c[0]+" or at "+c[1]+".")
+}
+
+// TestBadCorpusRoot: a registry whose corpus root is no slash path
+// relative to the module root, such as sheets/, is no registry: the report
+// and the view, run in its package, can't read it, and say why.
+func TestBadCorpusRoot(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	files := module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	files["testdata/hypercase.json"] = strings.Replace(files["testdata/hypercase.json"], `"corpusRoot": "."`, `"corpusRoot": "sheets/"`, 1)
+	c := revisions(t, g, files, files)
+	const refused = "testdata/hypercase.json at %s can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05"
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: "+fmt.Sprintf(refused, c[1]))
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+fmt.Sprintf(refused, "the working tree"))
+}
+
 // TestUnreadBase: where a registry at <a> is of a format this hypercase
 // doesn't read, older or newer, report reads nothing else at <a>, so an
 // archive there that it can't read fails nothing. It says so in every

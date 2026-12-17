@@ -227,7 +227,7 @@ func TestCreateStaleRegistry(t *testing.T) {
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
-	writeRegistryOf(t, filepath.Join(mod, "old"), registry.Registry{CorpusRoot: "corp"}, false)
+	writeRegistryOf(t, filepath.Join(mod, "old"), registry.Registry{CorpusRoot: mustRoot("corp")}, false)
 	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
 	fails(t, err, `the corpus root "corp" is recorded only by registries in packages with no _test.go file, testdata/hypercase.json, old/testdata/hypercase.json, so no test reads inputs under it.`+fromModule+"Restore the tests of one of those packages and restore or delete the others' registries, or pass root.Find the corpus root of a package that has them.")
 	writeRegistry(t, filepath.Join(mod, "pkg"), "corp")
@@ -241,7 +241,9 @@ func TestCreateStaleRegistry(t *testing.T) {
 // nothing is written. That is one that isn't valid JSON, even another
 // corpus root's whose head's fields are whole, and one of the corpus root
 // whose head reads and whose body doesn't, as one of the previous format,
-// whether or not its package has a _test.go file. The refusal of a
+// whether or not its package has a _test.go file, and one whose corpus
+// root is no slash path relative to the module root, such as sheets/,
+// which is no registry. The refusal of a
 // registry in a package with no _test.go file says so. Of another corpus
 // root's registry, only the head's fields are read, so one of the
 // previous format, in a package with or without a _test.go file, leaves
@@ -261,6 +263,7 @@ func TestCreateUnreadableRegistry(t *testing.T) {
 		{fmt.Sprintf(old, "corp"), false, []string{oldWhy + refused + untested}},
 		{"{", false, []string{" can't be read: it is not a registry: ", refused + untested}},
 		{fmt.Sprintf(`{"format": %d, "corpusRoot": "other", "types": [`, registry.Format-1), true, []string{" can't be read: it is not a registry: unexpected end of JSON input" + refused + update}},
+		{fmt.Sprintf(old, "sheets/"), true, []string{" can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05" + refused + update}},
 		{fmt.Sprintf(old, "other"), true, nil},
 		{fmt.Sprintf(old, "other"), false, nil},
 	} {
@@ -333,23 +336,23 @@ func TestCreateUndeclaredDir(t *testing.T) {
 		t.Errorf("a refused Create wrote %q", got)
 	}
 
-	writeRegistryOf(t, filepath.Join(corp.Module(), "raw"), registry.Registry{CorpusRoot: "corp", Suites: []registry.Suite{{Name: "count", Consumes: registry.RawInput, Corpora: []string{"undeclared"}, Paths: []registry.Path{{Corpus: "undeclared"}}, Probe: new(false)}}}, true)
+	writeRegistryOf(t, filepath.Join(corp.Module(), "raw"), registry.Registry{CorpusRoot: mustRoot("corp"), Suites: []registry.Suite{{Name: "count", Consumes: registry.RawInput, Corpora: []string{"undeclared"}, Paths: []registry.Path{{Corpus: "undeclared"}}, Probe: new(false)}}}, true)
 	if _, err := Create(corp, project, decl.Type[Sheet]{Dir: "undeclared"}, "twice", ss); err != nil {
 		t.Errorf("Create refused a raw-input suite's corpus: %v", err)
 	}
 
-	writeRegistryOf(t, filepath.Join(corp.Module(), "stale"), registry.Registry{CorpusRoot: "corp", Types: []registry.Type{{Dir: "loose"}}}, false)
+	writeRegistryOf(t, filepath.Join(corp.Module(), "stale"), registry.Registry{CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: "loose"}}}, false)
 	_, err = Create(corp, project, decl.Type[Sheet]{Dir: "loose"}, "twice", ss)
 	declare := "so no test would read the input: the registries in packages with tests declare corp/testdata/sheet/, corp/testdata/undeclared/." + fromModule
 	fails(t, err, `the directory corp/testdata/loose/, of the corpus root "corp", is declared only by a registry in a package with no _test.go file, stale/testdata/hypercase.json, `+declare+"Restore the package's tests, or pass the corpus type a package with tests registers.")
-	writeRegistryOf(t, filepath.Join(corp.Module(), "tally"), registry.Registry{CorpusRoot: "corp", Suites: []registry.Suite{
+	writeRegistryOf(t, filepath.Join(corp.Module(), "tally"), registry.Registry{CorpusRoot: mustRoot("corp"), Suites: []registry.Suite{
 		{Name: "count", Consumes: registry.RawInput, Corpora: []string{"loose"}, Paths: []registry.Path{{Corpus: "loose"}}, Probe: new(false)},
 		{Name: "tally", Consumes: registry.RawInput, Corpora: []string{"loose"}, Paths: []registry.Path{{Corpus: "loose"}}, Probe: new(false)},
 	}}, false)
 	_, err = Create(corp, project, decl.Type[Sheet]{Dir: "loose"}, "twice", ss)
 	fails(t, err, `the directory corp/testdata/loose/, of the corpus root "corp", is declared only by registries in packages with no _test.go file, stale/testdata/hypercase.json, tally/testdata/hypercase.json, `+declare+"Restore the tests of one of those packages and restore or delete the others' registries, or pass the corpus type a package with tests registers.")
 	absent(t, filepath.Join(corp.Dir(), "testdata", "loose"))
-	writeRegistryOf(t, filepath.Join(corp.Module(), "elsewhere"), registry.Registry{CorpusRoot: "other", Types: []registry.Type{{Dir: "away"}}}, true)
+	writeRegistryOf(t, filepath.Join(corp.Module(), "elsewhere"), registry.Registry{CorpusRoot: mustRoot("other"), Types: []registry.Type{{Dir: "away"}}}, true)
 	_, err = Create(corp, project, decl.Type[Sheet]{Dir: "away"}, "twice", ss)
 	fails(t, err, `no registry of the corpus root "corp" declares the directory corp/testdata/away/`, `the registries in packages with tests declare corp/testdata/sheet/, corp/testdata/undeclared/.`)
 }
@@ -361,7 +364,7 @@ func TestCreateUndeclaredDir(t *testing.T) {
 // declares the directory too. Nothing is written.
 func TestCreateNoneDeclared(t *testing.T) {
 	mod := newBareModule(t)
-	writeRegistryOf(t, mod, registry.Registry{CorpusRoot: "corp", RootPackage: true}, true)
+	writeRegistryOf(t, mod, registry.Registry{CorpusRoot: mustRoot("corp"), RootPackage: true}, true)
 	if err := os.Mkdir(filepath.Join(mod, "corp"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -373,7 +376,7 @@ func TestCreateNoneDeclared(t *testing.T) {
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
-	writeRegistryOf(t, filepath.Join(mod, "stale"), registry.Registry{CorpusRoot: "corp", Types: []registry.Type{{Dir: sheetType.Dir}}}, false)
+	writeRegistryOf(t, filepath.Join(mod, "stale"), registry.Registry{CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: sheetType.Dir}}}, false)
 	before = dirs(t, mod)
 	_, err = Create(corp, project, sheetType, "twice", serialize(t, inputTrees))
 	fails(t, err, `the directory corp/testdata/sheet/, of the corpus root "corp", is declared only by a registry in a package with no _test.go file, stale/testdata/hypercase.json, so no test would read the input: the registries in packages with tests declare none.`+fromModule+"Restore the package's tests, or pass the corpus type a package with tests registers.")
@@ -389,7 +392,7 @@ func TestCreateNoneDeclared(t *testing.T) {
 func TestCreateChecksTheDirectoryAlone(t *testing.T) {
 	type Grid struct{ fs.FS }
 	mod := newBareModule(t)
-	writeRegistryOf(t, mod, registry.Registry{CorpusRoot: "corp", Types: []registry.Type{{Dir: "sheet", GoType: "example.com/m.Sheet"}}}, true)
+	writeRegistryOf(t, mod, registry.Registry{CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: "sheet", GoType: "example.com/m.Sheet"}}}, true)
 	if err := os.Mkdir(filepath.Join(mod, "corp"), 0o755); err != nil {
 		t.Fatal(err)
 	}

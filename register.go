@@ -12,6 +12,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/erase"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // Register registers what a package declares to hypercase: its project,
@@ -170,10 +171,11 @@ func Root(dir string) Option {
 		if r.rootSet {
 			refuse(fmt.Sprintf("Register was given hypercase.Root a second time, with %q. A package has one corpus root; pass it once.", dir))
 		}
-		if !fs.ValidPath(dir) {
+		c, err := introot.ParseCorpusRoot(dir)
+		if err != nil {
 			refuse(fmt.Sprintf("hypercase.Root was given %q, which is not a slash path relative to the module root, such as walkthrough/step05. Pass the corpus root's path.", dir))
 		}
-		r.root, r.rootSet = dir, true
+		r.root, r.rootSet = c, true
 	}}
 }
 
@@ -194,7 +196,7 @@ func RootPackage() Option {
 
 // reg holds what the package registered. A test binary is one package, so
 // the registry is the package's.
-var reg = registrations{root: "."}
+var reg = registrations{root: introot.ModuleRoot()}
 
 type registrations struct {
 	mu      sync.Mutex
@@ -209,7 +211,7 @@ type registrations struct {
 	// ownedPerturbations are the perturbations given to Own.
 	ownedPerturbations []*perturbation
 	checks             []Check
-	root               string // the corpus root, relative to the module root
+	root               introot.CorpusRoot
 	rootSet            bool
 	rootPackage        bool
 }

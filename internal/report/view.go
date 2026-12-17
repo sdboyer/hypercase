@@ -100,10 +100,11 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	}
 	head := len(revs) - 1
 	regs := make([][]found, len(revs))
+	locs := make([]located, len(revs))
 	var unread *formatError
 	for i := range revs {
-		if mod, ok := findModule(trees[i], root); ok {
-			if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], mod, root); i < head && errors.As(err, &unread) {
+		if locs[i] = locate(trees[i], root); locs[i].ok {
+			if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], locs[i]); i < head && errors.As(err, &unread) {
 				continue
 			} else if err != nil {
 				return nil, err
@@ -119,11 +120,11 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	}
 	if unread != nil {
 		// The base is left unread, and the view shows the revision alone.
-		revs, trees, regs, head = revs[head:], trees[head:], regs[head:], 0
+		revs, trees, regs, locs, head = revs[head:], trees[head:], regs[head:], locs[head:], 0
 	}
 	snaps := make([]*snapshot, len(revs))
 	for i := range revs {
-		if snaps[i], err = load(viewCommand, head > 0, revs[i], trees[i], root, regs[i]); err != nil {
+		if snaps[i], err = load(viewCommand, head > 0, revs[i], trees[i], locs[i], regs[i]); err != nil {
 			return nil, err
 		}
 	}
@@ -232,10 +233,6 @@ func viewText(t Text) view.Text {
 	return out
 }
 
-// pkgOf returns the directory of a registry's package, from the top of the
-// repository.
-func pkgOf(f found) string { return path.Dir(path.Dir(f.path)) }
-
 // viewPackages returns the packages whose registries record the corpus
 // root, by directory, each with its corpus checks: those its registry
 // lists, and, before registries listed them, those whose findings files
@@ -243,7 +240,7 @@ func pkgOf(f found) string { return path.Dir(path.Dir(f.path)) }
 func viewPackages(s *snapshot, regs []found, text func(string) view.Text) []view.Package {
 	out := []view.Package{}
 	for _, f := range regs {
-		pkg := pkgOf(f)
+		pkg := f.pkg
 		p := view.Package{
 			Dir: pkg, Registry: f.path, Format: f.reg.Format,
 			RootPackage: f.reg.RootPackage, Codes: f.reg.Codes, Positions: f.reg.Positions,
@@ -311,7 +308,7 @@ func viewCrossChecks(s *snapshot, regs []found, text func(string) view.Text) []v
 			if c.CrossCheck == nil {
 				continue
 			}
-			cl := view.CrossCheck{Name: c.Name, Description: text(c.Description), Package: pkgOf(f), Tests: list(slices.Clone(c.CrossCheck.Tests)), Files: list(slices.Clone(c.CrossCheck.Files)), Groups: []view.CrossCheckGroup{}}
+			cl := view.CrossCheck{Name: c.Name, Description: text(c.Description), Package: f.pkg, Tests: list(slices.Clone(c.CrossCheck.Tests)), Files: list(slices.Clone(c.CrossCheck.Files)), Groups: []view.CrossCheckGroup{}}
 			for _, g := range crosscheck.Pairs(c.CrossCheck.Tests, slices.Sorted(maps.Keys(tests))) {
 				grp := view.CrossCheckGroup{Tests: g, Inputs: []view.CrossCheckInput{}}
 				for _, in := range ins {
@@ -338,8 +335,8 @@ func viewFlaws(s *snapshot, regs []found, text func(string) view.Text) []view.Fl
 	pkgs := map[string][]string{}
 	for _, f := range regs {
 		for _, p := range f.reg.Flaws {
-			if !slices.Contains(pkgs[p.Name], pkgOf(f)) {
-				pkgs[p.Name] = append(pkgs[p.Name], pkgOf(f))
+			if !slices.Contains(pkgs[p.Name], f.pkg) {
+				pkgs[p.Name] = append(pkgs[p.Name], f.pkg)
 			}
 		}
 	}
@@ -427,10 +424,10 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		var owners []string
 		for _, d := range ds {
 			if d.converter != nil && d.converter.Owned {
-				owners = append(owners, pkgOf(d.f))
+				owners = append(owners, d.f.pkg)
 			}
-			if d.converter != nil && !d.converter.Owned && !slices.Contains(c.Users, pkgOf(d.f)) {
-				c.Users = append(c.Users, pkgOf(d.f))
+			if d.converter != nil && !d.converter.Owned && !slices.Contains(c.Users, d.f.pkg) {
+				c.Users = append(c.Users, d.f.pkg)
 			}
 		}
 		slices.Sort(c.Users)
@@ -469,7 +466,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		}
 		codes[n] = d.f.reg.Codes
 		if su := d.suite; su != nil {
-			c.Kind, c.Owner = view.Suite, pkgOf(d.f)
+			c.Kind, c.Owner = view.Suite, d.f.pkg
 			c.Registries = []string{d.f.path}
 			c.Description = text(su.Description)
 			c.GoType = su.Consumes
@@ -544,8 +541,8 @@ func viewTypes(s *snapshot, regs []found, tests map[string]*view.Test, text func
 		for _, ty := range f.reg.Types {
 			t := add(ty.GoType, ty.GoType, ty.Dir, false)
 			t.Description = text(s.types[ty.Dir])
-			if !slices.Contains(t.Packages, pkgOf(f)) {
-				t.Packages = append(t.Packages, pkgOf(f))
+			if !slices.Contains(t.Packages, f.pkg) {
+				t.Packages = append(t.Packages, f.pkg)
 			}
 		}
 	}
@@ -605,7 +602,7 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 			for _, tr := range ty.Perturbations {
 				k := [2]string{ty.Dir, tr.Name}
 				if _, ok := owners[k]; tr.Owned && !ok {
-					owners[k] = pkgOf(f)
+					owners[k] = f.pkg
 				}
 			}
 		}

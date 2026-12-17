@@ -20,7 +20,7 @@ import (
 func (r *runner) ownRegistry() registry.Registry {
 	g := registry.Registry{
 		UpdateVar:   r.updateVar,
-		CorpusRoot:  r.rootRel,
+		CorpusRoot:  r.root,
 		RootPackage: r.rootPackage,
 		Codes:       r.codes != nil,
 		Positions:   r.positions != nil,

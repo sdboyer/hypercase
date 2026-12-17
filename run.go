@@ -114,6 +114,7 @@ type runner struct {
 	issueLinks  []decl.IssueLink
 	moduleRoot  string
 	pkgDir      string
+	root        introot.CorpusRoot
 	rootRel     string // the corpus root, relative to the module root
 	corpusRoot  string
 	rootPackage bool
@@ -155,7 +156,7 @@ func newRunner(t *testing.T) (*runner, bool) {
 	project, flaws, properties, tests := reg.project, slices.Clone(reg.flaws), slices.Clone(reg.properties), slices.Clone(reg.tests)
 	types, converters := slices.Clone(reg.types), slices.Clone(reg.converters)
 	ownedPerturbations, checks := slices.Clone(reg.ownedPerturbations), slices.Clone(reg.checks)
-	rootRel, rootPackage := reg.root, reg.rootPackage
+	corpusRoot, rootPackage := reg.root, reg.rootPackage
 	reg.mu.Unlock()
 	if project == nil {
 		t.Errorf("the package registered no decl.Project.\nRegister the project, with its UpdateVar, from an init function.")
@@ -167,7 +168,8 @@ func newRunner(t *testing.T) (*runner, bool) {
 		codes:       project.Codes,
 		positions:   project.Positions,
 		issueLinks:  slices.Clone(project.IssueLinks),
-		rootRel:     rootRel,
+		root:        corpusRoot,
+		rootRel:     corpusRoot.String(),
 		rootPackage: rootPackage,
 		flaws:       flaws,
 		properties:  properties,
@@ -203,13 +205,13 @@ func newRunner(t *testing.T) (*runner, bool) {
 		return nil, false
 	}
 	r.pkgDir = wd
-	corpus, err := root.Find(wd, rootRel)
+	corpus, err := root.Find(wd, r.rootRel)
 	if err != nil {
 		t.Errorf("finding the module root: %v", err)
 		return nil, false
 	}
 	r.moduleRoot, r.corpusRoot = corpus.Module(), corpus.Dir()
-	if rootPackage && rootRel == "." && r.pkgDir != r.moduleRoot {
+	if rootPackage && r.root == introot.ModuleRoot() && r.pkgDir != r.moduleRoot {
 		t.Errorf("the package registers the root-package check for the module-root corpus, and is not the module's root package, %s.\nRegister hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", r.moduleRoot)
 		return nil, false
 	}
@@ -392,7 +394,7 @@ func (r *runner) requireRootCheck(t *testing.T, found []registry.Found) {
 		if err != nil {
 			continue
 		}
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot == r.rootRel && h.RootPackage {
+		if h, err := registry.Peek(data); err == nil && h.CorpusRoot == r.root && h.RootPackage {
 			if registry.HasTestFile(f.Pkg) {
 				return
 			}

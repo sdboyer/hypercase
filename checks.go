@@ -412,8 +412,8 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 		if err != nil {
 			return nil, nil, err
 		}
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.rootRel {
-			others[filepath.Join(r.moduleRoot, filepath.FromSlash(h.CorpusRoot))] = true
+		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.root {
+			others[filepath.Join(r.moduleRoot, filepath.FromSlash(h.CorpusRoot.String()))] = true
 			continue
 		}
 		g, err := registry.Parse(data)

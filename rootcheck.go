@@ -44,8 +44,8 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		}
 		// Another corpus root's registry is left to that root's check,
 		// whatever its format.
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.rootRel {
-			otherRoots[filepath.Join(r.moduleRoot, filepath.FromSlash(h.CorpusRoot))] = true
+		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.root {
+			otherRoots[filepath.Join(r.moduleRoot, filepath.FromSlash(h.CorpusRoot.String()))] = true
 			continue
 		}
 		g, err := registry.Parse(data)

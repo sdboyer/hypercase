@@ -210,8 +210,8 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		if err != nil {
 			return fail("%s can't be read as a registry: %v. So strip can't tell which corpus root it records, or the update to run. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
 		}
-		if h.CorpusRoot != rootRel {
-			others[filepath.Join(mod, filepath.FromSlash(h.CorpusRoot))] = true
+		if h.CorpusRoot.String() != rootRel {
+			others[filepath.Join(mod, filepath.FromSlash(h.CorpusRoot.String()))] = true
 			continue
 		}
 		own = append(own, ownRegistry{path: f.Path, pkg: f.Pkg})
@@ -416,10 +416,7 @@ func findCorpusRoot(dir, given string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s can't be read as a registry: %v, so strip can't tell which corpus root it records.\nName the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, p), err)
 	}
-	if !fs.ValidPath(h.CorpusRoot) {
-		return "", fmt.Errorf("%s records the corpus root %q, which isn't a slash path relative to the module root.\nName the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, p), h.CorpusRoot)
-	}
-	corpusRoot := filepath.Join(mod, filepath.FromSlash(h.CorpusRoot))
+	corpusRoot := filepath.Join(mod, filepath.FromSlash(h.CorpusRoot.String()))
 	if m, err := root.Module(corpusRoot); err == nil && m != mod {
 		return "", fmt.Errorf("%s records the corpus root %s, which lies inside the module at %s, and not in the module at %s, the package's.\nMove the corpus root out of the module at %s, or name it with --root, relative to the current directory or by an absolute path, to strip it as a corpus root of that module.", root.Rel(dir, p), h.CorpusRoot, root.Rel(dir, m), root.Rel(dir, mod), root.Rel(dir, m))
 	}

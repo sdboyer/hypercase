@@ -49,7 +49,7 @@ func TestViewChanges(t *testing.T) {
 		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: "a.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		Checks:     []registry.Check{{Name: "names", Description: "Checks the names."}},
 	}
-	regs := []found{{path: "testdata/hypercase.json", reg: reg}}
+	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
 	at := func(name, negative, findings string) *snapshot {
 		t.Helper()
 		tree := fstest.MapFS{
@@ -59,7 +59,7 @@ func TestViewChanges(t *testing.T) {
 		if name == "a" {
 			tree["testdata/sheet/stray.txtar"] = &fstest.MapFile{Data: []byte("A stray.\n-- in/sheet/A1 --\n1\n-- out/parse/stdout.txt --\n1\n")}
 		}
-		s, err := load(viewCommand, true, Rev{Name: name}, tree, ".", regs)
+		s, err := load(viewCommand, true, Rev{Name: name}, tree, atModuleRoot, regs)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +149,7 @@ func TestViewCompares(t *testing.T) {
 		{false, []string{"So the view shows none of its findings here.", "so the view leaves it out."}},
 		{true, []string{"So the view shows no change in its findings here.", "so the view leaves it out, and doesn't compare its case's product."}},
 	} {
-		s, err := load(viewCommand, tc.compares, Rev{Name: "a"}, tree, ".", []found{{path: "testdata/hypercase.json", reg: reg}})
+		s, err := load(viewCommand, tc.compares, Rev{Name: "a"}, tree, atModuleRoot, []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}})
 		if err != nil {
 			t.Fatal(err)
 		}

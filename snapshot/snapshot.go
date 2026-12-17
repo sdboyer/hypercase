@@ -285,9 +285,9 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 			return unreadable(reg, tested, err)
 		}
 		if tested {
-			roots[h.CorpusRoot] = true
+			roots[h.CorpusRoot.String()] = true
 		}
-		if h.CorpusRoot != c.Rel() {
+		if h.CorpusRoot.String() != c.Rel() {
 			continue
 		}
 		g, err := registry.Parse(data)
