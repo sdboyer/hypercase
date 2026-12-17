@@ -187,6 +187,10 @@ pub struct MarkCount {
 pub struct GoneVariant {
     pub archive: String,
     pub input: String,
+    /// Its name in its archive, as [`Variant::id`](super::Variant::id)
+    /// gives it.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub id: String,
     pub kind: String,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub name: String,
@@ -339,6 +343,9 @@ pub struct Unreached {
 pub struct MemberChange {
     /// The variant, by [`Variant::input`](super::Variant::input).
     pub input: String,
+    /// Its case's address, which a page opens whether the head has the
+    /// case or only the base does.
+    pub address: String,
     /// Its kind, from whichever revision has it, the head first.
     pub kind: String,
     /// Its name, from whichever revision has it, the head first.
@@ -719,6 +726,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
                     ch.gone.push(GoneVariant {
                         archive: input.archive.clone(),
                         input: v.input.clone(),
+                        id: v.id.clone(),
                         kind: v.kind.clone(),
                         name: v.name.clone(),
                     });
@@ -748,6 +756,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
                 gi.variants.push(GoneVariant {
                     archive: input.archive.clone(),
                     input: v.input.clone(),
+                    id: v.id.clone(),
                     kind: v.kind.clone(),
                     name: v.name.clone(),
                 });
@@ -1174,6 +1183,7 @@ fn member_change(
     let (to, hcase) = standing_of(h, variant, test);
     let mut mc = MemberChange {
         input: variant.to_owned(),
+        address: format!("{variant}#{test}"),
         from: from.to_owned(),
         to: to.to_owned(),
         ..MemberChange::default()

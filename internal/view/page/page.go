@@ -30,6 +30,7 @@ import (
 	"github.com/alecthomas/chroma/v2/styles"
 	"github.com/dlclark/regexp2/v2"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -162,7 +163,11 @@ func files(m *view.Model, bound time.Duration) (map[string]map[string]File, erro
 					if listed[r.Archive] == nil {
 						listed[r.Archive] = map[string]bool{}
 					}
-					listed[r.Archive][r.Prefix+"out/"+kase.Test+"/"+inputs] = true
+					in, err := archive.ParseCaseID(r.Input)
+					if err != nil {
+						return nil, err
+					}
+					listed[r.Archive][in.Input().Out(kase.Test, inputs).String()] = true
 				}
 			}
 		}
@@ -188,20 +193,18 @@ func files(m *view.Model, bound time.Duration) (map[string]map[string]File, erro
 // inputs is the name of a case's inputs file.
 const inputs = "inputs"
 
-// isFile reports whether a section is a file a case shows.
+// isFile reports whether a section is a file a case shows: an input's, a
+// product's, or a case's but its outcome and its inputs file.
 func isFile(name string) bool {
-	rest := name
-	for _, kind := range []string{view.HandVariant, view.PerturbationVariant} {
-		if r, ok := strings.CutPrefix(name, kind+"/"); ok {
-			_, rest, _ = strings.Cut(r, "/")
-		}
+	m, err := archive.ParseMember(name)
+	if err != nil {
+		return false
 	}
-	parts := strings.Split(rest, "/")
-	switch parts[0] {
-	case "in", "via":
-		return len(parts) > 1
-	case "out":
-		return len(parts) > 2 && !(len(parts) == 3 && (parts[2] == "outcome" || parts[2] == inputs))
+	switch m.Top() {
+	case archive.In, archive.Via:
+		return true
+	case archive.Out:
+		return m.Path() != archive.OutcomeFile && m.Path() != inputs
 	}
 	return false
 }

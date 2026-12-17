@@ -520,6 +520,9 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		}
 		c.Outputs = outputs(l.Outputs)
 		c.ProductFiles = outputs(l.ProductFiles)
+		if c.File {
+			c.ProductDir = archive.InputID{}.ViaDir(l.Name)
+		}
 	}
 	return tests, codes
 }
@@ -687,7 +690,7 @@ func misplacedGaps(s *snapshot) []Problem {
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
 		}
-		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.c.String() + "#" + ck.test})
+		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.id().String()})
 	}
 	slices.SortFunc(out, func(a, b Problem) int { return cmp.Or(cmp.Compare(a.Where, b.Where), cmp.Compare(a.Case, b.Case)) })
 	return out
@@ -698,9 +701,16 @@ func misplacedGaps(s *snapshot) []Problem {
 func viewRow(s *snapshot, k inputKey, names []string, text func(string) view.Text) view.Row {
 	ca := s.inputs[k]
 	sections := s.sections[archiveKey{corpus: k.corpus, archive: k.archive}]
+	kind := view.Base
+	switch k.in.Kind() {
+	case archive.Variant:
+		kind = view.HandVariant
+	case archive.Perturbation:
+		kind = view.PerturbationVariant
+	}
 	row := view.Row{
-		Input: k.String(), Archive: ca.path, Prefix: k.prefix(),
-		Kind: [...]string{view.Base, view.HandVariant, view.PerturbationVariant}[k.kind], Name: k.name,
+		Input: k.String(), Archive: ca.path, Prefix: k.in.Prefix(),
+		Kind: kind, Name: k.in.Name(),
 		Description: text(ca.description), Flaws: []view.Stated{}, Cases: []view.Case{},
 	}
 	for _, st := range ca.flaws {

@@ -54,7 +54,10 @@ type Selection struct {
 // Selects reports whether sel selects the named section: an
 // update-written one within its limits, whether or not it is part of a
 // case a gap marks.
-func (sel Selection) Selects(section string) bool { return selected(section, sel) }
+func (sel Selection) Selects(section string) bool {
+	m, err := archive.ParseMember(section)
+	return err == nil && selected(m, sel)
+}
 
 // check reports a selection whose test or perturbation is no name, by the
 // naming rule.
@@ -81,9 +84,8 @@ type Result struct {
 // A Gap is a case a gap marks, left in place: one whose sections
 // the selection would otherwise remove.
 type Gap struct {
-	// Input is "" for the base, or variant/<name> or perturbation/<name> for
-	// one of its variants.
-	Input string
+	// Input is the input whose case it is.
+	Input archive.InputID
 	Test  string
 	// Gaps is the section of the gap that marks the case: gaps, for the
 	// base's cases, a perturbation's variant's, and a hand-written
@@ -106,10 +108,11 @@ func Plan(a *archive.Archive, sel Selection) Result {
 	var r Result
 	gaps := map[cases.Case]int{} // each marked case's index in r.Gaps
 	for _, s := range a.Sections {
-		if !selected(s.Name, sel) {
+		m, err := archive.ParseMember(s.Name)
+		if err != nil || !selected(m, sel) {
 			continue
 		}
-		if c, ok := cases.Of(s.Name); ok && !sel.Gaps && cases.Part(s.Name, sel.FileConverters) {
+		if c, ok := cases.Of(m); ok && !sel.Gaps && cases.Part(m, sel.FileConverters) {
 			if m, ok := marked[c]; ok {
 				i, seen := gaps[c]
 				if !seen {
@@ -126,18 +129,17 @@ func Plan(a *archive.Archive, sel Selection) Result {
 	return r
 }
 
-// selected reports whether sel selects the section of the given name: an
+// selected reports whether sel selects a section, by its member: an
 // update-written one, within the selection's limits.
-func selected(name string, sel Selection) bool {
-	if archive.HandWritten(name) {
+func selected(m archive.Member, sel Selection) bool {
+	if m.HandWritten() {
 		return false
 	}
-	kind, cs, _ := archive.SplitInput(name)
-	if sel.Perturbation != "" && (kind != archive.Perturbation || cs != sel.Perturbation) {
+	if sel.Perturbation != "" && m.Input() != archive.PerturbationID(sel.Perturbation) {
 		return false
 	}
 	if sel.Test != "" {
-		if c, ok := cases.Of(name); !ok || c.Test != sel.Test {
+		if c, ok := cases.Of(m); !ok || c.Test != sel.Test {
 			return false
 		}
 	}

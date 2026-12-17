@@ -1225,6 +1225,11 @@ fn gone_variant(archive: &str, input: &str, kind: &str, name: &str) -> GoneVaria
     GoneVariant {
         archive: archive.to_owned(),
         input: input.to_owned(),
+        id: if name.is_empty() {
+            String::new()
+        } else {
+            format!("{kind}/{name}")
+        },
         kind: kind.to_owned(),
         name: name.to_owned(),
     }

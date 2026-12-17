@@ -340,15 +340,12 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	var ended []string // the inputs whose subtests ran and ended before the predicate
 	tests := map[string][]Case{}
 	for _, c := range cases {
-		name := c.Type + "/" + c.Archive
-		if c.Input != "" {
-			name += "/" + c.Input
-		}
+		name := c.inputName()
 		in := byName[name]
 		if in == nil {
 			in = &hypothesisInput{name: name, typ: c.Type, cases: map[string]Case{}}
-			if c.Input != "" {
-				in.base = c.Type + "/" + c.Archive
+			if !c.Input.IsBase() {
+				in.base = archive.NewCaseID(c.Type, c.Archive, archive.InputID{}, "").String()
 			}
 			for _, st := range c.stated {
 				if st.Property == h.property.Name {
@@ -466,7 +463,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 		// where there are some, and otherwise all of them.
 		var names []string
 		for _, d := range dirs {
-			if len(would) == 0 || slices.ContainsFunc(would, func(in string) bool { return strings.HasPrefix(in, d+"/") }) {
+			if len(would) == 0 || slices.ContainsFunc(would, func(in string) bool { id, err := archive.ParseCaseID(in); return err == nil && id.Corpus() == d }) {
 				names = append(names, "testdata/"+d+"/")
 			}
 		}
@@ -647,10 +644,7 @@ func (r *runner) unrunInputs(h *hypothesis, cases []Case) []string {
 	var missing []string
 	seen := map[string]bool{}
 	for _, c := range cases {
-		name := c.Type + "/" + c.Archive
-		if c.Input != "" {
-			name += "/" + c.Input
-		}
+		name := c.inputName()
 		if seen[name] {
 			continue
 		}

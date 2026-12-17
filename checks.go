@@ -74,9 +74,9 @@ type Case struct {
 	Type string
 	// Archive is the archive's name, less .txtar.
 	Archive string
-	// Input names the input within the archive: "" for the archive's base,
-	// or variant/<name> or perturbation/<name> for one of its variants.
-	Input string
+	// Input names the input within the archive: its base, or one of its
+	// variants.
+	Input archive.InputID
 	// Test is the test's name.
 	Test string
 	// Outcome is the case's committed outcome. It is the zero Outcome
@@ -120,6 +120,16 @@ type Case struct {
 	// stated is what the input states of properties, which hypotheses
 	// read, and no corpus check.
 	stated []archive.Statement
+}
+
+// ID is the case's address, as a page's link names it:
+// <Type>/<Archive>, then /<Input> for a variant, then #<Test>.
+func (c Case) ID() archive.CaseID { return archive.NewCaseID(c.Type, c.Archive, c.Input, c.Test) }
+
+// inputName names the case's input, as its subtest does:
+// <Type>/<Archive>, then /<Input> for a variant.
+func (c Case) inputName() string {
+	return archive.NewCaseID(c.Type, c.Archive, c.Input, "").String()
 }
 
 // An Entry is a test as its package's registry records it.
@@ -376,8 +386,8 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 			stating = append(stating, name)
 		}
 		for _, v := range a.Variants() {
-			if v.Kind == archive.Variant && states(v.Properties) {
-				stating = append(stating, name+"/"+v.Input())
+			if v.ID.Kind() == archive.Variant && states(v.Properties) {
+				stating = append(stating, name+"/"+v.ID.String())
 			}
 		}
 	}
@@ -483,21 +493,20 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 				return nil, nil, fmt.Errorf("%s has problems of form:\n%s", r.rel(p), problemList(ps))
 			}
 			type checkedInput struct {
-				input, prefix string
-				kind, name    string // the variant's kind and name, "" for the base
-				flaws         []string
-				properties    []archive.Statement
+				id         archive.InputID
+				flaws      []string
+				properties []archive.Statement
 			}
 			stated, marks := a.Flaws(), casemarks.Marks(a)
 			inputs := []checkedInput{{flaws: stated, properties: a.Properties()}}
 			for _, v := range a.Variants() {
-				c := checkedInput{input: v.Input(), prefix: v.Prefix(), kind: v.Kind, name: v.Name, flaws: v.Flaws, properties: v.Properties}
-				if v.Kind == archive.Perturbation {
-					tr, ok := perturbations[corpus][v.Name]
+				c := checkedInput{id: v.ID, flaws: v.Flaws, properties: v.Properties}
+				if name := v.ID.Name(); v.ID.Kind() == archive.Perturbation {
+					tr, ok := perturbations[corpus][name]
 					if !ok {
-						return nil, nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a perturbation named %s", r.rel(p), v.Input(), corpus, v.Name)
+						return nil, nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a perturbation named %s", r.rel(p), v.ID, corpus, name)
 					}
-					_, declined := a.Section(v.Prefix() + archive.Declined)
+					_, declined := a.Section(v.ID.Section(archive.Declined).String())
 					if declined && !v.Inputs {
 						continue
 					}
@@ -507,7 +516,7 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 						if declined {
 							unrecorded = "The archive's declined section sits beside the variant's inputs, so it records no decline"
 						}
-						return nil, nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.Input(), v.Name, andList(neither), v.Name, unrecorded, v.Name)
+						return nil, nil, fmt.Errorf("%s holds %s, and %s declines the base: the base states %s, which %s neither gives nor keeps. %s: the update of the package that owns %s records it", r.rel(p), v.ID, name, andList(neither), name, unrecorded, name)
 					}
 				}
 				inputs = append(inputs, c)
@@ -515,18 +524,14 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 			for _, c := range inputs {
 				for _, test := range tests {
 					e := test.entry
-					kase := Case{Type: corpus, Archive: name, Input: c.input, Test: e.Name, Entry: e, Path: test.path, Flaws: c.flaws, Files: map[string][]byte{}, Gap: marks[casemarks.Case{Kind: c.kind, Name: c.name, Test: e.Name}].Text, stated: c.properties}
-					for _, s := range a.Sections {
-						if f, ok := strings.CutPrefix(s.Name, c.prefix+archive.Out+"/"+e.Name+"/"); ok {
-							kase.Files[f] = s.Data
-						}
-					}
+					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: e.Name, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: e.Name}].Text, stated: c.properties}
+					kase.Files = committedUnder(a, c.id, archive.Out, e.Name)
 					if e.Kind == "converter" && products[e.Name] {
-						kase.Product = committedUnder(a, c.prefix+archive.Via+"/"+e.Name+"/")
+						kase.Product = committedUnder(a, c.id, archive.Via, e.Name)
 					}
 					if data, ok := kase.Files[archive.OutcomeFile]; ok {
 						if kase.Outcome, err = archive.ParseOutcome(data); err != nil {
-							return nil, nil, fmt.Errorf("%s, %s%s/%s/%s: %v", r.rel(p), c.prefix, archive.Out, e.Name, archive.OutcomeFile, err)
+							return nil, nil, fmt.Errorf("%s, %s: %v", r.rel(p), c.id.Out(e.Name, archive.OutcomeFile), err)
 						}
 					}
 					cases = append(cases, kase)

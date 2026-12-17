@@ -329,24 +329,20 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 // perturbation's variant that no registry owns, which no update writes. c
 // is the case's input.
 func (s *snapshot) note(c inputKey, section string) string {
-	kind, name, rest := archive.SplitInput(section)
-	top, below, _ := strings.Cut(rest, "/")
+	m, err := archive.ParseMember(section)
+	if err != nil {
+		return ""
+	}
+	in := m.Input()
 	switch {
-	case top == archive.Via:
-		converter, _, _ := strings.Cut(below, "/")
-		k := inputKey{corpus: c.corpus, archive: c.archive, kind: base}
-		switch kind {
-		case archive.Variant:
-			k.kind, k.name = variant, name
-		case archive.Perturbation:
-			k.kind, k.name = perturbation, name
-		}
-		ck := caseKey{c: k, test: converter}
+	case m.Top() == archive.Via:
+		converter := m.Test()
+		ck := caseKey{c: inputKey{corpus: c.corpus, archive: c.archive, in: in}, test: converter}
 		if _, marked := s.gaps[ck]; marked && s.cases[ck] != nil {
 			return fmt.Sprintf("The case of %s that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", converter, converter)
 		}
-	case top == archive.In && kind == archive.Perturbation && !s.owned[c.corpus][name]:
-		return fmt.Sprintf("No registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the case read.", name)
+	case m.Top() == archive.In && in.Kind() == archive.Perturbation && !s.owned[c.corpus][in.Name()]:
+		return fmt.Sprintf("No registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the case read.", in.Name())
 	}
 	return ""
 }
@@ -365,7 +361,7 @@ func (s *snapshot) kept(k caseKey, c *caseAt) string {
 	}
 	files := slices.Sorted(maps.Keys(c.files))
 	for _, f := range slices.Sorted(maps.Keys(c.product)) {
-		files = append(files, archive.Via+"/"+k.test+"/"+f)
+		files = append(files, archive.InputID{}.Via(k.test, f).String())
 	}
 	patterns := make([]string, len(test.outputs))
 	for i, o := range test.outputs {

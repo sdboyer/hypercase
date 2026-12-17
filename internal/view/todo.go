@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/sdboyer/hypercase/archive"
 )
 
 // A Todo is what a person has to do about the revision, or, given
@@ -291,7 +293,7 @@ func (t *todoer) add(kind, group string, issue *Segment, files []FileChange, tc 
 	tc.L, tc.R = t.judge(tc, files)
 	tc.Key = tc.Address
 	if tc.Key == "" {
-		tc.Key = kind + " " + group + " " + tc.Input + "#" + tc.Test
+		tc.Key = kind + " " + group + " " + caseAddress(tc.Input, tc.Test)
 	}
 	l := t.list(kind)
 	i := slices.IndexFunc(l.Groups, func(g TodoGroup) bool { return g.Kind == group && issueURL(g.Issue) == issueURL(issue) })
@@ -323,7 +325,7 @@ func (t *todoer) changedCase(hc HypercaseChange, mc MemberChange) TodoCase {
 	tc := TodoCase{Archive: hc.Archive, Name: t.names[hc.Archive], Input: mc.Input, Kind: mc.Kind, Variant: mc.Name, Test: hc.Test, Standing: mc.To}
 	// A page opens a change whether the head has its case or only the
 	// base does.
-	tc.Address = mc.Input + "#" + hc.Test
+	tc.Address = mc.Address
 	return tc
 }
 
@@ -359,7 +361,7 @@ func (t *todoer) judge(tc TodoCase, files []FileChange) (l, r string) {
 		return "", ""
 	}
 	p := kase.Paths[0]
-	product, own := "via/"+tc.Test, "out/"+tc.Test
+	product, own := productStage(tc.Test), ownStage(tc.Test)
 	first := slices.Index(p, own)
 	if i := slices.Index(p, product); i >= 0 {
 		first = i
@@ -368,7 +370,8 @@ func (t *todoer) judge(tc TodoCase, files []FileChange) (l, r string) {
 		return "", ""
 	}
 	r = p[len(p)-1]
-	if len(files) > 0 && strings.HasPrefix(files[0].Path, product+"/") && slices.Contains(p, product) {
+	// A product's changed files are named by the base's via/ names.
+	if len(files) > 0 && strings.HasPrefix(files[0].Path, archive.InputID{}.ViaDir(tc.Test)) && slices.Contains(p, product) {
 		r = product
 	}
 	return p[first-1], r

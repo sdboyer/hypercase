@@ -25,5 +25,7 @@ func registerCorpus() {
 		hypercase.Own(underscored, inTestdata, nestedModule),
 		packagesSuite,
 		corpusRootsSuite,
+		nameListsType,
+		namesSuite,
 	)
 }

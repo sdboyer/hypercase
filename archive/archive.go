@@ -8,6 +8,7 @@ package archive
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -107,19 +108,12 @@ var topLevel = map[string]bool{
 }
 
 // HandWritten reports whether a section of the given name is written by a
-// person and never touched by an update. The answer depends on the name
-// alone.
+// person and never touched by an update, as [Member.HandWritten] says. The
+// answer depends on the name alone. A name [ParseMember] refuses is no
+// section's of an archive the check passes, so it is neither.
 func HandWritten(name string) bool {
-	kind, _, rest := SplitInput(name)
-	if kind == Perturbation {
-		return false
-	}
-	top, _, _ := strings.Cut(rest, "/")
-	switch top {
-	case Out, Via:
-		return false
-	}
-	return true
+	m, err := ParseMember(name)
+	return err == nil && m.HandWritten()
 }
 
 // A Problem is a problem of an archive's form, or of its description.
@@ -141,6 +135,8 @@ func (p Problem) String() string {
 
 // Check reports the problems of the archive's form, in section order. An
 // archive with a problem of form runs no cases, and no update writes it.
+// It takes each section's name apart with [ParseMember], whose refusal is
+// the section's problem.
 func (a *Archive) Check() []Problem {
 	var ps []Problem
 	seen := map[string]bool{}
@@ -151,42 +147,24 @@ func (a *Archive) Check() []Problem {
 			continue
 		}
 		seen[s.Name] = true
-		if !fs.ValidPath(s.Name) || s.Name == "." {
-			ps = append(ps, Problem{Section: s.Name, Msg: "the name is not a valid slash path"})
+		m, err := ParseMember(s.Name)
+		if !errors.Is(err, errNotPath) {
+			names = append(names, s.Name)
+		}
+		if err != nil {
+			ps = append(ps, Problem{Section: s.Name, Msg: err.Error()})
 			continue
 		}
-		names = append(names, s.Name)
-		top, rest, _ := strings.Cut(s.Name, "/")
-		if !topLevel[top] {
-			ps = append(ps, Problem{Section: s.Name, Msg: fmt.Sprintf("%s is not one of the framework's top-level names (%s)", top, topLevelList())})
-			continue
-		}
-		switch top {
-		case In:
-			ps = append(ps, checkIn(s.Name, rest)...)
-		case Out:
-			ps = append(ps, checkOut(s.Name, rest)...)
-		case Via:
-			ps = append(ps, checkVia(s.Name, rest)...)
-		case Flaws, Properties, Gaps:
-			if rest != "" {
-				ps = append(ps, Problem{Section: s.Name, Msg: fmt.Sprintf("%s is one section, with nothing below it", top)})
-				continue
-			}
-			switch top {
-			case Flaws:
-				_, lps := ParseFlawsIn(s.Name, s.Data)
-				ps = append(ps, lps...)
-			case Properties:
-				_, lps := ParsePropertiesIn(s.Name, s.Data)
-				ps = append(ps, lps...)
-			default:
-				_, lps := ParseGapsIn(s.Name, s.Data)
-				ps = append(ps, lps...)
-			}
-		case Variant, Perturbation:
-			kind, name, vrest := SplitInput(s.Name)
-			ps = append(ps, checkVariant(s, kind, name, vrest)...)
+		switch m.Top() {
+		case Flaws:
+			_, lps := ParseFlawsIn(s.Name, s.Data)
+			ps = append(ps, lps...)
+		case Properties:
+			_, lps := ParsePropertiesIn(s.Name, s.Data)
+			ps = append(ps, lps...)
+		case Gaps:
+			_, lps := ParseGapsIn(s.Name, s.Data)
+			ps = append(ps, lps...)
 		}
 	}
 	ps = append(ps, Conflicts(names)...)
@@ -196,64 +174,20 @@ func (a *Archive) Check() []Problem {
 	return ps
 }
 
-// checkIn reports the problems of an input's name: section is the whole
-// name, and rest its part below in/.
-func checkIn(section, rest string) []Problem {
-	tree, file, _ := strings.Cut(rest, "/")
-	prefix := strings.TrimSuffix(section, rest)
-	switch {
-	case file == "":
-		return []Problem{{Section: section, Msg: fmt.Sprintf("an input belongs in a tree, as %s<tree>/<file>", prefix)}}
-	case tree == ParamsTree:
-		return []Problem{{Section: section, Msg: "the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none"}}
-	}
-	return nil
-}
-
-// checkOut reports the problems of an output's name: section is the whole
-// name, and rest its part below out/.
-func checkOut(section, rest string) []Problem {
-	test, file, _ := strings.Cut(rest, "/")
-	if test == "" || file == "" {
-		return []Problem{{Section: section, Msg: fmt.Sprintf("an output belongs under its test, as %s<test>/<file>", strings.TrimSuffix(section, rest))}}
-	}
-	return nil
-}
-
-// checkVia reports the problems of the name of one file of a file
-// converter's product: section is the whole name, and rest its part below
-// via/, empty for a section named via itself. The product is an input view,
-// laid out as an archive's in/ is.
-func checkVia(section, rest string) []Problem {
-	prefix := strings.TrimSuffix(section, rest)
-	if !strings.HasSuffix(prefix, "/") {
-		prefix += "/"
-	}
-	converter, file, _ := strings.Cut(rest, "/")
-	tree, below, _ := strings.Cut(file, "/")
-	switch {
-	case converter == "" || file == "":
-		return []Problem{{Section: section, Msg: fmt.Sprintf("a product belongs under its converter, as %s<converter>/<tree>/<file>", prefix)}}
-	case below == "":
-		return []Problem{{Section: section, Msg: fmt.Sprintf("a product's file belongs in a tree, as %s%s/<tree>/<file>", prefix, converter)}}
-	case tree == ParamsTree:
-		return []Problem{{Section: section, Msg: "the tree name params is reserved in every input view, a product's included"}}
-	}
-	return nil
-}
-
 // CheckVia reports the problems of form that the sections of a file
 // converter's product would have: the product's files are at paths in its
-// input view, and its sections are via/<converter>/<path>, after the prefix
-// of the input's sections. It reports a file outside any tree or in the
-// tree params, and one that is also the directory of another.
-func CheckVia(prefix, converter string, paths []string) []Problem {
+// input view, and its sections are via/<converter>/<path>, in the input
+// id. It reports a file outside any tree or in the tree params, and one
+// that is also the directory of another.
+func CheckVia(id InputID, converter string, paths []string) []Problem {
 	var ps []Problem
 	var names []string
 	for _, p := range paths {
-		name := prefix + Via + "/" + converter + "/" + p
+		name := id.Via(converter, p).String()
 		names = append(names, name)
-		ps = append(ps, checkVia(name, converter+"/"+p)...)
+		if _, err := ParseMember(name); err != nil {
+			ps = append(ps, Problem{Section: name, Msg: err.Error()})
+		}
 	}
 	return append(ps, Conflicts(names)...)
 }
@@ -355,43 +289,42 @@ func (a *Archive) HandWrittenSections() []Section {
 // never on where it sat.
 func (a *Archive) Place() *Archive {
 	type group struct{ hand, in, del, declined, via, out []Section }
-	groups := map[string]*group{}
-	var perturbations []string
+	groups := map[InputID]*group{}
+	var perturbations []InputID
 	for _, s := range a.Sections {
-		kind, name, rest := SplitInput(s.Name)
-		c := ""
-		if kind != "" {
-			c = kind + "/" + name
-		}
-		g := groups[c]
+		// A name the grammar refuses, which only an archive the check
+		// refuses has, sits with the hand-written sections of the input
+		// its first elements name.
+		id, _ := SplitInput(s.Name)
+		g := groups[id]
 		if g == nil {
 			g = &group{}
-			groups[c] = g
-			if kind == Perturbation {
-				perturbations = append(perturbations, c)
+			groups[id] = g
+			if id.Kind() == Perturbation {
+				perturbations = append(perturbations, id)
 			}
 		}
-		top, _, _ := strings.Cut(rest, "/")
+		m, err := ParseMember(s.Name)
 		switch {
-		case HandWritten(s.Name):
+		case err != nil || m.HandWritten():
 			g.hand = append(g.hand, s)
-		case top == In:
+		case m.Top() == In:
 			g.in = append(g.in, s)
-		case rest == Delete:
+		case m.Top() == Delete:
 			g.del = append(g.del, s)
-		case kind == Perturbation && rest == Declined:
+		case m.Top() == Declined:
 			g.declined = append(g.declined, s)
-		case top == Via:
+		case m.Top() == Via:
 			g.via = append(g.via, s)
 		default:
 			g.out = append(g.out, s)
 		}
 	}
-	order := []string{""}
+	order := []InputID{{}}
 	for _, n := range a.variantOrder() {
-		order = append(order, Variant+"/"+n)
+		order = append(order, VariantID(n))
 	}
-	slices.Sort(perturbations)
+	slices.SortFunc(perturbations, InputID.Compare)
 	order = append(order, perturbations...)
 
 	p := &Archive{Comment: a.Comment}

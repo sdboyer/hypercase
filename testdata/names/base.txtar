@@ -1,0 +1,135 @@
+The names of a base's sections: each kind the grammar takes, in/, out/ and
+via/ files and the three single sections, and names it refuses, each for
+one of its rules.
+-- in/names/sections --
+"in/sheet/A1"
+"in/sheet/sub/A1"
+"out/calc/stdout.txt"
+"out/calc/tables/a.csv"
+"out/calc/outcome"
+"via/parse/sheet/A1"
+"via/parse/sheet/sub/A1"
+"flaws"
+"properties"
+"gaps"
+""
+"."
+"in//sheet/A1"
+"./in/sheet/A1"
+"in/sheet/"
+"/in/sheet/A1"
+"about"
+"delete"
+"sheet/A1"
+"in"
+"in/A1"
+"in/params/x"
+"out"
+"out/calc"
+"out//x"
+"via"
+"via/parse"
+"via/parse/A1"
+"via/parse/params/x"
+"flaws/x"
+"gaps/x"
+-- out/names/inputs --
+sections.txt
+  all inputs
+-- out/names/outcome --
+passed
+-- out/names/sections.txt --
+"in/sheet/A1"
+  input: the base
+  top: in
+  path: sheet/A1
+  hand-written
+"in/sheet/sub/A1"
+  input: the base
+  top: in
+  path: sheet/sub/A1
+  hand-written
+"out/calc/stdout.txt"
+  input: the base
+  top: out
+  test: calc
+  path: stdout.txt
+  update-written
+"out/calc/tables/a.csv"
+  input: the base
+  top: out
+  test: calc
+  path: tables/a.csv
+  update-written
+"out/calc/outcome"
+  input: the base
+  top: out
+  test: calc
+  path: outcome
+  update-written
+"via/parse/sheet/A1"
+  input: the base
+  top: via
+  test: parse
+  path: sheet/A1
+  update-written
+"via/parse/sheet/sub/A1"
+  input: the base
+  top: via
+  test: parse
+  path: sheet/sub/A1
+  update-written
+"flaws"
+  input: the base
+  top: flaws
+  hand-written
+"properties"
+  input: the base
+  top: properties
+  hand-written
+"gaps"
+  input: the base
+  top: gaps
+  hand-written
+""
+  refused: the name is not a valid slash path
+"."
+  refused: the name is not a valid slash path
+"in//sheet/A1"
+  refused: the name is not a valid slash path
+"./in/sheet/A1"
+  refused: the name is not a valid slash path
+"in/sheet/"
+  refused: the name is not a valid slash path
+"/in/sheet/A1"
+  refused: the name is not a valid slash path
+"about"
+  refused: about is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
+"delete"
+  refused: delete is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
+"sheet/A1"
+  refused: sheet is not one of the framework's top-level names (flaws, gaps, in, out, perturbation, properties, variant, via)
+"in"
+  refused: an input belongs in a tree, as in<tree>/<file>
+"in/A1"
+  refused: an input belongs in a tree, as in/<tree>/<file>
+"in/params/x"
+  refused: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none
+"out"
+  refused: an output belongs under its test, as out<test>/<file>
+"out/calc"
+  refused: an output belongs under its test, as out/<test>/<file>
+"out//x"
+  refused: the name is not a valid slash path
+"via"
+  refused: a product belongs under its converter, as via/<converter>/<tree>/<file>
+"via/parse"
+  refused: a product belongs under its converter, as via/<converter>/<tree>/<file>
+"via/parse/A1"
+  refused: a product's file belongs in a tree, as via/parse/<tree>/<file>
+"via/parse/params/x"
+  refused: the tree name params is reserved in every input view, a product's included
+"flaws/x"
+  refused: flaws is one section, with nothing below it
+"gaps/x"
+  refused: gaps is one section, with nothing below it

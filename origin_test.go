@@ -203,6 +203,7 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*converter]*co
 		t.Fatalf("%s: the archive has problems: %v", name, ps)
 	}
 	b := a.Base()
+	id := map[string]archive.InputID{"": {}, "variant/v/": archive.VariantID("v"), "perturbation/t/": archive.PerturbationID("t")}[prefix]
 	var committed archive.VariantInput
 	if vs := a.Variants(); len(vs) > 0 {
 		committed = vs[0]
@@ -212,22 +213,22 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*converter]*co
 	case kindBase:
 		from = baseOrigin(b.View())
 	case kindVariant:
-		from = overlayOrigin(b.VariantView(committed), prefix, committed.Overlay)
+		from = overlayOrigin(b.VariantView(committed), id, committed.Overlay)
 	case kindMade:
 		made := map[string][]byte{}
 		for path, data := range view {
 			made[path] = []byte(data)
 		}
-		from = madeOrigin(&plannedVariant{made: made, sections: b.VariantSections(archive.Perturbation, "t", made)}, prefix)
+		from = madeOrigin(&plannedVariant{id: id, made: made, sections: b.VariantSections(id, made)})
 	case kindCommitted:
 		v, problems := b.InputView(committed)
 		if len(problems) > 0 {
 			t.Fatalf("%s: the committed inputs give no view: %v", name, problems)
 		}
-		from = overlayOrigin(v, prefix, committed.Overlay)
+		from = overlayOrigin(v, id, committed.Overlay)
 	}
 	r := &runner{update: update, products: products}
-	c := &anInput{name: "origins/x", archive: "x", prefix: prefix, a: a}
+	c := &anInput{name: "origins/x", archive: "x", id: id, a: a}
 	c.setView(r, p, from, t)
 	_, got, stop := c.state.stage(typ)
 	if stop != nil {
@@ -267,7 +268,7 @@ func TestRangeGrid(t *testing.T) {
 			{Name: "variant/v/delete", Data: []byte("sheet/gone\n")},
 		}}
 		v := a.Variants()[0]
-		o := overlayOrigin(a.Base().VariantView(v), "variant/v/", v.Overlay)
+		o := overlayOrigin(a.Base().VariantView(v), archive.VariantID("v"), v.Overlay)
 		values := []int{-1, 0, 1, 2, n, n + 1}
 		for kind, ps := range paths {
 			for _, path := range ps {

@@ -159,6 +159,10 @@ pub struct Variant {
     /// Its name, as [`Row::input`] gives it, or, for a perturbation that
     /// made no variant, the name its variant would have.
     pub input: String,
+    /// Its name in its archive: empty for the base, or `variant/<name>` or
+    /// `perturbation/<name>`.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub id: String,
     /// [`BASE`], [`HAND_VARIANT`](super::HAND_VARIANT) or
     /// [`PERTURBATION_VARIANT`].
     pub kind: String,
@@ -819,6 +823,7 @@ fn new_input(
         };
         let mut v = Variant {
             input: format!("{}/{PERTURBATION_VARIANT}/{name}", base.input),
+            id: format!("{PERTURBATION_VARIANT}/{name}"),
             kind: PERTURBATION_VARIANT.to_owned(),
             name: name.to_owned(),
             ..Variant::default()
@@ -851,6 +856,7 @@ fn new_input(
 pub(super) fn new_variant(r: &Row, secs: Option<&BTreeMap<&str, &Section>>) -> Variant {
     let mut v = Variant {
         input: r.input.clone(),
+        id: r.prefix.trim_end_matches('/').to_owned(),
         kind: r.kind.clone(),
         name: r.name.clone(),
         ..Variant::default()

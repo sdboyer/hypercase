@@ -505,6 +505,7 @@
       "to": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
       "goType": "github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.CSV -> github.com/sdboyer/hypercase/walkthrough/sheets/step11/sheetcorpus.Sheet",
       "file": true,
+      "productDir": "via/import/",
       "corpora": [
         "csv"
       ],
@@ -18960,6 +18961,7 @@
               },
               {
                 "input": "sheet/blank/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
@@ -18970,6 +18972,7 @@
               },
               {
                 "input": "sheet/blank/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
@@ -19223,6 +19226,7 @@
               },
               {
                 "input": "sheet/directory/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
@@ -19233,6 +19237,7 @@
               },
               {
                 "input": "sheet/directory/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
@@ -19486,6 +19491,7 @@
               },
               {
                 "input": "sheet/divide/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "files": [
@@ -19506,6 +19512,7 @@
               },
               {
                 "input": "sheet/divide/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "files": [
@@ -19744,6 +19751,7 @@
               },
               {
                 "input": "sheet/last-row/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
@@ -19754,6 +19762,7 @@
               },
               {
                 "input": "sheet/last-row/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
@@ -19991,6 +20000,7 @@
               },
               {
                 "input": "sheet/last-row-ref/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
@@ -20001,6 +20011,7 @@
               },
               {
                 "input": "sheet/last-row-ref/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
@@ -20242,6 +20253,7 @@
               },
               {
                 "input": "sheet/loop/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "files": [
@@ -20258,6 +20270,7 @@
               },
               {
                 "input": "sheet/loop/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "files": [
@@ -20496,6 +20509,7 @@
               },
               {
                 "input": "sheet/missing/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
@@ -20506,6 +20520,7 @@
               },
               {
                 "input": "sheet/missing/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "files": [
@@ -20743,6 +20758,7 @@
               },
               {
                 "input": "sheet/negative/variant/doubled",
+                "id": "variant/doubled",
                 "kind": "variant",
                 "name": "doubled",
                 "files": [
@@ -20759,6 +20775,7 @@
               },
               {
                 "input": "sheet/negative/variant/summed",
+                "id": "variant/summed",
                 "kind": "variant",
                 "name": "summed",
                 "files": [
@@ -20779,6 +20796,7 @@
               },
               {
                 "input": "sheet/negative/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "files": [
@@ -20791,6 +20809,7 @@
               },
               {
                 "input": "sheet/negative/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "files": [
@@ -21083,6 +21102,7 @@
               },
               {
                 "input": "sheet/notes/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
@@ -21093,6 +21113,7 @@
               },
               {
                 "input": "sheet/notes/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
@@ -21342,6 +21363,7 @@
               },
               {
                 "input": "sheet/notes-directory/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
@@ -21352,6 +21374,7 @@
               },
               {
                 "input": "sheet/notes-directory/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
@@ -21605,6 +21628,7 @@
               },
               {
                 "input": "sheet/prices/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "files": [
@@ -21625,6 +21649,7 @@
               },
               {
                 "input": "sheet/prices/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "files": [
@@ -21875,6 +21900,7 @@
               },
               {
                 "input": "sheet/stray/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "declined": {
@@ -21885,6 +21911,7 @@
               },
               {
                 "input": "sheet/stray/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "declined": {
@@ -22134,6 +22161,7 @@
               },
               {
                 "input": "sheet/twice/variant/cycle",
+                "id": "variant/cycle",
                 "kind": "variant",
                 "name": "cycle",
                 "files": [
@@ -22150,6 +22178,7 @@
               },
               {
                 "input": "sheet/twice/variant/missing",
+                "id": "variant/missing",
                 "kind": "variant",
                 "name": "missing",
                 "files": [
@@ -22164,6 +22193,7 @@
               },
               {
                 "input": "sheet/twice/perturbation/looped",
+                "id": "perturbation/looped",
                 "kind": "perturbation",
                 "name": "looped",
                 "files": [
@@ -22180,6 +22210,7 @@
               },
               {
                 "input": "sheet/twice/perturbation/renamed",
+                "id": "perturbation/renamed",
                 "kind": "perturbation",
                 "name": "renamed",
                 "files": [

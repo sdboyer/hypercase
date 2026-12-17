@@ -60,6 +60,12 @@
           "owned": true
         }
       ]
+    },
+    {
+      "dir": "names",
+      "description": "Lists of the names an archive's parts have, under in/names/, one name a line, each a Go string literal: sections, the names of sections; inputs, the names of inputs within an archive; and addresses, the addresses of cases.",
+      "goType": "github.com/sdboyer/hypercase_test.NameLists",
+      "perturbations": []
     }
   ],
   "converters": [],
@@ -82,6 +88,39 @@
         {
           "pattern": "registries.txt",
           "description": "Each registry the readers find in the tree, the corpus root it records, and whether the run and the readers each take it, with the corpus root's directory, or refuse it, and why.",
+          "inputs": "all"
+        }
+      ],
+      "classifier": null
+    },
+    {
+      "name": "names",
+      "description": "Takes each name of each list apart with the one parser of its kind, archive.ParseMember for a section's, archive.ParseInput for an input's and archive.ParseCaseID for a case's address, and records the parts, or the parser's refusal. It fails where a name the parser takes writes back as anything but itself.",
+      "consumes": "github.com/sdboyer/hypercase_test.NameLists",
+      "corpora": [
+        "names"
+      ],
+      "paths": [
+        {
+          "corpus": "names",
+          "converters": []
+        }
+      ],
+      "probe": false,
+      "outputs": [
+        {
+          "pattern": "addresses.txt",
+          "description": "Each address of the addresses list, with its corpus, its archive, its input and its test, where it has one; or why it is no case's address.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "inputs.txt",
+          "description": "Each name of the inputs list, with the input it names and the prefix of that input's sections; or why it names none.",
+          "inputs": "all"
+        },
+        {
+          "pattern": "sections.txt",
+          "description": "Each name of the sections list, with its input, its top-level name, its test or converter and its path, where it has them, and whether it is hand-written; or why the grammar refuses it.",
           "inputs": "all"
         }
       ],

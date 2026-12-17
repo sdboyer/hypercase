@@ -132,10 +132,12 @@ type MarkCount struct {
 }
 
 // A GoneVariant is a variant of an input that only the base has, or a
-// perturbation only the base has that made no variant there.
+// perturbation only the base has that made no variant there. ID is its
+// name in its archive, as Variant.ID gives it.
 type GoneVariant struct {
 	Archive string `json:"archive"`
 	Input   string `json:"input"`
+	ID      string `json:"id,omitempty"`
 	Kind    string `json:"kind"`
 	Name    string `json:"name,omitempty"`
 }
@@ -253,10 +255,13 @@ type Unreached struct {
 // A MemberChange is one variant of a hypercase that changed.
 type MemberChange struct {
 	// Input is the variant, by Variant.Input, and Kind and Name its kind and
-	// name, from whichever revision has it, the head first.
-	Input string `json:"input"`
-	Kind  string `json:"kind"`
-	Name  string `json:"name,omitempty"`
+	// name, from whichever revision has it, the head first. Address is
+	// its case's address, which a page opens whether the head has the case
+	// or only the base does.
+	Input   string `json:"input"`
+	Address string `json:"address"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name,omitempty"`
 	// Kinds are the kinds of its change, in Kinds' order, and Mark how its
 	// case stands at the head, as changeMark says.
 	Kinds []string `json:"kinds"`
@@ -533,7 +538,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 			}
 			for _, v := range bin.Variants {
 				if variantOf(&in, v.Input) < 0 {
-					ch.Gone = append(ch.Gone, GoneVariant{Archive: in.Archive, Input: v.Input, Kind: v.Kind, Name: v.Name})
+					ch.Gone = append(ch.Gone, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name})
 				}
 			}
 		}
@@ -551,7 +556,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 			}
 			gi := GoneInput{Corpus: in.Corpus, Archive: in.Archive, Name: in.Name, Type: g.Type, Variants: []GoneVariant{}}
 			for _, v := range in.Variants {
-				gi.Variants = append(gi.Variants, GoneVariant{Archive: in.Archive, Input: v.Input, Kind: v.Kind, Name: v.Name})
+				gi.Variants = append(gi.Variants, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name})
 			}
 			ch.Inputs = append(ch.Inputs, gi)
 		}
@@ -806,7 +811,7 @@ func (ch *Changes) layout(hm *Matrix, ra reachedAt) {
 		for _, in := range g.Inputs {
 			var vs []GoneVariant
 			for _, v := range in.Variants {
-				vs = append(vs, GoneVariant{Archive: in.Archive, Input: v.Input, Kind: v.Kind, Name: v.Name})
+				vs = append(vs, GoneVariant{Archive: in.Archive, Input: v.Input, ID: v.ID, Kind: v.Kind, Name: v.Name})
 			}
 			io := inputOrder(in.Archive, false, vs, goneOf[in.Archive])
 			io.New = newInput[in.Archive]
@@ -930,7 +935,7 @@ func standingOf(s side, variant, test string) (string, *Case) {
 func memberChange(variant, test string, b, h side, cases map[[2]string]CaseChange) (MemberChange, bool) {
 	from, bcase := standingOf(b, variant, test)
 	to, hcase := standingOf(h, variant, test)
-	mc := MemberChange{Input: variant, From: from, To: to, Kinds: []string{}, FromGap: Text{}, ToGap: Text{}, Files: []FileChange{}}
+	mc := MemberChange{Input: variant, Address: caseAddress(variant, test), From: from, To: to, Kinds: []string{}, FromGap: Text{}, ToGap: Text{}, Files: []FileChange{}}
 	for _, s := range []side{h, b} {
 		if s.input == nil {
 			continue

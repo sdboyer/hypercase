@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -141,6 +142,9 @@ type Variant struct {
 	// Input is its name, as Row.Input gives it, or, for a perturbation
 	// that made no variant, the name its variant would have.
 	Input string `json:"input"`
+	// ID is its name in its archive: "" for the base, or variant/<name> or
+	// perturbation/<name>, as archive.InputID gives it.
+	ID string `json:"id,omitempty"`
 	// Kind is Base, HandVariant or PerturbationVariant, and Name a variant's
 	// name.
 	Kind string `json:"kind"`
@@ -656,7 +660,7 @@ func newInputs(g graph, corpus Corpus, tests []string, decls map[string]Test, se
 }
 
 func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[string]Test, secs map[string]Section) Input {
-	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: archiveName(rows[0].Archive), Variants: []Variant{}, Hypercases: []Hypercase{}}
+	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: rowInput(rows[0].Input).Archive(), Variants: []Variant{}, Hypercases: []Hypercase{}}
 	var base *Row
 	made := map[string]*Row{}
 	for i, r := range rows {
@@ -671,7 +675,7 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 	// a perturbation that made no variant.
 	var vrows []*Row
 	add := func(r *Row) {
-		in.Variants = append(in.Variants, newVariant(r, secs))
+		in.Variants = append(in.Variants, newVariant(r, rowInput(r.Input).Input(), secs))
 		vrows = append(vrows, r)
 	}
 	for i, r := range rows {
@@ -696,9 +700,10 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 		if base == nil {
 			continue
 		}
-		v := Variant{Input: base.Input + "/" + PerturbationVariant + "/" + name, Kind: PerturbationVariant, Name: name, Files: []InputFile{}, Deleted: []string{}}
+		b, id := rowInput(base.Input), archive.PerturbationID(name)
+		v := Variant{Input: archive.NewCaseID(b.Corpus(), b.Archive(), id, "").String(), ID: id.String(), Kind: PerturbationVariant, Name: name, Files: []InputFile{}, Deleted: []string{}}
 		// Only the owner's update writes a declined section.
-		d, ok := secs[PerturbationVariant+"/"+name+"/declined"]
+		d, ok := secs[id.Section(archive.Declined).String()]
 		switch {
 		case ok:
 			v.Declined = &Declined{Reason: strings.TrimSpace(sectionText(d))}
@@ -716,25 +721,29 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 	return in
 }
 
-// newVariant returns the variant of an input's row, with its input view.
-func newVariant(r *Row, secs map[string]Section) Variant {
-	v := Variant{Input: r.Input, Kind: r.Kind, Name: r.Name, Files: []InputFile{}, Deleted: []string{}}
-	files := map[string]string{}
+// newVariant returns the variant of an input's row, with its input view:
+// in, the row's input, or the base's for an empty row.
+func newVariant(r *Row, in archive.InputID, secs map[string]Section) Variant {
+	v := Variant{Input: r.Input, ID: in.String(), Kind: r.Kind, Name: r.Name, Files: []InputFile{}, Deleted: []string{}}
+	own := map[archive.InputID]map[string]string{} // input → path → section
 	for name := range secs {
-		if p, ok := strings.CutPrefix(name, "in/"); ok {
-			files[p] = name
+		if m, err := archive.ParseMember(name); err == nil && m.Top() == archive.In {
+			if own[m.Input()] == nil {
+				own[m.Input()] = map[string]string{}
+			}
+			own[m.Input()][m.Path()] = name
 		}
 	}
+	files := maps.Clone(own[archive.InputID{}])
+	if files == nil {
+		files = map[string]string{}
+	}
 	base := maps.Clone(files)
-	if r.Prefix != "" {
+	if !in.IsBase() {
 		// As a run makes a variant's view: its in/ laid over the base's,
 		// then each line of its delete section, as written, removed.
-		for name := range secs {
-			if p, ok := strings.CutPrefix(name, r.Prefix+"in/"); ok {
-				files[p] = name
-			}
-		}
-		if d := sectionText(secs[r.Prefix+"delete"]); d != "" {
+		maps.Copy(files, own[in])
+		if d := sectionText(secs[in.Section(archive.Delete).String()]); d != "" {
 			for _, line := range strings.Split(strings.TrimSuffix(d, "\n"), "\n") {
 				delete(files, line)
 			}
@@ -765,9 +774,20 @@ func sectionText(s Section) string {
 	return strings.ToValidUTF8(string(b), "\uFFFD")
 }
 
-// archiveName is an archive's name: its path's last element, less .txtar.
-func archiveName(p string) string {
-	return strings.TrimSuffix(p[strings.LastIndex(p, "/")+1:], ".txtar")
+// rowInput parses an input's address, as a Row's Input gives it.
+func rowInput(address string) archive.CaseID {
+	id, err := archive.ParseCaseID(address)
+	if err != nil {
+		panic("view: " + err.Error()) // the loader writes it
+	}
+	return id
+}
+
+// caseAddress is the address of the case of test in the input of the
+// given address, or the input's own for no test.
+func caseAddress(input, test string) string {
+	in := rowInput(input)
+	return archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), test).String()
 }
 
 // mergeKey joins a standing, its reason and what the reason is about.

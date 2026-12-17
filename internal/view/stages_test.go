@@ -213,15 +213,15 @@ func TestStageSame(t *testing.T) {
 	t.Parallel()
 	m := layouts()
 	m.Archives[0].Sections = append(m.Archives[0].Sections,
-		Section{Name: "in/bin", Data: "AAE=", Base64: true}, Section{Name: "variant/wide/in/bin", Data: "AAI=", Base64: true},
-		Section{Name: "variant/wide/in/new.bin", Data: "AAM=", Base64: true})
+		Section{Name: "in/bin/a", Data: "AAE=", Base64: true}, Section{Name: "variant/wide/in/bin/a", Data: "AAI=", Base64: true},
+		Section{Name: "variant/wide/in/bin/new", Data: "AAM=", Base64: true})
 	m.AddStages()
 	wide := m.Corpora[0].Rows[1]
 	got := stageOf(t, wide, "variant/wide").Same
 	none := LineDiff{Added: [][2]int{}, Removed: []Removed{}}
 	want := []StageDiff{{Stage: "in", Files: []FileDiff{
-		{Path: "bin", How: "changed", Diff: none},
-		{Path: "new.bin", How: "added", Diff: none},
+		{Path: "bin/a", How: "changed", Diff: none},
+		{Path: "bin/new", How: "added", Diff: none},
 		{Path: "sheet/B1", How: "changed", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"4"}}}}},
 		{Path: "sheet/D1", How: "added", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{}}},
 	}}}

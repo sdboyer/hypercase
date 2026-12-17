@@ -454,7 +454,7 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 		onceDiffs(ch.Files)
 		var product string
 		if leftOut {
-			product = archive.Via + "/" + k.test + "/"
+			product = archive.InputID{}.ViaDir(k.test)
 		}
 		var ia, ib *inputsFile
 		if ca != nil {
@@ -520,7 +520,7 @@ func fileChanges(snaps [2]*snapshot, k caseKey, products bool) []FileChange {
 	if !products {
 		product = [2]map[string][]byte{}
 	}
-	return append(changedFiles(snaps, cases, k, files, ""), changedFiles(snaps, cases, k, product, archive.Via+"/"+k.test+"/")...)
+	return append(changedFiles(snaps, cases, k, files, ""), changedFiles(snaps, cases, k, product, archive.InputID{}.ViaDir(k.test))...)
 }
 
 // changedFiles returns the files that differ between two revisions' sets

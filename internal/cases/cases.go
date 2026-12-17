@@ -10,50 +10,44 @@ package cases
 
 import (
 	"bytes"
-	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
 )
 
-// A Case names a case by its input and its test. Kind and Name are "" for
-// the base's cases.
-type Case struct{ Kind, Name, Test string }
-
-// Of returns the case the named section's name gives, that of a test's
-// out/<test>/… or via/<test>/… in any input, and whether it gives one.
-func Of(section string) (Case, bool) {
-	kind, name, rest := archive.SplitInput(section)
-	top, below, ok := strings.Cut(rest, "/")
-	if !ok || (top != archive.Out && top != archive.Via) {
-		return Case{}, false
-	}
-	test, _, _ := strings.Cut(below, "/")
-	return Case{kind, name, test}, true
+// A Case names a case by its input and its test.
+type Case struct {
+	Input archive.InputID
+	Test  string
 }
 
-// Part reports whether the named section, one whose name gives a case, is
+// Of returns the case a section gives, by its member: that of a test's
+// out/<test>/… or via/<test>/… in any input, and whether it gives one.
+func Of(m archive.Member) (Case, bool) {
+	if m.Top() != archive.Out && m.Top() != archive.Via {
+		return Case{}, false
+	}
+	return Case{Input: m.Input(), Test: m.Test()}, true
+}
+
+// Part reports whether a section, by its member, one that gives a case, is
 // part of that case. An out/<test>/… is. A via/<test>/… is a file
 // converter's product, part of the converter's case and of no other test's,
 // so it is unless fileConverters gives its test false. fileConverters says,
 // of the tests over the archive's corpus that the caller knows, which are
 // file converters. A test it doesn't hold may be a file converter, so a
 // via/ of one is part of its case; nil knows no test.
-func Part(section string, fileConverters map[string]bool) bool {
-	_, _, rest := archive.SplitInput(section)
-	test, ok := strings.CutPrefix(rest, archive.Via+"/")
-	if !ok {
+func Part(m archive.Member, fileConverters map[string]bool) bool {
+	if m.Top() != archive.Via {
 		return true
 	}
-	test, _, _ = strings.Cut(test, "/")
-	file, known := fileConverters[test]
+	file, known := fileConverters[m.Test()]
 	return file || !known
 }
 
 // A Mark is the gap that marks a case.
 type Mark struct {
-	// Input is "" for the base, or variant/<name> or perturbation/<name> for
-	// one of its variants.
-	Input string
+	// Input is the input whose case it marks.
+	Input archive.InputID
 	// Gaps is the section that holds the gap: gaps, for the base's cases,
 	// a perturbation's variant's, and a hand-written variant's that a
 	// variant/* gap marks, or variant/<name>/gaps, for a hand-written
@@ -77,54 +71,53 @@ type Mark struct {
 func Marks(a *archive.Archive) map[Case]Mark {
 	m := map[Case]Mark{}
 	var shared []archive.Gap
+	baseGaps := archive.InputID{}.Section(archive.Gaps).String()
 	for _, g := range a.Gaps() {
-		c, cs := Case{Test: g.Test}, ""
+		c := Case{Test: g.Test}
 		switch {
 		case g.Variants:
 			shared = append(shared, g)
 			continue
 		case g.Perturbation != "":
-			c.Kind, c.Name = archive.Perturbation, g.Perturbation
-			cs = archive.Perturbation + "/" + g.Perturbation
+			c.Input = archive.PerturbationID(g.Perturbation)
 		}
-		m[c] = Mark{Input: cs, Gaps: archive.Gaps, Line: g.Line, Text: g.Text}
+		m[c] = Mark{Input: c.Input, Gaps: baseGaps, Line: g.Line, Text: g.Text}
 	}
 	for _, v := range a.Variants() {
-		if v.Kind != archive.Variant {
+		if v.ID.Kind() != archive.Variant {
 			continue
 		}
 		for _, g := range v.Gaps {
-			m[Case{archive.Variant, v.Name, g.Test}] = Mark{Input: v.Input(), Gaps: v.Prefix() + archive.Gaps, Line: g.Line, Text: g.Text}
+			m[Case{v.ID, g.Test}] = Mark{Input: v.ID, Gaps: v.ID.Section(archive.Gaps).String(), Line: g.Line, Text: g.Text}
 		}
 		for _, g := range shared {
-			c := Case{archive.Variant, v.Name, g.Test}
+			c := Case{v.ID, g.Test}
 			if _, own := m[c]; own {
 				continue
 			}
-			base, ok := a.Section(archive.Out + "/" + g.Test + "/" + archive.FailureFile)
-			if ok && CommitsFailure(a, v.Prefix(), g.Test, base) {
-				m[c] = Mark{Input: v.Input(), Gaps: archive.Gaps, Line: g.Line, Text: g.Text}
+			base, ok := a.Section(archive.InputID{}.Out(g.Test, archive.FailureFile).String())
+			if ok && CommitsFailure(a, v.ID, g.Test, base) {
+				m[c] = Mark{Input: v.ID, Gaps: baseGaps, Line: g.Line, Text: g.Text}
 			}
 		}
 	}
 	return m
 }
 
-// CommitsFailure reports whether the input whose sections' names start
-// with prefix commits, for its case of test, a failure file that is want,
-// byte for byte, and no outcome that says panicked: whether a variant/*
-// line of the base's marks the case, as the archive commits it, where the
-// input's own gaps don't and want is the base's failure. The run reads a
-// case whose test didn't run the same way.
-func CommitsFailure(a *archive.Archive, prefix, test string, want []byte) bool {
-	got, ok := a.Section(prefix + archive.Out + "/" + test + "/" + archive.FailureFile)
-	return ok && bytes.Equal(got, want) && !CommitsPanic(a, prefix, test)
+// CommitsFailure reports whether the input commits, for its case of test,
+// a failure file that is want, byte for byte, and no outcome that says
+// panicked: whether a variant/* line of the base's marks the case, as the
+// archive commits it, where the input's own gaps don't and want is the
+// base's failure. The run reads a case whose test didn't run the same way.
+func CommitsFailure(a *archive.Archive, in archive.InputID, test string, want []byte) bool {
+	got, ok := a.Section(in.Out(test, archive.FailureFile).String())
+	return ok && bytes.Equal(got, want) && !CommitsPanic(a, in, test)
 }
 
-// CommitsPanic reports whether the input whose sections' names start with
-// prefix commits, for its case of test, an outcome that says panicked.
-func CommitsPanic(a *archive.Archive, prefix, test string) bool {
-	data, ok := a.Section(prefix + archive.Out + "/" + test + "/" + archive.OutcomeFile)
+// CommitsPanic reports whether the input commits, for its case of test, an
+// outcome that says panicked.
+func CommitsPanic(a *archive.Archive, in archive.InputID, test string) bool {
+	data, ok := a.Section(in.Out(test, archive.OutcomeFile).String())
 	if !ok {
 		return false
 	}

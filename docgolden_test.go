@@ -270,15 +270,15 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 		inputs = append(inputs, a.Variants()...)
 		for _, v := range inputs {
 			prefix, label := "", name
-			if v.Kind != "" {
-				prefix, label = v.Prefix(), name+"/"+v.Input()
+			if !v.ID.IsBase() {
+				prefix, label = v.ID.Prefix(), name+"/"+v.ID.String()
 			}
 			row := []string{label}
 			_, declined := a.Section(prefix + archive.Declined)
-			if v.Kind == archive.Perturbation && !v.Inputs && !declined {
-				return nil, fmt.Errorf("%s: %s has neither inputs nor a declined section, so the update has yet to write it", p, v.Input())
+			if v.ID.Kind() == archive.Perturbation && !v.Inputs && !declined {
+				return nil, fmt.Errorf("%s: %s has neither inputs nor a declined section, so the update has yet to write it", p, v.ID)
 			}
-			if v.Kind == archive.Perturbation && !v.Inputs {
+			if v.ID.Kind() == archive.Perturbation && !v.Inputs {
 				for range tests {
 					row = append(row, archive.Declined)
 				}
@@ -338,11 +338,11 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 // base's, which also marks its perturbations' variants.
 func docMarked(a *archive.Archive, v archive.VariantInput, test string) bool {
 	gaps, perturbation := a.Gaps(), ""
-	switch v.Kind {
+	switch v.ID.Kind() {
 	case archive.Variant:
 		gaps = v.Gaps
 	case archive.Perturbation:
-		perturbation = v.Name
+		perturbation = v.ID.Name()
 	}
 	for _, g := range gaps {
 		if g.Perturbation == perturbation && g.Test == test {

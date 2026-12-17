@@ -94,8 +94,8 @@ var casesCheck = hypercase.Check{
 		var out []string
 		for _, c := range cases {
 			name := c.Type + "/" + c.Archive
-			if c.Input != "" {
-				name += "/" + c.Input
+			if !c.Input.IsBase() {
+				name += "/" + c.Input.String()
 			}
 			outcome := c.Outcome.Line()
 			if c.Outcome.State == "" {
@@ -149,8 +149,8 @@ var locatedCheck = hypercase.Check{
 		var findings, unlocated []string
 		for _, c := range cases {
 			name := c.Type + "/" + c.Archive
-			if c.Input != "" {
-				name += "/" + c.Input
+			if !c.Input.IsBase() {
+				name += "/" + c.Input.String()
 			}
 			name += " " + c.Test
 			switch {
@@ -187,8 +187,8 @@ var locatedEcho = func() hypercase.Suite[Script] {
 // if any.
 func inputOf(c hypercase.Case) string {
 	name := c.Type + "/" + c.Archive
-	if c.Input != "" {
-		name += "/" + c.Input
+	if !c.Input.IsBase() {
+		name += "/" + c.Input.String()
 	}
 	return name
 }

@@ -7,7 +7,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
@@ -156,62 +155,66 @@ func (r *runner) checkStatements(t *testing.T) {
 // the product the cases read under the converter's via/.
 type origin struct {
 	view fs.FS
-	// dir is the prefix of the sections of the view's files but its own:
-	// in/, or, past a file converter, its product's,
-	// <prefix>via/<converter>/.
-	dir string
-	// over is the prefix of a variant's own in/ sections, <prefix>in/,
-	// and own the paths of the files they hold.
-	over string
+	// files is the input whose sections commit the view's files but a
+	// variant's own: the base, under its in/, or, past a file converter,
+	// the input whose via/<converter>/ commits the product, converter
+	// naming the converter.
+	files     archive.InputID
+	converter string
+	// over is the variant whose own in/ sections commit its own files, and
+	// own the paths of those files.
+	over archive.InputID
 	own  map[string]bool
 }
 
-// section names the section that holds a file of the view.
+// section names the section that commits a file of the view.
 func (o *origin) section(p string) string {
-	if o.own[p] {
-		return o.over + p
+	switch {
+	case o.own[p]:
+		return o.over.In(p).String()
+	case o.converter != "":
+		return o.files.Via(o.converter, p).String()
 	}
-	return o.dir + p
+	return o.files.In(p).String()
 }
 
 // baseOrigin is the origin of a base's input view.
 func baseOrigin(view fs.FS) *origin {
-	return &origin{view: view, dir: archive.In + "/"}
+	return &origin{view: view}
 }
 
-// overlayOrigin is the origin of the view of a variant whose sections
-// start with prefix, laid over the base: its own files are the paths of
-// overlay. A hand-written variant's are its in/ sections' paths, a file
-// that holds the base's bytes among them, and so are a perturbation's whose
-// inputs a normal run reads.
-func overlayOrigin(view fs.FS, prefix string, overlay map[string][]byte) *origin {
+// overlayOrigin is the origin of the view of the variant in, laid over the
+// base: its own files are the paths of overlay. A hand-written variant's
+// are its in/ sections' paths, a file of the base's bytes among them, and
+// so are a perturbation's whose inputs a normal run reads.
+func overlayOrigin(view fs.FS, in archive.InputID, overlay map[string][]byte) *origin {
 	own := map[string]bool{}
 	for p := range overlay {
 		own[p] = true
 	}
-	return &origin{view: view, dir: archive.In + "/", over: prefix + archive.In + "/", own: own}
+	return &origin{view: view, over: in, own: own}
 }
 
 // madeOrigin is the origin of the view a perturbation makes, which an update
 // stages its variant on, as do the normal runs of a variant whose archive
-// holds none of its inputs: its own files are those the sections that
-// record it hold, the paths whose bytes differ from the base's or that
+// commits none of its inputs: its own files are those the sections that
+// record it commit, the paths whose bytes differ from the base's or that
 // the base lacks. A file the perturbation makes with the base's bytes is the
 // base's.
-func madeOrigin(v *plannedVariant, prefix string) *origin {
+func madeOrigin(v *plannedVariant) *origin {
 	own := map[string]bool{}
 	for _, s := range v.sections {
-		if p, ok := strings.CutPrefix(s.Name, prefix+archive.In+"/"); ok {
-			own[p] = true
+		if m, err := archive.ParseMember(s.Name); err == nil && m.Top() == archive.In {
+			own[m.Path()] = true
 		}
 	}
-	return &origin{view: archive.NewFS(v.made), dir: archive.In + "/", over: prefix + archive.In + "/", own: own}
+	return &origin{view: archive.NewFS(v.made), over: v.id, own: own}
 }
 
-// viaOrigin is the origin of a file converter's product, in an input whose
-// sections start with prefix: every file is under its via/.
-func viaOrigin(l *converter, prefix string, product map[string][]byte) *origin {
-	return &origin{view: archive.NewFS(product), dir: l.viaDir(prefix)}
+// viaOrigin is the origin of a file converter's product, in the input in:
+// every file is under its via/.
+func viaOrigin(l *converter, in archive.InputID, product map[string][]byte) *origin {
+	return &origin{view: archive.NewFS(product), files: in, converter: l.name}
 }
 
 // A rangeFault is what keeps a range from naming lines of the input view.
@@ -354,7 +357,7 @@ func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, fil
 	if lr != nil {
 		l := test.converter
 		for _, p := range slices.Sorted(maps.Keys(lr.product)) {
-			each = append(each, mapped{rel: p, section: l.viaDir(c.prefix) + p, product: true, decl: declaration(l.product, p)})
+			each = append(each, mapped{rel: p, section: c.via(l, p), product: true, decl: declaration(l.product, p)})
 		}
 	}
 	for _, f := range each {
@@ -371,7 +374,7 @@ func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, fil
 	for _, f := range each {
 		m := revmap.File{Path: f.rel}
 		if f.product {
-			m.Path = test.converter.viaDir("") + f.rel
+			m.Path = archive.InputID{}.Via(test.converter.name, f.rel).String()
 		}
 		var ranges []decl.Range
 		// says names the declaration whose Inputs gave the ranges, and fix

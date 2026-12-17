@@ -186,7 +186,7 @@ func observeTo(path string) {
 			view = res.origin.view
 		}
 		write(Observed{
-			Record: "case", Update: r.update, Pkg: r.rel(r.pkgDir), Input: c.name, Prefix: c.prefix, Test: test.name,
+			Record: "case", Update: r.update, Pkg: r.rel(r.pkgDir), Input: c.name, Prefix: c.id.Prefix(), Test: test.name,
 			Fate: FateString(res.fate), Ran: res.ran, Writable: res.writable, Files: strs(res.files),
 			Via: res.via, Product: strs(res.product), MarkedWithFiles: c.committed(test).markedWithFiles(marked),
 			OnValue: res.onValue, View: files(view), Root: files(c.state.origin.view), Path: path, Failed: failed,
@@ -194,7 +194,7 @@ func observeTo(path string) {
 	}
 	observe.note = func(st *staging, n note, closing string, cl claims) {
 		o := Observed{
-			Record: "note", Update: st.r.update, Pkg: st.r.rel(st.r.pkgDir), Input: st.c.name, Prefix: st.c.prefix,
+			Record: "note", Update: st.r.update, Pkg: st.r.rel(st.r.pkgDir), Input: st.c.name, Prefix: st.c.id.Prefix(),
 			Kind: int(n.kind), File: n.file, Body: n.body, Closing: closing, Default: st.text(n, n.def), MarkedWithFiles: st.markedWithFiles,
 			Claims: &cl, Declined: st.declined,
 		}
@@ -214,7 +214,7 @@ func observeTo(path string) {
 	observe.converter = func(s *inputState, l *converter) {
 		r := s.r
 		write(Observed{
-			Record: "converter", Update: r.update, Pkg: r.rel(r.pkgDir), Input: s.c.name, Prefix: s.c.prefix,
+			Record: "converter", Update: r.update, Pkg: r.rel(r.pkgDir), Input: s.c.name, Prefix: s.c.id.Prefix(),
 			Converter: l.name, AsUpdate: s.update && !r.update,
 		})
 	}

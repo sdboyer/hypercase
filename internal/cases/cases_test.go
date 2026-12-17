@@ -18,14 +18,18 @@ func TestOf(t *testing.T) {
 	}{
 		{"out/evaluate/outcome", Case{Test: "evaluate"}, true},
 		{"via/import/sheet/A1", Case{Test: "import"}, true},
-		{"variant/cycle/out/resolve/error.txt", Case{archive.Variant, "cycle", "resolve"}, true},
-		{"perturbation/looped/via/import/sheet/A1", Case{archive.Perturbation, "looped", "import"}, true},
+		{"variant/cycle/out/resolve/error.txt", Case{archive.VariantID("cycle"), "resolve"}, true},
+		{"perturbation/looped/via/import/sheet/A1", Case{archive.PerturbationID("looped"), "import"}, true},
 		{"in/sheet/A1", Case{}, false},
 		{"gaps", Case{}, false},
 		{"perturbation/looped/in/sheet/A1", Case{}, false},
 		{"variant/cycle/about", Case{}, false},
 	} {
-		if got, ok := Of(tt.section); got != tt.want || ok != tt.ok {
+		m, err := archive.ParseMember(tt.section)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := Of(m); got != tt.want || ok != tt.ok {
 			t.Errorf("Of(%q) = %v, %v, want %v, %v", tt.section, got, ok, tt.want, tt.ok)
 		}
 	}
@@ -45,10 +49,14 @@ func TestPart(t *testing.T) {
 		{"via/import/sheet/A1", known, true},
 		{"via/resolve/sheet/A1", known, false},
 		{"variant/cycle/via/resolve/sheet/A1", known, false},
-		{"via/nobody/A1", known, true},
+		{"via/nobody/sheet/A1", known, true},
 		{"via/resolve/sheet/A1", nil, true},
 	} {
-		if got := Part(tt.section, tt.converters); got != tt.want {
+		m, err := archive.ParseMember(tt.section)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Part(m, tt.converters); got != tt.want {
 			t.Errorf("Part(%q, %v) = %v, want %v", tt.section, tt.converters, got, tt.want)
 		}
 	}
@@ -72,9 +80,9 @@ resolve Says which cell to break the cycle at. Waits on sheets#6.
 =A1
 `))
 	want := map[Case]Mark{
-		{Test: "evaluate"}:                          {Input: "", Gaps: "gaps", Line: 1, Text: "Evaluates A1 to 6. Waits on sheets#4."},
-		{archive.Perturbation, "looped", "resolve"}: {Input: "perturbation/looped", Gaps: "gaps", Line: 2, Text: "Names the cycle's cells. Waits on sheets#5."},
-		{archive.Variant, "cycle", "resolve"}:       {Input: "variant/cycle", Gaps: "variant/cycle/gaps", Line: 1, Text: "Says which cell to break the cycle at. Waits on sheets#6."},
+		{Test: "evaluate"}: {Gaps: "gaps", Line: 1, Text: "Evaluates A1 to 6. Waits on sheets#4."},
+		{archive.PerturbationID("looped"), "resolve"}: {Input: archive.PerturbationID("looped"), Gaps: "gaps", Line: 2, Text: "Names the cycle's cells. Waits on sheets#5."},
+		{archive.VariantID("cycle"), "resolve"}:       {Input: archive.VariantID("cycle"), Gaps: "variant/cycle/gaps", Line: 1, Text: "Says which cell to break the cycle at. Waits on sheets#6."},
 	}
 	if got := Marks(a); !maps.Equal(got, want) {
 		t.Errorf("Marks = %v, want %v", got, want)
@@ -155,10 +163,10 @@ can't parse the sheet: A1: unexpected "-"
 		t.Fatal(ps)
 	}
 	want := map[Case]Mark{
-		{Test: "parse"}:                       {Input: "", Gaps: "gaps", Line: 1, Text: "A negative number is valid. Waits on sheets#3."},
-		{Test: "resolve"}:                     {Input: "", Gaps: "gaps", Line: 3, Text: "Nothing to resolve. Waits on sheets#9."},
-		{archive.Variant, "doubled", "parse"}: {Input: "variant/doubled", Gaps: "gaps", Line: 2, Text: "A negative number is valid. Waits on sheets#3."},
-		{archive.Variant, "kept", "parse"}:    {Input: "variant/kept", Gaps: "variant/kept/gaps", Line: 1, Text: "Its own line. Waits on sheets#8."},
+		{Test: "parse"}:                         {Gaps: "gaps", Line: 1, Text: "A negative number is valid. Waits on sheets#3."},
+		{Test: "resolve"}:                       {Gaps: "gaps", Line: 3, Text: "Nothing to resolve. Waits on sheets#9."},
+		{archive.VariantID("doubled"), "parse"}: {Input: archive.VariantID("doubled"), Gaps: "gaps", Line: 2, Text: "A negative number is valid. Waits on sheets#3."},
+		{archive.VariantID("kept"), "parse"}:    {Input: archive.VariantID("kept"), Gaps: "variant/kept/gaps", Line: 1, Text: "Its own line. Waits on sheets#8."},
 	}
 	if got := Marks(a); !maps.Equal(got, want) {
 		t.Errorf("Marks = %v, want %v", got, want)

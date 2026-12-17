@@ -675,6 +675,9 @@ fn view_tests(
         }
         c.outputs = outputs(&l.outputs);
         c.product_files = outputs(&l.product_files);
+        if c.file {
+            c.product_dir = format!("via/{}/", l.name);
+        }
         tests.insert(n.to_owned(), c);
     }
     (tests, codes, raw)

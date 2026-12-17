@@ -474,10 +474,8 @@ func (g closingGrid) runPacked(t *testing.T, clean map[string][]byte, kinds map[
 		var order []string
 		of := map[string][]archive.Section{}
 		for _, sec := range a.Sections {
-			prefix := ""
-			if kind, name, _ := archive.SplitInput(sec.Name); kind != "" {
-				prefix = kind + "/" + name + "/"
-			}
+			id, _ := archive.SplitInput(sec.Name)
+			prefix := id.Prefix()
 			if _, ok := of[prefix]; !ok {
 				order = append(order, prefix)
 			}
@@ -1365,7 +1363,7 @@ func inputsMade(c *noteCheck, u *updated, tr string) string {
 	}
 	var vc *archive.VariantInput
 	for _, v := range u.after.a.Variants() {
-		if v.Kind == archive.Perturbation && v.Name == tr {
+		if v.ID == archive.PerturbationID(tr) {
 			vc = &v
 		}
 	}
@@ -2000,11 +1998,8 @@ func index(a *archive.Archive) *indexed {
 	for _, s := range a.Sections {
 		data := string(s.Data)
 		x.byName[s.Name] = data
-		kind, name, rest := archive.SplitInput(s.Name)
-		prefix := ""
-		if kind != "" {
-			prefix = kind + "/" + name + "/"
-		}
+		id, rest := archive.SplitInput(s.Name)
+		kind, name, prefix := id.Kind(), id.Name(), id.Prefix()
 		top, below, _ := strings.Cut(rest, "/")
 		switch test, file, ok := strings.Cut(below, "/"); {
 		case (top == archive.Out || top == archive.Via) && ok:
@@ -2073,8 +2068,8 @@ func (j *judge) written() {
 // sections keep the bytes they had, and the update ran the case on what
 // the perturbation makes.
 func (j *judge) unowned(ur hypercase.Observed) bool {
-	kind, name, _ := archive.SplitInput(ur.Prefix)
-	return kind == archive.Perturbation && !j.u.owners[name]
+	id, _ := archive.SplitInput(ur.Prefix)
+	return id.Kind() == archive.Perturbation && !j.u.owners[id.Name()]
 }
 
 // gapOnPath reports whether the last file converter on a case's path, the

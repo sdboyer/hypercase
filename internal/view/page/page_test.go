@@ -492,10 +492,10 @@ func TestHighlightBound(t *testing.T) {
 	if lines, plain, err := linesOf("in/a.hchang", "a\rb\n", bound); err == nil || err.Error() != want || lines != nil || plain != "" {
 		t.Errorf("its lines: %q, %q, %v, want none, and %q", lines, plain, err, want)
 	}
-	m := &view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: []view.Section{{Name: "in/a.hchang", Data: "a\n"}}}}}
+	m := &view.Model{Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: []view.Section{{Name: "in/sheet/a.hchang", Data: "a\n"}}}}}
 	m.Matrix = view.NewMatrix(m)
 	var b strings.Builder
-	if err := write(&b, m, bound); err == nil || !strings.HasPrefix(err.Error(), "testdata/sheet/a.txtar: highlighting in/a.hchang ") || b.Len() != 0 {
+	if err := write(&b, m, bound); err == nil || !strings.HasPrefix(err.Error(), "testdata/sheet/a.txtar: highlighting in/sheet/a.hchang ") || b.Len() != 0 {
 		t.Errorf("writing the page: %v, and %d bytes written; want an error naming the archive, and none", err, b.Len())
 	}
 }
@@ -782,8 +782,8 @@ func TestFiles(t *testing.T) {
 	// The skipped calc case of perturbation/renamed lists its inputs file;
 	// no case lists import's, nor the base's calc's, which ran.
 	rows := []view.Row{
-		{Archive: "testdata/sheet/a.txtar", Cases: []view.Case{{Test: "calc", Files: []string{"stdout.txt"}}}},
-		{Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/", Cases: []view.Case{{Test: "calc", Files: []string{"inputs"}}, {Test: "import"}}},
+		{Input: "sheet/a", Archive: "testdata/sheet/a.txtar", Cases: []view.Case{{Test: "calc", Files: []string{"stdout.txt"}}}},
+		{Input: "sheet/a/perturbation/renamed", Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/", Cases: []view.Case{{Test: "calc", Files: []string{"inputs"}}, {Test: "import"}}},
 	}
 	files, err := Files(&view.Model{Corpora: []view.Corpus{{Rows: rows}}, Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
 	if err != nil {

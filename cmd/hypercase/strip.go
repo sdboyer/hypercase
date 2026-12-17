@@ -304,15 +304,12 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			// under its perturbation for a perturbation's variant's case.
 			// No flag limits strip to one archive or to a hand-written
 			// variant, so it strips the test's other marked cases too.
-			name := g.Test
+			name := g.Input.Prefix() + g.Test
 			gapSel := strip.Selection{Test: g.Test, Gaps: true}
 			reach := g.Test + "'s other marked cases"
-			if g.Input != "" {
-				name = g.Input + "/" + g.Test
-				if kind, t, _ := strings.Cut(g.Input, "/"); kind == archive.Perturbation {
-					gapSel.Perturbation = t
-					reach += " under " + archive.Perturbation + "/" + t + "/"
-				}
+			if g.Input.Kind() == archive.Perturbation {
+				gapSel.Perturbation = g.Input.Name()
+				reach += " under " + g.Input.Prefix()
 			}
 			add(p, fmt.Sprintf("left the case %s, which the gap on line %d of %s marks; %s strips it, and %s", name, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), reach), false)
 		}
@@ -493,13 +490,15 @@ func flags(sel strip.Selection) string {
 
 // what says which sections a limited selection selects.
 func what(sel strip.Selection) string {
+	in := archive.PerturbationID(sel.Perturbation)
 	switch {
 	case sel.Perturbation == "":
-		return fmt.Sprintf("out/%s/… or via/%s/…, at any level", sel.Test, sel.Test)
+		in = archive.InputID{}
+		return fmt.Sprintf("%s… or %s…, at any level", in.OutDir(sel.Test), in.ViaDir(sel.Test))
 	case sel.Test == "":
-		return fmt.Sprintf("perturbation/%s/…", sel.Perturbation)
+		return in.Prefix() + "…"
 	}
-	return fmt.Sprintf("perturbation/%s/out/%s/… or perturbation/%s/via/%s/…", sel.Perturbation, sel.Test, sel.Perturbation, sel.Test)
+	return fmt.Sprintf("%s… or %s…", in.OutDir(sel.Test), in.ViaDir(sel.Test))
 }
 
 // findings returns the findings files in dir, a package's findings

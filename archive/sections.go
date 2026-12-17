@@ -158,7 +158,7 @@ const VariantsMark = Variant + "/*"
 func (g Gap) Case() string {
 	switch {
 	case g.Perturbation != "":
-		return Perturbation + "/" + g.Perturbation + " " + g.Test
+		return PerturbationID(g.Perturbation).String() + " " + g.Test
 	case g.Variants:
 		return VariantsMark + " " + g.Test
 	}
@@ -182,8 +182,8 @@ func ParseGaps(data []byte) ([]Gap, []Problem) {
 // lines for perturbations' variants, and variant/* lines: a hand-written
 // variant's marks its own cases. Its problems name the section.
 func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
-	kind, _, _ := SplitInput(section)
-	base := kind == ""
+	in, _ := SplitInput(section)
+	base := in.IsBase()
 	var gaps []Gap
 	var ps []Problem
 	seen := map[string]int{}
@@ -195,17 +195,23 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	for i, l := range ls {
 		n := i + 1
 		head, text, _ := strings.Cut(l, " ")
-		tr, isPerturbation := strings.CutPrefix(head, Perturbation+"/")
+		// A head under perturbation/ names a perturbation's variant by its
+		// input's name, and one under variant/ is variant/*; any other is
+		// the test's name, the bare words variant and perturbation among
+		// them.
+		id, below := SplitInput(head)
+		isPerturbation := id.Kind() == Perturbation && head != Perturbation
+		underVariant := id.Kind() == Variant && head != Variant
 		isVariants := head == VariantsMark
-		test := head
+		test, tr := head, ""
 		if isPerturbation || isVariants {
 			test, text, _ = strings.Cut(text, " ")
 		}
-		if !isPerturbation {
-			tr = ""
+		if isPerturbation {
+			tr = id.Name()
 		}
 		g := Gap{Perturbation: tr, Variants: isVariants, Test: test, Text: text, Line: n, Raw: l}
-		if base && !isPerturbation && !strings.HasPrefix(head, Variant+"/") && ValidName(test) {
+		if base && !isPerturbation && !underVariant && ValidName(test) {
 			named[test] = true
 		}
 		switch {
@@ -215,9 +221,9 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cases. A known gap in a perturbation's variant is a line of the base's gaps", head)})
 		case isVariants && !base:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cases. A gap the base's hand-written variants share is a line of the base's gaps", head)})
-		case isPerturbation && !ValidName(tr):
+		case isPerturbation && (below != "" || !ValidName(tr)):
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not perturbation/<name> for a perturbation's name", head)})
-		case base && strings.HasPrefix(head, Variant+"/") && !isVariants:
+		case base && underVariant && !isVariants:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not %s: a hand-written variant's own gaps mark its cases", head, VariantsMark)})
 		case !ValidName(test):
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a test's name", gapLead(isPerturbation || isVariants, head), test)})

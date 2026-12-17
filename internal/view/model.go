@@ -231,8 +231,9 @@ type Test struct {
 	// product as input -> product.
 	GoType string `json:"goType"`
 	// File records a file converter, whose product is committed under
-	// via/<converter>/.
-	File bool `json:"file"`
+	// ProductDir, via/<converter>/.
+	File       bool   `json:"file"`
+	ProductDir string `json:"productDir,omitempty"`
 	// Corpora are the corpus directories the test runs over, or, for a
 	// test no registry lists, which runs over none, those its cases and
 	// gaps name.

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/crosscheck"
 	"github.com/sdboyer/hypercase/internal/diff"
 )
@@ -117,14 +117,14 @@ func (r *registrations) addCrossCheck(c CrossCheck) {
 // rests on the package's own tests alone is final, since the package wrote
 // its cases before its checks run.
 func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, error) {
-	files := map[string]map[string]map[string][]byte{} // input → test → the case's files
-	var inputs []string                                // in the cases' order
-	known := map[string]bool{}                         // the tests that have a case
+	files := map[archive.CaseID]map[string]map[string][]byte{} // input → test → the case's files
+	var inputs []archive.CaseID                                // in the cases' order
+	known := map[string]bool{}                                 // the tests that have a case
 	for _, c := range cases {
 		if len(c.Files) == 0 {
 			continue
 		}
-		in := path.Join(c.Type, c.Archive, c.Input)
+		in := archive.NewCaseID(c.Type, c.Archive, c.Input, "")
 		if files[in] == nil {
 			files[in] = map[string]map[string][]byte{}
 			inputs = append(inputs, in)
@@ -159,7 +159,7 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, e
 			}
 			continue
 		}
-		var ins []string // the inputs that some test of the group has a case of
+		var ins []archive.CaseID // the inputs that some test of the group has a case of
 		for _, in := range inputs {
 			if slices.ContainsFunc(g, func(t string) bool { _, ok := files[in][t]; return ok }) {
 				ins = append(ins, in)
@@ -172,7 +172,7 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, e
 			switch standing {
 			case crosscheck.Agrees:
 				agree++
-				findings = append(findings, in+"#"+g[0])
+				findings = append(findings, archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), g[0]).String())
 			case crosscheck.Unpaired:
 				var have []string
 				for _, t := range g {

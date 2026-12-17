@@ -398,8 +398,8 @@ var (
 					continue
 				}
 				name := c.Type + "/" + c.Archive
-				if c.Input != "" {
-					name += "/" + c.Input
+				if !c.Input.IsBase() {
+					name += "/" + c.Input.String()
 				}
 				for _, p := range slices.Sorted(maps.Keys(c.Product)) {
 					findings = append(findings, fmt.Sprintf("%s %s %s %q", name, c.Test, p, c.Product[p]))
