@@ -9,4 +9,4 @@ A1 -> B1 -> A1: cycle
 error.txt
 -- out/echo/outcome --
 passed
-reads circular dangling
+reads circular

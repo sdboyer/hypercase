@@ -13,7 +13,6 @@ table.txt
   all inputs
 -- out/evaluate-iterative/outcome --
 passed
-reads circular
 -- out/evaluate-iterative/table.txt --
   |    A    |    B    |
 --+---------+---------+
@@ -24,7 +23,6 @@ table.txt
   all inputs
 -- out/evaluate/outcome --
 passed
-reads circular
 -- out/evaluate/table.txt --
   |    A    |    B    |
 --+---------+---------+

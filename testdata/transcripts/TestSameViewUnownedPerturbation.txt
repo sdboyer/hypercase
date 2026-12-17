@@ -48,7 +48,6 @@ $ go test  # chain-a
         perturbation/louder/out/parse/outcome differs (-golden +got):
         - panicked
         + passed
-        + reads malformed
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     what ran, in order:
         import ran

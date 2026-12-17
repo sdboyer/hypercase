@@ -12,7 +12,6 @@ the error starts with no cell: unexpected "-" in A1
 error.txt
 -- out/echo/outcome --
 failed
-reads circular dangling
 -- variant/dangling/about --
 A1 refers to B1, which isn't defined.
 -- variant/dangling/flaws --
@@ -25,7 +24,7 @@ A1: B1 is not defined
 error.txt
 -- variant/dangling/out/echo/outcome --
 passed
-reads circular dangling
+reads dangling
 -- perturbation/looped/declined --
 the base's do/ tree already errs
 -- perturbation/upper/declined --

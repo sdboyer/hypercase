@@ -41,7 +41,6 @@ variant/* evaluate A negative number is valid. Waits on sheets#3.
 -- out/calc/inputs --
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/evaluate/failure --
 A1: unexpected "-"
 -- out/evaluate/inputs --
@@ -56,11 +55,9 @@ parse
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- variant/doubled/about --
 B1 doubles A1, and evaluate fails on A1 as on the base.
 -- variant/doubled/in/sheet/B1 --
@@ -68,7 +65,6 @@ B1 doubles A1, and evaluate fails on A1 as on the base.
 -- variant/doubled/out/calc/inputs --
 -- variant/doubled/out/calc/outcome --
 passed
-reads malformed
 -- variant/doubled/out/evaluate/failure --
 A1: unexpected "-"
 -- variant/doubled/out/evaluate/inputs --
@@ -83,11 +79,9 @@ parse
 -- variant/doubled/out/parse/inputs --
 -- variant/doubled/out/parse/outcome --
 passed
-reads malformed
 -- variant/doubled/out/resolve/inputs --
 -- variant/doubled/out/resolve/outcome --
 passed
-reads circular dangling
 $ edit testdata/script/neg.txtar  # parse errs on doubled
 $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/neg/  # ladder
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
@@ -150,7 +144,6 @@ variant/* evaluate A negative number is valid. Waits on sheets#3.
 -- out/calc/inputs --
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/evaluate/failure --
 A1: unexpected "-"
 -- out/evaluate/inputs --
@@ -165,11 +158,9 @@ parse
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- variant/doubled/about --
 B1 doubles A1, and evaluate fails on A1 as on the base.
 -- variant/doubled/flaws --
@@ -181,7 +172,6 @@ B1: bad
 -- variant/doubled/out/calc/inputs --
 -- variant/doubled/out/calc/outcome --
 passed
-reads malformed
 -- variant/doubled/out/evaluate/failure --
 A1: unexpected "-"
 -- variant/doubled/out/evaluate/inputs --
@@ -288,7 +278,6 @@ variant/* evaluate A negative number is valid. Waits on sheets#3.
 -- out/calc/inputs --
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/evaluate/failure --
 A1: unexpected "-"
 -- out/evaluate/inputs --
@@ -319,7 +308,6 @@ malformed
 -- variant/doubled/out/calc/inputs --
 -- variant/doubled/out/calc/outcome --
 passed
-reads malformed
 -- variant/doubled/out/evaluate/failure --
 A1: unexpected "-"
 -- variant/doubled/out/evaluate/inputs --

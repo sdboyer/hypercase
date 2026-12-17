@@ -129,7 +129,6 @@ $ go test  # chain
         out/import/outcome differs (-golden +got):
         - panicked
         + passed
-        + reads unterminated
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         via/import/evaluate/probe has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -147,7 +146,6 @@ $ go test  # chain
         parse: Parses the script, as its parse/ tree says.
         out/parse/outcome differs (-golden +got):
         - passed
-        - reads malformed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has the committed outcome "panicked", in out/import/outcome.
@@ -156,7 +154,6 @@ $ go test  # chain
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/outcome differs (-golden +got):
         - passed
-        - reads circular dangling
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has the committed outcome "panicked", in out/import/outcome.
@@ -424,7 +421,6 @@ $ go test  # chain
         out/import/outcome differs (-golden +got):
         - panicked
         + passed
-        + reads unterminated
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         via/import/evaluate/probe-panic has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -442,7 +438,6 @@ $ go test  # chain
         parse: Parses the script, as its parse/ tree says.
         out/parse/outcome differs (-golden +got):
         - passed
-        - reads malformed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has the committed outcome "panicked", in out/import/outcome.
@@ -451,7 +446,6 @@ $ go test  # chain
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/outcome differs (-golden +got):
         - passed
-        - reads circular dangling
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has the committed outcome "panicked", in out/import/outcome.
@@ -722,7 +716,6 @@ $ go test  # chain
         out/import/outcome differs (-golden +got):
         - panicked
         + passed
-        + reads unterminated
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         via/import/evaluate/probe has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -740,7 +733,6 @@ $ go test  # chain
         parse: Parses the script, as its parse/ tree says.
         out/parse/outcome differs (-golden +got):
         - passed
-        - reads malformed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has the committed outcome "panicked", in out/import/outcome.
@@ -749,7 +741,6 @@ $ go test  # chain
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/outcome differs (-golden +got):
         - passed
-        - reads circular dangling
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has the committed outcome "panicked", in out/import/outcome.
@@ -1011,7 +1002,6 @@ $ go test  # chain
         out/import/outcome differs (-golden +got):
         - panicked
         + passed
-        + reads unterminated
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
         via/import/evaluate/probe has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -1029,7 +1019,6 @@ $ go test  # chain
         parse: Parses the script, as its parse/ tree says.
         out/parse/outcome differs (-golden +got):
         - passed
-        - reads malformed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has the committed outcome "panicked", in out/import/outcome.
@@ -1038,7 +1027,6 @@ $ go test  # chain
         resolve: Resolves the parsed script, as its resolve/ tree says.
         out/resolve/outcome differs (-golden +got):
         - passed
-        - reads circular dangling
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
         out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has the committed outcome "panicked", in out/import/outcome.

@@ -9,7 +9,6 @@ values.txt
   in/sheet/B1
 -- out/evaluate/outcome --
 passed
-reads circular
 -- out/evaluate/values.txt --
 A1 6
 B1 3

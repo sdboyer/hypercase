@@ -31,7 +31,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-render
         out/import/outcome differs (-committed +got):
         - passed
         + failed
-          reads unterminated
         via/import/quote/text is no longer produced
         via/import/resolve/error is no longer produced
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.

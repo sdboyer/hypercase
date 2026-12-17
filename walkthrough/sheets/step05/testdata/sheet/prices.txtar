@@ -10,7 +10,6 @@ stdout.txt
   all inputs
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
 -- out/calc/stdout.txt --
 4,6,10
 -- out/evaluate/inputs --
@@ -20,7 +19,6 @@ values.txt
   in/sheet/C1
 -- out/evaluate/outcome --
 passed
-reads circular dangling malformed
 -- out/evaluate/values.txt --
 A1 4
 B1 6
@@ -32,4 +30,3 @@ formulas.txt
   in/sheet/C1
 -- out/format/outcome --
 passed
-reads malformed

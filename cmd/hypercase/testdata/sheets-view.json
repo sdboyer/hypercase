@@ -825,14 +825,10 @@
             {
               "test": "import",
               "present": true,
-              "outcome": "passed; reads out-of-range stray-quote unterminated",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "out-of-range",
-                "stray-quote",
-                "unterminated"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -884,12 +880,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -934,14 +928,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -988,15 +981,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -1421,14 +1412,12 @@
             {
               "test": "import",
               "present": true,
-              "outcome": "passed; codes C101; reads out-of-range stray-quote unterminated",
+              "outcome": "passed; codes C101; reads unterminated",
               "state": "passed",
               "codes": [
                 "C101"
               ],
               "reads": [
-                "out-of-range",
-                "stray-quote",
                 "unterminated"
               ],
               "detail": "",
@@ -1717,15 +1706,13 @@
             {
               "test": "import",
               "present": true,
-              "outcome": "passed; codes C103; reads out-of-range stray-quote unterminated",
+              "outcome": "passed; codes C103; reads out-of-range",
               "state": "passed",
               "codes": [
                 "C103"
               ],
               "reads": [
-                "out-of-range",
-                "stray-quote",
-                "unterminated"
+                "out-of-range"
               ],
               "detail": "",
               "gap": null,
@@ -2009,14 +1996,10 @@
             {
               "test": "import",
               "present": true,
-              "outcome": "passed; reads out-of-range stray-quote unterminated",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "out-of-range",
-                "stray-quote",
-                "unterminated"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -2080,12 +2063,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -2135,13 +2116,10 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; reads circular dangling",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -2192,14 +2170,10 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; reads circular dangling malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -2683,15 +2657,13 @@
             {
               "test": "import",
               "present": true,
-              "outcome": "passed; codes C102; reads out-of-range stray-quote unterminated",
+              "outcome": "passed; codes C102; reads stray-quote",
               "state": "passed",
               "codes": [
                 "C102"
               ],
               "reads": [
-                "out-of-range",
-                "stray-quote",
-                "unterminated"
+                "stray-quote"
               ],
               "detail": "",
               "gap": null,
@@ -2979,14 +2951,10 @@
             {
               "test": "import",
               "present": true,
-              "outcome": "passed; reads out-of-range stray-quote unterminated",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "out-of-range",
-                "stray-quote",
-                "unterminated"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -3110,14 +3078,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S101; reads circular dangling malformed",
+              "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
               "codes": [
                 "S101"
               ],
               "reads": [
-                "circular",
-                "dangling",
                 "malformed"
               ],
               "detail": "",
@@ -3542,14 +3508,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S101; reads circular dangling malformed",
+              "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
               "codes": [
                 "S101"
               ],
               "reads": [
-                "circular",
-                "dangling",
                 "malformed"
               ],
               "detail": "",
@@ -3835,14 +3799,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S101; reads circular dangling malformed",
+              "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
               "codes": [
                 "S101"
               ],
               "reads": [
-                "circular",
-                "dangling",
                 "malformed"
               ],
               "detail": "",
@@ -4065,12 +4027,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -4119,13 +4079,10 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; reads circular dangling",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -4175,14 +4132,10 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; reads circular dangling malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -4559,12 +4512,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -4614,14 +4565,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -4663,15 +4613,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -5059,12 +5007,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -5114,13 +5060,10 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; reads circular dangling",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -5171,14 +5114,10 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; reads circular dangling malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -5677,12 +5616,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -5721,14 +5658,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -5769,15 +5705,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -6058,12 +5992,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -6102,13 +6034,12 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S202; reads circular dangling",
+              "outcome": "passed; codes S202; reads dangling",
               "state": "passed",
               "codes": [
                 "S202"
               ],
               "reads": [
-                "circular",
                 "dangling"
               ],
               "detail": "",
@@ -6150,15 +6081,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S202; reads circular dangling malformed",
+              "outcome": "passed; codes S202; reads dangling",
               "state": "passed",
               "codes": [
                 "S202"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "dangling"
               ],
               "detail": "",
               "gap": null,
@@ -6439,12 +6368,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -6488,14 +6415,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -6541,15 +6467,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -6867,12 +6791,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -6917,14 +6839,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -6966,15 +6887,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -7356,12 +7275,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -7406,14 +7323,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -7460,15 +7376,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -7874,12 +7788,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -7918,13 +7830,12 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S202; reads circular dangling",
+              "outcome": "passed; codes S202; reads dangling",
               "state": "passed",
               "codes": [
                 "S202"
               ],
               "reads": [
-                "circular",
                 "dangling"
               ],
               "detail": "",
@@ -7966,15 +7877,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S202; reads circular dangling malformed",
+              "outcome": "passed; codes S202; reads dangling",
               "state": "passed",
               "codes": [
                 "S202"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "dangling"
               ],
               "detail": "",
               "gap": null,
@@ -8253,12 +8162,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -8298,13 +8205,12 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S202; reads circular dangling",
+              "outcome": "passed; codes S202; reads dangling",
               "state": "passed",
               "codes": [
                 "S202"
               ],
               "reads": [
-                "circular",
                 "dangling"
               ],
               "detail": "",
@@ -8347,15 +8253,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S202; reads circular dangling malformed",
+              "outcome": "passed; codes S202; reads dangling",
               "state": "passed",
               "codes": [
                 "S202"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "dangling"
               ],
               "detail": "",
               "gap": null,
@@ -8684,14 +8588,12 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "failed; codes S101; reads malformed",
+              "outcome": "failed; codes S101",
               "state": "failed",
               "codes": [
                 "S101"
               ],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": [
                 {
@@ -8766,16 +8668,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "failed; codes S101; reads circular dangling malformed",
+              "outcome": "failed; codes S101",
               "state": "failed",
               "codes": [
                 "S101"
               ],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": [
                 {
@@ -9010,14 +8908,12 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "failed; codes S101; reads malformed",
+              "outcome": "failed; codes S101",
               "state": "failed",
               "codes": [
                 "S101"
               ],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": [
                 {
@@ -9095,16 +8991,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "failed; codes S101; reads circular dangling malformed",
+              "outcome": "failed; codes S101",
               "state": "failed",
               "codes": [
                 "S101"
               ],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": [
                 {
@@ -9409,14 +9301,12 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "failed; codes S101; reads malformed",
+              "outcome": "failed; codes S101",
               "state": "failed",
               "codes": [
                 "S101"
               ],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": [
                 {
@@ -9494,16 +9384,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "failed; codes S101; reads circular dangling malformed",
+              "outcome": "failed; codes S101",
               "state": "failed",
               "codes": [
                 "S101"
               ],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": [
                 {
@@ -9827,12 +9713,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -9872,14 +9756,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -9921,15 +9804,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -10273,14 +10154,12 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "failed; codes S101; reads malformed",
+              "outcome": "failed; codes S101",
               "state": "failed",
               "codes": [
                 "S101"
               ],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": [
                 {
@@ -10357,16 +10236,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "failed; codes S101; reads circular dangling malformed",
+              "outcome": "failed; codes S101",
               "state": "failed",
               "codes": [
                 "S101"
               ],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": [
                 {
@@ -10726,14 +10601,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S101; reads circular dangling malformed",
+              "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
               "codes": [
                 "S101"
               ],
               "reads": [
-                "circular",
-                "dangling",
                 "malformed"
               ],
               "detail": "",
@@ -11014,14 +10887,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S101; reads circular dangling malformed",
+              "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
               "codes": [
                 "S101"
               ],
               "reads": [
-                "circular",
-                "dangling",
                 "malformed"
               ],
               "detail": "",
@@ -11228,12 +11099,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -11282,13 +11151,10 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; reads circular dangling",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -11338,14 +11204,10 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; reads circular dangling malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -11694,12 +11556,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -11749,14 +11609,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -11798,15 +11657,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -12205,12 +12062,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -12260,13 +12115,10 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; reads circular dangling",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -12317,14 +12169,10 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; reads circular dangling malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -12865,14 +12713,12 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S101; reads circular dangling malformed",
+              "outcome": "passed; codes S101; reads malformed",
               "state": "passed",
               "codes": [
                 "S101"
               ],
               "reads": [
-                "circular",
-                "dangling",
                 "malformed"
               ],
               "detail": "",
@@ -13101,12 +12947,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -13150,13 +12994,10 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; reads circular dangling",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -13201,14 +13042,10 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; reads circular dangling malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -13538,12 +13375,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -13588,14 +13423,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -13642,15 +13476,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -14076,12 +13908,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -14121,13 +13951,12 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S202; reads circular dangling",
+              "outcome": "passed; codes S202; reads dangling",
               "state": "passed",
               "codes": [
                 "S202"
               ],
               "reads": [
-                "circular",
                 "dangling"
               ],
               "detail": "",
@@ -14170,15 +13999,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S202; reads circular dangling malformed",
+              "outcome": "passed; codes S202; reads dangling",
               "state": "passed",
               "codes": [
                 "S202"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "dangling"
               ],
               "detail": "",
               "gap": null,
@@ -14539,12 +14366,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -14589,14 +14414,13 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -14638,15 +14462,13 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; codes S201; reads circular dangling malformed",
+              "outcome": "passed; codes S201; reads circular",
               "state": "passed",
               "codes": [
                 "S201"
               ],
               "reads": [
-                "circular",
-                "dangling",
-                "malformed"
+                "circular"
               ],
               "detail": "",
               "gap": null,
@@ -15012,12 +14834,10 @@
             {
               "test": "parse",
               "present": true,
-              "outcome": "passed; reads malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -15062,13 +14882,10 @@
             {
               "test": "resolve",
               "present": true,
-              "outcome": "passed; reads circular dangling",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -15114,14 +14931,10 @@
             {
               "test": "calc",
               "present": true,
-              "outcome": "passed; reads circular dangling malformed",
+              "outcome": "passed",
               "state": "passed",
               "codes": [],
-              "reads": [
-                "circular",
-                "dangling",
-                "malformed"
-              ],
+              "reads": [],
               "detail": "",
               "gap": null,
               "knownGap": false,
@@ -15552,7 +15365,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -15576,7 +15389,7 @@
         },
         {
           "name": "out/import/outcome",
-          "data": "passed\nreads out-of-range stray-quote unterminated\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/inputs",
@@ -15584,7 +15397,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/parsed.txt",
@@ -15600,7 +15413,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         }
       ]
     },
@@ -15639,7 +15452,7 @@
         },
         {
           "name": "out/import/outcome",
-          "data": "passed\ncodes C101\nreads out-of-range stray-quote unterminated\n"
+          "data": "passed\ncodes C101\nreads unterminated\n"
         },
         {
           "name": "out/parse/outcome",
@@ -15686,7 +15499,7 @@
         },
         {
           "name": "out/import/outcome",
-          "data": "passed\ncodes C103\nreads out-of-range stray-quote unterminated\n"
+          "data": "passed\ncodes C103\nreads out-of-range\n"
         },
         {
           "name": "out/parse/outcome",
@@ -15725,7 +15538,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\nreads circular dangling malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/calc/stdout.txt",
@@ -15761,7 +15574,7 @@
         },
         {
           "name": "out/import/outcome",
-          "data": "passed\nreads out-of-range stray-quote unterminated\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/inputs",
@@ -15769,7 +15582,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/parsed.txt",
@@ -15785,7 +15598,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "passed\nreads circular dangling\n"
+          "data": "passed\n"
         }
       ]
     },
@@ -15824,7 +15637,7 @@
         },
         {
           "name": "out/import/outcome",
-          "data": "passed\ncodes C102\nreads out-of-range stray-quote unterminated\n"
+          "data": "passed\ncodes C102\nreads stray-quote\n"
         },
         {
           "name": "out/parse/outcome",
@@ -15867,7 +15680,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S101\nreads malformed\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -15883,7 +15696,7 @@
         },
         {
           "name": "out/import/outcome",
-          "data": "passed\nreads out-of-range stray-quote unterminated\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/error.txt",
@@ -15930,7 +15743,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S101\nreads malformed\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -15997,7 +15810,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S101\nreads malformed\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -16056,7 +15869,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\nreads circular dangling malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/calc/stderr.txt",
@@ -16096,7 +15909,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/parsed.txt",
@@ -16112,7 +15925,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "passed\nreads circular dangling\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/in/sheet/A1",
@@ -16128,7 +15941,7 @@
         },
         {
           "name": "perturbation/looped/out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/looped/out/evaluate/outcome",
@@ -16152,7 +15965,7 @@
         },
         {
           "name": "perturbation/looped/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/out/parse/parsed.txt",
@@ -16168,7 +15981,7 @@
         },
         {
           "name": "perturbation/looped/out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/renamed/in/sheet/A2",
@@ -16192,7 +16005,7 @@
         },
         {
           "name": "perturbation/renamed/out/calc/outcome",
-          "data": "passed\nreads circular dangling malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/out/calc/stderr.txt",
@@ -16232,7 +16045,7 @@
         },
         {
           "name": "perturbation/renamed/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/out/parse/parsed.txt",
@@ -16248,7 +16061,7 @@
         },
         {
           "name": "perturbation/renamed/out/resolve/outcome",
-          "data": "passed\nreads circular dangling\n"
+          "data": "passed\n"
         }
       ]
     },
@@ -16275,7 +16088,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S202\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S202\nreads dangling\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -16299,7 +16112,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/parsed.txt",
@@ -16315,7 +16128,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "passed\ncodes S202\nreads circular dangling\n"
+          "data": "passed\ncodes S202\nreads dangling\n"
         },
         {
           "name": "perturbation/looped/declined",
@@ -16350,7 +16163,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -16374,7 +16187,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/parsed.txt",
@@ -16390,7 +16203,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/looped/declined",
@@ -16429,7 +16242,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -16453,7 +16266,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/parsed.txt",
@@ -16469,7 +16282,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/looped/in/sheet/A1",
@@ -16485,7 +16298,7 @@
         },
         {
           "name": "perturbation/looped/out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/looped/out/evaluate/outcome",
@@ -16509,7 +16322,7 @@
         },
         {
           "name": "perturbation/looped/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/out/parse/parsed.txt",
@@ -16525,7 +16338,7 @@
         },
         {
           "name": "perturbation/looped/out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/renamed/in/sheet/A2",
@@ -16549,7 +16362,7 @@
         },
         {
           "name": "perturbation/renamed/out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/renamed/out/evaluate/outcome",
@@ -16573,7 +16386,7 @@
         },
         {
           "name": "perturbation/renamed/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/out/parse/parsed.txt",
@@ -16589,7 +16402,7 @@
         },
         {
           "name": "perturbation/renamed/out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         }
       ]
     },
@@ -16616,7 +16429,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S202\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S202\nreads dangling\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -16640,7 +16453,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/parsed.txt",
@@ -16656,7 +16469,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "passed\ncodes S202\nreads circular dangling\n"
+          "data": "passed\ncodes S202\nreads dangling\n"
         },
         {
           "name": "perturbation/looped/declined",
@@ -16680,7 +16493,7 @@
         },
         {
           "name": "perturbation/renamed/out/calc/outcome",
-          "data": "passed\ncodes S202\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S202\nreads dangling\n"
         },
         {
           "name": "perturbation/renamed/out/evaluate/outcome",
@@ -16704,7 +16517,7 @@
         },
         {
           "name": "perturbation/renamed/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/out/parse/parsed.txt",
@@ -16720,7 +16533,7 @@
         },
         {
           "name": "perturbation/renamed/out/resolve/outcome",
-          "data": "passed\ncodes S202\nreads circular dangling\n"
+          "data": "passed\ncodes S202\nreads dangling\n"
         }
       ]
     },
@@ -16751,7 +16564,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "failed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "failed\ncodes S101\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -16775,7 +16588,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "failed\ncodes S101\nreads malformed\n"
+          "data": "failed\ncodes S101\n"
         },
         {
           "name": "out/resolve/outcome",
@@ -16803,7 +16616,7 @@
         },
         {
           "name": "variant/doubled/out/calc/outcome",
-          "data": "failed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "failed\ncodes S101\n"
         },
         {
           "name": "variant/doubled/out/evaluate/outcome",
@@ -16827,7 +16640,7 @@
         },
         {
           "name": "variant/doubled/out/parse/outcome",
-          "data": "failed\ncodes S101\nreads malformed\n"
+          "data": "failed\ncodes S101\n"
         },
         {
           "name": "variant/doubled/out/resolve/outcome",
@@ -16859,7 +16672,7 @@
         },
         {
           "name": "variant/summed/out/calc/outcome",
-          "data": "failed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "failed\ncodes S101\n"
         },
         {
           "name": "variant/summed/out/evaluate/outcome",
@@ -16883,7 +16696,7 @@
         },
         {
           "name": "variant/summed/out/parse/outcome",
-          "data": "failed\ncodes S101\nreads malformed\n"
+          "data": "failed\ncodes S101\n"
         },
         {
           "name": "variant/summed/out/resolve/outcome",
@@ -16903,7 +16716,7 @@
         },
         {
           "name": "perturbation/looped/out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/looped/out/evaluate/outcome",
@@ -16927,7 +16740,7 @@
         },
         {
           "name": "perturbation/looped/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/out/parse/parsed.txt",
@@ -16943,7 +16756,7 @@
         },
         {
           "name": "perturbation/looped/out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/renamed/in/sheet/A2",
@@ -16967,7 +16780,7 @@
         },
         {
           "name": "perturbation/renamed/out/calc/outcome",
-          "data": "failed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "failed\ncodes S101\n"
         },
         {
           "name": "perturbation/renamed/out/evaluate/outcome",
@@ -16991,7 +16804,7 @@
         },
         {
           "name": "perturbation/renamed/out/parse/outcome",
-          "data": "failed\ncodes S101\nreads malformed\n"
+          "data": "failed\ncodes S101\n"
         },
         {
           "name": "perturbation/renamed/out/resolve/outcome",
@@ -17026,7 +16839,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S101\nreads malformed\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -17089,7 +16902,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S101\nreads malformed\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -17148,7 +16961,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\nreads circular dangling malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/calc/stdout.txt",
@@ -17184,7 +16997,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/parsed.txt",
@@ -17200,7 +17013,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "passed\nreads circular dangling\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/in/sheet/A1",
@@ -17216,7 +17029,7 @@
         },
         {
           "name": "perturbation/looped/out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/looped/out/evaluate/outcome",
@@ -17240,7 +17053,7 @@
         },
         {
           "name": "perturbation/looped/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/out/parse/parsed.txt",
@@ -17256,7 +17069,7 @@
         },
         {
           "name": "perturbation/looped/out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/renamed/in/sheet/A2",
@@ -17280,7 +17093,7 @@
         },
         {
           "name": "perturbation/renamed/out/calc/outcome",
-          "data": "passed\nreads circular dangling malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/out/calc/stdout.txt",
@@ -17316,7 +17129,7 @@
         },
         {
           "name": "perturbation/renamed/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/out/parse/parsed.txt",
@@ -17332,7 +17145,7 @@
         },
         {
           "name": "perturbation/renamed/out/resolve/outcome",
-          "data": "passed\nreads circular dangling\n"
+          "data": "passed\n"
         }
       ]
     },
@@ -17371,7 +17184,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\ncodes S101\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S101\nreads malformed\n"
         },
         {
           "name": "out/evaluate/outcome",
@@ -17426,7 +17239,7 @@
         },
         {
           "name": "out/calc/outcome",
-          "data": "passed\nreads circular dangling malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/calc/stdout.txt",
@@ -17462,7 +17275,7 @@
         },
         {
           "name": "out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "out/parse/parsed.txt",
@@ -17478,7 +17291,7 @@
         },
         {
           "name": "out/resolve/outcome",
-          "data": "passed\nreads circular dangling\n"
+          "data": "passed\n"
         },
         {
           "name": "variant/cycle/about",
@@ -17502,7 +17315,7 @@
         },
         {
           "name": "variant/cycle/out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "variant/cycle/out/evaluate/outcome",
@@ -17526,7 +17339,7 @@
         },
         {
           "name": "variant/cycle/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "variant/cycle/out/parse/parsed.txt",
@@ -17542,7 +17355,7 @@
         },
         {
           "name": "variant/cycle/out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "variant/missing/about",
@@ -17566,7 +17379,7 @@
         },
         {
           "name": "variant/missing/out/calc/outcome",
-          "data": "passed\ncodes S202\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S202\nreads dangling\n"
         },
         {
           "name": "variant/missing/out/evaluate/outcome",
@@ -17590,7 +17403,7 @@
         },
         {
           "name": "variant/missing/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "variant/missing/out/parse/parsed.txt",
@@ -17606,7 +17419,7 @@
         },
         {
           "name": "variant/missing/out/resolve/outcome",
-          "data": "passed\ncodes S202\nreads circular dangling\n"
+          "data": "passed\ncodes S202\nreads dangling\n"
         },
         {
           "name": "perturbation/looped/in/sheet/A1",
@@ -17622,7 +17435,7 @@
         },
         {
           "name": "perturbation/looped/out/calc/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling malformed\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/looped/out/evaluate/outcome",
@@ -17646,7 +17459,7 @@
         },
         {
           "name": "perturbation/looped/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/looped/out/parse/parsed.txt",
@@ -17662,7 +17475,7 @@
         },
         {
           "name": "perturbation/looped/out/resolve/outcome",
-          "data": "passed\ncodes S201\nreads circular dangling\n"
+          "data": "passed\ncodes S201\nreads circular\n"
         },
         {
           "name": "perturbation/renamed/in/sheet/A2",
@@ -17682,7 +17495,7 @@
         },
         {
           "name": "perturbation/renamed/out/calc/outcome",
-          "data": "passed\nreads circular dangling malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/out/calc/stdout.txt",
@@ -17718,7 +17531,7 @@
         },
         {
           "name": "perturbation/renamed/out/parse/outcome",
-          "data": "passed\nreads malformed\n"
+          "data": "passed\n"
         },
         {
           "name": "perturbation/renamed/out/parse/parsed.txt",
@@ -17734,7 +17547,7 @@
         },
         {
           "name": "perturbation/renamed/out/resolve/outcome",
-          "data": "passed\nreads circular dangling\n"
+          "data": "passed\n"
         }
       ]
     }

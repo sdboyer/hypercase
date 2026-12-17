@@ -39,7 +39,7 @@ const (
 
 // An Outcome is a case's outcome, as its outcome file holds it: the test's
 // verdict on the case, with the codes of the error the case wrote and the
-// flaws its test read.
+// flaws its input states that its test read.
 type Outcome struct {
 	// State is one of [States].
 	State string
@@ -52,9 +52,10 @@ type Outcome struct {
 	// as the project's Codes gives them, sorted byte by byte, each once.
 	// Every other state has none.
 	Codes []string
-	// Reads are the flaws the case's test read, by name, sorted byte
-	// by byte, each once. A stopped or a skipped case ran nothing, and has
-	// none.
+	// Reads are the flaws the case's input states that its test read, by
+	// name, sorted byte by byte, each once. A flaw the input doesn't state
+	// is none of them, whether or not the test read it. A stopped or a
+	// skipped case ran nothing, and has none.
 	Reads []string
 }
 

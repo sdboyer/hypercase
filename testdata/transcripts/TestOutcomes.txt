@@ -29,7 +29,6 @@ values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
 passed
-reads circular
 -- out/echo/values.txt --
 A1 6
 $ cat testdata/script/codes.txtar

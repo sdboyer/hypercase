@@ -129,7 +129,6 @@ via/import/quote/B1
   in/import/out/quote/B1
 -- out/import/outcome --
 passed
-reads unterminated
 -- out/list/files.txt --
 3 files
 evaluate/out/values.txt "a1 3\nb1 6\n"
@@ -145,11 +144,9 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- variant/unclosed/about --
 An unclosed quote, on which the importer errs.
 -- variant/unclosed/flaws --
@@ -200,7 +197,6 @@ via/import/quote/B1
   in/import/out/quote/B1
 -- variant/doubled/out/import/outcome --
 passed
-reads unterminated
 -- variant/doubled/out/list/files.txt --
 3 files
 evaluate/out/values.txt "a1 6\nb1 12\n"
@@ -216,11 +212,9 @@ passed
 -- variant/doubled/out/parse/inputs --
 -- variant/doubled/out/parse/outcome --
 passed
-reads malformed
 -- variant/doubled/out/resolve/inputs --
 -- variant/doubled/out/resolve/outcome --
 passed
-reads circular dangling
 -- perturbation/louder/in/import/out/evaluate/out/values.txt --
 A1 3
 B1 6
@@ -248,7 +242,6 @@ via/import/quote/B1
   in/import/out/quote/B1
 -- perturbation/louder/out/import/outcome --
 passed
-reads unterminated
 -- perturbation/louder/out/list/files.txt --
 3 files
 evaluate/out/values.txt "A1 3\nB1 6\n"
@@ -264,11 +257,9 @@ passed
 -- perturbation/louder/out/parse/inputs --
 -- perturbation/louder/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/louder/out/resolve/inputs --
 -- perturbation/louder/out/resolve/outcome --
 passed
-reads circular dangling
 $ cat testdata/export/names.txtar
 import makes files named as a case's own files are, which list reads.
 -- in/import/out/inputs/x --
@@ -295,7 +286,6 @@ via/import/names/outcome
   in/import/out/names/outcome
 -- out/import/outcome --
 passed
-reads unterminated
 -- out/list/files.txt --
 3 files
 inputs/x "a tree named inputs\n"
@@ -311,11 +301,9 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- perturbation/louder/declined --
 the export makes no output of evaluate
 $ cat testdata/export/empty.txtar
@@ -328,7 +316,6 @@ passed
 -- out/import/inputs --
 -- out/import/outcome --
 passed
-reads unterminated
 -- out/list/files.txt --
 0 files
 -- out/list/inputs --
@@ -338,11 +325,9 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- perturbation/louder/declined --
 the export makes no output of evaluate
 $ cat testdata/hypercase.json

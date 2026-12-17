@@ -46,7 +46,6 @@ values.txt
   in/calc/out/values.txt
 -- out/calc/outcome --
 passed
-reads malformed
 -- out/calc/values.txt --
 6
 -- out/evaluate/inputs --
@@ -61,11 +60,9 @@ parse
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 $ go test  # ladder
     script/six: calc gives 6.
         calc: Does what the input's calc/ tree says.

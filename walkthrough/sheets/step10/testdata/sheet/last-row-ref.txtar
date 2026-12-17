@@ -12,7 +12,7 @@ error.txt
 -- out/calc/outcome --
 passed
 codes S202
-reads circular dangling malformed
+reads dangling
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -25,7 +25,6 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/error.txt --
 A1: B1048576 doesn't exist
   sheet/A1:1: =B1048576
@@ -35,7 +34,7 @@ error.txt
 -- out/resolve/outcome --
 passed
 codes S202
-reads circular dangling
+reads dangling
 -- perturbation/looped/declined --
 the base states dangling, which looped neither gives nor keeps
 -- perturbation/renamed/declined --

@@ -8,6 +8,5 @@ values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
 passed
-reads circular dangling
 -- out/echo/values.txt --
 A1 6

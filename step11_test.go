@@ -238,7 +238,7 @@ func TestKnownGapInputs(t *testing.T) {
 	s.same(loop, edited)
 	s.edit(loop, "delete the known gap's files", drop("out/echo/"))
 	s.passes(s.update("judged"))
-	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "failed\nreads circular dangling\n"})
+	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "failed\nreads circular\n"})
 	s.done()
 }
 

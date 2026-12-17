@@ -12,6 +12,5 @@ values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
 failed
-reads circular dangling
 -- out/echo/values.txt --
 A1 0

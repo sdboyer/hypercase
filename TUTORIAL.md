@@ -375,7 +375,8 @@ var evaluate = hypercase.Suite[fs.FS]{
 func TestCorpus(t *testing.T) { hypercase.Test(t) }
 ```
 
-The `reads` line in `outcome` records which flaws the test checked.
+The `reads` line in `outcome` records which of the flaws the input states
+the test checked. A sheet that states none has no `reads` line.
 
 ## 5. Gaps
 
@@ -408,7 +409,6 @@ error.txt
   all inputs
 -- out/evaluate/outcome --
 failed
-reads circular
 ```
 
 As long as `evaluate` keeps failing with the exact same outputs and `failure`
@@ -742,7 +742,7 @@ that unblocked.
 <!-- source: walkthrough/sheets/tutorial/step09/testdata/report.txt -->
 ```
 outcome changed
-  sheet/negative evaluate: stopped parse -> passed; reads circular
+  sheet/negative evaluate: stopped parse -> passed
     table.txt added
   sheet/negative parse: failed -> passed
     error.txt removed

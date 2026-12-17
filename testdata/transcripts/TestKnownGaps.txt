@@ -69,7 +69,6 @@ b.txt
   in/do/out/b.txt
 -- out/echo/outcome --
 failed
-reads circular dangling
 $ cat testdata/script/unwritten.txtar
 A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
 -- in/do/errorf --
@@ -85,6 +84,5 @@ values.txt
   in/do/out/values.txt
 -- out/echo/outcome --
 failed
-reads circular dangling
 -- out/echo/values.txt --
 A1 0.3333

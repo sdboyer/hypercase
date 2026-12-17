@@ -150,7 +150,7 @@ func TestKnownGaps(t *testing.T) {
 	// The update moves a known gap's sections into place, and never
 	// changes their bytes.
 	s.cat("testdata/script/out-of-place.txtar")
-	if got := s.read("testdata/script/out-of-place.txtar"); bytes.Equal(got, outOfPlace) || !bytes.HasSuffix(got, []byte("-- out/echo/a.txt --\na\n-- out/echo/b.txt --\nb\n-- out/echo/failure --\nb.txt says b, and should say a.\n-- out/echo/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n")) {
+	if got := s.read("testdata/script/out-of-place.txtar"); bytes.Equal(got, outOfPlace) || !bytes.HasSuffix(got, []byte("-- out/echo/a.txt --\na\n-- out/echo/b.txt --\nb\n-- out/echo/failure --\nb.txt says b, and should say a.\n-- out/echo/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/outcome --\nfailed\n")) {
 		t.Errorf("the update didn't put the known gap's sections in place, as they were")
 	}
 	// A marked case with no committed files is written by an update, its
@@ -213,12 +213,12 @@ func TestKnownGapChanges(t *testing.T) {
 	r := s.update("judged", "-test.run=TestCorpus/script/negative/")
 	s.fails(r, "out/echo/error.txt records an error, but the run has none.")
 	s.lacks(r, "out/echo/failure")
-	s.hasSections("testdata/script/negative.txtar", map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"}, "out/echo/failure")
+	s.hasSections("testdata/script/negative.txtar", map[string]string{"out/echo/outcome": "passed\n"}, "out/echo/failure")
 	s.note("the orphaned error.txt is a person's to remove")
 
 	// The wrong behavior changed shape: with the files deleted and the line
 	// kept, the next update writes them, and the case is a known gap again.
-	divZero := strings.Replace(string(edited["div-zero"]), "-- out/echo/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n-- out/echo/values.txt --\nA1 0\n", "", 1)
+	divZero := strings.Replace(string(edited["div-zero"]), "-- out/echo/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\nfailed\n-- out/echo/values.txt --\nA1 0\n", "", 1)
 	s.write("testdata/script/div-zero.txtar", []byte(divZero), "delete the known gap's files")
 	s.passes(s.update("judged", "-test.run=TestCorpus/script/div-zero/"))
 	s.cat("testdata/script/div-zero.txtar")
@@ -246,7 +246,7 @@ func TestUndecidedCase(t *testing.T) {
 	only := "-test.run=TestCorpus/script/ghost/"
 	s.write(ghost, []byte(comment+in), "a case that passes, whose right behavior is undecided")
 	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
-	s.hasSections(ghost, map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"}, "out/echo/failure")
+	s.hasSections(ghost, map[string]string{"out/echo/outcome": "passed\n"}, "out/echo/failure")
 	passed := string(s.read(ghost))
 	if !strings.HasPrefix(passed, comment+in) {
 		t.Fatalf("the update rewrote ghost's comment or input:\n%s", passed)
@@ -276,7 +276,7 @@ func TestUndecidedCase(t *testing.T) {
 	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 	s.hasSections(ghost, map[string]string{
 		"out/echo/failure": "no error, and the input states one of circular, dangling\n",
-		"out/echo/outcome": "failed\nreads circular dangling\n",
+		"out/echo/outcome": "failed\nreads dangling\n",
 	})
 	s.contains(s.normal("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 
@@ -290,7 +290,7 @@ func TestUndecidedCase(t *testing.T) {
 	s.fails(s.normal("judged", only), closed)
 	s.write(ghost, []byte(comment+in+strings.TrimPrefix(written, stated)), "remove the line")
 	s.contains(s.update("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
-	s.hasSections(ghost, map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"}, "out/echo/failure")
+	s.hasSections(ghost, map[string]string{"out/echo/outcome": "passed\n"}, "out/echo/failure")
 	s.contains(s.normal("judged", only), "--- PASS: TestCorpus/script/ghost/echo")
 	s.done()
 }

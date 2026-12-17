@@ -1040,7 +1040,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited := strings.Replace(string(data), "-- out/import/outcome --\npassed\nreads out-of-range stray-quote unterminated\n", "-- out/import/outcome --\nskipped no formulas\n", 1)
+	edited := strings.Replace(string(data), "-- out/import/outcome --\npassed\n", "-- out/import/outcome --\nskipped no formulas\n", 1)
 	a := archive.Parse([]byte(edited))
 	n := len(a.Sections)
 	a.Sections = slices.DeleteFunc(a.Sections, func(s archive.Section) bool { return s.Name == "out/import/inputs" })
@@ -1066,7 +1066,7 @@ func TestViewNoProbeSkippedNoInputs(t *testing.T) {
 func TestViewNoProbeSkipped(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct{ archive, test, from string }{
-		{"step11/testdata/csv/loop.txtar", "import", "passed\nreads out-of-range stray-quote unterminated"},
+		{"step11/testdata/csv/loop.txtar", "import", "passed"},
 		{"step11/testdata/sheet/prices.txtar", "evaluate", "passed"},
 	} {
 		t.Run(tt.test, func(t *testing.T) {
