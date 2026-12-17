@@ -1,16 +1,20 @@
 package root
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+	"testing/fstest"
 )
 
 func TestModule(t *testing.T) {
 	dir := t.TempDir()
 	deep := filepath.Join(dir, "a", "b", "c")
 	nested := filepath.Join(dir, "a", "nested", "d")
-	for _, d := range []string{deep, nested} {
+	for _, d := range []string{deep, nested, filepath.Join(dir, "a", "b", "go.mod")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -35,6 +39,275 @@ func TestModule(t *testing.T) {
 	}
 	if got := Rel(dir, filepath.Join(deep, "x.txtar")); got != "a/b/c/x.txtar" {
 		t.Errorf("Rel = %s", got)
+	}
+	if _, err := Module(t.TempDir()); err == nil {
+		t.Error("Module found a module root above a temp dir outside any module")
+	}
+	if !IsModuleDir(dir) || IsModuleDir(filepath.Join(dir, "a", "b")) {
+		t.Errorf("IsModuleDir: got %v for the module root and %v for a directory whose go.mod is a directory; want true and false", IsModuleDir(dir), IsModuleDir(filepath.Join(dir, "a", "b")))
+	}
+}
+
+// TestFindModule: a module root is a directory whose go.mod exists and is
+// no directory, and a directory's module root is the nearest one from it
+// upward. A tree with none above a directory gives none.
+func TestFindModule(t *testing.T) {
+	mod := &fstest.MapFile{Data: []byte("module x\n")}
+	fsys := fstest.MapFS{
+		"go.mod":            mod,
+		"a/b/c/x.txt":       {},
+		"a/n/go.mod":        mod,
+		"a/n/d/x.txt":       {},
+		"a/dir/go.mod/x":    {}, // a directory named go.mod
+		"a/dir/e/x.txt":     {},
+		"top/loose/x.txt":   {},
+		"top/loose/go.modx": {},
+	}
+	for _, tt := range []struct{ dir, want string }{
+		{".", "."},
+		{"a/b/c", "."},
+		{"a/n", "a/n"},
+		{"a/n/d", "a/n"},
+		{"a/dir/e", "."},
+		{"a/dir", "."},
+		{"top/loose", "."},
+	} {
+		if got, ok := FindModule(fsys, tt.dir); !ok || got != tt.want {
+			t.Errorf("FindModule(%s) = %q, %v; want %q", tt.dir, got, ok, tt.want)
+		}
+	}
+	delete(fsys, "go.mod")
+	if got, ok := FindModule(fsys, "a/b/c"); ok {
+		t.Errorf("FindModule with no go.mod above = %q, want none", got)
+	}
+}
+
+// TestPackages: the package directories are where go test ./... looks,
+// whether or not they have Go files, and nowhere else: not below a
+// directory named testdata or vendor, or one whose name starts with . or
+// _, nor in a nested module. PackageOf accepts each of them, and refuses
+// each directory Packages leaves out, saying which directory go test ./...
+// skips, and why.
+func TestPackages(t *testing.T) {
+	mod := &fstest.MapFile{Data: []byte("module x\n")}
+	fsys := fstest.MapFS{
+		"go.mod":               mod,
+		"a/b/x_test.go":        {},
+		"a/empty/.keep":        {},
+		"testdata/c/x_test.go": {},
+		"vendor/v/x_test.go":   {},
+		".hidden/x_test.go":    {},
+		"_skip/x_test.go":      {},
+		"a/_x/x_test.go":       {},
+		"nested/go.mod":        mod,
+		"nested/p/x_test.go":   {},
+		"dirmod/go.mod/x":      {}, // a directory named go.mod makes no module
+	}
+	got, err := Packages(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dirs []string
+	for _, p := range got {
+		dirs = append(dirs, p.Dir())
+	}
+	want := []string{".", "a", "a/b", "a/empty", "dirmod", "dirmod/go.mod"}
+	if !slices.Equal(dirs, want) {
+		t.Errorf("Packages = %q, want %q", dirs, want)
+	}
+	for _, d := range want {
+		if p, err := PackageOf(fsys, d); err != nil || p.Dir() != d {
+			t.Errorf("PackageOf(%s) = %q, %v; want it accepted", d, p.Dir(), err)
+		}
+	}
+	for _, tt := range []struct{ dir, skip, why string }{
+		{"testdata", "testdata", "it skips each directory named testdata"},
+		{"testdata/c", "testdata", "it skips each directory named testdata"},
+		{"vendor/v", "vendor", "it skips each directory named vendor"},
+		{".hidden", ".hidden", "it skips each directory whose name starts with . or _"},
+		{"_skip", "_skip", "it skips each directory whose name starts with . or _"},
+		{"a/_x", "a/_x", "it skips each directory whose name starts with . or _"},
+		{"nested", "nested", "it has a go.mod, so it is a module of its own"},
+		{"nested/p", "nested", "it has a go.mod, so it is a module of its own"},
+	} {
+		_, err := PackageOf(fsys, tt.dir)
+		var se *SkippedError
+		if !errors.As(err, &se) || se.Dir != tt.dir || se.Skip != tt.skip || se.Why != tt.why {
+			t.Errorf("PackageOf(%s) = %v; want it refused, as go test ./... skips %s: %s", tt.dir, err, tt.skip, tt.why)
+		}
+	}
+	for _, bad := range []string{"", "/a", "a/", "../a"} {
+		if _, err := PackageOf(fsys, bad); err == nil {
+			t.Errorf("PackageOf(%q) accepted no slash path", bad)
+		}
+	}
+}
+
+// TestSkippedError: the refusal names the directory go test ./... skips,
+// and the package's, when it is below that one.
+func TestSkippedError(t *testing.T) {
+	for _, tt := range []struct {
+		e    SkippedError
+		want string
+	}{
+		{SkippedError{Dir: "_x", Skip: "_x", Why: "it skips each directory whose name starts with . or _"}, "go test ./... skips _x: it skips each directory whose name starts with . or _"},
+		{SkippedError{Dir: "testdata/p", Skip: "testdata", Why: "it skips each directory named testdata"}, "go test ./... skips testdata, and so testdata/p below it: it skips each directory named testdata"},
+	} {
+		if got := tt.e.Error(); got != tt.want {
+			t.Errorf("Error() = %q, want %q", got, tt.want)
+		}
+	}
+}
+
+// TestPkgPaths: a package's testdata/ and findings directory, from the
+// module root.
+func TestPkgPaths(t *testing.T) {
+	fsys := fstest.MapFS{"go.mod": {Data: []byte("module x\n")}}
+	for _, tt := range []struct{ dir, testdata, findings string }{
+		{".", "testdata", "testdata/checks"},
+		{"a/b", "a/b/testdata", "a/b/testdata/checks"},
+	} {
+		p, err := PackageOf(fsys, tt.dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Testdata() != tt.testdata || p.Findings() != tt.findings {
+			t.Errorf("the package %s: Testdata() = %s, Findings() = %s; want %s and %s", tt.dir, p.Testdata(), p.Findings(), tt.testdata, tt.findings)
+		}
+	}
+}
+
+// TestParseCorpusRoot: a corpus root is a slash path relative to the
+// module root that fs.ValidPath accepts, and nothing else is, whether
+// parsed or decoded. It encodes as its path.
+func TestParseCorpusRoot(t *testing.T) {
+	for _, s := range []string{".", "sheets", "walkthrough/step05", "_x/.y/testdata"} {
+		c, err := ParseCorpusRoot(s)
+		if err != nil || c.String() != s {
+			t.Errorf("ParseCorpusRoot(%q) = %q, %v; want it accepted", s, c, err)
+		}
+		var d struct{ Root CorpusRoot }
+		if err := json.Unmarshal([]byte(`{"Root": "`+s+`"}`), &d); err != nil || d.Root != c {
+			t.Errorf("decoding %q = %q, %v; want it accepted", s, d.Root, err)
+		}
+		if data, err := json.Marshal(c); err != nil || string(data) != `"`+s+`"` {
+			t.Errorf("encoding %q = %s, %v", s, data, err)
+		}
+	}
+	for _, s := range []string{"", "sheets/", "./sheets", "/sheets", "../sheets", "a//b", "a/./b"} {
+		want := `the corpus root "` + s + `" isn't a slash path relative to the module root, such as walkthrough/step05`
+		if c, err := ParseCorpusRoot(s); err == nil || err.Error() != want {
+			t.Errorf("ParseCorpusRoot(%q) = %q, %v; want it refused: %s", s, c, err, want)
+		}
+		var d struct{ Root CorpusRoot }
+		if err := json.Unmarshal([]byte(`{"Root": "`+s+`"}`), &d); err == nil {
+			t.Errorf("decoding %q = %q; want it refused", s, d.Root)
+		}
+	}
+	if ModuleRoot().String() != "." {
+		t.Errorf("ModuleRoot() = %q, want .", ModuleRoot())
+	}
+	if (CorpusRoot{}) == ModuleRoot() {
+		t.Error("the zero CorpusRoot is the module root, and should be none")
+	}
+}
+
+// TestCorpusRootPaths: a corpus root's testdata/, lock, corpus directories
+// and archives, from the module root, and its lock and testdata/ on disk.
+func TestCorpusRootPaths(t *testing.T) {
+	for _, tt := range []struct{ root, testdata, lock, corpus, archive string }{
+		{".", "testdata", "testdata/.hypercase.lock", "testdata/sheet", "testdata/sheet/twice.txtar"},
+		{"walkthrough/step05", "walkthrough/step05/testdata", "walkthrough/step05/testdata/.hypercase.lock", "walkthrough/step05/testdata/sheet", "walkthrough/step05/testdata/sheet/twice.txtar"},
+	} {
+		c, err := ParseCorpusRoot(tt.root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := [4]string{c.Testdata(), c.Lock(), c.Corpus("sheet"), c.Archive("sheet", "twice")}; got != [4]string{tt.testdata, tt.lock, tt.corpus, tt.archive} {
+			t.Errorf("the corpus root %s gives %q, want %q", tt.root, got, [4]string{tt.testdata, tt.lock, tt.corpus, tt.archive})
+		}
+	}
+	dir := filepath.Join("x", "y")
+	if got, want := LockIn(dir), filepath.Join("x", "y", "testdata", ".hypercase.lock"); got != want {
+		t.Errorf("LockIn = %s, want %s", got, want)
+	}
+	if got, want := TestdataIn(dir), filepath.Join("x", "y", "testdata"); got != want {
+		t.Errorf("TestdataIn = %s, want %s", got, want)
+	}
+}
+
+// TestIn: a corpus root lies in the module it is relative to, unless it
+// lies inside a nested one, which the refusal names. Find refuses it so
+// on disk, after finding the package's module.
+func TestIn(t *testing.T) {
+	mod := &fstest.MapFile{Data: []byte("module x\n")}
+	fsys := fstest.MapFS{
+		"go.mod":            mod,
+		"sheets/x.txt":      {},
+		"sub/go.mod":        mod,
+		"sub/c/testdata/x":  {},
+		"dirmod/go.mod/x":   {},
+		"dirmod/c/testdata": {},
+	}
+	for _, s := range []string{".", "sheets", "missing/below", "dirmod/c"} {
+		c, _ := ParseCorpusRoot(s)
+		if err := c.In(fsys); err != nil {
+			t.Errorf("the corpus root %s: %v; want it in the module", s, err)
+		}
+	}
+	for _, tt := range []struct{ root, nested string }{{"sub", "sub"}, {"sub/c", "sub"}, {"sub/c/missing", "sub"}} {
+		c, _ := ParseCorpusRoot(tt.root)
+		err := c.In(fsys)
+		var ne *NestedError
+		if !errors.As(err, &ne) || ne.Root != c || ne.Nested != tt.nested {
+			t.Errorf("the corpus root %s: %v; want it refused, inside the module at %s", tt.root, err, tt.nested)
+		}
+	}
+	c, _ := ParseCorpusRoot("sub/c")
+	if got, want := c.In(fsys).Error(), "the corpus root sub/c lies inside the module at sub, nested in the module the corpus root is relative to"; got != want {
+		t.Errorf("the refusal reads %q, want %q", got, want)
+	}
+
+	dir := t.TempDir()
+	for _, p := range []string{"go.mod", "a/x.txt", "sub/go.mod"} {
+		full := filepath.Join(dir, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("module x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if m, err := Find(filepath.Join(dir, "a"), c); !errors.As(err, new(*NestedError)) {
+		t.Errorf("Find with a corpus root in a nested module = %s, %v; want it refused", m, err)
+	}
+	ok, _ := ParseCorpusRoot("a")
+	if m, err := Find(filepath.Join(dir, "a"), ok); err != nil || mustEval(t, m) != mustEval(t, dir) {
+		t.Errorf("Find = %s, %v; want %s", m, err, dir)
+	}
+}
+
+// TestNames: Go ignores a name that starts with . or _, and hypercase's
+// directory in a package or a corpus root is testdata/, which a path
+// relative to either is below or not.
+func TestNames(t *testing.T) {
+	for name, want := range map[string]bool{".x": true, "_x": true, "x": false, "x_": false, "x.go": false} {
+		if Ignored(name) != want {
+			t.Errorf("Ignored(%s) = %v, want %v", name, !want, want)
+		}
+	}
+	if !IsTestdata("testdata") || IsTestdata("testdata2") {
+		t.Error("IsTestdata is wrong")
+	}
+	for rel, want := range map[string]string{"testdata/sheet/x.txtar": "sheet/x.txtar", "testdata/": ""} {
+		if got, ok := CutTestdata(rel); !ok || got != want {
+			t.Errorf("CutTestdata(%s) = %q, %v; want %q", rel, got, ok, want)
+		}
+	}
+	for _, rel := range []string{"testdata", "sheet/x.txtar", "../testdata/x"} {
+		if got, ok := CutTestdata(rel); ok {
+			t.Errorf("CutTestdata(%s) = %q, want it not below testdata/", rel, got)
+		}
 	}
 }
 
