@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +15,29 @@ import (
 
 	"github.com/sdboyer/hypercase/internal/hooks"
 )
+
+// TestValidName: ValidName accepts what the naming rule's regular
+// expression matches, and nothing else, over every string of up to five
+// bytes drawn from letters, digits, a hyphen, and bytes the rule refuses:
+// an uppercase letter, an underscore, a dot, and the first byte of a
+// letter outside ASCII.
+func TestValidName(t *testing.T) {
+	rule := regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+	const alphabet = "az09-A_.\xc3"
+	var each func(s string)
+	each = func(s string) {
+		if got, want := ValidName(s), rule.MatchString(s); got != want {
+			t.Errorf("ValidName(%q) = %v, want %v", s, got, want)
+		}
+		if len(s) == 5 {
+			return
+		}
+		for i := range len(alphabet) {
+			each(s + alphabet[i:i+1])
+		}
+	}
+	each("")
+}
 
 const wellFormed = `Pancakes for two.
 -- in/recipe/pancakes.txt --

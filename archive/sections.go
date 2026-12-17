@@ -3,18 +3,29 @@ package archive
 import (
 	"cmp"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 )
 
-// nameRE is hypercase's naming rule: lowercase ASCII letters and digits, in
-// words joined by single hyphens, starting with a letter.
-var nameRE = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
-
 // ValidName reports whether s follows hypercase's naming rule, which covers
-// archives, tests, flaws and properties.
-func ValidName(s string) bool { return nameRE.MatchString(s) }
+// archives, tests, flaws and properties: lowercase ASCII letters and
+// digits, in words joined by single hyphens, starting with a letter. It
+// reads s a byte at a time, since the run checks every section's name
+// with it, often.
+func ValidName(s string) bool {
+	if s == "" || s[0] < 'a' || s[0] > 'z' {
+		return false
+	}
+	for i := 1; i < len(s); i++ {
+		switch c := s[i]; {
+		case 'a' <= c && c <= 'z', '0' <= c && c <= '9':
+		case c == '-' && s[i-1] != '-' && i < len(s)-1:
+		default:
+			return false
+		}
+	}
+	return true
+}
 
 // ValidTestName reports whether s is a name a test may have: one the
 // naming rule accepts, other than variant and perturbation, the names an
