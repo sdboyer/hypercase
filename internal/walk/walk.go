@@ -1,9 +1,11 @@
 // Package walk walks a corpus root's testdata/ as the root-package check,
 // hypercase strip and an update read it. The check and strip find the same
-// files and refuse the same symbolic links, and an update refuses those
-// and any under another corpus root, all in the same words. It tells by
-// its path which file is an archive of the corpus root, so the check and
-// strip agree on which archives strip strips. It doesn't import testing.
+// files and refuse the same symbolic links, an update refuses those and
+// any under another corpus root, and a run those in the corpora it reads,
+// all in the same words. It lists a corpus's directory ([Inputs]) for
+// every reader of a corpus's inputs, and tells by its path which file is
+// an archive of the corpus root, so the check and strip agree on which
+// archives strip strips. It doesn't import testing.
 package walk
 
 import (

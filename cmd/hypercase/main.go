@@ -127,8 +127,8 @@
 // but a temp file a write left, and every other entry must be an archive,
 // a regular file <name>.txtar whose name follows the naming rule. Nothing
 // under testdata/ that strip reaches, testdata/ itself included, is a
-// symbolic link: a run reads through one, where strip, the root-package
-// check and the report don't, so strip refuses one. It doesn't reach into
+// symbolic link: strip refuses one, as the root-package check does, and as
+// a run and the report do in each corpus they read. It doesn't reach into
 // a nested module or another corpus root. With no flags it strips every
 // archive, and removes the registries that record the corpus root and the
 // findings files in their packages' testdata/checks/. It keeps a package's
