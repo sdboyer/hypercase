@@ -108,6 +108,7 @@ fn write_in(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{}</title>
+{}
 <style>
 {STYLE}{}</style>
 </head>
@@ -123,6 +124,7 @@ fn write_in(
 <noscript><p>The page renders its model with a script, which this browser doesn't run. hypercase view --json writes the model as JSON.</p></noscript>
 <script type="application/json" id="{MODEL_ID}">"#,
             escape(&title),
+            *crate::internal::brand::ICON_LINK,
             css(),
         )
         .as_bytes(),

@@ -1,11 +1,11 @@
 // Package page renders a view's model as one static HTML page: the model
-// embedded as JSON, the files of its cases highlighted, and the script and
-// style sheet that render them, inline. The page loads nothing, so it works
-// opened from disk and kept as a CI artifact. It reads nothing but the
-// model and the highlighting of the model's sections, which Files derives
-// from the model: another page or tool can render the same model. The
-// highlighting is done here, when the page is written, so the page's
-// script only places it.
+// embedded as JSON, the files of its cases highlighted, the script and
+// style sheet that render them, and hypercase's mark as its icon, inline.
+// The page loads nothing, so it works opened from disk and kept as a CI
+// artifact. It reads nothing but the model and the highlighting of the
+// model's sections, which Files derives from the model: another page or
+// tool can render the same model. The highlighting is done here, when the
+// page is written, so the page's script only places it.
 package page
 
 import (
@@ -31,6 +31,7 @@ import (
 	"github.com/dlclark/regexp2/v2"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -91,6 +92,7 @@ func write(w io.Writer, m *view.Model, bound time.Duration) error {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>` + html.EscapeString(title) + `</title>
+` + brand.IconLink + `
 <style>
 ` + style + CSS() + `</style>
 </head>

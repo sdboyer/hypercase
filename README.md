@@ -1,3 +1,5 @@
+<img src="internal/brand/hypercase.svg" alt="" width="120" height="120">
+
 # hypercase
 
 Without a structure to work in, agents writing tests keep inventing new

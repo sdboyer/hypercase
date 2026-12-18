@@ -199,8 +199,8 @@
 // report ranks, with their files' diffs and the input lines they come from,
 // and the corpus checks' findings that changed. Without --base, the page
 // shows the one revision as it is. The page carries its model as JSON, the
-// files of its cases highlighted, and its script and style sheet inline,
-// and loads nothing. It draws hypercase's own words as chips, the project's
+// files of its cases highlighted, and its script, style sheet and icon
+// inline, and loads nothing. It draws hypercase's own words as chips, the project's
 // names in monospace and its prose in a serif, and whatever a click acts on
 // in one color, which nothing else takes. It opens on its matrix, and a
 // switch shows lists of what a person has to do instead, below, which the

@@ -6,12 +6,14 @@ import (
 	"io"
 	"strings"
 
+	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // WriteHTML writes the report as one static HTML page, which loads
-// nothing: its style sheet is inline, and it has no scripts. It holds the
+// nothing: its style sheet and its icon, hypercase's mark, are inline, and
+// it has no scripts. It holds the
 // problems the report found, the corpus checks whose findings changed, the
 // ranked changes with each changed file's line diff, what changed in its
 // reverse map and the input lines it comes from, and each change's gap,
@@ -217,12 +219,13 @@ var page = template.Must(template.New("page").Funcs(template.FuncMap{
 	"statement":     statement,
 }).Parse(pageTemplate))
 
-const pageTemplate = `<!doctype html>
+var pageTemplate = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hypercase report: {{.A.Name}} to {{.B.Name}}</title>
+` + brand.IconLink + `
 <style>` + pageStyle + `</style>
 </head>
 <body>
