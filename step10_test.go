@@ -1253,9 +1253,11 @@ func TestChainCheckPaths(t *testing.T) {
 // test is the package's or a converter it uses, and so can't one whose
 // inputs, for an output, name no statement of Inputs, or one
 // registration refuses there, or one that lists a corpus check twice, or
-// gives no list of them: every check fails, and so does the root-package
-// check. Each hand edit is written as the JSON it makes, not by Marshal,
-// which would sort the paths.
+// gives no list of them: a normal run refuses the registry, so no check
+// reads cases, and the root-package check doesn't run. An update fails on
+// the registry not at all: it logs it, and the check skips, and writes no
+// findings. Each hand edit is written as the JSON it makes, not by
+// Marshal, which would sort the paths.
 func TestChainSharedCheckPaths(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain-shared")
@@ -1296,20 +1298,22 @@ func TestChainSharedCheckPaths(t *testing.T) {
 			change(&g.Suites[slices.IndexFunc(g.Suites, func(c registry.Suite) bool { return c.Name == "evaluate" })])
 		}
 	}
-	// refused checks that the root package's normal run fails on b's
-	// registry, which neither the corpus check nor the root-package check
-	// can read, for why, and that the findings stay as they were.
+	// refused checks that the root package's normal run refuses b's
+	// registry, for why, so the corpus check reads no cases, and that the
+	// findings stay as they were.
 	refused := func(why string) {
 		s.fails(s.normal("chain-a-paths"),
-			"the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: "+why+". No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.",
-			"b/testdata/hypercase.json can't be read: "+why+".\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
+			"b/testdata/hypercase.json can't be read: "+why+".\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.",
+			refusedCheck("paths"))
 		s.same(findings, []byte(want))
 	}
 	const evaluateRuns = "the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from "
 	const rule = ", where a registry gives each test one path from each corpus it runs over, in the same order"
 	edit("drop evaluate's path from export from b's registry, by hand", evaluate(func(c *registry.Suite) { c.Paths = c.Paths[1:] }))
 	refused(evaluateRuns + "testdata/script/" + rule)
-	s.fails(s.update("chain-a-paths"), "the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: "+evaluateRuns+"testdata/script/"+rule+". No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
+	up := s.update("chain-a-paths")
+	s.passes(up)
+	s.contains(up, updateRefusal("b/testdata/hypercase.json: "+evaluateRuns+"testdata/script/"+rule), skippedCheck("paths"))
 	s.same(findings, []byte(want))
 	edit("give evaluate a second path from script in b's registry, by hand", evaluate(func(c *registry.Suite) { c.Paths[0].Corpus = "script" }))
 	refused(evaluateRuns + "testdata/script/ and testdata/script/" + rule)
@@ -1441,15 +1445,15 @@ func TestChainRootCheckUsedUnowned(t *testing.T) {
 }
 
 // TestUpdateUnreadableUntested: ./b's tests are removed, and its registry,
-// edited by hand, gives its converters no paths, so it can't be read. The
-// root package's corpus check fails on it, in the update and in a normal
-// run, and so does its root-package check, in a normal run, and each
-// failure says that b holds no _test.go file, so no update writes the
-// registry, and to delete it: the update fails alike, twice. Once the
+// edited by hand, gives its converters no paths, so it can't be read. A
+// normal run refuses it as a registry in a package with no _test.go file,
+// which it tells before it parses the registry, and says to delete it,
+// and the root package's corpus check reads no cases. An update fails on
+// it not at all, twice: it logs it, and the corpus check skips. Once the
 // registry is deleted, the failure left is over ./b's cases, which no
 // registry claims then, and once they are deleted too, every run passes.
-// Where the package has tests, the failures say to run the update, as
-// TestUpdateMalformedPaths shows.
+// Where the package has tests, the refusal gives the parse's failure and
+// says to run the update, as TestChainSharedCheckPaths shows.
 func TestUpdateUnreadableUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
@@ -1465,11 +1469,15 @@ func TestUpdateUnreadableUntested(t *testing.T) {
 		g.Converters[i].Paths = nil
 	}
 	s.write("b/testdata/hypercase.json", g.Marshal(), "drop the paths of b's converters, by hand")
-	const why = "the converter parse runs over testdata/script/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order"
-	const check = "the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: " + why + ", and b holds no _test.go file, so no update writes it. No check runs, and an update writes no findings.\nDelete b/testdata/hypercase.json."
-	s.fails(s.normal("ladder-a-paths"), check, "b/testdata/hypercase.json can't be read: "+why+", and b holds no _test.go file, so no update writes it.\nDelete it.")
-	s.fails(s.update("ladder-a-paths"), check)
-	s.fails(s.update("ladder-a-paths"), check)
+	refused, check := untestedRefusal("b/testdata/hypercase.json"), refusedCheck("paths")
+	r := s.normal("ladder-a-paths")
+	s.fails(r, refused, check)
+	s.lacks(r, "has paths from none")
+	for range 2 {
+		up := s.update("ladder-a-paths")
+		s.passes(up)
+		s.contains(up, updateRefusal("b/testdata/hypercase.json: "+untestedWhy), skippedCheck("paths"))
+	}
 	s.remove("b/testdata/hypercase.json", "delete b's registry, which no update writes")
 	s.passes(s.update("ladder-a-paths"))
 	s.fails(s.normal("ladder-a-paths"), "testdata/script/x.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome and out/evaluate/values.txt: no test named evaluate runs over the corpus script.")
@@ -1486,8 +1494,11 @@ func TestUpdateUnreadableUntested(t *testing.T) {
 // included, and before a corpus check reads a registry, so with a link in
 // place of testdata/export it refuses the link and leaves both registries
 // as they were. Without the link, the root package's update rewrites its
-// own registry, and its corpus check cases can't read ./b's, which only
-// ./b's update rewrites. Then every run passes.
+// own registry, and logs ./b's, which only ./b's update rewrites, and
+// passes, as its corpus check cases skips. After ./b's update it passes
+// too: the root package's update passes whether ./b's runs before it or
+// after, as the module's update, which runs them at once, may order them.
+// Then every run passes.
 func TestUpdateMalformedPaths(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
@@ -1511,7 +1522,9 @@ func TestUpdateMalformedPaths(t *testing.T) {
 	s.unlink("testdata/export")
 	s.unchanged(before)
 
-	s.fails(s.update("strip-a"), "the corpus check cases can't read its cases: b/testdata/hypercase.json can't be read: "+why+". No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
+	up := s.update("strip-a")
+	s.passes(up)
+	s.contains(up, updateRefusal(regB+": "+why), skippedCheck("cases"))
 	s.same(regA, cleanA)
 	s.passes(s.run("b", "strip-b", true))
 	s.same(regB, cleanB)
@@ -1860,8 +1873,8 @@ func TestChainConverterEntries(t *testing.T) {
 	})
 
 	// ./b has no _test.go file, so no test runs what its registry records:
-	// the registry fails on its own, and its entry of import isn't
-	// compared with the owner's.
+	// the run refuses the registry, and the root-package check, which
+	// would compare its entry of import with the owner's, doesn't run.
 	t.Run("an untested package", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "chain-shared")
@@ -1878,7 +1891,7 @@ func TestChainConverterEntries(t *testing.T) {
 		s.write(reg, g.Marshal(), "b's registry records another description for import")
 		s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 		r := s.normal("chain-a")
-		s.fails(r, "b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.")
+		s.fails(r, untestedRefusal("b/testdata/hypercase.json"))
 		s.lacks(r, "the registries that own or use the converter")
 		s.done()
 	})

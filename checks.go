@@ -193,24 +193,28 @@ func (r *runner) findingsDir() string {
 // runChecks runs the package's corpus checks, each the subtest
 // checks/<name>, over the cases as the files on disk commit them, and
 // fails each findings file no check of the package owns.
-func (r *runner) runChecks(t *testing.T, found []registry.Found) {
+func (r *runner) runChecks(t *testing.T, set *registry.Set, setErr error) {
 	t.Helper()
 	r.orphanFindings(t)
 	if len(r.checks) == 0 {
 		return
 	}
-	cases, others, err := r.readCases(found)
+	var cases []Case
+	var others map[string]bool
+	err := setErr
+	if set != nil {
+		cases, others, err = r.readCases(set)
+	}
 	t.Run(archive.ChecksDir, func(t *testing.T) {
 		for _, c := range r.checks {
 			t.Run(c.Name, func(t *testing.T) {
-				var reg *unreadableRegistry
+				var regs registry.SetErrors
 				var entry *walk.EntryError
 				switch {
-				case errors.As(err, &reg) && reg.tested:
-					t.Errorf("%s can't read its cases: %s can't be read: %v. No check runs, and an update writes no findings.\nRun %s to write it.", c.what(), reg.path, reg.err, r.updateCmd())
-					return
-				case errors.As(err, &reg):
-					t.Errorf("%s can't read its cases: %s can't be read: %v, and %s holds no _test.go file, so no update writes it. No check runs, and an update writes no findings.\nDelete %s.", c.what(), reg.path, reg.err, reg.dir, reg.path)
+				case errors.As(err, &regs) && r.update:
+					t.Skipf("%s can't read its cases yet: the run refuses registries of %s, and says why of each.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.", c.what(), r.rootName())
+				case errors.As(err, &regs):
+					t.Errorf("%s can't read its cases: the run refuses registries of %s, and says why of each. No check runs, and an update writes no findings.", c.what(), r.rootName())
 					return
 				case errors.As(err, &entry):
 					t.Errorf("%s can't read its cases: %s. No check runs, and an update writes no findings.\n%s.", c.what(), entry.What(entry.Path), entry.Fix)
@@ -418,17 +422,16 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 // archive in each corpus a registry under the corpus root has tests
 // over, and each such test. They are sorted by corpus, then archive,
 // then input, the base first, then its hand-written variants in the order
-// written, then its perturbations' by name, then test. A registry or an
-// archive that can't be read, or a case's outcome, is an error, and so is
+// written, then its perturbations' by name, then test. An archive that
+// can't be read, or a case's outcome, is an error, and so is
 // a perturbation's variant whose flaws can't be known: one no corpus
 // type lists, or one its perturbation declines by the flaws the base
 // states, unless the archive records the decline, holding the variant's
 // declined section and none of its inputs. A variant whose decline the
-// archive records has no cases. A registry that registry.Parse refuses is
-// an *unreadableRegistry, and an entry of a corpus's directory that
-// walk.Inputs refuses is a *walk.EntryError. It gives too the other
-// corpus roots below this one, by path, which registries name.
-func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, error) {
+// archive records has no cases. An entry of a corpus's directory that
+// walk.Inputs refuses is a *walk.EntryError. It gives too the other corpus
+// roots below this one, by path, which set's registries name.
+func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 	// A corpusTest is a test over one corpus, and its path from the corpus.
 	type corpusTest struct {
 		entry Entry
@@ -438,20 +441,12 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 	products := map[string]bool{}                                  // the file converters, by name
 	perturbations := map[string]map[string]registry.Perturbation{} // corpus → perturbation → its declaration
 	others := map[string]bool{}                                    // the other corpus roots below this one, by path
-	for _, f := range found {
-		data, err := os.ReadFile(f.Path)
-		if err != nil {
-			return nil, nil, err
-		}
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.root {
-			others[r.abs(h.CorpusRoot.String())] = true
-			continue
-		}
-		g, err := registry.Parse(data)
-		if err != nil {
-			return nil, nil, &unreadableRegistry{r.rel(f.Path), r.rel(f.Pkg), registry.HasTestFile(f.Pkg), err}
-		}
-		pkg := r.pkgName(f.Pkg)
+	for _, c := range set.Others {
+		others[r.abs(c.String())] = true
+	}
+	for _, sr := range set.Regs {
+		g := sr.Registry
+		pkg := r.pkgName(r.abs(sr.Package.Dir()))
 		// Parse refuses paths that aren't one from each corpus, so each
 		// corpus has its path at its index.
 		add := func(e Entry, corpora []string, paths []registry.Path) {
@@ -551,17 +546,6 @@ func (r *runner) readCases(found []registry.Found) ([]Case, map[string]bool, err
 	}
 	return cases, others, nil
 }
-
-// An unreadableRegistry is a registry readCases can't read, by its path
-// and its package's directory, relative to the module root, whether the
-// directory holds a _test.go file, as registry.HasTestFile reports it, and why.
-type unreadableRegistry struct {
-	path, dir string
-	tested    bool
-	err       error
-}
-
-func (e *unreadableRegistry) Error() string { return e.path + ": " + e.err.Error() }
 
 // cloneCases copies cases deeply, so no check sees what another changed.
 func cloneCases(cases []Case) []Case {

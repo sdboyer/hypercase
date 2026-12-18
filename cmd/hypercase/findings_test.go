@@ -146,6 +146,7 @@ func TestFindingsProblems(t *testing.T) {
 	pkg.Suites = nil
 	pkg.Checks = []registry.Check{check("shared")}
 	for i, files := range []map[string]string{a, b} {
+		files["p/x_test.go"] = "package p\n"
 		files["p/testdata/hypercase.json"] = string(pkg.Marshal())
 		files["p/testdata/checks/shared.txt"] = []string{"p\n", "p\np 2\n"}[i]
 	}

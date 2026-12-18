@@ -95,14 +95,7 @@ $ edit b/testdata/hypercase.json  # drop evaluate's path from export from b's re
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -126,9 +119,12 @@ $ go test  # chain-a-paths
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-paths
+    The update fails on none of the registries the run refuses:
+          b/testdata/hypercase.json: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order
+        The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.
+        The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.
     what ran, in order:
         import ran
         parse ran on prices
@@ -136,7 +132,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-paths
         import ran
         parse ran on prices
         resolve ran on prices
---- FAIL: TestCorpus
+--- PASS: TestCorpus
     --- PASS: TestCorpus/export
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/import
@@ -147,22 +143,14 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-paths
                 --- PASS: TestCorpus/export/prices/perturbation/louder/parse
                 --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
-    --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/paths
-FAIL
-[exit 1]
+    --- PASS: TestCorpus/checks
+        --- SKIP: TestCorpus/checks/paths
+PASS
 $ edit b/testdata/hypercase.json  # give evaluate a second path from script in b's registry, by hand
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/ and testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/ and testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -189,14 +177,7 @@ $ edit b/testdata/hypercase.json  # give evaluate no paths in b's registry, by h
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -223,14 +204,7 @@ $ edit b/testdata/hypercase.json  # list evaluate's paths in the other order fro
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/ and testdata/export/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/ and testdata/export/, where a registry gives each test one path from each corpus it runs over, in the same order. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -257,14 +231,7 @@ $ edit b/testdata/hypercase.json  # give evaluate a third path, from script, aft
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/export/, testdata/script/ and testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/export/, testdata/script/ and testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -291,14 +258,7 @@ $ edit b/testdata/hypercase.json  # name a converter b's registry doesn't list o
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no converter of that name, where every converter on a test's path is one its package registers.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the suite evaluate's path from testdata/export/ names nosuch, and the registry lists no converter of that name, where every converter on a test's path is one its package registers. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -325,14 +285,7 @@ $ edit b/testdata/hypercase.json  # record evaluate's values.txt with inputs no 
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the suite evaluate declares the output values.txt with inputs "lines", where a registry records "func", "positions", "all" or "none".
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the suite evaluate declares the output values.txt with inputs "lines", where a registry records "func", "positions", "all" or "none". No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -359,14 +312,7 @@ $ edit b/testdata/hypercase.json  # list the corpus check codes twice in b's reg
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the registry lists the corpus check codes twice, where each corpus check a package registers has a name of its own.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the registry lists the corpus check codes twice, where each corpus check a package registers has a name of its own. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -393,14 +339,7 @@ $ edit b/testdata/hypercase.json  # give b's registry no list of corpus checks, 
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the registry gives no list of corpus checks, where a registry lists each corpus check its package registers, and an empty list for none. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -427,14 +366,7 @@ $ edit b/testdata/hypercase.json  # drop the paths from export of the converters
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices
@@ -461,14 +393,7 @@ $ edit b/testdata/hypercase.json  # name resolve on its own path from script in 
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the converter resolve's path from testdata/script/ names the converter itself, where a test's path names the converters before it.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
-    the perturbation louder, of testdata/export/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
-        Give it to hypercase.Own in one package that registers its corpus type.
-    testdata/export/prices.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome, out/evaluate/values.txt, perturbation/louder/out/evaluate/inputs, perturbation/louder/out/evaluate/outcome and perturbation/louder/out/evaluate/values.txt: no test named evaluate runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test evaluate at the module root. It removes evaluate's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/list/files.txt, out/list/inputs, out/list/outcome, perturbation/louder/out/list/files.txt, perturbation/louder/out/list/inputs and perturbation/louder/out/list/outcome: no test named list runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test list at the module root. It removes list's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: the converter resolve's path from testdata/script/ names the converter itself, where a test's path names the converters before it. No check runs, and an update writes no findings.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices

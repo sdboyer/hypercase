@@ -190,8 +190,9 @@ const toyDir = "../../../walkthrough/sheets"
 
 // toy makes a scratch repository of what hypercase view reads of the
 // sheets toy's step 11, as cmd/hypercase's tests make it: its go.mod, and
-// each registry, archive and findings file under step11/, as they are in
-// this repository's working tree, uncommitted.
+// each registry, archive, findings file and _test.go file under step11/,
+// as they are in this repository's working tree, uncommitted. The view
+// reads a registry only in a package with a _test.go file.
 func toy(t *testing.T) *gittest.Repo {
 	t.Helper()
 	files := map[string]string{}
@@ -211,7 +212,8 @@ func toy(t *testing.T) *gittest.Repo {
 		switch {
 		case path.Base(p) == registry.Name && path.Base(dir) == "testdata",
 			strings.HasSuffix(p, ".txtar") && path.Base(path.Dir(dir)) == "testdata",
-			strings.HasSuffix(p, ".txt") && path.Base(dir) == "checks":
+			strings.HasSuffix(p, ".txt") && path.Base(dir) == "checks",
+			strings.HasSuffix(p, "_test.go"):
 			add(p)
 		}
 		return nil

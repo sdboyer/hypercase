@@ -21,6 +21,7 @@ var step = reporttest.Step{
 	UpdateVar: sheetcorpus.Project.UpdateVar,
 	Read: []string{
 		":(glob)step10/**/testdata/hypercase.json",
+		":(glob)step10/**/*_test.go",
 		":(glob)step10/testdata/*/*.txtar",
 		":(glob)step10/**/testdata/checks/*",
 	},
@@ -100,19 +101,21 @@ const warned = `	Classifier: hypercase.Classifier[sheetcorpus.Sheet]{
 	},
 `
 
-// TestCommit: a commit contains go.mod, the registries, the archives and the
-// corpus check's findings, and none of the rest of the toy: its Go source
-// and the report's own goldens.
+// TestCommit: a commit contains go.mod, the registries, their packages'
+// _test.go files, the archives and the corpus check's findings, and none
+// of the rest of the toy: its other Go source and the report's own
+// goldens.
 func TestCommit(t *testing.T) {
 	step.Commit(t, []string{
 		"go.mod",
 		"sheet/sheet.go",
 		"internal/reporttest/reporttest.go",
 		"step10/corpus_test.go",
+		"step10/cli/corpus_test.go",
 		"step10/cli/testdata/hypercase.json",
 		"step10/testdata/hypercase.json",
 		"step10/testdata/checks/codes.txt",
 		"step10/testdata/report.txt",
 		"step10/testdata/sheet/notes.txtar",
-	}, "go.mod\nstep10/cli/testdata/hypercase.json\nstep10/testdata/checks/codes.txt\nstep10/testdata/hypercase.json\nstep10/testdata/sheet/notes.txtar\n")
+	}, "go.mod\nstep10/cli/corpus_test.go\nstep10/cli/testdata/hypercase.json\nstep10/corpus_test.go\nstep10/testdata/checks/codes.txt\nstep10/testdata/hypercase.json\nstep10/testdata/sheet/notes.txtar\n")
 }

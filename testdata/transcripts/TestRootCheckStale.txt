@@ -12,8 +12,8 @@ $ go test ./b  # pkg-b
 PASS
 $ rm corpus_test.go  # the root package's tests are deleted, and its registry left behind
 $ go test ./b  # pkg-b
-    testdata/hypercase.json records the root-package check for the module-root corpus, and . holds no _test.go file, so no Go test runs the check, and nothing reports what no test there owns.
-        Restore the package's tests, or register hypercase.RootPackage() in another package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in that package's registry.
+    testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.
+        Delete it, or restore the package's tests.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

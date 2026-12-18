@@ -14,9 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -460,26 +458,22 @@ func (e *FormatError) Error() string {
 // a place registration admits it; it lists its corpus checks, an empty list
 // for none, each under a name of its own; and it records whether each suite
 // has a probe. One that names no corpus root, or names one that
-// root.ParseCorpusRoot refuses, is refused as no registry.
+// root.ParseCorpusRoot refuses, is refused as no registry, as [Peek]
+// refuses it.
 func Parse(data []byte) (*Registry, error) {
-	var head struct {
-		Format int `json:"format"`
-	}
-	if err := json.Unmarshal(data, &head); err != nil {
-		return nil, fmt.Errorf("it is not a registry: %w", err)
+	h, err := Peek(data)
+	if err != nil {
+		return nil, err
 	}
 	switch {
-	case head.Format < 1:
+	case h.Format < 1:
 		return nil, errors.New("it is not a registry: it holds no format version")
-	case head.Format != Format:
-		return nil, &FormatError{Format: head.Format}
+	case h.Format != Format:
+		return nil, &FormatError{Format: h.Format}
 	}
 	r, err := decode(data)
 	if err != nil {
 		return nil, err
-	}
-	if r.CorpusRoot == (root.CorpusRoot{}) {
-		return nil, errors.New("it is not a registry: it names no corpus root")
 	}
 	if err := r.check(); err != nil {
 		return nil, err
@@ -489,9 +483,7 @@ func Parse(data []byte) (*Registry, error) {
 
 // parseChecks are Parse's checks of what a registry records, in the order
 // Parse applies them: the update couldn't have written a registry that one
-// of them refuses. ParseAny applies each to every format it reads, so a
-// check of what a format after Oldest adds needs a gate on the registry's
-// format while ParseAny reads the format before it.
+// of them refuses.
 var parseChecks = []func(*Registry) error{
 	(*Registry).checkNames,
 	(*Registry).checkCorpusDirs,
@@ -894,67 +886,6 @@ func (r *Registry) checkCrossChecks() error {
 	return nil
 }
 
-// Oldest is the oldest format version [ParseAny] reads.
-const Oldest = 16
-
-// added is what each format version after Oldest added to the one before
-// it, by its key, which a registry of an older format doesn't have. No
-// format after Oldest adds a key yet. Each format's keys are in
-// testdata/keys-<N>.txt, which TestFormatKeys checks the table against.
-var added = []struct {
-	format int
-	key    string
-	holds  func(presence) bool
-}{}
-
-// presence records which of added's keys a registry has, a key given as
-// null included. It has a field for each key in added.
-type presence struct{}
-
-// ParseAny parses a registry of any format version from [Oldest] to
-// [Format], as a tool reads the registries that other revisions committed.
-// One of an older format is given in today's form, with its own Format,
-// and is refused as no registry if it holds a key a later format added.
-// One that names no corpus root, or names one that root.ParseCorpusRoot
-// refuses, is refused as no registry, as Peek refuses it.
-// It refuses what Parse refuses of what a registry records: each of
-// Parse's checks applies. A format older than Oldest or newer than Format
-// is a [*FormatError].
-func ParseAny(data []byte) (*Registry, error) {
-	var head struct {
-		Format     int     `json:"format"`
-		CorpusRoot *string `json:"corpusRoot"`
-	}
-	if err := json.Unmarshal(data, &head); err != nil {
-		return nil, fmt.Errorf("it is not a registry: %w", err)
-	}
-	switch {
-	case head.Format < 1:
-		return nil, errors.New("it is not a registry: it holds no format version")
-	case head.Format < Oldest || head.Format > Format:
-		return nil, &FormatError{Format: head.Format}
-	case head.CorpusRoot == nil:
-		return nil, errors.New("it is not a registry: it names no corpus root")
-	}
-	var p presence
-	if err := json.Unmarshal(data, &p); err != nil {
-		return nil, fmt.Errorf("it is not a registry: %w", err)
-	}
-	for _, a := range added {
-		if head.Format < a.format && a.holds(p) {
-			return nil, fmt.Errorf("it is not a registry: it holds format %d, and %s, which format %d added", head.Format, a.key, a.format)
-		}
-	}
-	r, err := decode(data)
-	if err != nil {
-		return nil, err
-	}
-	if err := r.check(); err != nil {
-		return nil, err
-	}
-	return r, nil
-}
-
 // RawInput is the type a suite over the raw input view consumes, as
 // [Suite.Consumes] names it: the archives of the one directory in its
 // Corpora, with no corpus type.
@@ -1000,7 +931,8 @@ type Head struct {
 }
 
 // Peek reads a registry's head, whatever its format, so a reader can tell
-// which corpus root a registry is of before it can read the rest. One that
+// which corpus root a registry is of before it can read the rest. It is
+// the one reader of a registry's head: Parse reads it so too. One that
 // names no corpus root, or names one that root.ParseCorpusRoot refuses, is
 // refused as no registry, but one of a newer format is a [*FormatError],
 // since its format may record the corpus root otherwise.
@@ -1030,49 +962,140 @@ func Peek(data []byte) (Head, error) {
 	return Head{Format: h.Format, CorpusRoot: c, RootPackage: h.RootPackage, UpdateVar: h.UpdateVar}, nil
 }
 
-// A Found is a registry file under a module root.
-type Found struct {
-	Path    string   // the registry file
-	Pkg     string   // the directory of the package it belongs to
-	Package root.Pkg // that package, from the module root
+// ErrNoTests is why a [Set] refuses a registry in a package with no
+// _test.go file: no test compares it with what the package registers, so
+// nothing keeps it so.
+var ErrNoTests = errors.New("its package holds no _test.go file, so no test compares it with what the package registers")
+
+// A SetError is a registry [ReadSet] can't take into a corpus root's set.
+type SetError struct {
+	Path    string   // the registry, by its slash path from the module root
+	Package root.Pkg // its package
+	// Err is why: [ErrNoTests], a [*FormatError], or why Peek or Parse
+	// refuses the registry.
+	Err error
+	// RootUnknown says Peek refused the registry, so which corpus root it
+	// records can't be told, and nor can the update that writes it.
+	RootUnknown bool
 }
 
-// Find returns the registries under a module root, sorted by path: one at
-// the registry's path, PathOf, of each package directory root.Packages
-// gives, whether or not the package has Go files.
-func Find(moduleRoot string) ([]Found, error) {
-	pkgs, err := FindFS(os.DirFS(moduleRoot))
-	var found []Found
-	for _, p := range pkgs {
-		found = append(found, Found{
-			Path:    filepath.Join(moduleRoot, filepath.FromSlash(PathOf(p))),
-			Pkg:     filepath.Join(moduleRoot, filepath.FromSlash(p.Dir())),
-			Package: p,
-		})
+func (e *SetError) Error() string { return e.Path + ": " + e.Err.Error() }
+
+func (e *SetError) Unwrap() error { return e.Err }
+
+// SetErrors are the registries [ReadSet] can't take, in their packages'
+// order.
+type SetErrors []*SetError
+
+func (es SetErrors) Error() string {
+	lines := make([]string, len(es))
+	for i, e := range es {
+		lines[i] = e.Error()
 	}
-	return found, err
+	return strings.Join(lines, "\n")
 }
 
-// HasTestFile reports whether dir has a file whose name ends in
-// _test.go, and isn't one Go ignores, by root.Ignored. It reads no build
-// constraints, so a file they exclude still counts. A registry in a package
-// with no such file records what no test runs.
-func HasTestFile(dir string) bool {
-	entries, err := os.ReadDir(dir)
+// A Set is the registries of one corpus root in a module's tree, read
+// once. Every reader of a corpus root's registries reads them as a Set.
+type Set struct {
+	Root root.CorpusRoot
+	// Regs are the root's registries, in their packages' order.
+	Regs []Reg
+	// Others are the corpus roots the tree's other registries record,
+	// sorted, each once.
+	Others []root.CorpusRoot
+}
+
+// A Reg is a registry of a [Set], and its package.
+type Reg struct {
+	Package  root.Pkg
+	Registry *Registry
+}
+
+// Path is the registry's slash path from the module root.
+func (g Reg) Path() string { return PathOf(g.Package) }
+
+// ReadSet reads the registries of the corpus root r from fsys, a module's
+// tree, whose root is the module root. Of each registry FindFS finds, it
+// reads the head, whatever its format, and, of each that records r, the
+// whole registry, which Parse must accept, in a package with a _test.go
+// file. It refuses the set with SetErrors, a *SetError for each registry
+// it can't take: one whose head Peek refuses, marked RootUnknown, since
+// then it can't tell which corpus root the registry records; and, of
+// r's, one Parse refuses, a *FormatError among them, and one in a package
+// with no _test.go file, by ErrNoTests. A walk FindFS can't finish, or a
+// registry or package directory fsys can't read, fails it at once with
+// another error, since then what is wrong is the tree's reading, not a
+// registry.
+func ReadSet(fsys fs.FS, r root.CorpusRoot) (*Set, error) {
+	pkgs, err := FindFS(fsys)
 	if err != nil {
-		return false
+		return nil, err
+	}
+	s := &Set{Root: r}
+	others := map[root.CorpusRoot]bool{}
+	var errs SetErrors
+	for _, p := range pkgs {
+		refuse := func(err error) { errs = append(errs, &SetError{Path: PathOf(p), Package: p, Err: err}) }
+		data, err := fs.ReadFile(fsys, PathOf(p))
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", PathOf(p), err)
+		}
+		h, err := Peek(data)
+		switch {
+		case err != nil:
+			errs = append(errs, &SetError{Path: PathOf(p), Package: p, Err: err, RootUnknown: true})
+			continue
+		case h.CorpusRoot != r:
+			others[h.CorpusRoot] = true
+			continue
+		}
+		tested, err := hasTestFile(fsys, p.Dir())
+		switch {
+		case err != nil:
+			return nil, fmt.Errorf("reading %s: %w", p.Dir(), err)
+		case !tested:
+			refuse(ErrNoTests)
+			continue
+		}
+		g, err := Parse(data)
+		if err != nil {
+			refuse(err)
+			continue
+		}
+		s.Regs = append(s.Regs, Reg{Package: p, Registry: g})
+	}
+	if len(errs) > 0 {
+		return nil, errs
+	}
+	for c := range others {
+		s.Others = append(s.Others, c)
+	}
+	slices.SortFunc(s.Others, func(a, b root.CorpusRoot) int { return cmp.Compare(a.String(), b.String()) })
+	return s, nil
+}
+
+// hasTestFile reports whether the directory dir of fsys has a file whose
+// name ends in _test.go, and isn't one Go ignores, by root.Ignored. It
+// reads no build constraints, so a file they exclude still counts.
+func hasTestFile(fsys fs.FS, dir string) (bool, error) {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return false, err
 	}
 	for _, e := range entries {
 		name := e.Name()
 		if !e.IsDir() && strings.HasSuffix(name, "_test.go") && !root.Ignored(name) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
-// FindFS is [Find] over a file system whose root is the module root, such
-// as a revision's tree. It returns each registry's package.
+// FindFS returns the package of each registry in fsys, a file system
+// whose root is the module root, such as a revision's tree: one at the
+// registry's path, PathOf, of each package directory root.Packages gives,
+// in its order, whether or not the package has Go files.
 func FindFS(fsys fs.FS) ([]root.Pkg, error) {
 	all, walkErr := root.Packages(fsys)
 	var pkgs []root.Pkg

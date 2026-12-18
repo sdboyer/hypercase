@@ -166,11 +166,13 @@ func rankCases() []rankCase {
 }
 
 // productModule returns a module whose corpus root is its root, with the
-// registry productRegistry, and the archives of the corpus csv given by
-// name, each with the inputs files of mapped.
+// registry productRegistry, in a package with a _test.go file, and the
+// archives of the corpus csv given by name, each with the inputs files of
+// mapped.
 func productModule(archives map[string]string) map[string]string {
 	files := map[string]string{
 		"go.mod":                  "module example.com/m\n\ngo 1.27\n",
+		"m_test.go":               "package m\n",
 		"testdata/hypercase.json": string(productRegistry().Marshal()),
 	}
 	for name, data := range archives {

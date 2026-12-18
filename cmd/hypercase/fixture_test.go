@@ -15,8 +15,9 @@ import (
 // together, an archive removed, and a hand-written variant whose cases
 // panicked and were skipped, so the matrix shows every state; and the
 // toy's corpus check codes, whose findings gain the code the changed
-// division reaches. It holds no Go source: the report reads registries,
-// archives and findings files only.
+// division reaches. Its one Go source is an empty _test.go file in each
+// package with a registry: the report reads registries, archives and
+// findings files, and refuses a registry whose package has no tests.
 
 const sheetsLink = "https://example.com/sheets/issues/$1"
 
@@ -60,7 +61,10 @@ func sheetsRegistries(link, codes string) map[string]string {
 		registry.Output{Pattern: "formulas.txt", Description: "Each formula, in canonical form, one per line.", Inputs: registry.InputsFunc})
 	format.Probe = new(true)
 	return map[string]string{
-		"go.mod": "module example.com/sheets\n\ngo 1.27\n",
+		"go.mod":                  "module example.com/sheets\n\ngo 1.27\n",
+		"step09/x_test.go":        "package step09\n",
+		"step09/format/x_test.go": "package format\n",
+		"step09/cli/x_test.go":    "package cli\n",
 		"step09/testdata/hypercase.json": string(registry.Registry{
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), RootPackage: true, Codes: true, Positions: true,
 			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},

@@ -189,13 +189,9 @@ func TestBadCorpusRoot(t *testing.T) {
 func TestUnreadBase(t *testing.T) {
 	t.Parallel()
 	today := string(moduleRegistry().Marshal())
-	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Oldest-1), 1)
+	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if older == today {
 		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
-	}
-	reads := fmt.Sprintf("formats %d to %d", registry.Oldest, registry.Format)
-	if registry.Oldest == registry.Format {
-		reads = fmt.Sprintf("format %d", registry.Format)
 	}
 	// An archive the base has that no hypercase reads, which a report that
 	// read the base would fail on.
@@ -208,7 +204,7 @@ func TestUnreadBase(t *testing.T) {
 		name, registry string
 		format         int
 	}{
-		{"older", older, registry.Oldest - 1},
+		{"older", older, registry.Format - 1},
 		{"newer", fmt.Sprintf(`{"format": %d, "corpusRoot": ".", "a field of a later hypercase": {}}`+"\n", registry.Format+1), registry.Format + 1},
 	} {
 		t.Run(base.name, func(t *testing.T) {
@@ -224,7 +220,7 @@ func TestUnreadBase(t *testing.T) {
 			head["testdata/hypercase.json"] = string(reg.Marshal())
 			c := revisions(t, g, files, head)
 			says := func(cmd, head string) string {
-				return fmt.Sprintf("testdata/hypercase.json at %s has registry format %d, and this hypercase reads %s, so the %s shows no change since %s, only the corpus at %s.", c[0], base.format, reads, cmd, c[0], head)
+				return fmt.Sprintf("testdata/hypercase.json at %s has registry format %d, and this hypercase reads format %d. The %s shows no change since %s, only the corpus at %s.", c[0], base.format, registry.Format, cmd, c[0], head)
 			}
 			missing := "testdata/hypercase.json lists the corpus check missing, and the package has no findings file for it, which an update writes for each check it lists. So the report shows none of its findings here."
 			if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), says("report", c[1])+"\nproblems\n  at "+c[1]+"\n    testdata/checks/missing.txt: "+missing+"\n"; got != want {
@@ -325,18 +321,34 @@ func TestCorpusDirLink(t *testing.T) {
 	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+what("the working tree"))
 }
 
-// TestUnreadBaseOnlyFormat: only a registry of the corpus root at <a> of a
-// format this hypercase doesn't read leaves <a> unread. One beside others
-// leaves the whole of <a> unread, so a case whose outcome differs there
-// shows no change. A registry at <a> that can't be read for another
-// reason fails the report, whichever registry comes first, and so does
-// one of a newer format that names no corpus root, which may be another
-// corpus root's, and one of an older format that names none, refused as
-// naming none.
-func TestUnreadBaseOnlyFormat(t *testing.T) {
+// TestUntestedRegistry: a registry of the corpus root in a package with no
+// _test.go file fails the report at <b>, and the view of the working tree,
+// naming it, as any registry they refuse does. TestUnreadBaseRefused has
+// one at <a>.
+func TestUntestedRegistry(t *testing.T) {
+	t.Parallel()
+	z := moduleRegistry()
+	z.RootPackage, z.Suites = false, nil
+	files := module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	files["z/testdata/hypercase.json"] = string(z.Marshal())
+	g := gittest.New(t)
+	c := revisions(t, g, module(nil), files)
+	const refused = "z/testdata/hypercase.json at %s is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.\n"
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: "+fmt.Sprintf(refused, c[1]))
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+fmt.Sprintf(refused, "the working tree"))
+}
+
+// TestUnreadBaseRefused: any registry at <a> that the registry set
+// refuses leaves the whole of <a> unread, so a case whose outcome differs
+// there shows no change, and the report says why of each, in path order:
+// one of a format this hypercase doesn't read, older beside others, or
+// newer naming no corpus root; one that is no registry, an older one
+// naming no corpus root among them; and one in a package with no _test.go
+// file.
+func TestUnreadBaseRefused(t *testing.T) {
 	t.Parallel()
 	today := string(moduleRegistry().Marshal())
-	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Oldest-1), 1)
+	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if older == today {
 		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
 	}
@@ -345,51 +357,39 @@ func TestUnreadBaseOnlyFormat(t *testing.T) {
 	z := moduleRegistry()
 	z.RootPackage, z.Suites = false, nil
 	zToday := string(z.Marshal())
-	zOlder := strings.Replace(zToday, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Oldest-1), 1)
+	zOlder := strings.Replace(zToday, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if zOlder == zToday {
 		t.Fatalf("z's registry gives no format %d to replace:\n%s", registry.Format, zToday)
 	}
+	const zTest = "package z\n"
 	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/outcome --\npassed\n"}
 	at := func(registries map[string]string) map[string]string {
 		files := module(arch)
 		maps.Copy(files, registries)
 		return files
 	}
+	older1 := fmt.Sprintf("has registry format %d, and this hypercase reads format %d", registry.Format-1, registry.Format)
 	for _, tt := range []struct {
 		name string
 		base map[string]string
-		code int
-		want string // on stdout for 0, stderr for 1
+		want string // %[1]s is <a>
 	}{
-		{"one of several", map[string]string{"z/testdata/hypercase.json": zOlder, "testdata/sheet/x.txtar": "An input about sheets#4.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n"}, 0, "z/testdata/hypercase.json at %s has registry format %d,"},
-		{"older, of no corpus root", map[string]string{"testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "suites": []}`+"\n", registry.Oldest-1)}, 1, "testdata/hypercase.json at %s can't be read: it is not a registry: it names no corpus root"},
-		{"no registry", map[string]string{"testdata/hypercase.json": "not json\n"}, 1, "testdata/hypercase.json at %s can't be read: it is not a registry"},
-		{"no registry after", map[string]string{"testdata/hypercase.json": older, "z/testdata/hypercase.json": "not json\n"}, 1, "z/testdata/hypercase.json at %s can't be read: it is not a registry"},
-		{"no registry before", map[string]string{"testdata/hypercase.json": "not json\n", "z/testdata/hypercase.json": zOlder}, 1, "testdata/hypercase.json at %s can't be read: it is not a registry"},
-		{"newer, of no corpus root", map[string]string{"sib/testdata/hypercase.json": fmt.Sprintf(`{"format": %d}`+"\n", registry.Format+1)}, 1, "sib/testdata/hypercase.json at %s has registry format %d, and the newest format this hypercase reads is"},
+		{"one of several", map[string]string{"z/z_test.go": zTest, "z/testdata/hypercase.json": zOlder, "testdata/sheet/x.txtar": "An input about sheets#4.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n"}, "z/testdata/hypercase.json at %[1]s " + older1 + ". The"},
+		{"older, of no corpus root", map[string]string{"testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "suites": []}`+"\n", registry.Format-1)}, "testdata/hypercase.json at %[1]s can't be read: it is not a registry: it names no corpus root. The"},
+		{"no registry", map[string]string{"testdata/hypercase.json": "not json\n"}, "testdata/hypercase.json at %[1]s can't be read: it is not a registry: invalid character 'o' in literal null (expecting 'u'). The"},
+		{"no registry after", map[string]string{"testdata/hypercase.json": older, "z/z_test.go": zTest, "z/testdata/hypercase.json": "not json\n"}, "testdata/hypercase.json at %[1]s " + older1 + "; z/testdata/hypercase.json at %[1]s can't be read: it is not a registry"},
+		{"no registry before", map[string]string{"testdata/hypercase.json": "not json\n", "z/z_test.go": zTest, "z/testdata/hypercase.json": zOlder}, "testdata/hypercase.json at %[1]s can't be read: it is not a registry: invalid character 'o' in literal null (expecting 'u'); z/testdata/hypercase.json at %[1]s " + older1 + ". The"},
+		{"newer, of no corpus root", map[string]string{"sib/testdata/hypercase.json": fmt.Sprintf(`{"format": %d}`+"\n", registry.Format+1)}, fmt.Sprintf("sib/testdata/hypercase.json at %%[1]s has registry format %d, and this hypercase reads format %d. The", registry.Format+1, registry.Format)},
+		{"untested", map[string]string{"z/testdata/hypercase.json": zToday}, "z/testdata/hypercase.json at %[1]s is a registry, and its package holds no _test.go file, so no test compares it with what the package registers. The"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			g := gittest.New(t)
 			c := revisions(t, g, at(tt.base), module(arch))
-			want := tt.want
-			switch strings.Count(want, "%") {
-			case 2:
-				format := registry.Oldest - 1
-				if tt.code == 1 {
-					format = registry.Format + 1
-				}
-				want = fmt.Sprintf(want, c[0], format)
-			case 1:
-				want = fmt.Sprintf(want, c[0])
-			}
+			want := fmt.Sprintf(tt.want, c[0])
 			r := hypercase(t, g, "", "report", "--format", "text", c[0], c[1])
-			got := r.stdout
-			if tt.code == 1 {
-				got = r.stderr
-			}
-			if r.code != tt.code || !strings.Contains(got, want) {
-				t.Errorf("exit %d, stdout:\n%s\nstderr:\n%s\nwant exit %d, and %q", r.code, r.stdout, r.stderr, tt.code, want)
+			if r.code != 0 || !strings.Contains(r.stdout, want) {
+				t.Errorf("exit %d, stdout:\n%s\nstderr:\n%s\nwant exit 0, and %q", r.code, r.stdout, r.stderr, want)
 			}
 			// The base's outcome differs from the head's, and the report,
 			// reading nothing at the base, shows no change.
@@ -400,14 +400,15 @@ func TestUnreadBaseOnlyFormat(t *testing.T) {
 	}
 }
 
-// TestFormats: the report reads each registry format from registry.Oldest
-// to its own, and refuses another at <b>: an older one giving the
-// revision's format and the oldest this hypercase reads, and a newer one
-// saying to run the report from that revision's hypercase. It reads both
-// revisions' registries before anything else, so an archive it can't read
-// never hides the refusal. TestUnreadBase has such a registry at <a>. A registry of another corpus root is left unread,
-// whatever its format. A registry that is none, that names no corpus
-// root, or that the update couldn't have written, is refused by name.
+// TestFormats: the report reads registry.Format alone, and refuses another
+// at <b>, giving the revision's format and the one this hypercase reads,
+// and, for a newer one, saying to run the report from that revision's
+// hypercase. It reads both revisions' registries before anything else, so
+// an archive it can't read never hides the refusal. TestUnreadBase has
+// such a registry at <a>. A registry of another corpus root is left
+// unread, whatever its format. A registry that is none, that names no
+// corpus root, or that the update couldn't have written, is refused by
+// name.
 func TestFormats(t *testing.T) {
 	t.Parallel()
 	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/outcome --\npassed\n"}
@@ -418,10 +419,10 @@ func TestFormats(t *testing.T) {
 		return files
 	}
 	later := registry.Format + 1
-	// A registry as today's update writes it, at the format before the
-	// oldest the report reads.
+	// A registry as today's update writes it, at the format before the one
+	// the report reads.
 	today := string(moduleRegistry().Marshal())
-	before := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Oldest-1), 1)
+	before := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if before == today {
 		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
 	}
@@ -445,18 +446,16 @@ func TestFormats(t *testing.T) {
 		data   string
 	}{
 		{1, v1},
-		{registry.Oldest - 1, before},
+		{registry.Format - 1, before},
 		{later, fmt.Sprintf(`{"format": %d, "issueLinks": "a field this hypercase doesn't know"}`+"\n", later)},
 		{later, fmt.Sprintf(`{"format": %d, "corpusRoot": ".", "issueLinks": "a field this hypercase doesn't know"}`+"\n", later)},
 	} {
 		g = gittest.New(t)
 		c = revisions(t, g, module(broken), withRegistry(module(arch), other.data))
-		// A newer format is read by the revision's own hypercase. An older
-		// one than the report reads is given with the oldest it reads.
-		want := fmt.Sprintf("hypercase report: testdata/hypercase.json at %s has registry format %d, and the newest format this hypercase reads is %d.\n", c[1], other.format, registry.Format) +
-			"Run the report from " + c[1] + "'s hypercase, which reads it: in a checkout of " + c[1] + ", run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n"
-		if other.format < registry.Oldest {
-			want = fmt.Sprintf("hypercase report: testdata/hypercase.json at %s has registry format %d, and the oldest format this hypercase reads is %d.\n", c[1], other.format, registry.Oldest)
+		// A newer format is read by the revision's own hypercase.
+		want := fmt.Sprintf("hypercase report: testdata/hypercase.json at %s has registry format %d, and this hypercase reads format %d.\n", c[1], other.format, registry.Format)
+		if other.format > registry.Format {
+			want += "Run the report from " + c[1] + "'s hypercase, which reads it: in a checkout of " + c[1] + ", run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n"
 		}
 		for _, args := range [][]string{{"report", c[0], c[1]}, {"report", "--format", "text", c[0], c[1]}} {
 			if r := hypercase(t, g, "", args...); r.code != 1 || r.stdout != "" || r.stderr != want {

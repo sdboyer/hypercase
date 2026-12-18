@@ -14,6 +14,7 @@ var step = reporttest.Step{
 	UpdateVar: tutorial.Project.UpdateVar,
 	Read: []string{
 		"tutorial/step09/testdata/hypercase.json",
+		":(glob)tutorial/step09/*_test.go",
 		":(glob)tutorial/step09/testdata/*/*.txtar",
 	},
 	Packages: "./tutorial/step09",
@@ -40,8 +41,9 @@ var step = reporttest.Step{
 // Report describes.
 func TestReport(t *testing.T) { step.Report(t) }
 
-// TestCommit: a commit contains go.mod, the registry and the archives, and
-// none of the rest of the toy: its Go source and the report's own goldens.
+// TestCommit: a commit contains go.mod, the registry, its package's
+// _test.go files and the archives, and none of the rest of the toy: its
+// other Go source and the report's own goldens.
 func TestCommit(t *testing.T) {
 	step.Commit(t, []string{
 		"go.mod",
@@ -50,5 +52,5 @@ func TestCommit(t *testing.T) {
 		"tutorial/step09/testdata/hypercase.json",
 		"tutorial/step09/testdata/report.txt",
 		"tutorial/step09/testdata/sheet/negative.txtar",
-	}, "go.mod\ntutorial/step09/testdata/hypercase.json\ntutorial/step09/testdata/sheet/negative.txtar\n")
+	}, "go.mod\ntutorial/step09/evaluate_test.go\ntutorial/step09/testdata/hypercase.json\ntutorial/step09/testdata/sheet/negative.txtar\n")
 }

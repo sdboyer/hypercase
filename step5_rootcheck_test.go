@@ -169,6 +169,34 @@ func TestRootCheckFlawEntries(t *testing.T) {
 // code agrees, in a registry that is stale.
 const staleRegistry = " If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests."
 
+// untestedRefusal is the run's refusal of the registry reg, by slash path
+// from the module root, when its package holds no _test.go file.
+func untestedRefusal(reg string) string {
+	return reg + " is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.\nDelete it, or restore the package's tests."
+}
+
+// untestedWhy is why the run refuses a registry in a package with no
+// _test.go file.
+const untestedWhy = "its package holds no _test.go file, so no test compares it with what the package registers"
+
+// updateRefusal is what an update logs of the registries the run refuses,
+// each given as its path, a colon and why.
+func updateRefusal(regs ...string) string {
+	return "The update fails on none of the registries the run refuses:\n" + strings.Join(regs, "\n") + "\nThe module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./..."
+}
+
+// skippedCheck is what the module-root corpus's corpus check name says in
+// an update while the run refuses registries of the corpus root.
+func skippedCheck(name string) string {
+	return "the corpus check " + name + " can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them."
+}
+
+// refusedCheck is what the module-root corpus's corpus check name says
+// while a normal run refuses registries of the corpus root.
+func refusedCheck(name string) string {
+	return "the corpus check " + name + " can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings."
+}
+
 // TestRootCheckStaleEntries: two registries whose entries of a corpus type
 // or a flaw differ fail the root-package check, though the packages
 // register one declaration, when one registry is stale, as after a hand
@@ -281,7 +309,7 @@ func TestRootCheckRegistries(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.remove("b/corpus_test.go", "b's tests are deleted, and its registry left behind")
-	untested := "b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests."
+	untested := untestedRefusal("b/testdata/hypercase.json")
 	s.fails(s.normal("pkg-a"), untested)
 	// Go ignores a file whose name starts with _ or ., so neither counts.
 	s.write("b/_corpus_test.go", []byte(packageTestFile), "a test file Go ignores, by its leading _")
@@ -296,7 +324,7 @@ func TestRootCheckRegistries(t *testing.T) {
 	s.remove("b/x_test.go", "remove the excluded file")
 	s.write("b/corpus_test.go", []byte(packageTestFile), "restore b's tests")
 	s.write("b/testdata/hypercase.json", fmt.Appendf(nil, "{\n  \"format\": %d\n}\n", registry.Format+1), "a registry from a later hypercase")
-	s.fails(s.normal("pkg-a"), fmt.Sprintf("b/testdata/hypercase.json can't be read: it holds format %d, and this hypercase reads format %d.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.", registry.Format+1, registry.Format))
+	s.fails(s.normal("pkg-a"), fmt.Sprintf("b/testdata/hypercase.json can't be read: it holds format %d, and this hypercase reads format %d, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it.", registry.Format+1, registry.Format))
 	s.done()
 }
 
@@ -346,14 +374,17 @@ func TestRootCheckRequired(t *testing.T) {
 
 // TestRootCheckStale: a registry that records the root-package check, in a
 // package with no tests, records a check that no test runs, so every
-// other package's normal run fails, naming it.
+// other package's normal run refuses it, as any registry of the corpus
+// root in a package with no tests.
 func TestRootCheckStale(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
 	s.passes(s.normal("pkg-a"))
 	s.passes(s.run("b", "pkg-b", false))
 	s.remove("corpus_test.go", "the root package's tests are deleted, and its registry left behind")
-	s.fails(s.run("b", "pkg-b", false), "testdata/hypercase.json records the root-package check for the module-root corpus, and . holds no _test.go file, so no Go test runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in that package's registry.")
+	r := s.run("b", "pkg-b", false)
+	s.fails(r, untestedRefusal("testdata/hypercase.json"))
+	s.lacks(r, "root-package check")
 	s.done()
 }
 

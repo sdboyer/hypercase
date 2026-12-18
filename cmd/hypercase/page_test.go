@@ -401,6 +401,7 @@ func TestPageBadLink(t *testing.T) {
 		"x": "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["pkg/x_test.go"] = "package pkg\n"
 	files["pkg/testdata/hypercase.json"] = string(other.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)

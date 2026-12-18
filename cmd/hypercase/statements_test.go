@@ -45,7 +45,7 @@ func TestPageStatements(t *testing.T) {
 	sheet := registry.Type{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"}
 	type want struct{ corpus, test, pattern, sentence string }
 	var wants []want
-	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n"}
+	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "unsupplied/x_test.go": "package unsupplied\n", "moved/x_test.go": "package moved\n"}
 	for _, supplied := range []bool{true, false} {
 		suffix := map[bool]string{true: "supplied", false: "unsupplied"}[supplied]
 		suite := registry.Suite{Name: "calc-" + suffix, Description: "Runs calc.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}
@@ -83,6 +83,7 @@ func TestPageStatements(t *testing.T) {
 	}
 	stay := registry.Output{Pattern: "stay.txt", Description: "An output.", Inputs: registry.InputsFunc}
 	atA := module(nil)
+	atA["moved/x_test.go"] = files["moved/x_test.go"]
 	atA["moved/testdata/hypercase.json"] = moved(true, registry.Output{Pattern: "error.txt", Description: "An output.", Inputs: registry.InputsPositions}, stay)
 	files["moved/testdata/hypercase.json"] = moved(false, stay)
 	wants = append(wants, want{"sheet", "moved", "error.txt", statementSentence(registry.InputsPositions, true)}, want{"sheet", "moved", "stay.txt", statementSentence(registry.InputsFunc, false)})
@@ -146,6 +147,9 @@ func TestInputLinesKept(t *testing.T) {
 	for i, v := range []string{"1\n", "2\n"} {
 		revs[i] = map[string]string{
 			"go.mod":                    "module example.com/m\n\ngo 1.27\n",
+			"m_test.go":                 "package m\n",
+			"p/x_test.go":               "package p\n",
+			"q/x_test.go":               "package q\n",
 			"testdata/hypercase.json":   string(supplied.Marshal()),
 			"p/testdata/hypercase.json": string(unsupplied.Marshal()),
 			"q/testdata/hypercase.json": string(converter.Marshal()),

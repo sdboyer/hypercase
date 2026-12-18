@@ -6,8 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -21,7 +22,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/root"
 )
 
-// olderData is a registry of an older format, which only Peek reads.
+// olderData is a registry of an older format, whose head Peek reads.
 const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
 	"suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet",
 		"outputs": [{"pattern": "stdout.txt", "description": "What it prints."}], "rejects": []}]}`
@@ -85,6 +86,33 @@ func TestParse(t *testing.T) {
 		t.Errorf("parse's path is written as %+v, and the registry as\n%s", ps, now.Marshal())
 	}
 
+	// Each of byHand's edits breaks one of Parse's checks, and each check
+	// is broken by one of them, so every check is tried.
+	broken := make([]bool, len(parseChecks))
+	for _, e := range byHand {
+		r, err := Parse(now.Marshal())
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.edit(r)
+		var by []int
+		for i, check := range parseChecks {
+			if check(r) != nil {
+				by = append(by, i)
+			}
+		}
+		if len(by) != 1 {
+			t.Errorf("the registry edited by hand that Parse refuses with %q breaks %d of Parse's checks, where each of byHand's edits breaks one", e.want, len(by))
+			continue
+		}
+		broken[by[0]] = true
+	}
+	for i, check := range parseChecks {
+		if !broken[i] {
+			t.Errorf("none of byHand's edits breaks %s: give byHand an edit that breaks it alone.", runtime.FuncForPC(reflect.ValueOf(check).Pointer()).Name())
+		}
+	}
+
 	// A registry the update couldn't have written is refused.
 	for _, tt := range byHand {
 		r, err := Parse(now.Marshal())
@@ -134,6 +162,13 @@ func TestParse(t *testing.T) {
 	} {
 		if _, err := Parse([]byte(bad)); err == nil || !strings.HasPrefix(err.Error(), "it is not a registry") {
 			t.Errorf("%s: got %v, want it refused as no registry", bad, err)
+		}
+	}
+	// A registry whose corpus root Peek reads, and that gives no format
+	// version, is no registry, and no FormatError.
+	for _, bad := range []string{`{"format": 0, "corpusRoot": "."}`, `{"format": -1, "corpusRoot": "."}`, `{"corpusRoot": "."}`} {
+		if _, err := Parse([]byte(bad)); err == nil || err.Error() != "it is not a registry: it holds no format version" {
+			t.Errorf("%s: got %v, want it refused as no registry, for no format version", bad, err)
 		}
 	}
 }
@@ -257,237 +292,49 @@ var byHand = []struct {
 	{func(r *Registry) { r.Checks[3].CrossCheck.Files[1] = "error.txt" }, "the cross-check same lists the file error.txt twice, where a cross-check lists each file it compares once"},
 }
 
-// TestParseAny: a registry of today's format reads in today's form; one
-// with a key no format has, without a corpus root or with a null one, is
-// no registry; and a format older than Oldest or newer than Format is a
-// FormatError that names it. Oldest is Format, so no test here gives
-// ParseAny a registry of an older format it reads, with or without a key
-// a later format added: none exists until a format after Oldest adds one.
-// Parse still reads Format alone. ParseAny refuses what Parse refuses:
-// each of byHand's edits breaks one of Parse's checks, each check is
-// broken by one of them, and an edited registry, given at each format that
-// has the key the check reads, is refused with the check's error.
-func TestParseAny(t *testing.T) {
-	now := Registry{CorpusRoot: root.ModuleRoot(), Codes: true, Positions: true, Suites: []Suite{{Name: "evaluate", Classifier: &Classifier{Name: "div-zero", Description: "Divides by zero."},
-		Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv", Converters: []string{"import"}}}, Probe: new(true),
-		Outputs: []Output{{Pattern: "error.txt", Description: "Why it fails.", Inputs: InputsPositions}}}},
-		Converters: []Converter{{Name: "import", File: true, ProductFiles: []Output{{Pattern: "sheet/*", Description: "A cell.", Inputs: InputsFunc}}, Corpora: []string{"csv"}, Paths: []Path{{Corpus: "csv"}}}},
-		Checks:     []Check{{Name: "codes", Description: "Lists the codes."}}}
-	if g, err := ParseAny(now.Marshal()); err != nil || !bytes.Equal(g.Marshal(), now.Marshal()) || len(g.Checks) != 1 || g.Suites[0].Probe == nil || !*g.Suites[0].Probe {
-		t.Errorf("format %d: got %+v, %v", Format, g, err)
-	}
-
-	for _, tt := range []struct{ data, want string }{
-		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, `"corpusRoot": ".", "later": 1,`, 1), `it is not a registry: json: unknown field "later"`},
-		// A registry names its corpus root, as Peek requires.
-		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, ``, 1), "it is not a registry: it names no corpus root"},
-		{strings.Replace(string(now.Marshal()), `"corpusRoot": ".",`, `"corpusRoot": null,`, 1), "it is not a registry: it names no corpus root"},
-		{fmt.Sprintf(`{"format": %d, "corpusRoot": null}`, Format), "it is not a registry: it names no corpus root"},
-		{`{"format": 0}`, "it is not a registry: it holds no format version"},
-		{`[]`, "it is not a registry"},
-	} {
-		if _, err := ParseAny([]byte(tt.data)); err == nil || !strings.HasPrefix(err.Error(), tt.want) {
-			t.Errorf("%.60s…: got %v, want %q", tt.data, err, tt.want)
-		}
-	}
-	// A format outside those ParseAny reads is a FormatError, whatever
-	// else the registry has, a format one below Oldest included.
-	for _, format := range []int{1, Oldest - 1, Format + 1} {
-		data := strings.Replace(string(now.Marshal()), fmt.Sprintf(`"format": %d`, Format), fmt.Sprintf(`"format": %d`, format), 1)
-		for _, data := range []string{data, fmt.Sprintf(`{"format": %d}`, format)} {
-			_, err := ParseAny([]byte(data))
-			var fe *FormatError
-			if !errors.As(err, &fe) || fe.Format != format {
-				t.Errorf("format %d: got %v, want a FormatError", format, err)
-			}
-		}
-	}
-
-	// ParseAny refuses what Parse refuses. parseNow's registry, and each
-	// of byHand's edits of it, is given at each format, with only the keys
-	// of that format.
-	keys := formatKeys(t)
-	at := func(r *Registry, f int) []byte {
-		t.Helper()
-		data, err := json.Marshal(r)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var v any
-		if err := json.Unmarshal(data, &v); err != nil {
-			t.Fatal(err)
-		}
-		m := shape(v, "", func(k string) bool { return slices.Contains(keys[f], k) }, "").(map[string]any)
-		m["format"] = f
-		if data, err = json.Marshal(m); err != nil {
-			t.Fatal(err)
-		}
-		return data
-	}
-	base := parseNow()
-	for f := Oldest; f <= Format; f++ {
-		if _, err := ParseAny(at(&base, f)); err != nil {
-			t.Errorf("parseNow's registry, at format %d: %v", f, err)
-		}
-	}
-	// Each of byHand's edits breaks one of Parse's checks, and each check
-	// is broken by one of them, so that every check is tried at every
-	// format.
-	broken := make([]bool, len(parseChecks))
-	for _, e := range byHand {
-		r, err := Parse(base.Marshal())
-		if err != nil {
-			t.Fatal(err)
-		}
-		e.edit(r)
-		var by []int
-		for i, check := range parseChecks {
-			if check(r) != nil {
-				by = append(by, i)
-			}
-		}
-		if len(by) != 1 {
-			t.Errorf("the registry edited by hand that Parse refuses with %q breaks %d of Parse's checks, where each of byHand's edits breaks one", e.want, len(by))
-			continue
-		}
-		check := parseChecks[by[0]]
-		broken[by[0]] = true
-		want := check(r).Error()
-		for f := max(Oldest, checkSince[checkName(check)]); f <= Format; f++ {
-			if _, err := ParseAny(at(r, f)); err == nil || err.Error() != want {
-				t.Errorf("a format %d registry, edited by hand to break %s: got %v, want %q", f, checkName(check), err, want)
-			}
-		}
-	}
-	for i, check := range parseChecks {
-		if !broken[i] {
-			t.Errorf("none of byHand's edits breaks %s: give byHand an edit that breaks it alone.", checkName(check))
-		}
-	}
-}
-
-// checkSince is the format that added the key one of Parse's checks reads,
-// for each check of a key a format after Oldest added. A registry of an
-// older format has no such key, so no edit of it breaks the check. No
-// format after Oldest adds a key yet.
-var checkSince = map[string]int{}
-
-// checkName names one of Parse's checks.
-func checkName(check func(*Registry) error) string {
-	name := runtime.FuncForPC(reflect.ValueOf(check).Pointer()).Name()
-	return name[strings.LastIndex(name, ".")+1:]
-}
-
-// formatKeys returns the key paths of each format from Oldest to Format,
-// as testdata/keys-<N>.txt holds them.
-func formatKeys(t *testing.T) map[int][]string {
-	t.Helper()
-	keys := map[int][]string{}
-	for f := Oldest; f <= Format; f++ {
-		data, err := os.ReadFile(keysFile(f))
-		if err != nil {
-			t.Fatal(err)
-		}
-		keys[f] = strings.Fields(string(data))
-	}
-	return keys
-}
-
-// keysFile is the file that holds format f's key paths.
-func keysFile(f int) string {
-	return filepath.Join("testdata", fmt.Sprintf("keys-%d.txt", f))
-}
+// keysFile is the file that holds the key paths of today's format.
+var keysFile = filepath.Join("testdata", fmt.Sprintf("keys-%d.txt", Format))
 
 // keysVar writes today's format's keys, as it writes the module's other
 // goldens.
 const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 
-// keySums stores the SHA-256 sum of testdata/keys-<N>.txt for each format
-// N from Oldest to today's. A format that is no longer today's is history:
-// some commit of main holds registries of it, and its keys never change.
-// Today's keys change only with its sum, by hand: once a commit of main
-// holds today's format, a change to its keys is a new format, which only
-// the person changing them knows, so no update rewrites the sum.
-var keySums = map[int]string{
-	16: "2cab0b66139de7935b49b4f8142acc38c00843f89b3ff2c8fbf50d544eb5923f",
-}
+// keysSum is the SHA-256 sum of keysFile. Today's keys change only with
+// it, by hand: once a commit of main holds today's format, a change to its
+// keys is a new format, which only the person changing them knows, so no
+// update rewrites the sum.
+const keysSum = "2cab0b66139de7935b49b4f8142acc38c00843f89b3ff2c8fbf50d544eb5923f"
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
-// of format N, as encoding/json writes them, each written while its format
-// was today's, and recorded by its sum in keySums, today's too. ParseAny's
-// added table is what they say each format added. No format drops a key
-// an older one holds. A key a format adds, whose parent the format before
-// it holds, is in added, at that format. A registry of each format, holding
-// every key its format holds, reads, and with any key a later format
-// added, null or not, is refused as no registry, by that key and the
-// format that added it. Oldest is Format, so added is empty and that last
-// refusal runs for no key, until a format after Oldest adds one.
-// HYPERCASE_UPDATE_GOLDEN=1 writes today's format's keys.
+// of today's format, N, as encoding/json writes them, recorded by its sum
+// in keysSum, so a change to a registry's keys is a new format, and a
+// registry that holds every key reads. HYPERCASE_UPDATE_GOLDEN=1 writes
+// the keys.
 func TestFormatKeys(t *testing.T) {
 	now := []byte(strings.Join(registrytest.KeyPaths(t, reflect.TypeFor[Registry]()), "\n") + "\n")
 	if os.Getenv(keysVar) == "1" {
-		if err := os.WriteFile(keysFile(Format), now, 0o644); err != nil {
+		if err := os.WriteFile(keysFile, now, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	keys := map[int][]string{}
-	for f := Oldest; f <= Format; f++ {
-		data, err := os.ReadFile(keysFile(f))
-		if err != nil {
-			t.Fatalf("%v\nRun %s=1 go test ./... to write format %d's keys.", err, keysVar, Format)
-		}
-		if f == Format && !bytes.Equal(data, now) {
-			t.Errorf("a registry's keys are not those of format %d (-%s +today):\n%s\nA change to them is a new format, unless no commit of main holds format %d: bump Format if one does, give added what the change adds, and run %s=1 go test ./... to write the keys.", Format, keysFile(f), diff.Lines(data, now), Format, keysVar)
-		}
-		switch sum := fmt.Sprintf("%x", sha256.Sum256(data)); {
-		case keySums[f] == "" && f < Format:
-			t.Errorf("format %d is below today's, %d, and keySums has no sum of its keys, %s.\nGive keySums %d: %q, the sum of the keys format %d held while it was today's.", f, Format, keysFile(f), f, sum, f)
-		case keySums[f] == "":
-			t.Errorf("keySums has no sum of today's format's keys, %s.\nGive keySums %d: %q, once the keys are those format %d holds.", keysFile(f), f, sum, f)
-		case sum != keySums[f] && f < Format:
-			t.Errorf("%s changed: format %d is below today's, %d, so its keys are history, and keySums has the sum %s, where the file's is %s.\nRestore the keys whose sum keySums records. A change to a registry's keys is a new format.", keysFile(f), f, Format, keySums[f], sum)
-		case sum != keySums[f]:
-			t.Errorf("%s changed: keySums has the sum %s of today's format's keys, where the file's is %s.\nIf a commit of main holds format %d, the change is a new format: restore the keys, bump Format, give added what the change adds, and run %s=1 go test ./... to write the new format's keys. If none does, give keySums %d: %q.", keysFile(f), keySums[f], sum, f, keysVar, f, sum)
-		}
-		keys[f] = strings.Fields(string(data))
+	data, err := os.ReadFile(keysFile)
+	if err != nil {
+		t.Fatalf("%v\nRun %s=1 go test ./... to write format %d's keys.", err, keysVar, Format)
 	}
-	for _, f := range slices.Sorted(maps.Keys(keySums)) {
-		if f > Format || f < Oldest {
-			t.Errorf("keySums has a sum for format %d, and records sums only for the formats from Oldest, %d, to today's, %d.", f, Oldest, Format)
-		}
+	if !bytes.Equal(data, now) {
+		t.Errorf("a registry's keys are not those of format %d (-%s +today):\n%s\nA change to them is a new format, unless no commit of main holds format %d: bump Format if one does, and run %s=1 go test ./... to write the keys.", Format, keysFile, diff.Lines(data, now), Format, keysVar)
 	}
-
-	type newKey struct {
-		format int
-		key    string
-	}
-	var adds []newKey
-	for f := Oldest + 1; f <= Format; f++ {
-		for _, k := range keys[f-1] {
-			if !slices.Contains(keys[f], k) {
-				t.Errorf("format %d drops %s, which format %d holds: ParseAny reads format %d in today's form, which refuses it.", f, k, f-1, f-1)
-			}
-		}
-		for _, k := range keys[f] {
-			if p := parentKey(k); !slices.Contains(keys[f-1], k) && (p == "" || slices.Contains(keys[f-1], p)) {
-				adds = append(adds, newKey{f, k})
-			}
-		}
-	}
-	var table []newKey
-	for _, a := range added {
-		table = append(table, newKey{a.format, a.key})
-	}
-	if !slices.Equal(table, adds) {
-		t.Errorf("added holds %v, and the formats' keys say each format added %v, in format order.\nGive added each key a format adds, whose parent the format before it holds, at that format. A key added at today's format, %d, is a new format if a commit of main holds format %d: then bump Format, give added the key at the new format, and run %s=1 go test ./... to write its keys.", table, adds, Format, Format, keysVar)
+	if sum := fmt.Sprintf("%x", sha256.Sum256(data)); sum != keysSum {
+		t.Errorf("%s changed: keysSum is %s, the sum of today's format's keys, where the file's is %s.\nIf a commit of main holds format %d, the change is a new format: restore the keys, bump Format, and run %s=1 go test ./... to write the new format's keys. If none does, make keysSum %q.", keysFile, keysSum, sum, Format, keysVar, sum)
 	}
 
 	// A registry that holds every key, and that the update could have
-	// written, so that ParseAny's checks of what it holds pass: its converter is
-	// named apart from its suite, the suite's path and the hypothesis's
-	// predicate's pass through the converter, each output declaration records
-	// one of the statements of Inputs, and the cross-check is a check of its own,
-	// of two tests, since no check is both a hypothesis and a cross-check.
+	// written, so that Parse's checks of what it holds pass: its converter
+	// is named apart from its suite, the suite's path and the hypothesis's
+	// predicate's pass through the converter, each output declaration
+	// records one of the statements of Inputs, and the cross-check is a
+	// check of its own, of two tests, since no check is both a hypothesis
+	// and a cross-check.
 	g := registrytest.Populated(t, reflect.TypeFor[Registry]()).Interface().(Registry)
 	g.Converters[0].Name = "y"
 	g.Converters[0].Paths[0].Converters = []string{}
@@ -498,79 +345,9 @@ func TestFormatKeys(t *testing.T) {
 	}
 	g.Checks[0].CrossCheck = nil
 	g.Checks = append(g.Checks, Check{Name: "z", Description: "x", CrossCheck: &CrossCheck{Tests: []string{"x", "y"}, Files: []string{"x"}}})
-	var full any
-	if err := json.Unmarshal(g.Marshal(), &full); err != nil {
-		t.Fatal(err)
+	if _, err := Parse(g.Marshal()); err != nil {
+		t.Errorf("a registry that holds every key of format %d: %v", Format, err)
 	}
-	for f := Oldest; f <= Format; f++ {
-		holds := func(more string) func(string) bool {
-			return func(k string) bool {
-				return slices.Contains(keys[f], k) || more != "" && (k == more || strings.HasPrefix(k, more+".") || strings.HasPrefix(k, more+"[]."))
-			}
-		}
-		reg := func(more, null string) []byte {
-			m := shape(full, "", holds(more), null).(map[string]any)
-			m["format"] = f
-			data, err := json.Marshal(m)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return data
-		}
-		if g, err := ParseAny(reg("", "")); err != nil || g.Format != f {
-			t.Errorf("a format %d registry that holds every key of its format: got %+v, %v", f, g, err)
-		}
-		for _, a := range adds {
-			if p := parentKey(a.key); a.format <= f || p != "" && !slices.Contains(keys[f], p) {
-				continue
-			}
-			want := fmt.Sprintf("it is not a registry: it holds format %d, and %s, which format %d added", f, a.key, a.format)
-			for _, null := range []string{"", a.key} {
-				if _, err := ParseAny(reg(a.key, null)); err == nil || err.Error() != want {
-					t.Errorf("a format %d registry that holds %s (null: %v): got %v, want %q", f, a.key, null != "", err, want)
-				}
-			}
-		}
-	}
-}
-
-// parentKey returns the key path of the key that holds k, or "" for a key
-// of the registry itself.
-func parentKey(k string) string {
-	i := strings.LastIndex(k, ".")
-	if i < 0 {
-		return ""
-	}
-	return strings.TrimSuffix(k[:i], "[]")
-}
-
-// shape returns v holding only the keys that holds holds, and null for the
-// key null names. A list keeps its length, an empty one included, and a
-// key that holds null keeps it.
-func shape(v any, prefix string, holds func(string) bool, null string) any {
-	switch v := v.(type) {
-	case map[string]any:
-		m := map[string]any{}
-		for k, c := range v {
-			switch p := prefix + k; {
-			case !holds(p):
-			case p == null, c == nil:
-				m[k] = nil
-			case reflect.TypeOf(c).Kind() == reflect.Slice:
-				m[k] = shape(c, p+"[].", holds, null)
-			default:
-				m[k] = shape(c, p+".", holds, null)
-			}
-		}
-		return m
-	case []any:
-		l := []any{}
-		for _, c := range v {
-			l = append(l, shape(c, prefix, holds, null))
-		}
-		return l
-	}
-	return v
 }
 
 // TestPeek: a registry's corpus root is read whatever its format, an older
@@ -607,20 +384,18 @@ func TestPeek(t *testing.T) {
 
 // TestCorpusRoot: a registry whose corpus root isn't a slash path
 // relative to the module root that fs.ValidPath accepts, "" or "./" or
-// "sheets/", is refused as no registry by Parse, ParseAny and Peek, so no
-// reader takes it for another corpus root's (sdboyer/hypercase#105). So is
-// one that names no corpus root (sdboyer/hypercase#106), and one of a
-// newer format whose corpus root Peek can't read is a FormatError, as one
-// that names none is.
+// "sheets/", is refused as no registry by Parse and Peek, so no reader
+// takes it for another corpus root's (sdboyer/hypercase#105). So is one
+// that names no corpus root (sdboyer/hypercase#106), and one of a newer
+// format whose corpus root Peek can't read is a FormatError, as one that
+// names none is.
 func TestCorpusRoot(t *testing.T) {
 	now := string(parseNow().Marshal())
 	for _, bad := range []string{"", "./", "sheets/"} {
 		data := []byte(strings.Replace(now, `"corpusRoot": "."`, fmt.Sprintf(`"corpusRoot": %q`, bad), 1))
 		want := fmt.Sprintf(`it is not a registry: the corpus root %q isn't a slash path relative to the module root, such as walkthrough/step05`, bad)
-		for name, parse := range map[string]func([]byte) (*Registry, error){"Parse": Parse, "ParseAny": ParseAny} {
-			if _, err := parse(data); err == nil || err.Error() != want {
-				t.Errorf("%s with the corpus root %q: got %v, want it refused: %s", name, bad, err, want)
-			}
+		if _, err := Parse(data); err == nil || err.Error() != want {
+			t.Errorf("Parse with the corpus root %q: got %v, want it refused: %s", bad, err, want)
 		}
 		if _, err := Peek(data); err == nil || err.Error() != want {
 			t.Errorf("Peek with the corpus root %q: got %v, want it refused: %s", bad, err, want)
@@ -635,10 +410,8 @@ func TestCorpusRoot(t *testing.T) {
 	if rootless == now {
 		t.Fatal("the registry names no corpus root to remove")
 	}
-	for name, parse := range map[string]func([]byte) (*Registry, error){"Parse": Parse, "ParseAny": ParseAny} {
-		if _, err := parse([]byte(rootless)); err == nil || err.Error() != "it is not a registry: it names no corpus root" {
-			t.Errorf("%s with no corpusRoot: got %v, want it refused", name, err)
-		}
+	if _, err := Parse([]byte(rootless)); err == nil || err.Error() != "it is not a registry: it names no corpus root" {
+		t.Errorf("Parse with no corpusRoot: got %v, want it refused", err)
 	}
 }
 
@@ -706,6 +479,134 @@ func TestFindFS(t *testing.T) {
 	if want := []string{"testdata/hypercase.json", "a/testdata/hypercase.json", "a/b/testdata/hypercase.json"}; !slices.Equal(paths, want) {
 		t.Errorf("the registries' paths are %q, want %q", paths, want)
 	}
+}
+
+// TestReadSet: a corpus root's set is its registries, each in a package
+// with a _test.go file, read whole, in their packages' order, and the
+// corpus roots of the others, read only by their heads, whatever their
+// format, with or without tests. A registry the set can't take refuses
+// the set, each with its reason, in their packages' order: one in a
+// package with no _test.go file, one whose head can't be read, marked
+// RootUnknown, since its corpus root can't be told, one of another format,
+// and one Parse refuses.
+func TestReadSet(t *testing.T) {
+	now := &fstest.MapFile{Data: parseNow().Marshal()}
+	test := &fstest.MapFile{Data: []byte("package x\n")}
+	s, err := ReadSet(fstest.MapFS{
+		"go.mod":                    {Data: []byte("module x\n")},
+		"x_test.go":                 test,
+		"testdata/hypercase.json":   now,
+		"a/x_test.go":               test,
+		"a/testdata/hypercase.json": now,
+		"b/x_test.go":               test,
+		"b/testdata/hypercase.json": {Data: fmt.Appendf(nil, `{"format": %d, "corpusRoot": "step05", "a field of a later hypercase": {}}`, Format+1)},
+		"c/testdata/hypercase.json": {Data: []byte(`{"format": 1, "corpusRoot": "c"}`)},
+		"d/x_test.go":               test,
+		"d/testdata/hypercase.json": {Data: []byte(`{"format": 1, "corpusRoot": "step05"}`)},
+	}, root.ModuleRoot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dirs, others []string
+	for _, g := range s.Regs {
+		dirs = append(dirs, g.Package.Dir())
+		if !bytes.Equal(g.Registry.Marshal(), now.Data) {
+			t.Errorf("the registry at %s reads as\n%s", g.Path(), g.Registry.Marshal())
+		}
+	}
+	for _, c := range s.Others {
+		others = append(others, c.String())
+	}
+	if want := []string{".", "a"}; !slices.Equal(dirs, want) || s.Root != root.ModuleRoot() {
+		t.Errorf("the set of %s holds the registries of %q, want %q", s.Root, dirs, want)
+	}
+	if want := []string{"c", "step05"}; !slices.Equal(others, want) {
+		t.Errorf("the other corpus roots are %q, want %q", others, want)
+	}
+
+	edited, err := Parse(parseNow().Marshal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	byHand[0].edit(edited)
+	data, err := json.Marshal(edited)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err = ReadSet(fstest.MapFS{
+		"go.mod":                    {Data: []byte("module x\n")},
+		"testdata/hypercase.json":   now,
+		"a/x_test.go":               test,
+		"a/testdata/hypercase.json": {Data: []byte("not json\n")},
+		"b/x_test.go":               test,
+		"b/testdata/hypercase.json": {Data: []byte(`{"format": 1, "corpusRoot": "."}`)},
+		"c/x_test.go":               test,
+		"c/testdata/hypercase.json": now,
+		"d/x_test.go":               test,
+		"d/testdata/hypercase.json": {Data: data},
+	}, root.ModuleRoot())
+	var errs SetErrors
+	if s != nil || !errors.As(err, &errs) || len(errs) != 4 {
+		t.Fatalf("ReadSet of a tree with four registries it can't take gave the set %v and the error %v", s, err)
+	}
+	var fe *FormatError
+	for i, tt := range []struct {
+		path        string
+		is          func(error) bool
+		rootUnknown bool
+	}{
+		{"testdata/hypercase.json", func(err error) bool { return errors.Is(err, ErrNoTests) }, false},
+		{"a/testdata/hypercase.json", func(err error) bool { return strings.HasPrefix(err.Error(), "it is not a registry") }, true},
+		{"b/testdata/hypercase.json", func(err error) bool { return errors.As(err, &fe) && fe.Format == 1 }, false},
+		{"d/testdata/hypercase.json", func(err error) bool { return strings.Contains(err.Error(), byHand[0].want) }, false},
+	} {
+		if e := errs[i]; e.Path != tt.path || e.Package.Dir() != path.Dir(path.Dir(tt.path)) || !tt.is(e.Err) || e.RootUnknown != tt.rootUnknown {
+			t.Errorf("refusal %d is of %s, in %s, for %v, with RootUnknown %t; want one of %s, with RootUnknown %t", i, e.Path, e.Package.Dir(), e.Err, e.RootUnknown, tt.path, tt.rootUnknown)
+		}
+	}
+
+	// A registry, or a package's directory, the tree can't read fails
+	// ReadSet at once, as no registry it refuses: the tree's reading is
+	// what is wrong. FindFS opens each first, as it finds the registries,
+	// so the open that fails is the second.
+	good := fstest.MapFS{
+		"go.mod":                    {Data: []byte("module x\n")},
+		"x_test.go":                 test,
+		"testdata/hypercase.json":   now,
+		"a/x_test.go":               test,
+		"a/testdata/hypercase.json": now,
+	}
+	for _, tt := range []struct {
+		name string
+		from int
+		want string
+	}{
+		{"a/testdata/hypercase.json", 2, "reading a/testdata/hypercase.json: open a/testdata/hypercase.json: permission denied"},
+		{"a", 2, "reading a: open a: permission denied"},
+	} {
+		s, err := ReadSet(&failing{FS: good, name: tt.name, from: tt.from}, root.ModuleRoot())
+		if s != nil || err == nil || errors.As(err, &errs) || err.Error() != tt.want {
+			t.Errorf("ReadSet of a tree that can't read %s gave the set %v and the error %v, want %q alone", tt.name, s, err, tt.want)
+		}
+	}
+}
+
+// failing is a tree whose Open of name fails from its from'th open on,
+// with fs.ErrPermission.
+type failing struct {
+	fs.FS
+	name  string
+	from  int
+	opens int
+}
+
+func (f *failing) Open(name string) (fs.File, error) {
+	if name == f.name {
+		if f.opens++; f.opens >= f.from {
+			return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
+		}
+	}
+	return f.FS.Open(name)
 }
 
 // TestVariantFlaws: a perturbation's variant states what the perturbation

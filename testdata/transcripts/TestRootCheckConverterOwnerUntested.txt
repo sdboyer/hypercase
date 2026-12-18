@@ -41,7 +41,7 @@ FAIL
 [exit 1]
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 $ go test  # ladder-a
-    b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.
+    b/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.
         Delete it, or restore the package's tests.
     what ran, in order:
         parse ran on x
@@ -57,6 +57,9 @@ $ go test  # ladder-a
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-useonly
+    The update fails on none of the registries the run refuses:
+          b/testdata/hypercase.json: its package holds no _test.go file, so no test compares it with what the package registers
+        The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     what ran, in order:
         parse ran on x
@@ -70,10 +73,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-useonly
             --- PASS: TestCorpus/script/x/resolve
 PASS
 $ go test  # ladder-a-useonly
-    b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.
+    b/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.
         Delete it, or restore the package's tests.
-    the converter parse is used by ., and no package owns it, so its error is recorded nowhere. The registry of ./b records that its package owns the converter, and ./b holds no _test.go file, so no test runs the converter there.
-        Restore the tests of ./b, or delete its registry and own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -88,6 +89,9 @@ FAIL
 [exit 1]
 $ edit c/corpus_test.go  # a package c over the corpus
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./c  # ladder-b-owns
+    The update fails on none of the registries the run refuses:
+          b/testdata/hypercase.json: its package holds no _test.go file, so no test compares it with what the package registers
+        The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     what ran, in order:
         parse ran on x
         outline's probe ran
@@ -100,70 +104,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./c  # ladder-b-owns
 PASS
 $ rm c/corpus_test.go  # remove c's tests, and leave its registry
 $ go test  # ladder-a-useonly
-    b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.
+    b/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.
         Delete it, or restore the package's tests.
-    c/testdata/hypercase.json is a registry, and c holds no _test.go file, so no test compares it, and it still claims sections.
+    c/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.
         Delete it, or restore the package's tests.
-    the converter parse is used by ., and no package owns it, so its error is recorded nowhere. The registries of ./b and ./c record that their packages own the converter, and they hold no _test.go file, so no test runs the converter there.
-        Restore the tests of one of them and delete the others' registries, or delete all their registries and own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use.
-    what ran, in order:
-        parse ran on x
-        resolve ran on x
-        evaluate's probe ran
-        evaluate ran on x
---- FAIL: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/x
-            --- PASS: TestCorpus/script/x/evaluate
-            --- PASS: TestCorpus/script/x/resolve
-FAIL
-[exit 1]
-$ edit b/corpus_test.go  # restore b's tests
-$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b
-    what ran, in order:
-        parse ran on x
-        outline's probe ran
-        outline ran on x
---- PASS: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/x
-            --- PASS: TestCorpus/script/x/outline
-PASS
-$ rm b/corpus_test.go  # remove b's tests, and leave its registry
-$ go test  # ladder-a-useonly
-    b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.
-        Delete it, or restore the package's tests.
-    c/testdata/hypercase.json is a registry, and c holds no _test.go file, so no test compares it, and it still claims sections.
-        Delete it, or restore the package's tests.
-    the converter parse is used by ., and no package owns it, so its error is recorded nowhere. The registry of ./c records that its package owns the converter, and ./c holds no _test.go file, so no test runs the converter there.
-        Restore the tests of ./c, or delete its registry and own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use.
-    what ran, in order:
-        parse ran on x
-        resolve ran on x
-        evaluate's probe ran
-        evaluate ran on x
---- FAIL: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/x
-            --- PASS: TestCorpus/script/x/evaluate
-            --- PASS: TestCorpus/script/x/resolve
-FAIL
-[exit 1]
-$ edit b/corpus_test.go  # restore b's tests
-$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-suite
---- PASS: TestCorpus
-    --- PASS: TestCorpus/script
-        --- PASS: TestCorpus/script/x
-            --- PASS: TestCorpus/script/x/parse
-PASS
-$ rm b/corpus_test.go  # remove b's tests, and leave its registry
-$ go test  # ladder-a-useonly
-    b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.
-        Delete it, or restore the package's tests.
-    c/testdata/hypercase.json is a registry, and c holds no _test.go file, so no test compares it, and it still claims sections.
-        Delete it, or restore the package's tests.
-    the converter parse is used by ., and no package owns it, so its error is recorded nowhere. The registry of ./c records that its package owns the converter, and ./c holds no _test.go file, so no test runs the converter there.
-        Restore the tests of ./c, or delete its registry and own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use.
     what ran, in order:
         parse ran on x
         resolve ran on x

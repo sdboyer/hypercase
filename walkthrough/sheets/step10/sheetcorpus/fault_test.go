@@ -37,7 +37,9 @@ func init() {
 // not a failure of its test: import ends its run through t.Fatalf on an
 // error that isn't the importer's own, and an update writes nothing for the
 // case. The test runs an update over a throwaway root, whose one archive is
-// that one, in a child of this test binary.
+// that one, in a child of this test binary. The throwaway's package has a
+// _test.go file, as a package whose tests run has, since a run refuses a
+// registry in a package with none.
 func TestImportFault(t *testing.T) {
 	if os.Getenv(throwaway) != "" {
 		hypercase.Test(t)
@@ -47,6 +49,7 @@ func TestImportFault(t *testing.T) {
 	two := "Two CSVs.\n-- in/csv/a.csv --\n4\n-- in/csv/b.csv --\n6\n"
 	for name, data := range map[string]string{
 		"go.mod":                 "module example.com/throwaway\n\ngo 1.27\n",
+		"throwaway_test.go":      "package throwaway\n",
 		"testdata/csv/two.txtar": two,
 	} {
 		p := filepath.Join(dir, filepath.FromSlash(name))

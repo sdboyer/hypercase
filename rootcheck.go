@@ -17,58 +17,30 @@ import (
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
-// rootCheck is the root-package check: it reads every registry over the
-// corpus root and every archive in the directories they declare, and
+// rootCheck is the root-package check: from set, the corpus root's
+// registries, and every archive in the directories they declare, it
 // reports what no test owns, and the problems of an archive as a whole.
 // It reads only files on disk and runs nothing, so its result doesn't
 // depend on which packages ran, or in what order.
-func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
+func (r *runner) rootCheck(t *testing.T, set *registry.Set) {
 	t.Helper()
 	type pkgReg struct {
 		pkg string
 		reg *registry.Registry
-		// tested records that the package's directory holds a file whose
-		// name ends in _test.go, and doesn't start with _ or ., which Go
-		// ignores. Any such file counts, even one with no test that runs
-		// what the registry records.
-		tested bool
 	}
 	var regs []pkgReg
+	for _, g := range set.Regs {
+		regs = append(regs, pkgReg{pkg: r.pkgName(r.abs(g.Package.Dir())), reg: g.Registry})
+	}
 	otherRoots := map[string]bool{}
-	for _, f := range found {
-		rel := r.rel(f.Path)
-		data, err := os.ReadFile(f.Path)
-		if err != nil {
-			t.Errorf("reading %s: %v", rel, err)
-			continue
-		}
-		// Another corpus root's registry is left to that root's check,
-		// whatever its format.
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot != r.root {
-			otherRoots[r.abs(h.CorpusRoot.String())] = true
-			continue
-		}
-		g, err := registry.Parse(data)
-		tested := registry.HasTestFile(f.Pkg)
-		switch {
-		case err != nil && tested:
-			t.Errorf("%s can't be read: %v.\nRun %s to write it.", rel, err, r.updateCmd())
-			continue
-		case err != nil:
-			t.Errorf("%s can't be read: %v, and %s holds no _test.go file, so no update writes it.\nDelete it.", rel, err, r.rel(f.Pkg))
-			continue
-		}
-		regs = append(regs, pkgReg{pkg: r.pkgName(f.Pkg), reg: g, tested: tested})
-		if !tested {
-			t.Errorf("%s is a registry, and %s holds no _test.go file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.", rel, r.rel(f.Pkg))
-		}
+	for _, c := range set.Others {
+		otherRoots[r.abs(c.String())] = true
 	}
 
 	// Tests, converters, types, flaws and root-package checks, merged
 	// across packages.
 	suitePkgs := map[string][]string{}                // suite → the packages that own it
 	converterPkgs := map[string][]string{}            // converter → the packages that own it
-	untestedConverters := map[string][]string{}       // converter → the packages with no _test.go file whose registries own it
 	claimed := map[string]map[string]bool{}           // corpus → the tests over it
 	products := map[string]map[string]bool{}          // corpus → the file converters whose tests are over it
 	usedPkgs := map[string][]string{}                 // converter → the packages that only use it
@@ -80,11 +52,9 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	propEntries := map[string]map[string][]string{}   // property → description → packages
 	propOrder := map[string][]string{}                // property → descriptions, in the order of the packages
 	predicates := map[string][]string{}               // property → the hypotheses whose predicates classify it, each as "the hypothesis <name> in <package>"
-	converterEntries := map[string][]converterEntry{} // converter → the entries of the registries with tests that own or use it, in the order of the packages
+	converterEntries := map[string][]converterEntry{} // converter → the entries of the registries that own or use it, in the order of the packages
 	perturbations := map[string]map[string]bool{}     // directory → the perturbations its corpus types list
-	needOwner := map[string]map[string]bool{}         // directory → the perturbations its corpus types list in packages with tests
 	trPkgs := map[trKey][]string{}                    // perturbation → the packages that own it
-	untestedTrs := map[trKey][]string{}               // perturbation → the packages with no _test.go file whose registries own it
 	var rootPkgs []string
 	claim := func(name string, corpora []string) {
 		for _, corpus := range corpora {
@@ -107,18 +77,6 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		}
 	}
 	for _, g := range regs {
-		// A registry in a package with no _test.go file records what no
-		// test runs, so its package owns and uses nothing: no test,
-		// converter or perturbation. Nor does a perturbation it lists need
-		// an owner, nor is its entry of a converter compared with the
-		// others', which are compared for what each package's runs do with
-		// the converter. Its sections stay claimed, since the registry's
-		// own error reports them, and the converters and perturbations it
-		// owns are kept apart, so a message that finds no owner names it.
-		// What still counts where registries are compared is its
-		// root-package check, its corpus types and its flaws, the stricter
-		// choice: a second root-package check, or a corpus type or flaw
-		// another package declares differently, still fails.
 		if g.reg.RootPackage {
 			rootPkgs = append(rootPkgs, g.pkg)
 		}
@@ -131,18 +89,12 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		}
 		for _, s := range g.reg.Suites {
 			claim(s.Name, s.Corpora)
-			if g.tested {
-				suitePkgs[s.Name] = append(suitePkgs[s.Name], g.pkg)
-			}
+			suitePkgs[s.Name] = append(suitePkgs[s.Name], g.pkg)
 		}
 		for _, l := range g.reg.Converters {
-			if g.tested {
-				converterEntries[l.Name] = append(converterEntries[l.Name], converterEntry{g.pkg, l})
-			}
+			converterEntries[l.Name] = append(converterEntries[l.Name], converterEntry{g.pkg, l})
 			if !l.Owned {
-				if g.tested {
-					usedPkgs[l.Name] = append(usedPkgs[l.Name], g.pkg)
-				}
+				usedPkgs[l.Name] = append(usedPkgs[l.Name], g.pkg)
 				continue
 			}
 			claim(l.Name, l.Corpora)
@@ -154,33 +106,19 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 					products[corpus][l.Name] = true
 				}
 			}
-			if g.tested {
-				converterPkgs[l.Name] = append(converterPkgs[l.Name], g.pkg)
-			} else {
-				untestedConverters[l.Name] = append(untestedConverters[l.Name], g.pkg)
-			}
+			converterPkgs[l.Name] = append(converterPkgs[l.Name], g.pkg)
 		}
 		for _, ct := range g.reg.Types {
 			if perturbations[ct.Dir] == nil {
 				perturbations[ct.Dir] = map[string]bool{}
 			}
-			if g.tested && needOwner[ct.Dir] == nil {
-				needOwner[ct.Dir] = map[string]bool{}
-			}
 			for _, tr := range ct.Perturbations {
 				perturbations[ct.Dir][tr.Name] = true
-				if g.tested {
-					needOwner[ct.Dir][tr.Name] = true
-				}
 				if !tr.Owned {
 					continue
 				}
 				k := trKey{ct.Dir, tr.Name}
-				if g.tested {
-					trPkgs[k] = append(trPkgs[k], g.pkg)
-				} else {
-					untestedTrs[k] = append(untestedTrs[k], g.pkg)
-				}
+				trPkgs[k] = append(trPkgs[k], g.pkg)
 			}
 		}
 		for _, p := range g.reg.Flaws {
@@ -229,20 +167,14 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		if len(converterPkgs[name]) > 0 {
 			continue
 		}
-		var untested string
 		fix := "Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use."
-		if pkgs := untestedConverters[name]; len(pkgs) > 0 {
-			why, restore := untestedOwners("converter", pkgs)
-			untested = " " + why
-			fix = restore + " own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use."
-		}
 		// Owning the converter while a suite holds its name would make the
 		// test owned twice, so the fix waits on the collision's, which
 		// the duplicate-test check reports.
 		if len(suitePkgs[name]) > 0 {
 			fix = "Once no suite shares the converter's name, " + lowerFirst(fix)
 		}
-		t.Errorf("the converter %s is used by %s, and no package owns it, so its error is recorded nowhere.%s\n%s", name, andList(usedPkgs[name]), untested, fix)
+		t.Errorf("the converter %s is used by %s, and no package owns it, so its error is recorded nowhere.\n%s", name, andList(usedPkgs[name]), fix)
 	}
 	// Registries that differ where the packages' code agrees are stale,
 	// such as one edited by hand, so each comparison's fix says how the
@@ -265,18 +197,11 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 		}
 		t.Errorf("the corpus directory %s has two different corpus types:\n%s\nAn archive's directory gives its type. %s", dir, strings.Join(lines, "\n"), fix)
 	}
-	for _, dir := range slices.Sorted(maps.Keys(needOwner)) {
-		for _, name := range slices.Sorted(maps.Keys(needOwner[dir])) {
+	for _, dir := range slices.Sorted(maps.Keys(perturbations)) {
+		for _, name := range slices.Sorted(maps.Keys(perturbations[dir])) {
 			switch pkgs := trPkgs[trKey{dir, name}]; {
 			case len(pkgs) == 0:
-				var untested string
-				fix := "Give it to hypercase.Own in one package that registers its corpus type."
-				if u := untestedTrs[trKey{dir, name}]; len(u) > 0 {
-					why, restore := untestedOwners("perturbation", u)
-					untested = " " + why
-					fix = restore + " give the perturbation to hypercase.Own in another package that registers its corpus type."
-				}
-				t.Errorf("the perturbation %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.%s\n%s", name, dir, untested, fix)
+				t.Errorf("the perturbation %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.\nGive it to hypercase.Own in one package that registers its corpus type.", name, dir)
 			case len(pkgs) > 1:
 				t.Errorf("the perturbation %s, of testdata/%s/, is owned by %s. One package owns each perturbation.\nOwn it in one of them.", name, dir, andList(pkgs))
 			}
@@ -615,19 +540,6 @@ func outputsEntry(outs []registry.Output) string {
 		es = append(es, fmt.Sprintf("%s %q (inputs: %s)", o.Pattern, o.Description, o.Inputs))
 	}
 	return strings.Join(es, ", ")
-}
-
-// untestedOwners words what the root-package check knows of a converter or
-// perturbation that no package owns, and that the registries of pkgs, which
-// hold no _test.go file, record their packages own: why no test runs it,
-// and the first half of the fix, which the caller ends.
-func untestedOwners(what string, pkgs []string) (why, restore string) {
-	if len(pkgs) == 1 {
-		return fmt.Sprintf("The registry of %s records that its package owns the %s, and %s holds no _test.go file, so no test runs the %s there.", pkgs[0], what, pkgs[0], what),
-			fmt.Sprintf("Restore the tests of %s, or delete its registry and", pkgs[0])
-	}
-	return fmt.Sprintf("The registries of %s record that their packages own the %s, and they hold no _test.go file, so no test runs the %s there.", andList(pkgs), what, what),
-		"Restore the tests of one of them and delete the others' registries, or delete all their registries and"
 }
 
 // rawEntry is how the root-package check names the raw input view, which

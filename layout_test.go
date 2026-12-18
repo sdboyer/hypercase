@@ -71,15 +71,14 @@ func TestRunNestedCorpusRoot(t *testing.T) {
 	s.fails(s.normal("layout-nested"), refusal)
 }
 
-// TestRootCheckBadCorpusRoot: the root-package check reads a registry whose
-// corpus root is no slash path relative to the module root, such as
-// sheets/, as no registry, and fails on it as on any registry it can't
-// read, where before it took it for another corpus root's and read
-// nothing of it.
+// TestRootCheckBadCorpusRoot: the run reads a registry whose corpus root
+// is no slash path relative to the module root, such as sheets/, as no
+// registry, and fails on it. It can't tell which corpus root the registry
+// records, so it names no update to write it.
 func TestRootCheckBadCorpusRoot(t *testing.T) {
 	s := newSandbox(t, "basic")
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package with tests")
 	reg := strings.Replace(string(s.read("testdata/hypercase.json")), `"corpusRoot": "."`, `"corpusRoot": "sheets/"`, 1)
 	s.write("c/testdata/hypercase.json", []byte(reg), "a registry whose corpus root is no slash path relative to the module root")
-	s.fails(s.normal("echo"), "c/testdata/hypercase.json can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.")
+	s.fails(s.normal("echo"), "c/testdata/hypercase.json can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it.")
 }

@@ -103,7 +103,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	head := len(revs) - 1
 	regs := make([][]found, len(revs))
 	locs := make([]located, len(revs))
-	var unread *formatError
+	var unread *unreadSet
 	for i := range revs {
 		if locs[i] = locate(trees[i], root); locs[i].ok {
 			if regs[i], err = readRegistries(viewCommand, revs[i], trees[i], locs[i]); i < head && errors.As(err, &unread) {
@@ -158,7 +158,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	m.Rev.Subject = subjects[head]
 	switch {
 	case unread != nil:
-		m.Problems = append([]view.Problem{{Where: unread.path, Msg: unreadBase(viewCommand, unread, Rev{Name: opts.Base}, rev)}}, m.Problems...)
+		m.Problems = append([]view.Problem{{Where: unread.path(), Msg: unreadBase(unread, rev)}}, m.Problems...)
 	case refused != nil:
 		m.Problems = append([]view.Problem{{Where: refused.err.Path, Msg: unlistedBase(viewCommand, refused, rev)}}, m.Problems...)
 	}
