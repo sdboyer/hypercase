@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/docmark"
 	"github.com/sdboyer/hypercase/internal/registry"
 	viewmodel "github.com/sdboyer/hypercase/internal/view"
@@ -188,6 +189,37 @@ func TestStepPages(t *testing.T) {
 	}
 	if len(pages) != len(steps) {
 		t.Errorf("the site has %d step pages; TUTORIAL.md has %d steps", len(pages), len(steps))
+	}
+}
+
+// TestMark: the site writes hypercase's mark as hypercase.svg, the bytes of
+// internal/brand's file. Every page of the site has it as its icon: the
+// index, which opens the first step, the intro and the steps. The intro and
+// the steps show it in their headers, an image with no text of its own.
+func TestMark(t *testing.T) {
+	_, out := site(t)
+	if got := readFile(t, filepath.Join(out, "hypercase.svg")); string(got) != brand.SVG {
+		t.Errorf("the site's hypercase.svg is %d bytes, and internal/brand's mark %d", len(got), len(brand.SVG))
+	}
+	pages, err := filepath.Glob(filepath.Join(out, "step*.html"))
+	if err != nil || len(pages) == 0 {
+		t.Fatalf("the site has no step pages: %v", err)
+	}
+	icon := func(name string) *node {
+		p := parseHTML(t, readFile(t, name))
+		icons := p.find(func(n *node) bool { return n.name == "link" && n.attr["rel"] == "icon" })
+		if len(icons) != 1 || icons[0].attr["href"] != "hypercase.svg" {
+			t.Errorf("%s has %d icon links, want one to hypercase.svg", filepath.Base(name), len(icons))
+		}
+		return p
+	}
+	icon(filepath.Join(out, "index.html"))
+	for _, name := range append([]string{filepath.Join(out, "intro.html")}, pages...) {
+		p := icon(name)
+		marks := p.find(func(n *node) bool { return n.name == "img" && n.attr["class"] == "mark" })
+		if len(marks) != 1 || marks[0].attr["src"] != "hypercase.svg" || marks[0].attr["alt"] != "" {
+			t.Errorf("%s shows the mark %d times, want once, from hypercase.svg, with alt \"\"", filepath.Base(name), len(marks))
+		}
 	}
 }
 

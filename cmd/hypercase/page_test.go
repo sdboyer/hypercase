@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
@@ -72,7 +73,7 @@ func lacks(t *testing.T, what, s string, unwanted ...string) {
 }
 
 // TestPage: with no --format, the report is one HTML page on stdout, which
-// loads nothing.
+// loads nothing: its one link is its icon, hypercase's mark as a data URL.
 func TestPage(t *testing.T) {
 	t.Parallel()
 	g, a, b := sheets(t)
@@ -80,8 +81,12 @@ func TestPage(t *testing.T) {
 	if !strings.HasPrefix(page, "<!doctype html>\n") || !strings.HasSuffix(page, "</html>\n") {
 		t.Errorf("the page is not one HTML document:\n%s", page)
 	}
-	lacks(t, "the page", page, "<script", "<link", "<img", "<iframe", "<object", "<embed", " src=", "@import", "url(")
-	for _, m := range regexp.MustCompile(`href="([^"]*)"`).FindAllStringSubmatch(page, -1) {
+	if n := strings.Count(page, brand.IconLink); n != 1 {
+		t.Errorf("the page holds its icon link %d times, want once", n)
+	}
+	rest := strings.Replace(page, brand.IconLink, "", 1)
+	lacks(t, "the page", rest, "<script", "<link", "<img", "<iframe", "<object", "<embed", " src=", "@import", "url(")
+	for _, m := range regexp.MustCompile(`href="([^"]*)"`).FindAllStringSubmatch(rest, -1) {
 		if !strings.HasPrefix(m[1], "https://example.com/sheets/issues/") {
 			t.Errorf("the page links to %s, which is no issue", m[1])
 		}

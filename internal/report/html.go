@@ -6,23 +6,24 @@ import (
 	"io"
 	"strings"
 
+	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // WriteHTML writes the report as one static HTML page, which loads
-// nothing: its style sheet is inline, and it has no scripts. It holds the
-// problems the report found, the corpus checks whose findings changed, the
-// ranked changes with each changed file's line diff, what changed in its
-// reverse map and the input lines it comes from, and each change's gap,
-// labelled a closed gap where the case's test passed and a misplaced
-// gap where the case ran nothing, or the known gap it
-// closed, then the matrix of each corpus at B, each input with the flaws
-// it states, each known gap on the case it marks, and each case marked
-// where the run fails it or it is a known gap, then the descriptions
+// nothing: its style sheet and its icon, hypercase's mark, are inline, and
+// it has no scripts. It holds the problems the report found, the corpus
+// checks whose findings changed, the ranked changes with each changed
+// file's line diff, what changed in its reverse map and the input lines it
+// comes from, and each change's gap, labelled a closed gap where the case's
+// test passed and a misplaced gap where the case ran nothing, or the known
+// gap it closed, then the matrix of each corpus at B, each input with the
+// flaws it states, each known gap on the case it marks, and each case
+// marked where the run fails it or it is a known gap, then the descriptions
 // of what the registries declare. Where the report read nothing at A
-// (Report.Unread), what it says of A takes the changes' place.
-// Text that names an issue links to it.
+// (Report.Unread), what it says of A takes the changes' place. Text that
+// names an issue links to it.
 func (r *Report) WriteHTML(w io.Writer) error {
 	return page.Execute(w, r)
 }
@@ -217,12 +218,13 @@ var page = template.Must(template.New("page").Funcs(template.FuncMap{
 	"statement":     statement,
 }).Parse(pageTemplate))
 
-const pageTemplate = `<!doctype html>
+var pageTemplate = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>hypercase report: {{.A.Name}} to {{.B.Name}}</title>
+` + brand.IconLink + `
 <style>` + pageStyle + `</style>
 </head>
 <body>

@@ -3,6 +3,7 @@
 //! anywhere in hypercase's module; they are not a stable API.
 
 pub(crate) mod base64;
+pub mod brand;
 pub mod bytepath;
 pub mod cases;
 pub mod crosscheck;

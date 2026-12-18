@@ -114,6 +114,7 @@ import (
 	"unicode"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/docmark"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
@@ -231,10 +232,11 @@ func generate(hc, root, out string) error {
 		}
 	}
 	pages := map[string]string{
-		"intro.html": introPage(d.title, introBlocks, steps),
-		"index.html": indexPage(steps[0].dir),
-		"site.css":   siteCSS + page.CSS(),
-		"site.js":    siteJS,
+		"intro.html":    introPage(d.title, introBlocks, steps),
+		"index.html":    indexPage(steps[0].dir),
+		"site.css":      siteCSS + page.CSS(),
+		"site.js":       siteJS,
+		"hypercase.svg": brand.SVG,
 	}
 	for i := range steps {
 		pages[steps[i].dir+".html"] = stepPage(steps, i)
@@ -1682,10 +1684,15 @@ func pageHead(title string) string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>` + html.EscapeString(title) + `</title>
+` + iconLink + `
 <link rel="stylesheet" href="site.css">
 </head>
 `
 }
+
+// iconLink makes hypercase's mark, which the site writes as hypercase.svg,
+// a page's icon.
+const iconLink = `<link rel="icon" type="image/svg+xml" href="hypercase.svg">`
 
 // indexPage opens the first step, so that the site's directory opens it.
 func indexPage(first string) string {
@@ -1695,6 +1702,7 @@ func indexPage(first string) string {
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="0; url=` + first + `.html">
 <title>hypercase tutorial</title>
+` + iconLink + `
 </head>
 <body>
 <p><a href="` + first + `.html">The tutorial's first step</a></p>
@@ -1710,6 +1718,7 @@ func introPage(title string, intro []block, steps []step) string {
 	b.WriteString(pageHead("hypercase tutorial"))
 	b.WriteString(`<body class="index">
 <main class="index-main">
+<img class="mark" src="hypercase.svg" alt="" width="64" height="64">
 <p class="kicker">hypercase</p>
 `)
 	b.WriteString("<h1" + idAttr(title) + ">Tutorial</h1>\n")
@@ -1918,7 +1927,7 @@ func stepPage(steps []step, i int) string {
 
 	// Pane 1: prose.
 	b.WriteString("<section class=\"pane prose\">\n<nav class=\"steps\" aria-label=\"Tutorial\"><a class=\"home\" href=\"intro.html\">Tutorial</a></nav>\n")
-	fmt.Fprintf(&b, "<header class=\"step-head\"><p class=\"kicker\">%s · Step %d of %d</p><h1%s>%s</h1></header>\n<div class=\"text\">\n", s.part.name(), s.num, len(steps), idAttr(s.id), s.titleHTML)
+	fmt.Fprintf(&b, "<header class=\"step-head\"><img class=\"mark\" src=\"hypercase.svg\" alt=\"\" width=\"32\" height=\"32\"><p class=\"kicker\">%s · Step %d of %d</p><h1%s>%s</h1></header>\n<div class=\"text\">\n", s.part.name(), s.num, len(steps), idAttr(s.id), s.titleHTML)
 	writeBlocks(&b, s.blocks, files, s.names)
 	b.WriteString("</div>\n")
 	b.WriteString("<nav class=\"pager\">\n")

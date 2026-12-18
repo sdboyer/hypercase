@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
@@ -697,8 +698,9 @@ func checkReferences(t *testing.T, m *view.Model) {
 
 // TestViewPage: the page is one HTML document whose elements all close,
 // which holds the model as JSON, decoding to what --json writes, and loads
-// nothing: no url() but one of a fragment of the page. Text that would
-// end the element holding the model, or open a comment, is escaped in it.
+// nothing: its one link is its icon, hypercase's mark as a data URL, and
+// no url() but one of a fragment of the page. Text that would end the
+// element holding the model, or open a comment, is escaped in it.
 func TestViewPage(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
@@ -714,8 +716,12 @@ func TestViewPage(t *testing.T) {
 			if n, m := strings.Count(page, "</script>"), strings.Count(page, "</style>"); n != 3 || m != 1 {
 				t.Errorf("the page ends %d script elements and %d style elements, and holds 3 and 1", n, m)
 			}
-			lacks(t, "the page", page, " src=", "<link", "@import", "fetch(", "XMLHttpRequest", "<iframe", "<!--")
-			if u := regexp.MustCompile(`url\(\s*['"]?[^#'"\s]`).FindString(page); u != "" {
+			if n := strings.Count(page, brand.IconLink); n != 1 {
+				t.Errorf("the page holds its icon link %d times, want once", n)
+			}
+			rest := strings.Replace(page, brand.IconLink, "", 1)
+			lacks(t, "the page", rest, " src=", "<link", "@import", "fetch(", "XMLHttpRequest", "<iframe", "<!--")
+			if u := regexp.MustCompile(`url\(\s*['"]?[^#'"\s]`).FindString(rest); u != "" {
 				t.Errorf("the page loads through %q; a url() names only a fragment of the page", u)
 			}
 			const open = `<script type="application/json" id="model">`
@@ -751,7 +757,7 @@ func checkElements(t *testing.T, page string) {
 	d := xml.NewDecoder(strings.NewReader(body))
 	d.Strict = false
 	d.Entity = xml.HTMLEntity
-	void := map[string]bool{"meta": true, "br": true, "input": true}
+	void := map[string]bool{"meta": true, "link": true, "br": true, "input": true}
 	var stack []string
 	ids := map[string]bool{}
 	for {
