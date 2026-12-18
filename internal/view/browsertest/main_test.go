@@ -8,6 +8,8 @@ package browsertest
 import (
 	"bytes"
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -16,6 +18,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -30,35 +33,156 @@ import (
 // browser is the context of the Chrome every test opens its tabs in.
 var browser context.Context
 
-// startLimit is how long TestMain waits for Chrome to answer once it has
-// started, where chromedp's default is 30s. On CI runners that had just
-// booted, 50 first starts of Chrome took from 0.9s to 44s, each reading
-// about 300MB of the browser from a slow disk, and later starts mostly
-// 0.2s; these are measurements in CI, in #139, which no test here repeats.
-// The limit is near three times the slowest, and still fails a Chrome that
-// never answers.
-const startLimit = 2 * time.Minute
-
 // TestMain starts one headless Chrome for every test, and fails the run
 // where it can't: a machine with no Chrome fails these tests, and never
-// skips them. Its sandbox is off, as a CI runner's kernel can refuse it,
-// and every page it opens is one a test wrote.
+// skips them.
+//
+// No wait here has a limit of its own, so a slow machine makes the tests
+// slow, and fails them only at the run's -timeout. That is the one limit.
+// It bounds the browser's context, which Chrome's start, every tab and
+// every wait inherit, so a correct run that isn't many times slower than
+// usual never reaches it. The test binary's own alarm starts with the
+// tests, after Chrome has started, so the browser's context ends a tenth
+// of the -timeout before the alarm can go off: a test that hangs fails with
+// where it waited, not with the panic of the whole binary. The cost is a
+// wait that never comes true, as a broken page can leave one: it fails
+// only at the browser's deadline, nine minutes into go test's default
+// -timeout of ten. With -timeout 0, nothing ends it.
 func TestMain(m *testing.M) {
+	flag.Parse()
 	page.NoMatchTimeouts()
-	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox, chromedp.StartTimeout(startLimit))
-	actx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
-	ctx, cancel := chromedp.NewContext(actx)
-	if err := chromedp.Do(ctx); err != nil {
+	base, cancelRun := context.Background(), context.CancelFunc(func() {})
+	if limit := runLimit(); limit > 0 {
+		base, cancelRun = context.WithTimeout(base, limit-limit/10)
+	}
+	ctx, stop, err := startChrome(base)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "browsertest: starting Chrome: %v\nThese tests drive the view's page in Chrome or Chromium, installed where chromedp looks for it.\n", err)
-		cancel()
-		cancelAlloc()
+		cancelRun()
 		os.Exit(1)
 	}
 	browser = ctx
 	code := m.Run()
-	cancel()
-	cancelAlloc()
+	stop()
+	cancelRun()
 	os.Exit(code)
+}
+
+// runLimit is the run's -timeout, 0 for none.
+func runLimit() time.Duration {
+	return flag.Lookup("test.timeout").Value.(flag.Getter).Get().(time.Duration)
+}
+
+// startChrome starts a headless Chrome in base, with opts after its own,
+// and returns its context, and a func that stops it. Its sandbox is off, as
+// a CI runner's kernel can refuse it, and every page it opens is one a
+// test wrote. A Chrome that never answers fails when base ends, and then
+// the error says what Chrome printed until then, which chromedp's leaves
+// out.
+func startChrome(base context.Context, opts ...chromedp.ExecAllocatorOption) (context.Context, func(), error) {
+	out := &startOutput{}
+	all := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox, chromedp.StartTimeout(0), chromedp.CombinedOutput(out))
+	actx, cancelAlloc := chromedp.NewExecAllocator(base, append(all, opts...)...)
+	ctx, cancel := chromedp.NewContext(actx)
+	if err := chromedp.Do(ctx); err != nil {
+		cancel()
+		cancelAlloc() // which waits until Chrome's output has all been read
+		if base.Err() != nil {
+			err = fmt.Errorf("%w, and Chrome printed:\n%s", err, out.String())
+		}
+		return nil, nil, err
+	}
+	out.stop()
+	return ctx, func() { cancel(); cancelAlloc() }, nil
+}
+
+// startOutput is what Chrome prints until it has started, up to 64KB.
+type startOutput struct {
+	mu      sync.Mutex
+	buf     bytes.Buffer
+	stopped bool
+}
+
+func (o *startOutput) Write(p []byte) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.stopped {
+		o.buf.Write(p[:min(len(p), 64<<10-o.buf.Len())])
+	}
+	return len(p), nil
+}
+
+// stop drops what Chrome printed, and keeps nothing it prints after.
+func (o *startOutput) stop() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.stopped = true
+	o.buf = bytes.Buffer{}
+}
+
+func (o *startOutput) String() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.buf.String()
+}
+
+// TestDeadline: with a -timeout, the browser's context ends a tenth of it
+// or more before the test binary's alarm, and a tab's context ends with
+// the browser's; with -timeout 0, neither ends, and no alarm is set.
+func TestDeadline(t *testing.T) {
+	t.Parallel()
+	limit := runLimit()
+	alarm, alarms := t.Deadline()
+	end, ends := browser.Deadline()
+	if alarms != (limit > 0) || ends != (limit > 0) {
+		t.Fatalf("with the -timeout %v, the alarm is set %t, and the browser's context ends %t; want both %t", limit, alarms, ends, limit > 0)
+	}
+	if ends && alarm.Sub(end) < limit/10 {
+		t.Errorf("the browser's context ends %v before the alarm, want a tenth of the -timeout %v or more", alarm.Sub(end), limit)
+	}
+	if tabEnd, tabEnds := tab(t).Deadline(); tabEnds != ends || !tabEnd.Equal(end) {
+		t.Errorf("a tab's context ends at %v (%t), want the browser's end, %v (%t)", tabEnd, tabEnds, end, ends)
+	}
+}
+
+// TestStartOutput: a Chrome that never answers fails startChrome when its
+// context ends, and the error says what it printed until then. A shell
+// script stands in for Chrome: it prints a line, then makes a file to say
+// it has, and waits.
+func TestStartOutput(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	printed, fake := filepath.Join(dir, "printed"), filepath.Join(dir, "chrome")
+	const line = "a stand-in for Chrome, which never answers"
+	script := "#!/bin/sh\necho '" + line + "' >&2\n: > \"$PRINTED\"\nexec sleep 3600\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	base, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := startChrome(base, chromedp.ExecPath(fake), chromedp.Env("PRINTED="+printed))
+		done <- err
+	}()
+	// Once the stand-in has printed, end the context, as the run's deadline
+	// would. The ticker only spaces the looks at the file.
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		if _, err := os.Stat(printed); err == nil {
+			break
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("startChrome ended before the stand-in printed: %v", err)
+		case <-tick.C:
+		}
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "Chrome printed:\n"+line+"\n") {
+		t.Errorf("startChrome of a Chrome that never answers gave %v; want the context's error, and what the stand-in printed", err)
+	}
 }
 
 // toyDir is the sheets toy's module, in this repository's working tree.
@@ -134,7 +258,8 @@ func servePage(t *testing.T, m *view.Model) string {
 // tab opens a tab of the browser for the test, which closes when the test
 // ends, its viewport a desktop's window, of a width at which the case
 // modal's panes stand side by side. An exception the page's script throws
-// and doesn't catch fails the test.
+// and doesn't catch fails the test. It has no limit of its own, as TestMain
+// says.
 func tab(t *testing.T) context.Context {
 	t.Helper()
 	return tabSized(t, 1400, 900)
@@ -143,8 +268,7 @@ func tab(t *testing.T) context.Context {
 // tabSized opens a tab as tab does, its viewport of a width and height.
 func tabSized(t *testing.T, width, height int64) context.Context {
 	t.Helper()
-	ctx, cancelTime := context.WithTimeout(browser, 20*time.Second)
-	ctx, cancel := chromedp.NewContext(ctx)
+	ctx, cancel := chromedp.NewContext(browser)
 	msgs := chromedp.Console(ctx)
 	var thrown []string
 	done := make(chan struct{})
@@ -163,7 +287,6 @@ func tabSized(t *testing.T, width, height int64) context.Context {
 		// A round trip first, so that the page's events before it are in.
 		chromedp.Run(ctx, chromedp.Evaluate[chromedp.Void](`0`))
 		cancel()
-		cancelTime()
 		<-done
 		for _, x := range thrown {
 			t.Errorf("the page's script threw: %s", x)
