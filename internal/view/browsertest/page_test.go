@@ -108,30 +108,28 @@ func eval[T any](t *testing.T, ctx context.Context, js string) T {
 // (#184).
 func until(t testing.TB, ctx context.Context, js string) bool {
 	t.Helper()
-	ok, err := within(ctx, js)
-	if err != nil {
+	if err := within(ctx, js); err != nil {
 		t.Errorf("waiting for %s: %v", js, err)
 		return false
 	}
-	return ok
+	return true
 }
 
-// within evaluates a script on the page until its value is true, and
-// reports whether it came true: it doesn't when ctx ends first, which
-// gives ctx's error. The script is the body of a function defined outside
-// the loop, so it sees none of the loop's names, and a // comment at its
-// end ends with its line. Each wait ends at the next frame or after 20ms,
-// whichever comes first, so the loop still runs on a page that draws no
-// frames.
-func within(ctx context.Context, js string) (bool, error) {
-	return chromedp.Run(ctx, chromedp.Evaluate[bool](`(async (ok) => {
+// within evaluates a script on the page until its value is true. It errs
+// only when evaluating the script does, or when ctx ends first. The script
+// is the body of a function defined outside the loop, so it sees none of
+// the loop's names, and a // comment at its end ends with its line. Each
+// wait ends at the next frame or after 20ms, whichever comes first, so the
+// loop still runs on a page that draws no frames.
+func within(ctx context.Context, js string) error {
+	_, err := chromedp.Run(ctx, chromedp.Evaluate[chromedp.Void](`(async (ok) => {
   while (!ok()) {
     await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 20); });
   }
-  return true;
 })(() => (
 `+js+`
 ))`, chromedp.EvalAwaitPromise))
+	return err
 }
 
 // jsString is s as a JavaScript string's literal.
@@ -2274,16 +2272,16 @@ func (f *failures) Fatalf(format string, args ...any) {
 
 // TestUntil: until's wait still runs on a page that draws no frames, to
 // a script that comes true only on its fourth evaluation; its script sees
-// none of the wait's own names, and can end in a // comment; and a script
-// that throws fails the test, which goes on, with the script and its
-// error, and until reports false.
+// the page's ok, not the loop's own name for the script, and can end in a
+// // comment; and a script that throws fails the test, which goes on, with
+// the script and its error, and until reports false.
 func TestUntil(t *testing.T) {
 	t.Parallel()
 	t.Run("no frames", func(t *testing.T) {
 		ctx := tab(t)
 		eval[bool](t, ctx, `window.requestAnimationFrame = () => 0, true`)
-		if ok, err := within(ctx, `(globalThis.evaluations = (globalThis.evaluations || 0) + 1) === 4`); !ok || err != nil {
-			t.Errorf("on a page that draws no frames, within of a script true on its fourth evaluation gives %v, %v; want true, and no error", ok, err)
+		if err := within(ctx, `(globalThis.evaluations = (globalThis.evaluations || 0) + 1) === 4`); err != nil {
+			t.Errorf("on a page that draws no frames, within of a script true on its fourth evaluation erred: %v", err)
 		}
 		if n := eval[int](t, ctx, `globalThis.evaluations`); n != 4 {
 			t.Errorf("within evaluated the script %d times, want 4: it stops once the script is true", n)
@@ -2291,11 +2289,15 @@ func TestUntil(t *testing.T) {
 	})
 	t.Run("names", func(t *testing.T) {
 		ctx := tab(t)
-		eval[bool](t, ctx, `globalThis.end = true`)
-		for _, js := range []string{`end === true`, `true // the script's own comment`} {
-			if ok, err := within(ctx, js); !ok || err != nil {
-				t.Errorf("within of %q gives %v, %v; want true, and no error", js, ok, err)
-			}
+		eval[bool](t, ctx, `(globalThis.ok = 7, true)`)
+		if err := within(ctx, `(globalThis.seen = typeof ok, true)`); err != nil {
+			t.Errorf("within of a script that reads ok erred: %v", err)
+		}
+		if seen := eval[string](t, ctx, `globalThis.seen`); seen != "number" {
+			t.Errorf("the script sees ok as a %s, want the page's, a number, and not the loop's own ok", seen)
+		}
+		if err := within(ctx, `true // the script's own comment`); err != nil {
+			t.Errorf("within of a script that ends in a // comment erred: %v", err)
 		}
 	})
 	t.Run("throws", func(t *testing.T) {
