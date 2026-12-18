@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io/fs"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -1047,29 +1047,104 @@ func TestCSS(t *testing.T) {
 	}
 }
 
-// TestTokenBudgetCorpora: no file of an archive in this repository's
-// working tree, the walkthrough's and the self-tests', comes near
+// cacheTag begins the CACHEDIR.TAG file that marks a directory as a
+// cache, by the Cache Directory Tagging Specification
+// (https://bford.info/cachedir/). cargo marks its target directories so.
+const cacheTag = "Signature: 8a477f597d28d172789f06886806bc55"
+
+// repoArchives returns the paths of the .txtar files under dir, in lexical
+// order. It passes over .git, .claude, which holds other checkouts, and
+// each cache directory, where a build writes and removes files while a
+// test reads.
+func repoArchives(dir string) ([]string, error) {
+	var paths []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			if filepath.Ext(p) == ".txtar" {
+				paths = append(paths, p)
+			}
+			return nil
+		}
+		if d.Name() == ".git" || d.Name() == ".claude" {
+			return filepath.SkipDir
+		}
+		tag, err := os.ReadFile(filepath.Join(p, "CACHEDIR.TAG"))
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(string(tag), cacheTag) {
+			return filepath.SkipDir
+		}
+		return nil
+	})
+	return paths, err
+}
+
+// TestRepoArchives: repoArchives lists the archives of a tree but those
+// in .git, in .claude and in a cache directory, one whose CACHEDIR.TAG
+// begins with the specification's signature, as cargo's target directory
+// does. A directory named target is no cache by its name, nor one whose
+// CACHEDIR.TAG lacks the signature.
+func TestRepoArchives(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for name, data := range map[string]string{
+		"a.txtar":                     "",
+		"sub/b.txtar":                 "",
+		"sub/c.txt":                   "",
+		".git/d.txtar":                "",
+		".claude/worktrees/x/e.txtar": "",
+		"rust/target/CACHEDIR.TAG":    cacheTag + "\n# This file is a cache directory tag created by cargo.\n",
+		"rust/target/debug/f.txtar":   "",
+		"notcache/CACHEDIR.TAG":       "Not a tag.\n",
+		"notcache/g.txtar":            "",
+		"target/h.txtar":              "",
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	paths, err := repoArchives(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range paths {
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, filepath.ToSlash(rel))
+	}
+	if want := []string{"a.txtar", "notcache/g.txtar", "sub/b.txtar", "target/h.txtar"}; !slices.Equal(got, want) {
+		t.Errorf("repoArchives listed %q, want %q", got, want)
+	}
+}
+
+// TestTokenBudgetCorpora: no file of an archive committed in this
+// repository, the walkthrough's and the self-tests', comes near
 // TokenBudget: each gives at most one token for each of its bytes and one
-// more, which the budget's doc says, a quarter of the budget. The archives
-// are those git lists, tracked or not, but not ignored, and still in the
-// working tree. So the test reads nothing a build writes under an ignored
-// directory, such as rust/target, where a build can remove a file while
-// the test reads.
+// more, which the budget's doc says, a quarter of the budget. It reads the
+// archives repoArchives lists, so none in a build's cache directory.
 func TestTokenBudgetCorpora(t *testing.T) {
 	t.Parallel()
-	const top = "../../.."
-	cmd := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.txtar")
-	cmd.Dir = top
-	list, err := cmd.Output()
+	paths, err := repoArchives("../../..")
 	if err != nil {
-		t.Fatalf("git ls-files in %s: %v", top, err)
+		t.Fatal(err)
 	}
 	lexed := 0
-	for _, p := range strings.FieldsFunc(string(list), func(r rune) bool { return r == 0 }) {
-		data, err := os.ReadFile(filepath.Join(top, p))
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
 		if err != nil {
 			t.Fatal(err)
 		}
