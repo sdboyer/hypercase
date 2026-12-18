@@ -1072,9 +1072,9 @@ func TestPerturbationUnownedNoRootCheck(t *testing.T) {
 // records what no test runs, so the run refuses it, each such registry
 // when two packages lose their tests, and the root-package check, which
 // would report the perturbation the registry owns as owned by no package,
-// doesn't run. The update fails alike, and still writes its outputs, and
-// rewrites no variant's inputs of the perturbation, which the root package
-// doesn't own.
+// doesn't run. An update fails on such a registry not at all: it logs it,
+// writes its outputs, and rewrites no variant's inputs of the
+// perturbation, which the root package doesn't own.
 func TestPerturbationOwnerUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -1090,12 +1090,17 @@ func TestPerturbationOwnerUntested(t *testing.T) {
 	s.fails(r, refusedB)
 	s.lacks(r, "is owned by no package")
 	s.edit(twice, "edit upper's input by hand", set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n"))
-	s.fails(s.update("tr-owns-looped"), refusedB)
+	loggedB := updateRefusal("b/testdata/hypercase.json: " + untestedWhy)
+	r = s.update("tr-owns-looped")
+	s.passes(r)
+	s.contains(r, loggedB)
 	s.hasSections(twice, map[string]string{"perturbation/upper/in/do/out/values.txt": "A1 SEVEN\n"})
 
 	// A second package's registry records it too, and loses its tests.
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
-	s.fails(s.run("c", "tr-b-owns", true), refusedB)
+	r = s.run("c", "tr-b-owns", true)
+	s.passes(r)
+	s.contains(r, loggedB)
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
 	r = s.normal("tr-owns-looped")
 	s.fails(r, refusedB, untestedRefusal("c/testdata/hypercase.json"))

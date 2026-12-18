@@ -175,8 +175,24 @@ func untestedRefusal(reg string) string {
 	return reg + " is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.\nDelete it, or restore the package's tests."
 }
 
+// untestedWhy is why the run refuses a registry in a package with no
+// _test.go file.
+const untestedWhy = "its package holds no _test.go file, so no test compares it with what the package registers"
+
+// updateRefusal is what an update logs of the registries the run refuses,
+// each given as its path, a colon and why.
+func updateRefusal(regs ...string) string {
+	return "The update fails on none of the registries the run refuses:\n" + strings.Join(regs, "\n") + "\nThe module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./..."
+}
+
+// skippedCheck is what the module-root corpus's corpus check name says in
+// an update while the run refuses registries of the corpus root.
+func skippedCheck(name string) string {
+	return "the corpus check " + name + " can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them."
+}
+
 // refusedCheck is what the module-root corpus's corpus check name says
-// while the run refuses registries of the corpus root.
+// while a normal run refuses registries of the corpus root.
 func refusedCheck(name string) string {
 	return "the corpus check " + name + " can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings."
 }

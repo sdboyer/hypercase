@@ -71,8 +71,9 @@ func Test(t *testing.T) {
 	}
 	r.checkRegistry(t)
 	// The corpus root's registries, read once. A set that can't be read
-	// fails the run, but stops no update from writing what its cases
-	// make, so an update can still write a registry the set refuses.
+	// fails a normal run. It fails no update, and stops none from writing
+	// what its cases make, so an update can still write a registry the
+	// set refuses.
 	set, setErr := registry.ReadSet(os.DirFS(r.moduleRoot), r.root)
 	if setErr != nil {
 		r.refuseSet(t, setErr)
@@ -92,14 +93,27 @@ func Test(t *testing.T) {
 	r.runChecks(t, set, setErr)
 }
 
-// refuseSet fails the run for err, why ReadSet refused the corpus root's
-// registries: for each registry it can't take, what the registry is and
-// how to end it.
+// refuseSet reports err, why ReadSet refused the corpus root's
+// registries. A normal run fails, for each registry the set can't take,
+// with what the registry is and how to end it. An update fails on none,
+// as it fails on no hypothesis another package's update may yet settle:
+// the module's update runs packages at once, and other packages' updates
+// may yet write some of the registries. It logs each registry and why,
+// and the normal run after it fails on each still refused. An error that
+// is no refusal fails either run.
 func (r *runner) refuseSet(t *testing.T, err error) {
 	t.Helper()
 	var errs registry.SetErrors
 	if !errors.As(err, &errs) {
 		t.Errorf("finding the module's registries: %v", err)
+		return
+	}
+	if r.update {
+		whys := make([]string, len(errs))
+		for i, e := range errs {
+			whys[i] = fmt.Sprintf("  %s: %v", r.rel(r.abs(e.Path)), e.Err)
+		}
+		t.Logf("The update fails on none of the registries the run refuses:\n%s\nThe module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...", strings.Join(whys, "\n"))
 		return
 	}
 	for _, e := range errs {

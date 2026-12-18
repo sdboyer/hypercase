@@ -119,10 +119,12 @@ $ go test  # chain-a-paths
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-paths
-    b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    The update fails on none of the registries the run refuses:
+          b/testdata/hypercase.json: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order
+        The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the corpus check paths can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
+    the corpus check paths can't read its cases yet: the run refuses registries of the module-root corpus, and says why of each.
+        The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.
     what ran, in order:
         import ran
         parse ran on prices
@@ -130,7 +132,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-paths
         import ran
         parse ran on prices
         resolve ran on prices
---- FAIL: TestCorpus
+--- PASS: TestCorpus
     --- PASS: TestCorpus/export
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/import
@@ -141,10 +143,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a-paths
                 --- PASS: TestCorpus/export/prices/perturbation/louder/parse
                 --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
     --- PASS: TestCorpus/script
-    --- FAIL: TestCorpus/checks
-        --- FAIL: TestCorpus/checks/paths
-FAIL
-[exit 1]
+    --- PASS: TestCorpus/checks
+        --- SKIP: TestCorpus/checks/paths
+PASS
 $ edit b/testdata/hypercase.json  # give evaluate a second path from script in b's registry, by hand
 $ go test  # chain-a-paths
     b/testdata/hypercase.json can't be read: the suite evaluate runs over testdata/export/ and testdata/script/, and has paths from testdata/script/ and testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.

@@ -120,7 +120,7 @@ func TestRootCheckUsedPath(t *testing.T) {
 // that only that registry owns, so the root-package check, which would
 // report the converter as owned by no package, or a test the registry and
 // another package both own, doesn't run. With two such packages, the run
-// refuses each registry.
+// refuses each registry. An update fails on neither: it logs each.
 func TestRootCheckConverterOwnerUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
@@ -135,14 +135,19 @@ func TestRootCheckConverterOwnerUntested(t *testing.T) {
 	s.lacks(r, "the test parse is owned by", "no registry claims")
 
 	// The root package uses parse, which only b's registry owns.
-	s.fails(s.update("ladder-a-useonly"), refusedB)
+	loggedB := updateRefusal("b/testdata/hypercase.json: " + untestedWhy)
+	r = s.update("ladder-a-useonly")
+	s.passes(r)
+	s.contains(r, loggedB)
 	r = s.normal("ladder-a-useonly")
 	s.fails(r, refusedB)
 	s.lacks(r, "the converter parse is used by", "no registry claims")
 
 	// A second package's registry owns parse too, and loses its tests.
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
-	s.fails(s.run("c", "ladder-b-owns", true), refusedB)
+	r = s.run("c", "ladder-b-owns", true)
+	s.passes(r)
+	s.contains(r, loggedB)
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
 	r = s.normal("ladder-a-useonly")
 	s.fails(r, refusedB, untestedRefusal("c/testdata/hypercase.json"))
@@ -216,7 +221,7 @@ func TestRootCheckConverterSuiteName(t *testing.T) {
 // converter, beside an owner of the converter with no _test.go file: the
 // run refuses the owner's registry, and the root-package check, which
 // would report the collision and the converter owned by no package,
-// doesn't run.
+// doesn't run. An update fails on the registry not at all: it logs it.
 func TestRootCheckConverterSuiteNameUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
@@ -225,8 +230,10 @@ func TestRootCheckConverterSuiteNameUntested(t *testing.T) {
 	s.passes(s.run("c", "ladder-b-owns", true))
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
 	refusedC := untestedRefusal("c/testdata/hypercase.json")
-	s.fails(s.run("b", "ladder-b-suite", true), refusedC)
-	r := s.normal("ladder-a-useonly")
+	r := s.run("b", "ladder-b-suite", true)
+	s.passes(r)
+	s.contains(r, updateRefusal("c/testdata/hypercase.json: "+untestedWhy))
+	r = s.normal("ladder-a-useonly")
 	s.fails(r, refusedC)
 	s.lacks(r, "Converters share the suites' test names", "the converter parse is used by")
 	s.done()

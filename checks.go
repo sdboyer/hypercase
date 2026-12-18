@@ -211,6 +211,8 @@ func (r *runner) runChecks(t *testing.T, set *registry.Set, setErr error) {
 				var regs registry.SetErrors
 				var entry *walk.EntryError
 				switch {
+				case errors.As(err, &regs) && r.update:
+					t.Skipf("%s can't read its cases yet: the run refuses registries of %s, and says why of each.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.", c.what(), r.rootName())
 				case errors.As(err, &regs):
 					t.Errorf("%s can't read its cases: the run refuses registries of %s, and says why of each. No check runs, and an update writes no findings.", c.what(), r.rootName())
 					return

@@ -733,6 +733,7 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.refuseSet": {
 		{"Errorf", "finding the module's registries: %v", "the module's registries that can't be found or read, before any case runs"},
+		{"Logf", "The update fails on none of the registries the run refuses: %s The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...", "the registries the corpus root's registry set refuses, in an update, which fails on none of them"},
 		{"Errorf", "%s is a registry, and %v. Delete it, or restore the package's tests.", "a registry of the corpus root in a package with no tests, before any case runs"},
 		{"Errorf", "%s can't be read: %v, so the run can't tell which corpus root it records, or the update that writes it. Fix the file, or delete it.", "a registry whose head can't be read, so its corpus root can't be told, before any case runs"},
 		{"Errorf", "%s can't be read: %v. Run %s to write it.", "a registry of the corpus root that the registry set refuses, before any case runs"},
@@ -782,6 +783,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s, %s's findings, differs (-golden +got): %s If the change is intended, run %s and read the diff before committing.", "a corpus check's or a hypothesis's findings that differ from their golden"},
 	},
 	"runner.runChecks": {
+		{"Skipf", "%s can't read its cases yet: the run refuses registries of %s, and says why of each. The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.", "a corpus check or hypothesis whose corpus root's registry set is refused, in an update, which skips it"},
 		{"Errorf", "%s can't read its cases: the run refuses registries of %s, and says why of each. No check runs, and an update writes no findings.", "a corpus check or hypothesis whose corpus root's registry set the run refuses"},
 		{"Errorf", "%s can't read its cases: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check or hypothesis that can't read its cases"},
 		{"Errorf", "%s can't read its cases: %s. No check runs, and an update writes no findings. %s.", "a corpus check or hypothesis whose corpus has an entry that is no input, as walk.Inputs refuses it"},
