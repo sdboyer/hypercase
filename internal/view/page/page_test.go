@@ -8,7 +8,7 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"path/filepath"
+	"path"
 	"reflect"
 	"regexp"
 	"slices"
@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/alecthomas/chroma/v2"
@@ -1047,108 +1048,108 @@ func TestCSS(t *testing.T) {
 	}
 }
 
-// cacheTag begins the CACHEDIR.TAG file that marks a directory as a
-// cache, by the Cache Directory Tagging Specification
-// (https://bford.info/cachedir/). cargo marks its target directories so.
-const cacheTag = "Signature: 8a477f597d28d172789f06886806bc55"
+// archiveFile is an archive of the repository, by its slash-separated
+// path, and its bytes.
+type archiveFile struct {
+	path string
+	data []byte
+}
 
-// repoArchives returns the paths of the .txtar files under dir, in lexical
-// order. It passes over .git, .claude, which holds other checkouts, and
-// each cache directory, where a build writes and removes files while a
-// test reads.
-func repoArchives(dir string) ([]string, error) {
-	var paths []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() {
-			if filepath.Ext(p) == ".txtar" {
-				paths = append(paths, p)
-			}
-			return nil
-		}
-		if d.Name() == ".git" || d.Name() == ".claude" {
-			return filepath.SkipDir
-		}
-		tag, err := os.ReadFile(filepath.Join(p, "CACHEDIR.TAG"))
+// readArchives reads the .txtar files of fsys, in lexical order. It passes
+// over .git, .claude, which holds other checkouts, and each file or
+// directory its walk lists that is gone by the time it opens it, as a
+// build's files are when the build removes them while the test reads.
+func readArchives(fsys fs.FS) ([]archiveFile, error) {
+	var out []archiveFile
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if strings.HasPrefix(string(tag), cacheTag) {
-			return filepath.SkipDir
+		if d.IsDir() && (d.Name() == ".git" || d.Name() == ".claude") {
+			return fs.SkipDir
 		}
+		if d.IsDir() || path.Ext(p) != ".txtar" {
+			return nil
+		}
+		data, err := fs.ReadFile(fsys, p)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		out = append(out, archiveFile{p, data})
 		return nil
 	})
-	return paths, err
+	return out, err
 }
 
-// TestRepoArchives: repoArchives lists the archives of a tree but those
-// in .git, in .claude and in a cache directory, one whose CACHEDIR.TAG
-// begins with the specification's signature, as cargo's target directory
-// does. A directory named target is no cache by its name, nor one whose
-// CACHEDIR.TAG lacks the signature.
-func TestRepoArchives(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	for name, data := range map[string]string{
-		"a.txtar":                     "",
-		"sub/b.txtar":                 "",
-		"sub/c.txt":                   "",
-		".git/d.txtar":                "",
-		".claude/worktrees/x/e.txtar": "",
-		"rust/target/CACHEDIR.TAG":    cacheTag + "\n# This file is a cache directory tag created by cargo.\n",
-		"rust/target/debug/f.txtar":   "",
-		"notcache/CACHEDIR.TAG":       "Not a tag.\n",
-		"notcache/g.txtar":            "",
-		"target/h.txtar":              "",
-	} {
-		p := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
-			t.Fatal(err)
-		}
+// vanishing is a tree whose listings name entries, gone, that are no
+// longer there when a reader opens them.
+type vanishing struct {
+	fstest.MapFS
+	gone map[string]bool
+}
+
+func (v vanishing) ReadDir(name string) ([]fs.DirEntry, error) {
+	if v.gone[name] {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 	}
-	paths, err := repoArchives(dir)
+	return v.MapFS.ReadDir(name)
+}
+
+func (v vanishing) ReadFile(name string) ([]byte, error) {
+	if v.gone[name] {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return v.MapFS.ReadFile(name)
+}
+
+// TestReadArchives: readArchives reads a tree's archives but those in .git
+// and .claude. A directory and an archive its walk lists that are gone
+// when it opens them, as a rustc temporary directory and a build's file
+// are when the build removes them, are passed over.
+func TestReadArchives(t *testing.T) {
+	t.Parallel()
+	fsys := vanishing{
+		MapFS: fstest.MapFS{
+			"a.txtar":                     {Data: []byte("a")},
+			"sub/b.txtar":                 {Data: []byte("b")},
+			"sub/c.txt":                   {Data: []byte("c")},
+			".git/d.txtar":                {Data: []byte("d")},
+			".claude/worktrees/x/e.txtar": {Data: []byte("e")},
+			"rust/target/debug/deps/rustc1XVjWR/f.txtar": {Data: []byte("f")},
+			"rust/target/g.txtar":                        {Data: []byte("g")},
+		},
+		gone: map[string]bool{"rust/target/debug/deps/rustc1XVjWR": true, "rust/target/g.txtar": true},
+	}
+	got, err := readArchives(fsys)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	for _, p := range paths {
-		rel, err := filepath.Rel(dir, p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got = append(got, filepath.ToSlash(rel))
-	}
-	if want := []string{"a.txtar", "notcache/g.txtar", "sub/b.txtar", "target/h.txtar"}; !slices.Equal(got, want) {
-		t.Errorf("repoArchives listed %q, want %q", got, want)
+	if want := []archiveFile{{"a.txtar", []byte("a")}, {"sub/b.txtar", []byte("b")}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("readArchives read %q, want %q", got, want)
 	}
 }
 
-// TestTokenBudgetCorpora: no file of an archive committed in this
-// repository, the walkthrough's and the self-tests', comes near
+// TestTokenBudgetCorpora: no file of an archive in this repository's
+// working tree, the walkthrough's and the self-tests', comes near
 // TokenBudget: each gives at most one token for each of its bytes and one
 // more, which the budget's doc says, a quarter of the budget. It reads the
-// archives repoArchives lists, so none in a build's cache directory.
+// archives readArchives reads.
 func TestTokenBudgetCorpora(t *testing.T) {
 	t.Parallel()
-	paths, err := repoArchives("../../..")
+	archives, err := readArchives(os.DirFS("../../.."))
 	if err != nil {
 		t.Fatal(err)
 	}
 	lexed := 0
-	for _, p := range paths {
-		data, err := os.ReadFile(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, f := range txtar.Parse(data).Files {
+	for _, a := range archives {
+		p := a.path
+		for _, f := range txtar.Parse(a.data).Files {
 			l := lexerFor(f.Name)
 			if !isFile(f.Name) || l == plaintext {
 				continue
