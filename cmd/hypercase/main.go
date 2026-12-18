@@ -200,20 +200,20 @@
 // and the corpus checks' findings that changed. Without --base, the page
 // shows the one revision as it is. The page carries its model as JSON, the
 // files of its cases highlighted, and its script, style sheet and icon
-// inline, and loads nothing. It draws hypercase's own words as chips, the project's
-// names in monospace and its prose in a serif, and whatever a click acts on
-// in one color, which nothing else takes. It opens on its matrix, and a
-// switch shows lists of what a person has to do instead, below, which the
-// page's address then names. Its matrix has a row for each input, an
-// archive's base, grouped by its corpus's type, and runs across the tests,
-// every converter and suite, grouped by the type each consumes, both in
-// converter order, so each chain of converters stays together. Where an
-// input meets a test its corpus reaches is a hypercase: the cases the test
-// ran on the input's variants, its base, its hand-written variants and its
-// perturbations' variants. Each shows how many cases it has, marked failed
-// where the run fails one: its test failed or panicked on it, and no gap
-// marks it; its outcome says a probe skipped it under a test with none, as
-// a converter, whether or not a gap marks it; or a gap marks it and its
+// inline, and loads nothing. It draws hypercase's own words as chips, the
+// project's names in monospace and its prose in a serif, and whatever a
+// click acts on in one color, which nothing else takes. It opens on its
+// matrix, and a switch shows lists of what a person has to do instead,
+// below, which the page's address then names. Its matrix has a row for each
+// input, an archive's base, grouped by its corpus's type, and runs across
+// the tests, every converter and suite, grouped by the type each consumes,
+// both in converter order, so each chain of converters stays together.
+// Where an input meets a test its corpus reaches is a hypercase: the cases
+// the test ran on the input's variants, its base, its hand-written variants
+// and its perturbations' variants. Each shows how many cases it has, marked
+// failed where the run fails one: its test failed or panicked on it, and no
+// gap marks it; its outcome says a probe skipped it under a test with none,
+// as a converter, whether or not a gap marks it; or a gap marks it and its
 // test passed, a gap that is closed; else gap where one is a known gap,
 // else passed; variants the test's probe skipped are counted apart, as n/a.
 // An input's variants and its paths expand into rows below it, and a test's

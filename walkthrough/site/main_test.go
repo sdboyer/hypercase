@@ -193,8 +193,9 @@ func TestStepPages(t *testing.T) {
 }
 
 // TestMark: the site writes hypercase's mark as hypercase.svg, the bytes of
-// internal/brand's file. Every page of the intro and the steps has it as
-// its icon, and shows it in its header, an image with no text of its own.
+// internal/brand's file. Every page of the site has it as its icon: the
+// index, which opens the first step, the intro and the steps. The intro and
+// the steps show it in their headers, an image with no text of its own.
 func TestMark(t *testing.T) {
 	_, out := site(t)
 	if got := readFile(t, filepath.Join(out, "hypercase.svg")); string(got) != brand.SVG {
@@ -204,12 +205,17 @@ func TestMark(t *testing.T) {
 	if err != nil || len(pages) == 0 {
 		t.Fatalf("the site has no step pages: %v", err)
 	}
-	for _, name := range append([]string{filepath.Join(out, "intro.html")}, pages...) {
+	icon := func(name string) *node {
 		p := parseHTML(t, readFile(t, name))
 		icons := p.find(func(n *node) bool { return n.name == "link" && n.attr["rel"] == "icon" })
 		if len(icons) != 1 || icons[0].attr["href"] != "hypercase.svg" {
 			t.Errorf("%s has %d icon links, want one to hypercase.svg", filepath.Base(name), len(icons))
 		}
+		return p
+	}
+	icon(filepath.Join(out, "index.html"))
+	for _, name := range append([]string{filepath.Join(out, "intro.html")}, pages...) {
+		p := icon(name)
 		marks := p.find(func(n *node) bool { return n.name == "img" && n.attr["class"] == "mark" })
 		if len(marks) != 1 || marks[0].attr["src"] != "hypercase.svg" || marks[0].attr["alt"] != "" {
 			t.Errorf("%s shows the mark %d times, want once, from hypercase.svg, with alt \"\"", filepath.Base(name), len(marks))

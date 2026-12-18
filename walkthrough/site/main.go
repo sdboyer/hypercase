@@ -1684,11 +1684,15 @@ func pageHead(title string) string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>` + html.EscapeString(title) + `</title>
-<link rel="icon" type="image/svg+xml" href="hypercase.svg">
+` + iconLink + `
 <link rel="stylesheet" href="site.css">
 </head>
 `
 }
+
+// iconLink makes hypercase's mark, which the site writes as hypercase.svg,
+// a page's icon.
+const iconLink = `<link rel="icon" type="image/svg+xml" href="hypercase.svg">`
 
 // indexPage opens the first step, so that the site's directory opens it.
 func indexPage(first string) string {
@@ -1698,6 +1702,7 @@ func indexPage(first string) string {
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="0; url=` + first + `.html">
 <title>hypercase tutorial</title>
+` + iconLink + `
 </head>
 <body>
 <p><a href="` + first + `.html">The tutorial's first step</a></p>

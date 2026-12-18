@@ -51,9 +51,7 @@ impl Report {
         p.rcdata(a_name);
         p.lit(" to ");
         p.rcdata(self.b.name.as_bytes());
-        p.lit("</title>\n");
-        p.lit(&crate::internal::brand::ICON_LINK);
-        p.lit("\n<style>");
+        p.lit("</title>\n<style>");
         p.lit(PAGE_STYLE);
         p.lit("</style>\n</head>\n<body>\n<header>\n<h1>hypercase report</h1>\n<p class=\"revs\"><span class=\"rev\">");
         p.html(a_name);
