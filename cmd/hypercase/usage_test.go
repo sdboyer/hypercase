@@ -23,8 +23,8 @@ func TestUsage(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(nil))
-	const usage = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n"
-	const cobraUsage = "Usage:\n  hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n"
+	const usage = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>\n"
+	const cobraUsage = "Usage:\n  hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>\n"
 	// A line that names no command and asks for no help writes the usage
 	// on stderr, and exits 2.
 	for _, args := range [][]string{nil, {"--"}, {"--", "report"}, {"--help=false"}} {
@@ -89,16 +89,17 @@ func usageOf(t *testing.T, words []string) string {
 }
 
 // TestMarkdownUsage: --format takes html, text or markdown, --view-url and
-// --max-bytes are given only with --format markdown, --max-bytes is above
-// 0 and --view-url is an absolute http or https URL; each is a usage error
-// otherwise, checked before the revisions are read. A cap too small for
-// the state and the line saying where the details stop fails the report,
-// writing nothing.
+// --max-bytes are given only with --format markdown, and never together,
+// --max-bytes is above 0 and --view-url is an absolute http or https URL;
+// each is a usage error otherwise, checked before the revisions are read.
+// --max-bytes is refused beside --view-url even at its default. A cap too
+// small for the state and the line saying where the details stop fails the
+// report, writing nothing.
 func TestMarkdownUsage(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/evaluate/outcome --\npassed\n"}))
-	const usage = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>"
+	const usage = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>"
 	for _, tt := range []struct {
 		flags []string
 		want  string
@@ -110,6 +111,8 @@ func TestMarkdownUsage(t *testing.T) {
 		{[]string{"--format", "html", "--max-bytes", "100"}, "hypercase report: --view-url and --max-bytes shape the Markdown report, and are given only with --format markdown."},
 		{[]string{"--format", "text", "--max-bytes", "100"}, "hypercase report: --view-url and --max-bytes shape the Markdown report, and are given only with --format markdown."},
 		{[]string{"--format", "text", "--view-url", "https://example.com/v"}, "hypercase report: --view-url and --max-bytes shape the Markdown report, and are given only with --format markdown."},
+		{[]string{"--format", "markdown", "--view-url", "https://example.com/v", "--max-bytes", "100"}, "hypercase report: --view-url leaves the details out of the Markdown report, and --max-bytes caps them, so the two are not given together."},
+		{[]string{"--format", "markdown", "--max-bytes", "60000", "--view-url", "https://example.com/v"}, "hypercase report: --view-url leaves the details out of the Markdown report, and --max-bytes caps them, so the two are not given together."},
 		{[]string{"--format", "markdown", "--max-bytes", "0"}, "hypercase report: --max-bytes is a number of bytes above 0, not 0."},
 		{[]string{"--format", "markdown", "--max-bytes", "-5"}, "hypercase report: --max-bytes is a number of bytes above 0, not -5."},
 		{[]string{"--format", "markdown", "--view-url", "view.html"}, `hypercase report: --view-url "view.html" is not an absolute http or https URL.`},

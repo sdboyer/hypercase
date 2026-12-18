@@ -18,10 +18,11 @@ const DefaultMaxBytes = 60000
 // MarkdownOptions are what a Markdown report is asked for.
 type MarkdownOptions struct {
 	// ViewURL is the address of a page of hypercase view of the same
-	// change, which the report links to in its first lines, and points to
-	// where its details stop, or "".
+	// change, or "". Where it is given, the report is its head alone,
+	// which links to it, since the view shows the details.
 	ViewURL string
-	// MaxBytes caps the report's length, in bytes.
+	// MaxBytes caps the length of a report with no ViewURL, in bytes.
+	// A report with a ViewURL has no details to cut, and is not capped.
 	MaxBytes int
 }
 
@@ -34,40 +35,45 @@ type MarkdownOptions struct {
 // Where the report read nothing at A (Report.Unread), the state says it
 // shows no change, in place of how many cases changed, and the next line
 // says why. The link to opts.ViewURL follows, where it is given, then the
-// revisions and the corpus root.
-// The details come next, each section folded in a details element: the
-// cases the run fails at B, each with its outcome and the gap that
-// marks it, labelled a closed gap where its test passed; the known gaps
-// closed, each with its case and its gap at A, both lists naming the
+// revisions and the corpus root. These lines are the report's head.
+// Where opts.ViewURL is given, the report is its head alone, since the
+// view shows the details, and opts.MaxBytes is not read.
+// Otherwise the details come next, each section folded in a details
+// element: the cases the run fails at B, each with its outcome and the gap
+// that marks it, labelled a closed gap where its test passed; the known
+// gaps closed, each with its case and its gap at A, both lists naming the
 // base's variant/* line where it marks the case; the corpus checks whose
 // findings changed, each with its findings only at A, marked -, then those
 // only at B, marked +; the problems at B, then those at A; the ranked
 // changes to the cases at A, under a heading for each rank, each case a
 // list item with its outcomes, and under it its flaws, its gap at the
 // revision its change is read at, labelled a closed gap where its test
-// passed there and a misplaced gap where the case ran nothing there,
-// and named the base's variant/* line where that line marks it, the known
-// gap it closed, named so too, each of its files that changed, by path,
-// with how it changed and how many lines it adds and removes, or that it is
+// passed there and a misplaced gap where the case ran nothing there, and
+// named the base's variant/* line where that line marks it, the known gap
+// it closed, named so too, each of its files that changed, by path, with
+// how it changed and how many lines it adds and removes, or that it is
 // partly unaligned, and whether its reverse map changed too, or that its
 // reverse map alone changed, and how its inputs file changed; and last, the
 // cases that appeared, a line for each input naming the tests of its cases
-// that no gap marks, each with its outcome's state where that isn't
-// passed, and a line for each case a gap marks, with its outcome and
-// its gap, labelled and named as a change's. It shows no line of a case's
-// files or of their reverse maps, since the change commits them, and leaves
-// out the flaws and the files of the cases that appeared, the input lines
-// each file comes from, the matrices and the descriptions, which the HTML
-// page shows.
+// that no gap marks, each with its outcome's state where that isn't passed,
+// and a line for each case a gap marks, with its outcome and its gap,
+// labelled and named as a change's. It shows no line of a case's files or
+// of their reverse maps, since the change commits them, and leaves out the
+// flaws and the files of the cases that appeared, the input lines each file
+// comes from, the matrices and the descriptions, which the HTML page shows.
 //
 // Where the whole report is longer than opts.MaxBytes, the details stop
 // before the first entry that doesn't fit, an entry being a case, an
 // input's cases that appeared, a problem, a check's findings or a known
-// gap, and a line says so, pointing to opts.ViewURL where it is given.
-// WriteMarkdown fails, writing nothing, where the state and that line
-// alone are longer than the cap.
+// gap, and a line says so, and that hypercase report writes the whole
+// report as an HTML page. WriteMarkdown fails, writing nothing, where the
+// state and that line alone are longer than the cap.
 func (r *Report) WriteMarkdown(w io.Writer, opts MarkdownOptions) error {
 	head := r.mdHead(opts.ViewURL)
+	if opts.ViewURL != "" {
+		_, err := io.WriteString(w, mdEnd(head))
+		return err
+	}
 	sections := r.mdSections()
 	var full strings.Builder
 	full.WriteString(head)
@@ -82,13 +88,7 @@ func (r *Report) WriteMarkdown(w io.Writer, opts MarkdownOptions) error {
 		_, err := io.WriteString(w, whole)
 		return err
 	}
-	note := fmt.Sprintf("The details stop here, to keep this comment within %d bytes.", opts.MaxBytes)
-	if opts.ViewURL != "" {
-		note += " The rest is in [the view of this change](" + mdURL(opts.ViewURL) + ")."
-	} else {
-		note += " `hypercase report` writes the whole report as an HTML page."
-	}
-	note += "\n"
+	note := fmt.Sprintf("The details stop here, to keep this comment within %d bytes. `hypercase report` writes the whole report as an HTML page.\n", opts.MaxBytes)
 	if len(head)+len(note) > opts.MaxBytes {
 		return fmt.Errorf("the state and the line that says where the details stop take %d bytes, more than the %d the report is capped at", len(head)+len(note), opts.MaxBytes)
 	}
@@ -146,8 +146,9 @@ func mdClose(e string) string {
 	return "\n</details>\n\n"
 }
 
-// mdHead returns the report's first lines: its title, its state, the
-// link to the view, where there is one, and the revisions.
+// mdHead returns the report's head: its title, its state, the line that
+// says why it shows no change, where it says so, the link to the view,
+// where there is one, and the revisions.
 func (r *Report) mdHead(viewURL string) string {
 	var b strings.Builder
 	b.WriteString("### hypercase report\n\n")

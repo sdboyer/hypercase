@@ -2,7 +2,7 @@
 //
 // Usage:
 //
-//	hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>
+//	hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>
 //	hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]
 //	hypercase view [--root dir] [--base rev] [--rev rev] [--json]
 //
@@ -52,35 +52,37 @@
 // problems the report found at <b>, and how many at <a>, named for it. A
 // link to --view-url follows, where it is given: the address of a page of
 // hypercase view of the same change, an absolute http or https URL. Then
-// come the revisions and the details, each section folded in a details
-// element, which GitHub and GitLab render: the cases the run fails at <b>,
-// a gap on one whose test passed labelled a closed gap, the known
-// gaps closed, the changed findings, the problems at <b>, then those at
-// <a>, the ranked changes to the cases at <a>, each case a list item with
-// its gap, labelled as the HTML labels it, and the paths of its files
-// that changed, each with how it changed, how many lines it adds and
-// removes, and whether its reverse map changed too, and last the cases that
-// appeared, a line for each input naming the tests of its cases that no
-// gap marks, each with its outcome's state where that isn't passed,
-// and a line for each case a gap marks, with its outcome and its
-// gap. It shows no line of a case's files or of their reverse maps, since
-// the change commits them, and leaves out the flaws and the files of the
-// cases that appeared, the input lines, the matrices and the descriptions,
-// which the page and the view show. --max-bytes caps its length, at 60000
-// bytes unless given, which fits a GitHub comment, of at most 65536
-// characters, with room for lines the caller adds. Past the cap, the
-// details stop before the first case, input's cases that appeared, problem,
-// check's findings or known gap that doesn't fit, and a line says so,
-// pointing to --view-url where it is given. report fails, writing nothing,
-// where the state and that line alone pass the cap.
+// come the revisions. With --view-url, the report ends there, since the
+// view shows the details. Without it, the details follow, each section
+// folded in a details element, which GitHub and GitLab render: the cases
+// the run fails at <b>, a gap on one whose test passed labelled a closed
+// gap, the known gaps closed, the changed findings, the problems at <b>,
+// then those at <a>, the ranked changes to the cases at <a>, each case a
+// list item with its gap, labelled as the HTML labels it, and the paths of
+// its files that changed, each with how it changed, how many lines it adds
+// and removes, and whether its reverse map changed too, and last the cases
+// that appeared, a line for each input naming the tests of its cases that
+// no gap marks, each with its outcome's state where that isn't passed, and
+// a line for each case a gap marks, with its outcome and its gap. It shows
+// no line of a case's files or of their reverse maps, since the change
+// commits them, and leaves out the flaws and the files of the cases that
+// appeared, the input lines, the matrices and the descriptions, which the
+// page and the view show. --max-bytes caps the length of a report without
+// --view-url, at 60000 bytes unless given, which fits a GitHub comment, of
+// at most 65536 characters, with room for lines the caller adds. Past the
+// cap, the details stop before the first case, input's cases that appeared,
+// problem, check's findings or known gap that doesn't fit, and a line says
+// so, and that hypercase report writes the whole report as an HTML page.
+// report fails, writing nothing, where the state and that line alone pass
+// the cap.
 //
 // report exits 2 for a usage error: an unknown flag, a flag without its
 // value, or a value its type refuses; --format other than html, text or
-// markdown; --view-url or --max-bytes without --format
-// markdown; --max-bytes below 1; --view-url that is no absolute http or
-// https URL, or holds a space; or a number of revisions other than two. It
-// exits 1, with the cause on stderr, where it can't build the report or
-// write it.
+// markdown; --view-url or --max-bytes without --format markdown; --view-url
+// with --max-bytes; --max-bytes below 1; --view-url that is no absolute
+// http or https URL, or holds a space; or a number of revisions other than
+// two. It exits 1, with the cause on stderr, where it can't build the
+// report or write it.
 //
 // It reads registries of each format from the oldest this hypercase reads
 // to its own, and refuses another at <b>: an older one giving its format and
@@ -582,7 +584,7 @@ type reportCommand struct {
 
 func (rc *reportCommand) setup(parent *cobra.Command) {
 	cmd := &cobra.Command{
-		Use:   "report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>",
+		Use:   "report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>",
 		Short: "Report what changed in a corpus root from one git revision to another",
 		Args:  rc.args,
 		RunE:  rc.run,
@@ -590,8 +592,8 @@ func (rc *reportCommand) setup(parent *cobra.Command) {
 	parent.AddCommand(cmd)
 	cmd.Flags().StringVar(&rc.root, "root", "", "the corpus root, at `dir` relative to the current directory")
 	cmd.Flags().StringVar(&rc.format, "format", formatHTML, "write the report in `format`: html, the page; text, the problems, the changed findings and the ranked changes as plain text; or markdown, for a comment on a pull or merge request")
-	cmd.Flags().StringVar(&rc.viewURL, "view-url", "", "with --format markdown, link the report to `url`, a page of hypercase view of the same change")
-	cmd.Flags().IntVar(&rc.maxBytes, "max-bytes", report.DefaultMaxBytes, "with --format markdown, stop the report's details past `n` bytes")
+	cmd.Flags().StringVar(&rc.viewURL, "view-url", "", "with --format markdown, write the report's head alone, which links to `url`, a page of hypercase view of the same change")
+	cmd.Flags().IntVar(&rc.maxBytes, "max-bytes", report.DefaultMaxBytes, "with --format markdown and no --view-url, stop the report's details past `n` bytes")
 }
 
 // args checks report's command line, its flags' values first, then its
@@ -603,6 +605,8 @@ func (rc *reportCommand) args(cmd *cobra.Command, args []string) error {
 		return usagef(cmd, "--format is html, text or markdown, not %q.", rc.format)
 	case rc.format != formatMarkdown && (set("view-url") || set("max-bytes")):
 		return usagef(cmd, "--view-url and --max-bytes shape the Markdown report, and are given only with --format markdown.")
+	case set("view-url") && set("max-bytes"):
+		return usagef(cmd, "--view-url leaves the details out of the Markdown report, and --max-bytes caps them, so the two are not given together.")
 	case rc.maxBytes <= 0:
 		return usagef(cmd, "--max-bytes is a number of bytes above 0, not %d.", rc.maxBytes)
 	case set("view-url") && !absoluteURL(rc.viewURL):

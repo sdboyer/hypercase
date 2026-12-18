@@ -49,8 +49,8 @@ func mdReport() *Report {
 	}
 }
 
-// TestWriteMarkdown: the Markdown report opens with the state, the link
-// to the view and the revisions, a revision named by its hash shown by its
+// TestWriteMarkdown: with no view, the Markdown report opens with the
+// state and the revisions, a revision named by its hash shown by its
 // commit alone, and follows with the details' sections, each folded: the
 // cases the run fails at B, the known gaps closed, the changed findings,
 // the problems at B, then those at A, which the state names for A, the
@@ -60,12 +60,11 @@ func mdReport() *Report {
 // ran nothing a misplaced gap, and any other a known gap.
 func TestWriteMarkdown(t *testing.T) {
 	var b strings.Builder
-	if err := mdReport().WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html", MaxBytes: DefaultMaxBytes}); err != nil {
+	if err := mdReport().WriteMarkdown(&b, MarkdownOptions{MaxBytes: DefaultMaxBytes}); err != nil {
 		t.Fatal(err)
 	}
 	const want = "### hypercase report\n\n" +
 		"**3 cases fail** · 4 cases changed · 1 case appeared · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n" +
-		"[The view of this change](<https://example.com/view.html>)\n\n" +
 		"From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n" +
 		"<details><summary>3 cases fail at <code>fedcba987654</code></summary>\n\n" +
 		"- `sheet/div` `evaluate`: `panicked`\n" +
@@ -113,27 +112,65 @@ func TestWriteMarkdown(t *testing.T) {
 	}
 }
 
+// TestWriteMarkdownView: with a view, the Markdown report is its head
+// alone: the state, the line saying why it shows no change, where it says
+// so, the link to the view and the revisions. The view shows the details,
+// so there are none to cut, and the cap is not read: under a cap below the
+// head's length, or none, the report is the same.
+func TestWriteMarkdownView(t *testing.T) {
+	const view = "https://example.com/view.html"
+	const link = "[The view of this change](<https://example.com/view.html>)\n\n"
+	const revs = "From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n"
+	// A report that read nothing at A has no changes or changed findings,
+	// and only the problems at B, as Build makes it.
+	unread := mdReport()
+	unread.Changes, unread.Findings, unread.Problems = nil, nil, unread.Problems[:2]
+	unread.Unread = "testdata/hypercase.json at main has registry format 1, so the report shows no change since main."
+	for _, tt := range []struct {
+		r    *Report
+		want string
+	}{
+		{mdReport(), "### hypercase report\n\n" +
+			"**3 cases fail** · 4 cases changed · 1 case appeared · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n" +
+			link + revs},
+		{unread, "### hypercase report\n\n" +
+			"**3 cases fail** · no change shown · 2 problems\n\n" +
+			"testdata\\/hypercase\\.json at main has registry format 1\\, so the report shows no change since main\\.\n\n" +
+			link + revs},
+	} {
+		for _, limit := range []int{DefaultMaxBytes, 1, 0} {
+			var b strings.Builder
+			if err := tt.r.WriteMarkdown(&b, MarkdownOptions{ViewURL: view, MaxBytes: limit}); err != nil {
+				t.Fatalf("under a cap of %d: %v", limit, err)
+			}
+			if got := b.String(); got != tt.want {
+				t.Errorf("under a cap of %d, the report differs (-want +got):\n%s", limit, diff.Lines([]byte(tt.want), []byte(got)))
+			}
+		}
+	}
+}
+
 // TestWriteMarkdownCut: under every cap from the least that holds the
 // state and the line saying where the details stop, the report is no
 // longer than the cap; it is the whole report where that fits, and
 // otherwise the whole report's state, then its details up to an entry,
-// each section it opens closed, then the line, which points to the view.
-// Under a smaller cap, it fails and writes nothing.
+// each section it opens closed, then the line, which names the HTML page
+// hypercase report writes. Under a smaller cap, it fails and writes
+// nothing.
 func TestWriteMarkdownCut(t *testing.T) {
-	const view = "https://example.com/view.html"
 	r := mdReport()
 	write := func(limit int) (string, error) {
 		var b strings.Builder
-		err := r.WriteMarkdown(&b, MarkdownOptions{ViewURL: view, MaxBytes: limit})
+		err := r.WriteMarkdown(&b, MarkdownOptions{MaxBytes: limit})
 		return b.String(), err
 	}
 	full, err := write(DefaultMaxBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	head := r.mdHead(view)
+	head := r.mdHead("")
 	note := func(limit int) string {
-		return fmt.Sprintf("The details stop here, to keep this comment within %d bytes. The rest is in [the view of this change](<%s>).\n", limit, view)
+		return fmt.Sprintf("The details stop here, to keep this comment within %d bytes. `hypercase report` writes the whole report as an HTML page.\n", limit)
 	}
 	least := 1
 	for len(head)+len(note(least)) > least {
@@ -179,19 +216,6 @@ func TestWriteMarkdownCut(t *testing.T) {
 	}
 	if cuts == 0 {
 		t.Error("no cap cut the report")
-	}
-}
-
-// TestWriteMarkdownCutNoView: with no view to point to, the line saying
-// where the details stop names the page hypercase report writes.
-func TestWriteMarkdownCutNoView(t *testing.T) {
-	var b strings.Builder
-	if err := mdReport().WriteMarkdown(&b, MarkdownOptions{MaxBytes: 1000}); err != nil {
-		t.Fatal(err)
-	}
-	const want = "\n\nThe details stop here, to keep this comment within 1000 bytes. `hypercase report` writes the whole report as an HTML page.\n"
-	if got := b.String(); !strings.HasSuffix(got, want) || len(got) > 1000 || strings.Contains(got, "[The view") {
-		t.Errorf("the report doesn't end with\n%s\nwithin 1000 bytes, with no link. It is:\n%s", want, got)
 	}
 }
 
@@ -281,13 +305,13 @@ func TestMDCodeBlank(t *testing.T) {
 }
 
 // TestWriteMarkdownZeroCap records a known gap, #130: options with no
-// MaxBytes cap the report at 0 bytes, so WriteMarkdown fails, writing
-// nothing, though DefaultMaxBytes exists. Only the command sets the
-// options today, and it always sets the cap. What is right is undecided:
-// a zero cap that means the default, or one refused as unset.
+// ViewURL and no MaxBytes cap the report at 0 bytes, so WriteMarkdown
+// fails, writing nothing, though DefaultMaxBytes exists. Only the command
+// sets the options today, and it always sets the cap. What is right is
+// undecided: a zero cap that means the default, or one refused as unset.
 func TestWriteMarkdownZeroCap(t *testing.T) {
 	var b strings.Builder
-	err := mdReport().WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html"})
+	err := mdReport().WriteMarkdown(&b, MarkdownOptions{})
 	if err == nil || b.Len() > 0 {
 		t.Errorf("with no cap, WriteMarkdown wrote %d bytes and returned %v, where today it fails, writing nothing (#130). If #130 is fixed, make this test require what it decides.", b.Len(), err)
 	}
@@ -318,7 +342,7 @@ func TestWriteMarkdownAppearedCrowdsNothingOut(t *testing.T) {
 		Files: []FileChange{{Path: "error.txt", How: "changed", Diff: []diff.Line{{Kind: '-', Text: "A1 -> B1"}, {Kind: '+', Text: "cycle: A1 -> B1"}}, Added: 1, Removed: 1}}})
 	slices.SortStableFunc(r.Changes, func(x, y Change) int { return int(x.Rank) - int(y.Rank) })
 	var b strings.Builder
-	if err := r.WriteMarkdown(&b, MarkdownOptions{ViewURL: "https://example.com/view.html", MaxBytes: DefaultMaxBytes}); err != nil {
+	if err := r.WriteMarkdown(&b, MarkdownOptions{MaxBytes: DefaultMaxBytes}); err != nil {
 		t.Fatal(err)
 	}
 	got := b.String()

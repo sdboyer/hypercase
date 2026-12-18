@@ -2,8 +2,6 @@
 
 **2 cases fail** · 8 cases changed · 5 cases appeared · 1 corpus check's findings changed
 
-[The view of this change](<https://example.com/view/sheets.html>)
-
 From `910972fedb0e` to `453826aebecd`, over the corpus root `step09`.
 
 <details><summary>2 cases fail at <code>453826aebecd</code></summary>
@@ -47,7 +45,10 @@ From `910972fedb0e` to `453826aebecd`, over the corpus root `step09`.
 - `sheet/loop` `resolve`: `passed; codes S201`
   - Flaws: `circular`
   - `error.txt` changed, +1 -1
+- `sheet/twice/variant/cycle` `calc`: `passed; codes S201`
+  - Flaws: `circular`
+  - `error.txt` changed, +1 -1
 
 </details>
 
-The details stop here, to keep this comment within 1650 bytes. The rest is in [the view of this change](<https://example.com/view/sheets.html>).
+The details stop here, to keep this comment within 1650 bytes. `hypercase report` writes the whole report as an HTML page.
