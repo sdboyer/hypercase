@@ -8,7 +8,7 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"path/filepath"
+	"path"
 	"reflect"
 	"regexp"
 	"slices"
@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/alecthomas/chroma/v2"
@@ -1047,28 +1048,179 @@ func TestCSS(t *testing.T) {
 	}
 }
 
-// TestTokenBudgetCorpora: no file of an archive committed in this
-// repository, the walkthrough's and the self-tests', comes near
-// TokenBudget: each gives at most one token for each of its bytes and one
-// more, which the budget's doc says, a quarter of the budget.
-func TestTokenBudgetCorpora(t *testing.T) {
-	t.Parallel()
-	lexed := 0
-	err := filepath.WalkDir("../../..", func(p string, d fs.DirEntry, err error) error {
+// archiveFile is an archive of the repository, by its slash-separated
+// path, and its bytes.
+type archiveFile struct {
+	path string
+	data []byte
+}
+
+// readArchives reads the .txtar files of fsys, in lexical order. It
+// passes over .git, .claude, which holds other checkouts, and whatever a
+// .gitignore in the tree ignores: a build's output, whose files the build
+// writes and removes while a test reads, and which the walk never opens.
+// Only the tree's own .gitignore files count, what the repository
+// declares, never .git/info/exclude or a user's excludes. Of a .gitignore,
+// it reads the two forms of a line this repository uses: a path from the
+// file's directory, /<path>, or /<path>/ for a directory only, and a name,
+// ignored at any depth below it. Any other line is an error, never a
+// pattern misread.
+func readArchives(fsys fs.FS) ([]archiveFile, error) {
+	type name struct{ dir, name string }
+	var (
+		out      []archiveFile
+		anyPaths = map[string]bool{}
+		dirPaths = map[string]bool{}
+		names    []name
+	)
+	ignored := func(p string, dir bool) bool {
+		if anyPaths[p] || dir && dirPaths[p] {
+			return true
+		}
+		for _, n := range names {
+			if n.name == path.Base(p) && (n.dir == "." || strings.HasPrefix(p, n.dir+"/")) {
+				return true
+			}
+		}
+		return false
+	}
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && (d.Name() == ".git" || d.Name() == ".claude") {
-			return filepath.SkipDir
-		}
-		if d.IsDir() || filepath.Ext(p) != ".txtar" {
+		if p != "." && ignored(p, d.IsDir()) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
 			return nil
 		}
-		data, err := os.ReadFile(p)
+		if d.IsDir() {
+			if d.Name() == ".git" || d.Name() == ".claude" {
+				return fs.SkipDir
+			}
+			rules, err := fs.ReadFile(fsys, path.Join(p, ".gitignore"))
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			for _, line := range strings.Split(string(rules), "\n") {
+				rest, anchored := strings.CutPrefix(line, "/")
+				rest, dirOnly := strings.CutSuffix(rest, "/")
+				switch {
+				case line == "" || strings.HasPrefix(line, "#"):
+				case rest == "" || strings.ContainsAny(rest, " \t\r*?[]\\!") || !anchored && strings.Contains(line, "/"):
+					return fmt.Errorf("%s: %q is no line readArchives reads: it reads /<path>, /<path>/ and a name with no slash, none with whitespace or any of * ? [ ] \\ !", path.Join(p, ".gitignore"), line)
+				case anchored && dirOnly:
+					dirPaths[path.Join(p, rest)] = true
+				case anchored:
+					anyPaths[path.Join(p, rest)] = true
+				default:
+					names = append(names, name{p, rest})
+				}
+			}
+			return nil
+		}
+		if path.Ext(p) != ".txtar" {
+			return nil
+		}
+		data, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			return err
 		}
-		for _, f := range txtar.Parse(data).Files {
+		out = append(out, archiveFile{p, data})
+		return nil
+	})
+	return out, err
+}
+
+// vanishing is a tree whose listings name directories, gone, that are no
+// longer there when a reader opens them, as a build's are when the build
+// removes them.
+type vanishing struct {
+	fstest.MapFS
+	gone map[string]bool
+}
+
+func (v vanishing) ReadDir(name string) ([]fs.DirEntry, error) {
+	if v.gone[name] {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return v.MapFS.ReadDir(name)
+}
+
+// TestReadArchives: readArchives reads a tree's archives but those in .git,
+// in .claude, and in what its .gitignore files ignore: an anchored path,
+// file or directory; an anchored path with a trailing slash, a directory
+// only, so a file of that name is read; and a name, at any depth below its
+// .gitignore and nowhere else, not even in a directory the walk reaches
+// after it. It never opens an ignored directory, so a directory a build
+// removes there, as rustc removes its temporary ones, is nothing to it.
+// One removed elsewhere fails it, as does a .gitignore line of a form it
+// doesn't read.
+func TestReadArchives(t *testing.T) {
+	t.Parallel()
+	tree := func() fstest.MapFS {
+		return fstest.MapFS{
+			".gitignore":                  {Data: []byte("# Build output.\n.hypercase.lock\n/walkthrough/site/public/\n/rust/target/\n/drop.txtar\n/kept.txtar/\nskip.txtar\n")},
+			"drop.txtar":                  {Data: []byte("drop")},
+			"kept.txtar":                  {Data: []byte("kept")},
+			"skip.txtar":                  {Data: []byte("skip")},
+			"sub/deep/skip.txtar":         {Data: []byte("skip")},
+			"zoo/local.txtar":             {Data: []byte("local")},
+			"toy/x/local.txtar":           {Data: []byte("local")},
+			"a.txtar":                     {Data: []byte("a")},
+			"sub/b.txtar":                 {Data: []byte("b")},
+			"sub/c.txt":                   {Data: []byte("c")},
+			".git/d.txtar":                {Data: []byte("d")},
+			".claude/worktrees/x/e.txtar": {Data: []byte("e")},
+			"rust/target/debug/deps/rustc1XVjWR/f.txtar": {Data: []byte("f")},
+			"rust/target/g.txtar":                        {Data: []byte("g")},
+			"walkthrough/site/public/h.txtar":            {Data: []byte("h")},
+			"walkthrough/site/public.txtar":              {Data: []byte("i")},
+			"toy/.gitignore":                             {Data: []byte("/target\nlocal.txtar\n")},
+			"toy/target/tmp/j.txtar":                     {Data: []byte("j")},
+			"target/k.txtar":                             {Data: []byte("k")},
+			"toy/testdata/.hypercase.lock":               {Data: []byte("l")},
+		}
+	}
+	got, err := readArchives(vanishing{MapFS: tree(), gone: map[string]bool{"rust/target/debug/deps/rustc1XVjWR": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []archiveFile{{"a.txtar", []byte("a")}, {"kept.txtar", []byte("kept")}, {"sub/b.txtar", []byte("b")}, {"target/k.txtar", []byte("k")}, {"walkthrough/site/public.txtar", []byte("i")}, {"zoo/local.txtar", []byte("local")}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("readArchives read %q, want %q", got, want)
+	}
+	if _, err := readArchives(vanishing{MapFS: tree(), gone: map[string]bool{"sub": true}}); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("readArchives of a tree whose sub is gone when it opens it gave the error %v, want one that says it doesn't exist", err)
+	}
+	for _, line := range []string{"*.log", "!keep", "a/b", "/", "/a b", "/a*/"} {
+		fsys := tree()
+		fsys["toy/.gitignore"] = &fstest.MapFile{Data: []byte(line + "\n")}
+		want := "toy/.gitignore: " + strconv.Quote(line) + " is no line readArchives reads"
+		if _, err := readArchives(fsys); err == nil || !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("readArchives with the .gitignore line %q gave the error %v, want one that begins %q", line, err, want)
+		}
+	}
+}
+
+// TestTokenBudgetCorpora: no file of an archive in this repository's
+// working tree that its .gitignore files don't ignore, the walkthrough's
+// and the self-tests', comes near TokenBudget: each gives at most one
+// token for each of its bytes and one more, which the budget's doc says, a
+// quarter of the budget. It reads the archives readArchives reads.
+func TestTokenBudgetCorpora(t *testing.T) {
+	t.Parallel()
+	archives, err := readArchives(os.DirFS("../../.."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lexed := 0
+	for _, a := range archives {
+		p := a.path
+		for _, f := range txtar.Parse(a.data).Files {
 			l := lexerFor(f.Name)
 			if !isFile(f.Name) || l == plaintext {
 				continue
@@ -1087,10 +1239,6 @@ func TestTokenBudgetCorpora(t *testing.T) {
 			}
 			lexed++
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	if lexed == 0 {
 		t.Error("no archive in the repository has a file a lexer reads")
