@@ -104,11 +104,14 @@ func (r *runner) refuseSet(t *testing.T, err error) {
 	}
 	for _, e := range errs {
 		reg := r.rel(r.abs(e.Path))
-		if errors.Is(e.Err, registry.ErrNoTests) {
+		switch {
+		case errors.Is(e.Err, registry.ErrNoTests):
 			t.Errorf("%s is a registry, and %v.\nDelete it, or restore the package's tests.", reg, e.Err)
-			continue
+		case e.RootUnknown:
+			t.Errorf("%s can't be read: %v, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
+		default:
+			t.Errorf("%s can't be read: %v.\nRun %s to write it.", reg, e.Err, r.updateCmd())
 		}
-		t.Errorf("%s can't be read: %v.\nRun %s to write it.", reg, e.Err, r.updateCmd())
 	}
 }
 

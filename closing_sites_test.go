@@ -734,7 +734,8 @@ var messageSites = map[string][]messageSite{
 	"runner.refuseSet": {
 		{"Errorf", "finding the module's registries: %v", "the module's registries that can't be found or read, before any case runs"},
 		{"Errorf", "%s is a registry, and %v. Delete it, or restore the package's tests.", "a registry of the corpus root in a package with no tests, before any case runs"},
-		{"Errorf", "%s can't be read: %v. Run %s to write it.", "a registry the corpus root's registry set refuses, before any case runs"},
+		{"Errorf", "%s can't be read: %v, so the run can't tell which corpus root it records, or the update that writes it. Fix the file, or delete it.", "a registry whose head can't be read, so its corpus root can't be told, before any case runs"},
+		{"Errorf", "%s can't be read: %v. Run %s to write it.", "a registry of the corpus root that the registry set refuses, before any case runs"},
 	},
 	"runner.requireRootCheck": {
 		{"Errorf", "no registry records a root-package check for %s, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", "a corpus root no registry records the root-package check of"},

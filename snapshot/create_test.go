@@ -201,7 +201,7 @@ func TestCreateUnrecordedRoot(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(mod, "pkg", "testdata", registry.Name), []byte("{"))
 	_, err = Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
-	is(t, err, "pkg/testdata/hypercase.json can't be read: it is not a registry: unexpected end of JSON input.\nCreate writes nothing until each is fixed. Each path is from the module root, "+mod+".\nRun the update, "+updateVar+"=1 go test ./..., to write each registry that can't be read again.")
+	is(t, err, "pkg/testdata/hypercase.json can't be read: it is not a registry: unexpected end of JSON input, so Create can't tell which corpus root it records.\nCreate writes nothing until each is fixed. Each path is from the module root, "+mod+".\nFix or delete each registry whose corpus root can't be told.")
 }
 
 // TestCreateStaleRegistry: a registry of the corpus root in a package
@@ -209,7 +209,9 @@ func TestCreateUnrecordedRoot(t *testing.T) {
 // naming it by its path from the module root, and nothing is written; with
 // two such registries, the refusal names both. A tested package's registry
 // of the root beside them changes nothing. Once each such package's tests
-// are restored, or its registry deleted, Create writes.
+// are restored, or its registry deleted, Create writes. Create of another
+// corpus root names the root such a registry records, as it names any
+// other registry's: a Create of that root says why it refuses it.
 func TestCreateStaleRegistry(t *testing.T) {
 	mod := newModule(t)
 	if err := os.Remove(filepath.Join(mod, testFile)); err != nil {
@@ -224,6 +226,8 @@ func TestCreateStaleRegistry(t *testing.T) {
 		"Delete each registry in a package with no _test.go file, or restore the package's tests."
 	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
 	is(t, err, "testdata/hypercase.json"+stale+refused)
+	_, err = Create(corpusIn(t, mod, "."), project, sheetType, "twice", serialize(t, inputTrees))
+	fails(t, err, `records the corpus root ".", so no package's tests would read the input: its registries record "corp".`)
 	if got := dirs(t, mod); !slices.Equal(got, before) {
 		t.Errorf("a refused Create left %q, not %q", got, before)
 	}
@@ -246,16 +250,20 @@ func TestCreateStaleRegistry(t *testing.T) {
 // corpus root's whose head's fields are whole, whether or not its package
 // has a _test.go file; one of the corpus root of another format; and one
 // whose corpus root is no slash path relative to the module root, such as
-// sheets/, which is no registry, of this format or an older one. One of
-// the corpus root in a package with no _test.go file is
-// refused as that, whatever its body. Of another corpus root's registry,
-// only the head's fields are read, so one of the previous format, in a
-// package with or without a _test.go file, leaves Create to write.
+// sheets/, which is no registry, of this format or an older one. Create
+// can't tell which corpus root a registry whose head it can't read
+// records, so it names no update for one, as it does for one of the
+// corpus root. One of the corpus root in a package with no _test.go file
+// is refused as that, whatever its body. Of another corpus root's
+// registry, only the head's fields are read, so one of the previous
+// format, in a package with or without a _test.go file, leaves Create to
+// write.
 func TestCreateUnreadableRegistry(t *testing.T) {
 	old := fmt.Sprintf(`{"format": %d, "corpusRoot": %%q}`, registry.Format-1)
 	oldWhy := fmt.Sprintf(" can't be read: it holds format %d, and this hypercase reads format %d", registry.Format-1, registry.Format)
 	refused := ".\nCreate writes nothing until each is fixed. Each path is from the module root, $MODULE.\n"
-	update := "Run the update, " + updateVar + "=1 go test ./..., to write each registry that can't be read again."
+	update := "Run the update, " + updateVar + "=1 go test ./..., to write again each registry of the corpus root that can't be read."
+	rootless := ", so Create can't tell which corpus root it records" + refused + "Fix or delete each registry whose corpus root can't be told."
 	untested := "Delete each registry in a package with no _test.go file, or restore the package's tests."
 	for _, c := range []struct {
 		data   string
@@ -264,10 +272,10 @@ func TestCreateUnreadableRegistry(t *testing.T) {
 	}{
 		{fmt.Sprintf(old, "corp"), true, oldWhy + refused + update},
 		{fmt.Sprintf(old, "corp"), false, " is a registry, and its package holds no _test.go file, so no test compares it with what the package registers" + refused + untested},
-		{"{", false, " can't be read: it is not a registry: unexpected end of JSON input" + refused + update},
-		{fmt.Sprintf(`{"format": %d, "corpusRoot": "other", "types": [`, registry.Format-1), true, " can't be read: it is not a registry: unexpected end of JSON input" + refused + update},
-		{fmt.Sprintf(`{"format": %d, "corpusRoot": "sheets/"}`, registry.Format), true, " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05" + refused + update},
-		{fmt.Sprintf(old, "sheets/"), true, " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05" + refused + update},
+		{"{", false, " can't be read: it is not a registry: unexpected end of JSON input" + rootless},
+		{fmt.Sprintf(`{"format": %d, "corpusRoot": "other", "types": [`, registry.Format-1), true, " can't be read: it is not a registry: unexpected end of JSON input" + rootless},
+		{fmt.Sprintf(`{"format": %d, "corpusRoot": "sheets/"}`, registry.Format), true, " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05" + rootless},
+		{fmt.Sprintf(old, "sheets/"), true, " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05" + rootless},
 		{fmt.Sprintf(old, "other"), true, ""},
 		{fmt.Sprintf(old, "other"), false, ""},
 	} {

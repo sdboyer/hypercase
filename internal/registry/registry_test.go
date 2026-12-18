@@ -164,6 +164,13 @@ func TestParse(t *testing.T) {
 			t.Errorf("%s: got %v, want it refused as no registry", bad, err)
 		}
 	}
+	// A registry whose corpus root Peek reads, and that gives no format
+	// version, is no registry, and no FormatError.
+	for _, bad := range []string{`{"format": 0, "corpusRoot": "."}`, `{"format": -1, "corpusRoot": "."}`, `{"corpusRoot": "."}`} {
+		if _, err := Parse([]byte(bad)); err == nil || err.Error() != "it is not a registry: it holds no format version" {
+			t.Errorf("%s: got %v, want it refused as no registry, for no format version", bad, err)
+		}
+	}
 }
 
 // parseNow is a registry of today's format that the update could have
@@ -479,9 +486,9 @@ func TestFindFS(t *testing.T) {
 // corpus roots of the others, read only by their heads, whatever their
 // format, with or without tests. A registry the set can't take refuses
 // the set, each with its reason, in their packages' order: one in a
-// package with no _test.go file, one whose head can't be read, since its
-// corpus root can't be told, one of another format, and one Parse
-// refuses.
+// package with no _test.go file, one whose head can't be read, marked
+// RootUnknown, since its corpus root can't be told, one of another format,
+// and one Parse refuses.
 func TestReadSet(t *testing.T) {
 	now := &fstest.MapFile{Data: parseNow().Marshal()}
 	test := &fstest.MapFile{Data: []byte("package x\n")}
@@ -544,16 +551,17 @@ func TestReadSet(t *testing.T) {
 	}
 	var fe *FormatError
 	for i, tt := range []struct {
-		path string
-		is   func(error) bool
+		path        string
+		is          func(error) bool
+		rootUnknown bool
 	}{
-		{"testdata/hypercase.json", func(err error) bool { return errors.Is(err, ErrNoTests) }},
-		{"a/testdata/hypercase.json", func(err error) bool { return strings.HasPrefix(err.Error(), "it is not a registry") }},
-		{"b/testdata/hypercase.json", func(err error) bool { return errors.As(err, &fe) && fe.Format == 1 }},
-		{"d/testdata/hypercase.json", func(err error) bool { return strings.Contains(err.Error(), byHand[0].want) }},
+		{"testdata/hypercase.json", func(err error) bool { return errors.Is(err, ErrNoTests) }, false},
+		{"a/testdata/hypercase.json", func(err error) bool { return strings.HasPrefix(err.Error(), "it is not a registry") }, true},
+		{"b/testdata/hypercase.json", func(err error) bool { return errors.As(err, &fe) && fe.Format == 1 }, false},
+		{"d/testdata/hypercase.json", func(err error) bool { return strings.Contains(err.Error(), byHand[0].want) }, false},
 	} {
-		if e := errs[i]; e.Path != tt.path || e.Package.Dir() != path.Dir(path.Dir(tt.path)) || !tt.is(e.Err) {
-			t.Errorf("refusal %d is of %s, in %s, for %v; want one of %s", i, e.Path, e.Package.Dir(), e.Err, tt.path)
+		if e := errs[i]; e.Path != tt.path || e.Package.Dir() != path.Dir(path.Dir(tt.path)) || !tt.is(e.Err) || e.RootUnknown != tt.rootUnknown {
+			t.Errorf("refusal %d is of %s, in %s, for %v, with RootUnknown %t; want one of %s, with RootUnknown %t", i, e.Path, e.Package.Dir(), e.Err, e.RootUnknown, tt.path, tt.rootUnknown)
 		}
 	}
 

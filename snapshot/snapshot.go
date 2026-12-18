@@ -271,19 +271,26 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 	switch {
 	case errors.As(err, &errs):
 		var lines []string
-		var unread, untested bool
+		var unread, rootless, untested bool
 		for _, e := range errs {
-			if errors.Is(e.Err, registry.ErrNoTests) {
+			switch {
+			case errors.Is(e.Err, registry.ErrNoTests):
 				lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", e.Path, e.Err))
 				untested = true
-				continue
+			case e.RootUnknown:
+				lines = append(lines, fmt.Sprintf("%s can't be read: %v, so Create can't tell which corpus root it records.", e.Path, e.Err))
+				rootless = true
+			default:
+				lines = append(lines, fmt.Sprintf("%s can't be read: %v.", e.Path, e.Err))
+				unread = true
 			}
-			lines = append(lines, fmt.Sprintf("%s can't be read: %v.", e.Path, e.Err))
-			unread = true
 		}
 		var fixes []string
 		if unread {
-			fixes = append(fixes, fmt.Sprintf("Run the update, %s=1 go test ./..., to write each registry that can't be read again.", updateVar))
+			fixes = append(fixes, fmt.Sprintf("Run the update, %s=1 go test ./..., to write again each registry of the corpus root that can't be read.", updateVar))
+		}
+		if rootless {
+			fixes = append(fixes, "Fix or delete each registry whose corpus root can't be told.")
 		}
 		if untested {
 			fixes = append(fixes, "Delete each registry in a package with no _test.go file, or restore the package's tests.")

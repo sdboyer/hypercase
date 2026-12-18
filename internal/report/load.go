@@ -370,7 +370,7 @@ func unreadBase(e *unreadSet, head Rev) string {
 	for i, se := range e.errs {
 		whats[i] = refusal(e.loc.at(se.Path), e.rev, se.Err)
 	}
-	return fmt.Sprintf("%s, so the %s shows no change since %s, only the corpus at %s.", strings.Join(whats, "; "), e.cmd, e.rev.Name, head.Name)
+	return fmt.Sprintf("%s. The %s shows no change since %s, only the corpus at %s.", strings.Join(whats, "; "), e.cmd, e.rev.Name, head.Name)
 }
 
 // refusal says why the registry at p, at rev, can't be read, for err, the

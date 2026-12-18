@@ -1103,10 +1103,10 @@ func TestPerturbationOwnerUntested(t *testing.T) {
 	s.done()
 }
 
-// TestPerturbationListedUntested: a perturbation that only packages with no
-// _test.go file list, in their corpus types, is reported as owned by no
-// package no more: the run refuses their registries, as it does those of
-// packages that only use a converter, and nothing beyond.
+// TestPerturbationListedUntested: of a perturbation that only packages
+// with no _test.go file list, in their corpus types, the run refuses those
+// packages' registries, as it does those of packages that only use a
+// converter, and reports nothing beyond.
 func TestPerturbationListedUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")

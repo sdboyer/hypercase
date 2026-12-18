@@ -465,7 +465,10 @@ func Parse(data []byte) (*Registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	if h.Format != Format {
+	switch {
+	case h.Format < 1:
+		return nil, errors.New("it is not a registry: it holds no format version")
+	case h.Format != Format:
 		return nil, &FormatError{Format: h.Format}
 	}
 	r, err := decode(data)
@@ -971,6 +974,9 @@ type SetError struct {
 	// Err is why: [ErrNoTests], a [*FormatError], or why Peek or Parse
 	// refuses the registry.
 	Err error
+	// RootUnknown says Peek refused the registry, so which corpus root it
+	// records can't be told, and nor can the update that writes it.
+	RootUnknown bool
 }
 
 func (e *SetError) Error() string { return e.Path + ": " + e.Err.Error() }
@@ -1014,12 +1020,13 @@ func (g Reg) Path() string { return PathOf(g.Package) }
 // reads the head, whatever its format, and, of each that records r, the
 // whole registry, which Parse must accept, in a package with a _test.go
 // file. It refuses the set with SetErrors, a *SetError for each registry
-// it can't take: one whose head Peek refuses, since then it can't tell
-// which corpus root the registry records; and, of r's, one Parse refuses,
-// a *FormatError among them, and one in a package with no _test.go file,
-// by ErrNoTests. A walk FindFS can't finish, or a registry or package
-// directory fsys can't read, fails it at once with another error, since
-// then what is wrong is the tree's reading, not a registry.
+// it can't take: one whose head Peek refuses, marked RootUnknown, since
+// then it can't tell which corpus root the registry records; and, of
+// r's, one Parse refuses, a *FormatError among them, and one in a package
+// with no _test.go file, by ErrNoTests. A walk FindFS can't finish, or a
+// registry or package directory fsys can't read, fails it at once with
+// another error, since then what is wrong is the tree's reading, not a
+// registry.
 func ReadSet(fsys fs.FS, r root.CorpusRoot) (*Set, error) {
 	pkgs, err := FindFS(fsys)
 	if err != nil {
@@ -1037,7 +1044,7 @@ func ReadSet(fsys fs.FS, r root.CorpusRoot) (*Set, error) {
 		h, err := Peek(data)
 		switch {
 		case err != nil:
-			refuse(err)
+			errs = append(errs, &SetError{Path: PathOf(p), Package: p, Err: err, RootUnknown: true})
 			continue
 		case h.CorpusRoot != r:
 			others[h.CorpusRoot] = true

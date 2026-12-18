@@ -150,9 +150,9 @@ func TestRootCheckConverterOwnerUntested(t *testing.T) {
 	s.done()
 }
 
-// TestRootCheckConverterUsedUntested: a converter that only packages with
-// no _test.go file use is reported as owned by no package no more: the
-// run refuses their registries, and reports nothing beyond.
+// TestRootCheckConverterUsedUntested: of a converter that only packages
+// with no _test.go file use, the run refuses those packages' registries,
+// and reports nothing beyond.
 func TestRootCheckConverterUsedUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared-ladder")
