@@ -70,23 +70,46 @@ func Test(t *testing.T) {
 		return
 	}
 	r.checkRegistry(t)
-	found, err := registry.Find(r.moduleRoot)
-	if err != nil {
-		t.Errorf("finding the module's registries: %v", err)
+	// The corpus root's registries, read once. A set that can't be read
+	// fails the run, but stops no update from writing what its cases
+	// make, so an update can still write a registry the set refuses.
+	set, setErr := registry.ReadSet(os.DirFS(r.moduleRoot), r.root)
+	if setErr != nil {
+		r.refuseSet(t, setErr)
 	}
-	if !r.update {
-		r.requireRootCheck(t, found)
+	if !r.update && set != nil {
+		r.requireRootCheck(t, set)
 	}
 	if r.rootPackage {
 		if r.update {
 			t.Logf("The root-package check for %s runs in normal runs, so it runs after the update: go test ./...", r.rootName())
-		} else {
-			r.rootCheck(t, found)
+		} else if set != nil {
+			r.rootCheck(t, set)
 		}
 	}
 	r.runCorpora(t)
 	r.appliesToNoInput(t)
-	r.runChecks(t, found)
+	r.runChecks(t, set, setErr)
+}
+
+// refuseSet fails the run for err, why ReadSet refused the corpus root's
+// registries: for each registry it can't take, what the registry is and
+// how to end it.
+func (r *runner) refuseSet(t *testing.T, err error) {
+	t.Helper()
+	var errs registry.SetErrors
+	if !errors.As(err, &errs) {
+		t.Errorf("finding the module's registries: %v", err)
+		return
+	}
+	for _, e := range errs {
+		reg := r.rel(r.abs(e.Path))
+		if errors.Is(e.Err, registry.ErrNoTests) {
+			t.Errorf("%s is a registry, and %v.\nDelete it, or restore the package's tests.", reg, e.Err)
+			continue
+		}
+		t.Errorf("%s can't be read: %v.\nRun %s to write it.", reg, e.Err, r.updateCmd())
+	}
 }
 
 // refuseLinks reports whether the update refuses to run, and fails it
@@ -411,33 +434,17 @@ func (r *runner) checkTestDescriptions(t *testing.T, kind, name, description str
 	}
 }
 
-// requireRootCheck fails unless the registry of some package with tests
-// records the root-package check for the package's corpus root, since
-// nothing else reports what no test owns. A registry in a package with
-// no _test.go file records a check no test runs, as the root-package check
-// itself holds. Updates write registries, so only a normal run checks.
-func (r *runner) requireRootCheck(t *testing.T, found []registry.Found) {
+// requireRootCheck fails unless a registry of set, the corpus root's,
+// records the root-package check, since nothing else reports what no test
+// owns. Updates write registries, so only a normal run checks.
+func (r *runner) requireRootCheck(t *testing.T, set *registry.Set) {
 	t.Helper()
-	var stale []registry.Found
-	for _, f := range found {
-		data, err := os.ReadFile(f.Path)
-		if err != nil {
-			continue
-		}
-		if h, err := registry.Peek(data); err == nil && h.CorpusRoot == r.root && h.RootPackage {
-			if registry.HasTestFile(f.Pkg) {
-				return
-			}
-			stale = append(stale, f)
+	for _, g := range set.Regs {
+		if g.Registry.RootPackage {
+			return
 		}
 	}
-	if len(stale) == 0 {
-		t.Errorf("no registry records a root-package check for %s, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", r.rootName(), r.updateCmd())
-		return
-	}
-	for _, f := range stale {
-		t.Errorf("%s records the root-package check for %s, and %s holds no _test.go file, so no Go test runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run %s to record it in that package's registry.", r.rel(f.Path), r.rootName(), r.rel(f.Pkg), r.updateCmd())
-	}
+	t.Errorf("no registry records a root-package check for %s, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", r.rootName(), r.updateCmd())
 }
 
 // A plannedArchive is an archive whose cases run, with its variants.

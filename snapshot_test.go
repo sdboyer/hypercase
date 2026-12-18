@@ -252,10 +252,9 @@ func TestSnapshotFailedCreate(t *testing.T) {
 // and a converter over it, and no suite, passes its first update with no
 // input yet, and the update writes its registry, so Create then writes an
 // input into the type's directory, testdata/grid/. Once b holds no _test.go
-// file, Create refuses that directory, naming b's registry, and writes
-// nothing. The root-package check still counts the directory as declared:
-// it fails on b's registry, and not on the archive in testdata/grid/, as it
-// does once b's registry is gone.
+// file, Create refuses b's registry, and writes nothing, and so does the
+// run, before the root-package check, which would fail on the archive in
+// testdata/grid/, as it does once b's registry is gone.
 func TestSnapshotUntestedRegistry(t *testing.T) {
 	t.Setenv(fixtureUpdate, "")
 	s := newSandbox(t, "empty")
@@ -280,13 +279,13 @@ func TestSnapshotUntestedRegistry(t *testing.T) {
 	before := s.snapshot()
 	_, err = snapshot.Create(s.moduleCorpus(), project, gridType, "seven", s.serialize(trees))
 	if err == nil {
-		t.Fatal("Create wrote into testdata/grid/, which only a registry in a package with no _test.go file declares")
+		t.Fatal("Create wrote, beside a registry in a package with no _test.go file")
 	}
 	s.note("snapshot.Create into testdata/grid/ is refused:\n%s", strings.TrimSuffix(s.normalize([]byte(err.Error())), "\n"))
 	s.unchanged(before)
 	undeclared := "testdata/grid/ holds archives, and no registry declares the directory"
 	r := s.normal("ladder")
-	s.fails(r, "b/testdata/hypercase.json is a registry, and b holds no _test.go file")
+	s.fails(r, untestedRefusal("b/testdata/hypercase.json"))
 	s.lacks(r, undeclared)
 	s.remove("b/testdata/hypercase.json", "delete b's registry")
 	s.fails(s.normal("ladder"), undeclared)

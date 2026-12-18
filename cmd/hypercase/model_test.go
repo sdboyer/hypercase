@@ -122,6 +122,7 @@ func TestTwoRoots(t *testing.T) {
 		reg.CorpusRoot = mustRoot(dir)
 		reg.Suites = []registry.Suite{{Name: "calc", Description: desc, Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}
 		return map[string]string{
+			dir + "/x_test.go":                 "package " + dir + "\n",
 			dir + "/testdata/hypercase.json":   string(reg.Marshal()),
 			dir + "/testdata/sheet/" + archive: mapped("An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"),
 		}
@@ -196,6 +197,7 @@ func TestProblems(t *testing.T) {
 			"-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- perturbation/t/about --\nNo.\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["pkg/x_test.go"] = "package pkg\n"
 	files["pkg/testdata/hypercase.json"] = string(other.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
@@ -439,6 +441,7 @@ func TestPageDescribeConflict(t *testing.T) {
 	a := module(map[string]string{"x": x})
 	a["testdata/hypercase.json"] = string(ra.Marshal())
 	b := module(map[string]string{"x": x})
+	b["pkg/x_test.go"] = "package pkg\n"
 	b["pkg/testdata/hypercase.json"] = string(other.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, a, b)

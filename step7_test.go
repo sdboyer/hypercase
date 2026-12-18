@@ -1069,12 +1069,12 @@ func TestPerturbationUnownedNoRootCheck(t *testing.T) {
 }
 
 // TestPerturbationOwnerUntested: a registry in a package with no _test.go
-// records what no test runs, so its package owns no perturbation: the
-// root-package check reports the perturbation as owned by no package, beside
-// the registry no test compares, and names each package whose registry
-// records that it owns the perturbation, so the fix restores its tests or
-// moves the Own, and makes no second owner. No update rewrites the
-// variant's inputs.
+// records what no test runs, so the run refuses it, each such registry
+// when two packages lose their tests, and the root-package check, which
+// would report the perturbation the registry owns as owned by no package,
+// doesn't run. The update fails alike, and still writes its outputs, and
+// rewrites no variant's inputs of the perturbation, which the root package
+// doesn't own.
 func TestPerturbationOwnerUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -1085,27 +1085,28 @@ func TestPerturbationOwnerUntested(t *testing.T) {
 	s.passes(s.run("b", "tr-b-owns", false))
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
+	refusedB := untestedRefusal("b/testdata/hypercase.json")
 	r := s.normal("tr-owns-looped")
-	s.fails(r,
-		"b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.",
-		"the perturbation upper, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes. The registry of ./b records that its package owns the perturbation, and ./b holds no _test.go file, so no test runs the perturbation there.\nRestore the tests of ./b, or delete its registry and give the perturbation to hypercase.Own in another package that registers its corpus type.")
-	s.lacks(r, "the perturbation looped, of testdata/script/, is owned by no package")
+	s.fails(r, refusedB)
+	s.lacks(r, "is owned by no package")
 	s.edit(twice, "edit upper's input by hand", set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n"))
-	s.passes(s.update("tr-owns-looped"))
+	s.fails(s.update("tr-owns-looped"), refusedB)
 	s.hasSections(twice, map[string]string{"perturbation/upper/in/do/out/values.txt": "A1 SEVEN\n"})
 
 	// A second package's registry records it too, and loses its tests.
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
-	s.passes(s.run("c", "tr-b-owns", true))
+	s.fails(s.run("c", "tr-b-owns", true), refusedB)
 	s.remove("c/corpus_test.go", "remove c's tests, and leave its registry")
-	s.fails(s.normal("tr-owns-looped"), "the perturbation upper, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes. The registries of ./b and ./c record that their packages own the perturbation, and they hold no _test.go file, so no test runs the perturbation there.\nRestore the tests of one of them and delete the others' registries, or delete all their registries and give the perturbation to hypercase.Own in another package that registers its corpus type.")
+	r = s.normal("tr-owns-looped")
+	s.fails(r, refusedB, untestedRefusal("c/testdata/hypercase.json"))
+	s.lacks(r, "is owned by no package")
 	s.done()
 }
 
 // TestPerturbationListedUntested: a perturbation that only packages with no
-// _test.go file list, in their corpus types, needs no owner, as a converter
-// that only they use doesn't: nothing beyond their registries' failures
-// is reported.
+// _test.go file list, in their corpus types, is reported as owned by no
+// package no more: the run refuses their registries, as it does those of
+// packages that only use a converter, and nothing beyond.
 func TestPerturbationListedUntested(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "perturbations")
@@ -1119,7 +1120,7 @@ func TestPerturbationListedUntested(t *testing.T) {
 
 	s.remove("b/corpus_test.go", "remove b's tests, and leave its registry")
 	r := s.normal("root-only")
-	s.fails(r, "b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.")
+	s.fails(r, untestedRefusal("b/testdata/hypercase.json"))
 	s.lacks(r, "is owned by no package", "no registry claims", "lists a perturbation")
 	s.done()
 }

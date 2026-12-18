@@ -181,6 +181,14 @@ func begins(t *testing.T, err error, prefix string) {
 	}
 }
 
+// is fails the test unless err's message is want.
+func is(t *testing.T, err error, want string) {
+	t.Helper()
+	if err == nil || err.Error() != want {
+		t.Errorf("the error is:\n%v\nwant:\n%s", err, want)
+	}
+}
+
 func format(ss []archive.Section) []byte { return (&archive.Archive{Sections: ss}).Format() }
 
 func serialize(t *testing.T, trees map[string]fs.FS) []archive.Section {

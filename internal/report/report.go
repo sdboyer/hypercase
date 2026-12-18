@@ -251,7 +251,7 @@ func Build(opts Options) (*Report, error) {
 	}
 	var regs [2][]found
 	var locs [2]located
-	var unread *formatError
+	var unread *unreadSet
 	for i := range revs {
 		if locs[i] = locate(trees[i], root); locs[i].ok {
 			if regs[i], err = readRegistries(command, revs[i], trees[i], locs[i]); i == 0 && errors.As(err, &unread) {
@@ -287,7 +287,7 @@ func Build(opts Options) (*Report, error) {
 	r := &Report{A: a.rev, B: b.rev, Root: root}
 	if unread != nil || refused != nil {
 		if unread != nil {
-			r.Unread = unreadBase(command, unread, a.rev, b.rev)
+			r.Unread = unreadBase(unread, b.rev)
 		} else {
 			r.Unread = unlistedBase(command, refused, b.rev)
 		}

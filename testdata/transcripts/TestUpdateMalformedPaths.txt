@@ -97,9 +97,10 @@ FAIL
 [exit 1]
 # testdata/export moves back, in place of the link
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
-    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    the corpus check cases can't read its cases: b/testdata/hypercase.json can't be read: the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order. No check runs, and an update writes no findings.
+    b/testdata/hypercase.json can't be read: the converter parse runs over testdata/export/ and testdata/script/, and has paths from testdata/script/, where a registry gives each test one path from each corpus it runs over, in the same order.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it.
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    the corpus check cases can't read its cases: the run refuses registries of the module-root corpus, and says why of each. No check runs, and an update writes no findings.
     what ran, in order:
         import ran
         parse ran on prices

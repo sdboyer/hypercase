@@ -198,45 +198,41 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 
 	// The registries, read before anything is removed: those that record
-	// the corpus root, and the corpus roots the others record.
-	found, err := registry.Find(mod)
-	if err != nil {
+	// the corpus root, and the corpus roots the others record. A registry
+	// the set can't take fails strip, since strip can't tell which corpus
+	// root it records, or which of the tests it registers are file
+	// converters.
+	set, err := registry.ReadSet(os.DirFS(mod), rootRel)
+	var refused registry.SetErrors
+	switch {
+	case errors.As(err, &refused):
+		var lines []string
+		for _, e := range refused {
+			p := rel(filepath.Join(mod, filepath.FromSlash(e.Path)))
+			if errors.Is(e.Err, registry.ErrNoTests) {
+				lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", p, e.Err))
+				continue
+			}
+			lines = append(lines, fmt.Sprintf("%s can't be read as a registry: %v.", p, e.Err))
+		}
+		return fail("%s Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run %s again.", strings.Join(lines, "\n"), again)
+	case err != nil:
 		return fail("finding the module's registries failed: %v. Nothing was removed.\nFix what failed, then run %s again.", err, again)
 	}
 	var own []ownRegistry
 	others := map[string]bool{}
+	for _, c := range set.Others {
+		others[filepath.Join(mod, filepath.FromSlash(c.String()))] = true
+	}
 	vars := map[string][]string{} // update variable → the registries that record it
-	var regs []*registry.Registry // those that record the corpus root, read whole
-	for _, f := range found {
-		data, err := os.ReadFile(f.Path)
-		if err != nil {
-			return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(f.Path), err, again)
+	var regs []*registry.Registry // those that record the corpus root
+	for _, g := range set.Regs {
+		p := filepath.Join(mod, filepath.FromSlash(g.Path()))
+		own = append(own, ownRegistry{path: p, findings: filepath.Join(mod, filepath.FromSlash(g.Package.Findings()))})
+		if v := g.Registry.UpdateVar; v != "" {
+			vars[v] = append(vars[v], rel(p))
 		}
-		h, err := registry.Peek(data)
-		if err != nil {
-			return fail("%s can't be read as a registry: %v. So strip can't tell which corpus root it records, or the update to run. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
-		}
-		if h.CorpusRoot != rootRel {
-			others[filepath.Join(mod, filepath.FromSlash(h.CorpusRoot.String()))] = true
-			continue
-		}
-		own = append(own, ownRegistry{path: f.Path, findings: filepath.Join(mod, filepath.FromSlash(f.Package.Findings()))})
-		if h.UpdateVar != "" {
-			vars[h.UpdateVar] = append(vars[h.UpdateVar], rel(f.Path))
-		}
-		// The tests it registers over each corpus, so that strip can tell a
-		// file converter's via/ from a section of no case. A registry of
-		// another format holds them in a form this strip doesn't read, and
-		// tells it of no test.
-		reg, err := registry.Parse(data)
-		var format *registry.FormatError
-		switch {
-		case errors.As(err, &format):
-			continue
-		case err != nil:
-			return fail("%s can't be read as a registry: %v. So strip can't tell which of the tests it registers are file converters. Nothing was removed.\nFix the file or delete it, then run %s again.", rel(f.Path), err, again)
-		}
-		regs = append(regs, reg)
+		regs = append(regs, g.Registry)
 	}
 	converters := registry.FileConverters(regs) // corpus → test → whether it is a file converter
 	if len(vars) > 1 {

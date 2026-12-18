@@ -125,7 +125,7 @@ func TestInputLines(t *testing.T) {
 	}
 	var revs [2]map[string]string
 	for i := range 2 {
-		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "testdata/hypercase.json": string(reg.Marshal())}
+		revs[i] = map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "testdata/hypercase.json": string(reg.Marshal())}
 		for name, a := range sheet {
 			revs[i]["testdata/sheet/"+name+".txtar"] = a[i]
 		}

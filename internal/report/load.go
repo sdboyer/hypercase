@@ -316,79 +316,74 @@ type found struct {
 	reg      *registry.Registry
 }
 
-// readRegistries reads the registries of a revision's module that record
-// the corpus root, which a snapshot is loaded from. It reads each of a
-// format from registry.Oldest to registry.Format, and refuses another, as
-// unreadable says, for cmd, the command. It refuses one whose head names
-// the corpus root, and that is of a format it doesn't read, with a
-// *formatError, but only once it has read the rest, so a registry it
-// refuses for any other reason is refused so, whatever their order.
-// Another corpus root's registry it leaves unread, whatever its format.
+// readRegistries reads the corpus root's registries at a revision, as a
+// registry.Set of the revision's module, which a snapshot is loaded from.
+// Registries the set refuses are an *unreadSet, which says why of each, as
+// unreadable does, for cmd, the command.
 func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) ([]found, error) {
 	sub, err := fs.Sub(tree, loc.mod)
 	if err != nil {
 		return nil, err
 	}
-	pkgs, err := registry.FindFS(sub)
-	if err != nil {
+	set, err := registry.ReadSet(sub, loc.root)
+	var errs registry.SetErrors
+	switch {
+	case errors.As(err, &errs):
+		return nil, &unreadSet{cmd: cmd, rev: rev, loc: loc, errs: errs}
+	case err != nil:
 		return nil, fmt.Errorf("finding the registries at %s: %w", rev.Name, err)
 	}
 	var out []found
-	var unread *formatError
-	for _, pkg := range pkgs {
-		p := loc.at(registry.PathOf(pkg))
-		data, err := fs.ReadFile(tree, p)
-		if err != nil {
-			return nil, fmt.Errorf("reading %s at %s: %w", p, rev.Name, err)
-		}
-		h, perr := registry.Peek(data)
-		if perr == nil && h.CorpusRoot != loc.root {
-			continue
-		}
-		g, err := registry.ParseAny(data)
-		fe := (*registry.FormatError)(nil)
-		switch {
-		case perr == nil && errors.As(err, &fe):
-			if unread == nil {
-				unread = &formatError{path: p, format: fe.Format, err: unreadable(cmd, p, rev, err)}
-			}
-			continue
-		case perr != nil:
-			// What it can't tell of its head is why it is refused.
-			return nil, unreadable(cmd, p, rev, perr)
-		case err != nil:
-			return nil, unreadable(cmd, p, rev, err)
-		}
-		out = append(out, found{path: p, pkg: loc.at(pkg.Dir()), findings: loc.at(pkg.Findings()), reg: g})
-	}
-	if unread != nil {
-		return nil, unread
+	for _, g := range set.Regs {
+		out = append(out, found{path: loc.at(g.Path()), pkg: loc.at(g.Package.Dir()), findings: loc.at(g.Package.Findings()), reg: g.Registry})
 	}
 	return out, nil
 }
 
-// A formatError is a registry of the corpus root of a format this
-// hypercase doesn't read, by its path from the top of the repository, and
-// what the command says of it.
-type formatError struct {
-	path   string
-	format int
-	err    error
+// An unreadSet is a revision's registries that a registry.Set of the
+// corpus root refuses, as cmd, the command, read them.
+type unreadSet struct {
+	cmd  string
+	rev  Rev
+	loc  located
+	errs registry.SetErrors
 }
 
-func (e *formatError) Error() string { return e.err.Error() }
+// path is the first registry the set refuses, by its path from the top of
+// the repository.
+func (e *unreadSet) path() string { return e.loc.at(e.errs[0].Path) }
 
-// unreadBase returns what cmd, the command, says of a base it reads
-// nothing at, since a registry of the corpus root there, fe's, is of a
-// format this hypercase doesn't read: that it shows no change since the
-// base, only the corpus at head.
-func unreadBase(cmd string, fe *formatError, base, head Rev) string {
-	reads := fmt.Sprintf("formats %d to %d", registry.Oldest, registry.Format)
-	if registry.Oldest == registry.Format {
-		reads = fmt.Sprintf("format %d", registry.Format)
+func (e *unreadSet) Error() string {
+	msgs := make([]string, len(e.errs))
+	for i, se := range e.errs {
+		msgs[i] = unreadable(e.cmd, e.loc.at(se.Path), e.rev, se.Err).Error()
 	}
-	return fmt.Sprintf("%s at %s has registry format %d, and this hypercase reads %s, so the %s shows no change since %s, only the corpus at %s.",
-		fe.path, base.Name, fe.format, reads, cmd, base.Name, head.Name)
+	return strings.Join(msgs, "\n")
+}
+
+// unreadBase returns what the command says of a base whose registries a
+// set refuses, e's: why of each, and that it shows no change since the
+// base, only the corpus at head. The base can't be changed, so it gives
+// no fix.
+func unreadBase(e *unreadSet, head Rev) string {
+	whats := make([]string, len(e.errs))
+	for i, se := range e.errs {
+		whats[i] = refusal(e.loc.at(se.Path), e.rev, se.Err)
+	}
+	return fmt.Sprintf("%s, so the %s shows no change since %s, only the corpus at %s.", strings.Join(whats, "; "), e.cmd, e.rev.Name, head.Name)
+}
+
+// refusal says why the registry at p, at rev, can't be read, for err, the
+// reason registry.ReadSet or registry.Peek gives.
+func refusal(p string, rev Rev, err error) string {
+	var fe *registry.FormatError
+	switch {
+	case errors.As(err, &fe):
+		return fmt.Sprintf("%s at %s has registry format %d, and this hypercase reads format %d", p, rev.Name, fe.Format, registry.Format)
+	case errors.Is(err, registry.ErrNoTests):
+		return fmt.Sprintf("%s at %s is a registry, and %v", p, rev.Name, err)
+	}
+	return fmt.Sprintf("%s at %s can't be read: %v", p, rev.Name, err)
 }
 
 // A refusedEntry is an entry of a corpus's directory, at a revision, that
@@ -407,26 +402,22 @@ func unlistedBase(cmd string, e *refusedEntry, head Rev) string {
 	return fmt.Sprintf("%s, so the %s shows no change since %s, only the corpus at %s.", e.err.What(e.err.Path+" at "+e.rev.Name), cmd, e.rev.Name, head.Name)
 }
 
-// unreadable is the error of a registry that can't be read. One of a
-// format older than registry.Oldest gives its format and the oldest this
-// hypercase reads, and one of a newer format than registry.Format says
-// which hypercase's cmd, the command, reads it: a commit's, or, in the
-// working tree, the one its module requires. go run gives either, run as
-// the command was, where it was, with no workspace's go.work to pick
-// another.
+// unreadable is the error of a registry that can't be read, as refusal
+// says. One of a newer format than registry.Format says which
+// hypercase's cmd, the command, reads it: a commit's, or, in the working
+// tree, the one its module requires. go run gives either, run as the
+// command was, where it was, with no workspace's go.work to pick another.
 func unreadable(cmd, p string, rev Rev, err error) error {
 	var fe *registry.FormatError
 	switch {
-	case errors.As(err, &fe) && fe.Format < registry.Oldest:
-		return fmt.Errorf("%s at %s has registry format %d, and the oldest format this hypercase reads is %d.",
-			p, rev.Name, fe.Format, registry.Oldest)
-	case errors.As(err, &fe):
+	case errors.As(err, &fe) && fe.Format > registry.Format:
 		advice := fmt.Sprintf("Run the %s from %s's hypercase, which reads it: in a checkout of %s, run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd, rev.Name, rev.Name)
 		if rev.Commit == "" {
 			advice = fmt.Sprintf("Run the %s with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd)
 		}
-		return fmt.Errorf("%s at %s has registry format %d, and the newest format this hypercase reads is %d.\n%s",
-			p, rev.Name, fe.Format, registry.Format, advice)
+		return fmt.Errorf("%s.\n%s", refusal(p, rev, err), advice)
+	case errors.As(err, &fe), errors.Is(err, registry.ErrNoTests):
+		return fmt.Errorf("%s.", refusal(p, rev, err))
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
 }

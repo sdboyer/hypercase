@@ -32,10 +32,10 @@ import (
 const toyDir = "../../walkthrough/sheets"
 
 // toy makes a scratch repository holding what hypercase view reads of the
-// sheets toy's step 11: its go.mod, and each registry, archive and
-// findings file under step11/, as this repository's working tree holds
-// them, uncommitted. So the view's model moves when the toy does, and
-// never with where this repository is checked out.
+// sheets toy's step 11: its go.mod, and each registry, _test.go file,
+// archive and findings file under step11/, as this repository's working
+// tree holds them, uncommitted. So the view's model moves when the toy
+// does, and never with where this repository is checked out.
 func toy(t *testing.T) *gittest.Repo {
 	t.Helper()
 	files := map[string]string{}
@@ -54,6 +54,7 @@ func toy(t *testing.T) *gittest.Repo {
 		dir := path.Dir(p)
 		switch {
 		case path.Base(p) == registry.Name && path.Base(dir) == "testdata",
+			strings.HasSuffix(p, "_test.go"),
 			strings.HasSuffix(p, ".txtar") && path.Base(path.Dir(dir)) == "testdata",
 			strings.HasSuffix(p, ".txt") && path.Base(dir) == "checks":
 			add(p)
@@ -300,7 +301,7 @@ func TestViewRoot(t *testing.T) {
 
 // TestViewUsage: a command line view doesn't take exits 2, and a revision
 // that names no commit, a directory outside a repository, a registry of a
-// newer format, one of a format older than any this hypercase reads, and
+// newer format, one of an older format, and
 // an archive whose outcome file holds no outcome each exit 1, saying why.
 func TestViewUsage(t *testing.T) {
 	t.Parallel()
@@ -319,10 +320,10 @@ func TestViewUsage(t *testing.T) {
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"view"}, "hypercase view: git rev-parse: fatal: not a git repository")
 	g.Write(map[string]string{"step11/testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "corpusRoot": "."}`+"\n", registry.Format+1)})
-	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree has registry format %d, and the newest format this hypercase reads is %d.\nRun the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n", registry.Format+1, registry.Format))
+	fails(t, g, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree has registry format %d, and this hypercase reads format %d.\nRun the view with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.\n", registry.Format+1, registry.Format))
 	older := toy(t)
-	older.Write(map[string]string{"step11/testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "corpusRoot": "."}`+"\n", registry.Oldest-1)})
-	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree has registry format %d, and the oldest format this hypercase reads is %d.\n", registry.Oldest-1, registry.Oldest))
+	older.Write(map[string]string{"step11/testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "corpusRoot": "."}`+"\n", registry.Format-1)})
+	fails(t, older, "step11", 1, []string{"view"}, fmt.Sprintf("hypercase view: step11/testdata/hypercase.json at the working tree has registry format %d, and this hypercase reads format %d.\n", registry.Format-1, registry.Format))
 	bad := gittest.New(t)
 	bad.Write(module(map[string]string{"bad": "An input whose case's outcome file holds no outcome.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\nbogus\n"}))
 	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/outcome: an outcome starts with its state")
@@ -356,6 +357,7 @@ func TestViewCorpusDirRefused(t *testing.T) {
 		g := gittest.New(t)
 		g.Write(map[string]string{
 			"go.mod":                          "module example.com/m\n\ngo 1.27\n",
+			"m_test.go":                       "package m\n",
 			"testdata/hypercase.json":         string(reg.Marshal()),
 			"testdata/" + tt.dir + "/x.txtar": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
 		})
@@ -534,6 +536,7 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["b/x_test.go"] = "package b\n"
 	files["b/testdata/hypercase.json"] = string(other.Marshal())
 	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/outcome --\npassed\n")
 	g := gittest.New(t)
@@ -882,6 +885,7 @@ func TestViewUsedConverter(t *testing.T) {
 	}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- out/resolve/outcome --\npassed\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["b/x_test.go"] = "package b\n"
 	files["b/testdata/hypercase.json"] = string(other.Marshal())
 	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/error.txt --\nno\n-- out/convert/outcome --\npassed\n-- out/resolve/outcome --\nstopped convert\n")
 	g := gittest.New(t)

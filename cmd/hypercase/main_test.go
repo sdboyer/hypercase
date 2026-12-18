@@ -46,11 +46,13 @@ func revisions(t *testing.T, g *gittest.Repo, revs ...map[string]string) []strin
 }
 
 // module returns a module whose corpus root is its root, with one
-// registry, over the corpus sheet, and the archives given by name, each
-// with the inputs files of mapped.
+// registry, over the corpus sheet, in a package with a _test.go file, as
+// the update writes one, and the archives given by name, each with the
+// inputs files of mapped.
 func module(archives map[string]string) map[string]string {
 	files := map[string]string{
 		"go.mod":                  "module example.com/m\n\ngo 1.27\n",
+		"m_test.go":               "package m\n",
 		"testdata/hypercase.json": string(moduleRegistry().Marshal()),
 	}
 	for name, data := range archives {

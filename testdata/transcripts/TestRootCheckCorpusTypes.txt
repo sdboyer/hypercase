@@ -38,12 +38,8 @@ FAIL
 [exit 1]
 $ rm b/corpus_test.go  # remove b's tests, and leave its registry
 $ go test  # ladder-a
-    b/testdata/hypercase.json is a registry, and b holds no _test.go file, so no test compares it, and it still claims sections.
+    b/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.
         Delete it, or restore the package's tests.
-    the corpus directory script has two different corpus types:
-          .: github.com/sdboyer/hypercase_test.Script: "Trees of instructions, under in/<tree>/, that the fixtures' tests follow."
-          ./b: github.com/sdboyer/hypercase_test.Grid: "A grid, in the script directory."
-        An archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     what ran, in order:
         parse ran on x
         resolve ran on x
