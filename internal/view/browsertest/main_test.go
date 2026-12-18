@@ -8,6 +8,7 @@ package browsertest
 import (
 	"bytes"
 	"context"
+	"flag"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -30,34 +31,40 @@ import (
 // browser is the context of the Chrome every test opens its tabs in.
 var browser context.Context
 
-// startLimit is how long TestMain waits for Chrome to answer once it has
-// started, where chromedp's default is 30s. On CI runners that had just
-// booted, 50 first starts of Chrome took from 0.9s to 44s, each reading
-// about 300MB of the browser from a slow disk, and later starts mostly
-// 0.2s; these are measurements in CI, in #139, which no test here repeats.
-// The limit is near three times the slowest, and still fails a Chrome that
-// never answers.
-const startLimit = 2 * time.Minute
-
 // TestMain starts one headless Chrome for every test, and fails the run
 // where it can't: a machine with no Chrome fails these tests, and never
 // skips them. Its sandbox is off, as a CI runner's kernel can refuse it,
 // and every page it opens is one a test wrote.
+//
+// No wait here has a limit of its own: a slow machine makes the tests
+// slow, never failed. The run's -timeout is the one limit. It bounds the
+// browser's context, which Chrome's start, every tab and every wait
+// inherit, so only a hang reaches it. The test binary's own alarm starts
+// with the tests, after Chrome has started, so the browser's context ends
+// a tenth of the -timeout before the alarm can go off, so that a test that
+// hangs fails with where it waited, not with the panic of the whole binary.
 func TestMain(m *testing.M) {
+	flag.Parse()
 	page.NoMatchTimeouts()
-	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox, chromedp.StartTimeout(startLimit))
-	actx, cancelAlloc := chromedp.NewExecAllocator(context.Background(), opts...)
+	base, cancelRun := context.Background(), context.CancelFunc(func() {})
+	if limit := flag.Lookup("test.timeout").Value.(flag.Getter).Get().(time.Duration); limit > 0 {
+		base, cancelRun = context.WithTimeout(base, limit-limit/10)
+	}
+	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox, chromedp.StartTimeout(0))
+	actx, cancelAlloc := chromedp.NewExecAllocator(base, opts...)
 	ctx, cancel := chromedp.NewContext(actx)
 	if err := chromedp.Do(ctx); err != nil {
 		fmt.Fprintf(os.Stderr, "browsertest: starting Chrome: %v\nThese tests drive the view's page in Chrome or Chromium, installed where chromedp looks for it.\n", err)
 		cancel()
 		cancelAlloc()
+		cancelRun()
 		os.Exit(1)
 	}
 	browser = ctx
 	code := m.Run()
 	cancel()
 	cancelAlloc()
+	cancelRun()
 	os.Exit(code)
 }
 
@@ -134,7 +141,8 @@ func servePage(t *testing.T, m *view.Model) string {
 // tab opens a tab of the browser for the test, which closes when the test
 // ends, its viewport a desktop's window, of a width at which the case
 // modal's panes stand side by side. An exception the page's script throws
-// and doesn't catch fails the test.
+// and doesn't catch fails the test. It has no limit of its own, as TestMain
+// says.
 func tab(t *testing.T) context.Context {
 	t.Helper()
 	return tabSized(t, 1400, 900)
@@ -143,8 +151,7 @@ func tab(t *testing.T) context.Context {
 // tabSized opens a tab as tab does, its viewport of a width and height.
 func tabSized(t *testing.T, width, height int64) context.Context {
 	t.Helper()
-	ctx, cancelTime := context.WithTimeout(browser, 20*time.Second)
-	ctx, cancel := chromedp.NewContext(ctx)
+	ctx, cancel := chromedp.NewContext(browser)
 	msgs := chromedp.Console(ctx)
 	var thrown []string
 	done := make(chan struct{})
@@ -163,7 +170,6 @@ func tabSized(t *testing.T, width, height int64) context.Context {
 		// A round trip first, so that the page's events before it are in.
 		chromedp.Run(ctx, chromedp.Evaluate[chromedp.Void](`0`))
 		cancel()
-		cancelTime()
 		<-done
 		for _, x := range thrown {
 			t.Errorf("the page's script threw: %s", x)

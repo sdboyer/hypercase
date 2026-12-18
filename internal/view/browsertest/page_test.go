@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
@@ -97,9 +96,11 @@ func eval[T any](t *testing.T, ctx context.Context, js string) T {
 	return v
 }
 
-// until waits until a script's value on the page is true, for at most 5s,
-// and reports whether it came true; an error evaluating the script fails
-// the test, which goes on, and until reports false. Like eval, it
+// until waits until a script's value on the page is true, and reports
+// whether it came true. It has no limit of its own: a script that never
+// comes true waits until the tab's context ends, at the run's -timeout, as
+// TestMain says. An error evaluating the script, or the context's end,
+// fails the test, which goes on, and until reports false. Like eval, it
 // evaluates the script in the document the tab shows, where chromedp's
 // Poll names the execution context chromedp has recorded for the tab.
 // With chromedp made to update that record late, Poll failed just after
@@ -107,7 +108,7 @@ func eval[T any](t *testing.T, ctx context.Context, js string) T {
 // (#184).
 func until(t testing.TB, ctx context.Context, js string) bool {
 	t.Helper()
-	ok, err := within(ctx, js, 5*time.Second)
+	ok, err := within(ctx, js)
 	if err != nil {
 		t.Errorf("waiting for %s: %v", js, err)
 		return false
@@ -115,17 +116,16 @@ func until(t testing.TB, ctx context.Context, js string) bool {
 	return ok
 }
 
-// within evaluates a script on the page until its value is true or a
-// limit passes, and reports whether it came true. The script is the body
-// of a function defined outside the loop, so it sees none of the loop's
-// names, and a // comment at its end ends with its line. Each wait ends
-// at the next frame or after 20ms, whichever comes first, so the limit
-// applies on a page that draws no frames.
-func within(ctx context.Context, js string, limit time.Duration) (bool, error) {
+// within evaluates a script on the page until its value is true, and
+// reports whether it came true: it doesn't when ctx ends first, which
+// gives ctx's error. The script is the body of a function defined outside
+// the loop, so it sees none of the loop's names, and a // comment at its
+// end ends with its line. Each wait ends at the next frame or after 20ms,
+// whichever comes first, so the loop still runs on a page that draws no
+// frames.
+func within(ctx context.Context, js string) (bool, error) {
 	return chromedp.Run(ctx, chromedp.Evaluate[bool](`(async (ok) => {
-  const end = Date.now() + `+strconv.FormatInt(limit.Milliseconds(), 10)+`;
   while (!ok()) {
-    if (Date.now() > end) return false;
     await new Promise(r => { requestAnimationFrame(r); setTimeout(r, 20); });
   }
   return true;
@@ -2272,24 +2272,28 @@ func (f *failures) Fatalf(format string, args ...any) {
 	f.fatals = append(f.fatals, fmt.Sprintf(format, args...))
 }
 
-// TestUntil: until's wait ends at its limit on a page that draws no
-// frames; its script sees none of the wait's own names, and can end in a
-// // comment; and a script that throws fails the test, which goes on,
-// with the script and its error, and until reports false.
+// TestUntil: until's wait still runs on a page that draws no frames, to
+// a script that comes true only on its fourth evaluation; its script sees
+// none of the wait's own names, and can end in a // comment; and a script
+// that throws fails the test, which goes on, with the script and its
+// error, and until reports false.
 func TestUntil(t *testing.T) {
 	t.Parallel()
 	t.Run("no frames", func(t *testing.T) {
 		ctx := tab(t)
 		eval[bool](t, ctx, `window.requestAnimationFrame = () => 0, true`)
-		if ok, err := within(ctx, `false`, 100*time.Millisecond); ok || err != nil {
-			t.Errorf("on a page that draws no frames, within of false gives %v, %v; want false, and no error", ok, err)
+		if ok, err := within(ctx, `(globalThis.evaluations = (globalThis.evaluations || 0) + 1) === 4`); !ok || err != nil {
+			t.Errorf("on a page that draws no frames, within of a script true on its fourth evaluation gives %v, %v; want true, and no error", ok, err)
+		}
+		if n := eval[int](t, ctx, `globalThis.evaluations`); n != 4 {
+			t.Errorf("within evaluated the script %d times, want 4: it stops once the script is true", n)
 		}
 	})
 	t.Run("names", func(t *testing.T) {
 		ctx := tab(t)
 		eval[bool](t, ctx, `globalThis.end = true`)
 		for _, js := range []string{`end === true`, `true // the script's own comment`} {
-			if ok, err := within(ctx, js, 100*time.Millisecond); !ok || err != nil {
+			if ok, err := within(ctx, js); !ok || err != nil {
 				t.Errorf("within of %q gives %v, %v; want true, and no error", js, ok, err)
 			}
 		}
