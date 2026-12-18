@@ -14,6 +14,8 @@ package view
 import (
 	"bytes"
 	"encoding/json"
+
+	"github.com/sdboyer/hypercase/archive"
 )
 
 // A Model is one revision of a corpus root.
@@ -231,8 +233,9 @@ type Test struct {
 	// product as input -> product.
 	GoType string `json:"goType"`
 	// File records a file converter, whose product is committed under
-	// via/<converter>/.
-	File bool `json:"file"`
+	// ProductDir, via/<converter>/.
+	File       bool   `json:"file"`
+	ProductDir string `json:"productDir,omitempty"`
 	// Corpora are the corpus directories the test runs over, or, for a
 	// test no registry lists, which runs over none, those its cases and
 	// gaps name.
@@ -354,8 +357,11 @@ const (
 
 // A Row is one input.
 type Row struct {
-	// Input is its name, as subtests and the report give it.
-	Input string `json:"input"`
+	// Input is its name, as subtests and the report give it, and ID the
+	// address it writes out, as the loader built it, which the view reads
+	// the input's corpus, archive and variant from.
+	Input string         `json:"input"`
+	ID    archive.CaseID `json:"-"`
 	// Archive is its archive's path, and Prefix the prefix of its sections
 	// there: "" for the base, variant/<name>/ or perturbation/<name>/.
 	Archive string `json:"archive"`

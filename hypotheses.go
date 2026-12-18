@@ -269,6 +269,7 @@ func (r *runner) checkHypothesisRelations(t *testing.T) bool {
 // A classification is what one source said of an input: its polarity, or,
 // from a predicate, where converting stopped before it, or how it failed.
 type classification struct {
+	dir      string   // the directory of the input's corpus, under testdata/
 	polarity Polarity // 0 for none
 	stopped  string   // the converter where converting stopped before the predicate
 	failed   string   // how the predicate failed
@@ -282,7 +283,7 @@ func (r *runner) classify(c *anInput) {
 		return
 	}
 	for _, h := range c.state.plan.predicates {
-		var got classification
+		got := classification{dir: c.state.plan.root.dir}
 		v, _, stop := c.state.stage(h.predicate.consumes)
 		if stop != nil {
 			got.stopped = stop.failed
@@ -334,21 +335,18 @@ type hypothesisInput struct {
 // that an input of no case may change by becoming a case. uncovered gives the corpus directories whose
 // archives are inputs of no case, and the inputs there that state a
 // property, as uncoveredCorpora does.
-func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(property string) (dirs, stating []string, err error)) ([]string, error) {
+func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(property string) (dirs []string, stating []uncoveredInput, err error)) ([]string, error) {
 	var inputs []*hypothesisInput
 	byName := map[string]*hypothesisInput{}
 	var ended []string // the inputs whose subtests ran and ended before the predicate
 	tests := map[string][]Case{}
 	for _, c := range cases {
-		name := c.Type + "/" + c.Archive
-		if c.Input != "" {
-			name += "/" + c.Input
-		}
+		name := c.inputName()
 		in := byName[name]
 		if in == nil {
 			in = &hypothesisInput{name: name, typ: c.Type, cases: map[string]Case{}}
-			if c.Input != "" {
-				in.base = c.Type + "/" + c.Archive
+			if !c.Input.IsBase() {
+				in.base = archive.NewCaseID(c.Type, c.Archive, archive.InputID{}, "").String()
 			}
 			for _, st := range c.stated {
 				if st.Property == h.property.Name {
@@ -457,16 +455,20 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 		would := stating
 		for name, got := range r.classified[h.name] {
 			if _, ok := byName[name]; !ok && (got.polarity == P || got.polarity == AntiP) {
-				would = append(would, name)
+				would = append(would, uncoveredInput{got.dir, name})
 			}
 		}
-		slices.Sort(would)
-		would = slices.Compact(would)
+		slices.SortFunc(would, func(a, b uncoveredInput) int { return strings.Compare(a.name, b.name) })
+		would = slices.CompactFunc(would, func(a, b uncoveredInput) bool { return a.name == b.name })
+		var wouldNames []string
+		for _, in := range would {
+			wouldNames = append(wouldNames, in.name)
+		}
 		// The directories named are those of the inputs it would classify,
 		// where there are some, and otherwise all of them.
 		var names []string
 		for _, d := range dirs {
-			if len(would) == 0 || slices.ContainsFunc(would, func(in string) bool { return strings.HasPrefix(in, d+"/") }) {
+			if len(would) == 0 || slices.ContainsFunc(would, func(in uncoveredInput) bool { return in.dir == d }) {
 				names = append(names, "testdata/"+d+"/")
 			}
 		}
@@ -487,7 +489,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 			if len(names) > 1 {
 				corpus = "each corpus"
 			}
-			text += fmt.Sprintf(", and %s, which it would classify, %s of no case", andList(would), inputs)
+			text += fmt.Sprintf(", and %s, which it would classify, %s of no case", andList(wouldNames), inputs)
 			if len(names) > 0 {
 				text += ", since no registry has a test over " + andList(names)
 			}
@@ -647,10 +649,7 @@ func (r *runner) unrunInputs(h *hypothesis, cases []Case) []string {
 	var missing []string
 	seen := map[string]bool{}
 	for _, c := range cases {
-		name := c.Type + "/" + c.Archive
-		if c.Input != "" {
-			name += "/" + c.Input
-		}
+		name := c.inputName()
 		if seen[name] {
 			continue
 		}

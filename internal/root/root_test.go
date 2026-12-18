@@ -302,6 +302,27 @@ func TestCorpusRootPaths(t *testing.T) {
 	}
 }
 
+// TestArchiveFile: an archive's file name is its name and .txtar, and a
+// file's name gives an archive's name only where it ends in .txtar.
+func TestArchiveFile(t *testing.T) {
+	if got := ArchiveFile("twice"); got != "twice.txtar" {
+		t.Errorf("ArchiveFile(twice) = %q, want twice.txtar", got)
+	}
+	for _, tt := range []struct {
+		file, name string
+		ok         bool
+	}{
+		{"twice.txtar", "twice", true},
+		{"twice.txt", "twice.txt", false},
+		{"twice.txtar.bak", "twice.txtar.bak", false},
+		{"twice", "twice", false},
+	} {
+		if name, ok := ArchiveName(tt.file); name != tt.name || ok != tt.ok {
+			t.Errorf("ArchiveName(%s) = %q, %v; want %q, %v", tt.file, name, ok, tt.name, tt.ok)
+		}
+	}
+}
+
 // TestIn: a corpus root lies in the module it is relative to, unless it
 // lies inside a nested one, which the refusal names. Find refuses it so
 // on disk, after finding the package's module.

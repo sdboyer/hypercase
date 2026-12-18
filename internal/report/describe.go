@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -120,7 +121,7 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 
 		var gone []inputKey
 		for k := range a.inputs {
-			if _, ok := b.inputs[k]; !ok && k.corpus == dir && k.kind != perturbation {
+			if _, ok := b.inputs[k]; !ok && k.corpus == dir && k.in.Kind() != archive.Perturbation {
 				gone = append(gone, k)
 			}
 		}

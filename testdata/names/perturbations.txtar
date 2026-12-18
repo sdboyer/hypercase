@@ -1,0 +1,74 @@
+The names of a perturbation's variant's sections: its in/, delete and
+declined, which an update writes, and its cases' out/ and via/; and names
+the grammar refuses, each for one of its rules, the hand-written sections
+a perturbation has none of among them.
+-- in/names/sections --
+"perturbation/looped/in/sheet/A1"
+"perturbation/looped/delete"
+"perturbation/looped/declined"
+"perturbation/looped/out/calc/stdout.txt"
+"perturbation/looped/via/parse/sheet/A1"
+"perturbation"
+"perturbation/looped"
+"perturbation/Looped/delete"
+"perturbation/looped/about"
+"perturbation/looped/flaws"
+"perturbation/looped/properties"
+"perturbation/looped/gaps"
+"perturbation/looped/declined/x"
+"perturbation/looped/in/A1"
+"perturbation/looped/out/calc"
+"perturbation/looped/via/parse/A1"
+-- out/names/inputs --
+sections.txt
+  all inputs
+-- out/names/outcome --
+passed
+-- out/names/sections.txt --
+"perturbation/looped/in/sheet/A1"
+  input: the perturbation looped
+  top: in
+  path: sheet/A1
+  update-written
+"perturbation/looped/delete"
+  input: the perturbation looped
+  top: delete
+  update-written
+"perturbation/looped/declined"
+  input: the perturbation looped
+  top: declined
+  update-written
+"perturbation/looped/out/calc/stdout.txt"
+  input: the perturbation looped
+  top: out
+  test: calc
+  path: stdout.txt
+  update-written
+"perturbation/looped/via/parse/sheet/A1"
+  input: the perturbation looped
+  top: via
+  test: parse
+  path: sheet/A1
+  update-written
+"perturbation"
+  refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/looped"
+  refused: a variant's section belongs under its name, as perturbation/<name>/<section>
+"perturbation/Looped/delete"
+  refused: the variant's name, "Looped", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/looped/about"
+  refused: about is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/flaws"
+  refused: flaws is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/properties"
+  refused: properties is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/gaps"
+  refused: gaps is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/declined/x"
+  refused: declined is one section, with nothing below it
+"perturbation/looped/in/A1"
+  refused: an input belongs in a tree, as perturbation/looped/in/<tree>/<file>
+"perturbation/looped/out/calc"
+  refused: an output belongs under its test, as perturbation/looped/out/<test>/<file>
+"perturbation/looped/via/parse/A1"
+  refused: a product's file belongs in a tree, as perturbation/looped/via/parse/<tree>/<file>

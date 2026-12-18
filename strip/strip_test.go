@@ -282,8 +282,8 @@ failed
 	}
 	r := Plan(a, Selection{})
 	want := []Gap{
-		{Input: "", Test: "parse", Gaps: "gaps", Line: 1, Sections: []string{"out/parse/failure", "out/parse/outcome"}},
-		{Input: "variant/doubled", Test: "parse", Gaps: "gaps", Line: 2, Sections: []string{"variant/doubled/out/parse/failure", "variant/doubled/out/parse/outcome"}},
+		{Input: archive.InputID{}, Test: "parse", Gaps: "gaps", Line: 1, Sections: []string{"out/parse/failure", "out/parse/outcome"}},
+		{Input: archive.VariantID("doubled"), Test: "parse", Gaps: "gaps", Line: 2, Sections: []string{"variant/doubled/out/parse/failure", "variant/doubled/out/parse/outcome"}},
 	}
 	if fmt.Sprint(r.Gaps) != fmt.Sprint(want) {
 		t.Errorf("Plan leaves %+v, want %+v", r.Gaps, want)

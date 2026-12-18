@@ -345,30 +345,44 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 	r.usedPaths(t, converterEntries, converterPkgs)
 
-	// The archives, and the directories that hold them, as hypercase
-	// strip walks them. A corpus root with no testdata/ holds none.
+	// The archives, as walk.Inputs lists each declared corpus's directory,
+	// and the other directories with archives in them, as hypercase strip
+	// walks them. A corpus root with no testdata/ has none. A symbolic
+	// link under testdata/ fails the check, which lists no corpus's
+	// directory while there is one, so as to read none through it.
 	td := r.abs(r.root.Testdata())
-	archives := map[string][]string{} // corpus → archive file names
-	undeclared := map[string]bool{}   // directories, relative to td
+	archives := map[string][]walk.Input{} // corpus → its inputs
+	undeclared := map[string]bool{}       // directories, relative to td
+	linked := false
 	if _, err := os.Lstat(td); !errors.Is(err, fs.ErrNotExist) {
-		links, err := walk.Testdata(td, otherRoots, func(p string, d fs.DirEntry) {
-			dir := filepath.ToSlash(mustRel(td, filepath.Dir(p)))
-			isCorpus := declared[dir]
-			switch {
-			case archive.IsTemp(d.Name()) && isCorpus:
-				t.Errorf("%s is a temp file left by a write that was cut short.\nDelete it.", r.rel(p))
-			case strings.HasSuffix(d.Name(), ".txtar") && isCorpus:
-				archives[dir] = append(archives[dir], d.Name())
-			case strings.HasSuffix(d.Name(), ".txtar"):
-				undeclared[dir] = true
-			}
-		})
+		outside, links, err := walk.ArchivesOutside(td, otherRoots, declared)
 		if err != nil {
 			t.Errorf("reading %s: %v", r.rel(td), err)
+		}
+		for _, p := range outside {
+			undeclared[filepath.ToSlash(mustRel(td, filepath.Dir(p)))] = true
 		}
 		if len(links) > 0 {
 			reason, it := walk.LinkReason(td, links, r.rel)
 			t.Errorf("%s.\n"+walk.LinkFix+".", reason, it)
+			linked = true
+		}
+	}
+	for _, corpus := range slices.Sorted(maps.Keys(declared)) {
+		if linked {
+			break
+		}
+		inputs, err := walk.Inputs(os.DirFS(r.moduleRoot), r.root.Corpus(corpus), false)
+		var e *walk.EntryError
+		switch {
+		case errors.As(err, &e) && e.Reason == "":
+			t.Errorf("%s is a temp file left by a write that was cut short.\n%s.", e.Path, e.Fix)
+		case errors.As(err, &e):
+			t.Errorf("%s is no archive a run reads: %s.\n%s.", e.Path, e.Reason, e.Fix)
+		case err != nil:
+			t.Errorf("reading %s: %v", r.root.Corpus(corpus), err)
+		default:
+			archives[corpus] = inputs
 		}
 	}
 	for _, dir := range slices.Sorted(maps.Keys(undeclared)) {
@@ -412,8 +426,8 @@ func (r *runner) rootCheck(t *testing.T, found []registry.Found) {
 	}
 	for _, corpus := range slices.Sorted(maps.Keys(archives)) {
 		tests := claimed[corpus]
-		for _, file := range archives[corpus] {
-			r.checkArchive(t, filepath.Join(td, corpus, file), corpus, tests, products[corpus], fileConverters[corpus], disputed, perturbations[corpus], flaws, properties)
+		for _, in := range archives[corpus] {
+			r.checkArchive(t, r.abs(in.Path), corpus, tests, products[corpus], fileConverters[corpus], disputed, perturbations[corpus], flaws, properties)
 		}
 	}
 }
@@ -645,12 +659,6 @@ func typeEntry(ct registry.Type) string {
 func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, fileConverters, disputed, perturbations map[string]bool, flaws, properties func(string) bool) {
 	t.Helper()
 	rel := r.rel(p)
-	// An archive hypercase strip refuses by its path runs no case, and
-	// strip strips none of its sections, so the check reports that alone.
-	if e := walk.ArchivePath(filepath.ToSlash(mustRel(r.corpusRoot, p))); e != nil {
-		t.Errorf("%s is no archive a run reads: %s.\n%s.", rel, e.Reason, e.Fix)
-		return
-	}
 	data, err := os.ReadFile(p)
 	if err != nil {
 		t.Errorf("reading %s: %v", rel, err)
@@ -688,7 +696,7 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 		for _, g := range gaps {
 			switch {
 			case g.Perturbation != "" && !perturbations[g.Perturbation]:
-				t.Errorf("%s: %s, line %d, names perturbation/%s, and no corpus type of testdata/%s/ lists a perturbation of that name.\nList the perturbation, or remove the line.", rel, section, g.Line, g.Perturbation, corpus)
+				t.Errorf("%s: %s, line %d, names %s, and no corpus type of testdata/%s/ lists a perturbation of that name.\nList the perturbation, or remove the line.", rel, section, g.Line, archive.PerturbationID(g.Perturbation), corpus)
 			case !tests[g.Test]:
 				t.Errorf("%s: %s, line %d, names %s, and no registry has a test of that name over the corpus %s.\nRegister the test, or remove the line.", rel, section, g.Line, g.Test, corpus)
 			}
@@ -698,9 +706,9 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	statedProperties(archive.Properties, a.Properties())
 	marked(archive.Gaps, a.Gaps())
 	for _, v := range a.Variants() {
-		stated(v.Prefix()+archive.Flaws, v.Flaws)
-		statedProperties(v.Prefix()+archive.Properties, v.Properties)
-		marked(v.Prefix()+archive.Gaps, v.Gaps)
+		stated(v.ID.Section(archive.Flaws).String(), v.Flaws)
+		statedProperties(v.ID.Section(archive.Properties).String(), v.Properties)
+		marked(v.ID.Section(archive.Gaps).String(), v.Gaps)
 	}
 
 	// Sections no registry claims: a test's outputs and a file converter's
@@ -727,34 +735,33 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	// the tests over the corpus.
 	kept := map[claim][]string{}
 	marks := cases.Marks(a)
-	keep := func(c claim, section string) {
-		if l, ok := stripKeeps(marks, section, fileConverters); ok && !slices.Contains(kept[c], l) {
+	keep := func(c claim, m archive.Member) {
+		if l, ok := stripKeeps(marks, m, fileConverters); ok && !slices.Contains(kept[c], l) {
 			kept[c] = append(kept[c], l)
 		}
 	}
 	for _, s := range a.Sections {
-		kind, name, rest := archive.SplitInput(s.Name)
-		if kind == archive.Perturbation && !perturbations[name] {
+		// The archive's check passed, so every section's name parses.
+		m, _ := archive.ParseMember(s.Name)
+		if in := m.Input(); in.Kind() == archive.Perturbation && !perturbations[in.Name()] {
 			// archive.Check refuses a perturbation's name that breaks the
 			// naming rule, so strip takes this one as --perturbation.
-			c := claim{archive.Perturbation + "/" + name, fmt.Sprintf("no corpus type of testdata/%s/ lists a perturbation named %s.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations", corpus, name), "--perturbation " + name, "the sections under perturbation/" + name + "/", ""}
+			c := claim{in.String(), fmt.Sprintf("no corpus type of testdata/%s/ lists a perturbation named %s.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations", corpus, in.Name()), "--perturbation " + in.Name(), "the sections under " + in.Prefix(), ""}
 			unclaimed[c] = append(unclaimed[c], s.Name)
-			keep(c, s.Name)
+			keep(c, m)
 			continue
 		}
-		if out, ok := strings.CutPrefix(rest, archive.Out+"/"); ok {
-			if test, _, _ := strings.Cut(out, "/"); !tests[test] {
-				c := testClaim(test, fmt.Sprintf("no test named %s runs over the corpus %s", test, corpus), "If a test should write them, register the test", test, test+"'s sections", "")
-				unclaimed[c] = append(unclaimed[c], s.Name)
-				keep(c, s.Name)
-			}
-		}
-		if via, ok := strings.CutPrefix(rest, archive.Via+"/"); ok {
-			if l, _, _ := strings.Cut(via, "/"); !products[l] {
-				c := testClaim(archive.Via+"/"+l, fmt.Sprintf("no file converter named %s runs over the corpus %s", l, corpus), "If a file converter should write them, register it", l, l+"'s sections", l)
-				unclaimed[c] = append(unclaimed[c], s.Name)
-				keep(c, s.Name)
-			}
+		switch test := m.Test(); {
+		case m.Top() == archive.Out && !tests[test]:
+			c := testClaim(test, fmt.Sprintf("no test named %s runs over the corpus %s", test, corpus), "If a test should write them, register the test", test, test+"'s sections", "")
+			unclaimed[c] = append(unclaimed[c], s.Name)
+			keep(c, m)
+		case m.Top() == archive.Via && !products[test]:
+			// A claim of a converter's product sorts by via/<converter>.
+			what := strings.TrimSuffix(archive.InputID{}.ViaDir(test), "/")
+			c := testClaim(what, fmt.Sprintf("no file converter named %s runs over the corpus %s", test, corpus), "If a file converter should write them, register it", test, test+"'s sections", test)
+			unclaimed[c] = append(unclaimed[c], s.Name)
+			keep(c, m)
 		}
 	}
 	claims := make([]claim, 0, len(unclaimed))
@@ -793,16 +800,16 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 // archive's cases, and whether one does: the gap that marks the case the
 // section is part of. marks are the cases the archive's gaps mark,
 // and fileConverters says which tests over its corpus are file converters.
-func stripKeeps(marks map[cases.Case]cases.Mark, section string, fileConverters map[string]bool) (string, bool) {
-	c, ok := cases.Of(section)
-	if !ok || !cases.Part(section, fileConverters) {
+func stripKeeps(marks map[cases.Case]cases.Mark, m archive.Member, fileConverters map[string]bool) (string, bool) {
+	c, ok := cases.Of(m)
+	if !ok || !cases.Part(m, fileConverters) {
 		return "", false
 	}
-	m, ok := marks[c]
+	mark, ok := marks[c]
 	if !ok {
 		return "", false
 	}
-	return fmt.Sprintf("the gap on line %d of %s", m.Line, m.Gaps), true
+	return fmt.Sprintf("the gap on line %d of %s", mark.Line, mark.Gaps), true
 }
 
 // pkgName names a package by its directory, as go test does: ., ./format.

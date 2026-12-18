@@ -1,0 +1,49 @@
+The names of an archive's inputs, as a case's name and the report write
+them after the archive's: the base's, which is empty, a hand-written
+variant's and a perturbation's; and names that name no input.
+-- in/names/inputs --
+""
+"variant/cycle"
+"perturbation/looped"
+"variant"
+"variant/"
+"variant/cycle/"
+"variant/cycle/about"
+"variant/Cycle"
+"perturbation/"
+"perturbation/looped/in/sheet/A1"
+"in/sheet/A1"
+"base"
+-- out/names/inputs --
+inputs.txt
+  all inputs
+-- out/names/inputs.txt --
+""
+  input: the base
+  prefix: ""
+"variant/cycle"
+  input: the variant cycle
+  prefix: "variant/cycle/"
+"perturbation/looped"
+  input: the perturbation looped
+  prefix: "perturbation/looped/"
+"variant"
+  refused: "variant" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+"variant/"
+  refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"variant/cycle/"
+  refused: "variant/cycle/" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+"variant/cycle/about"
+  refused: "variant/cycle/about" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+"variant/Cycle"
+  refused: the variant's name, "Cycle", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/"
+  refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/looped/in/sheet/A1"
+  refused: "perturbation/looped/in/sheet/A1" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+"in/sheet/A1"
+  refused: "in/sheet/A1" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+"base"
+  refused: "base" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+-- out/names/outcome --
+passed

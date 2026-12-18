@@ -7,6 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/view"
@@ -105,19 +106,20 @@ func TestViewChanges(t *testing.T) {
 // in its via/ directory, an output under a directory named via/ included.
 func TestViewFile(t *testing.T) {
 	for _, tc := range []struct {
-		path                  string
-		product               bool
-		prefix, test, section string
+		path          string
+		product       bool
+		in            archive.InputID
+		test, section string
 	}{
-		{"error.txt", false, "", "parse", "out/parse/error.txt"},
-		{"tables/a.csv", false, "variant/two/", "calc", "variant/two/out/calc/tables/a.csv"},
-		{"via/import/sheet/A1", true, "perturbation/t/", "import", "perturbation/t/via/import/sheet/A1"},
-		{"via.txt", false, "", "calc", "out/calc/via.txt"},
-		{"via/notes.txt", false, "", "calc", "out/calc/via/notes.txt"},
-		{"via/calc/x", false, "", "calc", "out/calc/via/calc/x"},
+		{"error.txt", false, archive.InputID{}, "parse", "out/parse/error.txt"},
+		{"tables/a.csv", false, archive.VariantID("two"), "calc", "variant/two/out/calc/tables/a.csv"},
+		{"via/import/sheet/A1", true, archive.PerturbationID("t"), "import", "perturbation/t/via/import/sheet/A1"},
+		{"via.txt", false, archive.InputID{}, "calc", "out/calc/via.txt"},
+		{"via/notes.txt", false, archive.InputID{}, "calc", "out/calc/via/notes.txt"},
+		{"via/calc/x", false, archive.InputID{}, "calc", "out/calc/via/calc/x"},
 	} {
-		if got := viewFile(FileChange{Path: tc.path, Product: tc.product}, tc.prefix, tc.test).Section; got != tc.section {
-			t.Errorf("%s of %q under %s: section %s, want %s", tc.path, tc.prefix, tc.test, got, tc.section)
+		if got := viewFile(FileChange{Path: tc.path, Product: tc.product}, tc.in, tc.test).Section; got != tc.section {
+			t.Errorf("%s of %q under %s: section %s, want %s", tc.path, tc.in, tc.test, got, tc.section)
 		}
 	}
 }
@@ -141,7 +143,7 @@ func TestViewCompares(t *testing.T) {
 		Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: "a.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		Checks: []registry.Check{{Name: "names", Description: "Checks the names."}},
 	}
-	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- via/import/sheet/A1 --\n1\n")}}
+	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/sheet/A1 --\n1\n")}}
 	for _, tc := range []struct {
 		compares bool
 		want     []string

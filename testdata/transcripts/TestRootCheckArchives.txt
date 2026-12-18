@@ -1,7 +1,6 @@
 $ edit testdata/script/nameless.txtar  # an archive with no description
 $ edit testdata/script/loopy.txtar  # an input with a flaw and a gap nothing declares
 $ edit testdata/script/typo.txtar  # an archive with a problem of form
-$ edit testdata/script/old/x.txtar  # an archive in no corpus's directory
 $ edit testdata/renamed/x.txtar  # an archive in a directory no registry declares
 $ edit testdata/x.txtar  # an archive directly in testdata/
 $ go test ./b  # pkg-b
@@ -19,8 +18,6 @@ $ go test  # pkg-a
     testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.
         Move the archives into one, or delete them.
     testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
-        Declare a decl.Type with that Dir, or move or delete the archives.
-    testdata/script/old/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
         Declare a decl.Type with that Dir, or move or delete the archives.
     testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.
         Declare the flaw, or correct the line.

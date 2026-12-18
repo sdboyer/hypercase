@@ -37,7 +37,7 @@ func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...str
 // isOutcome reports whether a section is a case's outcome: out/<test>/outcome,
 // under an input's prefix.
 func isOutcome(section string) bool {
-	_, _, rest := archive.SplitInput(section)
+	_, rest := archive.SplitInput(section)
 	test, file, _ := strings.Cut(strings.TrimPrefix(rest, archive.Out+"/"), "/")
 	return strings.HasPrefix(rest, archive.Out+"/") && test != "" && file == archive.OutcomeFile
 }

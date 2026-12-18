@@ -88,14 +88,11 @@ func mapped(data string) string {
 		return cases[dir]
 	}
 	for _, s := range archive.Parse([]byte(data)).Sections {
-		kind, name, rest := archive.SplitInput(s.Name)
-		prefix := ""
-		switch {
-		case kind != "" && name == "":
+		id, rest := archive.SplitInput(s.Name)
+		if !id.IsBase() && id.Name() == "" {
 			continue // a section no input has
-		case kind != "":
-			prefix = kind + "/" + name + "/"
 		}
+		prefix := id.Prefix()
 		top, below, _ := strings.Cut(rest, "/")
 		test, file, _ := strings.Cut(below, "/")
 		if test == "" || file == "" {

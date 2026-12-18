@@ -394,17 +394,23 @@ func TestTodoKeys(t *testing.T) {
 }
 
 // TestTodoMissingTakes: a perturbation whose variant is missing takes
-// every change of its variant, which is no case to approve.
+// every change of its variant, which is no case to approve. Its item, of
+// no case, is keyed by its list, its group and the variant's address.
 func TestTodoMissingTakes(t *testing.T) {
 	t.Parallel()
+	const spill = "sheet/divide/perturbation/spill"
 	base, head := sheets(), sheetsTodo()
-	head.Changes = Compare(base, head, ranked(KindDisappeared, "sheet/divide/perturbation/spill", "calc", "parse"))
+	head.Changes = Compare(base, head, ranked(KindDisappeared, spill, "calc", "parse"))
 	td := todoOf(head)
 	for _, l := range td.Lists {
 		for _, g := range l.Groups {
 			for _, c := range g.Cases {
-				if c.Input == "sheet/divide/perturbation/spill" && (l.Kind != TodoNoOutcome || g.Kind != TodoGroupMissing) {
+				switch {
+				case c.Input != spill:
+				case l.Kind != TodoNoOutcome || g.Kind != TodoGroupMissing:
 					t.Errorf("spill's variant, missing, is in %s %s too, under %q", l.Kind, g.Kind, c.Test)
+				case c.Key != l.Kind+" "+g.Kind+" "+spill:
+					t.Errorf("spill's variant, missing, has the key %q, want %q", c.Key, l.Kind+" "+g.Kind+" "+spill)
 				}
 			}
 		}

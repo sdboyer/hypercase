@@ -70,7 +70,7 @@ func TestVariantsWellFormed(t *testing.T) {
 	}
 	var inputs []string
 	for _, v := range a.Variants() {
-		inputs = append(inputs, v.Input())
+		inputs = append(inputs, v.ID.String())
 	}
 	if want := []string{"variant/cycle", "variant/missing", "perturbation/looped", "perturbation/renamed"}; !slices.Equal(inputs, want) {
 		t.Errorf("the variants are %q, want %q", inputs, want)
@@ -104,14 +104,14 @@ func TestVariantsWellFormed(t *testing.T) {
 	}
 	base := a.Base()
 	for _, v := range vs {
-		want := views[v.Input()]
+		want := views[v.ID.String()]
 		view := base.VariantView(v)
 		var paths []string
 		for p := range want {
 			paths = append(paths, p)
 		}
 		if err := fstest.TestFS(view, paths...); err != nil {
-			t.Errorf("%s's view: %v", v.Input(), err)
+			t.Errorf("%s's view: %v", v.ID.String(), err)
 		}
 		got := map[string]string{}
 		fs.WalkDir(view, ".", func(p string, d fs.DirEntry, err error) error {
@@ -122,7 +122,7 @@ func TestVariantsWellFormed(t *testing.T) {
 			return nil
 		})
 		if !mapsEqual(got, want) {
-			t.Errorf("%s's view is %q, want %q", v.Input(), got, want)
+			t.Errorf("%s's view is %q, want %q", v.ID.String(), got, want)
 		}
 		// The sections that record the view are those the archive holds.
 		files := map[string][]byte{}
@@ -130,22 +130,22 @@ func TestVariantsWellFormed(t *testing.T) {
 			files[p] = []byte(d)
 		}
 		var names, held []string
-		for _, s := range base.VariantSections(v.Kind, v.Name, files) {
+		for _, s := range base.VariantSections(v.ID, files) {
 			names = append(names, s.Name)
 			if d, ok := a.Section(s.Name); !ok || string(d) != string(s.Data) {
-				t.Errorf("%s: VariantSections gives %s as %q, and the archive holds %q", v.Input(), s.Name, s.Data, d)
+				t.Errorf("%s: VariantSections gives %s as %q, and the archive holds %q", v.ID.String(), s.Name, s.Data, d)
 			}
 		}
 		for _, s := range a.Sections {
-			if strings.HasPrefix(s.Name, v.Prefix()+In+"/") || s.Name == v.Prefix()+Delete {
+			if strings.HasPrefix(s.Name, v.ID.String()+"/in/") || s.Name == v.ID.String()+"/delete" {
 				held = append(held, s.Name)
 			}
 		}
 		if !slices.Equal(names, held) {
-			t.Errorf("%s: VariantSections names %q, and the archive's inputs are %q", v.Input(), names, held)
+			t.Errorf("%s: VariantSections names %q, and the archive's inputs are %q", v.ID.String(), names, held)
 		}
 	}
-	if got := base.VariantSections(Perturbation, "same", map[string][]byte{"sheet/A1": []byte("=B1*2\n"), "sheet/B1": []byte("3\n")}); len(got) != 0 {
+	if got := base.VariantSections(PerturbationID("same"), map[string][]byte{"sheet/A1": []byte("=B1*2\n"), "sheet/B1": []byte("3\n")}); len(got) != 0 {
 		t.Errorf("a view equal to the base's gives sections %v", got)
 	}
 }
@@ -163,44 +163,52 @@ func mapsEqual(a, b map[string]string) bool {
 }
 
 func TestSplitInput(t *testing.T) {
-	for _, tt := range []struct{ section, kind, name, rest string }{
-		{"in/sheet/A1", "", "", "in/sheet/A1"},
-		{"gaps", "", "", "gaps"},
-		{"variant/cycle/in/sheet/B1", Variant, "cycle", "in/sheet/B1"},
-		{"variant/cycle/about", Variant, "cycle", "about"},
-		{"perturbation/looped/delete", Perturbation, "looped", "delete"},
-		{"perturbation/looped", Perturbation, "looped", ""},
-		{"variant", Variant, "", ""},
+	for _, tt := range []struct {
+		section string
+		id      InputID
+		rest    string
+	}{
+		{"in/sheet/A1", InputID{}, "in/sheet/A1"},
+		{"gaps", InputID{}, "gaps"},
+		{"variant/cycle/in/sheet/B1", VariantID("cycle"), "in/sheet/B1"},
+		{"variant/cycle/about", VariantID("cycle"), "about"},
+		{"perturbation/looped/delete", PerturbationID("looped"), "delete"},
+		{"perturbation/looped", PerturbationID("looped"), ""},
+		{"variant", VariantID(""), ""},
 	} {
-		kind, name, rest := SplitInput(tt.section)
-		if kind != tt.kind || name != tt.name || rest != tt.rest {
-			t.Errorf("SplitInput(%q) = %q, %q, %q, want %q, %q, %q", tt.section, kind, name, rest, tt.kind, tt.name, tt.rest)
+		id, rest := SplitInput(tt.section)
+		if id != tt.id || rest != tt.rest {
+			t.Errorf("SplitInput(%q) = %q, %q, want %q, %q", tt.section, id, rest, tt.id, tt.rest)
 		}
 	}
 }
 
 func TestHandWritten(t *testing.T) {
 	for name, want := range map[string]bool{
-		"in/sheet/A1":                      true,
-		"flaws":                            true,
-		"properties":                       true,
-		"gaps":                             true,
-		"out/calc/values.txt":              false,
-		"via/parse/sheet.json":             false,
-		"variant/cycle/about":              true,
-		"variant/cycle/in/sheet/B1":        true,
-		"variant/cycle/delete":             true,
-		"variant/cycle/flaws":              true,
-		"variant/cycle/properties":         true,
-		"variant/cycle/gaps":               true,
-		"variant/cycle/out/calc/x":         false,
-		"variant/cycle/via/parse/x":        false,
-		"perturbation/looped/in/sheet/A1":  false,
-		"perturbation/looped/delete":       false,
-		"perturbation/looped/declined":     false,
-		"perturbation/looped/out/calc/x":   false,
-		"perturbation/looped/via/parse/x":  false,
+		"in/sheet/A1":                       true,
+		"flaws":                             true,
+		"properties":                        true,
+		"gaps":                              true,
+		"out/calc/values.txt":               false,
+		"via/parse/sheet/sheet.json":        false,
+		"variant/cycle/about":               true,
+		"variant/cycle/in/sheet/B1":         true,
+		"variant/cycle/delete":              true,
+		"variant/cycle/flaws":               true,
+		"variant/cycle/properties":          true,
+		"variant/cycle/gaps":                true,
+		"variant/cycle/out/calc/x":          false,
+		"variant/cycle/via/parse/sheet/x":   false,
+		"perturbation/looped/in/sheet/A1":   false,
+		"perturbation/looped/delete":        false,
+		"perturbation/looped/declined":      false,
+		"perturbation/looped/out/calc/x":    false,
+		"perturbation/looped/via/parse/s/x": false,
+		// A name the grammar refuses is no section's of an archive the
+		// check passes.
 		"perturbation/looped/anything/odd": false,
+		"via/parse/sheet.json":             false,
+		"in/sheet.json":                    false,
 	} {
 		if got := HandWritten(name); got != want {
 			t.Errorf("HandWritten(%q) = %v, want %v", name, got, want)
@@ -316,6 +324,7 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 	for _, tt := range []struct{ data, want string }{
 		{"perturbation/looped calc x.\nperturbation/looped calc y.\n", "gaps, line 2: lines 1 and 2 both mark the case of perturbation/looped calc"},
 		{"perturbation/Looped calc x.\n", `gaps, line 1: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name`},
+		{"perturbation/looped/ calc x.\n", `gaps, line 1: the line starts with "perturbation/looped/", which is not perturbation/<name> for a perturbation's name`},
 		{"perturbation/looped Calc x.\n", `gaps, line 1: the line names perturbation/looped, then "Calc", which is not a test's name`},
 		{"perturbation/looped calc\n", "gaps, line 1: the line names perturbation/looped calc and has no text"},
 		{"perturbation/looped\n", `gaps, line 1: the line names perturbation/looped, then "", which is not a test's name`},

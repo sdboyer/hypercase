@@ -5,7 +5,6 @@ import (
 	"path"
 	"reflect"
 
-	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/jenny"
 )
@@ -136,12 +135,6 @@ func (l *converter) describe() string {
 		kind = "file converter"
 	}
 	return "the " + kind + " " + l.name + ", from " + l.in.String() + " to " + l.out.String()
-}
-
-// viaDir is the prefix of a file converter's product's sections in an input
-// whose sections start with prefix.
-func (l *converter) viaDir(prefix string) string {
-	return prefix + archive.Via + "/" + l.name + "/"
 }
 
 // declaredProduct returns the patterns of a file converter's product

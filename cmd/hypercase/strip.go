@@ -247,15 +247,19 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		return fail("the registries that record %s record different update variables: %s. Nothing was removed.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, run its update, then run %s again.", rootName, strings.Join(each, "; "), again)
 	}
 
-	// The archives: every *.txtar under the root's testdata/, as the
-	// root-package check walks it, past nested modules and other corpus
-	// roots. A symbolic link under testdata/ fails strip.
-	var paths []string
-	links, err := walk.Testdata(td, others, func(p string, d fs.DirEntry) {
-		if strings.HasSuffix(d.Name(), ".txtar") {
-			paths = append(paths, p)
+	// The archives: the inputs of each corpus the registries declare, as
+	// walk.Inputs lists them, and every other *.txtar under the root's
+	// testdata/, as the root-package check walks it, past nested modules
+	// and other corpus roots, in the walk's order. A symbolic link under
+	// testdata/ fails strip, and so does an entry of a corpus's directory
+	// that is no input.
+	declared := map[string]bool{}
+	for _, g := range regs {
+		for _, d := range g.Declarations() {
+			declared[d.Dir] = true
 		}
-	})
+	}
+	paths, links, err := walk.ArchivesOutside(td, others, declared)
 	if err != nil {
 		return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(td), err, again)
 	}
@@ -263,6 +267,24 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		reason, it := walk.LinkReason(td, links, rel)
 		return fail("%s. Nothing was removed.\n"+walk.LinkFix+", then run %s again.", reason, it, again)
 	}
+	onDisk := func(p string) string { return filepath.Join(mod, filepath.FromSlash(p)) }
+	for _, corpus := range slices.Sorted(maps.Keys(declared)) {
+		dir := rootRel.Corpus(corpus)
+		inputs, err := walk.Inputs(os.DirFS(mod), dir, false)
+		var e *walk.EntryError
+		switch {
+		case errors.As(err, &e):
+			return fail("%s. Nothing was removed.\n%s, then run %s again.", e.What(rel(onDisk(e.Path))), e.Fix, again)
+		case err != nil:
+			return fail("reading %s failed: %v. Nothing was removed.\nFix what failed, then run %s again.", rel(onDisk(dir)), err, again)
+		}
+		for _, in := range inputs {
+			paths = append(paths, onDisk(in.Path))
+		}
+	}
+	slices.SortFunc(paths, func(a, b string) int {
+		return slices.Compare(strings.Split(a, string(filepath.Separator)), strings.Split(b, string(filepath.Separator)))
+	})
 	if sel.Test != "" || sel.Perturbation != "" {
 		if ok, left := matches(corpusRoot, paths, sel); !ok && len(left) == 0 {
 			return fail("%s matches no section under %s: no archive holds %s.\nName a test or perturbation whose sections an archive holds.", flags(sel), rootName, what(sel))
@@ -304,15 +326,12 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			// under its perturbation for a perturbation's variant's case.
 			// No flag limits strip to one archive or to a hand-written
 			// variant, so it strips the test's other marked cases too.
-			name := g.Test
+			name := g.Input.Prefix() + g.Test
 			gapSel := strip.Selection{Test: g.Test, Gaps: true}
 			reach := g.Test + "'s other marked cases"
-			if g.Input != "" {
-				name = g.Input + "/" + g.Test
-				if kind, t, _ := strings.Cut(g.Input, "/"); kind == archive.Perturbation {
-					gapSel.Perturbation = t
-					reach += " under " + archive.Perturbation + "/" + t + "/"
-				}
+			if g.Input.Kind() == archive.Perturbation {
+				gapSel.Perturbation = g.Input.Name()
+				reach += " under " + g.Input.Prefix()
 			}
 			add(p, fmt.Sprintf("left the case %s, which the gap on line %d of %s marks; %s strips it, and %s", name, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), reach), false)
 		}
@@ -493,13 +512,15 @@ func flags(sel strip.Selection) string {
 
 // what says which sections a limited selection selects.
 func what(sel strip.Selection) string {
+	in := archive.PerturbationID(sel.Perturbation)
 	switch {
 	case sel.Perturbation == "":
-		return fmt.Sprintf("out/%s/… or via/%s/…, at any level", sel.Test, sel.Test)
+		in = archive.InputID{}
+		return fmt.Sprintf("%s… or %s…, at any level", in.OutDir(sel.Test), in.ViaDir(sel.Test))
 	case sel.Test == "":
-		return fmt.Sprintf("perturbation/%s/…", sel.Perturbation)
+		return in.Prefix() + "…"
 	}
-	return fmt.Sprintf("perturbation/%s/out/%s/… or perturbation/%s/via/%s/…", sel.Perturbation, sel.Test, sel.Perturbation, sel.Test)
+	return fmt.Sprintf("%s… or %s…", in.OutDir(sel.Test), in.ViaDir(sel.Test))
 }
 
 // findings returns the findings files in dir, a package's findings

@@ -2,6 +2,7 @@ package report
 
 import (
 	"maps"
+	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
@@ -18,17 +19,17 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 	// lists no flaw of its name, as the report's is.
 	flaws := maps.Clone(bs.flaws)
 	maps.Copy(flaws, hs.flaws)
-	prefixes := map[string]string{}
+	ins := map[string]archive.InputID{}
 	for _, s := range []*snapshot{bs, hs} {
 		for k := range s.inputs {
-			prefixes[k.String()] = k.prefix()
+			ins[k.String()] = k.in
 		}
 	}
 	var cases []view.CaseChange
 	for _, c := range changes(bs, hs, flaws, links) {
 		cc := view.CaseChange{Input: c.Input, Test: c.Test, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
 		for _, f := range c.Files {
-			cc.Files = append(cc.Files, viewFile(f, prefixes[c.Input], c.Test))
+			cc.Files = append(cc.Files, viewFile(f, ins[c.Input], c.Test))
 		}
 		cases = append(cases, cc)
 	}
@@ -44,13 +45,15 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 	return ch
 }
 
-// viewFile returns a changed file of a case as the model has it, with the
-// archive section that contains it: under the input's prefix, its test's
-// out/ directory's, or, for its product's, its via/ directory's.
-func viewFile(f FileChange, prefix, test string) view.FileChange {
-	section := prefix + archive.Out + "/" + test + "/" + f.Path
+// viewFile returns a changed file of a case of the input in as the model
+// has it, with the archive section that contains it: the input's
+// out/<test>/ member of it, or, for its product's, its via/<test>/ member.
+// A product's file's path is the base's via/ member's name, as the
+// report's maps have it.
+func viewFile(f FileChange, in archive.InputID, test string) view.FileChange {
+	section := in.Out(test, f.Path).String()
 	if f.Product {
-		section = prefix + f.Path
+		section = in.Via(test, strings.TrimPrefix(f.Path, archive.InputID{}.ViaDir(test))).String()
 	}
 	vf := view.FileChange{
 		Path: f.Path, Section: section, How: f.How,

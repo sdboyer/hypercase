@@ -452,7 +452,8 @@ func (e *FormatError) Error() string {
 // [*FormatError]. So that every reader of today's registries reads the
 // tests and paths the update writes, Parse refuses one the update couldn't
 // have written: it lists each suite and converter under a name of its own,
-// a test runs over each of its corpora once, and its paths are one from
+// each corpus's directory it names is one registration admits, and a test
+// runs over each of its corpora once, and its paths are one from
 // each, in their order, and name only converters the registry lists, each
 // once, never the test itself, and none for a suite over the raw input
 // view; each output declaration records one of the statements of Inputs, in
@@ -493,6 +494,7 @@ func Parse(data []byte) (*Registry, error) {
 // format while ParseAny reads the format before it.
 var parseChecks = []func(*Registry) error{
 	(*Registry).checkNames,
+	(*Registry).checkCorpusDirs,
 	(*Registry).checkCorpora,
 	(*Registry).checkPaths,
 	(*Registry).checkInputs,
@@ -600,6 +602,48 @@ func (r *Registry) checkNames() error {
 	for _, l := range r.Converters {
 		if err := check("converter", l.Name); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// checkCorpusDirs reports the first corpus's directory the registry
+// names, as a corpus type's or among the corpora of a test or a
+// predicate, that registration refuses, by archive.ValidCorpusDir. A
+// tool takes each as the start of an input's address, which no other
+// name can be.
+func (r *Registry) checkCorpusDirs() error {
+	refused := func(what, dir string) error {
+		return fmt.Errorf("%s %q, where a corpus's directory has a name that follows the naming rule, %s, other than %s, the directory of corpus checks' findings", what, dir, archive.NameRule, archive.ChecksDir)
+	}
+	for _, t := range r.Types {
+		if !archive.ValidCorpusDir(t.Dir) {
+			return refused(fmt.Sprintf("the corpus type %s declares the directory", t.GoType), t.Dir)
+		}
+	}
+	check := func(kind, name string, corpora []string) error {
+		for _, c := range corpora {
+			if !archive.ValidCorpusDir(c) {
+				return refused(fmt.Sprintf("the %s %s runs over the corpus", kind, name), c)
+			}
+		}
+		return nil
+	}
+	for _, s := range r.Suites {
+		if err := check("suite", s.Name, s.Corpora); err != nil {
+			return err
+		}
+	}
+	for _, l := range r.Converters {
+		if err := check("converter", l.Name, l.Corpora); err != nil {
+			return err
+		}
+	}
+	for _, c := range r.Checks {
+		if c.Hypothesis != nil && c.Hypothesis.Predicate != nil {
+			if err := check("predicate of the hypothesis", c.Name, c.Hypothesis.Predicate.Corpora); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

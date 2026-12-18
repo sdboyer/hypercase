@@ -16,9 +16,11 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/hooks"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/root"
+	"github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
 
@@ -819,6 +821,85 @@ testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, te
 		"testdata/checks/located.txt":         "",
 		"format/testdata/checks/formulas.txt": "",
 	}))
+}
+
+// TestStripCorpusEntries: strip lists the inputs of each corpus a registry
+// declares, sheet and csv here, as every reader of a corpus does. It
+// passes over an entry whose name Go ignores, an editor's lock file
+// .#twice.txtar and a directory of drafts _old/, and leaves them as they
+// are. Any other entry that is no input fails strip before it removes
+// anything: a file that is no archive, a directory, and an archive whose
+// name breaks the naming rule.
+func TestStripCorpusEntries(t *testing.T) {
+	t.Parallel()
+	declares := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Types: []registry.Type{
+		{Dir: "csv", Description: "A CSV export of a sheet.", GoType: "example.com/sheets.CSV", Perturbations: []registry.Perturbation{}},
+		{Dir: "sheet", Description: "A sheet.", GoType: "example.com/sheets.Sheet", Perturbations: []registry.Perturbation{}},
+	}}.Marshal())
+	files := with(stripModule(), map[string]string{
+		"testdata/hypercase.json":         declares,
+		"testdata/sheet/.#twice.txtar":    "someone@host.1234:1700000000",
+		"testdata/sheet/_old/twice.txtar": twiceFull,
+		"testdata/sheet/_old/notes.md":    "Notes.\n",
+	})
+	top := writeTree(t, files)
+	stripOK(t, top, "", fmt.Sprintf("testdata/csv/prices.txtar: removed %d sections\ntestdata/sheet/twice.txtar: removed %d sections\n", sectionCount(pricesFull)-sectionCount(pricesHand), sectionCount(twiceFull)-sectionCount(twiceHand))+nextLine)
+	sameTree(t, top, with(files, map[string]string{
+		"testdata/sheet/twice.txtar":          twiceHand,
+		"testdata/csv/prices.txtar":           pricesHand,
+		"testdata/hypercase.json":             "",
+		"testdata/checks/located.txt":         "",
+		"format/testdata/hypercase.json":      "",
+		"format/testdata/checks/formulas.txt": "",
+		"a/b/c/testdata/hypercase.json":       "",
+	}))
+
+	for _, tt := range []struct{ entry, data, want string }{
+		{"testdata/sheet/notes.md", "Notes.\n", "hypercase strip: testdata/sheet/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. Nothing was removed.\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it, then run hypercase strip again.\n"},
+		{"testdata/sheet/old/twice.txtar", twiceFull, "hypercase strip: testdata/sheet/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. Nothing was removed.\nMove it out of the corpus's directory, or delete it, then run hypercase strip again.\n"},
+		{"testdata/csv/Prices.txtar", pricesFull, "hypercase strip: testdata/csv/Prices.txtar is no archive a run reads: the archive's name, \"Prices\", breaks the naming rule: " + archive.NameRule + ", so none of its cases run, and no update writes it. Nothing was removed.\nRename the archive, then run hypercase strip again.\n"},
+	} {
+		files := with(files, map[string]string{tt.entry: tt.data})
+		top := writeTree(t, files)
+		stripFails(t, top, "", 1, nil, tt.want)
+		sameTree(t, top, files)
+	}
+}
+
+// TestViaOfUnnamedTest: a via/gone/… of a test no registry names over the
+// corpus may be a file converter's product, so hypercase strip and the
+// report both take it as part of gone's case, as cases.Part has it. The
+// report places it in the case, and drops no section, and its problem is
+// that no registry claims gone; strip --test gone removes it with the
+// case's outcome.
+func TestViaOfUnnamedTest(t *testing.T) {
+	t.Parallel()
+	files := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- out/gone/outcome --\npassed\n-- via/gone/sheet/A1 --\n1\n"})
+	g := gittest.New(t)
+	g.Write(files)
+	m := model(t, g, "")
+	for _, a := range m.Archives {
+		for _, sec := range a.Sections {
+			if sec.Dropped {
+				t.Errorf("the view drops %s of %s", sec.Name, a.Path)
+			}
+		}
+	}
+	claims := view.Problem{Where: "testdata/sheet/", Msg: "the directory holds 1 case of the test gone, and no registry claims a test of that name over it."}
+	if !slices.Contains(m.Problems, claims) || len(m.Problems) != 1 {
+		t.Errorf("the view's problems are %+v, want %+v alone", m.Problems, claims)
+	}
+
+	top := writeTree(t, files)
+	if r := stripIn(t, top, "", "--test", "gone"); r.code != 0 || r.stderr != "" {
+		t.Fatalf("hypercase strip --test gone exited %d, printing:\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	a := archive.Parse([]byte(tree(t, top)["testdata/sheet/x.txtar"]))
+	for _, sec := range a.Sections {
+		if strings.HasPrefix(sec.Name, "out/gone/") || strings.HasPrefix(sec.Name, "via/gone/") {
+			t.Errorf("hypercase strip --test gone left %s", sec.Name)
+		}
+	}
 }
 
 // TestStripRegistries: strip reads every registry under the module before

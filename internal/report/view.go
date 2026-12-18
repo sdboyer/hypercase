@@ -58,7 +58,9 @@ const viewCommand = "view"
 // ranks no case on. It reads every registry of the corpus root before it
 // reads anything else, and refuses one of a format it doesn't read at the
 // revision shown. At the base, it reads nothing else, and the model has
-// no changes, and a problem that says why, as a report says it.
+// no changes, and a problem that says why, as a report says it. So it is
+// for a corpus's directory with an entry that is no input, as walk.Inputs
+// refuses it, which fails the view at the revision shown.
 func BuildView(opts ViewOptions) (*view.Model, error) {
 	repo, err := gitfs.Open(opts.Dir, opts.Env)
 	if err != nil {
@@ -123,8 +125,20 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		revs, trees, regs, locs, head = revs[head:], trees[head:], regs[head:], locs[head:], 0
 	}
 	snaps := make([]*snapshot, len(revs))
+	var refused *refusedEntry
 	for i := range revs {
-		if snaps[i], err = load(viewCommand, head > 0, revs[i], trees[i], locs[i], regs[i]); err != nil {
+		if snaps[i], err = load(viewCommand, head > 0, revs[i], trees[i], locs[i], regs[i]); i < head && errors.As(err, &refused) {
+			break
+		} else if err != nil {
+			return nil, err
+		}
+	}
+	if refused != nil {
+		// A base whose corpus has an entry that is no input is left
+		// unread too, and the revision is read as one compared with none.
+		revs, trees, regs, locs, head = revs[head:], trees[head:], regs[head:], locs[head:], 0
+		snaps = snaps[:1]
+		if snaps[0], err = load(viewCommand, false, revs[0], trees[0], locs[0], regs[0]); err != nil {
 			return nil, err
 		}
 	}
@@ -142,8 +156,11 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	links := hs.linker()
 	m := newModel(hs, regs[head], links)
 	m.Rev.Subject = subjects[head]
-	if unread != nil {
+	switch {
+	case unread != nil:
 		m.Problems = append([]view.Problem{{Where: unread.path, Msg: unreadBase(viewCommand, unread, Rev{Name: opts.Base}, rev)}}, m.Problems...)
+	case refused != nil:
+		m.Problems = append([]view.Problem{{Where: refused.err.Path, Msg: unlistedBase(viewCommand, refused, rev)}}, m.Problems...)
 	}
 	if head > 0 {
 		// The base's model links its text with the base's own patterns,
@@ -520,6 +537,9 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		}
 		c.Outputs = outputs(l.Outputs)
 		c.ProductFiles = outputs(l.ProductFiles)
+		if c.File {
+			c.ProductDir = archive.InputID{}.ViaDir(l.Name)
+		}
 	}
 	return tests, codes
 }
@@ -687,7 +707,7 @@ func misplacedGaps(s *snapshot) []Problem {
 		if c.outcome.State == archive.Skipped {
 			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
 		}
-		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.c.String() + "#" + ck.test})
+		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.id().String()})
 	}
 	slices.SortFunc(out, func(a, b Problem) int { return cmp.Or(cmp.Compare(a.Where, b.Where), cmp.Compare(a.Case, b.Case)) })
 	return out
@@ -698,9 +718,16 @@ func misplacedGaps(s *snapshot) []Problem {
 func viewRow(s *snapshot, k inputKey, names []string, text func(string) view.Text) view.Row {
 	ca := s.inputs[k]
 	sections := s.sections[archiveKey{corpus: k.corpus, archive: k.archive}]
+	kind := view.Base
+	switch k.in.Kind() {
+	case archive.Variant:
+		kind = view.HandVariant
+	case archive.Perturbation:
+		kind = view.PerturbationVariant
+	}
 	row := view.Row{
-		Input: k.String(), Archive: ca.path, Prefix: k.prefix(),
-		Kind: [...]string{view.Base, view.HandVariant, view.PerturbationVariant}[k.kind], Name: k.name,
+		Input: k.String(), ID: k.id(), Archive: ca.path, Prefix: k.in.Prefix(),
+		Kind: kind, Name: k.in.Name(),
 		Description: text(ca.description), Flaws: []view.Stated{}, Cases: []view.Case{},
 	}
 	for _, st := range ca.flaws {

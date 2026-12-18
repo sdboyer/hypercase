@@ -39,13 +39,13 @@ func layouts() *Model {
 			Name: "sheet", Type: "Sheet", Perturbations: []Perturbation{},
 			Tests: []string{"parse", "layout", "format", "render"},
 			Rows: []Row{
-				{Input: "sheet/divide", Archive: layoutA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
+				{Input: "sheet/divide", ID: address("sheet/divide"), Archive: layoutA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
 					kase("parse", []string{"parsed.txt"}, []string{}, Map{Path: "parsed.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 1, 1), in("in/sheet/C1", 1, 1)}}),
 					kase("layout", []string{}, []string{"grid.txt"}, Map{Path: "via/layout/grid.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 0, 0)}}),
 					kase("format", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), {Section: "in/sheet/A1", Start: 4, End: 4, Bad: "the section has 1 line"}}}),
 					kase("render", []string{"page.txt"}, []string{}, Map{Path: "page.txt", Ranges: []Range{in("via/layout/grid.txt", 2, 2)}}),
 				}},
-				{Input: "sheet/divide/variant/wide", Archive: layoutA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
+				{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: layoutA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
 					kase("parse", []string{"error.txt"}, []string{}, Map{Path: "error.txt", All: true}),
 					kase("format", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("variant/wide/in/sheet/B1", 1, 1)}}),
 				}},
@@ -213,15 +213,15 @@ func TestStageSame(t *testing.T) {
 	t.Parallel()
 	m := layouts()
 	m.Archives[0].Sections = append(m.Archives[0].Sections,
-		Section{Name: "in/bin", Data: "AAE=", Base64: true}, Section{Name: "variant/wide/in/bin", Data: "AAI=", Base64: true},
-		Section{Name: "variant/wide/in/new.bin", Data: "AAM=", Base64: true})
+		Section{Name: "in/bin/a", Data: "AAE=", Base64: true}, Section{Name: "variant/wide/in/bin/a", Data: "AAI=", Base64: true},
+		Section{Name: "variant/wide/in/bin/new", Data: "AAM=", Base64: true})
 	m.AddStages()
 	wide := m.Corpora[0].Rows[1]
 	got := stageOf(t, wide, "variant/wide").Same
 	none := LineDiff{Added: [][2]int{}, Removed: []Removed{}}
 	want := []StageDiff{{Stage: "in", Files: []FileDiff{
-		{Path: "bin", How: "changed", Diff: none},
-		{Path: "new.bin", How: "added", Diff: none},
+		{Path: "bin/a", How: "changed", Diff: none},
+		{Path: "bin/new", How: "added", Diff: none},
 		{Path: "sheet/B1", How: "changed", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"4"}}}}},
 		{Path: "sheet/D1", How: "added", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{}}},
 	}}}
@@ -455,9 +455,9 @@ func grid() *Model {
 		Corpora: []Corpus{{
 			Name: "sheet", Type: "Sheet", Perturbations: []Perturbation{}, Tests: []string{"a", "b", "c"},
 			Rows: []Row{
-				{Input: "sheet/x", Archive: "testdata/sheet/x.txtar", Kind: Base, Flaws: []Stated{}, Cases: []Case{kase("a"), kase("c")}},
-				{Input: "sheet/x/variant/v", Archive: "testdata/sheet/x.txtar", Prefix: "variant/v/", Kind: HandVariant, Name: "v", Flaws: []Stated{}, Cases: []Case{kase("a"), kase("b")}},
-				{Input: "sheet/y", Archive: "testdata/sheet/y.txtar", Kind: Base, Flaws: []Stated{}, Cases: []Case{kase("b"), kase("c")}},
+				{Input: "sheet/x", ID: address("sheet/x"), Archive: "testdata/sheet/x.txtar", Kind: Base, Flaws: []Stated{}, Cases: []Case{kase("a"), kase("c")}},
+				{Input: "sheet/x/variant/v", ID: address("sheet/x/variant/v"), Archive: "testdata/sheet/x.txtar", Prefix: "variant/v/", Kind: HandVariant, Name: "v", Flaws: []Stated{}, Cases: []Case{kase("a"), kase("b")}},
+				{Input: "sheet/y", ID: address("sheet/y"), Archive: "testdata/sheet/y.txtar", Kind: Base, Flaws: []Stated{}, Cases: []Case{kase("b"), kase("c")}},
 			},
 		}},
 		Archives: []Archive{

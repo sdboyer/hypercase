@@ -1,15 +1,19 @@
 // Package walk walks a corpus root's testdata/ as the root-package check,
 // hypercase strip and an update read it. The check and strip find the same
-// files and refuse the same symbolic links, and an update refuses those
-// and any under another corpus root, all in the same words. It tells by
-// its path which file is an archive of the corpus root, so the check and
-// strip agree on which archives strip strips. It doesn't import testing.
+// files and refuse the same symbolic links, an update refuses those and
+// any under another corpus root, and a run those in the corpora it reads,
+// all in the same words. It lists a corpus's directory ([Inputs]) for
+// every reader of a corpus's inputs, and tells by its path which file is
+// an archive of the corpus root, so the check and strip agree on which
+// archives strip strips. It doesn't import testing.
 package walk
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -46,9 +50,33 @@ func Testdata(td string, others map[string]bool, file func(p string, d fs.DirEnt
 	return links, err
 }
 
+// ArchivesOutside returns each file under td, a corpus root's testdata/,
+// that [Testdata] reaches and whose name [root.ArchiveName] takes as an
+// archive's, but those in the directory of one of corpora, by its name,
+// or below it: an archive directly in td, or in a directory of no corpus
+// among them. They come in the walk's order. It returns what Testdata
+// returns besides: each symbolic link it reaches, and the walk's error.
+// It is the one rule of which archives lie outside a set of corpora,
+// which the root-package check, hypercase strip and a hypothesis's hint
+// share.
+func ArchivesOutside(td string, others, corpora map[string]bool) (archives, links []string, err error) {
+	links, err = Testdata(td, others, func(p string, d fs.DirEntry) {
+		dir := path.Dir(root.Rel(td, p))
+		top, _, _ := strings.Cut(dir, "/")
+		if _, ok := root.ArchiveName(d.Name()); ok && (dir == "." || !corpora[top]) {
+			archives = append(archives, p)
+		}
+	})
+	return archives, links, err
+}
+
 // LinkFix is the fix for the symbolic links [LinkReason] words: a format
 // for the word it gives for them.
 const LinkFix = "Remove %s, or replace it with a copy of what it names, if it names anything"
+
+// oneLink words why the one symbolic link under testdata/, named name, is
+// refused.
+func oneLink(name string) string { return "testdata/ holds no symbolic links: " + name + " is one" }
 
 // LinkReason words why the symbolic links [Testdata] returned for td are
 // refused, naming each with name, and gives the word [LinkFix] takes for
@@ -60,7 +88,7 @@ func LinkReason(td string, links []string, name func(string) string) (reason, it
 	case len(links) == 1 && links[0] == td:
 		return name(td) + " is a symbolic link, and a corpus root's testdata/ is a directory that holds none", "it"
 	case len(links) == 1:
-		return "testdata/ holds no symbolic links: " + name(links[0]) + " is one", "it"
+		return oneLink(name(links[0])), "it"
 	}
 	names := make([]string, len(links))
 	for i, l := range links {
@@ -114,7 +142,7 @@ func (e *PathError) Error() string { return e.Reason + ". " + e.Fix }
 // corpus root.
 func ArchivePath(rel string) *PathError {
 	file := rel[strings.LastIndex(rel, "/")+1:]
-	name, isArchive := strings.CutSuffix(file, ".txtar")
+	name, isArchive := root.ArchiveName(file)
 	below, under := root.CutTestdata(rel)
 	parts := strings.Split(below, "/")
 	const nameOne = "Name an archive of the corpus root, testdata/<corpus>/<archive>.txtar under it"
@@ -122,17 +150,129 @@ func ArchivePath(rel string) *PathError {
 	case !under || below == "":
 		return &PathError{"it is not under the corpus root's testdata/, where a corpus's archives are", nameOne}
 	case !isArchive:
-		return &PathError{fmt.Sprintf("an archive's file name ends in .txtar, and %s doesn't", file), nameOne}
+		return &PathError{notTxtar(file), nameOne}
 	case len(parts) == 1:
 		return &PathError{"an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/", "Move it into one, or delete it"}
 	case len(parts) > 2:
 		return &PathError{fmt.Sprintf("an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/%s/, so it is no input", parts[0]), "Move it into a corpus's directory, or delete it"}
-	case parts[0] == archive.ChecksDir:
-		return &PathError{fmt.Sprintf("testdata/%s/ holds corpus checks' findings, so no corpus has the directory", archive.ChecksDir), "Move the archive into a corpus's directory, or delete it"}
 	case !archive.ValidName(parts[0]):
 		return &PathError{fmt.Sprintf("the directory's name, %q, breaks the naming rule: %s, so no corpus has it", parts[0], archive.NameRule), "Rename the directory"}
+	case !archive.ValidCorpusDir(parts[0]):
+		return &PathError{fmt.Sprintf("testdata/%s/ holds corpus checks' findings, so no corpus has the directory", archive.ChecksDir), "Move the archive into a corpus's directory, or delete it"}
 	case !archive.ValidName(name):
-		return &PathError{fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes it", name, archive.NameRule), "Rename the archive"}
+		return &PathError{badName(name), renameArchive}
 	}
 	return nil
 }
+
+// notTxtar says why a file named file is no archive.
+func notTxtar(file string) string {
+	return fmt.Sprintf("an archive's file name ends in .txtar, and %s doesn't", file)
+}
+
+// badName says why a file named <name>.txtar is no archive, and
+// renameArchive is the fix.
+func badName(name string) string {
+	return fmt.Sprintf("the archive's name, %q, breaks the naming rule: %s, so none of its cases run, and no update writes it", name, archive.NameRule)
+}
+
+const renameArchive = "Rename the archive"
+
+// An Input is an archive a corpus's directory lists.
+type Input struct {
+	Name string // the archive's name: its file's name, less .txtar
+	Path string // the file's path in the tree listed
+}
+
+// Inputs lists the archives of dir, a corpus's directory in fsys, in
+// lexical order. It is the one rule of which files of a corpus's
+// directory are inputs, which the run, the corpus checks, the
+// root-package check, hypercase strip, the report and the view share.
+//
+// It passes over each entry whose name Go ignores, one starting with . or
+// _, such as an editor's lock file, but a temp file a write left
+// ([archive.IsTemp]), which it refuses as a write cut short. inFlight
+// says that other writes may be in flight in dir, as during an update,
+// where other packages write: it passes over a temp file then, since it
+// may be one of theirs. Every other entry must be a regular file named
+// <name>.txtar, whose name follows the naming rule, and is an input. It
+// refuses any other entry, with an [*EntryError], as soon as it finds
+// it: a symbolic link, a directory, any other file that isn't a regular
+// one, a file whose name doesn't end in .txtar, and one whose archive's
+// name breaks the naming rule. A dir that doesn't exist lists no input,
+// and one that is itself a symbolic link, as [fs.Lstat] tells, is refused,
+// and nothing is read through it.
+func Inputs(fsys fs.FS, dir string, inFlight bool) ([]Input, error) {
+	fi, err := fs.Lstat(fsys, dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case fi.Mode()&fs.ModeSymlink != 0:
+		return nil, &EntryError{Path: dir, Dir: true, Reason: "it is a symbolic link", Fix: fmt.Sprintf(LinkFix, "it")}
+	}
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil {
+		return nil, err
+	}
+	var inputs []Input
+	for _, e := range entries {
+		p := path.Join(dir, e.Name())
+		name, isArchive := root.ArchiveName(e.Name())
+		refuse := func(reason, fix string) error { return &EntryError{Path: p, Reason: reason, Fix: fix} }
+		const moveOut = "Move it out of the corpus's directory, or delete it"
+		switch {
+		case archive.IsTemp(e.Name()) && inFlight:
+		case archive.IsTemp(e.Name()):
+			return nil, refuse("", "Delete it")
+		case root.Ignored(e.Name()):
+		case e.Type()&fs.ModeSymlink != 0:
+			return nil, refuse("it is a symbolic link, and an archive is a regular file", fmt.Sprintf(LinkFix, "it"))
+		case e.IsDir():
+			return nil, refuse("it is a directory, and an archive is a regular file directly in its corpus's directory", moveOut)
+		case !e.Type().IsRegular():
+			return nil, refuse("it is not a regular file, and an archive is one", moveOut)
+		case !isArchive:
+			return nil, refuse(notTxtar(e.Name()), "If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it")
+		case !archive.ValidName(name):
+			return nil, refuse(badName(name), renameArchive)
+		default:
+			inputs = append(inputs, Input{Name: name, Path: p})
+		}
+	}
+	return inputs, nil
+}
+
+// An EntryError says why an entry of a corpus's directory is no input,
+// or why the directory itself is listed by no reader, and what to do about
+// it.
+type EntryError struct {
+	Path string // the entry's path in the tree listed, or the directory's
+	// Dir says the directory itself is refused: it is a symbolic link.
+	Dir bool
+	// Reason says why the entry is no archive a run reads, or is "" for
+	// a temp file a write left.
+	Reason string
+	Fix    string
+}
+
+// What says what the entry is, naming it name: a temp file left by a
+// write that was cut short, or no archive a run reads, and why; or, for
+// the directory itself, a symbolic link, in the words [LinkReason] gives
+// one.
+func (e *EntryError) What(name string) string {
+	switch {
+	case e.Dir:
+		return oneLink(name)
+	case e.Reason == "":
+		return name + " is a temp file left by a write that was cut short"
+	}
+	return name + " is no archive a run reads: " + e.Reason
+}
+
+// Message is the refusal of the entry, naming it name: what it is, then a
+// line with the fix.
+func (e *EntryError) Message(name string) string { return e.What(name) + ".\n" + e.Fix + "." }
+
+func (e *EntryError) Error() string { return e.Message(e.Path) }

@@ -252,6 +252,79 @@ func TestUnreadBase(t *testing.T) {
 	}
 }
 
+// TestCorpusEntryRefused: an entry of a corpus's directory that is no
+// input, notes.md beside the archives, fails report at <b>, and view at the
+// revision it shows, a commit or the working tree. At <a>, which can't be
+// changed, report reads nothing more: it says so in every format, shows
+// no change, only the corpus at <b>, and exits 0. view --base shows <b>
+// alone, with a problem that says so.
+func TestCorpusEntryRefused(t *testing.T) {
+	t.Parallel()
+	arch := map[string]string{
+		"x": "An input.\n-- out/calc/outcome --\npassed\n",
+		"y": "Another input.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
+	}
+	refused := module(arch)
+	refused["testdata/sheet/notes.md"] = "Notes on the sheets.\n"
+	what := func(rev string) string {
+		return "testdata/sheet/notes.md at " + rev + " is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't"
+	}
+	const fix = "If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it."
+
+	g := gittest.New(t)
+	c := revisions(t, g, module(arch), refused)
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: "+what(c[1])+".\n"+fix+"\n")
+	fails(t, g, "", 1, []string{"view", "--rev", c[1]}, "hypercase view: "+what(c[1])+".\n"+fix+"\n")
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+what("the working tree")+".\n"+fix+"\n")
+
+	g = gittest.New(t)
+	c = revisions(t, g, refused, module(arch))
+	says := func(cmd string) string {
+		return what(c[0]) + ", so the " + cmd + " shows no change since " + c[0] + ", only the corpus at " + c[1] + "."
+	}
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), says("report")+"\n"; got != want {
+		t.Errorf("the text report is:\n%s\nwant:\n%s", got, want)
+	}
+	md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
+	// Markdown prose escapes every ASCII punctuation character.
+	escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(says("report"), `\$0`)
+	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc`: `failed`\n")
+	page := ok(t, g, "", "report", c[0], c[1])
+	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="case s-failed fails">`)
+	m := model(t, g, "", "--base", c[0], "--rev", c[1])
+	if m.Changes != nil {
+		t.Errorf("the view has changes since a base it can't read: %+v", m.Changes)
+	}
+	if want := (view.Problem{Where: "testdata/sheet/notes.md", Msg: says("view")}); len(m.Problems) == 0 || m.Problems[0] != want {
+		t.Errorf("the view's problems are %+v, want first %+v", m.Problems, want)
+	}
+	ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
+}
+
+// TestCorpusDirLink: a corpus's directory that is a symbolic link, to a
+// directory of archives elsewhere in the repository, fails the report at
+// <b> and the view of the working tree, as the run's listing refuses it,
+// rather than showing the corpus with no archives.
+func TestCorpusDirLink(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	files := module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	g.Write(files)
+	base := g.Commit("the module")
+	if err := os.Rename(filepath.Join(g.Dir, "testdata", "sheet"), filepath.Join(g.Dir, "shared")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "shared"), filepath.Join(g.Dir, "testdata", "sheet")); err != nil {
+		t.Fatal(err)
+	}
+	head := g.Commit("the corpus's directory, moved, and a link in its place")
+	what := func(rev string) string {
+		return "testdata/ holds no symbolic links: testdata/sheet at " + rev + " is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n"
+	}
+	fails(t, g, "", 1, []string{"report", base, head}, "hypercase report: "+what(head))
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+what("the working tree"))
+}
+
 // TestUnreadBaseOnlyFormat: only a registry of the corpus root at <a> of a
 // format this hypercase doesn't read leaves <a> unread. One beside others
 // leaves the whole of <a> unread, so a case whose outcome differs there

@@ -62,7 +62,7 @@ func Serialize(trees map[string]fs.FS) ([]archive.Section, error) {
 		if trees[name] == nil {
 			return nil, fmt.Errorf("the tree %s is nil.\nPass the tree's files as an fs.FS.", name)
 		}
-		got, err := archive.TreeSections(archive.In+"/"+name+"/", trees[name])
+		got, err := archive.TreeSections(treeDir(name), trees[name])
 		if err != nil {
 			at := ""
 			var te *archive.TreeError
@@ -90,11 +90,18 @@ func checkTree(name string) error {
 	case name == archive.ParamsTree:
 		return errors.New("the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none.\nName the tree otherwise.")
 	}
-	if err := archive.HoldsName(archive.In + "/" + name + "/"); err != nil {
+	if err := archive.HoldsName(treeDir(name)); err != nil {
 		return fmt.Errorf("the tree name %q can't be held in an archive, in the names of its sections: %v.\nName the tree otherwise.", name, err)
 	}
 	return nil
 }
+
+// treeDir is what the names of the base's sections of a tree's files start
+// with: in/<name>/.
+func treeDir(name string) string { return archive.InputID{}.InDir() + name + "/" }
+
+// baseInput reports whether a section is one of the base's in/.
+func baseInput(m archive.Member) bool { return m.Input().IsBase() && m.Top() == archive.In }
 
 // notDuringUpdate refuses to run fn, a primitive that writes an archive's
 // inputs, while the variable the project's UpdateVar names is set: no
@@ -191,7 +198,9 @@ func Create[T ~struct{ fs.FS }](c root.Corpus, project decl.Project, typ decl.Ty
 		return "", fmt.Errorf("there are no sections for the input %s, and a new archive holds its inputs.\nPass the sections Serialize makes from the input's trees.", name)
 	}
 	for _, s := range sections {
-		if !strings.HasPrefix(s.Name, archive.In+"/") {
+		// A name the grammar refuses is a problem of form, which the
+		// archive's check below reports.
+		if m, err := archive.ParseMember(s.Name); err == nil && !baseInput(m) {
 			return "", fmt.Errorf("the section %s isn't under in/, and a new archive holds only inputs: the update writes its outputs, and a person its other sections.\nPass the archive's inputs alone.", s.Name)
 		}
 	}
@@ -381,7 +390,7 @@ func checkDir[T ~struct{ fs.FS }](typ decl.Type[T]) error {
 	switch {
 	case !archive.ValidName(typ.Dir):
 		return fmt.Errorf("the corpus type's directory, %q, breaks the naming rule: %s.\nPass the corpus type the project registers.", typ.Dir, archive.NameRule)
-	case typ.Dir == archive.ChecksDir:
+	case !archive.ValidCorpusDir(typ.Dir):
 		return fmt.Errorf("the corpus type's directory, %s, is reserved for the findings of corpus checks.\nPass the corpus type the project registers.", typ.Dir)
 	}
 	return nil
@@ -542,8 +551,8 @@ var errReadBack = errors.New("what was written doesn't read back as the input's 
 // inVariant reports whether a problem's section is a hand-written
 // variant's, or the variant as a whole.
 func inVariant(section, variant string) bool {
-	c := archive.Variant + "/" + variant
-	return section == c || strings.HasPrefix(section, c+"/")
+	id, _ := archive.SplitInput(section)
+	return id == archive.VariantID(variant)
 }
 
 // handWritten returns the archive's hand-written variant of the given
@@ -553,24 +562,26 @@ func handWritten(path string, a *archive.Archive, variant string) (archive.Varia
 	perturbation, inputs := false, false
 	for _, v := range a.Variants() {
 		switch {
-		case v.Kind == archive.Variant && v.Name == variant:
+		case v.ID == archive.VariantID(variant):
 			return v, nil
-		case v.Kind == archive.Variant:
-			names = append(names, v.Name)
-		case v.Name == variant:
+		case v.ID.Kind() == archive.Variant:
+			names = append(names, v.ID.Name())
+		case v.ID.Name() == variant:
 			perturbation, inputs = true, v.Inputs
 		}
 	}
-	if _, declined := a.Section(archive.Perturbation + "/" + variant + "/" + archive.Declined); perturbation && declined && !inputs {
-		return archive.VariantInput{}, fmt.Errorf("%s has no variant/%s/, and perturbation/%s/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, variant, variant)
+	hand, made := archive.VariantID(variant), archive.PerturbationID(variant)
+	declinedAt := made.Section(archive.Declined).String()
+	if _, declined := a.Section(declinedAt); perturbation && declined && !inputs {
+		return archive.VariantInput{}, fmt.Errorf("%s has no %s, and %s records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, hand.Prefix(), declinedAt)
 	}
 	if perturbation {
-		return archive.VariantInput{}, fmt.Errorf("%s has no variant/%s/, only perturbation/%s/, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, variant, variant)
+		return archive.VariantInput{}, fmt.Errorf("%s has no %s, only %s, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, hand.Prefix(), made.Prefix())
 	}
 	if len(names) == 0 {
-		return archive.VariantInput{}, fmt.Errorf("%s has no variant/%s/, and no hand-written variant at all.\nExtract the base, with no variant named.", path, variant)
+		return archive.VariantInput{}, fmt.Errorf("%s has no %s, and no hand-written variant at all.\nExtract the base, with no variant named.", path, hand.Prefix())
 	}
-	return archive.VariantInput{}, fmt.Errorf("%s has no variant/%s/.\nName one of its hand-written variants: %s.", path, variant, strings.Join(names, ", "))
+	return archive.VariantInput{}, fmt.Errorf("%s has no %s.\nName one of its hand-written variants: %s.", path, hand.Prefix(), strings.Join(names, ", "))
 }
 
 // writeView writes a view's files under dir, then reads them back.
@@ -657,14 +668,19 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 		return fmt.Errorf("there are no sections to rewrite in %s.\nPass the in/ sections to replace.", path)
 	}
 	seen := map[string]bool{}
+	paths := map[string]string{} // each section's path in the input view, by its name
 	for _, s := range sections {
+		m, err := archive.ParseMember(s.Name)
 		switch {
-		case !strings.HasPrefix(s.Name, archive.In+"/"):
+		case err != nil:
+			return fmt.Errorf("the section %s is no input's: %v.\nPass in/ sections alone, a variant's by their in/ names too.", s.Name, err)
+		case !baseInput(m):
 			return fmt.Errorf("the section %s isn't under in/, and RewriteInputs rewrites only an archive's inputs.\nPass in/ sections alone, a variant's by their in/ names too.", s.Name)
 		case seen[s.Name]:
 			return fmt.Errorf("the section %s is passed twice.\nPass each section once.", s.Name)
 		}
 		seen[s.Name] = true
+		paths[s.Name] = m.Path()
 		if err := archive.Holds(s.Data); err != nil {
 			return fmt.Errorf("the section %s can't be held in an archive: %v.\nChange its content.", s.Name, err)
 		}
@@ -672,9 +688,9 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 	if err := checkUnder(c, path); err != nil {
 		return err
 	}
-	prefix := ""
+	in := archive.InputID{}
 	if variant != "" {
-		prefix = archive.Variant + "/" + variant + "/"
+		in = archive.VariantID(variant)
 	}
 	// refused is the refusal the rewrite returns, which Modify returns as
 	// it is: anything else Modify returns stopped the write.
@@ -698,7 +714,7 @@ func RewriteInputs(c root.Corpus, project decl.Project, path, variant string, se
 		}
 		next := current.Clone()
 		for _, s := range sections {
-			name := prefix + s.Name
+			name := in.In(paths[s.Name]).String()
 			i := slices.IndexFunc(next.Sections, func(x archive.Section) bool { return x.Name == name })
 			if i < 0 {
 				return refuse(fmt.Errorf("%s has no section %s, and RewriteInputs replaces only inputs the archive has.\nName a section the archive has, or add the input by hand.", path, name))

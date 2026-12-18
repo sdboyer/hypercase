@@ -35,8 +35,8 @@ const olderData = `{"format": 1, "updateVar": "X", "corpusRoot": "step05", "root
 // their order and sorts its files, and records whether each suite has a probe. A registry
 // the update couldn't have written is refused: one whose paths it
 // couldn't have planned, that records an Inputs registration refuses,
-// that lists a corpus check twice, or that doesn't say whether a suite
-// has a probe.
+// that lists a corpus check twice, that names a corpus's directory
+// registration refuses, or that doesn't say whether a suite has a probe.
 func TestParse(t *testing.T) {
 	now := parseNow()
 	got, err := Parse(now.Marshal())
@@ -189,6 +189,18 @@ var byHand = []struct {
 	edit func(r *Registry)
 	want string
 }{
+	{func(r *Registry) { r.Types[0].Dir = "Sheet" }, `the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings`},
+	{func(r *Registry) { r.Types[0].Dir = "checks" }, `the corpus type example.com/m.Sheet declares the directory "checks", where a corpus's directory has a name that follows the naming rule,`},
+	{func(r *Registry) {
+		r.Suites[0].Corpora[0], r.Suites[0].Paths[0].Corpus = "sheet/x", "sheet/x"
+	}, `the suite calc runs over the corpus "sheet/x", where a corpus's directory has a name that follows the naming rule,`},
+	{func(r *Registry) {
+		r.Converters[0].Corpora[0], r.Converters[0].Paths[0].Corpus = "checks", "checks"
+	}, `the converter import runs over the corpus "checks", where`},
+	{func(r *Registry) {
+		p := r.Checks[0].Hypothesis.Predicate
+		p.Corpora[0], p.Paths[0].Corpus = "", ""
+	}, `the predicate of the hypothesis circular runs over the corpus "", where`},
 	{func(r *Registry) { r.Suites[1].Paths = r.Suites[1].Paths[1:] }, "the suite evaluate runs over testdata/csv/ and testdata/sheet/, and has paths from testdata/sheet/, where a registry gives each test one path from each corpus it runs over, in the same order"},
 	{func(r *Registry) { slices.Reverse(r.Suites[1].Paths) }, "the suite evaluate runs over testdata/csv/ and testdata/sheet/, and has paths from testdata/sheet/ and testdata/csv/,"},
 	{func(r *Registry) { r.Suites[1].Paths = append(r.Suites[1].Paths, r.Suites[1].Paths[1]) }, "has paths from testdata/csv/, testdata/sheet/ and testdata/sheet/,"},

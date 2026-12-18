@@ -1,0 +1,103 @@
+The names of a hand-written variant's sections: each kind the grammar
+takes, its about and delete among them, and names it refuses, each for one
+of its rules.
+-- in/names/sections --
+"variant/cycle/about"
+"variant/cycle/delete"
+"variant/cycle/in/sheet/B1"
+"variant/cycle/out/calc/stdout.txt"
+"variant/cycle/via/parse/sheet/B1"
+"variant/cycle/flaws"
+"variant/cycle/properties"
+"variant/cycle/gaps"
+"variant"
+"variant/"
+"variant/cycle"
+"variant/Cycle/about"
+"variant/two words/about"
+"variant/cycle/declined"
+"variant/cycle/variant/x/about"
+"variant/cycle/about/x"
+"variant/cycle/delete/x"
+"variant/cycle/in/B1"
+"variant/cycle/in/params/x"
+"variant/cycle/out/calc"
+"variant/cycle/via/parse"
+"variant/cycle/via/parse/B1"
+"variant/cycle/in"
+"variant/cycle/out"
+-- out/names/inputs --
+sections.txt
+  all inputs
+-- out/names/outcome --
+passed
+-- out/names/sections.txt --
+"variant/cycle/about"
+  input: the variant cycle
+  top: about
+  hand-written
+"variant/cycle/delete"
+  input: the variant cycle
+  top: delete
+  hand-written
+"variant/cycle/in/sheet/B1"
+  input: the variant cycle
+  top: in
+  path: sheet/B1
+  hand-written
+"variant/cycle/out/calc/stdout.txt"
+  input: the variant cycle
+  top: out
+  test: calc
+  path: stdout.txt
+  update-written
+"variant/cycle/via/parse/sheet/B1"
+  input: the variant cycle
+  top: via
+  test: parse
+  path: sheet/B1
+  update-written
+"variant/cycle/flaws"
+  input: the variant cycle
+  top: flaws
+  hand-written
+"variant/cycle/properties"
+  input: the variant cycle
+  top: properties
+  hand-written
+"variant/cycle/gaps"
+  input: the variant cycle
+  top: gaps
+  hand-written
+"variant"
+  refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"variant/"
+  refused: the name is not a valid slash path
+"variant/cycle"
+  refused: a variant's section belongs under its name, as variant/<name>/<section>
+"variant/Cycle/about"
+  refused: the variant's name, "Cycle", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"variant/two words/about"
+  refused: the variant's name, "two words", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"variant/cycle/declined"
+  refused: declined is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+"variant/cycle/variant/x/about"
+  refused: variant is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out
+"variant/cycle/about/x"
+  refused: about is one section, with nothing below it
+"variant/cycle/delete/x"
+  refused: delete is one section, with nothing below it
+"variant/cycle/in/B1"
+  refused: an input belongs in a tree, as variant/cycle/in/<tree>/<file>
+"variant/cycle/in/params/x"
+  refused: the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none
+"variant/cycle/out/calc"
+  refused: an output belongs under its test, as variant/cycle/out/<test>/<file>
+"variant/cycle/via/parse"
+  refused: a product belongs under its converter, as variant/cycle/via/<converter>/<tree>/<file>
+"variant/cycle/via/parse/B1"
+  refused: a product's file belongs in a tree, as variant/cycle/via/parse/<tree>/<file>
+"variant/cycle/in"
+  refused: an input belongs in a tree, as variant/cycle/in/<tree>/<file>
+"variant/cycle/out"
+  refused: an output belongs under its test, as variant/cycle/out/<test>/<file>

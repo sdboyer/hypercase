@@ -192,7 +192,7 @@ func TestViewBase(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
 	commit := g.Commit("the toy")
-	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- via/noconverter/sheet/A1 --\n1\n"})
+	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "Not committed.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- via/parse/sheet/A1 --\n1\n"})
 	// The view compares the revisions only with --base, and its problems
 	// say so only then.
 	const compares = ", and doesn't compare its case's product."
@@ -327,6 +327,39 @@ func TestViewUsage(t *testing.T) {
 	fails(t, bad, "", 1, []string{"view"}, "hypercase view: testdata/sheet/bad.txtar at the working tree: out/calc/outcome: an outcome starts with its state")
 	g.Commit("a newer registry")
 	fails(t, g, "step11", 1, []string{"view", "--rev", "HEAD"}, "Run the view from HEAD's hypercase, which reads it: in a checkout of HEAD, run the same command")
+}
+
+// TestViewCorpusDirRefused: a registry that names a corpus's directory
+// registration refuses, as a suite's corpus or a corpus type's directory,
+// can't be read, and the view says so, though an archive is there for it
+// to show.
+func TestViewCorpusDirRefused(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		dir  string
+		edit func(r *registry.Registry, dir string)
+		want string
+	}{
+		{"Sheet", func(r *registry.Registry, dir string) {
+			r.Suites[0].Corpora, r.Suites[0].Paths = []string{dir}, []registry.Path{{Corpus: dir}}
+		}, `the suite calc runs over the corpus "Sheet", where a corpus's directory has a name that follows the naming rule`},
+		{"Sheet", func(r *registry.Registry, dir string) {
+			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{}}}
+		}, `the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule`},
+		{"checks", func(r *registry.Registry, dir string) {
+			r.Types = []registry.Type{{Dir: dir, Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{}}}
+		}, `the corpus type example.com/m.Sheet declares the directory "checks", where`},
+	} {
+		reg := moduleRegistry()
+		tt.edit(&reg, tt.dir)
+		g := gittest.New(t)
+		g.Write(map[string]string{
+			"go.mod":                          "module example.com/m\n\ngo 1.27\n",
+			"testdata/hypercase.json":         string(reg.Marshal()),
+			"testdata/" + tt.dir + "/x.txtar": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
+		})
+		fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/hypercase.json at the working tree can't be read: "+tt.want)
+	}
 }
 
 // TestViewDeterministic: one revision gives the same model and the same
@@ -787,11 +820,10 @@ func TestViewChecks(t *testing.T) {
 	}
 }
 
-// TestViewLockFile: a file the run never reads as an archive, because its
-// name breaks the naming rule, is read as one by the loader, as the report
-// reads it at a commit, so an editor's lock file in the working tree, a
-// dangling link named .#<name>.txtar, fails the view. Today's behavior;
-// the view should leave out what the run does (#84).
+// TestViewLockFile: an editor's lock file in the working tree, a dangling
+// link named .#<name>.txtar, and a copy of a file's metadata, ._<name>.txtar,
+// have names Go ignores, so the view passes over them, as the run does,
+// and shows the one archive.
 func TestViewLockFile(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
@@ -799,7 +831,15 @@ func TestViewLockFile(t *testing.T) {
 	if err := os.Symlink("someone@host.1234:1700000000", filepath.Join(g.Dir, "testdata", "sheet", ".#loop.txtar")); err != nil {
 		t.Fatal(err)
 	}
-	fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/sheet/.#loop.txtar at the working tree is not a regular file, and an archive is one\n")
+	g.Write(map[string]string{"testdata/sheet/._loop.txtar": "Metadata.\n-- out/calc/outcome --\nfailed\n"})
+	m := model(t, g, "")
+	var paths []string
+	for _, a := range m.Archives {
+		paths = append(paths, a.Path)
+	}
+	if want := []string{"testdata/sheet/loop.txtar"}; !slices.Equal(paths, want) || len(m.Problems) != 0 {
+		t.Errorf("the view shows the archives %q, with the problems %+v; want %q, and none", paths, m.Problems, want)
+	}
 }
 
 // TestViewUsedConverter: a converter no registry owns, which two packages

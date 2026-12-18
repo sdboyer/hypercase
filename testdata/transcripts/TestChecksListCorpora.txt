@@ -1,0 +1,201 @@
+$ edit testdata/rows/two.txtar  # a corpus only ./b tests
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-rows
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/show
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- PASS: TestCorpus/cells/twice/variant/cycle/show
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/show
+    --- PASS: TestCorpus/rows
+        --- PASS: TestCorpus/rows/two
+            --- PASS: TestCorpus/rows/two/count
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/loops
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- PASS: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+        --- PASS: TestCorpus/checks/rowed
+        --- PASS: TestCorpus/checks/shown
+        --- PASS: TestCorpus/checks/shown-parsed
+PASS
+$ edit testdata/rows/notes.md  # a file that is no archive, in a corpus only ./b tests
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    the hypothesis circular can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+        If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+    the hypothesis circular-stated can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+        If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+    the hypothesis rowed can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+        If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+    the hypothesis shown can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+        If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+    the hypothesis shown-parsed can't read its cases: testdata/rows/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. No check runs, and an update writes no findings.
+        If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/circular
+        --- FAIL: TestCorpus/checks/circular-stated
+        --- FAIL: TestCorpus/checks/rowed
+        --- FAIL: TestCorpus/checks/shown
+        --- FAIL: TestCorpus/checks/shown-parsed
+FAIL
+[exit 1]
+$ rm testdata/rows/notes.md  # the file removed again
+# testdata/rows moves to shared/, and a symbolic link to ../shared/rows.d takes its place
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
+    testdata/ holds no symbolic links: testdata/rows is one, so the update wrote nothing.
+        Remove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... again.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ go test  # hyp-unsettled
+    testdata/ holds no symbolic links: testdata/rows is one.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/error.txt, records the error.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
+    the hypothesis circular can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    the hypothesis circular-stated can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    the hypothesis rowed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    the hypothesis shown can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+    the hypothesis shown-parsed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.
+        Remove it, or replace it with a copy of what it names, if it names anything.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/circular
+        --- FAIL: TestCorpus/checks/circular-stated
+        --- FAIL: TestCorpus/checks/rowed
+        --- FAIL: TestCorpus/checks/shown
+        --- FAIL: TestCorpus/checks/shown-parsed
+FAIL
+[exit 1]
+# testdata/rows moves back, in place of the link
+$ edit testdata/grid/one.txtar  # a corpus no test runs over
+$ edit testdata/grid/notes.md  # a file that is no archive, in a corpus no test runs over
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    the hypothesis first-row-empty can't read the inputs of no case: testdata/grid/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. An update writes no findings.
+        If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+        --- FAIL: TestCorpus/checks/first-row-empty
+        --- PASS: TestCorpus/checks/rowed
+        --- PASS: TestCorpus/checks/shown
+        --- PASS: TestCorpus/checks/shown-parsed
+FAIL
+[exit 1]
+$ rm testdata/grid/notes.md  # the file removed again
+$ edit testdata/grid/sub/two.txtar  # a directory with an archive, in a corpus no test runs over
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled-none
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    cells/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    the hypothesis first-row-empty can't read the inputs of no case: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. An update writes no findings.
+        Move it out of the corpus's directory, or delete it.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/cells
+        --- PASS: TestCorpus/cells/twice
+            --- PASS: TestCorpus/cells/twice/evaluate
+            --- PASS: TestCorpus/cells/twice/format
+            --- PASS: TestCorpus/cells/twice/parse
+            --- PASS: TestCorpus/cells/twice/resolve
+            --- PASS: TestCorpus/cells/twice/variant/cycle
+                --- SKIP: TestCorpus/cells/twice/variant/cycle/evaluate
+                --- PASS: TestCorpus/cells/twice/variant/cycle/format
+                --- PASS: TestCorpus/cells/twice/variant/cycle/parse
+                --- PASS: TestCorpus/cells/twice/variant/cycle/resolve
+            --- PASS: TestCorpus/cells/twice/perturbation/looped
+                --- SKIP: TestCorpus/cells/twice/perturbation/looped/evaluate
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/format
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/parse
+                --- PASS: TestCorpus/cells/twice/perturbation/looped/resolve
+    --- FAIL: TestCorpus/checks
+        --- PASS: TestCorpus/checks/circular
+        --- PASS: TestCorpus/checks/circular-stated
+        --- FAIL: TestCorpus/checks/first-row-empty
+        --- PASS: TestCorpus/checks/rowed
+        --- PASS: TestCorpus/checks/shown
+        --- PASS: TestCorpus/checks/shown-parsed
+FAIL
+[exit 1]

@@ -12,6 +12,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
+	"github.com/sdboyer/hypercase/internal/walk"
 	"github.com/sdboyer/jenny"
 )
 
@@ -26,6 +27,9 @@ type plan struct {
 	// predicates are the hypotheses whose predicates the corpus type
 	// reaches, by name.
 	predicates []*hypothesis
+	// inputs are the inputs of the corpus type's directory, as
+	// walk.Inputs lists them, where the package reads it.
+	inputs []walk.Input
 }
 
 // planPaths finds, from each corpus type, the one path to each type a test
@@ -576,7 +580,7 @@ func (s *inputState) read(l *converter) *converterRead {
 			rd.stop = b
 			break
 		}
-		rd.origin = viaOrigin(l, s.c.prefix, s.c.product(l))
+		rd.origin = viaOrigin(l, s.c.id, s.c.product(l))
 		rd.value = s.r.products[l].new(rd.origin.view)
 	case o.State == archive.Stopped:
 		b.failed = o.Detail
@@ -635,10 +639,10 @@ func (s *inputState) runConverter(l *converter, in any) *converterRun {
 			closing{fmt.Sprintf("Fix %s's jenny pipeline.", l.name), claims{Nothing: true}})
 		return lr
 	}
-	product, problems := productOf(l, s.c.prefix, made)
+	product, problems := productOf(l, s.c.id, made)
 	lr.product, lr.problems = product, append(lr.problems, problems...)
 	if len(lr.problems) == 0 {
-		lr.origin = viaOrigin(l, s.c.prefix, lr.product)
+		lr.origin = viaOrigin(l, s.c.id, lr.product)
 		lr.value = s.r.products[l].new(lr.origin.view)
 	}
 	return lr
@@ -650,13 +654,13 @@ func (s *inputState) newT(tb testing.TB, test string, isConverter bool) *T {
 	return newT(tb, s.c.archive, test, isConverter, s.c.flaws, s.r.flaw)
 }
 
-// productOf reads a file converter's product from what its Run made, for a
-// input whose sections start with prefix, and says why an archive can't
+// productOf reads a file converter's product from what its Run made, for
+// the input in, and says why an archive can't
 // hold it, if it can't: a file whose name doesn't read back as written; a
 // file outside any tree, or in the tree params; a file that is also a
 // directory; a file no declaration matches, or two do; and a file an
 // archive would read back differently.
-func productOf(l *converter, prefix string, made *jenny.FS) (map[string][]byte, notes) {
+func productOf(l *converter, in archive.InputID, made *jenny.FS) (map[string][]byte, notes) {
 	files := map[string][]byte{}
 	var problems notes
 	for _, f := range made.AsFiles() {
@@ -671,35 +675,35 @@ func productOf(l *converter, prefix string, made *jenny.FS) (map[string][]byte, 
 		}
 		files[f.Path()] = data
 	}
-	dir := l.viaDir(prefix)
+	at := func(p string) string { return in.Via(l.name, p).String() }
 	// A name that doesn't read back is quoted, since it may hold a
 	// newline, and isn't checked further.
 	var paths []string
 	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if err := archive.HoldsName(dir + p); err != nil {
+		if err := archive.HoldsName(at(p)); err != nil {
 			problems.add(aboutFault,
-				fmt.Sprintf("%q can't be held in an archive: %v.", dir+p, err),
+				fmt.Sprintf("%q can't be held in an archive: %v.", at(p), err),
 				closing{fmt.Sprintf("Fix %s's jenny so the file's name can be held.", l.name), claims{Nothing: true}})
 			continue
 		}
 		paths = append(paths, p)
 	}
-	for _, p := range archive.CheckVia(prefix, l.name, paths) {
+	for _, p := range archive.CheckVia(in, l.name, paths) {
 		problems.add(aboutFault, p.String()+".",
 			closing{fmt.Sprintf("Fix %s's jenny: what it makes is its product's input view, with the trees as its top-level directories.", l.name), claims{Nothing: true}})
 	}
 	for _, p := range paths {
 		switch hit := l.declaredProduct(p); len(hit) {
 		case 0:
-			problems.add(aboutFault, fmt.Sprintf("%s is not declared.", dir+p),
+			problems.add(aboutFault, fmt.Sprintf("%s is not declared.", at(p)),
 				closing{fmt.Sprintf("Declare it in %s's Product, with a description, or fix %s's jenny.", l.name, l.name), claims{Nothing: true}})
 		case 1:
 		default:
-			problems.add(aboutFault, fmt.Sprintf("%s matches two of %s's product declarations, %s and %s.", dir+p, l.name, hit[0], hit[1]),
+			problems.add(aboutFault, fmt.Sprintf("%s matches two of %s's product declarations, %s and %s.", at(p), l.name, hit[0], hit[1]),
 				closing{"Change the patterns so that one declaration matches each file.", claims{Nothing: true}})
 		}
 		if err := archive.Holds(files[p]); err != nil {
-			problems.add(aboutFault, fmt.Sprintf("%s can't be held in an archive: %v.", dir+p, err),
+			problems.add(aboutFault, fmt.Sprintf("%s can't be held in an archive: %v.", at(p), err),
 				closing{fmt.Sprintf("Fix %s's jenny so the file can be held.", l.name), claims{Nothing: true}})
 		}
 	}

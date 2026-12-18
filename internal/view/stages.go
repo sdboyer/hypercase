@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
@@ -191,16 +192,17 @@ func (m *Model) AddStages() {
 		c := &m.Corpora[ci]
 		for ri := range c.Rows {
 			r := &c.Rows[ri]
-			b := &stager{row: r, corpus: c.Name, decls: decls, secs: secs[r.Archive], all: all[r.Archive], at: map[string]int{}}
+			in := r.ID
+			b := &stager{row: r, in: in.Input(), corpus: c.Name, decls: decls, secs: secs[r.Archive], all: all[r.Archive], at: map[string]int{}}
 			// A row's input view is its stages' first, whether or not a
 			// case's path passes it, as a row with no cases has none.
 			b.input()
-			if r.Prefix != "" {
+			if !b.in.IsBase() {
 				b.variant()
 			}
 			for k := range r.Cases {
 				kase := &r.Cases[k]
-				kase.Address = r.Input + "#" + kase.Test
+				kase.Address = archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), kase.Test).String()
 				kase.Paths = [][]string{}
 				for _, converters := range pathsOf(decls[kase.Test], c.Name) {
 					p := b.path(converters, kase.Test)
@@ -300,6 +302,7 @@ func pathsOf(decl Test, corpus string) [][]string {
 // A stager builds one row's stages.
 type stager struct {
 	row    *Row
+	in     archive.InputID // the row's input
 	corpus string
 	decls  map[string]Test
 	secs   map[string]Section
@@ -312,7 +315,7 @@ type stager struct {
 // each the row doesn't have yet.
 func (b *stager) path(converters []string, test string) []string {
 	ids := []string{b.input()}
-	if b.row.Prefix != "" {
+	if !b.in.IsBase() {
 		ids = append(ids, b.variant())
 	}
 	for i := len(converters) - 1; i >= 0; i-- {
@@ -351,27 +354,38 @@ func (b *stager) add(id string, newStage func() Stage) string {
 func (b *stager) stage(id string) *Stage { return &b.stages[b.at[id]] }
 
 func (b *stager) input() string {
-	return b.add("in", func() Stage {
+	return b.add(inputStage, func() Stage {
 		return Stage{Kind: StageInput, Layout: "input", Files: viewFiles(newVariant(&Row{}, b.secs).Files)}
 	})
 }
 
 func (b *stager) variant() string {
-	return b.add(strings.TrimSuffix(b.row.Prefix, "/"), func() Stage {
+	return b.add(b.in.String(), func() Stage {
 		return Stage{Kind: StageVariant, Name: b.row.Name, Layout: "input", Files: viewFiles(newVariant(b.row, b.secs).Files)}
 	})
 }
 
+// The IDs of an input's stage, a file converter's product's and a test's
+// own files': in, via/<converter> and out/<test>. A variant's stage's is its
+// input's name in the archive.
+const inputStage = archive.In
+
+func productStage(converter string) string {
+	return strings.TrimSuffix(archive.InputID{}.ViaDir(converter), "/")
+}
+
+func ownStage(test string) string { return strings.TrimSuffix(archive.InputID{}.OutDir(test), "/") }
+
 // product is a file converter's product's stage.
 func (b *stager) product(converter string) string {
-	return b.add("via/"+converter, func() Stage {
+	return b.add(productStage(converter), func() Stage {
 		s := Stage{Kind: StageProduct, Name: converter, Test: converter}
 		kase, _ := caseAt(*b.row, converter)
 		for _, p := range kase.Product {
-			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "via/" + converter + "/" + p, Description: describe(b.decls[converter].ProductFiles, p)})
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Via(converter, p).String(), Description: describe(b.decls[converter].ProductFiles, p)})
 		}
 		if slices.Contains(kase.Files, "error.txt") {
-			s.Error = b.row.Prefix + "out/" + converter + "/error.txt"
+			s.Error = b.in.Out(converter, "error.txt").String()
 		}
 		return s
 	})
@@ -379,20 +393,20 @@ func (b *stager) product(converter string) string {
 
 // own is a test's own files' stage: a converter's or a suite's.
 func (b *stager) own(test string) string {
-	return b.add("out/"+test, func() Stage {
+	return b.add(ownStage(test), func() Stage {
 		s := Stage{Kind: StageTest, Name: test, Test: test}
 		if b.decls[test].Kind == Converter {
 			s.Kind, s.Opaque = StageConverter, !b.decls[test].File
 		}
 		kase, _ := caseAt(*b.row, test)
 		for _, p := range kase.Files {
-			s.Files = append(s.Files, StageFile{Path: p, Section: b.row.Prefix + "out/" + test + "/" + p, Description: describe(b.decls[test].Outputs, p)})
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Out(test, p).String(), Description: describe(b.decls[test].Outputs, p)})
 			if !framework[p] {
 				s.Opaque = false
 			}
 		}
 		if slices.Contains(kase.Files, "error.txt") {
-			s.Error = b.row.Prefix + "out/" + test + "/error.txt"
+			s.Error = b.in.Out(test, "error.txt").String()
 		}
 		return s
 	})
@@ -480,7 +494,7 @@ func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
 	case StageInput:
 		return nil, false
 	case StageVariant:
-		in := b.stage("in")
+		in := b.stage(inputStage)
 		for _, g := range in.Files {
 			if g.Path == f.Path {
 				return []Range{{Section: g.Section}}, false
@@ -491,7 +505,8 @@ func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
 	kase, _ := caseAt(*b.row, s.Test)
 	key := f.Path
 	if s.Kind == StageProduct {
-		key = "via/" + s.Test + "/" + f.Path
+		// An inputs file maps a product's files by the base's via/ names.
+		key = archive.InputID{}.Via(s.Test, f.Path).String()
 	}
 	for _, m := range kase.Inputs {
 		if m.Path == key {

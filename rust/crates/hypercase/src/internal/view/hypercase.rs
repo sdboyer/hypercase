@@ -138,6 +138,8 @@ pub struct Input {
     pub archive: String,
     /// The archive's name.
     pub name: String,
+    /// The address of its base, `<corpus>/<name>`.
+    pub address: String,
     /// The input's variant axis: the base, then its hand-written variants,
     /// in the corpus's row order, then the corpus type's perturbations, by
     /// name, each the variant it made, or the perturbation's having
@@ -159,6 +161,10 @@ pub struct Variant {
     /// Its name, as [`Row::input`] gives it, or, for a perturbation that
     /// made no variant, the name its variant would have.
     pub input: String,
+    /// Its name in its archive: empty for the base, or `variant/<name>` or
+    /// `perturbation/<name>`.
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub id: String,
     /// [`BASE`], [`HAND_VARIANT`](super::HAND_VARIANT) or
     /// [`PERTURBATION_VARIANT`].
     pub kind: String,
@@ -775,10 +781,12 @@ fn new_input(
     none: &Test,
     secs: Option<&BTreeMap<&str, &Section>>,
 ) -> Input {
+    let name = archive_name(&rows[0].archive);
     let mut input = Input {
         corpus: corpus.name.clone(),
         archive: rows[0].archive.clone(),
-        name: archive_name(&rows[0].archive),
+        address: format!("{}/{name}", corpus.name),
+        name,
         ..Input::default()
     };
     let mut base = None;
@@ -819,6 +827,7 @@ fn new_input(
         };
         let mut v = Variant {
             input: format!("{}/{PERTURBATION_VARIANT}/{name}", base.input),
+            id: format!("{PERTURBATION_VARIANT}/{name}"),
             kind: PERTURBATION_VARIANT.to_owned(),
             name: name.to_owned(),
             ..Variant::default()
@@ -851,6 +860,7 @@ fn new_input(
 pub(super) fn new_variant(r: &Row, secs: Option<&BTreeMap<&str, &Section>>) -> Variant {
     let mut v = Variant {
         input: r.input.clone(),
+        id: r.prefix.trim_end_matches('/').to_owned(),
         kind: r.kind.clone(),
         name: r.name.clone(),
         ..Variant::default()

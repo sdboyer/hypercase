@@ -571,21 +571,61 @@ func TestTAfterReturn(t *testing.T) {
 	s.done()
 }
 
+// TestLeftoverTempFile: a temp file beside an archive, left by a write
+// that was cut short, fails a normal run before any case runs. Other
+// packages' writes are in flight during an update, so an update passes
+// over it.
 func TestLeftoverTempFile(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "temp-left")
-	want := "testdata/script/.hypercase-tmp-twice.txtar-1234 is a temp file left by a write that was cut short.\n"
-	s.fails(s.normal("echo"), want, "--- PASS: TestCorpus/script/twice/echo")
-	// Other packages' writes are in flight during an update, so only a
-	// normal run's root-package check reports a temp file beside an archive.
+	want := "testdata/script/.hypercase-tmp-twice.txtar-1234 is a temp file left by a write that was cut short.\nDelete it."
+	r := s.normal("echo")
+	s.fails(r, want)
+	s.lacks(r, "TestCorpus/script/twice/echo")
 	s.passes(s.update("echo"))
 	s.done()
 }
 
+// TestArchiveNameRule: an archive whose name breaks the naming rule fails
+// the run before any case runs, in a normal run and in an update, which
+// writes nothing, whether or not the package registers the root-package
+// check.
 func TestArchiveNameRule(t *testing.T) {
 	t.Parallel()
-	s := newSandbox(t, "bad-archive-name")
-	s.fails(s.normal("echo"), `testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule`)
+	s := newSandbox(t, "basic")
+	s.write("testdata/script/Twice.txtar", []byte("An archive whose name breaks the naming rule.\n-- in/do/out/values.txt --\nA1 6\n"), "an archive whose name breaks the naming rule")
+	const want = `testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.` + "\nRename the archive."
+	s.fails(s.normal("echo"), want)
+	before := s.snapshot()
+	s.fails(s.update("no-root-check"), want)
+	s.unchanged(before)
+	s.done()
+}
+
+// TestRunListsCorpora: the run lists the inputs of each corpus it reads
+// before any case runs or anything is written. It passes over an entry
+// whose name Go ignores, macOS's .DS_Store and a directory of drafts,
+// _drafts/. A file that is no archive fails it, and so does a directory,
+// in a normal run and in an update, which writes nothing.
+func TestRunListsCorpora(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "basic")
+	s.write("testdata/script/.DS_Store", []byte("Finder's settings.\n"), "a file whose name Go ignores")
+	s.write("testdata/script/_drafts/draft.txtar", []byte("A draft.\n"), "a directory whose name Go ignores")
+	s.passes(s.normal("echo"))
+	for _, tt := range []struct{ entry, why, want string }{
+		{"testdata/script/notes.md", "a file that is no archive", "testdata/script/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't.\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it."},
+		{"testdata/script/old/twice.txtar", "a directory, with an archive in it", "testdata/script/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it."},
+	} {
+		s.write(tt.entry, []byte("An archive, or notes.\n"), tt.why)
+		r := s.normal("echo")
+		s.fails(r, tt.want)
+		s.lacks(r, "TestCorpus/script/")
+		before := s.snapshot()
+		s.fails(s.update("echo"), tt.want)
+		s.unchanged(before)
+		s.remove(tt.entry, "the entry removed again")
+	}
 	s.done()
 }
 

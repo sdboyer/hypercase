@@ -285,9 +285,11 @@ pub struct Test {
     /// The type a suite consumes, or a converter's input and product as
     /// `input -> product`.
     pub go_type: String,
-    /// A file converter, whose product is committed under
+    /// A file converter, whose product is committed under `product_dir`,
     /// `via/<converter>/`.
     pub file: bool,
+    #[serde(skip_serializing_if = "json::is_empty")]
+    pub product_dir: String,
     /// The corpus directories the test runs over, or, for a test no
     /// registry lists, which runs over none, those its cases and gaps lines
     /// name. Go: nil for a test that two registries claim over no corpus.

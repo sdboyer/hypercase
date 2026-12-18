@@ -139,12 +139,12 @@ func (r *runner) checkPerturbationRelations(t *testing.T, owned []*perturbation)
 // run on. A perturbation's is made when its archive is read, so a perturbation
 // runs once per base, outside the subtests.
 type plannedVariant struct {
-	kind, name string
-	about      []byte
-	gapsAt     string // the section that holds the variant's gaps
-	flaws      []string
-	gaps       []archive.Gap
-	committed  archive.VariantInput
+	id        archive.InputID
+	about     []byte
+	gapsAt    string // the section of the variant's gaps
+	flaws     []string
+	gaps      []archive.Gap
+	committed archive.VariantInput
 
 	// A perturbation's variant.
 	tr       *perturbation
@@ -154,8 +154,6 @@ type plannedVariant struct {
 	made     map[string][]byte // the input view the perturbation made
 	sections []archive.Section // the sections that record it
 }
-
-func (v *plannedVariant) inputName() string { return v.kind + "/" + v.name }
 
 // states says what the perturbation's variants state, for a message about
 // what one of them states.
@@ -178,15 +176,14 @@ func (r *runner) planVariants(p *plan, a *archive.Archive, base archive.Base) []
 	var vs []*plannedVariant
 	committed := map[string]archive.VariantInput{}
 	for _, v := range a.Variants() {
-		if v.Kind == archive.Perturbation {
-			committed[v.Name] = v
+		if v.ID.Kind() == archive.Perturbation {
+			committed[v.ID.Name()] = v
 			continue
 		}
 		vs = append(vs, &plannedVariant{
-			kind:      archive.Variant,
-			name:      v.Name,
+			id:        v.ID,
 			about:     v.About,
-			gapsAt:    v.Prefix() + archive.Gaps,
+			gapsAt:    v.ID.Section(archive.Gaps).String(),
 			flaws:     v.Flaws,
 			gaps:      v.Gaps,
 			committed: v,
@@ -198,8 +195,7 @@ func (r *runner) planVariants(p *plan, a *archive.Archive, base archive.Base) []
 	var view fs.FS
 	for _, tr := range trs {
 		v := &plannedVariant{
-			kind:      archive.Perturbation,
-			name:      tr.name,
+			id:        archive.PerturbationID(tr.name),
 			about:     []byte(tr.description),
 			gapsAt:    archive.Gaps,
 			committed: committed[tr.name],
@@ -285,7 +281,7 @@ func (r *runner) makeVariant(v *plannedVariant, base archive.Base, view fs.FS) {
 		v.problem, v.fix = fmt.Sprintf("%s made an input view no file tree holds: it holds %s.", tr.name, strings.Join(ns, "; ")), "Fix its jenny."
 		return
 	}
-	sections := base.VariantSections(archive.Perturbation, tr.name, files)
+	sections := base.VariantSections(archive.PerturbationID(tr.name), files)
 	if len(sections) == 0 {
 		v.problem, v.fix = fmt.Sprintf("%s made an input view equal to the base's. A variant changes the base.", tr.name), "Make its probe decline such a base."
 		return
@@ -303,7 +299,7 @@ func (r *runner) makeVariant(v *plannedVariant, base archive.Base, view fs.FS) {
 // declinedSection is the section that records why a perturbation declines
 // the base: perturbation/<name>/declined.
 func (v *plannedVariant) declinedSection() string {
-	return archive.Perturbation + "/" + v.name + "/" + archive.Declined
+	return v.id.Section(archive.Declined).String()
 }
 
 // declinedData is what the variant's declined section holds: the reason
@@ -316,9 +312,8 @@ func (v *plannedVariant) declinedData() []byte {
 // variant: its in/ and delete.
 func (v *plannedVariant) inputs(a *archive.Archive) []archive.Section {
 	var ss []archive.Section
-	prefix := archive.Perturbation + "/" + v.name + "/"
 	for _, s := range a.Sections {
-		if strings.HasPrefix(s.Name, prefix+archive.In+"/") || s.Name == prefix+archive.Delete {
+		if m, err := archive.ParseMember(s.Name); err == nil && m.Input() == v.id && (m.Top() == archive.In || m.Top() == archive.Delete) {
 			ss = append(ss, s)
 		}
 	}
@@ -330,7 +325,7 @@ func (v *plannedVariant) inputs(a *archive.Archive) []archive.Section {
 // input. base is the base's input, and shared the base's variant/* lines,
 // which mark a hand-written variant's cases.
 func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *plannedVariant, base *anInput, shared []archive.Gap, w *archiveWrites) *anInput {
-	c := r.newInput(p, pc, v.kind+"/"+v.name+"/", v.about, v.gapsAt, v.flaws, v.gaps)
+	c := r.newInput(p, pc, v.id, v.about, v.gapsAt, v.flaws, v.gaps)
 	r.ran[c.name] = true
 	c.tr = v.tr
 	if v.tr == nil {
@@ -347,7 +342,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 	var diffs string
 	switch {
 	case v.tr == nil:
-		c.setView(r, p, overlayOrigin(pc.base.VariantView(v.committed), c.prefix, v.committed.Overlay), t)
+		c.setView(r, p, overlayOrigin(pc.base.VariantView(v.committed), v.id, v.committed.Overlay), t)
 	case v.problem != "" && owner:
 		var ns notes
 		ns.add(aboutFault, v.problem, closing{advice: v.fix})
@@ -358,7 +353,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		// one runs none of the variant's cases, as if -run had left them
 		// out.
 		delete(r.ran, c.name)
-		t.Skipf("%s: the perturbation %s failed on the base, and the package that owns it reports why.", c.name, v.name)
+		t.Skipf("%s: the perturbation %s failed on the base, and the package that owns it reports why.", c.name, v.id.Name())
 	case v.declined != "":
 		r.declined(t, c, p, pc, v, owner, w)
 		return c
@@ -369,7 +364,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 		if owner {
 			r.judgeInputs(t, c, pc, v, w)
 		}
-		c.setView(r, p, madeOrigin(v, c.prefix), t)
+		c.setView(r, p, madeOrigin(v), t)
 	default:
 		// A normal run reads the inputs the archive holds.
 		view, invalid := pc.base.InputView(v.committed)
@@ -377,21 +372,21 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 			// An update reads what the perturbation makes instead, and its
 			// owner's rewrites them.
 			var ns notes
-			ns.add(aboutInputs, fmt.Sprintf("The archive's inputs for %s's variant are invalid, and no case runs on them:\n%s", v.name, problemList(invalid)), closing{claims: r.rewritesInputs(v.tr)})
+			ns.add(aboutInputs, fmt.Sprintf("The archive's inputs for %s's variant are invalid, and no case runs on them:\n%s", v.id.Name(), problemList(invalid)), closing{claims: r.rewritesInputs(v.tr)})
 			report(t, c.header(), ns, r.variantStaging(c))
 			return c
 		}
 		if owner {
 			r.judgeInputs(t, c, pc, v, w)
 		}
-		c.setView(r, p, overlayOrigin(view, c.prefix, v.committed.Overlay), t)
+		c.setView(r, p, overlayOrigin(view, v.id, v.committed.Overlay), t)
 		// A case before which converting stops on the inputs may be one the
 		// update, which stages the variant on what the perturbation makes,
 		// runs. Inputs that differ only in a delete line naming a path the
 		// base lacks give the same view, on which the update runs each case
 		// as this run does, so no failure is theirs.
 		if diffs = v.inputDiffs(pc.a); diffs != "" && !holdsExactly(view, v.made) {
-			c.state.made = madeOrigin(v, c.prefix)
+			c.state.made = madeOrigin(v)
 			stale = !owner
 		}
 	}
@@ -403,7 +398,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 	// However its cases failed, the failures may be the inputs'. Each
 	// case's notes say what the update does with it.
 	var ns notes
-	ns.add(aboutInputs, fmt.Sprintf("A case of the variant failed, and the archive's inputs for %s's variant, which a normal run reads, differ from what %s makes now:\n%s", v.name, v.name, diffs), closing{claims: r.rewritesInputs(v.tr)})
+	ns.add(aboutInputs, fmt.Sprintf("A case of the variant failed, and the archive's inputs for %s's variant, which a normal run reads, differ from what %s makes now:\n%s", v.id.Name(), v.id.Name(), diffs), closing{claims: r.rewritesInputs(v.tr)})
 	report(t, c.header(), ns, r.variantStaging(c))
 	return c
 }
@@ -466,17 +461,17 @@ func holdsExactly(view fs.FS, files map[string][]byte) bool {
 func (r *runner) judgeInputs(t *testing.T, c *anInput, pc plannedArchive, v *plannedVariant, w *archiveWrites) {
 	t.Helper()
 	if r.update {
-		w.replaceInputs(v.name, v.sections)
+		w.replaceInputs(v.id.Name(), v.sections)
 		return
 	}
 	var ns notes
 	if _, ok := pc.a.Section(v.declinedSection()); ok {
-		ns.add(aboutInputs, fmt.Sprintf("%s is written, and %s doesn't decline the base: it makes its variant.", v.declinedSection(), v.name), closing{claims: claims{Removes: v.declinedSection()}})
+		ns.add(aboutInputs, fmt.Sprintf("%s is written, and %s doesn't decline the base: it makes its variant.", v.declinedSection(), v.id.Name()), closing{claims: claims{Removes: v.declinedSection()}})
 	}
 	if !v.committed.Inputs {
-		ns.add(aboutInputs, fmt.Sprintf("%s's variant of the base isn't written: the archive holds none of its inputs.", v.name), closing{claims: claims{WritesInputs: v.name}})
+		ns.add(aboutInputs, fmt.Sprintf("%s's variant of the base isn't written: the archive holds none of its inputs.", v.id.Name()), closing{claims: claims{WritesInputs: v.id.Name()}})
 	} else if d := v.inputDiffs(pc.a); d != "" {
-		ns.add(aboutInputs, fmt.Sprintf("%s's variant of the base differs from its committed inputs:\n%s", v.name, d), closing{advice: fmt.Sprintf("If the change is intended, run %s and read the diff before committing.", r.updateCmd())})
+		ns.add(aboutInputs, fmt.Sprintf("%s's variant of the base differs from its committed inputs:\n%s", v.id.Name(), d), closing{advice: fmt.Sprintf("If the change is intended, run %s and read the diff before committing.", r.updateCmd())})
 	}
 	if len(ns) > 0 {
 		report(t, c.header(), ns, r.variantStaging(c))
@@ -495,18 +490,18 @@ func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, 
 	var ns notes
 	switch {
 	case owner && r.update:
-		w.replaceInputs(v.name, []archive.Section{{Name: v.declinedSection(), Data: v.declinedData()}})
+		w.replaceInputs(v.id.Name(), []archive.Section{{Name: v.declinedSection(), Data: v.declinedData()}})
 	case owner:
 		if ins := v.inputs(pc.a); len(ins) > 0 {
 			var names []string
 			for _, s := range ins {
 				names = append(names, s.Name)
 			}
-			ns.add(aboutInputs, fmt.Sprintf("%s %s written, and %s declines the base: %s", andList(names), isAre(len(names)), v.name, v.declined), closing{claims: claims{RemovesInputs: v.name}})
+			ns.add(aboutInputs, fmt.Sprintf("%s %s written, and %s declines the base: %s", andList(names), isAre(len(names)), v.id.Name(), v.declined), closing{claims: claims{RemovesInputs: v.id.Name()}})
 		}
 		switch g, ok := pc.a.Section(v.declinedSection()); {
 		case !ok:
-			ns.add(aboutInputs, fmt.Sprintf("%s has no golden, and %s declines the base: %s", v.declinedSection(), v.name, v.declined), closing{claims: claims{Writes: v.declinedSection()}})
+			ns.add(aboutInputs, fmt.Sprintf("%s has no golden, and %s declines the base: %s", v.declinedSection(), v.id.Name(), v.declined), closing{claims: claims{Writes: v.declinedSection()}})
 		case !bytes.Equal(g, v.declinedData()):
 			ns.add(aboutInputs, fmt.Sprintf("%s differs (-golden +got):\n%s", v.declinedSection(), strings.TrimSuffix(diff.Lines(g, v.declinedData()), "\n")), closing{advice: fmt.Sprintf("If the change is intended, run %s and read the diff before committing.", r.updateCmd())})
 		}
@@ -514,28 +509,28 @@ func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, 
 	for _, test := range p.tests {
 		g, marked := c.gap(test.name)
 		if marked {
-			ns.add(aboutGap, fmt.Sprintf("%s marks the case of %s, and %s declines the base: %s", c.gapAt(g), g.Case(), v.name, v.declined), closing{advice: "Remove the line, or fix the perturbation."})
+			ns.add(aboutGap, fmt.Sprintf("%s marks the case of %s, and %s declines the base: %s", c.gapAt(g), g.Case(), v.id.Name(), v.declined), closing{advice: "Remove the line, or fix the perturbation."})
 		}
 		for _, f := range slices.Sorted(maps.Keys(c.goldens(test.name))) {
-			ns.addFile(aboutOrphan, c.out(test.name, f), fmt.Sprintf("%s is recorded, and %s declines the base: %s", c.out(test.name, f), v.name, v.declined), closing{"If the perturbation should make the variant, fix it. If not, delete the section by hand;", claims{Leaves: c.out(test.name, f)}})
+			ns.addFile(aboutOrphan, c.out(test.name, f), fmt.Sprintf("%s is recorded, and %s declines the base: %s", c.out(test.name, f), v.id.Name(), v.declined), closing{"If the perturbation should make the variant, fix it. If not, delete the section by hand;", claims{Leaves: c.out(test.name, f)}})
 		}
 		if test.converter == nil || !test.converter.file || marked {
 			continue
 		}
-		dir := test.converter.viaDir(c.prefix)
 		if r.update {
-			w.replaceProduct(dir, nil)
+			w.replaceProduct(c.id, test.converter.name, nil)
 			continue
 		}
 		for _, f := range slices.Sorted(maps.Keys(c.product(test.converter))) {
-			ns.addFile(aboutProductOrphan, dir+f, fmt.Sprintf("%s is recorded, and %s declines the base: %s", dir+f, v.name, v.declined), closing{claims: claims{Removes: dir + f}})
+			at := c.via(test.converter, f)
+			ns.addFile(aboutProductOrphan, at, fmt.Sprintf("%s is recorded, and %s declines the base: %s", at, v.id.Name(), v.declined), closing{claims: claims{Removes: at}})
 		}
 	}
 	if len(ns) > 0 {
 		report(t, c.header(), ns, r.declinedStaging(c))
 		return
 	}
-	t.Skipf("%s: %s declines the base: %s", c.name, v.name, v.declined)
+	t.Skipf("%s: %s declines the base: %s", c.name, v.id.Name(), v.declined)
 }
 
 func isAre(n int) string {

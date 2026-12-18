@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"os"
@@ -1873,6 +1874,64 @@ func TestRowGroups(t *testing.T) {
 	}
 	if mark := eval[string](t, ctx, `getComputedStyle(document.querySelector('#matrix td.act'), '::after').content`); mark != "none" {
 		t.Errorf("an entry a click acts on has a mark in it, of the content %s, want none", mark)
+	}
+}
+
+// TestInputLabels: an input's row is named by its archive's name, or,
+// where its row group has inputs of more than one corpus, whose archives'
+// names can repeat, by the input's address, which names its corpus too.
+// So is an input only the base has.
+func TestInputLabels(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	_, m := serve(t, g, "")
+	const csvPrices, sheetPrices = "step11/testdata/csv/prices.txtar", "step11/testdata/sheet/prices.txtar"
+	ctx := tab(t)
+	labels := func() map[string]string {
+		got := map[string]string{}
+		for _, archive := range []string{csvPrices, sheetPrices} {
+			pop, _ := json.Marshal([]string{"input", archive})
+			got[archive] = eval[string](t, ctx, `(document.querySelector(`+jsString(`#matrix th.rh button.name[data-pop='`+string(pop)+`']`)+`) || {}).textContent || ''`)
+		}
+		return got
+	}
+	do(t, ctx, load(servePage(t, m)))
+	if got, want := labels(), map[string]string{csvPrices: "prices", sheetPrices: "prices"}; !maps.Equal(got, want) {
+		t.Errorf("each corpus in a row group of its own, the inputs are named %q, want %q", got, want)
+	}
+	// Given the sheet corpus's type, the csv corpus shares its row group.
+	var sheetType string
+	for _, c := range m.Corpora {
+		if c.Name == "sheet" {
+			sheetType = c.Type
+		}
+	}
+	for i := range m.Corpora {
+		if m.Corpora[i].Name == "csv" {
+			m.Corpora[i].Type = sheetType
+		}
+	}
+	m.Matrix = view.NewMatrix(m)
+	do(t, ctx, load(servePage(t, m)))
+	if got, want := labels(), map[string]string{csvPrices: "csv/prices", sheetPrices: "sheet/prices"}; !maps.Equal(got, want) {
+		t.Errorf("in a row group of two corpora, the inputs are named %q, want %q", got, want)
+	}
+	// Given that as the base, and a head without the csv corpus's prices,
+	// the input only the base has is named by its address too.
+	if err := os.Remove(filepath.Join(g.Dir, csvPrices)); err != nil {
+		t.Fatal(err)
+	}
+	_, head := serve(t, g, "")
+	for i := range head.Corpora {
+		if head.Corpora[i].Name == "csv" {
+			head.Corpora[i].Type = sheetType
+		}
+	}
+	head.Matrix = view.NewMatrix(head)
+	head.Changes = view.Compare(m, head, nil)
+	do(t, ctx, load(servePage(t, head)))
+	if got := eval[string](t, ctx, `(document.querySelector('#matrix th.rh.gone > code') || {}).textContent || ''`); got != "csv/prices" {
+		t.Errorf("in a row group of two corpora, the input only the base has is named %q, want %q", got, "csv/prices")
 	}
 }
 

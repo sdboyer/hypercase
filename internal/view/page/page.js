@@ -169,16 +169,18 @@
     changes.set(hkey(h.archive, h.test), h);
     for (const m of h.members) memberChanges.set(hkey(h.archive, h.test) + '\u0000' + m.input, m);
   }
-  // The cases the view opens, by address: each case's, at the head, and
-  // each variant's input view, by its input; and, given a base, each
-  // change's, whose input or case only the base may have.
-  const byAddress = new Map();
+  // The cases the view opens, by the address the model gives: each case's,
+  // at the head, and each variant's input view, by its input; and, given a
+  // base, each change's, whose input or case only the base may have. And
+  // the address of each, by what the view opens.
+  const byAddress = new Map(), addresses = new Map();
+  const address = (a, sel) => { if (!byAddress.has(a)) { byAddress.set(a, sel); addresses.set(JSON.stringify(sel), a); } };
   for (const r of rows.values()) {
-    byAddress.set(r.input, [r.archive, r.input, '']);
-    for (const c of r.cases) byAddress.set(c.address, [r.archive, r.input, c.test]);
+    address(r.input, [r.archive, r.input, '']);
+    for (const c of r.cases) address(c.address, [r.archive, r.input, c.test]);
   }
-  if (C) for (const h of C.hypercases) for (const m of h.members) if (!byAddress.has(m.input + '#' + h.test)) byAddress.set(m.input + '#' + h.test, [h.archive, m.input, h.test]);
-  const addressOf = sel => sel[2] ? sel[1] + '#' + sel[2] : sel[1];
+  if (C) for (const h of C.hypercases) for (const m of h.members) address(m.address, [h.archive, m.input, h.test]);
+  const addressOf = sel => addresses.get(JSON.stringify(sel));
   // The axes each hypercase, input and test expands, those with more than
   // one member, as the model says, each by its letter: an input's
   // variants, v, its paths, p, and a test's variants, t. An axis of one
@@ -278,7 +280,7 @@
   // typeHTML is a type node's name: a raw input view's corpus, or a Go
   // type's short name.
   const typeHTML = t => t && t.startsWith('raw:') ? `${fw('raw input')} ${nm(t.slice(4))}` : nm(shortType(t));
-  const alignKey = v => v.kind === 'base' ? 'base' : v.kind + '/' + v.name;
+  const alignKey = v => v.kind === 'base' ? 'base' : v.id;
   // made reports whether a variant exists: not a perturbation that
   // declined the base, whose variant is missing, or that has no variant
   // and no recorded decline.
@@ -289,10 +291,11 @@
   const opens = m => !!m.opens;
   // declared reports whether one registry alone declares a test.
   const declared = test => { const c = decls.get(test); return !!c && !!c.kind && !c.conflict; };
-  // inputLabel names an input: by its archive's name, and its corpus too
-  // where its row group has more than one corpus, whose names can repeat,
-  // given a base counting those of its inputs only the base has.
-  const inputLabel = input => { const f = inputs.get(input.archive); return (C ? manyCorpora.has(input.archive) : f && X.rows[f.g].corpora.length > 1) ? `${input.corpus}/${input.name}` : input.name; };
+  // inputLabel names an input: by its archive's name, or by its address,
+  // which names its corpus too, where its row group has more than one
+  // corpus, whose names can repeat, given a base counting those of its
+  // inputs only the base has.
+  const inputLabel = input => { const f = inputs.get(input.archive); return (C ? manyCorpora.has(input.archive) : f && X.rows[f.g].corpora.length > 1) ? input.address : input.name; };
   // declinedText is a perturbation's reason for declining the base.
   const declinedText = reason => reason ? prose(esc(reason)) : fw('no reason', '', 'its declined section gives no reason');
   // noVariantN counts an input's, or an option's, perturbations that made
@@ -361,7 +364,8 @@
     if (C) Object.assign(h, { ui: S.ui, ut: S.ut, uv: [...S.uv] });
     const q = [];
     if (S.view === 'todo') q.push('view=todo');
-    if (S.sel) {
+    // Only a case the model gives an address goes in the link.
+    if (S.sel && addressOf(S.sel)) {
       q.push('case=' + encodeURIComponent(addressOf(S.sel)));
       if (S.l) q.push('l=' + encodeURIComponent(S.l));
       if (S.r) q.push('r=' + encodeURIComponent(S.r));
@@ -532,7 +536,7 @@
           // An input only the base has stands in for itself, its variants
           // the base's.
           const gin = goneInputs.get(io.archive);
-          const input = { archive: gin.archive, corpus: gin.corpus, name: gin.name, variants: gin.variants };
+          const input = { archive: gin.archive, corpus: gin.corpus, name: gin.name, address: gin.address, variants: gin.variants };
           const vOpen = expandable('v', io.archive) && S.vo.has(io.archive);
           if (S.mode === 'align') {
             const gv = gin.variants.find(x => alignKey(x) === S.align);
@@ -1399,7 +1403,7 @@
         ['variants', `1 ${fw('base', '', 'the test itself: no format records a mutant')}`],
       ]) +
       (declared ? `<h4>${fw('outputs')}</h4>${outs(c.outputs, '')}` : '') +
-      (c.file ? `<h4>${fw('product')}</h4>${outs(c.productFiles, 'via/' + c.name + '/')}` : '');
+      (c.file ? `<h4>${fw('product')}</h4>${outs(c.productFiles, c.productDir)}` : '');
   }
   // drillPop lists the members of an input's hypercases under one or more
   // tests, those of one merged entry: each case, and why each other
@@ -1618,9 +1622,8 @@
   // path, or, for a variant's input view, the input and the variant's.
   function pathOf(row, test) {
     if (!row) return [];
-    let ids;
-    if (test) { const c = caseOf(row.input, test); ids = c && c.paths && c.paths.length ? c.paths[0] : []; }
-    else ids = ['in', ...(row.prefix ? [row.prefix.replace(/\/$/, '')] : [])];
+    if (!test) return (row.stages || []).filter(s => s.kind === 'input' || s.kind === 'variant');
+    const c = caseOf(row.input, test), ids = c && c.paths && c.paths.length ? c.paths[0] : [];
     return ids.map(id => stageIn(row, id)).filter(Boolean);
   }
   // handles returns the stages the two handles are at: the reader's,

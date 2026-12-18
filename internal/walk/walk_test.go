@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"testing/fstest"
 )
 
 // TestTestdata: Testdata calls file with each file under testdata/, in
@@ -47,6 +48,40 @@ func TestTestdata(t *testing.T) {
 	_, err = Testdata(filepath.Join(td, "missing"), nil, func(p string, d fs.DirEntry) { got = append(got, p) })
 	if !errors.Is(err, fs.ErrNotExist) || got != nil {
 		t.Errorf("Testdata of a missing directory visited %q, with the error %v; want none, and an error that it doesn't exist", got, err)
+	}
+}
+
+// TestArchivesOutside: the archives outside a set of corpora are the
+// files ending in .txtar that Testdata reaches, but those in the
+// directory of a corpus of the set or below it: one directly in
+// testdata/, one in the directory of a corpus not in the set, and one
+// two directories down from one, in the walk's order. It returns the
+// links and the error Testdata does.
+func TestArchivesOutside(t *testing.T) {
+	td := t.TempDir()
+	for _, f := range []string{"a.txtar", "grid/notes.md", "grid/z.txtar", "nested/go.mod", "nested/n.txtar", "other/o.txtar", "sheet/sub/y.txtar", "sheet/x.txtar", "sheetx/w.txtar", "x/y/v.txtar"} {
+		p := filepath.Join(td, filepath.FromSlash(f))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("sheet", filepath.Join(td, "link")); err != nil {
+		t.Fatal(err)
+	}
+	archives, links, err := ArchivesOutside(td, map[string]bool{filepath.Join(td, "other"): true}, map[string]bool{"sheet": true})
+	var got []string
+	for _, p := range archives {
+		rel, _ := filepath.Rel(td, p)
+		got = append(got, filepath.ToSlash(rel))
+	}
+	if want := []string{"a.txtar", "grid/z.txtar", "sheetx/w.txtar", "x/y/v.txtar"}; err != nil || !slices.Equal(got, want) || !slices.Equal(links, []string{filepath.Join(td, "link")}) {
+		t.Errorf("ArchivesOutside gave %q, with the links %q and the error %v; want %q, and the link", got, links, err, want)
+	}
+	if _, _, err := ArchivesOutside(filepath.Join(td, "missing"), nil, nil); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("ArchivesOutside of a missing directory gave the error %v, want one that it doesn't exist", err)
 	}
 }
 
@@ -136,5 +171,58 @@ func TestIsFile(t *testing.T) {
 		if got := IsFile(p); got != want {
 			t.Errorf("IsFile(%s) = %v, want %v", p, got, want)
 		}
+	}
+}
+
+// TestInputsEntries: what an archive's in/ tree can't carry, which
+// hypercase's own corpus, testdata/listings/, can't show. A symbolic link
+// on disk, read through os.DirFS, and one in a tree, are refused, and so
+// is a file that is not regular. A directory that doesn't exist lists no
+// input, and one that can't be listed fails as it is.
+func TestInputsEntries(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.txtar"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("a.txtar", filepath.Join(dir, "b.txtar")); err != nil {
+		t.Fatal(err)
+	}
+	// A corpus's directory that is a link to a directory of archives.
+	if err := os.Mkdir(filepath.Join(dir, "real"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "real", "a.txtar"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("real", filepath.Join(dir, "sheet")); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		what string
+		fsys fs.FS
+		dir  string
+		want string
+	}{
+		{"a link on disk", os.DirFS(dir), ".", "b.txtar is no archive a run reads: it is a symbolic link, and an archive is a regular file.\nRemove it, or replace it with a copy of what it names, if it names anything."},
+		{"a link in a tree", fstest.MapFS{"sheet/a.txtar": {}, "sheet/b.txtar": {Mode: fs.ModeSymlink}}, "sheet", "sheet/b.txtar is no archive a run reads: it is a symbolic link, and an archive is a regular file.\nRemove it, or replace it with a copy of what it names, if it names anything."},
+		{"a named pipe", fstest.MapFS{"sheet/a.txtar": {}, "sheet/b.txtar": {Mode: fs.ModeNamedPipe}}, "sheet", "sheet/b.txtar is no archive a run reads: it is not a regular file, and an archive is one.\nMove it out of the corpus's directory, or delete it."},
+		{"a corpus's directory that is a link on disk", os.DirFS(dir), "sheet", "testdata/ holds no symbolic links: sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything."},
+		{"a corpus's directory that is a link in a tree", fstest.MapFS{"real/a.txtar": {}, "sheet": {Mode: fs.ModeSymlink, Data: []byte("real")}}, "sheet", "testdata/ holds no symbolic links: sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything."},
+	} {
+		got, err := Inputs(tt.fsys, tt.dir, false)
+		var e *EntryError
+		if !errors.As(err, &e) || err.Error() != tt.want || got != nil {
+			t.Errorf("Inputs of %s listed %v, with the error %v; want none, and the error %q", tt.what, got, err, tt.want)
+		}
+	}
+
+	got, err := Inputs(fstest.MapFS{"other/a.txtar": {}}, "sheet", false)
+	if got != nil || err != nil {
+		t.Errorf("Inputs of a directory that doesn't exist listed %v, with the error %v; want none, and no error", got, err)
+	}
+	_, err = Inputs(fstest.MapFS{"sheet": {}}, "sheet", false)
+	var e *EntryError
+	if err == nil || errors.As(err, &e) {
+		t.Errorf("Inputs of a file in place of the directory gave the error %v; want the error of listing it", err)
 	}
 }
