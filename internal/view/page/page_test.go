@@ -1059,10 +1059,12 @@ type archiveFile struct {
 // passes over .git, .claude, which holds other checkouts, and whatever a
 // .gitignore in the tree ignores: a build's output, whose files the build
 // writes and removes while a test reads, and which the walk never opens.
-// Of a .gitignore, it reads the two forms of a line this repository uses:
-// a path from the file's directory, /<path>, or /<path>/ for a directory
-// only, and a name, ignored at any depth below it. Any other line is an
-// error, never a pattern misread.
+// Only the tree's own .gitignore files count, what the repository
+// declares, never .git/info/exclude or a user's excludes. Of a .gitignore,
+// it reads the two forms of a line this repository uses: a path from the
+// file's directory, /<path>, or /<path>/ for a directory only, and a name,
+// ignored at any depth below it. Any other line is an error, never a
+// pattern misread.
 func readArchives(fsys fs.FS) ([]archiveFile, error) {
 	type name struct{ dir, name string }
 	var (
@@ -1109,7 +1111,7 @@ func readArchives(fsys fs.FS) ([]archiveFile, error) {
 				switch {
 				case line == "" || strings.HasPrefix(line, "#"):
 				case rest == "" || strings.ContainsAny(rest, " \t\r*?[]\\!") || !anchored && strings.Contains(line, "/"):
-					return fmt.Errorf("%s: %q is no line readArchives reads: it reads /<path>, /<path>/ and a name with no slash, none with a space or a wildcard", path.Join(p, ".gitignore"), line)
+					return fmt.Errorf("%s: %q is no line readArchives reads: it reads /<path>, /<path>/ and a name with no slash, none with whitespace or any of * ? [ ] \\ !", path.Join(p, ".gitignore"), line)
 				case anchored && dirOnly:
 					dirPaths[path.Join(p, rest)] = true
 				case anchored:
@@ -1149,15 +1151,25 @@ func (v vanishing) ReadDir(name string) ([]fs.DirEntry, error) {
 }
 
 // TestReadArchives: readArchives reads a tree's archives but those in .git,
-// in .claude, and in what its .gitignore files ignore. It never opens an
-// ignored directory, so a directory a build removes there, as rustc removes
-// its temporary ones, is nothing to it. One removed elsewhere fails it, as
-// does a .gitignore line of a form it doesn't read.
+// in .claude, and in what its .gitignore files ignore: an anchored path,
+// file or directory; an anchored path with a trailing slash, a directory
+// only, so a file of that name is read; and a name, at any depth below its
+// .gitignore and nowhere else, not even in a directory the walk reaches
+// after it. It never opens an ignored directory, so a directory a build
+// removes there, as rustc removes its temporary ones, is nothing to it.
+// One removed elsewhere fails it, as does a .gitignore line of a form it
+// doesn't read.
 func TestReadArchives(t *testing.T) {
 	t.Parallel()
 	tree := func() fstest.MapFS {
 		return fstest.MapFS{
-			".gitignore":                  {Data: []byte("# Build output.\n.hypercase.lock\n/walkthrough/site/public/\n/rust/target/\n")},
+			".gitignore":                  {Data: []byte("# Build output.\n.hypercase.lock\n/walkthrough/site/public/\n/rust/target/\n/drop.txtar\n/kept.txtar/\nskip.txtar\n")},
+			"drop.txtar":                  {Data: []byte("drop")},
+			"kept.txtar":                  {Data: []byte("kept")},
+			"skip.txtar":                  {Data: []byte("skip")},
+			"sub/deep/skip.txtar":         {Data: []byte("skip")},
+			"zoo/local.txtar":             {Data: []byte("local")},
+			"toy/x/local.txtar":           {Data: []byte("local")},
 			"a.txtar":                     {Data: []byte("a")},
 			"sub/b.txtar":                 {Data: []byte("b")},
 			"sub/c.txt":                   {Data: []byte("c")},
@@ -1167,7 +1179,7 @@ func TestReadArchives(t *testing.T) {
 			"rust/target/g.txtar":                        {Data: []byte("g")},
 			"walkthrough/site/public/h.txtar":            {Data: []byte("h")},
 			"walkthrough/site/public.txtar":              {Data: []byte("i")},
-			"toy/.gitignore":                             {Data: []byte("/target\n")},
+			"toy/.gitignore":                             {Data: []byte("/target\nlocal.txtar\n")},
 			"toy/target/tmp/j.txtar":                     {Data: []byte("j")},
 			"target/k.txtar":                             {Data: []byte("k")},
 			"toy/testdata/.hypercase.lock":               {Data: []byte("l")},
@@ -1177,7 +1189,7 @@ func TestReadArchives(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []archiveFile{{"a.txtar", []byte("a")}, {"sub/b.txtar", []byte("b")}, {"target/k.txtar", []byte("k")}, {"walkthrough/site/public.txtar", []byte("i")}}
+	want := []archiveFile{{"a.txtar", []byte("a")}, {"kept.txtar", []byte("kept")}, {"sub/b.txtar", []byte("b")}, {"target/k.txtar", []byte("k")}, {"walkthrough/site/public.txtar", []byte("i")}, {"zoo/local.txtar", []byte("local")}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("readArchives read %q, want %q", got, want)
 	}
@@ -1195,10 +1207,10 @@ func TestReadArchives(t *testing.T) {
 }
 
 // TestTokenBudgetCorpora: no file of an archive in this repository's
-// working tree, the walkthrough's and the self-tests', comes near
-// TokenBudget: each gives at most one token for each of its bytes and one
-// more, which the budget's doc says, a quarter of the budget. It reads the
-// archives readArchives reads.
+// working tree that its .gitignore files don't ignore, the walkthrough's
+// and the self-tests', comes near TokenBudget: each gives at most one
+// token for each of its bytes and one more, which the budget's doc says, a
+// quarter of the budget. It reads the archives readArchives reads.
 func TestTokenBudgetCorpora(t *testing.T) {
 	t.Parallel()
 	archives, err := readArchives(os.DirFS("../../.."))
