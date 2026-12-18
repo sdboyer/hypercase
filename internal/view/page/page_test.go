@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"io/fs"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -1047,26 +1047,31 @@ func TestCSS(t *testing.T) {
 	}
 }
 
-// TestTokenBudgetCorpora: no file of an archive committed in this
-// repository, the walkthrough's and the self-tests', comes near
+// TestTokenBudgetCorpora: no file of an archive in this repository's
+// working tree, the walkthrough's and the self-tests', comes near
 // TokenBudget: each gives at most one token for each of its bytes and one
-// more, which the budget's doc says, a quarter of the budget.
+// more, which the budget's doc says, a quarter of the budget. The archives
+// are those git lists, tracked or not, but not ignored, and still in the
+// working tree. So the test reads nothing a build writes under an ignored
+// directory, such as rust/target, where a build can remove a file while
+// the test reads.
 func TestTokenBudgetCorpora(t *testing.T) {
 	t.Parallel()
+	const top = "../../.."
+	cmd := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.txtar")
+	cmd.Dir = top
+	list, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git ls-files in %s: %v", top, err)
+	}
 	lexed := 0
-	err := filepath.WalkDir("../../..", func(p string, d fs.DirEntry, err error) error {
+	for _, p := range strings.FieldsFunc(string(list), func(r rune) bool { return r == 0 }) {
+		data, err := os.ReadFile(filepath.Join(top, p))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
 		if err != nil {
-			return err
-		}
-		if d.IsDir() && (d.Name() == ".git" || d.Name() == ".claude") {
-			return filepath.SkipDir
-		}
-		if d.IsDir() || filepath.Ext(p) != ".txtar" {
-			return nil
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
+			t.Fatal(err)
 		}
 		for _, f := range txtar.Parse(data).Files {
 			l := lexerFor(f.Name)
@@ -1087,10 +1092,6 @@ func TestTokenBudgetCorpora(t *testing.T) {
 			}
 			lexed++
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	if lexed == 0 {
 		t.Error("no archive in the repository has a file a lexer reads")
