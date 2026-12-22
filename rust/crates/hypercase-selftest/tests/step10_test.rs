@@ -3143,19 +3143,21 @@ fn test_chain_shared() {
 /// user's cases past the converter run.
 #[test]
 fn test_chain_used_converter_reads() {
-    let mut s = sandbox("TestChainUsedConverterReads", "chain-shared");
-    // ./b's update runs first: the paths check of . reads ./b's registry,
-    // which ./b's update rewrites.
-    let r = s.run("b", "used-unregistered-b", true, &[]);
-    s.passes(&r);
-    let r = s.update("used-unowned-a-fixed", &[]);
-    s.passes(&r);
-    let r = s.normal("used-unowned-a-fixed", &[]);
-    s.passes(&r);
-    let r = s.run("b", "used-unregistered-b", false, &[]);
-    s.passes(&r);
-    s.result(&r, "export/prices/evaluate", Status::Pass);
-    s.done();
+    run("TestChainUsedConverterReads", || {
+        let mut s = sandbox("TestChainUsedConverterReads", "chain-shared");
+        // ./b's update runs first: the paths check of . reads ./b's registry,
+        // which ./b's update rewrites.
+        let r = s.run("b", "used-unregistered-b", true, &[]);
+        s.passes(&r);
+        let r = s.update("used-unowned-a-fixed", &[]);
+        s.passes(&r);
+        let r = s.normal("used-unowned-a-fixed", &[]);
+        s.passes(&r);
+        let r = s.run("b", "used-unregistered-b", false, &[]);
+        s.passes(&r);
+        s.result(&r, "export/prices/evaluate", Status::Pass);
+        s.done();
+    });
 }
 
 // TestChainSharedProjects: in an update, a package that only uses a file
