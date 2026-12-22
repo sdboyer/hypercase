@@ -13,12 +13,14 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // ownRegistry is what the package registered, as its registry records it.
 func (r *runner) ownRegistry() registry.Registry {
 	g := registry.Registry{
+		Lang:        lang.Go,
 		UpdateVar:   r.updateVar,
 		CorpusRoot:  r.root,
 		RootPackage: r.rootPackage,

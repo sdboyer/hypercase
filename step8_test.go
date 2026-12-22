@@ -2,6 +2,7 @@ package hypercase_test
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"reflect"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -34,9 +36,9 @@ func TestOutcomes(t *testing.T) {
 		{"file-detail", "passed big\n"},
 		{"error-detail", "passed saw-error\ncodes S1\nreads circular\n"},
 	} {
-		s.hasSections("testdata/script/"+c.name+".txtar", map[string]string{"out/echo/outcome": c.outcome})
+		s.hasSections("testdata/script/"+c.name+".txtar", map[string]string{"out/echo/go/outcome": c.outcome})
 	}
-	s.hasSections("testdata/script/skipped.txtar", nil, "out/echo/")
+	s.hasSections("testdata/script/skipped.txtar", nil, "out/echo/go/")
 	for _, name := range []string{"passed", "codes", "skipped", "error-detail"} {
 		s.cat("testdata/script/" + name + ".txtar")
 	}
@@ -52,10 +54,10 @@ func TestOutcomes(t *testing.T) {
 	s.passes(s.normal("outcomes"))
 
 	// The outcome is a golden.
-	s.edit("testdata/script/codes.txtar", "record another code", set("out/echo/outcome", "passed\ncodes S1\nreads circular\n"))
-	s.fails(s.normal("outcomes"), "script/codes: echo errs with two codes, one of them twice.\n    echo: Does what the input's do/ tree says.\n    out/echo/outcome differs (-golden +got):\n      passed\n    - codes S1\n    + codes S1 S2\n      reads circular")
-	s.edit("testdata/script/skipped.txtar", "record another reason", set("out/echo/outcome", "skipped no reason\n"))
-	s.fails(s.normal("outcomes"), "out/echo/outcome differs (-golden +got):\n    - skipped no reason\n    + skipped the case is for no one")
+	s.edit("testdata/script/codes.txtar", "record another code", set("out/echo/go/outcome", "passed\ncodes S1\nreads circular\n"))
+	s.fails(s.normal("outcomes"), "script/codes: echo errs with two codes, one of them twice.\n    echo: Does what the input's do/ tree says.\n    out/echo/go/outcome differs (-golden +got):\n      passed\n    - codes S1\n    + codes S1 S2\n      reads circular")
+	s.edit("testdata/script/skipped.txtar", "record another reason", set("out/echo/go/outcome", "skipped no reason\n"))
+	s.fails(s.normal("outcomes"), "out/echo/go/outcome differs (-golden +got):\n    - skipped no reason\n    + skipped the case is for no one")
 	s.done()
 }
 
@@ -66,11 +68,11 @@ func TestClassifierReadsVerdict(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "outcomes")
 	const failed, passed = "testdata/script/verdict-failed.txtar", "testdata/script/verdict-passed.txtar"
-	s.write(failed, []byte("echo's test fails, where a known gap marks the case.\n-- in/cl/failed --\nyes\n-- in/do/errorf --\nthe values are wrong\n-- gaps --\necho The values are wrong. Waits on sheets#9.\n"), "a known gap, whose classifier reads the verdict")
+	s.write(failed, []byte("echo's test fails, where a known gap marks the case.\n-- in/cl/failed --\nyes\n-- in/do/errorf --\nthe values are wrong\n-- gaps --\necho/go The values are wrong. Waits on sheets#9.\n"), "a known gap, whose classifier reads the verdict")
 	s.write(passed, []byte("echo's test passes.\n-- in/cl/failed --\nyes\n"), "a case whose classifier reads the verdict")
 	s.passes(s.update("outcomes"))
-	s.hasSections(failed, map[string]string{"out/echo/outcome": "failed saw-failure\n"})
-	s.hasSections(passed, map[string]string{"out/echo/outcome": "passed saw-pass\n"})
+	s.hasSections(failed, map[string]string{"out/echo/go/outcome": "failed saw-failure\n"})
+	s.hasSections(passed, map[string]string{"out/echo/go/outcome": "passed saw-pass\n"})
 	s.passes(s.normal("outcomes"))
 	s.done()
 }
@@ -88,17 +90,17 @@ func TestReadsStated(t *testing.T) {
 	s.write(calm, []byte("A1 is a number.\n-- in/do/out/values.txt --\nA1 1\n"), "a sheet that states no flaw")
 	s.write(both, []byte("A1 refers to itself, and B1 to C1, which the sheet doesn't have.\n-- in/do/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\ndangling\n"), "a sheet that states both flaws")
 	s.passes(s.update("judged-circular"))
-	s.hasSections(loop, map[string]string{"out/echo/outcome": "passed\nreads circular\n"})
-	s.hasSections(calm, map[string]string{"out/echo/outcome": "passed\n"})
-	s.hasSections(both, map[string]string{"out/echo/outcome": "passed\nreads circular\n"})
+	s.hasSections(loop, map[string]string{"out/echo/go/outcome": "passed\nreads circular\n"})
+	s.hasSections(calm, map[string]string{"out/echo/go/outcome": "passed\n"})
+	s.hasSections(both, map[string]string{"out/echo/go/outcome": "passed\nreads circular\n"})
 	before := map[string][]byte{loop: s.read(loop), calm: s.read(calm)}
 	r := s.normal("judged")
-	s.fails(r, "--- FAIL: TestCorpus/script/both/echo", "out/echo/outcome differs (-golden +got):\n      passed\n    - reads circular\n    + reads circular dangling")
+	s.fails(r, "--- FAIL: TestCorpus/script/both/echo", "out/echo/go/outcome differs (-golden +got):\n      passed\n    - reads circular\n    + reads circular dangling")
 	s.contains(r, "--- PASS: TestCorpus/script/loop/echo", "--- PASS: TestCorpus/script/calm/echo")
 	s.passes(s.update("judged"))
 	s.same(loop, before[loop])
 	s.same(calm, before[calm])
-	s.hasSections(both, map[string]string{"out/echo/outcome": "passed\nreads circular dangling\n"})
+	s.hasSections(both, map[string]string{"out/echo/go/outcome": "passed\nreads circular dangling\n"})
 	s.passes(s.normal("judged"))
 	s.done()
 }
@@ -113,15 +115,15 @@ func TestKnownGapStaleReads(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "empty")
 	const negative = "testdata/script/negative.txtar"
-	s.write(negative, []byte("A1 is a negative number, on which the code wrongly errs.\n-- in/do/error --\nA1: unexpected \"-\"\n-- gaps --\necho A negative number is valid, and evaluates to itself. Waits on sheets#3.\n-- out/echo/error.txt --\nA1: unexpected \"-\"\n-- out/echo/failure --\nan error, and the input states none of circular, dangling: A1: unexpected \"-\"\n-- out/echo/inputs --\nerror.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n"), "a known gap whose outcome lists flaws its input doesn't state")
+	s.write(negative, []byte("A1 is a negative number, on which the code wrongly errs.\n-- in/do/error --\nA1: unexpected \"-\"\n-- gaps --\necho/go A negative number is valid, and evaluates to itself. Waits on sheets#3.\n-- out/echo/go/error.txt --\nA1: unexpected \"-\"\n-- out/echo/go/failure --\nan error, and the input states none of circular, dangling: A1: unexpected \"-\"\n-- out/echo/go/inputs --\nerror.txt\n-- out/echo/go/outcome --\nfailed\nreads circular dangling\n"), "a known gap whose outcome lists flaws its input doesn't state")
 	stale := s.read(negative)
-	want := "out/echo/outcome differs (-committed +got):\n  failed\n- reads circular dangling\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
+	want := "out/echo/go/outcome differs (-committed +got):\n  failed\n- reads circular dangling\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
 	s.fails(s.update("judged"), want)
 	s.same(negative, stale)
 	s.fails(s.normal("judged"), want)
-	s.edit(negative, "delete the known gap's outcome", drop("out/echo/outcome"))
+	s.edit(negative, "delete the known gap's outcome", drop("out/echo/go/outcome"))
 	s.passes(s.update("judged"))
-	s.hasSections(negative, map[string]string{"out/echo/outcome": "failed\n"})
+	s.hasSections(negative, map[string]string{"out/echo/go/outcome": "failed\n"})
 	s.passes(s.normal("judged"))
 	s.done()
 }
@@ -150,16 +152,16 @@ func TestOutcomeFailures(t *testing.T) {
 			t.Errorf("the update wrote to %s, whose case failed", name)
 		}
 	}
-	s.hasSections("testdata/script/fine.txtar", map[string]string{"out/echo/outcome": "passed\n"})
+	s.hasSections("testdata/script/fine.txtar", map[string]string{"out/echo/go/outcome": "passed\n"})
 	r := s.normal("outcomes")
 	s.fails(r, want...)
 	// No update writes these cases, so no file of theirs is one to write,
 	// and a file that differs from its golden says so.
 	s.lacks(r, "has no golden")
 	clPanic := s.read("testdata/script/cl-panic.txtar")
-	s.edit("testdata/script/cl-panic.txtar", "commit a values.txt the run no longer gives", set("out/echo/values.txt", "A1 7\n"))
+	s.edit("testdata/script/cl-panic.txtar", "commit a values.txt the run no longer gives", set("out/echo/go/values.txt", "A1 7\n"))
 	r = s.normal("outcomes")
-	s.fails(r, "script/cl-panic: The classifier panics.\n    echo: Does what the input's do/ tree says.\n    echo's classifier steered panicked: classifier boom\n    Fix the classifier. An update writes nothing for this case.\n    out/echo/values.txt differs (-golden +got):\n    - A1 7\n    + A1 6\n    Fix the problems above first. An update writes nothing for this case.")
+	s.fails(r, "script/cl-panic: The classifier panics.\n    echo: Does what the input's do/ tree says.\n    echo's classifier steered panicked: classifier boom\n    Fix the classifier. An update writes nothing for this case.\n    out/echo/go/values.txt differs (-golden +got):\n    - A1 7\n    + A1 6\n    Fix the problems above first. An update writes nothing for this case.")
 	s.lacks(r, "has no golden", "If the change is intended")
 	s.write("testdata/script/cl-panic.txtar", clPanic, "restore the case")
 
@@ -170,7 +172,7 @@ func TestOutcomeFailures(t *testing.T) {
 	for _, name := range failing {
 		p := "testdata/script/" + name + ".txtar"
 		unmarked[name] = s.read(p)
-		s.edit(p, "mark the case", insert("gaps", "echo The case has an outcome. Waits on sheets#10.\n", "out/"))
+		s.edit(p, "mark the case", insert("gaps", "echo/go The case has an outcome. Waits on sheets#10.\n", "out/"))
 	}
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
@@ -187,54 +189,54 @@ func TestOutcomeFailures(t *testing.T) {
 	// whether or not a gap marks it, and the update leaves it.
 	const clError = "testdata/script/cl-error.txtar"
 	s.edit(clError, "commit the case's files, as before the classifier failed", func(a *archive.Archive) {
-		set("out/echo/outcome", "passed\n")(a)
-		set("out/echo/values.txt", "A1 6\n")(a)
+		set("out/echo/go/outcome", "passed\n")(a)
+		set("out/echo/go/values.txt", "A1 6\n")(a)
 	})
 	committed := s.read(clError)
 	clFails := "script/cl-error: The classifier fails.\n    echo: Does what the input's do/ tree says.\n    echo's classifier steered failed: no detail today\n    Fix the classifier. An update writes nothing for this case."
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
 		s.fails(r, clFails)
-		s.lacks(r, "out/echo/outcome is an output the run no longer produces", "has no golden")
+		s.lacks(r, "out/echo/go/outcome is an output the run no longer produces", "has no golden")
 	}
 	s.same(clError, committed)
-	s.edit(clError, "mark the case with a gap", insert("gaps", "echo The classifier gives a detail. Waits on sheets#10.\n", "out/"))
+	s.edit(clError, "mark the case with a gap", insert("gaps", "echo/go The classifier gives a detail. Waits on sheets#10.\n", "out/"))
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
 		s.fails(r, clFails)
-		s.lacks(r, "out/echo/outcome is no longer produced", "marks the case: \"")
+		s.lacks(r, "out/echo/go/outcome is no longer produced", "marks the case: \"")
 	}
 	s.same(clError, committed)
 
 	// A known gap no update writes still reports what its run makes that
 	// differs from what it commits, and promises no write: its problems
 	// keep an update from writing it, and so does the line that marks it.
-	known := clFails + "\n    gaps, line 1, marks the case: \"echo The classifier gives a detail. Waits on sheets#10.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n"
-	s.edit(clError, "commit a values.txt the run no longer gives", set("out/echo/values.txt", "A1 7\n"))
+	known := clFails + "\n    gaps, line 1, marks the case: \"echo/go The classifier gives a detail. Waits on sheets#10.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n"
+	s.edit(clError, "commit a values.txt the run no longer gives", set("out/echo/go/values.txt", "A1 7\n"))
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, known+"    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")
+		s.fails(r, known+"    out/echo/go/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
-	s.edit(clError, "commit only the known gap's outcome", drop("out/echo/values.txt"))
+	s.edit(clError, "commit only the known gap's outcome", drop("out/echo/go/values.txt"))
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, known+"    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")
+		s.fails(r, known+"    out/echo/go/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
 	s.edit(clError, "commit a file the run doesn't give, and the values.txt it does", func(a *archive.Archive) {
-		insert("out/echo/g.txt", "x\n", "out/echo/outcome")(a)
-		set("out/echo/values.txt", "A1 6\n")(a)
+		insert("out/echo/go/g.txt", "x\n", "out/echo/go/outcome")(a)
+		set("out/echo/go/values.txt", "A1 6\n")(a)
 	})
 	committed = s.read(clError)
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "outcomes", update)
-		s.fails(r, known+"    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")
+		s.fails(r, known+"    out/echo/go/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")
 		s.lacks(r, "the next update writes")
 	}
 	s.same(clError, committed)
@@ -271,17 +273,17 @@ func TestKnownGapOutcome(t *testing.T) {
 	s := newSandbox(t, "gaps")
 	const negative = "testdata/script/negative.txtar"
 	before := s.read(negative)
-	s.edit(negative, "drop the known gap's outcome, as before outcomes were written", drop("out/echo/outcome"))
-	s.fails(s.normal("judged"), "script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+	s.edit(negative, "drop the known gap's outcome, as before outcomes were written", drop("out/echo/go/outcome"))
+	s.fails(s.normal("judged"), "script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/go/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(negative, before)
 
 	s.edit(negative, "drop the outcome, and change the recorded error", func(a *archive.Archive) {
-		drop("out/echo/outcome")(a)
-		set("out/echo/error.txt", "A1: bad number\n")(a)
+		drop("out/echo/go/outcome")(a)
+		set("out/echo/go/error.txt", "A1: bad number\n")(a)
 	})
 	edited := s.read(negative)
-	want := "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/error.txt differs (-committed +got):"
+	want := "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/go/error.txt differs (-committed +got):"
 	r := s.normal("judged")
 	s.fails(r, want)
 	s.lacks(r, "which every case that ran has")
@@ -292,12 +294,12 @@ func TestKnownGapOutcome(t *testing.T) {
 	// writes nothing for it, and no run says to add one.
 	s.write(negative, before, "restore the known gap")
 	s.edit(negative, "drop the outcome, and give the run an undeclared output, committed too", func(a *archive.Archive) {
-		drop("out/echo/outcome")(a)
+		drop("out/echo/go/outcome")(a)
 		insert("in/do/out/zz.undeclared", "z\n", "gaps")(a)
-		set("out/echo/zz.undeclared", "z\n")(a)
+		set("out/echo/go/zz.undeclared", "z\n")(a)
 	})
 	edited = s.read(negative)
-	undeclared := "out/echo/zz.undeclared is not declared.\n    Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case."
+	undeclared := "out/echo/go/zz.undeclared is not declared.\n    Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case."
 	r = s.update("judged")
 	s.fails(r, undeclared)
 	s.lacks(r, "which every case that ran has")
@@ -322,23 +324,23 @@ func TestKnownGapOutcomeCodes(t *testing.T) {
 	s.remove("testdata/script/other-test.txtar", "remove the input whose gap fails every normal run")
 	s.edit(negative, "give the known gap an error that Codes, once supplied, gives the code S1", func(a *archive.Archive) {
 		set("in/do/error", "codes S1\n")(a)
-		set("out/echo/error.txt", "codes S1\n")(a)
-		set("out/echo/failure", "an error, and the input states none of circular, dangling: codes S1\n")(a)
+		set("out/echo/go/error.txt", "codes S1\n")(a)
+		set("out/echo/go/failure", "an error, and the input states none of circular, dangling: codes S1\n")(a)
 	})
 	edited := s.read(negative)
 	s.passes(s.update("judged"))
 	s.same(negative, edited)
 	s.passes(s.normal("judged"))
 
-	want := "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/outcome differs (-committed +got):"
+	want := "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/go/outcome differs (-committed +got):"
 	s.fails(s.update("judged-codes"), want)
 	s.same(negative, edited)
 	s.fails(s.normal("judged-codes"), want)
 
-	s.edit(negative, "drop the known gap's outcome", drop("out/echo/outcome"))
+	s.edit(negative, "drop the known gap's outcome", drop("out/echo/go/outcome"))
 	files := s.snapshot()
 	a := archive.Parse(edited)
-	set("out/echo/outcome", "failed\ncodes S1\n")(a)
+	set("out/echo/go/outcome", "failed\ncodes S1\n")(a)
 	files[negative] = a.Format()
 	s.passes(s.update("judged-codes"))
 	s.unchanged(files)
@@ -358,12 +360,12 @@ func TestKnownGapVariantOutcome(t *testing.T) {
 	const loop = "testdata/script/loop.txtar"
 	before := s.read(loop)
 	s.edit(loop, "drop the outcomes of the variants' known gaps, as before outcomes were written", func(a *archive.Archive) {
-		drop("variant/neg/out/echo/outcome")(a)
-		drop("perturbation/looped/out/echo/outcome")(a)
+		drop("variant/neg/out/echo/go/outcome")(a)
+		drop("perturbation/looped/go/out/echo/go/outcome")(a)
 	})
 	s.fails(s.normal("check-gaps"),
-		"script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    variant/neg/gaps, line 1, marks the case: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
-		"script/loop/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
+		"script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    variant/neg/gaps, line 1, marks the case: \"echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/go/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.",
+		"script/loop/perturbation/looped/go: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"perturbation/looped/go echo/go A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/go/out/echo/go/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.")
 	s.passes(s.update("check-gaps"))
 	s.same(loop, before)
 	s.passes(s.normal("check-gaps"))
@@ -384,10 +386,10 @@ func TestKnownGapOutcomeStaleInputs(t *testing.T) {
 	markGap := func(values string) func(*archive.Archive) {
 		return func(a *archive.Archive) {
 			insert("in/do/fail-on/echo", "SIX\n", "in/do/out/")(a)
-			insert("gaps", "perturbation/upper echo The values are printed once. Waits on sheets#9.\n", "out/")(a)
-			drop("perturbation/upper/out/echo/outcome")(a)
-			set("perturbation/upper/out/echo/values.txt", values)(a)
-			insert("perturbation/upper/out/echo/failure", "values.txt contains SIX\n", "perturbation/upper/out/echo/inputs")(a)
+			insert("gaps", "perturbation/upper/go echo/go The values are printed once. Waits on sheets#9.\n", "out/")(a)
+			drop("perturbation/upper/go/out/echo/go/outcome")(a)
+			set("perturbation/upper/go/out/echo/go/values.txt", values)(a)
+			insert("perturbation/upper/go/out/echo/go/failure", "values.txt contains SIX\n", "perturbation/upper/go/out/echo/go/inputs")(a)
 		}
 	}
 	const doubled = "A1 SIX\nA1 SIX\n"
@@ -397,20 +399,20 @@ func TestKnownGapOutcomeStaleInputs(t *testing.T) {
 	s.edit(twice, "mark upper's echo case as a known gap as before outcomes were written, with the values the changed jenny's variant gives", markGap(doubled))
 	s.passes(s.update("tr-jenny"))
 	s.hasSections(twice, map[string]string{
-		"perturbation/upper/in/do/out/values.txt": doubled,
-		"perturbation/upper/out/echo/outcome":     "failed\n",
-		"perturbation/upper/out/echo/values.txt":  doubled,
+		"perturbation/upper/go/in/do/out/values.txt":   doubled,
+		"perturbation/upper/go/out/echo/go/outcome":    "failed\n",
+		"perturbation/upper/go/out/echo/go/values.txt": doubled,
 	})
 	s.passes(s.normal("tr-jenny"))
 
 	// The known gap commits what the old inputs gave.
 	s.write(twice, settled, "restore the settled archive")
 	s.edit(twice, "mark upper's echo case as a known gap as before outcomes were written, with the values the old inputs give", markGap("A1 SIX\n"))
-	s.fails(s.update("tr-jenny"), "gaps, line 1, marks the case: \"perturbation/upper echo The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/out/echo/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX")
+	s.fails(s.update("tr-jenny"), "gaps, line 1, marks the case: \"perturbation/upper/go echo/go The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/go/out/echo/go/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX")
 	s.hasSections(twice, map[string]string{
-		"perturbation/upper/in/do/out/values.txt": doubled,
-		"perturbation/upper/out/echo/values.txt":  "A1 SIX\n",
-	}, "perturbation/upper/out/echo/outcome")
+		"perturbation/upper/go/in/do/out/values.txt":   doubled,
+		"perturbation/upper/go/out/echo/go/values.txt": "A1 SIX\n",
+	}, "perturbation/upper/go/out/echo/go/outcome")
 	s.done()
 }
 
@@ -427,14 +429,14 @@ func TestMarkedRanNothing(t *testing.T) {
 			s.remove("testdata/script/"+a+".txtar", "leave yes, which echo runs on")
 		}
 		const gapped = "testdata/script/gapped.txtar"
-		s.write(gapped, []byte("The probe now says no to a case a gap marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n"), "a case a gap marks, which the probe now skips")
+		s.write(gapped, []byte("The probe now says no to a case a gap marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho/go A1 should be 7. Waits on sheets#13.\n-- out/echo/go/outcome --\npassed\n"), "a case a gap marks, which the probe now skips")
 		before := s.read(gapped)
 		skipped := "gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\n    Remove the line, or fix the probe."
 		s.fails(s.update("probe"), skipped)
 		s.same(gapped, before)
 		r := s.normal("probe")
 		s.fails(r, skipped)
-		s.lacks(r, "out/echo/outcome differs")
+		s.lacks(r, "out/echo/go/outcome differs")
 		s.done()
 	})
 	t.Run("stopped", func(t *testing.T) {
@@ -444,8 +446,8 @@ func TestMarkedRanNothing(t *testing.T) {
 		s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the converters run on as they should")
 		s.passes(s.update("tr-ladder-eval"))
 		s.edit(twice, "mark looped's stopped case, and record another outcome for it", func(a *archive.Archive) {
-			insert("gaps", "perturbation/looped evaluate Waits on sheets#9.\n", "out/")(a)
-			set("perturbation/looped/out/evaluate/outcome", "passed\n")(a)
+			insert("gaps", "perturbation/looped/go evaluate/go Waits on sheets#9.\n", "out/")(a)
+			set("perturbation/looped/go/out/evaluate/go/outcome", "passed\n")(a)
 		})
 		before := s.read(twice)
 		stopped := "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing."
@@ -453,7 +455,7 @@ func TestMarkedRanNothing(t *testing.T) {
 		s.same(twice, before)
 		r := s.normal("tr-ladder-eval")
 		s.fails(r, stopped)
-		s.lacks(r, "perturbation/looped/out/evaluate/outcome differs")
+		s.lacks(r, "perturbation/looped/go/out/evaluate/go/outcome differs")
 		s.done()
 	})
 }
@@ -465,7 +467,7 @@ func TestOutcomeClash(t *testing.T) {
 	s := newSandbox(t, "file-dir")
 	const clash = "testdata/script/clash.txtar"
 	s.write(clash, []byte("echo writes a file under outcome/.\n-- in/do/out/outcome/x --\nx\n"), "a case whose output is outcome/x")
-	s.fails(s.update("nested"), "script/clash: echo writes a file under outcome/.\n    echo: Does what the input's do/ tree says.\n    out/echo/outcome can't be held in an archive: the section is also the directory of out/echo/outcome/x.\n    Fix the code. An update writes nothing for this case.")
+	s.fails(s.update("nested"), "script/clash: echo writes a file under outcome/.\n    echo: Does what the input's do/ tree says.\n    out/echo/go/outcome can't be held in an archive: the section is also the directory of out/echo/go/outcome/x.\n    Fix the code. An update writes nothing for this case.")
 	s.hasSections(clash, nil, "out/")
 	s.done()
 }
@@ -479,16 +481,16 @@ func TestVariantOutcomes(t *testing.T) {
 	s := newSandbox(t, "perturbations")
 	s.passes(s.update("perturbations"))
 	s.hasSections(twice, map[string]string{
-		"out/echo/outcome":                       "passed\n",
-		"perturbation/looped/out/echo/error.txt": "A1 -> A1: cycle\n",
-		"perturbation/looped/out/echo/outcome":   "passed\nreads circular\n",
-		"perturbation/upper/out/echo/outcome":    "passed\n",
+		"out/echo/go/outcome":                          "passed\n",
+		"perturbation/looped/go/out/echo/go/error.txt": "A1 -> A1: cycle\n",
+		"perturbation/looped/go/out/echo/go/outcome":   "passed\nreads circular\n",
+		"perturbation/upper/go/out/echo/go/outcome":    "passed\n",
 	})
 	s.hasSections("testdata/script/errs.txtar", map[string]string{
-		"perturbation/upper/out/echo/error.txt": "A1 -> A1: cycle\n",
-		"perturbation/upper/out/echo/outcome":   "passed\nreads circular\n",
-		"perturbation/looped/declined":          "the base's do/ tree already errs\n",
-	}, "perturbation/looped/")
+		"perturbation/upper/go/out/echo/go/error.txt": "A1 -> A1: cycle\n",
+		"perturbation/upper/go/out/echo/go/outcome":   "passed\nreads circular\n",
+		"perturbation/looped/go/declined":             "the base's do/ tree already errs\n",
+	}, "perturbation/looped/go/")
 	s.done()
 }
 
@@ -501,15 +503,15 @@ func TestStoppedPerturbationVariant(t *testing.T) {
 	s.remove("testdata/script/errs.txtar", "leave twice, whose inputs the converters run on as they should")
 	s.remove("testdata/script/garbled.txtar", "leave twice, whose inputs the converters run on as they should")
 	s.passes(s.update("tr-ladder-eval"))
-	s.hasSections(twice, map[string]string{"perturbation/looped/out/evaluate/outcome": "stopped resolve\n"})
+	s.hasSections(twice, map[string]string{"perturbation/looped/go/out/evaluate/go/outcome": "stopped resolve\n"})
 	s.edit(twice, "mark looped's stopped case, and record a file for it", func(a *archive.Archive) {
-		insert("gaps", "perturbation/looped evaluate Waits on sheets#9.\n", "out/")(a)
-		insert("perturbation/looped/out/evaluate/a.txt", "a\n", "perturbation/looped/out/evaluate/outcome")(a)
+		insert("gaps", "perturbation/looped/go evaluate/go Waits on sheets#9.\n", "out/")(a)
+		insert("perturbation/looped/go/out/evaluate/go/a.txt", "a\n", "perturbation/looped/go/out/evaluate/go/outcome")(a)
 	})
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
 		"gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\n    Remove the line, or fix the converter or looped's jenny, which makes the variant.",
-		"perturbation/looped/out/evaluate/a.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\n    If the case should run, fix the converter or looped's jenny, which makes the variant. If not, delete the section by hand;")
+		"perturbation/looped/go/out/evaluate/go/a.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\n    If the case should run, fix the converter or looped's jenny, which makes the variant. If not, delete the section by hand;")
 	s.lacks(r, "fix the converter or the input", "out of their place")
 	s.done()
 }
@@ -529,13 +531,13 @@ func TestStoppedStalePerturbationVariant(t *testing.T) {
 	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
 	s.passes(s.update("tr-ladder-eval"))
 	clean := s.read(twice)
-	s.edit(twice, "upper's committed inputs hold a resolve/error upper doesn't make", insert("perturbation/upper/in/resolve/error", "A1 -> A1: cycle\n", "perturbation/upper/out/"))
+	s.edit(twice, "upper's committed inputs hold a resolve/error upper doesn't make", insert("perturbation/upper/go/in/resolve/error", "A1 -> A1: cycle\n", "perturbation/upper/go/out/"))
 	why := "it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds"
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
-		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/resolve/error is no longer made",
-		"perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the case, if anything, is its run's.",
-		"perturbation/upper/out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
+		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/go/in/resolve/error is no longer made",
+		"perturbation/upper/go/out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". What it writes for the case, if anything, is its run's.",
+		"perturbation/upper/go/out/evaluate/go/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+why+". Delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("tr-ladder-eval"))
 	s.same(twice, clean)
@@ -555,11 +557,11 @@ func TestOrphanStalePerturbationVariant(t *testing.T) {
 	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
 	s.passes(s.update("tr-ladder-eval"))
 	clean := s.read(twice)
-	s.edit(twice, "a stale delete hides evaluate/out/values.txt from upper's variant", insert("perturbation/upper/delete", "evaluate/out/values.txt\n", "perturbation/upper/out/"))
+	s.edit(twice, "a stale delete hides evaluate/out/values.txt from upper's variant", insert("perturbation/upper/go/delete", "evaluate/out/values.txt\n", "perturbation/upper/go/out/"))
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
-		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/delete is no longer made",
-		"perturbation/upper/out/evaluate/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.")
+		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/go/delete is no longer made",
+		"perturbation/upper/go/out/evaluate/go/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("tr-ladder-eval"))
 	s.same(twice, clean)
@@ -580,17 +582,17 @@ func TestOrphanSameViewPerturbationVariant(t *testing.T) {
 	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
 	s.passes(s.update("tr-ladder-eval"))
 	s.edit(twice, "upper's committed inputs delete a path the base lacks, and evaluate's case of upper's variant commits a stray file", func(a *archive.Archive) {
-		insert("perturbation/upper/delete", "nothing/here\n", "perturbation/upper/out/")(a)
-		insert("perturbation/upper/out/evaluate/stray.txt", "a stray\n", "perturbation/upper/out/evaluate/values.txt")(a)
+		insert("perturbation/upper/go/delete", "nothing/here\n", "perturbation/upper/go/out/")(a)
+		insert("perturbation/upper/go/out/evaluate/go/stray.txt", "a stray\n", "perturbation/upper/go/out/evaluate/go/values.txt")(a)
 	})
-	orphan := "perturbation/upper/out/evaluate/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	orphan := "perturbation/upper/go/out/evaluate/go/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
-		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/delete is no longer made",
+		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/go/delete is no longer made",
 		orphan)
 	s.lacks(r, "on another value")
 	s.fails(s.update("tr-ladder-eval"), orphan)
-	s.hasSections(twice, map[string]string{"perturbation/upper/out/evaluate/stray.txt": "a stray\n"}, "perturbation/upper/delete")
+	s.hasSections(twice, map[string]string{"perturbation/upper/go/out/evaluate/go/stray.txt": "a stray\n"}, "perturbation/upper/go/delete")
 	s.done()
 }
 
@@ -608,13 +610,13 @@ func TestSkippedStalePerturbationVariant(t *testing.T) {
 	s.edit(twice, "evaluate writes a file", set("in/evaluate/out/values.txt", "a1 six\n"))
 	s.passes(s.update("tr-ladder-eval"))
 	clean := s.read(twice)
-	s.edit(twice, "upper's committed inputs hold an evaluate/probe upper doesn't make", insert("perturbation/upper/in/evaluate/probe", "a stale reason\n", "perturbation/upper/out/"))
+	s.edit(twice, "upper's committed inputs hold an evaluate/probe upper doesn't make", insert("perturbation/upper/go/in/evaluate/probe", "a stale reason\n", "perturbation/upper/go/out/"))
 	runs := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds."
 	r := s.normal("tr-ladder-eval")
 	s.fails(r,
-		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/evaluate/probe is no longer made",
-		"perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n"+runs+" What it writes for the case, if anything, is its run's.",
-		"perturbation/upper/out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n"+runs+" Delete nothing by hand before it has run.")
+		"upper's variant of the base differs from its committed inputs:\nperturbation/upper/go/in/evaluate/probe is no longer made",
+		"perturbation/upper/go/out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n"+runs+" What it writes for the case, if anything, is its run's.",
+		"perturbation/upper/go/out/evaluate/go/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n"+runs+" Delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("tr-ladder-eval"))
 	s.same(twice, clean)
@@ -673,10 +675,10 @@ func TestChecks(t *testing.T) {
 
 	// A check reads committed files: a hand edit to an outcome moves the
 	// findings, as well as failing the case.
-	s.edit(twice, "record another outcome by hand", set("out/echo/outcome", "passed\nreads circular\n"))
+	s.edit(twice, "record another outcome by hand", set("out/echo/go/outcome", "passed\nreads circular\n"))
 	r := s.normal("tr-checks")
-	s.fails(r, "out/echo/outcome differs (-golden +got):", "testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):",
-		"- script/twice echo: passed; the suite echo of .", "+ script/twice echo: passed; reads circular; the suite echo of .")
+	s.fails(r, "out/echo/go/outcome differs (-golden +got):", "testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):",
+		"- script/twice echo/go: passed; the suite echo of .", "+ script/twice echo/go: passed; reads circular; the suite echo of .")
 	s.passes(s.update("tr-checks"))
 	s.passes(s.normal("tr-checks"))
 
@@ -694,9 +696,9 @@ func TestChecks(t *testing.T) {
 	// the checks read the variant's cases as committed, and the owner's
 	// run fails on the section.
 	settled := s.read(twice)
-	s.edit(twice, "write a declined section beside looped's inputs", insert("perturbation/looped/declined", "x\n", "perturbation/looped/out/"))
+	s.edit(twice, "write a declined section beside looped's inputs", insert("perturbation/looped/go/declined", "x\n", "perturbation/looped/go/out/"))
 	r = s.normal("tr-checks")
-	s.fails(r, "perturbation/looped/declined is written, and looped doesn't decline the base: it makes its variant.")
+	s.fails(r, "perturbation/looped/go/declined is written, and looped doesn't decline the base: it makes its variant.")
 	s.lacks(r, "the corpus check cases's findings, differs")
 	s.same("testdata/checks/cases.txt", findings)
 	s.write(twice, settled, "remove the section")
@@ -705,22 +707,22 @@ func TestChecks(t *testing.T) {
 	// no corpus type lists, or one its perturbation declines for the
 	// flaws the base states, where the archive records no decline.
 	before := s.read(twice)
-	s.edit(twice, "leave the cases of a perturbation no corpus type lists", insert("perturbation/gone/out/echo/outcome", "passed\n", "perturbation/looped/"))
-	gone := "can't read its cases: testdata/script/twice.txtar holds perturbation/gone, and no corpus type of testdata/script/ lists a perturbation named gone\n    Fix what the message names. No check runs, and an update writes no findings."
+	s.edit(twice, "leave the cases of a perturbation no corpus type lists", insert("perturbation/gone/go/out/echo/go/outcome", "passed\n", "perturbation/looped/go/"))
+	gone := "can't read its cases: testdata/script/twice.txtar holds perturbation/gone/go, and no corpus type of testdata/script/ in a go registry lists a perturbation named gone\n    Fix what the message names. No check runs, and an update writes no findings."
 	for _, update := range []bool{false, true} {
 		s.fails(s.run(".", "tr-checks", update), "the corpus check alters "+gone, "the corpus check cases "+gone, "the corpus check unsorted "+gone)
 		s.same("testdata/checks/cases.txt", findings)
 	}
 	s.write(twice, before, "remove the perturbation's cases")
 	s.edit(twice, "state a flaw each perturbation declines", insert("flaws", "malformed\n", "out/"))
-	declined := "can't read its cases: testdata/script/twice.txtar holds perturbation/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
+	declined := "can't read its cases: testdata/script/twice.txtar holds perturbation/looped/go, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
 	s.fails(s.normal("tr-checks"), "the corpus check alters "+declined, "the corpus check cases "+declined, "the corpus check unsorted "+declined)
 	s.same("testdata/checks/cases.txt", findings)
 	// A declined section beside the variant's inputs records no decline
 	// either, and the failure says so.
 	unrecorded := s.read(twice)
-	s.edit(twice, "write a declined section beside looped's inputs", insert("perturbation/looped/declined", "the base states malformed, which looped neither gives nor keeps\n", "perturbation/looped/out/"))
-	beside := "can't read its cases: testdata/script/twice.txtar holds perturbation/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive's declined section sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
+	s.edit(twice, "write a declined section beside looped's inputs", insert("perturbation/looped/go/declined", "the base states malformed, which looped neither gives nor keeps\n", "perturbation/looped/go/out/"))
+	beside := "can't read its cases: testdata/script/twice.txtar holds perturbation/looped/go, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive's declined section sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings."
 	s.fails(s.normal("tr-checks"), "the corpus check alters "+beside, "the corpus check cases "+beside, "the corpus check unsorted "+beside)
 	s.same("testdata/checks/cases.txt", findings)
 	s.write(twice, unrecorded, "remove the section")
@@ -729,13 +731,13 @@ func TestChecks(t *testing.T) {
 	// sections are orphans, which the run fails on until a person deletes
 	// them.
 	r = s.update("tr-checks")
-	s.fails(r, "perturbation/looped/out/echo/outcome is recorded, and looped declines the base: the base states malformed, which looped neither gives nor keeps")
+	s.fails(r, "perturbation/looped/go/out/echo/go/outcome is recorded, and looped declines the base: the base states malformed, which looped neither gives nor keeps")
 	s.lacks(r, "can't read its cases")
 	s.hasSections(twice, map[string]string{
-		"perturbation/looped/declined": "the base states malformed, which looped neither gives nor keeps\n",
-		"perturbation/upper/declined":  "the base states malformed, which upper neither gives nor keeps\n",
+		"perturbation/looped/go/declined": "the base states malformed, which looped neither gives nor keeps\n",
+		"perturbation/upper/go/declined":  "the base states malformed, which upper neither gives nor keeps\n",
 	})
-	if cases := string(s.read("testdata/checks/cases.txt")); strings.Contains(cases, "script/twice/perturbation/") || !strings.Contains(cases, "script/twice echo:") {
+	if cases := string(s.read("testdata/checks/cases.txt")); strings.Contains(cases, "script/twice/perturbation/") || !strings.Contains(cases, fmt.Sprintf("script/twice %s:", goTest("echo"))) {
 		t.Errorf("the cases check should list twice's base case, and none of its declined variants:\n%s", cases)
 	}
 	s.done()
@@ -758,9 +760,9 @@ func TestCheckGaps(t *testing.T) {
 		edit         func(*archive.Archive)
 		kase         string
 	}{
-		{"negative", "remove the line that marks the base's case", drop("gaps"), "script/negative echo"},
-		{"loop", "remove the line that marks the hand-written variant's case", drop("variant/neg/gaps"), "script/loop/variant/neg echo"},
-		{"loop", "remove the base's line that marks looped's case", drop("gaps"), "script/loop/perturbation/looped echo"},
+		{"negative", "remove the line that marks the base's case", drop("gaps"), "script/negative echo/go"},
+		{"loop", "remove the line that marks the hand-written variant's case", drop("variant/neg/gaps"), "script/loop/variant/neg echo/go"},
+		{"loop", "remove the base's line that marks looped's case", drop("gaps"), "script/loop/perturbation/looped/go echo/go"},
 	} {
 		p := "testdata/script/" + tt.archive + ".txtar"
 		before := s.read(p)
@@ -780,16 +782,64 @@ func TestCheckSharedGaps(t *testing.T) {
 	s := newSandbox(t, "check-gaps")
 	const negative = "testdata/script/negative.txtar"
 	s.edit(negative, "a variant that keeps the base's gap, which a variant/* line marks", func(a *archive.Archive) {
-		set("gaps", "echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* echo A negative number beside a formula is valid. Waits on sheets#3.\n")(a)
+		set("gaps", "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* echo/go A negative number beside a formula is valid. Waits on sheets#3.\n")(a)
 		insert("variant/doubled/about", "B1 doubles A1, and the code errs on A1 as on the base.\n", "perturbation/")(a)
 		insert("variant/doubled/in/do/out/b.txt", "b1 is twice a1\n", "perturbation/")(a)
 	})
 	s.passes(s.update("check-gaps"))
 	s.passes(s.normal("check-gaps"))
 	s.cat("testdata/checks/located.txt")
-	if got := string(s.read("testdata/checks/located.txt")); !strings.Contains(got, "script/negative/variant/doubled echo is a known gap: A negative number beside a formula is valid. Waits on sheets#3.\n") || strings.Contains(got, "variant/dangling") {
+	if got := string(s.read("testdata/checks/located.txt")); !strings.Contains(got, "script/negative/variant/doubled echo/go is a known gap: A negative number beside a formula is valid. Waits on sheets#3.\n") || strings.Contains(got, "variant/dangling") {
 		t.Errorf("the findings don't give doubled's case the variant/* line's text, and dangling's none:\n%s", got)
 	}
+	s.done()
+}
+
+// TestOtherLanguageSections: an archive may have the sections of another
+// language's hypercase: its tests' outputs, a perturbation's variant it
+// made, and gaps lines that name its tests. The Go hypercase runs none of
+// those cases: its looped variant reads its own inputs, not the Rust
+// variant's, which differ. No gaps line of another language's tests marks
+// a case of its own: a variant/* line of Rust's echo leaves Go's echo case
+// of a hand-written variant that fails as the base's does unmarked, and
+// failing. The update writes its own sections, here none it hasn't, and
+// leaves the others byte for byte. With no registry of that language under the root, the
+// root-package check and the corpus checks report them as no registry's.
+// How the hypercases of two languages share one corpus waits on
+// hypercase#212.
+func TestOtherLanguageSections(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "check-gaps")
+	const loop, negative = "testdata/script/loop.txtar", "testdata/script/negative.txtar"
+	echo, looped := archive.NewTestID("echo", "rust"), archive.PerturbationID("looped", "rust")
+	base, neg, doubled := archive.InputID{}, archive.VariantID("neg"), archive.VariantID("doubled")
+	rust := map[string]string{
+		base.Out(echo, archive.OutcomeFile).String():   "passed\n",
+		base.Out(echo, "values.txt").String():          "A1 one\n",
+		neg.Out(echo, archive.OutcomeFile).String():    "failed\n",
+		looped.In("do/error").String():                 "cycle: A1 -> A1\n",
+		looped.Out(echo, archive.OutcomeFile).String(): "failed\nreads circular\n",
+	}
+	s.edit(loop, "sections the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them", func(a *archive.Archive) {
+		for name, data := range rust {
+			set(name, data)(a)
+		}
+		set(neg.Section(archive.Gaps).String(), fmt.Sprintf("%s A negative number is valid, and evaluates to itself. Waits on sheets#3.\n%s A negative number is valid, and evaluates to itself. Waits on sheets#3.\n", goTest("echo"), echo))(a)
+		set(base.Section(archive.Gaps).String(), fmt.Sprintf("%s %s A cycle's error starts with the cell where it starts. Waits on sheets#4.\n%s %s A cycle's error starts with the cell where it starts. Waits on sheets#4.\n", archive.PerturbationID("looped", lang.Go), goTest("echo"), looped, echo))(a)
+		*a = *a.Place()
+	})
+	const sharedGaps = "%[1]s A negative number is valid, and evaluates to itself. Waits on sheets#3.\n%[2]s A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* %[2]s A negative number beside a formula is valid. Waits on sheets#3.\n"
+	s.edit(negative, "a variant that keeps the base's failure, and lines of Rust's echo, a variant/* line among them", func(a *archive.Archive) {
+		set(base.Section(archive.Gaps).String(), fmt.Sprintf(sharedGaps, goTest("echo"), echo))(a)
+		set(doubled.Section(archive.About).String(), "B1 doubles A1, and the code errs on A1 as on the base.\n")(a)
+		set(doubled.In("do/out/b.txt").String(), "b1 is twice a1\n")(a)
+		*a = *a.Place()
+	})
+	loopEdited, negativeEdited := s.read(loop), s.read(negative)
+	s.fails(s.update("check-gaps"))
+	s.same(loop, loopEdited)
+	s.same(negative, negativeEdited)
+	s.fails(s.normal("check-gaps"))
 	s.done()
 }
 
@@ -839,7 +889,7 @@ func TestCheckPaths(t *testing.T) {
 	s.passes(s.normal("two-types-paths"))
 	const reg, findings = "testdata/hypercase.json", "testdata/checks/paths.txt"
 	s.cat(findings)
-	const want = "grid format: through grid-parse\ngrid grid-parse: through no converter\nscript format: through parse\nscript parse: through no converter\n"
+	const want = "grid format/go: through grid-parse/go\ngrid grid-parse/go: through no converter\nscript format/go: through parse/go\nscript parse/go: through no converter\n"
 	if got := string(s.read(findings)); got != want {
 		t.Errorf("the cases' paths are\n%s\nwant\n%s", got, want)
 	}
@@ -866,7 +916,7 @@ func TestCheckPaths(t *testing.T) {
 		"testdata/hypercase.json differs from what the package registers (-committed +registered):",
 		"-             \"grid-parse\"\n+             \"parse\"",
 		"testdata/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
-		"- script format: through parse\n+ script format: grid-parse has no case of script/a\n+ script format: through grid-parse")
+		"- script format/go: through parse/go\n+ script format/go: grid-parse/go has no case of script/a\n+ script format/go: through grid-parse/go")
 	s.write(reg, clean, "restore it")
 	s.passes(s.normal("two-types-paths"))
 	s.done()
@@ -884,7 +934,7 @@ func TestCheckPathGaps(t *testing.T) {
 	gapped := func(name string, tests ...string) {
 		var gaps, fails strings.Builder
 		for _, c := range tests {
-			gaps.WriteString(c + " The script is one " + c + " should treat otherwise. Waits on sheets#5.\n")
+			fmt.Fprintf(&gaps, "%s The script is one %s should treat otherwise. Waits on sheets#5.\n", archive.NewTestID(c, lang.Go), c)
 			fails.WriteString("-- in/" + c + "/errorf --\n" + c + " treats the script wrongly\n")
 		}
 		s.write("testdata/script/"+name+".txtar", []byte("A script whose cases of "+strings.Join(tests, " and ")+" a gap marks, and whose tests fail on it.\n"+fails.String()+"-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n"+gaps.String()),
@@ -899,12 +949,12 @@ func TestCheckPathGaps(t *testing.T) {
 	const findings = "testdata/checks/page.txt"
 	s.cat(findings)
 	const want = "script/fine: shown\n" +
-		"script/gapped-both: left out, built through the known gaps of resolve, parse\n" +
+		"script/gapped-both: left out, built through the known gaps of resolve/go, parse/go\n" +
 		"script/gapped-calc: shown\n" +
 		"script/gapped-evaluate: left out, a known gap\n" +
 		"script/gapped-format: shown\n" +
-		"script/gapped-parse: left out, built through the known gaps of parse\n" +
-		"script/gapped-resolve: left out, built through the known gaps of resolve\n" +
+		"script/gapped-parse: left out, built through the known gaps of parse/go\n" +
+		"script/gapped-resolve: left out, built through the known gaps of resolve/go\n" +
 		"script/noisy: shown\n"
 	if got := string(s.read(findings)); got != want {
 		t.Errorf("the page is\n%s\nwant\n%s", got, want)

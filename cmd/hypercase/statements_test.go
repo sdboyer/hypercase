@@ -1,10 +1,13 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 )
@@ -63,10 +66,12 @@ func TestPageStatements(t *testing.T) {
 			if s == registry.InputsPositions {
 				continue // a product file never takes its ranges from Positions
 			}
-			converter.ProductFiles = append(converter.ProductFiles, registry.Output{Pattern: "sheet/" + s + "-*", Description: "A product file.", Inputs: s})
-			wants = append(wants, want{"csv", converter.Name, "via/" + converter.Name + "/sheet/" + s + "-*", statementSentence(s, supplied)})
+			product := fmt.Sprintf("sheet/%s-*", s)
+			converter.ProductFiles = append(converter.ProductFiles, registry.Output{Pattern: product, Description: "A product file.", Inputs: s})
+			wants = append(wants, want{"csv", converter.Name, archive.InputID{}.Via(archive.NewTestID(converter.Name, lang.Go), product).String(), statementSentence(s, supplied)})
 		}
 		reg := registry.Registry{
+			Lang:      lang.Go,
 			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), RootPackage: supplied, Positions: supplied,
 			Types: []registry.Type{csv, sheet}, Converters: []registry.Converter{converter}, Suites: []registry.Suite{suite},
 		}
@@ -77,6 +82,7 @@ func TestPageStatements(t *testing.T) {
 	// records Positions supplied.
 	moved := func(positions bool, outputs ...registry.Output) string {
 		return string(registry.Registry{
+			Lang:      lang.Go,
 			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), Positions: positions, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
 		}.Marshal())
@@ -93,7 +99,7 @@ func TestPageStatements(t *testing.T) {
 	page := ok(t, g, "", "report", c[0], c[1])
 	for _, w := range wants {
 		desc := section(t, page, `<section class="corpus" id="describe-`+w.corpus+`">`, "</section>")
-		item := section(t, section(t, desc, "<dt>"+w.test+"</dt>", "</dd>"), "<li><code>"+w.pattern+"</code>", "</li>")
+		item := section(t, section(t, desc, fmt.Sprintf("<dt>%s</dt>", archive.NewTestID(w.test, lang.Go)), "</dd>"), "<li><code>"+w.pattern+"</code>", "</li>")
 		holds(t, w.pattern+"'s description", item, `<span class="statement">`+strings.ReplaceAll(w.sentence, "'", "&#39;")+`</span>`)
 	}
 }
@@ -153,8 +159,8 @@ func TestInputLinesKept(t *testing.T) {
 			"testdata/hypercase.json":   string(supplied.Marshal()),
 			"p/testdata/hypercase.json": string(unsupplied.Marshal()),
 			"q/testdata/hypercase.json": string(converter.Marshal()),
-			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) +
-				"-- via/import/sheet/A1 --\n" + v,
+			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) +
+				"-- via/import/go/sheet/A1 --\n" + v,
 		}
 		for name, data := range archives(v) {
 			revs[i]["testdata/sheet/"+name+".txtar"] = data
@@ -173,7 +179,7 @@ func TestInputLinesKept(t *testing.T) {
 	holds(t, "all-kept evaluate's change", change(t, page, "sheet/all-kept", "evaluate"),
 		`<p class="map">At <span class="rev">`+c[1]+`</span>: all inputs.</p>`+"\n"+at+`error.txt takes its ranges from Positions`)
 	holds(t, "product import's change", change(t, page, "csv/product", "import"),
-		`<p class="map">At <span class="rev">`+c[1]+`</span>: no ranges.</p>`+"\n"+at+`via/import/sheet/A1&#39;s declaration states no source of ranges`+tail)
+		`<p class="map">At <span class="rev">`+c[1]+`</span>: no ranges.</p>`+"\n"+at+`via/import/go/sheet/A1&#39;s declaration states no source of ranges`+tail)
 	holds(t, "kept-bad calc's change", change(t, page, "sheet/kept-bad", "calc"),
 		`<details class="inputs"><summary>input lines</summary>`+"\n"+at+`kept.txt&#39;s declaration states no source of ranges`+tail+"\n</details>")
 	for _, kase := range [][2]string{{"sheet/supplied", "calc"}, {"sheet/plain", "evaluate"}, {"sheet/dup", "calc"}} {

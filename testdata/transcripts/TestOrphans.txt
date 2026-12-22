@@ -1,17 +1,17 @@
 $ go test  # echo
-    testdata/script/gone.txtar: no registry claims out/other/values.txt: no test named other runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test other at the module root. It removes other's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/gone.txtar: no registry claims out/other/go/values.txt: no go test named other runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test other/go at the module root. It removes other/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     script/gone: The run no longer writes old.txt, and no test named other is registered.
         echo: Does what the input's do/ tree says.
-        out/echo/old.txt is an output the run no longer produces.
+        out/echo/go/old.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/quiet: The run once erred and printed, and now does neither.
         echo: Does what the input's do/ tree says.
-        out/echo/error.txt records an error, but the run has none.
+        out/echo/go/error.txt records an error, but the run has none.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/echo/stderr.txt records output, but the run wrote nothing to stderr.
+        out/echo/go/stderr.txt records output, but the run wrote nothing to stderr.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/echo/stdout.txt records output, but the run wrote nothing to stdout.
+        out/echo/go/stdout.txt records output, but the run wrote nothing to stdout.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -25,15 +25,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/gone: The run no longer writes old.txt, and no test named other is registered.
         echo: Does what the input's do/ tree says.
-        out/echo/old.txt is an output the run no longer produces.
+        out/echo/go/old.txt is an output the run no longer produces.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/quiet: The run once erred and printed, and now does neither.
         echo: Does what the input's do/ tree says.
-        out/echo/error.txt records an error, but the run has none.
+        out/echo/go/error.txt records an error, but the run has none.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/echo/stderr.txt records output, but the run wrote nothing to stderr.
+        out/echo/go/stderr.txt records output, but the run wrote nothing to stderr.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/echo/stdout.txt records output, but the run wrote nothing to stdout.
+        out/echo/go/stdout.txt records output, but the run wrote nothing to stdout.
         If the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

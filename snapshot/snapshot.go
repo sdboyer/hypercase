@@ -519,7 +519,11 @@ func inVariant(section, variant string) bool {
 // name, or why it has none.
 func handWritten(path string, a *archive.Archive, variant string) (archive.VariantInput, error) {
 	var names []string
-	perturbation, inputs := false, false
+	// The variants of a perturbation of that name, one a language, in the
+	// order of their languages: those made, and those whose declined
+	// section, beside no inputs, records that the perturbation declines
+	// the base.
+	var made, declined []string
 	for _, v := range a.Variants() {
 		switch {
 		case v.ID == archive.VariantID(variant):
@@ -527,16 +531,24 @@ func handWritten(path string, a *archive.Archive, variant string) (archive.Varia
 		case v.ID.Kind() == archive.Variant:
 			names = append(names, v.ID.Name())
 		case v.ID.Name() == variant:
-			perturbation, inputs = true, v.Inputs
+			at := v.ID.Section(archive.Declined).String()
+			if _, ok := a.Section(at); ok && !v.Inputs {
+				declined = append(declined, at)
+			} else {
+				made = append(made, v.ID.Prefix())
+			}
 		}
 	}
-	hand, made := archive.VariantID(variant), archive.PerturbationID(variant)
-	declinedAt := made.Section(archive.Declined).String()
-	if _, declined := a.Section(declinedAt); perturbation && declined && !inputs {
-		return archive.VariantInput{}, fmt.Errorf("%s has no %s, and %s records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, hand.Prefix(), declinedAt)
+	hand := archive.VariantID(variant)
+	if len(made) > 0 {
+		return archive.VariantInput{}, fmt.Errorf("%s has no %s, only %s, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, hand.Prefix(), andList(made))
 	}
-	if perturbation {
-		return archive.VariantInput{}, fmt.Errorf("%s has no %s, only %s, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.", path, hand.Prefix(), made.Prefix())
+	if len(declined) > 0 {
+		records := "records"
+		if len(declined) > 1 {
+			records = "record"
+		}
+		return archive.VariantInput{}, fmt.Errorf("%s has no %s, and %s %s that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, hand.Prefix(), andList(declined), records)
 	}
 	if len(names) == 0 {
 		return archive.VariantInput{}, fmt.Errorf("%s has no %s, and no hand-written variant at all.\nExtract the base, with no variant named.", path, hand.Prefix())
@@ -720,4 +732,14 @@ func sameFile(a, b string) bool {
 	}
 	fb, err := os.Stat(b)
 	return err == nil && os.SameFile(fa, fb)
+}
+
+func andList(items []string) string {
+	switch len(items) {
+	case 0:
+		return ""
+	case 1:
+		return items[0]
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }

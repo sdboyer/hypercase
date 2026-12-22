@@ -5,158 +5,158 @@ A1 divides B1 by C1, which is zero.
 1
 -- in/sheet/C1 --
 0
--- out/calc/inputs --
+-- out/calc/go/inputs --
 stderr.txt
   all inputs
 stdout.txt
   all inputs
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/stderr.txt --
+-- out/calc/go/stderr.txt --
 A1: divides by zero
--- out/calc/stdout.txt --
+-- out/calc/go/stdout.txt --
 #DIV/0!,1,0
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 values.txt
   in/sheet/A1
   in/sheet/B1
   in/sheet/C1
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed div-zero
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 #DIV/0!
 B1 1
 C1 0
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1 / C1
--- out/format/inputs --
+-- out/format/go/inputs --
 formulas.txt
   in/sheet/A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/inputs --
+-- out/parse/go/inputs --
 parsed.txt
   in/sheet/A1
   in/sheet/B1
   in/sheet/C1
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/parse/parsed.txt --
+-- out/parse/go/parsed.txt --
 A1 =B1 / C1
 B1 1
 C1 0
--- out/resolve/inputs --
+-- out/resolve/go/inputs --
 order.txt
   in/sheet/A1
   in/sheet/B1
   in/sheet/C1
--- out/resolve/order.txt --
+-- out/resolve/go/order.txt --
 B1
 C1
 A1
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/out/calc/error.txt --
+-- perturbation/looped/go/out/calc/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/calc/inputs --
+-- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/calc/outcome --
+  perturbation/looped/go/in/sheet/A1:1-1
+-- perturbation/looped/go/out/calc/go/outcome --
 passed
 codes S201
 reads circular
--- perturbation/looped/out/evaluate/outcome --
+-- perturbation/looped/go/out/evaluate/go/outcome --
 stopped resolve
--- perturbation/looped/out/format/formulas.txt --
+-- perturbation/looped/go/out/format/go/formulas.txt --
 A1 =A1
--- perturbation/looped/out/format/inputs --
+-- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/out/format/outcome --
+  perturbation/looped/go/in/sheet/A1
+-- perturbation/looped/go/out/format/go/outcome --
 passed
--- perturbation/looped/out/parse/inputs --
+-- perturbation/looped/go/out/parse/go/inputs --
 parsed.txt
   in/sheet/B1
   in/sheet/C1
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/out/parse/outcome --
+  perturbation/looped/go/in/sheet/A1
+-- perturbation/looped/go/out/parse/go/outcome --
 passed
--- perturbation/looped/out/parse/parsed.txt --
+-- perturbation/looped/go/out/parse/go/parsed.txt --
 A1 =A1
 B1 1
 C1 0
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/resolve/inputs --
+-- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/resolve/outcome --
+  perturbation/looped/go/in/sheet/A1:1-1
+-- perturbation/looped/go/out/resolve/go/outcome --
 passed
 codes S201
 reads circular
--- perturbation/renamed/in/sheet/A2 --
+-- perturbation/renamed/go/in/sheet/A2 --
 =B2/C2
--- perturbation/renamed/in/sheet/B2 --
+-- perturbation/renamed/go/in/sheet/B2 --
 1
--- perturbation/renamed/in/sheet/C2 --
+-- perturbation/renamed/go/in/sheet/C2 --
 0
--- perturbation/renamed/delete --
+-- perturbation/renamed/go/delete --
 sheet/A1
 sheet/B1
 sheet/C1
--- perturbation/renamed/out/calc/inputs --
+-- perturbation/renamed/go/out/calc/go/inputs --
 stderr.txt
   all inputs
 stdout.txt
   all inputs
--- perturbation/renamed/out/calc/outcome --
+-- perturbation/renamed/go/out/calc/go/outcome --
 passed
--- perturbation/renamed/out/calc/stderr.txt --
+-- perturbation/renamed/go/out/calc/go/stderr.txt --
 A2: divides by zero
--- perturbation/renamed/out/calc/stdout.txt --
+-- perturbation/renamed/go/out/calc/go/stdout.txt --
 ,,
 #DIV/0!,1,0
--- perturbation/renamed/out/evaluate/inputs --
+-- perturbation/renamed/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
-  perturbation/renamed/in/sheet/C2
--- perturbation/renamed/out/evaluate/outcome --
+  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/go/in/sheet/B2
+  perturbation/renamed/go/in/sheet/C2
+-- perturbation/renamed/go/out/evaluate/go/outcome --
 passed div-zero
--- perturbation/renamed/out/evaluate/values.txt --
+-- perturbation/renamed/go/out/evaluate/go/values.txt --
 A2 #DIV/0!
 B2 1
 C2 0
--- perturbation/renamed/out/format/formulas.txt --
+-- perturbation/renamed/go/out/format/go/formulas.txt --
 A2 =B2 / C2
--- perturbation/renamed/out/format/inputs --
+-- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/in/sheet/A2
--- perturbation/renamed/out/format/outcome --
+  perturbation/renamed/go/in/sheet/A2
+-- perturbation/renamed/go/out/format/go/outcome --
 passed
--- perturbation/renamed/out/parse/inputs --
+-- perturbation/renamed/go/out/parse/go/inputs --
 parsed.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
-  perturbation/renamed/in/sheet/C2
--- perturbation/renamed/out/parse/outcome --
+  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/go/in/sheet/B2
+  perturbation/renamed/go/in/sheet/C2
+-- perturbation/renamed/go/out/parse/go/outcome --
 passed
--- perturbation/renamed/out/parse/parsed.txt --
+-- perturbation/renamed/go/out/parse/go/parsed.txt --
 A2 =B2 / C2
 B2 1
 C2 0
--- perturbation/renamed/out/resolve/inputs --
+-- perturbation/renamed/go/out/resolve/go/inputs --
 order.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
-  perturbation/renamed/in/sheet/C2
--- perturbation/renamed/out/resolve/order.txt --
+  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/go/in/sheet/B2
+  perturbation/renamed/go/in/sheet/C2
+-- perturbation/renamed/go/out/resolve/go/order.txt --
 B2
 C2
 A2
--- perturbation/renamed/out/resolve/outcome --
+-- perturbation/renamed/go/out/resolve/go/outcome --
 passed

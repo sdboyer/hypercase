@@ -3,26 +3,26 @@ resolve now errs on the script, so evaluate's committed values are orphans.
 A1 -> A1: cycle
 -- flaws --
 circular
--- out/calc/inputs --
--- out/calc/outcome --
+-- out/calc/go/inputs --
+-- out/calc/go/outcome --
 passed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 evaluate 1
--- out/format/inputs --
+-- out/format/go/inputs --
 trail.txt
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/format/trail.txt --
+-- out/format/go/trail.txt --
 parse
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/error.txt --
+-- out/resolve/go/error.txt --
 A1 -> A1: cycle
--- out/resolve/inputs --
+-- out/resolve/go/inputs --
 error.txt
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 reads circular

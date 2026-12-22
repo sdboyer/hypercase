@@ -2,56 +2,56 @@ A1 holds one, and looped's variant puts it on a cycle.
 -- in/do/out/values.txt --
 A1 one
 -- gaps --
-perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.
--- out/echo/inputs --
+perturbation/looped/go echo/go A cycle's error starts with the cell where it starts. Waits on sheets#4.
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 one
 -- variant/neg/about --
 A1 is a negative number, on which the code wrongly errs.
 -- variant/neg/in/do/error --
 unexpected "-" in A1
 -- variant/neg/gaps --
-echo A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- variant/neg/out/echo/error.txt --
+echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+-- variant/neg/out/echo/go/error.txt --
 unexpected "-" in A1
--- variant/neg/out/echo/failure --
+-- variant/neg/out/echo/go/failure --
 an error, and the input states none of circular, dangling: unexpected "-" in A1
 the error starts with no cell: unexpected "-" in A1
--- variant/neg/out/echo/inputs --
+-- variant/neg/out/echo/go/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
--- variant/neg/out/echo/outcome --
+-- variant/neg/out/echo/go/outcome --
 failed
--- variant/neg/out/echo/values.txt --
+-- variant/neg/out/echo/go/values.txt --
 A1 one
--- perturbation/looped/in/do/error --
+-- perturbation/looped/go/in/do/error --
 A1 -> A1: cycle
--- perturbation/looped/in/resolve/error --
+-- perturbation/looped/go/in/resolve/error --
 A1 -> A1: cycle
--- perturbation/looped/out/echo/error.txt --
+-- perturbation/looped/go/out/echo/go/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/echo/failure --
+-- perturbation/looped/go/out/echo/go/failure --
 the error starts with no cell: A1 -> A1: cycle
--- perturbation/looped/out/echo/inputs --
+-- perturbation/looped/go/out/echo/go/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
--- perturbation/looped/out/echo/outcome --
+-- perturbation/looped/go/out/echo/go/outcome --
 failed
 reads circular
--- perturbation/looped/out/echo/values.txt --
+-- perturbation/looped/go/out/echo/go/values.txt --
 A1 one
--- perturbation/upper/in/do/out/values.txt --
+-- perturbation/upper/go/in/do/out/values.txt --
 A1 ONE
--- perturbation/upper/out/echo/inputs --
+-- perturbation/upper/go/out/echo/go/inputs --
 values.txt
-  perturbation/upper/in/do/out/values.txt
--- perturbation/upper/out/echo/outcome --
+  perturbation/upper/go/in/do/out/values.txt
+-- perturbation/upper/go/out/echo/go/outcome --
 passed
--- perturbation/upper/out/echo/values.txt --
+-- perturbation/upper/go/out/echo/go/values.txt --
 A1 ONE

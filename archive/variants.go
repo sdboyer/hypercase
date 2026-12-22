@@ -22,7 +22,7 @@ const (
 
 // A VariantInput is an input an archive has beside its base: a hand-written
 // variant, under variant/<name>/, or a perturbation's, under
-// perturbation/<name>/.
+// perturbation/<name>/<lang>/.
 type VariantInput struct {
 	ID InputID
 	// Overlay holds the variant's in/ files, by their paths in the input

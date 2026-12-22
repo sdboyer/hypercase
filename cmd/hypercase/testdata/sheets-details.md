@@ -2,12 +2,12 @@
 
 **2 cases fail** · 8 cases changed · 5 cases appeared · 1 corpus check's findings changed
 
-From `0880ca624bb1` to `c56473725ca3`, over the corpus root `step09`.
+From `0998bdde81c0` to `d09313d32b71`, over the corpus root `step09`.
 
-<details><summary>2 cases fail at <code>c56473725ca3</code></summary>
+<details><summary>2 cases fail at <code>d09313d32b71</code></summary>
 
-- `sheet/negative/variant/positive` `calc`: `panicked`
-- `sheet/twice/perturbation/looped` `format`: `passed`, closed gap: Prints the reference to itself as \=A1\. Waits on [sheets\#7](<https://example.com/sheets/issues/7>)\.
+- `sheet/negative/variant/positive` `calc/go`: `panicked`
+- `sheet/twice/perturbation/looped/go` `format/go`: `passed`, closed gap: Prints the reference to itself as \=A1\. Waits on [sheets\#7](<https://example.com/sheets/issues/7>)\.
 
 </details>
 
@@ -25,30 +25,30 @@ From `0880ca624bb1` to `c56473725ca3`, over the corpus root `step09`.
 
 **outcome changed: 2**
 
-- `sheet/div` `calc`: `passed` to `passed; codes S202`
+- `sheet/div` `calc/go`: `passed` to `passed; codes S202`
   - `error.txt` added, +1 -0
   - `stdout.txt` removed, +0 -1
   - Its inputs file changed
-- `sheet/div` `evaluate`: `passed` to `passed div-zero`
+- `sheet/div` `evaluate/go`: `passed` to `passed div-zero`
 
 **disappeared: 2**
 
-- `sheet/blank` `format`: `skipped no formulas`
-- `sheet/blank` `parse`: `passed`
+- `sheet/blank` `format/go`: `skipped no formulas`
+- `sheet/blank` `parse/go`: `passed`
   - Its inputs file was removed
 
 **bytes changed: 4**
 
-- `sheet/loop` `calc`: `passed; codes S201`
+- `sheet/loop` `calc/go`: `passed; codes S201`
   - Flaws: `circular`
   - `error.txt` changed, +1 -1
-- `sheet/loop` `resolve`: `passed; codes S201`
+- `sheet/loop` `resolve/go`: `passed; codes S201`
   - Flaws: `circular`
   - `error.txt` changed, +1 -1
-- `sheet/twice/variant/cycle` `calc`: `passed; codes S201`
+- `sheet/twice/variant/cycle` `calc/go`: `passed; codes S201`
   - Flaws: `circular`
   - `error.txt` changed, +1 -1
-- `sheet/twice/variant/cycle` `resolve`: `passed; codes S201`
+- `sheet/twice/variant/cycle` `resolve/go`: `passed; codes S201`
   - Flaws: `circular`
   - `error.txt` changed, +1 -1
 
@@ -56,6 +56,6 @@ From `0880ca624bb1` to `c56473725ca3`, over the corpus root `step09`.
 
 <details><summary>5 cases appeared</summary>
 
-- `sheet/ratio`: `calc`, `evaluate`, `format`, `parse`, `resolve`
+- `sheet/ratio`: `calc/go`, `evaluate/go`, `format/go`, `parse/go`, `resolve/go`
 
 </details>

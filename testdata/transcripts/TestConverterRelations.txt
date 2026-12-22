@@ -12,7 +12,8 @@ FAIL
 [exit 1]
 $ cat testdata/hypercase.json
 {
-  "format": 16,
+  "format": 17,
+  "lang": "go",
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,

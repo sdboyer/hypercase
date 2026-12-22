@@ -15,6 +15,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	casemarks "github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/walk"
 )
@@ -77,8 +78,10 @@ type Case struct {
 	// Input names the input within the archive: its base, or one of its
 	// variants.
 	Input archive.InputID
-	// Test is the test's name.
-	Test string
+	// Test is the case's test: its name, and the language of the
+	// hypercase that ran it, which wrote the registry that records it. A
+	// test of one name in two languages has a case in each.
+	Test archive.TestID
 	// Outcome is the case's committed outcome. It is the zero Outcome
 	// when the case has no outcome file.
 	Outcome archive.Outcome
@@ -89,22 +92,22 @@ type Case struct {
 	// test's package records them: resolve, then parse, for evaluate's case
 	// of a sheet, and past a file converter, resolve, parse, then import,
 	// for its case of a CSV that import makes a sheet of. Each is a
-	// converter's test. Where the root-package check passes, each
+	// converter's test, in the test's language. Where the root-package check passes, each
 	// converter's case of the input is the one the case is built through: a
 	// package that uses a converter reaches it from each corpus by the path
 	// the converter's owner records. Path is empty for a test that consumes
 	// its corpus type, and for a suite that runs over its Corpus's raw
 	// input views.
-	Path []string
+	Path []archive.TestID
 	// Flaws are what the input states: the base's flaws, a
 	// hand-written variant's own, or what a perturbation gives and each
 	// flaw it keeps that the base states.
 	Flaws []string
 	// Files are the case's committed files, the outcome among them, by
-	// their paths under out/<Test>/.
+	// their paths under out/<test>/<lang>/.
 	Files map[string][]byte
 	// Product is a file converter's committed product, by its files' paths
-	// under via/<Test>/, and empty when the input commits none. It is
+	// under via/<test>/<lang>/, and empty when the input commits none. It is
 	// nil for every other test.
 	Product map[string][]byte
 	// Gap is the text of the gap that marks the case, which no
@@ -113,7 +116,7 @@ type Case struct {
 	// hand-written variant's gaps are its own, and the base's
 	// variant/* gaps where its committed failure is the base's; a
 	// perturbation's variant's are the base's that start
-	// perturbation/<name>. The framework
+	// perturbation/<name>/<lang>. The framework
 	// exempts no known gap from a check: each check decides whether a
 	// known gap excuses a case.
 	Gap string
@@ -123,13 +126,13 @@ type Case struct {
 }
 
 // ID is the case's address, as a page's link names it:
-// <Type>/<Archive>, then /<Input> for a variant, then #<Test>.
+// <Type>/<Archive>, then /<Input> for a variant, then #<test>/<lang>.
 func (c Case) ID() archive.CaseID { return archive.NewCaseID(c.Type, c.Archive, c.Input, c.Test) }
 
 // inputName names the case's input, as its subtest does:
 // <Type>/<Archive>, then /<Input> for a variant.
 func (c Case) inputName() string {
-	return archive.NewCaseID(c.Type, c.Archive, c.Input, "").String()
+	return archive.NewCaseID(c.Type, c.Archive, c.Input, archive.TestID{}).String()
 }
 
 // An Entry is a test as its package's registry records it.
@@ -232,7 +235,7 @@ func (r *runner) runChecks(t *testing.T, set *registry.Set, setErr error) {
 					uncovered := func(property string) ([]string, []uncoveredInput, error) {
 						return r.uncoveredCorpora(others, cases, property)
 					}
-					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(cases), uncovered) })
+					p := call(func(*called) { findings, err = r.evaluateHypothesis(h, cloneCases(ownCases(cases)), uncovered) })
 					// The module's update runs packages at once, so another
 					// package may write a registry this one has read after
 					// it reads it.
@@ -250,7 +253,7 @@ func (r *runner) runChecks(t *testing.T, set *registry.Set, setErr error) {
 					}
 					var findings []string
 					var err error
-					p := call(func(*called) { findings, err = evaluateCrossCheck(cl, cases, own) })
+					p := call(func(*called) { findings, err = evaluateCrossCheck(cl, ownCases(cases), own) })
 					// The module's update runs packages at once, so another
 					// package may write the files the cross-check compares
 					// after this one reads them.
@@ -406,11 +409,11 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 			}
 			a := archive.Parse(data)
 			if states(a.Properties()) {
-				stating = append(stating, uncoveredInput{dir, archive.NewCaseID(dir, in.Name, archive.InputID{}, "").String()})
+				stating = append(stating, uncoveredInput{dir, archive.NewCaseID(dir, in.Name, archive.InputID{}, archive.TestID{}).String()})
 			}
 			for _, v := range a.Variants() {
 				if v.ID.Kind() == archive.Variant && states(v.Properties) {
-					stating = append(stating, uncoveredInput{dir, archive.NewCaseID(dir, in.Name, v.ID, "").String()})
+					stating = append(stating, uncoveredInput{dir, archive.NewCaseID(dir, in.Name, v.ID, archive.TestID{}).String()})
 				}
 			}
 		}
@@ -435,12 +438,13 @@ func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 	// A corpusTest is a test over one corpus, and its path from the corpus.
 	type corpusTest struct {
 		entry Entry
-		path  []string
+		id    archive.TestID
+		path  []archive.TestID
 	}
-	byCorpus := map[string][]corpusTest{}                          // corpus → its tests
-	products := map[string]bool{}                                  // the file converters, by name
-	perturbations := map[string]map[string]registry.Perturbation{} // corpus → perturbation → its declaration
-	others := map[string]bool{}                                    // the other corpus roots below this one, by path
+	byCorpus := map[string][]corpusTest{}                                   // corpus → its tests
+	products := map[archive.TestID]bool{}                                   // the file converters
+	perturbations := map[string]map[archive.InputID]registry.Perturbation{} // corpus → perturbation's variant → its declaration
+	others := map[string]bool{}                                             // the other corpus roots below this one, by path
 	for _, c := range set.Others {
 		others[r.abs(c.String())] = true
 	}
@@ -451,7 +455,11 @@ func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 		// corpus has its path at its index.
 		add := func(e Entry, corpora []string, paths []registry.Path) {
 			for i, corpus := range corpora {
-				byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, paths[i].Converters})
+				path := make([]archive.TestID, len(paths[i].Converters))
+				for j, l := range paths[i].Converters {
+					path[j] = archive.NewTestID(l, g.Lang)
+				}
+				byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, archive.NewTestID(e.Name, g.Lang), path})
 			}
 		}
 		for _, s := range g.Suites {
@@ -465,16 +473,17 @@ func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 			if !l.Owned {
 				continue
 			}
-			products[l.Name] = l.File
+			products[archive.NewTestID(l.Name, g.Lang)] = l.File
 			add(Entry{Kind: "converter", Name: l.Name, Description: l.Description, Package: pkg}, l.Corpora, l.Paths)
 		}
 		for _, ct := range g.Types {
 			if perturbations[ct.Dir] == nil {
-				perturbations[ct.Dir] = map[string]registry.Perturbation{}
+				perturbations[ct.Dir] = map[archive.InputID]registry.Perturbation{}
 			}
 			for _, tr := range ct.Perturbations {
-				if _, ok := perturbations[ct.Dir][tr.Name]; !ok {
-					perturbations[ct.Dir][tr.Name] = tr
+				id := archive.PerturbationID(tr.Name, g.Lang)
+				if _, ok := perturbations[ct.Dir][id]; !ok {
+					perturbations[ct.Dir][id] = tr
 				}
 			}
 		}
@@ -482,7 +491,7 @@ func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 	var cases []Case
 	for _, corpus := range slices.Sorted(maps.Keys(byCorpus)) {
 		tests := byCorpus[corpus]
-		slices.SortStableFunc(tests, func(a, b corpusTest) int { return strings.Compare(a.entry.Name, b.entry.Name) })
+		slices.SortStableFunc(tests, func(a, b corpusTest) int { return a.id.Compare(b.id) })
 		inputs, err := walk.Inputs(os.DirFS(r.moduleRoot), r.root.Corpus(corpus), r.update)
 		if err != nil {
 			return nil, nil, err
@@ -507,9 +516,9 @@ func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 			for _, v := range a.Variants() {
 				c := checkedInput{id: v.ID, flaws: v.Flaws, properties: v.Properties}
 				if name := v.ID.Name(); v.ID.Kind() == archive.Perturbation {
-					tr, ok := perturbations[corpus][name]
+					tr, ok := perturbations[corpus][v.ID]
 					if !ok {
-						return nil, nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ lists a perturbation named %s", r.rel(p), v.ID, corpus, name)
+						return nil, nil, fmt.Errorf("%s holds %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s", r.rel(p), v.ID, corpus, v.ID.Lang(), name)
 					}
 					_, declined := a.Section(v.ID.Section(archive.Declined).String())
 					if declined && !v.Inputs {
@@ -528,15 +537,20 @@ func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 			}
 			for _, c := range inputs {
 				for _, test := range tests {
+					// A perturbation's variant is made, and its cases run,
+					// by the hypercase of its language.
+					if c.id.Kind() == archive.Perturbation && c.id.Lang() != test.id.Lang() {
+						continue
+					}
 					e := test.entry
-					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: e.Name, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: e.Name}].Text, stated: c.properties}
-					kase.Files = committedUnder(a, c.id.OutDir(e.Name))
-					if e.Kind == "converter" && products[e.Name] {
-						kase.Product = committedUnder(a, c.id.ViaDir(e.Name))
+					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: test.id}].Text, stated: c.properties}
+					kase.Files = committedUnder(a, c.id.OutDir(test.id))
+					if e.Kind == "converter" && products[test.id] {
+						kase.Product = committedUnder(a, c.id.ViaDir(test.id))
 					}
 					if data, ok := kase.Files[archive.OutcomeFile]; ok {
 						if kase.Outcome, err = archive.ParseOutcome(data); err != nil {
-							return nil, nil, fmt.Errorf("%s, %s: %v", r.rel(p), c.id.Out(e.Name, archive.OutcomeFile), err)
+							return nil, nil, fmt.Errorf("%s, %s: %v", r.rel(p), c.id.Out(test.id, archive.OutcomeFile), err)
 						}
 					}
 					cases = append(cases, kase)
@@ -545,6 +559,18 @@ func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 		}
 	}
 	return cases, others, nil
+}
+
+// ownCases returns the cases of this hypercase's tests: those whose test is
+// in its language, which hypotheses and cross-checks compare.
+func ownCases(cases []Case) []Case {
+	var own []Case
+	for _, c := range cases {
+		if c.Test.Lang() == lang.Go {
+			own = append(own, c)
+		}
+	}
+	return own
 }
 
 // cloneCases copies cases deeply, so no check sees what another changed.

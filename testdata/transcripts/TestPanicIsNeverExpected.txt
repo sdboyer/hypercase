@@ -38,12 +38,12 @@ stack overflow
 -- flaws --
 circular
 -- gaps --
-echo A cycle is an error, not a crash. Waits on sheets#9.
--- out/echo/error.txt --
+echo/go A cycle is an error, not a crash. Waits on sheets#9.
+-- out/echo/go/error.txt --
 stack overflow
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 panicked
 $ go test  # judged
 --- PASS: TestCorpus

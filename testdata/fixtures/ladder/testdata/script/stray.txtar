@@ -7,9 +7,9 @@ D1: not a number or a formula: "total"
 evaluate's probe says no, if it is called.
 -- flaws --
 malformed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped parse
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse

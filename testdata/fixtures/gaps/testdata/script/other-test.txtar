@@ -2,11 +2,11 @@ A known gap naming a test that doesn't run on the input.
 -- in/do/out/values.txt --
 A1 6
 -- gaps --
-format A1 prints as =6. Waits on sheets#8.
--- out/echo/inputs --
+format/go A1 prints as =6. Waits on sheets#8.
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 6

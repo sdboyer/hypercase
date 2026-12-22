@@ -10,6 +10,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	"github.com/sdboyer/jenny"
 )
@@ -42,14 +43,18 @@ const (
 	kindCommitted = "committed"
 )
 
+// made is the variant of the perturbation t, as this hypercase makes it,
+// which an input of the kinds made and committed is.
+var made = archive.PerturbationID("t", lang.Go)
+
 // ownSection is where an input of each kind commits a file of each status,
 // with no file converter on the path: the base's in/, or the input's own
 // in/. A deleted file has none.
 var ownSection = map[string]map[string]string{
 	kindBase:      {inherited: "in/"},
 	kindVariant:   {inherited: "in/", replaced: "variant/v/in/", same: "variant/v/in/", added: "variant/v/in/"},
-	kindMade:      {inherited: "in/", replaced: "perturbation/t/in/", same: "in/", added: "perturbation/t/in/"},
-	kindCommitted: {inherited: "in/", replaced: "perturbation/t/in/", same: "perturbation/t/in/", added: "perturbation/t/in/"},
+	kindMade:      {inherited: "in/", replaced: made.InDir(), same: "in/", added: made.InDir()},
+	kindCommitted: {inherited: "in/", replaced: made.InDir(), same: made.InDir(), added: made.InDir()},
 }
 
 // TestOrigins: the origin of the value a case reads names, for each file
@@ -58,7 +63,7 @@ var ownSection = map[string]map[string]string{
 // generated over every kind of input, every status of a path against the
 // base, zero, one and two file converters on the path, and both runs, and
 // checked against ownSection: past a file converter, every file is the last
-// one's product's, under <prefix>via/<converter>/.
+// one's product's, under <prefix>via/<converter>/<lang>/.
 func TestOrigins(t *testing.T) {
 	tIn, tA, tB := reflect.TypeFor[originIn](), reflect.TypeFor[originA](), reflect.TypeFor[originB]()
 	copies := func(view fs.FS) (jenny.Files, error) {
@@ -97,7 +102,7 @@ func TestOrigins(t *testing.T) {
 	base := map[string]string{"sheet/a": "1\n", "sheet/b": "2\n"}
 	cases := 0
 	for _, kind := range []string{kindBase, kindVariant, kindMade, kindCommitted} {
-		prefix := map[string]string{kindBase: "", kindVariant: "variant/v/", kindMade: "perturbation/t/", kindCommitted: "perturbation/t/"}[kind]
+		prefix := map[string]string{kindBase: "", kindVariant: "variant/v/", kindMade: made.Prefix(), kindCommitted: made.Prefix()}[kind]
 		for _, status := range []string{inherited, replaced, same, added, deleted} {
 			if kind == kindBase && status != inherited {
 				continue
@@ -145,7 +150,7 @@ func TestOrigins(t *testing.T) {
 						t.Errorf("%s: the view holds %q, want %q", name, paths, want)
 					}
 					for path, st := range statusOf {
-						want := prefix + "via/" + lastConverter[n] + "/" + path
+						want := prefix + archive.InputID{}.ViaDir(testID(lastConverter[n])) + path
 						if n == 0 {
 							want = ownSection[kind][st] + path
 						}
@@ -190,11 +195,13 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*converter]*co
 			sections = append(sections, archive.Section{Name: prefix + "delete", Data: []byte(gone[0] + "\n")})
 		}
 	}
+	id := map[string]archive.InputID{"": {}, "variant/v/": archive.VariantID("v"), made.Prefix(): made}[prefix]
 	if !update {
 		for _, l := range []string{"a", "b"} {
-			sections = append(sections, archive.Section{Name: prefix + "out/" + l + "/outcome", Data: archive.Outcome{State: archive.Passed}.Format()})
+			test := archive.NewTestID(l, lang.Go)
+			sections = append(sections, archive.Section{Name: id.Out(test, archive.OutcomeFile).String(), Data: archive.Outcome{State: archive.Passed}.Format()})
 			for _, path := range slices.Sorted(maps.Keys(view)) {
-				sections = append(sections, archive.Section{Name: prefix + "via/" + l + "/" + path, Data: []byte(view[path])})
+				sections = append(sections, archive.Section{Name: id.Via(test, path).String(), Data: []byte(view[path])})
 			}
 		}
 	}
@@ -203,7 +210,6 @@ func stageOrigin(t *testing.T, name string, p *plan, products map[*converter]*co
 		t.Fatalf("%s: the archive has problems: %v", name, ps)
 	}
 	b := a.Base()
-	id := map[string]archive.InputID{"": {}, "variant/v/": archive.VariantID("v"), "perturbation/t/": archive.PerturbationID("t")}[prefix]
 	var committed archive.VariantInput
 	if vs := a.Variants(); len(vs) > 0 {
 		committed = vs[0]

@@ -1,4 +1,4 @@
-// Package revmap reads and writes a case's inputs file, out/<test>/inputs:
+// Package revmap reads and writes a case's inputs file, out/<test>/<lang>/inputs:
 // its reverse maps, which give, for each of the case's output files, the
 // archive sections and lines it comes from, or that it depends on all of
 // the case's inputs. The framework writes it with Format, and tests and
@@ -28,14 +28,14 @@ import (
 )
 
 // Name is the inputs file's name in its case's test's directory, as in
-// out/<test>/inputs.
+// out/<test>/<lang>/inputs.
 const Name = "inputs"
 
 // A File is the reverse map of one output file.
 type File struct {
 	// Path names the output file: its path under its test's directory, or,
 	// for a file converter's product file, its section below the input's
-	// prefix, via/<converter>/<path>.
+	// prefix, via/<converter>/<lang>/<path>.
 	Path string
 	// All records that the file depends on all of the case's inputs, as
 	// its declaration's AllInputs states. Such a file has no Ranges.

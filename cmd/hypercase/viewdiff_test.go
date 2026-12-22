@@ -70,12 +70,12 @@ func TestViewBaseUnregistered(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	bare := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n"}
-	c := revisions(t, g, bare, module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"}), bare)
+	c := revisions(t, g, bare, module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"}), bare)
 	m := model(t, g, "", "--base", c[0], "--rev", c[1])
 	if want := []string{"testdata/sheet/x.txtar"}; !slices.Equal(m.Changes.NewInputs, want) {
 		t.Errorf("the inputs only the head has %v, want %v", m.Changes.NewInputs, want)
 	}
-	if mc := memberAt(m, "testdata/sheet/x.txtar", "calc", "sheet/x"); mc == nil || !slices.Equal(mc.Kinds, []string{view.KindAppeared}) {
+	if mc := memberAt(m, "testdata/sheet/x.txtar", goTest("calc"), "sheet/x"); mc == nil || !slices.Equal(mc.Kinds, []string{view.KindAppeared}) {
 		t.Errorf("x × calc: %+v, want appeared", mc)
 	}
 	fails(t, g, "", 1, []string{"view", "--base", c[1], "--rev", c[2]}, "hypercase view: no registry records the corpus root . at "+c[2]+", though some do at "+c[1]+", and the view shows the corpus at "+c[2]+".\n")
@@ -105,12 +105,12 @@ func memberAt(m *view.Model, archive, test, variant string) *view.MemberChange {
 func TestViewInputsChange(t *testing.T) {
 	t.Parallel()
 	const head = "A case.\n-- in/sheet/A1 --\n1\n"
-	inputs := func(data string) string { return "-- out/calc/inputs --\n" + data }
+	inputs := func(data string) string { return "-- out/calc/go/inputs --\n" + data }
 	passed := func(stdout string) string {
-		return "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n" + stdout + "\n"
+		return "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n" + stdout + "\n"
 	}
 	skipped := func(stdout string) string {
-		return "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n" + stdout + "\n"
+		return "-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/stdout.txt --\n" + stdout + "\n"
 	}
 	for _, tt := range []struct {
 		name string
@@ -161,7 +161,7 @@ func TestViewInputsChange(t *testing.T) {
 			c := revisions(t, g, rangesModule(map[string]string{"x": tt.a}), rangesModule(map[string]string{"x": tt.b}))
 			m := model(t, g, "", "--base", c[0], "--rev", c[1])
 			got := ""
-			if mc := memberAt(m, "testdata/sheet/x.txtar", "calc", "sheet/x"); mc != nil {
+			if mc := memberAt(m, "testdata/sheet/x.txtar", goTest("calc"), "sheet/x"); mc != nil {
 				var files []string
 				for _, f := range mc.Files {
 					files = append(files, f.Path+" "+f.How)
@@ -195,7 +195,7 @@ func TestViewUnreached(t *testing.T) {
 	}
 	tests := len(model(t, g, "step11").Matrix.Tests)
 
-	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "A sheet the base doesn't have.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"})
+	g.Write(map[string]string{"step11/testdata/sheet/fresh.txtar": "A sheet the base doesn't have.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	ch := model(t, g, "step11", "--base", "HEAD").Changes
 	if want := (view.Unchanged{Inputs: inputs["csv"] + inputs["sheet"]}); ch.Unchanged != want {
 		t.Errorf("fresh added: unchanged %+v, want %+v", ch.Unchanged, want)
@@ -210,13 +210,13 @@ func TestViewUnreached(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const a1 = "via/import/sheet/A1\n  in/csv/prices.csv:1-1\n"
+	const a1 = "via/import/go/sheet/A1\n  in/csv/prices.csv:1-1\n"
 	if !strings.Contains(string(data), a1) {
 		t.Fatalf("%s maps no A1 of import's to its first line", prices)
 	}
-	g.Write(map[string]string{prices: strings.Replace(string(data), a1, "via/import/sheet/A1\n  in/csv/prices.csv\n", 1)})
+	g.Write(map[string]string{prices: strings.Replace(string(data), a1, "via/import/go/sheet/A1\n  in/csv/prices.csv\n", 1)})
 	ch = model(t, g, "step11", "--base", "HEAD").Changes
-	if len(ch.Hypercases) != 1 || ch.Hypercases[0].Archive != prices || ch.Hypercases[0].Test != "import" {
+	if len(ch.Hypercases) != 1 || ch.Hypercases[0].Archive != prices || ch.Hypercases[0].Test != goTest("import") {
 		t.Fatalf("prices' import inputs changed: hypercases %+v, want prices × import alone", ch.Hypercases)
 	}
 	if want := (view.Unchanged{Inputs: inputs["csv"] - 1, Tests: tests - 1}); ch.Unchanged != want {
@@ -232,8 +232,8 @@ func TestViewUnreached(t *testing.T) {
 func TestViewSubjects(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	c := revisions(t, g, module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"}),
-		module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n2\n-- out/calc/outcome --\npassed\n"}))
+	c := revisions(t, g, module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"}),
+		module(map[string]string{"x": "A case.\n-- in/sheet/A1 --\n2\n-- out/calc/go/outcome --\npassed\n"}))
 	m := model(t, g, "", "--base", c[0], "--rev", c[1])
 	if got := []view.Rev{m.Changes.Base, m.Rev}; !slices.Equal(got, []view.Rev{{Name: c[0], Commit: c[0], Subject: "revision 0"}, {Name: c[1], Commit: c[1], Subject: "revision 1"}}) {
 		t.Errorf("the base and the head %+v, want their subjects", got)

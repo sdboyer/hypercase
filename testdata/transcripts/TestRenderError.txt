@@ -77,12 +77,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-render
 FAIL
 [exit 1]
 $ go test  # ladder-render
-    script/quoted-other: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted-other.txtar, out/parse/error.txt, records the error.
-    script/quoted-other: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted-other.txtar, out/parse/error.txt, records the error.
-    script/quoted-other: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted-other.txtar, out/parse/error.txt, records the error.
-    script/quoted: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted.txtar, out/parse/error.txt, records the error.
-    script/quoted: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted.txtar, out/parse/error.txt, records the error.
-    script/quoted: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted.txtar, out/parse/error.txt, records the error.
+    script/quoted-other: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted-other.txtar, out/parse/go/error.txt, records the error.
+    script/quoted-other: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted-other.txtar, out/parse/go/error.txt, records the error.
+    script/quoted-other: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted-other.txtar, out/parse/go/error.txt, records the error.
+    script/quoted: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted.txtar, out/parse/go/error.txt, records the error.
+    script/quoted: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted.txtar, out/parse/go/error.txt, records the error.
+    script/quoted: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/quoted.txtar, out/parse/go/error.txt, records the error.
     script/render-nonl: parse errs on the script, and RenderError leaves off the final newline.
         calc: Does what the input's calc/ tree says.
         The project's RenderError returned "rendered: D1: not a number" for calc's error, which doesn't end with a newline.

@@ -5,11 +5,11 @@ A1 -> A1: cycle
 format 2
 -- flaws --
 circular
--- out/calc/inputs --
--- out/calc/outcome --
+-- out/calc/go/inputs --
+-- out/calc/go/outcome --
 passed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed

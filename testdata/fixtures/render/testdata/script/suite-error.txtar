@@ -6,10 +6,10 @@ parse: boom
 -- flaws --
 malformed
 -- gaps --
-parse Panics on a script with a panic tree. Waits on sheets#5.
--- out/evaluate/outcome --
+parse/go Panics on a script with a panic tree. Waits on sheets#5.
+-- out/evaluate/go/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped parse
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse

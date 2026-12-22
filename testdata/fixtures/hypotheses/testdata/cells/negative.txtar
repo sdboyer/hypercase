@@ -6,5 +6,5 @@ A1 is a negative number, on which parse wrongly errs, and B1 adds one to it.
 -- properties --
 anti circular
 -- gaps --
-parse A negative number is valid. Waits on sheets#3.
-perturbation/looped parse A negative number is valid. Waits on sheets#3.
+parse/go A negative number is valid. Waits on sheets#3.
+perturbation/looped/go parse/go A negative number is valid. Waits on sheets#3.

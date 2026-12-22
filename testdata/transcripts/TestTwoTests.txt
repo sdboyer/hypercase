@@ -12,7 +12,7 @@ $ edit testdata/script/twice.txtar  # shout now prints SEVEN
 $ go test  # echo-shout
     script/twice: A1 is twice B1, which both tests print.
         shout: Does what the input's shout/ tree says.
-        out/shout/values.txt differs (-golden +got):
+        out/shout/go/values.txt differs (-golden +got):
         - A1 SIX
         + A1 SEVEN
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.

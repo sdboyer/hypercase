@@ -1,13 +1,16 @@
 package main
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/brand"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -36,11 +39,12 @@ func matrixRow(t *testing.T, page, corpus, name string) (head string, cases []st
 	return parts[0], parts[1:]
 }
 
-// change returns a case's entry in the ranked changes.
+// change returns the entry in the ranked changes of a case of the Go test
+// named test.
 func change(t *testing.T, page, name, test string) string {
 	t.Helper()
 	changes := section(t, page, `<section id="changes">`, "</section>")
-	start := `<span class="input">` + name + `</span> <span class="test">` + test + `</span>`
+	start := fmt.Sprintf(`<span class="input">%s</span> <span class="test">%s</span>`, name, archive.NewTestID(test, lang.Go))
 	i := strings.Index(changes, start)
 	if i < 0 {
 		t.Fatalf("the changes don't hold %q", start)
@@ -109,14 +113,14 @@ func TestPageMatrix(t *testing.T) {
 	for _, c := range regexp.MustCompile(`<th scope="col"[^>]*>([^<]*)</th>`).FindAllStringSubmatch(m, -1) {
 		tests = append(tests, c[1])
 	}
-	if want := []string{"input", "calc", "evaluate", "format", "parse", "resolve"}; !slices.Equal(tests, want) {
+	if want := []string{"input", "calc/go", "evaluate/go", "format/go", "parse/go", "resolve/go"}; !slices.Equal(tests, want) {
 		t.Errorf("the matrix's header is %q, want %q", tests, want)
 	}
 	var rows []string
 	for _, r := range regexp.MustCompile(`<th scope="row"><span class="input">([^<]*)</span>`).FindAllStringSubmatch(m, -1) {
 		rows = append(rows, r[1])
 	}
-	want := []string{"sheet/div", "sheet/loop", "sheet/negative", "sheet/negative/variant/positive", "sheet/ratio", "sheet/twice", "sheet/twice/variant/cycle", "sheet/twice/perturbation/looped"}
+	want := []string{"sheet/div", "sheet/loop", "sheet/negative", "sheet/negative/variant/positive", "sheet/ratio", "sheet/twice", "sheet/twice/variant/cycle", "sheet/twice/perturbation/looped/go"}
 	if !slices.Equal(rows, want) {
 		t.Errorf("the matrix's rows are %q, want %q", rows, want)
 	}
@@ -135,7 +139,7 @@ func TestPageMatrix(t *testing.T) {
 	holds(t, "the matrix", m, `<p class="desc">A sheet: one file per cell, under sheet/, named for the cell.</p>`)
 
 	dl := section(t, page, `<section class="corpus" id="describe-sheet">`, "</section>")
-	holds(t, "the tests' descriptions", dl, "<dt>parse</dt><dd>Parses every cell.<ul class=\"outputs\">")
+	holds(t, "the tests' descriptions", dl, "<dt>parse/go</dt><dd>Parses every cell.<ul class=\"outputs\">")
 }
 
 // TestPageFlaws: each input's stated flaws are shown beside it,
@@ -182,7 +186,7 @@ func TestPageIDs(t *testing.T) {
 		{Dir: "flaws", Description: "Flaws, as a corpus.", GoType: "example.com/m.Flaws"},
 	}
 	rev := func(value string) map[string]string {
-		m := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n" + value + "\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\n"})
+		m := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n" + value + "\n-- flaws --\ncircular\n-- out/calc/go/outcome --\npassed\n"})
 		m["testdata/hypercase.json"] = string(r.Marshal())
 		return m
 	}
@@ -213,9 +217,9 @@ func TestPageIDs(t *testing.T) {
 // nothing.
 func TestPagePerturbationFlaws(t *testing.T) {
 	t.Parallel()
-	const archive = "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/outcome --\nfailed\n" +
-		"-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/flaws --\ncircular\n-- variant/v/out/calc/outcome --\nfailed\n" +
-		"-- perturbation/t/in/sheet/A1 --\n=A1\n-- perturbation/t/in/sheet/B1 --\n=B9\n-- perturbation/t/out/calc/outcome --\nfailed\n"
+	const archive = "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/go/outcome --\nfailed\n" +
+		"-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/flaws --\ncircular\n-- variant/v/out/calc/go/outcome --\nfailed\n" +
+		"-- perturbation/t/go/in/sheet/A1 --\n=A1\n-- perturbation/t/go/in/sheet/B1 --\n=B9\n-- perturbation/t/go/out/calc/go/outcome --\nfailed\n"
 	const (
 		dangling = `<span class="flaw" title="A reference to nothing.">dangling</span>`
 		circular = `<span class="flaw" title="A loop.">circular</span>`
@@ -254,10 +258,10 @@ func TestPagePerturbationFlaws(t *testing.T) {
 			head, _ = matrixRow(t, page, "sheet", "sheet/x/variant/v")
 			holds(t, "x/variant/v's row", head, circular)
 			lacks(t, "x/variant/v's row", head, "dangling")
-			head, _ = matrixRow(t, page, "sheet", "sheet/x/perturbation/t")
+			head, _ = matrixRow(t, page, "sheet", "sheet/x/perturbation/t/go")
 			holds(t, "x/perturbation/t's row", head, tt.want...)
 			lacks(t, "x/perturbation/t's row", head, tt.unwants...)
-			holds(t, "x/perturbation/t calc's change", change(t, page, "sheet/x/perturbation/t", "calc"), tt.want...)
+			holds(t, "x/perturbation/t calc's change", change(t, page, "sheet/x/perturbation/t/go", "calc"), tt.want...)
 		})
 	}
 
@@ -271,20 +275,20 @@ func TestPagePerturbationFlaws(t *testing.T) {
 		{Name: "kept", Description: "Adds a number.", Keeps: []string{"dangling", "circular"}, Owned: true},
 	}}}
 	files := module(map[string]string{
-		"plain": "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- perturbation/kept/in/sheet/B1 --\n1\n-- perturbation/kept/out/calc/outcome --\npassed\n-- perturbation/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
+		"plain": "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- perturbation/kept/go/in/sheet/B1 --\n1\n-- perturbation/kept/go/out/calc/go/outcome --\npassed\n-- perturbation/looped/go/in/sheet/A1 --\n=A1\n-- perturbation/looped/go/out/calc/go/outcome --\nfailed\n",
 		// looped declines both bases: it neither gives nor keeps dangling.
-		"orphan": "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/outcome --\nfailed\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
-		"gap":    "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nfailed\n",
+		"orphan": "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/go/outcome --\nfailed\n-- perturbation/looped/go/out/calc/go/outcome --\nfailed\n",
+		"gap":    "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped/go calc/go Waits on sheets#5.\n-- out/calc/go/outcome --\nfailed\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
-	head, _ := matrixRow(t, page, "sheet", "sheet/plain/perturbation/looped")
+	head, _ := matrixRow(t, page, "sheet", "sheet/plain/perturbation/looped/go")
 	holds(t, "plain/perturbation/looped's row", head, `<span class="flaw given" title="A loop.">circular <span class="how">given</span></span>`)
-	head, _ = matrixRow(t, page, "sheet", "sheet/plain/perturbation/kept")
+	head, _ = matrixRow(t, page, "sheet", "sheet/plain/perturbation/kept/go")
 	lacks(t, "plain/perturbation/kept's row", head, `class="flaw`)
-	for _, c := range []string{"sheet/orphan/perturbation/looped", "sheet/gap/perturbation/looped"} {
+	for _, c := range []string{"sheet/orphan/perturbation/looped/go", "sheet/gap/perturbation/looped/go"} {
 		head, _ = matrixRow(t, page, "sheet", c)
 		lacks(t, c+"'s row", head, `class="flaw`)
 	}
@@ -311,7 +315,7 @@ func TestPageGaps(t *testing.T) {
 	lacks(t, "negative/variant/positive's evaluate", cases[1], "known gap", "gap", "fails")
 	holds(t, "negative/variant/positive's calc", cases[0], `class="case s-panicked fails"`, `<span class="badge fails">fails</span>`)
 
-	_, cases = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped")
+	_, cases = matrixRow(t, page, "sheet", "sheet/twice/perturbation/looped/go")
 	holds(t, "twice/perturbation/looped's format", cases[2], `class="case s-passed fails"`, `<span class="badge fails">fails</span>`, `Waits on <a href="https://example.com/sheets/issues/7">sheets#7</a>.`)
 	lacks(t, "twice/perturbation/looped's format", cases[2], "known gap")
 	_, cases = matrixRow(t, page, "sheet", "sheet/twice")
@@ -326,10 +330,10 @@ func TestPageGapWithoutCase(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(map[string]string{
-		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled evaluate Waits on sheets#5.\n-- out/calc/outcome --\npassed\n",
+		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled/go evaluate/go Waits on sheets#5.\n-- out/calc/go/outcome --\npassed\n",
 	}))
 	page := ok(t, g, "", "report", c[0], c[1])
-	_, cases := matrixRow(t, page, "sheet", "sheet/x/perturbation/doubled")
+	_, cases := matrixRow(t, page, "sheet", "sheet/x/perturbation/doubled/go")
 	holds(t, "x/perturbation/doubled's evaluate", cases[1], `class="case s-empty"`, `Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>.`)
 	lacks(t, "x/perturbation/doubled's evaluate", cases[1], "known gap")
 }
@@ -366,8 +370,8 @@ func TestPageTwoTrackers(t *testing.T) {
 	reg.Suites[0].Description = "Runs calc, which calc-lib#2 changes."
 	files := module(map[string]string{
 		"x": "Waits on sheets#1 and calc-lib#2, and not on other#3.\n-- in/sheet/A1 --\n1\n" +
-			"-- gaps --\ncalc Waits on calc-lib#4.\nevaluate Waits on sheets#5, not other#6.\n" +
-			"-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n",
+			"-- gaps --\ncalc/go Waits on calc-lib#4.\nevaluate/go Waits on sheets#5, not other#6.\n" +
+			"-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g := gittest.New(t)
@@ -377,7 +381,7 @@ func TestPageTwoTrackers(t *testing.T) {
 	holds(t, "x's description", head, `Waits on <a href="https://example.com/sheets/issues/1">sheets#1</a> and <a href="https://example.com/calc-lib/pull/2">calc-lib#2</a>, and not on other#3.`)
 	holds(t, "x's calc", cases[0], `<div class="gap">Waits on <a href="https://example.com/calc-lib/pull/4">calc-lib#4</a>.</div>`)
 	holds(t, "x's evaluate", cases[1], `<div class="gap">Waits on <a href="https://example.com/sheets/issues/5">sheets#5</a>, not other#6.</div>`)
-	holds(t, "calc's description", page, `<dt>calc</dt><dd>Runs calc, which <a href="https://example.com/calc-lib/pull/2">calc-lib#2</a> changes.</dd>`)
+	holds(t, "calc's description", page, `<dt>calc/go</dt><dd>Runs calc, which <a href="https://example.com/calc-lib/pull/2">calc-lib#2</a> changes.</dd>`)
 	for _, m := range regexp.MustCompile(`<a href="([^"]*)">([^<]*)</a>`).FindAllStringSubmatch(page, -1) {
 		if strings.HasPrefix(m[2], "other#") {
 			t.Errorf("%s links to %s, and matches no pattern", m[2], m[1])
@@ -396,9 +400,9 @@ func TestPageBadLink(t *testing.T) {
 		{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"},
 		{Pattern: `calc-lib#(\d+`, URL: "https://example.com/calc-lib/pull/$1"},
 	}
-	other := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), IssueLinks: reg.IssueLinks[1:]}
+	other := registry.Registry{Lang: lang.Go, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), IssueLinks: reg.IssueLinks[1:]}
 	files := module(map[string]string{
-		"x": "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
+		"x": "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	files["pkg/x_test.go"] = "package pkg\n"
@@ -418,7 +422,7 @@ func TestPageBadLink(t *testing.T) {
 	// One registry that gives the pattern twice, with two URLs, is named
 	// once, in a problem of its own.
 	reg.IssueLinks = append(reg.IssueLinks, registry.IssueLink{Pattern: `calc-lib#(\d+`, URL: "https://example.com/calc-lib/issues/$1"})
-	files = module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"})
+	files = module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
 	g = gittest.New(t)
 	c = revisions(t, g, module(nil), files)

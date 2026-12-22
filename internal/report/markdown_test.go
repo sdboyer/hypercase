@@ -35,13 +35,13 @@ func mdReport() *Report {
 				}},
 			{Rank: RangesChanged, Input: "sheet/div", Test: "calc", After: "passed", Inputs: "changed",
 				Files: []FileChange{{Path: "stdout.txt", How: RangesOnly, Ranges: []RangeLine{{Kind: '+', Text: "sheet/C1 1-1"}}}}},
-			{Rank: Appeared, Input: "sheet/twice/perturbation/looped", Test: "format", After: "passed", Inputs: "added", Gap: issue, GapClosed: true,
+			{Rank: Appeared, Input: "sheet/twice/perturbation/looped/go", Test: "format", After: "passed", Inputs: "added", Gap: issue, GapClosed: true,
 				Flaws: []Flaw{{Name: "circular", How: Given}},
-				Files: []FileChange{{Path: "via/import/sheet/A1", Product: true, How: "added", Diff: []diff.Line{{Kind: '+', Text: "=A1"}}, Added: 1}}},
+				Files: []FileChange{{Path: "via/import/go/sheet/A1", Product: true, How: "added", Diff: []diff.Line{{Kind: '+', Text: "=A1"}}, Added: 1}}},
 		},
 		Matrices: []Matrix{{Corpus: "sheet", Rows: []Row{
 			{Input: "sheet/div", Cases: []Case{{Test: "calc", Present: true, Outcome: "passed", State: "passed"}, {Test: "evaluate", Present: true, Outcome: "panicked", State: "panicked", Fails: true}}},
-			{Input: "sheet/twice/perturbation/looped", Cases: []Case{{Test: "format", Present: true, Outcome: "passed", State: "passed", Gap: issue, Fails: true, Closed: true}}},
+			{Input: "sheet/twice/perturbation/looped/go", Cases: []Case{{Test: "format", Present: true, Outcome: "passed", State: "passed", Gap: issue, Fails: true, Closed: true}}},
 			// The run fails this case, its line aside, yet it is
 			// labelled a known gap, as the view labels it: #136.
 			{Input: "sheet/twice/variant/skipped", Cases: []Case{{Test: "format", Present: true, Outcome: "skipped no formulas", State: "skipped", Gap: issue, Fails: true}}},
@@ -68,7 +68,7 @@ func TestWriteMarkdown(t *testing.T) {
 		"From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n" +
 		"<details><summary>3 cases fail at <code>fedcba987654</code></summary>\n\n" +
 		"- `sheet/div` `evaluate`: `panicked`\n" +
-		"- `sheet/twice/perturbation/looped` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
+		"- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
 		"- `sheet/twice/variant/skipped` `format`: `skipped no formulas`, known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
 		"\n</details>\n\n" +
 		"<details><summary>1 known gap closed</summary>\n\n" +
@@ -105,7 +105,7 @@ func TestWriteMarkdown(t *testing.T) {
 		"  - Its inputs file changed\n" +
 		"\n</details>\n\n" +
 		"<details><summary>1 case appeared</summary>\n\n" +
-		"- `sheet/twice/perturbation/looped` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
+		"- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n" +
 		"\n</details>\n"
 	if got := b.String(); got != want {
 		t.Errorf("the report differs (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
@@ -379,7 +379,7 @@ func TestWriteMarkdownNoFileLines(t *testing.T) {
 	files := func(how string) []FileChange {
 		return []FileChange{
 			{Path: "error.txt", How: how, Diff: lines, Added: 1, Removed: 1, Ranges: ranges},
-			{Path: "via/import/sheet/A1", Product: true, How: how, Diff: lines, Added: 1, Removed: 1},
+			{Path: "via/import/go/sheet/A1", Product: true, How: how, Diff: lines, Added: 1, Removed: 1},
 			{Path: "stdout.txt", How: RangesOnly, Ranges: ranges},
 		}
 	}
@@ -400,7 +400,7 @@ func TestWriteMarkdownNoFileLines(t *testing.T) {
 	for _, want := range []string{
 		"- `sheet/bytes-changed` `calc`: `passed warned`\n" +
 			"  - `error.txt` changed, +1 -1, and its reverse map changed\n" +
-			"  - `via/import/sheet/A1` changed, +1 -1\n" +
+			"  - `via/import/go/sheet/A1` changed, +1 -1\n" +
 			"  - `stdout.txt`: its reverse map changed\n" +
 			"  - Its inputs file changed\n",
 		"- `sheet/appeared`: `calc`\n",

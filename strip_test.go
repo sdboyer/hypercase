@@ -19,6 +19,7 @@ import (
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 )
@@ -135,22 +136,22 @@ func (s *sandbox) settle(runs ...childRun) []result {
 func (s *sandbox) stale() {
 	s.t.Helper()
 	s.edit(prices, "a removed test's sections", func(a *archive.Archive) {
-		set("out/nutrition/outcome", "passed\n")(a)
-		set("variant/doubled/out/nutrition/outcome", "passed\n")(a)
+		set("out/nutrition/go/outcome", "passed\n")(a)
+		set("variant/doubled/out/nutrition/go/outcome", "passed\n")(a)
 	})
-	s.edit(prices, "a dropped perturbation's sections", set("perturbation/gone/in/import/out/quote/A1", "3\n"))
-	s.edit(prices, "a dropped file converter's product", set("via/gone/quote/A1", "3\n"))
-	s.edit(prices, "an output list no longer produces", set("out/list/old.txt", "stale\n"))
+	s.edit(prices, "a dropped perturbation's sections", set("perturbation/gone/go/in/import/out/quote/A1", "3\n"))
+	s.edit(prices, "a dropped file converter's product", set("via/gone/go/quote/A1", "3\n"))
+	s.edit(prices, "an output list no longer produces", set("out/list/go/old.txt", "stale\n"))
 	s.write("b/testdata/checks/old.txt", []byte("export/prices old\n"), "a findings file no check writes")
 }
 
 // staleSections are the sections stale leaves.
 var staleSections = map[string]string{
-	"out/nutrition/outcome":                    "passed\n",
-	"variant/doubled/out/nutrition/outcome":    "passed\n",
-	"perturbation/gone/in/import/out/quote/A1": "3\n",
-	"via/gone/quote/A1":                        "3\n",
-	"out/list/old.txt":                         "stale\n",
+	"out/nutrition/go/outcome":                    "passed\n",
+	"variant/doubled/out/nutrition/go/outcome":    "passed\n",
+	"perturbation/gone/go/in/import/out/quote/A1": "3\n",
+	"via/gone/go/quote/A1":                        "3\n",
+	"out/list/go/old.txt":                         "stale\n",
 }
 
 // TestStripRegenerates: strip, then the module's update until it changes
@@ -198,7 +199,7 @@ func TestStripGaps(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap marks list's case, whose test fails on prices, and only on prices", func(a *archive.Archive) {
-		insert("gaps", "list Lists one file too few. Waits on sheets#1.\n", "variant/")(a)
+		insert("gaps", "list/go Lists one file too few. Waits on sheets#1.\n", "variant/")(a)
 		// list fails where another file of its view contains a1 3, as
 		// evaluate/out/values.txt does in prices and in doubled, which
 		// deletes the instruction, and not in louder's variant, which
@@ -209,17 +210,17 @@ func TestStripGaps(t *testing.T) {
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
-	s.hasSections(prices, map[string]string{"out/list/outcome": "failed\n", "out/list/failure": "evaluate/out/values.txt contains a1 3\n"})
+	s.hasSections(prices, map[string]string{"out/list/go/outcome": "failed\n", "out/list/go/failure": "evaluate/out/values.txt contains a1 3\n"})
 	fresh := s.snapshot()
-	s.edit(prices, "the committed files of list's known gap record an older behavior", set("out/list/files.txt", "2 files\n"))
-	const known = "gaps, line 1, marks the case: \"list Lists one file too few. Waits on sheets#1.\""
+	s.edit(prices, "the committed files of list's known gap record an older behavior", set("out/list/go/files.txt", "2 files\n"))
+	const known = "gaps, line 1, marks the case: \"list/go Lists one file too few. Waits on sheets#1.\""
 	s.fails(s.run("b", "strip-b", false), known)
 
 	r := s.strip()
 	s.passes(r)
-	s.contains(r, "testdata/export/prices.txtar: left the case list, which the gap on line 1 of gaps marks; hypercase strip --test list --gaps strips it, and list's other marked cases\n")
+	s.contains(r, "testdata/export/prices.txtar: left the case list/go, which the gap on line 1 of gaps marks; hypercase strip --test list/go --gaps strips it, and list/go's other marked cases\n")
 	s.settle(stripModule...)
-	s.hasSections(prices, map[string]string{"out/list/files.txt": "2 files\n"})
+	s.hasSections(prices, map[string]string{"out/list/go/files.txt": "2 files\n"})
 	s.fails(s.run("b", "strip-b", false), known)
 
 	s.passes(s.strip("--gaps"))
@@ -244,11 +245,11 @@ func TestStripRootCheck(t *testing.T) {
 	s.note("louder is dropped from the export type")
 	s.settle(plain...)
 	r := s.normal("strip-a-plain")
-	s.fails(r, "testdata/export/prices.txtar: no registry claims perturbation/louder/in/import/out/evaluate/out/values.txt, ",
-		": no corpus type of testdata/export/ lists a perturbation named louder.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip --root . --perturbation louder at the module root.")
-	s.passes(s.strip(s.printedStrip(r, "--perturbation", "louder")...))
+	s.fails(r, "testdata/export/prices.txtar: no registry claims perturbation/louder/go/in/import/out/evaluate/out/values.txt, ",
+		": no corpus type of testdata/export/ in a go registry lists a perturbation named louder.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip --root . --perturbation louder/go at the module root.")
+	s.passes(s.strip(s.printedStrip(r, "--perturbation", archive.PerturbationID("louder", lang.Go).NameAndLang())...))
 	s.settle(plain...)
-	s.hasSections(prices, nil, "perturbation/louder/")
+	s.hasSections(prices, nil, "perturbation/louder/go/")
 	s.passes(s.normal("strip-a-plain"))
 	s.passes(s.run("b", "strip-b-plain", false))
 	s.done()
@@ -267,25 +268,25 @@ func TestStripRootCheckVia(t *testing.T) {
 	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, false) })
 	s.settle(stripModule...)
 	s.edit(prices, "products no file converter makes", func(a *archive.Archive) {
-		insert("via/nobody/quote/A1", "3\n", "out/")(a)
-		insert("via/parse/quote/A1", "3\n", "out/")(a)
-		insert("variant/doubled/via/nobody/quote/A1", "3\n", "variant/doubled/out/")(a)
+		insert("via/nobody/go/quote/A1", "3\n", "out/")(a)
+		insert("via/parse/go/quote/A1", "3\n", "out/")(a)
+		insert("variant/doubled/via/nobody/go/quote/A1", "3\n", "variant/doubled/out/")(a)
 	})
 	const update = " at the module root. It removes "
 	r := s.normal("strip-a")
 	s.fails(r,
-		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody"+update+"nobody's sections",
-		"testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test parse"+update+"parse's sections")
-	parse := s.printedStrip(r, "--test", "parse")
-	s.passes(s.strip(s.printedStrip(r, "--test", "nobody")...))
+		"testdata/export/prices.txtar: no registry claims via/nobody/go/quote/A1 and variant/doubled/via/nobody/go/quote/A1: no go file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody/go"+update+"nobody/go's sections",
+		"testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test parse/go"+update+"parse/go's sections")
+	parse := s.printedStrip(r, "--test", archive.NewTestID("parse", lang.Go).String())
+	s.passes(s.strip(s.printedStrip(r, "--test", archive.NewTestID("nobody", lang.Go).String())...))
 	r = s.strip(parse...)
 	s.passes(r)
-	s.contains(r, "testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n")
+	s.contains(r, "testdata/export/prices.txtar: left the case parse/go, which the gap on line 1 of gaps marks; hypercase strip --test parse/go --gaps strips it, and parse/go's other marked cases\n")
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
-	s.hasSections(prices, nil, "via/nobody/", "via/parse/", "variant/doubled/via/nobody/")
-	if _, ok := archive.Parse(s.read(prices)).Section("out/parse/outcome"); !ok {
+	s.hasSections(prices, nil, "via/nobody/go/", "via/parse/go/", "variant/doubled/via/nobody/go/")
+	if _, ok := archive.Parse(s.read(prices)).Section("out/parse/go/outcome"); !ok {
 		t.Errorf("strip removed parse's known gap:\n%s", s.read(prices))
 	}
 	s.passes(s.normal("strip-a"))
@@ -315,7 +316,7 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	}
 	g.Converters[i].File = true
 	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file converter")
-	s.edit(prices, "a product parse doesn't make, in parse's case, which a gap marks", insert("via/parse/quote/A1", "3\n", "out/"))
+	s.edit(prices, "a product parse doesn't make, in parse's case, which a gap marks", insert("via/parse/go/quote/A1", "3\n", "out/"))
 	return s
 }
 
@@ -325,7 +326,7 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 // doubled's case too, which inherits the instruction; without, doubled
 // deletes it.
 func markParse(a *archive.Archive, variant bool) {
-	insert("gaps", viaGap+"perturbation/louder "+viaGap, "variant/")(a)
+	insert("gaps", viaGaps, "variant/")(a)
 	insert("in/import/out/parse/errorf", "parse misses a quote\n", "in/import/out/quote/")(a)
 	if variant {
 		insert("variant/doubled/gaps", viaGap, "variant/doubled/in/")(a)
@@ -336,11 +337,15 @@ func markParse(a *archive.Archive, variant bool) {
 
 const (
 	// viaGap is the gap that marks parse's case.
-	viaGap = "parse Parses every quote. Waits on sheets#2.\n"
+	viaGap = "parse/go Parses every quote. Waits on sheets#2.\n"
 	// viaLeft is strip's line for parse's marked case, which it leaves,
 	// with its via/ while a registry says parse is a file converter.
-	viaLeft = "testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"
+	viaLeft = "testdata/export/prices.txtar: left the case parse/go, which the gap on line 1 of gaps marks; hypercase strip --test parse/go --gaps strips it, and parse/go's other marked cases\n"
 )
+
+// viaGaps is the base's gaps section markParse writes: viaGap, and its
+// line for louder's variant.
+var viaGaps = fmt.Sprintf("%s%s %s", viaGap, archive.PerturbationID("louder", lang.Go), viaGap)
 
 // TestStripRootCheckViaFileDisagree: ./b's registry records parse as a file
 // converter (viaDisputed). The root-package check fails on the converter's
@@ -353,29 +358,29 @@ const (
 func TestStripRootCheckViaFileDisagree(t *testing.T) {
 	t.Parallel()
 	s := viaDisputed(t, "b/testdata/hypercase.json", false)
-	const claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
+	const claims = "testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
 	r := s.normal("strip-a")
 	s.fails(r, "the registries that own or use the converter parse differ in file:\n  file:\n    .: false\n    ./b: true\n",
 		claims+"first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps, which marks a case of theirs, keeps strip from removing them.")
 	s.lacks(r, "remove the gap")
-	r = s.strip("--test", "parse")
+	r = s.strip("--test", archive.NewTestID("parse", lang.Go).String())
 	s.passes(r)
 	s.contains(r, viaLeft)
-	s.hasSections(prices, map[string]string{"via/parse/quote/A1": "3\n"})
+	s.hasSections(prices, map[string]string{"via/parse/go/quote/A1": "3\n"})
 
 	s.note("run the update, as the converter's failure says")
 	s.settle(stripModule...)
 	r = s.normal("strip-a")
-	s.fails(r, claims+"run hypercase strip --root . --test parse at the module root.")
+	s.fails(r, claims+"run hypercase strip --root . --test parse/go at the module root.")
 	s.lacks(r, "differ in file", "first settle", "remove the gap")
-	r = s.strip(s.printedStrip(r, "--test", "parse")...)
+	r = s.strip(s.printedStrip(r, "--test", archive.NewTestID("parse", lang.Go).String())...)
 	s.passes(r)
 	s.contains(r, viaLeft)
-	s.hasSections(prices, map[string]string{"gaps": viaGap + "perturbation/louder " + viaGap}, "via/parse/")
+	s.hasSections(prices, map[string]string{"gaps": viaGaps}, "via/parse/go/")
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
-	s.hasSections(prices, map[string]string{"gaps": viaGap + "perturbation/louder " + viaGap}, "via/parse/")
+	s.hasSections(prices, map[string]string{"gaps": viaGaps}, "via/parse/go/")
 	s.passes(s.normal("strip-a"))
 	s.passes(s.run("b", "strip-b", false))
 	s.done()
@@ -394,31 +399,31 @@ func TestStripRootCheckViaFileDisagree(t *testing.T) {
 func TestStripRootCheckViaUntested(t *testing.T) {
 	t.Parallel()
 	s := viaDisputed(t, "c/testdata/hypercase.json", true)
-	s.edit(prices, "a product parse doesn't make, in the variant's parse case, which its gap marks", insert("variant/doubled/via/parse/quote/A1", "6\n", "variant/doubled/out/"))
+	s.edit(prices, "a product parse doesn't make, in the variant's parse case, which its gap marks", insert("variant/doubled/via/parse/go/quote/A1", "6\n", "variant/doubled/out/"))
 	const (
-		claims      = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
-		variantLeft = "testdata/export/prices.txtar: left the case variant/doubled/parse, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"
+		claims      = "testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1 and variant/doubled/via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
+		variantLeft = "testdata/export/prices.txtar: left the case variant/doubled/parse/go, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse/go --gaps strips it, and parse/go's other marked cases\n"
 	)
-	gaps := map[string]string{"gaps": viaGap + "perturbation/louder " + viaGap, "variant/doubled/gaps": viaGap}
+	gaps := map[string]string{"gaps": viaGaps, "variant/doubled/gaps": viaGap}
 	r := s.normal("strip-a")
 	s.fails(r, untestedRefusal("c/testdata/hypercase.json"))
 	s.lacks(r, "no registry claims", "differ in file", "remove the gap")
-	r = s.strip("--test", "parse")
+	r = s.strip("--test", archive.NewTestID("parse", lang.Go).String())
 	s.fails(r, "c/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers. Nothing was removed.")
-	s.hasSections(prices, map[string]string{"via/parse/quote/A1": "3\n", "variant/doubled/via/parse/quote/A1": "6\n"})
+	s.hasSections(prices, map[string]string{"via/parse/go/quote/A1": "3\n", "variant/doubled/via/parse/go/quote/A1": "6\n"})
 
 	s.remove("c/testdata/hypercase.json", "delete c's registry, as its failure says")
 	r = s.normal("strip-a")
-	s.fails(r, claims+"run hypercase strip --root . --test parse at the module root.")
+	s.fails(r, claims+"run hypercase strip --root . --test parse/go at the module root.")
 	s.lacks(r, "first settle", "remove the gap")
-	r = s.strip(s.printedStrip(r, "--test", "parse")...)
+	r = s.strip(s.printedStrip(r, "--test", archive.NewTestID("parse", lang.Go).String())...)
 	s.passes(r)
 	s.contains(r, viaLeft, variantLeft)
-	s.hasSections(prices, gaps, "via/parse/", "variant/doubled/via/parse/")
+	s.hasSections(prices, gaps, "via/parse/go/", "variant/doubled/via/parse/go/")
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
-	s.hasSections(prices, gaps, "via/parse/", "variant/doubled/via/parse/")
+	s.hasSections(prices, gaps, "via/parse/go/", "variant/doubled/via/parse/go/")
 	s.passes(s.normal("strip-a"))
 	s.passes(s.run("b", "strip-b", false))
 	s.done()
@@ -453,7 +458,7 @@ func TestStripRootCheckNamesRoot(t *testing.T) {
 	const (
 		reg     = "testdata/hypercase.json"
 		step09  = "step09/" + prices
-		section = "out/nobody/outcome"
+		section = "out/nobody/go/outcome"
 	)
 	g, err := registry.Parse(s.read(reg))
 	if err != nil {
@@ -463,11 +468,11 @@ func TestStripRootCheckNamesRoot(t *testing.T) {
 	s.write(reg, g.Marshal(), "the module root's registry, recording another corpus root, step09")
 	s.write(step09, s.read(prices), "a copy of prices under step09")
 	for _, p := range []string{prices, step09} {
-		s.edit(p, "a removed test's outcome", insert(section, "passed\n", "out/parse/"))
+		s.edit(p, "a removed test's outcome", insert(section, "passed\n", "out/parse/go/"))
 	}
 	r := s.normal("strip-a")
-	s.fails(r, "testdata/export/prices.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export.\nIf a test should write them, register the test. If not, run hypercase strip ")
-	s.passes(s.strip(s.printedStrip(r, "--test", "nobody")...))
+	s.fails(r, "testdata/export/prices.txtar: no registry claims out/nobody/go/outcome: no go test named nobody runs over the corpus export.\nIf a test should write them, register the test. If not, run hypercase strip ")
+	s.passes(s.strip(s.printedStrip(r, "--test", archive.NewTestID("nobody", lang.Go).String())...))
 	if _, ok := archive.Parse(s.read(prices)).Section(section); ok {
 		t.Errorf("the printed strip left %s in %s:\n%s", section, prices, s.read(prices))
 	}
@@ -478,11 +483,12 @@ func TestStripRootCheckNamesRoot(t *testing.T) {
 }
 
 // TestStripRootCheckRefusedName: sections of tests whose names break
-// the naming rule, out/Old/…, out/my test/… and a product, via/Old/…, which
-// an archive may hold and no test can have. hypercase strip refuses
-// --test Old and --test my test, and the update leaves them. So the
-// root-package check's messages for them say to delete them by hand, or
-// to run strip with no flags, which removes every section an update
+// the naming rule, out/Old/…, out/my test/… and a product, via/Old/…, and
+// of tests with the reserved names, out/variant/… and a product,
+// via/perturbation/…, which an archive may hold and no test can have.
+// hypercase strip refuses them as --test, and the update leaves them. So
+// the root-package check's messages for them say to delete them by hand,
+// or to run strip with no flags, which removes every section an update
 // writes. Either way, they leave the check passing.
 func TestStripRootCheckRefusedName(t *testing.T) {
 	t.Parallel()
@@ -491,39 +497,50 @@ func TestStripRootCheckRefusedName(t *testing.T) {
 			t.Parallel()
 			s := newSandbox(t, "strip")
 			s.settle(stripModule...)
-			s.edit(prices, "outcomes and a product of tests whose names break the naming rule", func(a *archive.Archive) {
-				insert("via/Old/quote/A1", "3\n", "via/")(a)
-				insert("out/Old/outcome", "passed\n", "out/")(a)
-				insert("out/my test/outcome", "passed\n", "out/parse/")(a)
+			s.edit(prices, "outcomes and products of tests whose names break the naming rule, or are reserved", func(a *archive.Archive) {
+				insert("via/Old/go/quote/A1", "3\n", "via/")(a)
+				insert("via/perturbation/go/quote/A1", "3\n", "via/")(a)
+				insert("out/Old/go/outcome", "passed\n", "out/")(a)
+				insert("out/my test/go/outcome", "passed\n", "out/parse/go/")(a)
+				insert("out/variant/go/outcome", "passed\n", "out/parse/go/")(a)
+				*a = *a.Place()
 			})
 			const none = ", and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.\n"
+			reserved := func(name string) string {
+				return fmt.Sprintf(", and none can, since the name %s is reserved: an input's subtests name its variants %s/<name> and %s/<name>/<lang>.\n", name, archive.Variant, archive.Perturbation)
+			}
 			const advice = "FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports."
 			r := s.normal("strip-a")
 			s.fails(r,
-				"testdata/export/prices.txtar: no registry claims out/Old/outcome: no test named Old runs over the corpus export"+none+advice,
-				"testdata/export/prices.txtar: no registry claims out/my test/outcome: no test named my test runs over the corpus export"+none+advice,
-				"testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file converter named Old runs over the corpus export"+none+advice)
-			s.lacks(r, "--test Old", "--test my test", "register")
-			for _, test := range []string{"Old", "my test"} {
+				"testdata/export/prices.txtar: no registry claims out/Old/go/outcome: no go test named Old runs over the corpus export"+none+advice,
+				"testdata/export/prices.txtar: no registry claims out/my test/go/outcome: no go test named my test runs over the corpus export"+none+advice,
+				"testdata/export/prices.txtar: no registry claims via/Old/go/quote/A1: no go file converter named Old runs over the corpus export"+none+advice,
+				"testdata/export/prices.txtar: no registry claims out/variant/go/outcome: no go test named variant runs over the corpus export"+reserved(archive.Variant)+advice,
+				"testdata/export/prices.txtar: no registry claims via/perturbation/go/quote/A1: no go file converter named perturbation runs over the corpus export"+reserved(archive.Perturbation)+advice)
+			s.lacks(r, "--test Old", "--test my test", "--test variant", "--test perturbation", "register")
+			for _, name := range []string{"Old", "my test", archive.Variant, archive.Perturbation} {
+				test := archive.NewTestID(name, lang.Go).String()
 				if got := s.strip("--root", ".", "--test", test); got.code != 2 {
-					t.Errorf("hypercase strip --test %q exited %d, not 2, for a name that breaks the naming rule:\n%s", test, got.code, got.out)
+					t.Errorf("hypercase strip --test %q exited %d, not 2, for a name no test can have:\n%s", test, got.code, got.out)
 				}
 			}
 			s.settle(stripModule...)
-			s.hasSections(prices, map[string]string{"out/Old/outcome": "passed\n", "out/my test/outcome": "passed\n", "via/Old/quote/A1": "3\n"})
+			s.hasSections(prices, map[string]string{"out/Old/go/outcome": "passed\n", "out/my test/go/outcome": "passed\n", "via/Old/go/quote/A1": "3\n", "out/variant/go/outcome": "passed\n", "via/perturbation/go/quote/A1": "3\n"})
 
 			if how == "by-hand" {
 				s.edit(prices, "delete them by hand, as the messages say", func(a *archive.Archive) {
-					drop("via/Old/")(a)
-					drop("out/Old/")(a)
-					drop("out/my test/")(a)
+					drop("via/Old/go/")(a)
+					drop("via/perturbation/go/")(a)
+					drop("out/Old/go/")(a)
+					drop("out/my test/go/")(a)
+					drop("out/variant/go/")(a)
 				})
 			} else {
 				s.passes(s.strip(s.printedStrip(s.normal("strip-a"))...))
 				for _, r := range s.settle(stripModule...) {
 					s.passes(r)
 				}
-				for _, sec := range []string{"via/Old/quote/A1", "out/Old/outcome", "out/my test/outcome"} {
+				for _, sec := range []string{"via/Old/go/quote/A1", "via/perturbation/go/quote/A1", "out/Old/go/outcome", "out/my test/go/outcome", "out/variant/go/outcome"} {
 					if _, ok := archive.Parse(s.read(prices)).Section(sec); ok {
 						t.Errorf("the strip with no flags, then the update, left %s in %s", sec, prices)
 					}
@@ -548,25 +565,25 @@ func TestStripRootCheckRefusedArchive(t *testing.T) {
 	s.settle(stripModule...)
 	const bad, renamed = "testdata/export/Bad.txtar", "testdata/export/copy.txtar"
 	s.write(bad, s.read(prices), "a copy of prices, under a name that breaks the naming rule")
-	s.edit(bad, "a removed test's outcome", insert("out/nobody/outcome", "passed\n", "out/parse/"))
+	s.edit(bad, "a removed test's outcome", insert("out/nobody/go/outcome", "passed\n", "out/parse/go/"))
 	r := s.normal("strip-a")
 	s.fails(r, `testdata/export/Bad.txtar is no archive a run reads: the archive's name, "Bad", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.`+"\nRename the archive.")
 	s.lacks(r, "no registry claims", "hypercase strip")
 	before := s.read(bad)
-	if got := s.strip("--root", ".", "--test", "nobody"); got.code != 1 {
-		t.Errorf("hypercase strip --test nobody exited %d, not 1, where a corpus has an archive it refuses:\n%s", got.code, got.out)
+	if got := s.strip("--root", ".", "--test", archive.NewTestID("nobody", lang.Go).String()); got.code != 1 {
+		t.Errorf("hypercase strip --test nobody/go exited %d, not 1, where a corpus has an archive it refuses:\n%s", got.code, got.out)
 	}
 	s.same(bad, before)
 
 	s.write(renamed, s.read(bad), "the archive renamed, as the message says")
 	s.remove(bad, "")
 	r = s.normal("strip-a")
-	s.fails(r, "testdata/export/copy.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export.")
-	s.passes(s.strip(s.printedStrip(r, "--test", "nobody")...))
+	s.fails(r, "testdata/export/copy.txtar: no registry claims out/nobody/go/outcome: no go test named nobody runs over the corpus export.")
+	s.passes(s.strip(s.printedStrip(r, "--test", archive.NewTestID("nobody", lang.Go).String())...))
 	for _, r := range s.settle(stripModule...) {
 		s.passes(r)
 	}
-	s.hasSections(renamed, nil, "out/nobody/")
+	s.hasSections(renamed, nil, "out/nobody/go/")
 	s.passes(s.normal("strip-a"))
 	s.done()
 }
@@ -575,7 +592,7 @@ func TestStripRootCheckRefusedArchive(t *testing.T) {
 // on an export that states no flaw import reads, so import's test fails the
 // case, and the case still holds the files it wrote when its test passed.
 // No update writes a case whose test fails, so the update leaves them.
-// hypercase strip --test import removes them, and the update then writes
+// hypercase strip --test import/go removes them, and the update then writes
 // nothing for import's case: its outcome and product are gone. The cases
 // past it, whose committed outcomes the strip left, fail: parse's in the
 // update, which writes nothing for them either, and evaluate's and list's
@@ -587,14 +604,14 @@ func TestStripFailingConverter(t *testing.T) {
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
 	s.edit(prices, "import's jenny now fails on the export, which states no flaw import reads", insert("in/import/fail", "the generator's error\n", "variant/"))
-	stale := map[string]string{"out/import/outcome": "passed\n", "via/import/quote/A1": "3\n"}
+	stale := map[string]string{"out/import/go/outcome": "passed\n", "via/import/go/quote/A1": "3\n"}
 	s.settle(stripModule...)
 	s.hasSections(prices, stale)
 
-	s.passes(s.strip("--test", "import"))
+	s.passes(s.strip("--test", archive.NewTestID("import", lang.Go).String()))
 	rs := s.settle(stripModule...)
 	a := archive.Parse(s.read(prices))
-	for _, name := range []string{"out/import/outcome", "via/import/quote/A1"} {
+	for _, name := range []string{"out/import/go/outcome", "via/import/go/quote/A1"} {
 		if _, ok := a.Section(name); ok {
 			t.Errorf("the update wrote %s for import's failing case:\n%s", name, s.read(prices))
 		}
@@ -602,11 +619,11 @@ func TestStripFailingConverter(t *testing.T) {
 	s.fails(rs[0], "import failed:\n  an error, and the input states none of unterminated: import: the generator's error\n",
 		"The case of the converter import, on parse's path, has a problem, which that case reports, in the package that owns it.")
 	s.fails(rs[1], "The case of the converter import, on evaluate's path, has a problem", "The case of the converter import, on list's path, has a problem")
-	s.fails(s.normal("strip-a"), "out/parse/outcome differs (-golden +got):\n- passed\n+ stopped import\n")
+	s.fails(s.normal("strip-a"), "out/parse/go/outcome differs (-golden +got):\n- passed\n+ stopped import\n")
 	s.fails(s.run("b", "strip-b", false),
-		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-		"converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.")
+		"out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
+		"out/list/go/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
+		"converting stopped at import, on list's path, where the converter has no committed outcome, out/import/go/outcome, which a normal run reads.")
 	s.done()
 }
 
@@ -723,8 +740,8 @@ func TestUpdateLinks(t *testing.T) {
 	const reg = "testdata/hypercase.json"
 	settled, settledReg := s.read(prices), s.read(reg)
 	staleA, staleB := archive.Parse(settled), archive.Parse(settled)
-	move("out/parse/outcome", "out/import/")(staleA)
-	set("out/evaluate/values.txt", "a1 0\nb1 0\n")(staleB)
+	move("out/parse/go/outcome", "out/import/go/")(staleA)
+	set("out/evaluate/go/values.txt", "a1 0\nb1 0\n")(staleB)
 	type file struct {
 		data []byte
 		why  string
@@ -794,8 +811,8 @@ func TestUpdateLinkOtherRoot(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.write("c/testdata/hypercase.json", registry.Registry{CorpusRoot: mustRoot("testdata/export")}.Marshal(), "a registry of another corpus root, testdata/export, in a package with no tests")
-	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/outcome", "out/import/"))
+	s.write("c/testdata/hypercase.json", registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("testdata/export")}.Marshal(), "a registry of another corpus root, testdata/export, in a package with no tests")
+	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/go/outcome", "out/import/go/"))
 	s.remove("testdata/.hypercase.lock", "the lock, which the update takes to write an archive")
 	before := s.snapshot()
 	s.link(prices, "")
@@ -847,7 +864,7 @@ func TestUpdateUnreadTestdata(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
 	s.settle(stripModule...)
-	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/outcome", "out/import/"))
+	s.edit(prices, "parse's outcome, out of its place, where the update puts it back", move("out/parse/go/outcome", "out/import/go/"))
 	before := s.snapshot()
 	locked := s.path("testdata/export/old")
 	if err := os.Mkdir(locked, 0); err != nil {

@@ -2,21 +2,21 @@ parse errs on a valid script, a known gap.
 -- in/parse/error --
 A1: wrongly an error
 -- gaps --
-parse errs on a valid script. Waits on sheets#3.
--- out/calc/inputs --
--- out/calc/outcome --
+parse/go errs on a valid script. Waits on sheets#3.
+-- out/calc/go/inputs --
+-- out/calc/go/outcome --
 passed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped parse
--- out/parse/error.txt --
+-- out/parse/go/error.txt --
 A1: wrongly an error
--- out/parse/failure --
+-- out/parse/go/failure --
 an error, and the input states none of malformed: A1: wrongly an error
--- out/parse/inputs --
+-- out/parse/go/inputs --
 error.txt
--- out/parse/outcome --
+-- out/parse/go/outcome --
 failed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse

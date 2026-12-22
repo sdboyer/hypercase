@@ -3,10 +3,10 @@ A1 refers to itself, and the error is now worded differently.
 cycle: A1 -> A1
 -- flaws --
 circular
--- out/echo/error.txt --
+-- out/echo/go/error.txt --
 A1 -> A1: cycle
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
 reads circular

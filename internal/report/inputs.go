@@ -341,8 +341,8 @@ func (s *snapshot) note(c inputKey, section string) string {
 		if _, marked := s.gaps[ck]; marked && s.cases[ck] != nil {
 			return fmt.Sprintf("The case of %s that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", converter, converter)
 		}
-	case m.Top() == archive.In && in.Kind() == archive.Perturbation && !s.owned[c.corpus][in.Name()]:
-		return fmt.Sprintf("No registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the case read.", in.Name())
+	case m.Top() == archive.In && in.Kind() == archive.Perturbation && !s.owned[c.corpus][in]:
+		return fmt.Sprintf("No %s registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the case read.", in.Lang(), in.Name())
 	}
 	return ""
 }

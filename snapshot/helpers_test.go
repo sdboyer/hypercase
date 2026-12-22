@@ -11,6 +11,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/root"
@@ -72,7 +73,7 @@ const testFile = "corpus_test.go"
 // package's _test.go file.
 func writeRegistry(t *testing.T, pkg, rel string) {
 	t.Helper()
-	writeRegistryOf(t, pkg, registry.Registry{CorpusRoot: mustRoot(rel), Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
+	writeRegistryOf(t, pkg, registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot(rel), Types: []registry.Type{{Dir: sheetType.Dir}}}, true)
 }
 
 // writeRegistryOf writes g as the registry of the package directory pkg,

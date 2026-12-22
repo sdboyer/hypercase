@@ -41,32 +41,32 @@ $ cat testdata/script/six.txtar
 calc gives 6.
 -- in/calc/out/values.txt --
 7
--- out/calc/inputs --
+-- out/calc/go/inputs --
 values.txt
   in/calc/out/values.txt
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/values.txt --
+-- out/calc/go/values.txt --
 6
--- out/evaluate/inputs --
--- out/evaluate/outcome --
+-- out/evaluate/go/inputs --
+-- out/evaluate/go/outcome --
 passed
--- out/format/inputs --
+-- out/format/go/inputs --
 trail.txt
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/format/trail.txt --
+-- out/format/go/trail.txt --
 parse
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/inputs --
--- out/resolve/outcome --
+-- out/resolve/go/inputs --
+-- out/resolve/go/outcome --
 passed
 $ go test  # ladder
     script/six: calc gives 6.
         calc: Does what the input's calc/ tree says.
-        out/calc/values.txt differs (-golden +got):
+        out/calc/go/values.txt differs (-golden +got):
         - 6
         + 7
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.

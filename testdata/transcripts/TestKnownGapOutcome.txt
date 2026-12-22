@@ -1,23 +1,23 @@
 $ edit testdata/script/negative.txtar  # drop the known gap's outcome, as before outcomes were written
 $ go test  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
     testdata/script/out-of-place.txtar has update-written sections out of their place.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
-        Its committed files match the run, and it has no out/echo/outcome, which every case that ran has.
+        gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        Its committed files match the run, and it has no out/echo/go/outcome, which every case that ran has.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the outcome and changes nothing else.
     script/unwritten: A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
         echo: Does what the input's do/ tree says.
-        out/echo/failure has no golden.
+        out/echo/go/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/inputs has no golden.
+        out/echo/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/outcome has no golden.
+        out/echo/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/values.txt has no golden.
+        out/echo/go/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -54,13 +54,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
 PASS
 $ edit testdata/script/negative.txtar  # drop the outcome, and change the recorded error
 $ go test  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/error.txt differs (-committed +got):
+        out/echo/go/error.txt differs (-committed +got):
         - A1: bad number
         + A1: unexpected "-"
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -84,9 +84,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3."
+        gaps, line 1, marks the case: "echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/error.txt differs (-committed +got):
+        out/echo/go/error.txt differs (-committed +got):
         - A1: bad number
         + A1: unexpected "-"
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -112,7 +112,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        out/echo/zz.undeclared is not declared.
+        out/echo/go/zz.undeclared is not declared.
         Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -131,11 +131,11 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # judged
 FAIL
 [exit 1]
 $ go test  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
     script/negative: A1 is a negative number, on which the code wrongly errs.
         echo: Does what the input's do/ tree says.
-        out/echo/zz.undeclared is not declared.
+        out/echo/go/zz.undeclared is not declared.
         Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

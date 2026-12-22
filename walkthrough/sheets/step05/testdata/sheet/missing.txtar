@@ -3,26 +3,26 @@ A1 refers to B1, which the sheet lacks.
 =B1+1
 -- flaws --
 dangling
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 A1: B1 doesn't exist
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 reads dangling
--- out/evaluate/error.txt --
+-- out/evaluate/go/error.txt --
 A1: B1 doesn't exist
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
 reads dangling
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1 + 1
--- out/format/inputs --
+-- out/format/go/inputs --
 formulas.txt
   in/sheet/A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed

@@ -5,39 +5,39 @@ A1 and B1 refer to each other.
 =A1
 -- flaws --
 circular
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 reads circular
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/inputs --
+-- out/format/go/inputs --
 formulas.txt
   in/sheet/A1
   in/sheet/B1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/error.txt --
+-- out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/resolve/inputs --
+-- out/resolve/go/inputs --
 error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 reads circular

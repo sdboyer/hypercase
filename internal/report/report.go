@@ -131,7 +131,10 @@ func (r Rank) String() string {
 type Change struct {
 	Rank  Rank
 	Input string
-	Test  string
+	// Test is the case's test, written <name>/<lang>, and testID the
+	// same, as the loader built it.
+	Test   string
+	testID archive.TestID
 	// Before and After are the outcome at A and at B, as the outcome file
 	// holds it less its newline, or "" where the case isn't.
 	Before, After string
@@ -171,12 +174,12 @@ type Change struct {
 
 // A FileChange is one file of a case that changed, by its path under the
 // test's directory, or, for a file of a file converter's product, by its
-// path from the input's via/, as via/<converter>/<path>: its bytes, with a
+// path from the input's via/, as via/<converter>/<lang>/<path>: its bytes, with a
 // line diff from A to B, or its reverse map alone.
 type FileChange struct {
 	// Path is the file's path in its case's out/ directory, or, for a
 	// file of the case's product, Product, its path under via/, which
-	// starts with via/ and the case's test.
+	// starts with via/, the case's test and the test's language.
 	Path    string
 	Product bool
 	How     string // added, changed or removed, or RangesOnly
@@ -451,7 +454,7 @@ func changes(a, b *snapshot, flaws map[string]string, links *linker) []Change {
 	var out []Change
 	for _, k := range sorted {
 		ca, cb := a.cases[k], b.cases[k]
-		ch := Change{Input: k.c.String(), Test: k.test}
+		ch := Change{Input: k.c.String(), Test: k.test.String(), testID: k.test}
 		at := b
 		switch {
 		case ca == nil:

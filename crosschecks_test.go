@@ -33,7 +33,7 @@ func TestCrossChecks(t *testing.T) {
 	r := s.update("cross-checks")
 	s.fails(r, differ)
 	s.contains(r, "--- PASS: TestCorpus/checks/same-files", "--- FAIL: TestCorpus/checks/same-values")
-	s.hasSections("testdata/script/differs.txtar", map[string]string{"out/echo/values.txt": "A1 6\n", "out/shout/values.txt": "A1 7\n"})
+	s.hasSections("testdata/script/differs.txtar", map[string]string{"out/echo/go/values.txt": "A1 6\n", "out/shout/go/values.txt": "A1 7\n"})
 	s.cat("testdata/checks/same-files.txt")
 	if s.exists(values) {
 		t.Errorf("the update wrote %s, the findings of a cross-check that fails", values)
@@ -64,7 +64,7 @@ func TestCrossChecks(t *testing.T) {
 
 	// An input that one of the cross-check's tests has no case of fails the
 	// cross-check, beside the case that has no files.
-	s.edit("testdata/script/agrees.txtar", "shout's case of the input is not committed", drop("out/shout/"))
+	s.edit("testdata/script/agrees.txtar", "shout's case of the input is not committed", drop("out/shout/go/"))
 	s.fails(s.normal("cross-checks"), "the cross-check same-values fails: echo and shout don't give the same files for 1 of the 3 inputs they have cases of.\n"+
 		"script/agrees: echo has a case, and shout has none.\n"+crossCheckClosing)
 	s.passes(s.update("cross-checks"))
@@ -202,7 +202,7 @@ func TestCrossCheckRefusals(t *testing.T) {
 		{"cross-check-name-and-pattern", "panic: hypercase: the cross-check same-values gives *-again and echo, one a test's name and the other a pattern. Give every test by name, or every test by pattern."},
 		{"cross-check-star-first", "panic: hypercase: the cross-check same-values gives * first. The first pattern picks the tests the cross-check pairs, and * picks every test, the tests the other patterns name among them, which have no partner. Give a pattern first that picks fewer tests."},
 		{"cross-check-test-twice", "panic: hypercase: the cross-check same-values gives the test echo twice. Give each test once."},
-		{"cross-check-empty-file", "panic: hypercase: the cross-check same-values lists a file with no name. Give each file it compares by its path under out/<test>/."},
+		{"cross-check-empty-file", "panic: hypercase: the cross-check same-values lists a file with no name. Give each file it compares by its path under out/<test>/<lang>/."},
 		{"cross-check-file-twice", "panic: hypercase: the cross-check same-values lists the file values.txt twice. List each file it compares once."},
 		{"cross-check-twice", "panic: hypercase: two cross-checks are named same-files. Cross-check names are unique per package; rename one."},
 		{"cross-check-and-check", "panic: hypercase: a corpus check and a cross-check are named same-values. Their findings share testdata/checks/, so a name is unique among a package's corpus checks, hypotheses and cross-checks; rename one."},

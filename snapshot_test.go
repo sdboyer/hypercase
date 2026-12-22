@@ -91,7 +91,7 @@ func TestSnapshotFlaws(t *testing.T) {
 	failed := "resolve failed:\n  an error, and the input states none of circular, dangling: A1 -> B1 -> A1: cycle\nFix the code or the test. An update writes nothing for this case."
 	s.fails(s.update("ladder"), failed)
 	s.cat(rel)
-	if _, ok := archive.Parse(s.read(rel)).Section("out/resolve/outcome"); ok {
+	if _, ok := archive.Parse(s.read(rel)).Section("out/resolve/go/outcome"); ok {
 		t.Errorf("the update wrote resolve's outcome, for a case whose test fails:\n%s", s.read(rel))
 	}
 	s.edit(rel, "a person describes the input", func(a *archive.Archive) {
@@ -100,7 +100,7 @@ func TestSnapshotFlaws(t *testing.T) {
 	s.fails(s.normal("ladder"), failed, "--- FAIL: TestCorpus/script/cycle/resolve")
 	s.edit(rel, "a person states circular", insert("flaws", "circular\n", "out/"))
 	s.passes(s.update("ladder"))
-	s.hasSections(rel, map[string]string{"out/resolve/error.txt": "A1 -> B1 -> A1: cycle\n"})
+	s.hasSections(rel, map[string]string{"out/resolve/go/error.txt": "A1 -> B1 -> A1: cycle\n"})
 	r := s.normal("ladder")
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/script/cycle/resolve")
@@ -117,7 +117,7 @@ func TestSnapshotDescription(t *testing.T) {
 	rel := s.create("six", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}})
 	s.passes(s.update("ladder"))
 	s.cat(rel)
-	s.hasSections(rel, map[string]string{"out/calc/values.txt": "6\n"})
+	s.hasSections(rel, map[string]string{"out/calc/go/values.txt": "6\n"})
 	s.fails(s.normal("ladder"), rel+": the archive has no description: its comment, the text before the first section, is empty\nWrite the input's description, in prose, as the archive's comment, the text before its first section.")
 	s.done()
 }
@@ -145,8 +145,8 @@ func TestSnapshotRewriteAfterUpdate(t *testing.T) {
 	}
 	s.note("snapshot.RewriteInputs replaced in/calc/out/values.txt in %s", rel)
 	s.cat(rel)
-	s.hasSections(rel, map[string]string{"in/calc/out/values.txt": "7\n", "out/calc/values.txt": "6\n"})
-	s.fails(s.normal("ladder"), "out/calc/values.txt differs")
+	s.hasSections(rel, map[string]string{"in/calc/out/values.txt": "7\n", "out/calc/go/values.txt": "6\n"})
+	s.fails(s.normal("ladder"), "out/calc/go/values.txt differs")
 	s.done()
 }
 
@@ -163,8 +163,8 @@ func TestSnapshotCorpusRoot(t *testing.T) {
 		trees                                map[string]fs.FS
 		out                                  map[string]string
 	}{
-		{"module", ".", "corp", "ladder", "calc", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}}, map[string]string{"out/calc/values.txt": "6\n"}},
-		{"corp", "corp", ".", "corp-a", "echo", map[string]fs.FS{"do": fstest.MapFS{"out/values.txt": {Data: []byte("A1 6\n")}}}, map[string]string{"out/echo/values.txt": "A1 6\n"}},
+		{"module", ".", "corp", "ladder", "calc", map[string]fs.FS{"calc": fstest.MapFS{"out/values.txt": {Data: []byte("6\n")}}}, map[string]string{"out/calc/go/values.txt": "6\n"}},
+		{"corp", "corp", ".", "corp-a", "echo", map[string]fs.FS{"do": fstest.MapFS{"out/values.txt": {Data: []byte("A1 6\n")}}}, map[string]string{"out/echo/go/values.txt": "A1 6\n"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := newSandbox(t, "empty")

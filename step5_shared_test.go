@@ -28,13 +28,13 @@ func TestSharedCorpus(t *testing.T) {
 	s.unchanged(before)
 
 	// Each package judges only its own sections.
-	edited := strings.Replace(string(s.read(twice)), "-- out/shout/values.txt --\nA1 SIX\n", "-- out/shout/values.txt --\nA1 SIX?\n", 1)
+	edited := strings.Replace(string(s.read(twice)), "-- out/shout/go/values.txt --\nA1 SIX\n", "-- out/shout/go/values.txt --\nA1 SIX?\n", 1)
 	edited = strings.Replace(edited, "-- in/do/out/values.txt --\nA1 6\n", "-- in/do/out/values.txt --\nA1 7\n", 1)
 	s.write(twice, []byte(edited), "edit b's section by hand, and change what echo prints")
-	s.fails(s.run("b", "pkg-b", false), "out/shout/values.txt differs")
+	s.fails(s.run("b", "pkg-b", false), "out/shout/go/values.txt differs")
 	s.passes(s.update("pkg-a"))
 	got := s.read(twice)
-	if !bytes.Contains(got, []byte("-- out/echo/values.txt --\nA1 7\n")) || !bytes.Contains(got, []byte("-- out/shout/values.txt --\nA1 SIX?\n")) {
+	if !bytes.Contains(got, []byte("-- out/echo/go/values.txt --\nA1 7\n")) || !bytes.Contains(got, []byte("-- out/shout/go/values.txt --\nA1 SIX?\n")) {
 		t.Errorf("a's update should write its own section and leave b's as edited:\n%s", got)
 	}
 	s.write(twice, []byte(strings.Replace(string(got), "A1 SIX?\n", "A1 SIX\n", 1)), "restore b's section")
@@ -62,9 +62,9 @@ func TestSharedCorpus(t *testing.T) {
 
 	// One package's update puts another's section in its place, and never
 	// changes its bytes.
-	moved := strings.Replace(string(ab), "-- out/echo/values.txt --\nA1 7\n", "", 1) + "-- out/echo/values.txt --\nA1 7\n"
-	moved = strings.Replace(moved, "-- out/shout/values.txt --\nA1 SIX\n", "", 1)
-	moved = strings.Replace(moved, "-- out/echo/", "-- out/shout/values.txt --\nA1 SIX\n-- out/echo/", 1)
+	moved := strings.Replace(string(ab), "-- out/echo/go/values.txt --\nA1 7\n", "", 1) + "-- out/echo/go/values.txt --\nA1 7\n"
+	moved = strings.Replace(moved, "-- out/shout/go/values.txt --\nA1 SIX\n", "", 1)
+	moved = strings.Replace(moved, "-- out/echo/", "-- out/shout/go/values.txt --\nA1 SIX\n-- out/echo/", 1)
 	s.write(twice, []byte(moved), "move b's section before a's")
 	s.passes(s.run("b", "pkg-b", false))
 	s.fails(s.normal("pkg-a"), "testdata/script/twice.txtar has update-written sections out of their place.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.")
@@ -82,10 +82,10 @@ func TestUpdateRereads(t *testing.T) {
 	s := newSandbox(t, "shared")
 	bare := string(stripped(s))
 	// A gap names a test, so the edit keeps the section well formed.
-	for _, edit := range []string{"in/note/text", "comment", "flaws", "gaps\nformat A1 prints as =6. Waits on sheets#8."} {
+	for _, edit := range []string{"in/note/text", "comment", "flaws", "gaps\nformat/go A1 prints as =6. Waits on sheets#8."} {
 		section, _, _ := strings.Cut(edit, "\n")
 		archive := bare + "-- in/do/edit --\n" + edit + "\n"
-		archive = strings.Replace(archive, "-- in/do/out/", "-- in/note/text --\nA note.\n-- flaws --\ncircular\n-- gaps --\nshout A1 is SIX. Waits on sheets#14.\n-- in/do/out/", 1)
+		archive = strings.Replace(archive, "-- in/do/out/", "-- in/note/text --\nA note.\n-- flaws --\ncircular\n-- gaps --\nshout/go A1 is SIX. Waits on sheets#14.\n-- in/do/out/", 1)
 		s.write(twice, []byte(archive), "echo's run adds a line to "+section+", as a person's edit during the update would")
 		s.fails(s.update("pkg-a"), "testdata/script/twice.txtar changed while the update ran: its comment or hand-written sections differ from those its cases ran on, so the update wrote nothing to it.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... again.")
 		if bytes.Contains(s.read(twice), []byte("-- out/echo/")) {
@@ -97,11 +97,11 @@ func TestUpdateRereads(t *testing.T) {
 	s.cat(twice)
 
 	// A change to another package's sections doesn't stop the update.
-	s.write(twice, []byte(bare+"-- in/do/edit --\nout/shout/values.txt\n-- out/shout/values.txt --\nA1 SIX\n"), "echo's run adds a line to b's section")
+	s.write(twice, []byte(bare+"-- in/do/edit --\nout/shout/go/values.txt\n-- out/shout/go/values.txt --\nA1 SIX\n"), "echo's run adds a line to b's section")
 	s.passes(s.update("pkg-a"))
 	s.cat(twice)
 	got := s.read(twice)
-	if !bytes.Contains(got, []byte("-- out/echo/values.txt --\nA1 6\n")) || !bytes.Contains(got, []byte("-- out/shout/values.txt --\nA1 SIX\nedited\n")) {
+	if !bytes.Contains(got, []byte("-- out/echo/go/values.txt --\nA1 6\n")) || !bytes.Contains(got, []byte("-- out/shout/go/values.txt --\nA1 SIX\nedited\n")) {
 		t.Errorf("the update should write a's section, and keep b's as edited:\n%s", got)
 	}
 	s.done()

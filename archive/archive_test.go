@@ -39,14 +39,62 @@ func TestValidName(t *testing.T) {
 	each("")
 }
 
+// TestTestIDValid: a TestID is valid exactly when ParseTestID accepts its
+// String, over each pair of a name and a language drawn from names the
+// naming rule accepts, names it refuses, and the two words a test's name
+// can't be.
+func TestTestIDValid(t *testing.T) {
+	words := []string{"evaluate", "evaluate-iterative", "go", "rust", "Go", "my test", "", "a/b", Variant, Perturbation}
+	for _, name := range words {
+		for _, l := range words {
+			id := NewTestID(name, l)
+			parsed, err := ParseTestID(id.String())
+			if got, want := id.Valid(), err == nil && parsed == id; got != want {
+				t.Errorf("NewTestID(%q, %q).Valid() = %v, and ParseTestID(%q) gives %v, %v", name, l, got, id.String(), parsed, err)
+			}
+		}
+	}
+}
+
+// TestParsePerturbationID: ParsePerturbationID accepts exactly the
+// <name>/<lang> whose name and language the naming rule accepts, and gives
+// back the variant NameAndLang writes it from, over each pair of a name and
+// a language drawn from names the rule accepts and names it refuses; and it
+// refuses text with no language, or more after it.
+func TestParsePerturbationID(t *testing.T) {
+	words := []string{"looped", "upper-case", "go", "rust", "Go", "my name", "", Variant, Perturbation}
+	for _, name := range words {
+		for _, l := range words {
+			id := PerturbationID(name, l)
+			s := id.NameAndLang()
+			parsed, err := ParsePerturbationID(s)
+			if valid := ValidName(name) && ValidName(l); valid != (err == nil) {
+				t.Errorf("ParsePerturbationID(%q) gives %v, %v, and the naming rule accepts both parts: %v", s, parsed, err, valid)
+			} else if err == nil && (parsed != id || parsed.NameAndLang() != s) {
+				t.Errorf("ParsePerturbationID(%q) = %v, which writes %q, want %v", s, parsed, parsed.NameAndLang(), id)
+			}
+		}
+	}
+	for _, s := range []string{"looped", "looped/go/x", "looped/", "/go", "perturbation/looped/go"} {
+		if id, err := ParsePerturbationID(s); err == nil {
+			t.Errorf("ParsePerturbationID(%q) = %v, and should fail", s, id)
+		}
+	}
+	for _, id := range []InputID{{}, VariantID("doubled")} {
+		if s := id.NameAndLang(); s != "" {
+			t.Errorf("%v.NameAndLang() = %q, want \"\": only a perturbation's variant has one", id, s)
+		}
+	}
+}
+
 const wellFormed = `Pancakes for two.
 -- in/recipe/pancakes.txt --
 serves: 2
 flour: 100 g
--- out/scale/card.txt --
+-- out/scale/go/card.txt --
 serves: 4
 flour: 200 g
--- out/scale/empty --
+-- out/scale/go/empty --
 `
 
 func TestRoundTrip(t *testing.T) {
@@ -108,13 +156,13 @@ func TestHoldsName(t *testing.T) {
 		name string
 		want string // "" when it holds
 	}{
-		{"via/import/sheet/A1", ""},
-		{"via/import/sheet/A 1", ""},
-		{"via/import/sheet/A1 ", `its name reads back as "via/import/sheet/A1", since an archive trims the spaces around a section's name`},
-		{" via/import/sheet/A1", `its name reads back as "via/import/sheet/A1"`},
-		{"via/import/sheet/A1\t", `its name reads back as "via/import/sheet/A1"`},
-		{"via/import/sheet/A1\nB1", "its name holds a newline, which ends a section's marker line"},
-		{"via/import/sheet/A1\n", "its name holds a newline"},
+		{"via/import/go/sheet/A1", ""},
+		{"via/import/go/sheet/A 1", ""},
+		{"via/import/go/sheet/A1 ", `its name reads back as "via/import/go/sheet/A1", since an archive trims the spaces around a section's name`},
+		{" via/import/go/sheet/A1", `its name reads back as "via/import/go/sheet/A1"`},
+		{"via/import/go/sheet/A1\t", `its name reads back as "via/import/go/sheet/A1"`},
+		{"via/import/go/sheet/A1\nB1", "its name holds a newline, which ends a section's marker line"},
+		{"via/import/go/sheet/A1\n", "its name holds a newline"},
 	} {
 		err := HoldsName(tt.name)
 		switch {
@@ -134,7 +182,7 @@ func TestWriteRefusesWhatReadsBackDifferently(t *testing.T) {
 	}
 	for _, data := range []string{"no newline", "a\n-- b --\n"} {
 		a := Parse([]byte(wellFormed))
-		a.Sections = append(a.Sections, Section{Name: "out/scale/x", Data: []byte(data)})
+		a.Sections = append(a.Sections, Section{Name: "out/scale/go/x", Data: []byte(data)})
 		if err := Write(name, a); err == nil {
 			t.Errorf("Write of %q succeeded", data)
 		}
@@ -225,7 +273,7 @@ func TestView(t *testing.T) {
 serves: 2
 -- in/deep/a/b/c --
 c
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 `))
 	v := a.View()
@@ -258,11 +306,11 @@ func TestEmptyView(t *testing.T) {
 
 func TestPlace(t *testing.T) {
 	a := Parse([]byte(`Out of place.
--- out/b/x --
+-- out/b/go/x --
 b
 -- in/t/1 --
 1
--- out/a/y --
+-- out/a/go/y --
 a
 -- in/t/2 --
 2
@@ -272,9 +320,9 @@ a
 1
 -- in/t/2 --
 2
--- out/a/y --
+-- out/a/go/y --
 a
--- out/b/x --
+-- out/b/go/x --
 b
 `
 	if got := string(a.Place().Format()); got != want {
@@ -291,59 +339,59 @@ b
 // delete and declined.
 func TestPlaceVia(t *testing.T) {
 	a := Parse([]byte(`Products out of place.
--- via/import/sheet/B1 --
+-- via/import/go/sheet/B1 --
 b
 -- in/csv/x.csv --
 1
--- out/import/outcome --
+-- out/import/go/outcome --
 accepted
--- via/import/sheet/A1 --
+-- via/import/go/sheet/A1 --
 a
 -- variant/v/about --
 A variant.
--- variant/v/out/import/outcome --
+-- variant/v/out/import/go/outcome --
 accepted
--- variant/v/via/import/sheet/A1 --
+-- variant/v/via/import/go/sheet/A1 --
 va
 -- variant/v/in/csv/x.csv --
 2
--- perturbation/t/via/import/sheet/A1 --
+-- perturbation/t/go/via/import/go/sheet/A1 --
 ta
--- perturbation/t/out/import/outcome --
+-- perturbation/t/go/out/import/go/outcome --
 accepted
--- perturbation/t/declined --
+-- perturbation/t/go/declined --
 it doesn't apply
--- perturbation/t/delete --
+-- perturbation/t/go/delete --
 csv/y.csv
--- perturbation/t/in/csv/x.csv --
+-- perturbation/t/go/in/csv/x.csv --
 3
 `))
 	want := `Products out of place.
 -- in/csv/x.csv --
 1
--- via/import/sheet/A1 --
+-- via/import/go/sheet/A1 --
 a
--- via/import/sheet/B1 --
+-- via/import/go/sheet/B1 --
 b
--- out/import/outcome --
+-- out/import/go/outcome --
 accepted
 -- variant/v/about --
 A variant.
 -- variant/v/in/csv/x.csv --
 2
--- variant/v/via/import/sheet/A1 --
+-- variant/v/via/import/go/sheet/A1 --
 va
--- variant/v/out/import/outcome --
+-- variant/v/out/import/go/outcome --
 accepted
--- perturbation/t/in/csv/x.csv --
+-- perturbation/t/go/in/csv/x.csv --
 3
--- perturbation/t/delete --
+-- perturbation/t/go/delete --
 csv/y.csv
--- perturbation/t/declined --
+-- perturbation/t/go/declined --
 it doesn't apply
--- perturbation/t/via/import/sheet/A1 --
+-- perturbation/t/go/via/import/go/sheet/A1 --
 ta
--- perturbation/t/out/import/outcome --
+-- perturbation/t/go/out/import/go/outcome --
 accepted
 `
 	if got := string(a.Place().Format()); got != want {

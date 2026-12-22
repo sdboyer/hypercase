@@ -1,7 +1,7 @@
 $ go test  # ladder
-    script/gapped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
-    script/gapped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
-    script/gapped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/go/error.txt, records the error.
+    script/gapped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/go/error.txt, records the error.
+    script/gapped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/go/error.txt, records the error.
     script/panics-gapped: converting stopped at parse, on evaluate's path, where the converter panicked on the input.
     script/panics-gapped: converting stopped at parse, on format's path, where the converter panicked on the input.
     script/panics-gapped: converting stopped at parse, on resolve's path, where the converter panicked on the input.
@@ -24,7 +24,7 @@ $ go test  # ladder
         Remove the line, or fix the converter or the input.
     script/stopped-orphan: resolve now errs on the script, so evaluate's committed values are orphans.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
+        out/evaluate/go/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/unstated: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
     script/unstated: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
@@ -133,7 +133,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
         Remove the line, or fix the converter or the input.
     script/stopped-orphan: resolve now errs on the script, so evaluate's committed values are orphans.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
+        out/evaluate/go/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     script/unstated: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
     script/unstated: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
@@ -217,20 +217,20 @@ FAIL
 [exit 1]
 $ edit testdata/script/gapped.txtar  # parse's wrong error is reworded
 $ go test -run=TestCorpus/script/gapped/  # ladder
-    script/gapped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
-    script/gapped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/go/error.txt, records the error.
+    script/gapped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/go/error.txt, records the error.
     script/gapped: parse errs on a valid script, a known gap.
         parse: Parses the script, as its parse/ tree says.
-        gaps, line 1, marks the case: "parse errs on a valid script. Waits on sheets#3."
+        gaps, line 1, marks the case: "parse/go errs on a valid script. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/parse/error.txt differs (-committed +got):
+        out/parse/go/error.txt differs (-committed +got):
         - A1: wrongly an error
         + A1: wrongly an error, reworded
-        out/parse/failure differs (-committed +got):
+        out/parse/go/failure differs (-committed +got):
         - an error, and the input states none of malformed: A1: wrongly an error
         + an error, and the input states none of malformed: A1: wrongly an error, reworded
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
-    script/gapped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/error.txt, records the error.
+    script/gapped: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/gapped.txtar, out/parse/go/error.txt, records the error.
     script/panics-gapped: converting stopped at parse, on evaluate's path, where the converter panicked on the input.
     script/panics-gapped: converting stopped at parse, on format's path, where the converter panicked on the input.
     script/panics-gapped: converting stopped at parse, on resolve's path, where the converter panicked on the input.
@@ -261,12 +261,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/gapped/  # ladder
     script/gapped: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
     script/gapped: parse errs on a valid script, a known gap.
         parse: Parses the script, as its parse/ tree says.
-        gaps, line 1, marks the case: "parse errs on a valid script. Waits on sheets#3."
+        gaps, line 1, marks the case: "parse/go errs on a valid script. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/parse/error.txt differs (-committed +got):
+        out/parse/go/error.txt differs (-committed +got):
         - A1: wrongly an error
         + A1: wrongly an error, reworded
-        out/parse/failure differs (-committed +got):
+        out/parse/go/failure differs (-committed +got):
         - an error, and the input states none of malformed: A1: wrongly an error
         + an error, and the input states none of malformed: A1: wrongly an error, reworded
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.

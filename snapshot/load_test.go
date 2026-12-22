@@ -12,6 +12,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/hooks"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -94,7 +95,7 @@ func TestRelativePath(t *testing.T) {
 func TestTestdataCorpus(t *testing.T) {
 	typ := decl.Type[Sheet]{Dir: "testdata", Description: sheetType.Description}
 	mod := newBareModule(t)
-	writeRegistryOf(t, mod, registry.Registry{CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: typ.Dir}}}, true)
+	writeRegistryOf(t, mod, registry.Registry{Lang: lang.Go, CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: typ.Dir}}}, true)
 	corp := corpusIn(t, mod, "corp")
 	path := filepath.Join(corp.Dir(), "testdata", "testdata", "twice.txtar")
 	writeFile(t, path, twice(t))
@@ -188,7 +189,8 @@ func TestExtractVariant(t *testing.T) {
 // naming it, and creates no dir; so does Extract of looped, which only a
 // perturbation's variant is, and the message says a perturbation's variant
 // isn't extracted, and of a perturbation's variant whose decline the archive
-// records, and the message says the perturbation declines the base. So does Extract to a dir whose parent is missing, of an
+// records, and the message says the perturbation declines the base, unless
+// another language's hypercase made a variant, which the message names. So does Extract to a dir whose parent is missing, of an
 // archive Load refuses, of an empty path, named as such, and of an archive
 // in testdata/checks/ or in a directory whose name breaks the naming rule.
 func TestExtractRefuses(t *testing.T) {
@@ -203,16 +205,24 @@ func TestExtractRefuses(t *testing.T) {
 		want    string
 	}{
 		{"gone", path + " has no variant/gone/.\nName one of its hand-written variants: cycle, missing."},
-		{"looped", path + " has no variant/looped/, only perturbation/looped/, and a perturbation's variant isn't extracted"},
+		{"looped", path + " has no variant/looped/, only perturbation/looped/go/, and a perturbation's variant isn't extracted"},
 	} {
 		dir := filepath.Join(t.TempDir(), "x")
 		fails(t, Extract(path, c.variant, dir), c.want)
 		absent(t, dir)
 	}
 	declined := filepath.Join(t.TempDir(), "testdata", "sheet", "last-row.txtar")
-	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/declined --\nA1048576 is on the last row, so it can't move down\n"))
+	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n"))
 	dir = filepath.Join(t.TempDir(), "x")
-	fails(t, Extract(declined, "renamed", dir), declined+" has no variant/renamed/, and perturbation/renamed/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
+	fails(t, Extract(declined, "renamed", dir), declined+" has no variant/renamed/, and perturbation/renamed/go/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
+	absent(t, dir)
+	// Where another language's hypercase made a variant the Go one
+	// declines, the archive holds that variant, and the message names it.
+	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n-- perturbation/renamed/rust/in/sheet/A1 --\n1\n-- perturbation/renamed/rust/delete --\nsheet/A1048576\n"))
+	fails(t, Extract(declined, "renamed", dir), declined+" has no variant/renamed/, only perturbation/renamed/rust/, and a perturbation's variant isn't extracted")
+	absent(t, dir)
+	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n-- perturbation/renamed/rust/declined --\nA1048576 is on the last row, so it can't move down\n"))
+	fails(t, Extract(declined, "renamed", dir), declined+" has no variant/renamed/, and perturbation/renamed/go/declined and perturbation/renamed/rust/declined record that the perturbation declines the base, so the archive holds no variant of it.")
 	absent(t, dir)
 	dir = filepath.Join(t.TempDir(), "no", "x")
 	fails(t, Extract(path, "", dir), "creating "+dir)

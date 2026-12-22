@@ -29,79 +29,79 @@ A1 is a negative number, on which echo errs.
 -- in/do/error --
 A1: unexpected "-"
 -- gaps --
-echo A negative number is valid. Waits on sheets#3.
-variant/* echo A negative number is valid. Waits on sheets#3.
--- out/echo/error.txt --
+echo/go A negative number is valid. Waits on sheets#3.
+variant/* echo/go A negative number is valid. Waits on sheets#3.
+-- out/echo/go/error.txt --
 A1: unexpected "-"
--- out/echo/failure --
+-- out/echo/go/failure --
 an error, and the input states none of circular, dangling: A1: unexpected "-"
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 failed
 -- variant/doubled/about --
 B1 doubles A1, and echo errs on A1 as on the base.
 -- variant/doubled/in/do/out/b.txt --
 b1 is twice a1
--- variant/doubled/out/echo/b.txt --
+-- variant/doubled/out/echo/go/b.txt --
 b1 is twice a1
--- variant/doubled/out/echo/error.txt --
+-- variant/doubled/out/echo/go/error.txt --
 A1: unexpected "-"
--- variant/doubled/out/echo/failure --
+-- variant/doubled/out/echo/go/failure --
 an error, and the input states none of circular, dangling: A1: unexpected "-"
--- variant/doubled/out/echo/inputs --
+-- variant/doubled/out/echo/go/inputs --
 b.txt
   variant/doubled/in/do/out/b.txt
 error.txt
--- variant/doubled/out/echo/outcome --
+-- variant/doubled/out/echo/go/outcome --
 failed
 -- variant/summed/about --
 C1 sums A1 and B1, and echo errs on A1 as on the base.
 -- variant/summed/in/do/out/c.txt --
 c1 is a1 plus b1
--- variant/summed/out/echo/c.txt --
+-- variant/summed/out/echo/go/c.txt --
 c1 is a1 plus b1
--- variant/summed/out/echo/error.txt --
+-- variant/summed/out/echo/go/error.txt --
 A1: unexpected "-"
--- variant/summed/out/echo/failure --
+-- variant/summed/out/echo/go/failure --
 an error, and the input states none of circular, dangling: A1: unexpected "-"
--- variant/summed/out/echo/inputs --
+-- variant/summed/out/echo/go/inputs --
 c.txt
   variant/summed/in/do/out/c.txt
 error.txt
--- variant/summed/out/echo/outcome --
+-- variant/summed/out/echo/go/outcome --
 failed
 -- variant/kept/about --
 B1 is a number too, and echo errs on A1 as on the base.
 -- variant/kept/gaps --
-echo A negative number beside another is valid. Waits on sheets#4.
+echo/go A negative number beside another is valid. Waits on sheets#4.
 -- variant/kept/in/do/out/b.txt --
 b1 4
--- variant/kept/out/echo/b.txt --
+-- variant/kept/out/echo/go/b.txt --
 b1 4
--- variant/kept/out/echo/error.txt --
+-- variant/kept/out/echo/go/error.txt --
 A1: unexpected "-"
--- variant/kept/out/echo/failure --
+-- variant/kept/out/echo/go/failure --
 an error, and the input states none of circular, dangling: A1: unexpected "-"
--- variant/kept/out/echo/inputs --
+-- variant/kept/out/echo/go/inputs --
 b.txt
   variant/kept/in/do/out/b.txt
 error.txt
--- variant/kept/out/echo/outcome --
+-- variant/kept/out/echo/go/outcome --
 failed
 -- variant/moved/about --
 The number is in B1, so echo errs on B1.
 -- variant/moved/gaps --
-echo A negative number in B1 is valid. Waits on sheets#3.
+echo/go A negative number in B1 is valid. Waits on sheets#3.
 -- variant/moved/in/do/error --
 B1: unexpected "-"
--- variant/moved/out/echo/error.txt --
+-- variant/moved/out/echo/go/error.txt --
 B1: unexpected "-"
--- variant/moved/out/echo/failure --
+-- variant/moved/out/echo/go/failure --
 an error, and the input states none of circular, dangling: B1: unexpected "-"
--- variant/moved/out/echo/inputs --
+-- variant/moved/out/echo/go/inputs --
 error.txt
--- variant/moved/out/echo/outcome --
+-- variant/moved/out/echo/go/outcome --
 failed
 -- variant/fixed/about --
 A1 is positive, so echo errs on nothing.
@@ -109,12 +109,12 @@ A1 is positive, so echo errs on nothing.
 do/error
 -- variant/fixed/in/do/out/values.txt --
 a1 3
--- variant/fixed/out/echo/inputs --
+-- variant/fixed/out/echo/go/inputs --
 values.txt
   variant/fixed/in/do/out/values.txt
--- variant/fixed/out/echo/outcome --
+-- variant/fixed/out/echo/go/outcome --
 passed
--- variant/fixed/out/echo/values.txt --
+-- variant/fixed/out/echo/go/values.txt --
 a1 3
 $ go test  # variants
 --- PASS: TestCorpus
@@ -144,9 +144,9 @@ $ edit testdata/script/negative.txtar  # edit what doubled's case of echo record
 $ go test  # variants
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
-        gaps, line 2, marks the case: "variant/* echo A negative number is valid. Waits on sheets#3."
+        gaps, line 2, marks the case: "variant/* echo/go A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/doubled/out/echo/b.txt differs (-committed +got):
+        variant/doubled/out/echo/go/b.txt differs (-committed +got):
         - b1 is three times a1
         + b1 is twice a1
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -178,9 +178,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative/variant/doubled: B1 doubles A1, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
-        gaps, line 2, marks the case: "variant/* echo A negative number is valid. Waits on sheets#3."
+        gaps, line 2, marks the case: "variant/* echo/go A negative number is valid. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/doubled/out/echo/b.txt differs (-committed +got):
+        variant/doubled/out/echo/go/b.txt differs (-committed +got):
         - b1 is three times a1
         + b1 is twice a1
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -213,9 +213,9 @@ $ edit testdata/script/negative.txtar  # edit what kept's case of echo records
 $ go test  # variants
     script/negative/variant/kept: B1 is a number too, and echo errs on A1 as on the base.
         echo: Does what the input's do/ tree says.
-        variant/kept/gaps, line 1, marks the case: "echo A negative number beside another is valid. Waits on sheets#4."
+        variant/kept/gaps, line 1, marks the case: "echo/go A negative number beside another is valid. Waits on sheets#4."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/kept/out/echo/b.txt differs (-committed +got):
+        variant/kept/out/echo/go/b.txt differs (-committed +got):
         - b1 5
         + b1 4
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -253,7 +253,7 @@ $ go test  # variants
         gaps, line 2, marks the case where it fails with the base's failure, which is:
           an error, and the input states none of circular, dangling: A1: unexpected "-"
         Fix the code or the test, or give the variant a gap of its own. An update writes nothing for this case.
-        variant/summed/out/echo/error.txt differs (-golden +got):
+        variant/summed/out/echo/go/error.txt differs (-golden +got):
         - A1: unexpected "-"
         + A1: bad number
         Fix the problems above first. An update writes nothing for this case.
@@ -371,7 +371,7 @@ $ go test  # variants
         gaps, line 2, marks the case where it fails with the base's failure, and the base's case has none.
         Fix the code or the test, or give the variant a gap of its own. An update writes nothing for this case.
     script/negative: A1 is a negative number, on which echo errs.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo has no failure.
+        gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/go has no failure.
         If the gap is closed, remove the line.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -401,7 +401,7 @@ $ edit testdata/script/negative.txtar  # put it back
 $ edit testdata/script/negative.txtar  # drop the variants the line marks
 $ go test  # variants
     script/negative: A1 is a negative number, on which echo errs.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.
+        gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.
         If no variant shares the base's gap, remove the line.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -426,7 +426,7 @@ FAIL
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/negative: A1 is a negative number, on which echo errs.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.
+        gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.
         If no variant shares the base's gap, remove the line.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -493,7 +493,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test -run=TestCorpus/script/panics/  # variants
         Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
     script/panics: A1 is a negative number, on which echo panics.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.
+        gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/go panicked without failing, and the line matches only a failure.
         Give each variant that panics as the base does a gap of its own, and remove this one.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -510,7 +510,7 @@ $ go test -run=TestCorpus/script/panics/  # variants
         Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
     script/panics: A1 is a negative number, on which echo panics.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.
+        gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo/go panicked without failing, and the line matches only a failure.
         Give each variant that panics as the base does a gap of its own, and remove this one.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -527,7 +527,7 @@ $ go test -run=TestCorpus/script/negative/  # variants
         echo: Does what the input's do/ tree says.
         echo panicked: boom
         Fix the code. An update writes nothing for this case.
-        variant/summed/out/echo/error.txt differs (-golden +got):
+        variant/summed/out/echo/go/error.txt differs (-golden +got):
         - A1: unexpected "-"
         + boom
         Fix the problems above first. An update writes nothing for this case.
@@ -553,13 +553,13 @@ $ edit testdata/script/boom.txtar  # a base that fails, then panics, as its vari
 $ go test -run=TestCorpus/script/boom/  # variants
     script/boom: A1 is a negative number, on which echo fails, then panics.
         echo: Does what the input's do/ tree says.
-        out/echo/error.txt has no golden.
+        out/echo/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/failure has no golden.
+        out/echo/go/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/inputs has no golden.
+        out/echo/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/outcome has no golden.
+        out/echo/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     script/boom/variant/doubled: B1 doubles A1, and echo fails, then panics, as on the base.
         echo: Does what the input's do/ tree says.
@@ -567,7 +567,7 @@ $ go test -run=TestCorpus/script/boom/  # variants
         Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
     script/boom: A1 is a negative number, on which echo fails, then panics.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.
+        gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo/go that fails with the base's failure panicked too, and the line marks no case that panicked.
         Fix what panics, or give each such variant a gap of its own, and remove this one.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -582,11 +582,11 @@ $ edit testdata/script/mute.txtar  # a base that fails with no text, and a varia
 $ go test -run=TestCorpus/script/mute/  # variants
     script/mute: A1 is a negative number, on which echo fails with no text.
         echo: Does what the input's do/ tree says.
-        out/echo/failure has no golden.
+        out/echo/go/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/inputs has no golden.
+        out/echo/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/outcome has no golden.
+        out/echo/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     script/mute/variant/doubled: B1 doubles A1, and echo panics without failing.
         echo: Does what the input's do/ tree says.
@@ -594,7 +594,7 @@ $ go test -run=TestCorpus/script/mute/  # variants
         Fix the code. An update writes nothing for this case.
     stack of the panic: [stack]
     script/mute: A1 is a negative number, on which echo fails with no text.
-        gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo that the variant's own gaps don't mark fails with the base's failure.
+        gaps, line 2, marks the case of echo/go in each hand-written variant whose failure is the base's, and it marks none: no hand-written variant's case of echo/go that the variant's own gaps don't mark fails with the base's failure.
         If no variant shares the base's gap, remove the line.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -607,12 +607,12 @@ FAIL
 $ rm testdata/script/mute.txtar  # remove it
 $ edit testdata/script/negative.txtar  # sections and lines of a test no registry has
 $ go test  # variants
-    testdata/script/negative.txtar: gaps, line 3, names shout, and no registry has a test of that name over the corpus script.
+    testdata/script/negative.txtar: gaps, line 3, names shout/go, and no go registry has a test named shout over the corpus script.
         Register the test, or remove the line.
-    testdata/script/negative.txtar: gaps, line 4, names shout, and no registry has a test of that name over the corpus script.
+    testdata/script/negative.txtar: gaps, line 4, names shout/go, and no go registry has a test named shout over the corpus script.
         Register the test, or remove the line.
-    testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/negative.txtar: no registry claims out/shout/go/failure and variant/doubled/out/shout/go/failure: no go test named shout runs over the corpus script.
+        If a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases of theirs, so that strip removes them; then run hypercase strip --root . --test shout/go at the module root. It removes shout/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/negative

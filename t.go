@@ -84,7 +84,7 @@ type T struct {
 type tFault struct{ body, advice string }
 
 // A wrote is one file a case's test wrote: its path under the test's
-// directory, out/<test>/, and its bytes.
+// directory, out/<test>/<lang>/, and its bytes.
 type wrote struct {
 	path string
 	data []byte
@@ -141,7 +141,7 @@ func (t *T) fault(body, advice string) {
 }
 
 // WriteFile writes a file of the case, at a slash path under the test's
-// directory, out/<test>/. The test's Outputs declare it, and an update
+// directory, out/<test>/<lang>/. The test's Outputs declare it, and an update
 // writes it as the case's golden. A converter writes its files as a suite's
 // test does, a rendering of its product among them: they are its own
 // case's, and never part of its product, which is what its Run returns.

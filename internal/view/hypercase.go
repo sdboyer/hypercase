@@ -147,7 +147,7 @@ type Variant struct {
 	Input string `json:"input"`
 	id    archive.CaseID
 	// ID is its name in its archive: "" for the base, or variant/<name> or
-	// perturbation/<name>, as archive.InputID gives it.
+	// perturbation/<name>/<lang>, as archive.InputID gives it.
 	ID string `json:"id,omitempty"`
 	// Kind is Base, HandVariant or PerturbationVariant, and Name a variant's
 	// name.
@@ -173,7 +173,7 @@ type Variant struct {
 
 // A Declined perturbation is one that made no variant of a base.
 type Declined struct {
-	// Reason is the text of the archive's perturbation/<name>/declined
+	// Reason is the text of the archive's perturbation/<name>/<lang>/declined
 	// section, trimmed: the probe's reason, or that the base states a flaw
 	// the perturbation neither gives nor keeps.
 	Reason string `json:"reason"`
@@ -349,7 +349,7 @@ func NewMatrix(m *Model) *Matrix {
 			if ka, kb := testRank(a, at), testRank(b, at); ka != kb {
 				return ka - kb
 			}
-			return strings.Compare(a.Name, b.Name)
+			return a.ID.Compare(b.ID)
 		})
 		cg := TestGroup{Type: id, Tests: []MatrixTest{}}
 		for _, c := range cs {
@@ -665,12 +665,12 @@ func newInputs(g graph, corpus Corpus, tests []string, decls map[string]Test, se
 
 func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[string]Test, secs map[string]Section) Input {
 	first := rows[0].ID
-	at := archive.NewCaseID(first.Corpus(), first.Archive(), archive.InputID{}, "")
+	at := archive.NewCaseID(first.Corpus(), first.Archive(), archive.InputID{}, archive.TestID{})
 	in := Input{Corpus: corpus.Name, Archive: rows[0].Archive, Name: first.Archive(), Address: at.String(), Variants: []Variant{}, Hypercases: []Hypercase{}}
-	made := map[string]*Row{}
+	made := map[archive.InputID]*Row{}
 	for i, r := range rows {
 		if r.Kind == PerturbationVariant {
-			made[r.Name] = &rows[i]
+			made[r.ID.Input()] = &rows[i]
 		}
 	}
 	// vrows are the rows of the variants, in the order of Variants: nil for
@@ -685,29 +685,29 @@ func newInput(g graph, corpus Corpus, rows []Row, tests []string, decls map[stri
 			add(&rows[i])
 		}
 	}
-	names := map[string]bool{}
-	owner := map[string]string{}
+	ids := map[archive.InputID]bool{}
+	owner := map[archive.InputID]string{}
 	for _, tr := range corpus.Perturbations {
-		names[tr.Name] = true
-		owner[tr.Name] = tr.Owner
+		id := archive.PerturbationID(tr.Name, tr.Lang)
+		ids[id] = true
+		owner[id] = tr.Owner
 	}
-	for name := range made {
-		names[name] = true
+	for id := range made {
+		ids[id] = true
 	}
-	for _, name := range slices.Sorted(maps.Keys(names)) {
-		if r, ok := made[name]; ok {
+	for _, id := range slices.SortedFunc(maps.Keys(ids), archive.InputID.Compare) {
+		if r, ok := made[id]; ok {
 			add(r)
 			continue
 		}
-		id := archive.PerturbationID(name)
-		addr := archive.NewCaseID(at.Corpus(), at.Archive(), id, "")
-		v := Variant{Input: addr.String(), id: addr, ID: id.String(), Kind: PerturbationVariant, Name: name, Files: []InputFile{}, Deleted: []string{}}
+		addr := archive.NewCaseID(at.Corpus(), at.Archive(), id, archive.TestID{})
+		v := Variant{Input: addr.String(), id: addr, ID: id.String(), Kind: PerturbationVariant, Name: id.Name(), Files: []InputFile{}, Deleted: []string{}}
 		// Only the owner's update writes a declined section.
 		d, ok := secs[id.Section(archive.Declined).String()]
 		switch {
 		case ok:
 			v.Declined = &Declined{Reason: strings.TrimSpace(sectionText(d))}
-		case owner[name] != "":
+		case owner[id] != "":
 			v.Missing = true
 		default:
 			v.Unrecorded = true
@@ -776,8 +776,8 @@ func sectionText(s Section) string {
 }
 
 // caseAddress is the address of the case of test in the input of the
-// given address, or the input's own for no test.
-func caseAddress(in archive.CaseID, test string) string {
+// given address, or the input's own for the zero TestID.
+func caseAddress(in archive.CaseID, test archive.TestID) string {
 	return archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), test).String()
 }
 

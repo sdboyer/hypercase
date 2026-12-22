@@ -26,6 +26,7 @@ import (
 
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 )
@@ -331,7 +332,7 @@ func (gp gap) prep(archive string, first func(*sandbox)) func(*sandbox) {
 			first(s)
 		}
 		s.edit(archive, "mark "+gp.test+"'s case, whose test fails on the base", seq(
-			insert("gaps", gp.test+" The importer reads quoted fields. Waits on sheets#9.\n", "in/"),
+			insert("gaps", fmt.Sprintf("%s The importer reads quoted fields. Waits on sheets#9.\n", goTest(gp.test)), "in/"),
 			insert(gp.at, gp.text+"\n", gp.before)))
 	}
 }
@@ -615,15 +616,15 @@ func (g closingGrid) owners(t *testing.T, s *sandbox) map[string]bool {
 // marked reports whether a gap marks a case, by its input's prefix
 // and its test, as the judge reads the gaps itself, apart from the
 // archive package: the base's gaps marks the base's cases and, with lines
-// that start with perturbation/<name>, a perturbation's variant's, and a
+// that start with perturbation/<name>/<lang>, a perturbation's variant's, and a
 // hand-written variant's own gaps mark its cases.
 func marked(x *indexed, prefix, test string) bool {
-	section, lead := "gaps", test+" "
-	switch kind, name, _ := strings.Cut(strings.TrimSuffix(prefix, "/"), "/"); kind {
-	case "perturbation":
-		lead = "perturbation/" + name + " " + test + " "
-	case "variant":
-		section = prefix + "gaps"
+	section, lead := "gaps", fmt.Sprintf("%s ", goTest(test))
+	switch id := inputAt(prefix); id.Kind() {
+	case archive.Perturbation:
+		lead = fmt.Sprintf("%s %s", id, lead)
+	case archive.Variant:
+		section = id.Section(archive.Gaps).String()
 	}
 	data := x.byName[section]
 	for _, l := range strings.Split(data, "\n") {
@@ -911,8 +912,21 @@ func section(x *indexed, name string) (string, bool) {
 	return data, ok
 }
 
-// out names a file of the note's case, by its path under out/<test>/.
-func (c *noteCheck) out(p string) string { return c.n.Prefix + "out/" + c.n.Test + "/" + p }
+// goTest is the test of the name that the Go hypercase runs, which runs
+// every case of the closings' fixtures.
+func goTest(name string) archive.TestID { return archive.NewTestID(name, lang.Go) }
+
+// inputAt is the input whose sections' names start with prefix, as the
+// update's records give it.
+func inputAt(prefix string) archive.InputID {
+	id, _ := archive.SplitInput(prefix)
+	return id
+}
+
+// out names a file of the note's case, by its path under out/<test>/<lang>/.
+func (c *noteCheck) out(p string) string {
+	return inputAt(c.n.Prefix).Out(goTest(c.n.Test), p).String()
+}
 
 // A claimCheck checks one field of a closing's claims against what the
 // runs did, u, and returns what is wrong, or "". unobserved says why
@@ -965,7 +979,7 @@ var claimChecks = map[string]claimCheck{
 		case !c.staged():
 		case (c.cl.Variant != "") != differs:
 			return fmt.Sprintf("the closing says the update stages the variant on what %q makes, and the update's input view of the case differs from the normal run's: %v", c.cl.Variant, differs)
-		case c.cl.Variant != "" && c.n.Prefix != "perturbation/"+c.cl.Variant+"/":
+		case c.cl.Variant != "" && inputAt(c.n.Prefix) != archive.PerturbationID(c.cl.Variant, lang.Go):
 			return fmt.Sprintf("the closing names the perturbation %s, and the input is %s", c.cl.Variant, c.n.Input)
 		}
 		return ""
@@ -1251,9 +1265,9 @@ var claimChecks = map[string]claimCheck{
 		}
 		// A file of the case's, or of its file converter's product.
 		want, made := "", false
-		if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"out/"+c.n.Test+"/"); ok {
+		if rel, ok := strings.CutPrefix(c.cl.Writes, inputAt(c.n.Prefix).OutDir(goTest(c.n.Test))); ok {
 			want, made = u.kase.Files[rel]
-		} else if rel, ok := strings.CutPrefix(c.cl.Writes, c.n.Prefix+"via/"+c.n.Test+"/"); ok && u.kase.Via {
+		} else if rel, ok := strings.CutPrefix(c.cl.Writes, inputAt(c.n.Prefix).ViaDir(goTest(c.n.Test))); ok && u.kase.Via {
 			want, made = u.kase.Product[rel]
 		}
 		if !ok || !made || !u.kase.Ran || !u.kase.Writable || got != want {
@@ -1358,12 +1372,12 @@ var claimChecks = map[string]claimCheck{
 // for the note's variant, of the perturbation tr, give the input view the
 // update ran the variant's cases on: what the perturbation makes.
 func inputsMade(c *noteCheck, u *updated, tr string) string {
-	if c.n.Prefix != archive.Perturbation+"/"+tr+"/" {
+	if c.n.Prefix != archive.PerturbationID(tr, lang.Go).Prefix() {
 		return fmt.Sprintf("the closing names %s's inputs, and the note is of %s", tr, c.n.Input)
 	}
 	var vc *archive.VariantInput
 	for _, v := range u.after.a.Variants() {
-		if v.ID == archive.PerturbationID(tr) {
+		if v.ID == archive.PerturbationID(tr, lang.Go) {
 			vc = &v
 		}
 	}
@@ -1402,9 +1416,9 @@ func inputsMade(c *noteCheck, u *updated, tr string) string {
 // past l fails on: one that isn't a file converter on path, and whose stop
 // isn't the fate notFate. It returns what is wrong, or "".
 func readsCommitted(before *indexed, prefix, l string, r hypercase.Observed, path []string, notFate string) string {
-	data, _ := section(before, prefix+"out/"+l+"/"+archive.OutcomeFile)
+	data, _ := section(before, inputAt(prefix).Out(goTest(l), archive.OutcomeFile).String())
 	o, err := archive.ParseOutcome([]byte(data))
-	_, erred := section(before, prefix+"out/"+l+"/error.txt")
+	_, erred := section(before, inputAt(prefix).Out(goTest(l), "error.txt").String())
 	gives := err == nil && (o.State == archive.Passed || o.State == archive.Failed) && !erred
 	wantFate := "stopped " + l
 	if err == nil && o.State == archive.Stopped {
@@ -1974,9 +1988,9 @@ func compareCases(a, b caseKey) int {
 type indexed struct {
 	a      *archive.Archive
 	byName map[string]string
-	// cases holds each case's out/<test>/ and via/<test>/ sections, by
+	// cases holds each case's out/<test>/<lang>/ and via/<test>/<lang>/ sections, by
 	// name, under its input's prefix and its test, and products its
-	// via/<test>/ files, by their paths below it.
+	// via/<test>/<lang>/ files, by their paths below it.
 	cases, products map[caseAt]map[string]string
 	// inputs holds each perturbation's variant's in/ and delete sections, by
 	// name, under the perturbation's name.
@@ -1998,20 +2012,23 @@ func index(a *archive.Archive) *indexed {
 	for _, s := range a.Sections {
 		data := string(s.Data)
 		x.byName[s.Name] = data
-		id, rest := archive.SplitInput(s.Name)
-		kind, name, prefix := id.Kind(), id.Name(), id.Prefix()
-		top, below, _ := strings.Cut(rest, "/")
-		switch test, file, ok := strings.Cut(below, "/"); {
-		case (top == archive.Out || top == archive.Via) && ok:
-			add(x.cases, caseAt{prefix, test}, s.Name, data)
+		m, err := archive.ParseMember(s.Name)
+		if err != nil {
+			continue
+		}
+		id, top := m.Input(), m.Top()
+		switch {
+		case (top == archive.Out || top == archive.Via) && m.Test().Lang() == lang.Go:
+			k := caseAt{id.Prefix(), m.Test().Name()}
+			add(x.cases, k, s.Name, data)
 			if top == archive.Via {
-				add(x.products, caseAt{prefix, test}, file, data)
+				add(x.products, k, m.Path(), data)
 			}
-		case kind == archive.Perturbation && (top == archive.In && below != "" || rest == archive.Delete):
-			if x.inputs[name] == nil {
-				x.inputs[name] = map[string]string{}
+		case id.Kind() == archive.Perturbation && (top == archive.In || top == archive.Delete):
+			if x.inputs[id.Name()] == nil {
+				x.inputs[id.Name()] = map[string]string{}
 			}
-			x.inputs[name][s.Name] = data
+			x.inputs[id.Name()][s.Name] = data
 		}
 	}
 	return x
@@ -2024,7 +2041,7 @@ func caseSections(x *indexed, prefix, test string) map[string]string {
 }
 
 // product returns a file converter's case's product in an archive, by its
-// files' paths below via/<test>/.
+// files' paths below via/<test>/<lang>/.
 func product(x *indexed, prefix, test string) map[string]string {
 	return maps.Clone(x.products[caseAt{prefix, test}])
 }
@@ -2092,7 +2109,7 @@ func (j *judge) gapOnPath(ur hypercase.Observed) bool {
 // inputsHeld says how the inputs file an update wrote for a case doesn't
 // map it into the case's view, or "". Each range names a section under the
 // directory that commits the view's files: past a file converter, the last
-// one's product's, <prefix>via/<converter>/; otherwise in/, or the input's
+// one's product's, <prefix>via/<converter>/<lang>/; otherwise in/, or the input's
 // own <prefix>in/. The section holds the bytes the view had at its path,
 // and the range's lines are lines of them, unless the update left the
 // section as it was: past a file converter whose case a gap marks while it
@@ -2105,7 +2122,7 @@ func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string
 	}
 	dirs := []string{ur.Prefix + "in/", "in/"}
 	if len(ur.Path) > 0 {
-		dirs = []string{ur.Prefix + "via/" + ur.Path[0] + "/"}
+		dirs = []string{inputAt(ur.Prefix).ViaDir(goTest(ur.Path[0]))}
 	}
 	for _, f := range files {
 		for _, r := range f.Ranges {
@@ -2144,7 +2161,7 @@ func inputsHeld(x *indexed, ur hypercase.Observed, gapPast, unowned bool) string
 // caseWritten says how an archive doesn't hold what an update records it
 // wrote for a case: its files, and a file converter's product, or "".
 func caseWritten(x *indexed, ur hypercase.Observed) string {
-	out := ur.Prefix + "out/" + ur.Test + "/"
+	out := inputAt(ur.Prefix).OutDir(goTest(ur.Test))
 	for _, p := range slices.Sorted(maps.Keys(ur.Files)) {
 		data := ur.Files[p]
 		if got, ok := section(x, out+p); !ok || got != data {
@@ -2189,45 +2206,45 @@ var (
 	}
 	chainC = []gridEdit{
 		{"C0 none", func(*archive.Archive) {}},
-		{"C1 import error committed", insert("out/import/error.txt", "stale\n", "out/import/inputs")},
-		{"C2 import outcome missing", drop("out/import/outcome")},
-		{"C3 import outcome stopped foo", set("out/import/outcome", "stopped foo\n")},
-		{"C4 via probe stale", insert("via/import/evaluate/probe", "stale\n", "via/import/quote/")},
-		{"C5 via probe empty", insert("via/import/evaluate/probe", "\n", "via/import/quote/")},
-		{"C6 via probe bad", insert("via/import/evaluate/probe", "one\ntwo\n", "via/import/quote/")},
-		{"C7 via probe-panic", insert("via/import/evaluate/probe-panic", "sp\n", "via/import/quote/")},
-		{"C8 via resolve error", insert("via/import/resolve/error", "stale\n", "via/import/quote/")},
-		{"C9 via parse error", insert("via/import/parse/error", "stale\n", "via/import/quote/")},
-		{"C10 via values", set("via/import/evaluate/out/values.txt", "a1 9\n")},
-		{"C11 via extra Z9", insert("via/import/quote/Z9", "9\n", "out/")},
-		{"C12 via drop A1", drop("via/import/quote/A1")},
-		{"C13 out stray", insert("out/evaluate/stray.txt", "s\n", "out/evaluate/values.txt")},
-		{"C14 out drop values", drop("out/evaluate/values.txt")},
-		{"C15 via evaluate panic", insert("via/import/evaluate/panic", "sp\n", "via/import/quote/")},
-		{"C16 via undeclared out", insert("via/import/evaluate/out/zz.json", "x\n", "via/import/evaluate/out/values.txt")},
-		{"C17 via evaluate error", insert("via/import/evaluate/error", "stale\n", "via/import/quote/")},
-		{"C18 evaluate outcome skipped", set("out/evaluate/outcome", "skipped x\n")},
-		{"C19 via undeclared out and values", seq(insert("via/import/evaluate/out/zz.json", "x\n", "via/import/evaluate/out/values.txt"), set("via/import/evaluate/out/values.txt", "a1 9\n"))},
-		{"C20 via evaluate errorf", insert("via/import/evaluate/errorf", "stale\n", "via/import/quote/")},
-		{"C21 via evaluate fatal", insert("via/import/evaluate/fatal", "stale\n", "via/import/quote/")},
-		{"C22 via values, b1 kept", set("via/import/evaluate/out/values.txt", "a1 9\nb1 6\n")},
-		{"C23 evaluate's files deleted", drop("out/evaluate/")},
+		{"C1 import error committed", insert("out/import/go/error.txt", "stale\n", "out/import/go/inputs")},
+		{"C2 import outcome missing", drop("out/import/go/outcome")},
+		{"C3 import outcome stopped foo", set("out/import/go/outcome", "stopped foo\n")},
+		{"C4 via probe stale", insert("via/import/go/evaluate/probe", "stale\n", "via/import/go/quote/")},
+		{"C5 via probe empty", insert("via/import/go/evaluate/probe", "\n", "via/import/go/quote/")},
+		{"C6 via probe bad", insert("via/import/go/evaluate/probe", "one\ntwo\n", "via/import/go/quote/")},
+		{"C7 via probe-panic", insert("via/import/go/evaluate/probe-panic", "sp\n", "via/import/go/quote/")},
+		{"C8 via resolve error", insert("via/import/go/resolve/error", "stale\n", "via/import/go/quote/")},
+		{"C9 via parse error", insert("via/import/go/parse/error", "stale\n", "via/import/go/quote/")},
+		{"C10 via values", set("via/import/go/evaluate/out/values.txt", "a1 9\n")},
+		{"C11 via extra Z9", insert("via/import/go/quote/Z9", "9\n", "out/")},
+		{"C12 via drop A1", drop("via/import/go/quote/A1")},
+		{"C13 out stray", insert("out/evaluate/go/stray.txt", "s\n", "out/evaluate/go/values.txt")},
+		{"C14 out drop values", drop("out/evaluate/go/values.txt")},
+		{"C15 via evaluate panic", insert("via/import/go/evaluate/panic", "sp\n", "via/import/go/quote/")},
+		{"C16 via undeclared out", insert("via/import/go/evaluate/out/zz.json", "x\n", "via/import/go/evaluate/out/values.txt")},
+		{"C17 via evaluate error", insert("via/import/go/evaluate/error", "stale\n", "via/import/go/quote/")},
+		{"C18 evaluate outcome skipped", set("out/evaluate/go/outcome", "skipped x\n")},
+		{"C19 via undeclared out and values", seq(insert("via/import/go/evaluate/out/zz.json", "x\n", "via/import/go/evaluate/out/values.txt"), set("via/import/go/evaluate/out/values.txt", "a1 9\n"))},
+		{"C20 via evaluate errorf", insert("via/import/go/evaluate/errorf", "stale\n", "via/import/go/quote/")},
+		{"C21 via evaluate fatal", insert("via/import/go/evaluate/fatal", "stale\n", "via/import/go/quote/")},
+		{"C22 via values, b1 kept", set("via/import/go/evaluate/out/values.txt", "a1 9\nb1 6\n")},
+		{"C23 evaluate's files deleted", drop("out/evaluate/go/")},
 	}
 	// louderC edits louder's variant of prices: its committed inputs, and
 	// what its cases commit.
 	louderC = []gridEdit{
 		{"V0 none", func(*archive.Archive) {}},
-		{"V1 inputs import/error", insert("perturbation/louder/in/import/error", "line 1\n", "perturbation/louder/in/import/out/")},
-		{"V2 inputs values stale", set("perturbation/louder/in/import/out/evaluate/out/values.txt", "A1 9\n")},
-		{"V3 via probe-panic", insert("perturbation/louder/via/import/evaluate/probe-panic", "x\n", "perturbation/louder/via/import/evaluate/out/")},
-		{"V4 via probe stale", insert("perturbation/louder/via/import/evaluate/probe", "stale\n", "perturbation/louder/via/import/evaluate/out/")},
-		{"V5 delete-only inputs, and a stray", seq(insert("perturbation/louder/delete", "nothing/here\n", "perturbation/louder/via/"), insert("perturbation/louder/out/evaluate/stray.txt", "s\n", "perturbation/louder/out/evaluate/values.txt"))},
-		{"V6 inputs undeclared", insert("perturbation/louder/in/import/out/undeclared/x", "x\n", "perturbation/louder/in/import/out/evaluate/")},
-		{"V7 inputs import/fail", insert("perturbation/louder/in/import/fail", "x\n", "perturbation/louder/in/import/out/")},
-		{"V8 inputs import/panic", insert("perturbation/louder/in/import/panic", "x\n", "perturbation/louder/in/import/out/")},
-		{"V9 inputs probe", insert("perturbation/louder/in/import/out/evaluate/probe", "r9\n", "perturbation/louder/in/import/out/evaluate/out/")},
-		{"V10 inputs import/error, and via drops A1", seq(insert("perturbation/louder/in/import/error", "line 1\n", "perturbation/louder/in/import/out/"), drop("perturbation/louder/via/import/quote/A1"))},
-		{"V11 no inputs", drop("perturbation/louder/in/")},
+		{"V1 inputs import/error", insert("perturbation/louder/go/in/import/error", "line 1\n", "perturbation/louder/go/in/import/out/")},
+		{"V2 inputs values stale", set("perturbation/louder/go/in/import/out/evaluate/out/values.txt", "A1 9\n")},
+		{"V3 via probe-panic", insert("perturbation/louder/go/via/import/go/evaluate/probe-panic", "x\n", "perturbation/louder/go/via/import/go/evaluate/out/")},
+		{"V4 via probe stale", insert("perturbation/louder/go/via/import/go/evaluate/probe", "stale\n", "perturbation/louder/go/via/import/go/evaluate/out/")},
+		{"V5 delete-only inputs, and a stray", seq(insert("perturbation/louder/go/delete", "nothing/here\n", "perturbation/louder/go/via/"), insert("perturbation/louder/go/out/evaluate/go/stray.txt", "s\n", "perturbation/louder/go/out/evaluate/go/values.txt"))},
+		{"V6 inputs undeclared", insert("perturbation/louder/go/in/import/out/undeclared/x", "x\n", "perturbation/louder/go/in/import/out/evaluate/")},
+		{"V7 inputs import/fail", insert("perturbation/louder/go/in/import/fail", "x\n", "perturbation/louder/go/in/import/out/")},
+		{"V8 inputs import/panic", insert("perturbation/louder/go/in/import/panic", "x\n", "perturbation/louder/go/in/import/out/")},
+		{"V9 inputs probe", insert("perturbation/louder/go/in/import/out/evaluate/probe", "r9\n", "perturbation/louder/go/in/import/out/evaluate/out/")},
+		{"V10 inputs import/error, and via drops A1", seq(insert("perturbation/louder/go/in/import/error", "line 1\n", "perturbation/louder/go/in/import/out/"), drop("perturbation/louder/go/via/import/go/quote/A1"))},
+		{"V11 no inputs", drop("perturbation/louder/go/in/")},
 	}
 )
 
@@ -2249,19 +2266,19 @@ var (
 	}
 	twiceC = []gridEdit{
 		{"D0 none", func(*archive.Archive) {}},
-		{"D1 via export drops A1", drop("via/export/import/out/quote/A1")},
-		{"D2 via export import/error", insert("via/export/import/error", "stale\n", "via/export/import/out/")},
-		{"D3 via export import/fail", insert("via/export/import/fail", "stale\n", "via/export/import/out/")},
-		{"D4 via export import/panic", insert("via/export/import/panic", "stale\n", "via/export/import/out/")},
-		{"D5 export error committed", insert("out/export/error.txt", "stale\n", "out/export/inputs")},
-		{"D6 export outcome missing", drop("out/export/outcome")},
-		{"D7 via import Z9", insert("via/import/quote/Z9", "9\n", "out/")},
-		{"D8 via import drops A1", drop("via/import/quote/A1")},
-		{"D9 import error committed", insert("out/import/error.txt", "stale\n", "out/import/inputs")},
-		{"D10 list files stale", set("out/list/files.txt", "0 files\n")},
-		{"D11 via export A1 changed", set("via/export/import/out/quote/A1", "4\n")},
-		{"D12 via export import undeclared", insert("via/export/import/out/undeclared/x", "x\n", "via/import/")},
-		{"D13 export outcome stopped foo", set("out/export/outcome", "stopped foo\n")},
+		{"D1 via export drops A1", drop("via/export/go/import/out/quote/A1")},
+		{"D2 via export import/error", insert("via/export/go/import/error", "stale\n", "via/export/go/import/out/")},
+		{"D3 via export import/fail", insert("via/export/go/import/fail", "stale\n", "via/export/go/import/out/")},
+		{"D4 via export import/panic", insert("via/export/go/import/panic", "stale\n", "via/export/go/import/out/")},
+		{"D5 export error committed", insert("out/export/go/error.txt", "stale\n", "out/export/go/inputs")},
+		{"D6 export outcome missing", drop("out/export/go/outcome")},
+		{"D7 via import Z9", insert("via/import/go/quote/Z9", "9\n", "out/")},
+		{"D8 via import drops A1", drop("via/import/go/quote/A1")},
+		{"D9 import error committed", insert("out/import/go/error.txt", "stale\n", "out/import/go/inputs")},
+		{"D10 list files stale", set("out/list/go/files.txt", "0 files\n")},
+		{"D11 via export A1 changed", set("via/export/go/import/out/quote/A1", "4\n")},
+		{"D12 via export import undeclared", insert("via/export/go/import/out/undeclared/x", "x\n", "via/import/go/")},
+		{"D13 export outcome stopped foo", set("out/export/go/outcome", "stopped foo\n")},
 	}
 )
 
@@ -2279,17 +2296,17 @@ var (
 	}
 	perturbationsC = []gridEdit{
 		{"U0 none", func(*archive.Archive) {}},
-		{"U1 inputs resolve error", insert("perturbation/upper/in/resolve/error", "A1 -> A1: cycle\n", "perturbation/upper/out/")},
-		{"U2 inputs evaluate probe", insert("perturbation/upper/in/evaluate/probe", "a stale reason\n", "perturbation/upper/out/")},
-		{"U3 inputs delete values", insert("perturbation/upper/delete", "evaluate/out/values.txt\n", "perturbation/upper/out/")},
-		{"U4 delete-only inputs, and a stray", seq(insert("perturbation/upper/delete", "nothing/here\n", "perturbation/upper/out/"), insert("perturbation/upper/out/evaluate/stray.txt", "a stray\n", "perturbation/upper/out/evaluate/values.txt"))},
-		{"U5 inputs evaluate probe-panic", insert("perturbation/upper/in/evaluate/probe-panic", "sp\n", "perturbation/upper/out/")},
-		{"U6 inputs evaluate probe empty", insert("perturbation/upper/in/evaluate/probe", "\n", "perturbation/upper/out/")},
-		{"U7 inputs values stale", set("perturbation/upper/in/evaluate/out/values.txt", "A1 NINE\n")},
-		{"U8 evaluate outcome stopped foo", set("perturbation/upper/out/evaluate/outcome", "stopped foo\n")},
-		{"U9 inputs evaluate error", insert("perturbation/upper/in/evaluate/error", "stale\n", "perturbation/upper/out/")},
-		{"U10 inputs delete resolve/error, and evaluate outcome stopped foo", seq(insert("perturbation/upper/delete", "resolve/error\n", "perturbation/upper/out/"), set("perturbation/upper/out/evaluate/outcome", "stopped foo\n"))},
-		{"U11 inputs delete empty", insert("perturbation/upper/delete", "", "perturbation/upper/out/")},
+		{"U1 inputs resolve error", insert("perturbation/upper/go/in/resolve/error", "A1 -> A1: cycle\n", "perturbation/upper/go/out/")},
+		{"U2 inputs evaluate probe", insert("perturbation/upper/go/in/evaluate/probe", "a stale reason\n", "perturbation/upper/go/out/")},
+		{"U3 inputs delete values", insert("perturbation/upper/go/delete", "evaluate/out/values.txt\n", "perturbation/upper/go/out/")},
+		{"U4 delete-only inputs, and a stray", seq(insert("perturbation/upper/go/delete", "nothing/here\n", "perturbation/upper/go/out/"), insert("perturbation/upper/go/out/evaluate/go/stray.txt", "a stray\n", "perturbation/upper/go/out/evaluate/go/values.txt"))},
+		{"U5 inputs evaluate probe-panic", insert("perturbation/upper/go/in/evaluate/probe-panic", "sp\n", "perturbation/upper/go/out/")},
+		{"U6 inputs evaluate probe empty", insert("perturbation/upper/go/in/evaluate/probe", "\n", "perturbation/upper/go/out/")},
+		{"U7 inputs values stale", set("perturbation/upper/go/in/evaluate/out/values.txt", "A1 NINE\n")},
+		{"U8 evaluate outcome stopped foo", set("perturbation/upper/go/out/evaluate/go/outcome", "stopped foo\n")},
+		{"U9 inputs evaluate error", insert("perturbation/upper/go/in/evaluate/error", "stale\n", "perturbation/upper/go/out/")},
+		{"U10 inputs delete resolve/error, and evaluate outcome stopped foo", seq(insert("perturbation/upper/go/delete", "resolve/error\n", "perturbation/upper/go/out/"), set("perturbation/upper/go/out/evaluate/go/outcome", "stopped foo\n"))},
+		{"U11 inputs delete empty", insert("perturbation/upper/go/delete", "", "perturbation/upper/go/out/")},
 	}
 )
 
@@ -2331,7 +2348,7 @@ func closingGrids() []closingGrid {
 	for _, test := range []string{"evaluate", "import"} {
 		g := chain
 		g.prep = chainGaps[test].prep(prices, nil)
-		add("gap-outcome-"+test, g, cross([]gridEdit{{"no outcome", drop("out/" + test + "/outcome")}}, editsOf(chainF, "F0", "F9")))
+		add("gap-outcome-"+test, g, cross([]gridEdit{{"no outcome", drop(archive.InputID{}.Out(goTest(test), archive.OutcomeFile).String())}}, editsOf(chainF, "F0", "F9")))
 	}
 	// variants-gap: a variant/* line for import, whose case fails on the
 	// base's b1, marks none: doubled's import passes, and unclosed's errs as
@@ -2339,7 +2356,7 @@ func closingGrids() []closingGrid {
 	{
 		g := chain
 		g.prep = chainGaps["import"].prep(prices, nil)
-		add("variants-gap", g, []gridScenario{{name: "variant/* import marks none", edits: []gridEdit{{"variant/* import", set("gaps", "import The importer reads quoted fields. Waits on sheets#9.\nvariant/* import The importer reads quoted fields. Waits on sheets#9.\n")}}}})
+		add("variants-gap", g, []gridScenario{{name: "variant/* import marks none", edits: []gridEdit{{"variant/* import", set("gaps", "import/go The importer reads quoted fields. Waits on sheets#9.\nvariant/* import/go The importer reads quoted fields. Waits on sheets#9.\n")}}}})
 	}
 	// chain-render: import errs on quoted, and the project's RenderError
 	// panics on its error, so the update writes nothing for import's case,
@@ -2413,8 +2430,8 @@ func closingGrids() []closingGrid {
 	}
 	inputsEdits := []gridEdit{
 		{"W0 none", func(*archive.Archive) {}},
-		{"W1 inputs values stale", set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n")},
-		{"W2 inputs delete empty", insert("perturbation/upper/delete", "", "perturbation/upper/out/")},
+		{"W1 inputs values stale", set("perturbation/upper/go/in/do/out/values.txt", "A1 SEVEN\n")},
+		{"W2 inputs delete empty", insert("perturbation/upper/go/delete", "", "perturbation/upper/go/out/")},
 	}
 	add("perturbations-unowned", unowned, cross(inputsEdits))
 	// perturbations-unowned-noroot: perturbations-unowned, where no package

@@ -18,6 +18,7 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/gittest"
 	"github.com/sdboyer/hypercase/internal/hooks"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/view"
 	"github.com/sdboyer/hypercase/internal/walk"
@@ -37,12 +38,12 @@ const twiceFull = `A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
@@ -50,33 +51,33 @@ B1 refers back to A1, so the sheet has a cycle.
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
--- variant/cycle/out/evaluate/outcome --
+-- variant/cycle/out/evaluate/go/outcome --
 stopped resolve
--- variant/cycle/out/resolve/error.txt --
+-- variant/cycle/out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
--- variant/cycle/out/resolve/outcome --
+-- variant/cycle/out/resolve/go/outcome --
 failed
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/out/evaluate/outcome --
+-- perturbation/looped/go/out/evaluate/go/outcome --
 stopped resolve
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/resolve/outcome --
+-- perturbation/looped/go/out/resolve/go/outcome --
 failed
--- perturbation/renamed/in/sheet/A2 --
+-- perturbation/renamed/go/in/sheet/A2 --
 =B2*2
--- perturbation/renamed/in/sheet/B2 --
+-- perturbation/renamed/go/in/sheet/B2 --
 3
--- perturbation/renamed/delete --
+-- perturbation/renamed/go/delete --
 sheet/A1
 sheet/B1
--- perturbation/renamed/out/evaluate/outcome --
+-- perturbation/renamed/go/out/evaluate/go/outcome --
 passed
--- perturbation/renamed/out/evaluate/values.txt --
+-- perturbation/renamed/go/out/evaluate/go/values.txt --
 A2 6
 B2 3
--- perturbation/renamed/out/resolve/outcome --
+-- perturbation/renamed/go/out/resolve/go/outcome --
 passed
 `
 
@@ -97,35 +98,35 @@ circular
 const pricesFull = `A CSV of one price, which import makes a sheet of.
 -- in/csv/prices.csv --
 A1,3
--- via/import/sheet/A1 --
+-- via/import/go/sheet/A1 --
 3
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 3
--- out/import/outcome --
+-- out/import/go/outcome --
 passed
 -- variant/doubled/about --
 The price is doubled.
 -- variant/doubled/in/csv/prices.csv --
 A1,6
--- variant/doubled/via/import/sheet/A1 --
+-- variant/doubled/via/import/go/sheet/A1 --
 6
--- variant/doubled/out/evaluate/outcome --
+-- variant/doubled/out/evaluate/go/outcome --
 passed
--- variant/doubled/out/evaluate/values.txt --
+-- variant/doubled/out/evaluate/go/values.txt --
 A1 6
--- variant/doubled/out/import/outcome --
+-- variant/doubled/out/import/go/outcome --
 passed
--- perturbation/padded/in/csv/prices.csv --
+-- perturbation/padded/go/in/csv/prices.csv --
  A1 , 3
--- perturbation/padded/via/import/sheet/A1 --
+-- perturbation/padded/go/via/import/go/sheet/A1 --
 3
--- perturbation/padded/out/evaluate/outcome --
+-- perturbation/padded/go/out/evaluate/go/outcome --
 passed
--- perturbation/padded/out/evaluate/values.txt --
+-- perturbation/padded/go/out/evaluate/go/values.txt --
 A1 3
--- perturbation/padded/out/import/outcome --
+-- perturbation/padded/go/out/import/go/outcome --
 passed
 `
 
@@ -141,7 +142,7 @@ A1,6
 const sheetsVar = "SHEETS_UPDATE_GOLDEN"
 
 func stripRegistry(root, updateVar string) string {
-	return string(registry.Registry{UpdateVar: updateVar, CorpusRoot: mustRoot(root)}.Marshal())
+	return string(registry.Registry{Lang: lang.Go, UpdateVar: updateVar, CorpusRoot: mustRoot(root)}.Marshal())
 }
 
 // badRootRegistry returns a registry that records the corpus root root,
@@ -351,6 +352,12 @@ func TestStripNoRegistry(t *testing.T) {
 	}))
 }
 
+// goTest and goPerturbation give the test and the perturbation's variant of
+// the name that the Go hypercase runs, as strip's flags take them.
+func goTest(name string) string { return archive.NewTestID(name, lang.Go).String() }
+
+func goPerturbation(name string) string { return archive.PerturbationID(name, lang.Go).NameAndLang() }
+
 // TestStripTest: --test limits strip to the test's sections, at every
 // level, a file converter's via/ among them, and leaves the registries and
 // findings files.
@@ -361,8 +368,8 @@ func TestStripTest(t *testing.T) {
 		twice, prices  string
 		twiceN, priceN int
 	}{
-		{"evaluate", filtered(twiceFull, `^((variant|perturbation)/[^/]+/)?out/evaluate/`), filtered(pricesFull, `^((variant|perturbation)/[^/]+/)?out/evaluate/`), 6, 6},
-		{"import", twiceFull, filtered(pricesFull, `^((variant|perturbation)/[^/]+/)?(via|out)/import/`), 0, 6},
+		{"evaluate", filtered(twiceFull, `^(variant/[^/]+/|perturbation/[^/]+/[^/]+/)?out/evaluate/go/`), filtered(pricesFull, `^(variant/[^/]+/|perturbation/[^/]+/[^/]+/)?out/evaluate/go/`), 6, 6},
+		{"import", twiceFull, filtered(pricesFull, `^(variant/[^/]+/|perturbation/[^/]+/[^/]+/)?(via|out)/import/go/`), 0, 6},
 	} {
 		t.Run(tt.test, func(t *testing.T) {
 			t.Parallel()
@@ -375,7 +382,7 @@ func TestStripTest(t *testing.T) {
 			if tt.twiceN > 0 {
 				want += fmt.Sprintf("testdata/sheet/twice.txtar: removed %d sections\n", tt.twiceN)
 			}
-			stripOK(t, top, "", want+nextLine, "--test", tt.test)
+			stripOK(t, top, "", want+nextLine, "--test", goTest(tt.test))
 			sameTree(t, top, with(files, map[string]string{
 				"testdata/sheet/twice.txtar": tt.twice,
 				"testdata/csv/prices.txtar":  tt.prices,
@@ -392,16 +399,16 @@ func TestStripPerturbation(t *testing.T) {
 	t.Parallel()
 	files := stripModule()
 	top := writeTree(t, files)
-	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 4 sections\n"+nextLine, "--perturbation", "looped")
-	sameTree(t, top, with(files, map[string]string{"testdata/sheet/twice.txtar": filtered(twiceFull, `^perturbation/looped/`)}))
+	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 4 sections\n"+nextLine, "--perturbation", goPerturbation("looped"))
+	sameTree(t, top, with(files, map[string]string{"testdata/sheet/twice.txtar": filtered(twiceFull, `^perturbation/looped/go/`)}))
 
 	top = writeTree(t, files)
-	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 2 sections\n"+nextLine, "--perturbation", "looped", "--test", "resolve")
-	sameTree(t, top, with(files, map[string]string{"testdata/sheet/twice.txtar": filtered(twiceFull, `^perturbation/looped/out/resolve/`)}))
+	stripOK(t, top, "", "testdata/sheet/twice.txtar: removed 2 sections\n"+nextLine, "--perturbation", goPerturbation("looped"), "--test", goTest("resolve"))
+	sameTree(t, top, with(files, map[string]string{"testdata/sheet/twice.txtar": filtered(twiceFull, `^perturbation/looped/go/out/resolve/go/`)}))
 
 	top = writeTree(t, files)
-	stripOK(t, top, "", "testdata/csv/prices.txtar: removed 2 sections\n"+nextLine, "--test", "import", "--perturbation", "padded")
-	sameTree(t, top, with(files, map[string]string{"testdata/csv/prices.txtar": filtered(pricesFull, `^perturbation/padded/(via|out)/import/`)}))
+	stripOK(t, top, "", "testdata/csv/prices.txtar: removed 2 sections\n"+nextLine, "--test", goTest("import"), "--perturbation", goPerturbation("padded"))
+	sameTree(t, top, with(files, map[string]string{"testdata/csv/prices.txtar": filtered(pricesFull, `^perturbation/padded/go/(via|out)/import/go/`)}))
 }
 
 // TestStripNoMatch: a --test or --perturbation that matches no section under
@@ -414,10 +421,10 @@ func TestStripNoMatch(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--test", "nutrition"}, "hypercase strip: --test nutrition matches no section under the module-root corpus: no archive holds out/nutrition/… or via/nutrition/…, at any level.\nName a test or perturbation whose sections an archive holds.\n"},
-		{[]string{"--perturbation", "nope"}, "hypercase strip: --perturbation nope matches no section under the module-root corpus: no archive holds perturbation/nope/…."},
-		{[]string{"--test", "import", "--perturbation", "looped"}, "hypercase strip: --test import --perturbation looped matches no section under the module-root corpus: no archive holds perturbation/looped/out/import/… or perturbation/looped/via/import/…."},
-		{[]string{"--test", "padded"}, "hypercase strip: --test padded matches no section"},
+		{[]string{"--test", goTest("nutrition")}, "hypercase strip: --test nutrition/go matches no section under the module-root corpus: no archive holds out/nutrition/go/… or via/nutrition/go/…, at any level.\nName a test or perturbation whose sections an archive holds.\n"},
+		{[]string{"--perturbation", goPerturbation("nope")}, "hypercase strip: --perturbation nope/go matches no section under the module-root corpus: no archive holds perturbation/nope/go/…."},
+		{[]string{"--test", goTest("import"), "--perturbation", goPerturbation("looped")}, "hypercase strip: --test import/go --perturbation looped/go matches no section under the module-root corpus: no archive holds perturbation/looped/go/out/import/go/… or perturbation/looped/go/via/import/go/…."},
+		{[]string{"--test", goTest("padded")}, "hypercase strip: --test padded/go matches no section"},
 	} {
 		stripFails(t, top, "", 1, tt.args, tt.want)
 	}
@@ -433,22 +440,22 @@ func TestStripNoMatch(t *testing.T) {
 // read is listed with them, since it may hold them.
 func TestStripNoMatchLeft(t *testing.T) {
 	t.Parallel()
-	const twin = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/outcome --\npassed\n-- out/nutrition/outcome --\npassed\n"
-	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/outcome --\npassed\n"
+	const twin = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/go/outcome --\npassed\n-- out/nutrition/go/outcome --\npassed\n"
+	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/go/outcome --\npassed\n"
 	files := with(stripModule(), map[string]string{
 		"testdata/sheet/twin.txtar":  twin,
 		"testdata/sheet/old/y.txtar": stray,
 		"testdata/x.txtar":           strings.ReplaceAll(stray, "nutrition", "evaluate"),
 	})
 	top := writeTree(t, files)
-	r := stripIn(t, top, "", "--test", "nutrition")
-	want := `hypercase strip: --test nutrition matches no section that strip removes under the module-root corpus. Only archives that it leaves as they are hold out/nutrition/… or via/nutrition/…, at any level, or can't be read:
+	r := stripIn(t, top, "", "--test", goTest("nutrition"))
+	want := `hypercase strip: --test nutrition/go matches no section that strip removes under the module-root corpus. Only archives that it leaves as they are hold out/nutrition/go/… or via/nutrition/go/…, at any level, or can't be read:
 testdata/sheet/old/y.txtar: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input. Move it into a corpus's directory, or delete it.
-testdata/sheet/twin.txtar: the archive has problems of form, so no update writes it: out/nutrition/outcome: the section appears twice. Fix the archive by hand.
-Fix them, then run hypercase strip --test nutrition again.
+testdata/sheet/twin.txtar: the archive has problems of form, so no update writes it: out/nutrition/go/outcome: the section appears twice. Fix the archive by hand.
+Fix them, then run hypercase strip --test nutrition/go again.
 `
 	if r.code != 1 || r.stdout != "" || r.stderr != want {
-		t.Errorf("strip --test nutrition exited %d, printing %q, with stderr (-want +got):\n%s", r.code, r.stdout, diff.Lines([]byte(want), []byte(r.stderr)))
+		t.Errorf("strip --test nutrition/go exited %d, printing %q, with stderr (-want +got):\n%s", r.code, r.stdout, diff.Lines([]byte(want), []byte(r.stderr)))
 	}
 	sameTree(t, top, files)
 
@@ -464,10 +471,10 @@ Fix them, then run hypercase strip --test nutrition again.
 	if _, err := os.ReadFile(locked); err == nil {
 		t.Skip("a file with no permissions reads here, as it does for root, so no read fails on it")
 	}
-	r = stripIn(t, top, "", "--test", "nutrition")
-	want = "hypercase strip: --test nutrition matches no section that strip removes under the module-root corpus. Only archives that it leaves as they are hold out/nutrition/… or via/nutrition/…, at any level, or can't be read:\ntestdata/sheet/locked.txtar: reading it failed: open " + locked + ": permission denied.\nFix them, then run hypercase strip --test nutrition again.\n"
+	r = stripIn(t, top, "", "--test", goTest("nutrition"))
+	want = "hypercase strip: --test nutrition/go matches no section that strip removes under the module-root corpus. Only archives that it leaves as they are hold out/nutrition/go/… or via/nutrition/go/…, at any level, or can't be read:\ntestdata/sheet/locked.txtar: reading it failed: open " + locked + ": permission denied.\nFix them, then run hypercase strip --test nutrition/go again.\n"
 	if r.code != 1 || r.stdout != "" || r.stderr != want {
-		t.Errorf("strip --test nutrition exited %d, printing %q, with stderr (-want +got):\n%s", r.code, r.stdout, diff.Lines([]byte(want), []byte(r.stderr)))
+		t.Errorf("strip --test nutrition/go exited %d, printing %q, with stderr (-want +got):\n%s", r.code, r.stdout, diff.Lines([]byte(want), []byte(r.stderr)))
 	}
 	if err := os.Chmod(locked, 0o644); err != nil {
 		t.Fatal(err)
@@ -481,7 +488,7 @@ Fix them, then run hypercase strip --test nutrition again.
 // and doesn't list them.
 func TestStripWalk(t *testing.T) {
 	t.Parallel()
-	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n"
+	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n"
 	files := with(stripModule(), map[string]string{
 		"testdata/nested/go.mod":                  "module example.com/nested\n\ngo 1.27\n",
 		"testdata/nested/testdata/sheet/a.txtar":  stray,
@@ -528,13 +535,13 @@ func TestStripUsage(t *testing.T) {
 	t.Parallel()
 	files := stripModule()
 	top := writeTree(t, files)
-	const usage = "\nusage: hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]\n"
+	const usage = "\nusage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]\n"
 	cobraUsage := "\n" + usageOf(t, []string{"strip"})
 	for _, tt := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"--test", "evaluate", "--test", "resolve"}, "hypercase strip: --test is given twice, and each flag may be given once" + cobraUsage},
+		{[]string{"--test", goTest("evaluate"), "--test", goTest("resolve")}, "hypercase strip: --test is given twice, and each flag may be given once" + cobraUsage},
 		{[]string{"--perturbation", "looped", "--perturbation", "looped"}, "hypercase strip: --perturbation is given twice, and each flag may be given once" + cobraUsage},
 		{[]string{"--root", ".", "--root", "."}, "hypercase strip: --root is given twice, and each flag may be given once" + cobraUsage},
 		{[]string{"--gaps", "--gaps"}, "hypercase strip: --gaps is given twice, and each flag may be given once" + cobraUsage},
@@ -543,16 +550,19 @@ func TestStripUsage(t *testing.T) {
 		{[]string{"--nope"}, "hypercase strip: unknown flag: --nope" + cobraUsage},
 		{[]string{"--test"}, "hypercase strip: flag needs an argument: --test" + cobraUsage},
 		{[]string{"testdata/sheet/twice.txtar"}, "hypercase strip takes no arguments, and was given 1: testdata/sheet/twice.txtar." + usage},
-		{[]string{"--test", "evaluate", "x", "y"}, "hypercase strip takes no arguments, and was given 2: x y." + usage},
-		{[]string{"x", "--test", "evaluate"}, "hypercase strip takes no arguments, and was given 3: x --test evaluate." + usage},
+		{[]string{"--test", goTest("evaluate"), "x", "y"}, "hypercase strip takes no arguments, and was given 2: x y." + usage},
+		{[]string{"x", "--test", goTest("evaluate")}, "hypercase strip takes no arguments, and was given 3: x --test evaluate/go." + usage},
 		{[]string{"--test", ""}, "hypercase strip: --test names a test, and was given an empty name." + usage},
 		{[]string{"--root="}, "hypercase strip: --root names the corpus root, and was given an empty name." + usage},
-		{[]string{"--test", "out/evaluate"}, "hypercase strip: --test out/evaluate is no test's name, which is lowercase ASCII letters and digits"},
-		{[]string{"--perturbation", "Looped"}, "hypercase strip: --perturbation Looped is no perturbation's name, which is lowercase ASCII letters and digits"},
+		{[]string{"--test", "out/evaluate/go"}, `hypercase strip: --test "out/evaluate/go" names no test: the language after its name is lowercase ASCII letters and digits`},
+		{[]string{"--test", "Evaluate/go"}, `hypercase strip: --test "Evaluate/go" names no test: a test's name is lowercase ASCII letters and digits`},
+		{[]string{"--test", "evaluate"}, `hypercase strip: --test "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go.`},
+		{[]string{"--perturbation", "Looped/go"}, `hypercase strip: --perturbation "Looped/go" names no perturbation's variant: one is written <name>/<lang>, the perturbation's name and the language of the hypercase that made it, as looped/go, each lowercase ASCII letters and digits`},
+		{[]string{"--perturbation", "looped"}, `hypercase strip: --perturbation "looped" names no perturbation's variant: one is written <name>/<lang>`},
 	} {
 		stripFails(t, top, "", 2, tt.args, tt.want)
 	}
-	if r := stripIn(t, top, "", "-h"); r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]") || !strings.Contains(r.stdout, "the corpus root, at dir relative to the current directory, or absolute") {
+	if r := stripIn(t, top, "", "-h"); r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, "hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]") || !strings.Contains(r.stdout, "the corpus root, at dir relative to the current directory, or absolute") {
 		t.Errorf("strip -h: exit %d, stdout %q, stderr %q", r.code, r.stdout, r.stderr)
 	}
 	sameTree(t, top, files)
@@ -562,15 +572,15 @@ func TestStripUsage(t *testing.T) {
 // evaluate's and perturbation/looped/resolve's in twice's gaps,
 // variant/cycle/resolve's in its variant's, and import's in prices's.
 const (
-	twiceGaps  = "evaluate Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped resolve Names the cycle's cells. Waits on sheets#5.\n"
-	cycleGaps  = "resolve Says which cell to break the cycle at. Waits on sheets#6.\n"
-	pricesGaps = "import Keeps the price's currency. Waits on sheets#7.\n"
+	twiceGaps  = "evaluate/go Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped/go resolve/go Names the cycle's cells. Waits on sheets#5.\n"
+	cycleGaps  = "resolve/go Says which cell to break the cycle at. Waits on sheets#6.\n"
+	pricesGaps = "import/go Keeps the price's currency. Waits on sheets#7.\n"
 )
 
 func gapsModule() map[string]string {
-	twice := strings.Replace(twiceFull, "-- out/evaluate/outcome --", "-- gaps --\n"+twiceGaps+"-- out/evaluate/outcome --", 1)
+	twice := strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", "-- gaps --\n"+twiceGaps+"-- out/evaluate/go/outcome --", 1)
 	twice = strings.Replace(twice, "-- variant/cycle/in/sheet/B1 --", "-- variant/cycle/gaps --\n"+cycleGaps+"-- variant/cycle/in/sheet/B1 --", 1)
-	prices := strings.Replace(pricesFull, "-- via/import/sheet/A1 --", "-- gaps --\n"+pricesGaps+"-- via/import/sheet/A1 --", 1)
+	prices := strings.Replace(pricesFull, "-- via/import/go/sheet/A1 --", "-- gaps --\n"+pricesGaps+"-- via/import/go/sheet/A1 --", 1)
 	return with(stripModule(), map[string]string{"testdata/sheet/twice.txtar": twice, "testdata/csv/prices.txtar": prices})
 }
 
@@ -584,11 +594,11 @@ func TestStripGaps(t *testing.T) {
 	files := gapsModule()
 	top := writeTree(t, files)
 	stripOK(t, top, "", `testdata/csv/prices.txtar: removed 11 sections
-testdata/csv/prices.txtar: left the case import, which the gap on line 1 of gaps marks; hypercase strip --test import --gaps strips it, and import's other marked cases
+testdata/csv/prices.txtar: left the case import/go, which the gap on line 1 of gaps marks; hypercase strip --test import/go --gaps strips it, and import/go's other marked cases
 testdata/sheet/twice.txtar: removed 10 sections
-testdata/sheet/twice.txtar: left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip --test evaluate --gaps strips it, and evaluate's other marked cases
-testdata/sheet/twice.txtar: left the case variant/cycle/resolve, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases
-testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, which the gap on line 2 of gaps marks; hypercase strip --test resolve --perturbation looped --gaps strips it, and resolve's other marked cases under perturbation/looped/
+testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked cases
+testdata/sheet/twice.txtar: left the case variant/cycle/resolve/go, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases
+testdata/sheet/twice.txtar: left the case perturbation/looped/go/resolve/go, which the gap on line 2 of gaps marks; hypercase strip --test resolve/go --perturbation looped/go --gaps strips it, and resolve/go's other marked cases under perturbation/looped/go/
 `+nextLine)
 	got := tree(t, top)
 	for _, tt := range []struct{ path, want string }{
@@ -598,9 +608,9 @@ testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, which the
 -- in/sheet/B1 --
 3
 -- gaps --
-` + twiceGaps + `-- out/evaluate/outcome --
+` + twiceGaps + `-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
 -- variant/cycle/about --
@@ -610,22 +620,22 @@ circular
 -- variant/cycle/gaps --
 ` + cycleGaps + `-- variant/cycle/in/sheet/B1 --
 =A1
--- variant/cycle/out/resolve/error.txt --
+-- variant/cycle/out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
--- variant/cycle/out/resolve/outcome --
+-- variant/cycle/out/resolve/go/outcome --
 failed
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/resolve/outcome --
+-- perturbation/looped/go/out/resolve/go/outcome --
 failed
 `},
 		{"testdata/csv/prices.txtar", `A CSV of one price, which import makes a sheet of.
 -- in/csv/prices.csv --
 A1,3
 -- gaps --
-` + pricesGaps + `-- via/import/sheet/A1 --
+` + pricesGaps + `-- via/import/go/sheet/A1 --
 3
--- out/import/outcome --
+-- out/import/go/outcome --
 passed
 -- variant/doubled/about --
 The price is doubled.
@@ -661,9 +671,9 @@ A1,6
 // TestStripGapCommand: the command strip prints for a marked case strips
 // that case and the test's other marked cases, and no other. Each, run as
 // its line says after a strip with no flags, leaves the marked cases of
-// the other tests. perturbation/looped/resolve's, with --perturbation, leaves
-// variant/cycle/resolve; variant/cycle/resolve's, which no flag limits to
-// its variant, strips perturbation/looped/resolve too.
+// the other tests. perturbation/looped/go/resolve/go's, with --perturbation,
+// leaves variant/cycle/resolve/go; variant/cycle/resolve/go's, which no flag
+// limits to its variant, strips perturbation/looped/go/resolve/go too.
 func TestStripGapCommand(t *testing.T) {
 	t.Parallel()
 	top := writeTree(t, gapsModule())
@@ -683,10 +693,10 @@ func TestStripGapCommand(t *testing.T) {
 		kase, archive string
 		removed       []string
 	}{
-		{"evaluate", "testdata/sheet/twice.txtar", []string{"out/evaluate/outcome", "out/evaluate/values.txt"}},
-		{"import", "testdata/csv/prices.txtar", []string{"via/import/sheet/A1", "out/import/outcome"}},
-		{"variant/cycle/resolve", "testdata/sheet/twice.txtar", []string{"variant/cycle/out/resolve/error.txt", "variant/cycle/out/resolve/outcome", "perturbation/looped/out/resolve/error.txt", "perturbation/looped/out/resolve/outcome"}},
-		{"perturbation/looped/resolve", "testdata/sheet/twice.txtar", []string{"perturbation/looped/out/resolve/error.txt", "perturbation/looped/out/resolve/outcome"}},
+		{goTest("evaluate"), "testdata/sheet/twice.txtar", []string{"out/evaluate/go/outcome", "out/evaluate/go/values.txt"}},
+		{goTest("import"), "testdata/csv/prices.txtar", []string{"via/import/go/sheet/A1", "out/import/go/outcome"}},
+		{archive.VariantID("cycle").Prefix() + goTest("resolve"), "testdata/sheet/twice.txtar", []string{"variant/cycle/out/resolve/go/error.txt", "variant/cycle/out/resolve/go/outcome", "perturbation/looped/go/out/resolve/go/error.txt", "perturbation/looped/go/out/resolve/go/outcome"}},
+		{archive.PerturbationID("looped", lang.Go).Prefix() + goTest("resolve"), "testdata/sheet/twice.txtar", []string{"perturbation/looped/go/out/resolve/go/error.txt", "perturbation/looped/go/out/resolve/go/outcome"}},
 	} {
 		t.Run(strings.ReplaceAll(tt.kase, "/", "_"), func(t *testing.T) {
 			t.Parallel()
@@ -706,20 +716,20 @@ func TestStripGapCommand(t *testing.T) {
 // resolveViaTwice is twice with a via/resolve/… in a case a gap
 // marks, resolve's, where resolve is a converter.
 func resolveViaTwice() string {
-	return strings.Replace(twiceFull, "-- out/evaluate/outcome --", "-- gaps --\nresolve Names the cycle's cells. Waits on sheets#5.\n-- via/resolve/sheet/A1 --\n6\n-- out/evaluate/outcome --", 1)
+	return strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", "-- gaps --\nresolve/go Names the cycle's cells. Waits on sheets#5.\n-- via/resolve/go/sheet/A1 --\n6\n-- out/evaluate/go/outcome --", 1)
 }
 
 // convertersRegistry is the module-root package's registry, recording the
 // converters over the corpora: resolve, which makes no bytes, and import, a
 // file converter.
 func convertersRegistry() string {
-	return string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Converters: []registry.Converter{
+	return string(registry.Registry{Lang: lang.Go, UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Converters: []registry.Converter{
 		{Name: "resolve", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}},
 		{Name: "import", File: true, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}},
 	}}.Marshal())
 }
 
-// TestStripGapsVia: a via/<test>/… goes with a marked case only for a file
+// TestStripGapsVia: a via/<test>/<lang>/… goes with a marked case only for a file
 // converter, as the runner reads a case. Where the registries say the test
 // is a converter of no bytes, resolve here, a via/resolve/… is part of no
 // case, and --test resolve removes it while it leaves the marked case's
@@ -737,14 +747,14 @@ func TestStripGapsVia(t *testing.T) {
 	if older == converters {
 		t.Fatalf("the registry holds no format %d", registry.Format)
 	}
-	bytesResolve := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Converters: []registry.Converter{{Name: "resolve", File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}}.Marshal())
-	const left = "testdata/sheet/twice.txtar: left the case resolve, which the gap on line 1 of gaps marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases\n"
+	bytesResolve := string(registry.Registry{Lang: lang.Go, UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Converters: []registry.Converter{{Name: "resolve", File: true, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}}}}.Marshal())
+	const left = "testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n"
 	for _, tt := range []struct {
 		name, registry, format string
 		out                    string
 		removed                []string
 	}{
-		{"known", converters, "", "testdata/sheet/twice.txtar: removed 6 sections\n" + left + nextLine, []string{"via/resolve/sheet/A1"}},
+		{"known", converters, "", "testdata/sheet/twice.txtar: removed 6 sections\n" + left + nextLine, []string{"via/resolve/go/sheet/A1"}},
 		{"unknown", stripRegistry(".", sheetsVar), "", "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
 		{"disagreeing", converters, bytesResolve, "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
 		{"disagreeing the other way", bytesResolve, converters, "testdata/sheet/twice.txtar: removed 5 sections\n" + left + nextLine, nil},
@@ -756,7 +766,7 @@ func TestStripGapsVia(t *testing.T) {
 				files["format/testdata/hypercase.json"] = tt.format
 			}
 			top := writeTree(t, files)
-			stripOK(t, top, "", tt.out, "--test", "resolve")
+			stripOK(t, top, "", tt.out, "--test", goTest("resolve"))
 			got := archive.Parse([]byte(tree(t, top)["testdata/sheet/twice.txtar"]))
 			var left []string
 			for _, s := range got.Sections {
@@ -764,28 +774,28 @@ func TestStripGapsVia(t *testing.T) {
 					left = append(left, s.Name)
 				}
 			}
-			want := []string{"via/resolve/sheet/A1", "out/evaluate/outcome", "out/evaluate/values.txt", "out/resolve/outcome", "variant/cycle/out/evaluate/outcome", "perturbation/looped/in/sheet/A1", "perturbation/looped/out/evaluate/outcome", "perturbation/renamed/in/sheet/A2", "perturbation/renamed/in/sheet/B2", "perturbation/renamed/delete", "perturbation/renamed/out/evaluate/outcome", "perturbation/renamed/out/evaluate/values.txt"}
+			want := []string{"via/resolve/go/sheet/A1", "out/evaluate/go/outcome", "out/evaluate/go/values.txt", "out/resolve/go/outcome", "variant/cycle/out/evaluate/go/outcome", "perturbation/looped/go/in/sheet/A1", "perturbation/looped/go/out/evaluate/go/outcome", "perturbation/renamed/go/in/sheet/A2", "perturbation/renamed/go/in/sheet/B2", "perturbation/renamed/go/delete", "perturbation/renamed/go/out/evaluate/go/outcome", "perturbation/renamed/go/out/evaluate/go/values.txt"}
 			want = slices.DeleteFunc(want, func(n string) bool { return slices.Contains(tt.removed, n) })
 			if !slices.Equal(left, want) {
-				t.Errorf("strip --test resolve left the update-written sections %q, not %q", left, want)
+				t.Errorf("strip --test resolve/go left the update-written sections %q, not %q", left, want)
 			}
 		})
 	}
 
 	files := with(stripModule(), map[string]string{"testdata/hypercase.json": strings.Replace(converters, "{\n", "{\n  \"nope\": 1,\n", 1), "testdata/sheet/twice.txtar": twice})
 	top := writeTree(t, files)
-	stripFails(t, top, "", 1, []string{"--test", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: json: unknown field \"nope\". Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve again.\n")
+	stripFails(t, top, "", 1, []string{"--test", goTest("resolve")}, "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: json: unknown field \"nope\". Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n")
 	sameTree(t, top, files)
 
 	files = with(stripModule(), map[string]string{"testdata/hypercase.json": older, "testdata/sheet/twice.txtar": twice})
 	top = writeTree(t, files)
-	stripFails(t, top, "", 1, []string{"--test", "resolve"}, fmt.Sprintf("hypercase strip: testdata/hypercase.json can't be read as a registry: it holds format %d, and this hypercase reads format %d. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve again.\n", registry.Format-1, registry.Format))
+	stripFails(t, top, "", 1, []string{"--test", goTest("resolve")}, fmt.Sprintf("hypercase strip: testdata/hypercase.json can't be read as a registry: it holds format %d, and this hypercase reads format %d. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n", registry.Format-1, registry.Format))
 	sameTree(t, top, files)
 
-	noPaths := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Converters: []registry.Converter{{Name: "resolve", Corpora: []string{"sheet"}}}}.Marshal())
+	noPaths := string(registry.Registry{Lang: lang.Go, UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Converters: []registry.Converter{{Name: "resolve", Corpora: []string{"sheet"}}}}.Marshal())
 	files = with(stripModule(), map[string]string{"testdata/hypercase.json": noPaths, "testdata/sheet/twice.txtar": twice})
 	top = writeTree(t, files)
-	stripFails(t, top, "", 1, []string{"--test", "resolve"}, "hypercase strip: testdata/hypercase.json can't be read as a registry: the converter resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve again.\n")
+	stripFails(t, top, "", 1, []string{"--test", goTest("resolve")}, "hypercase strip: testdata/hypercase.json can't be read as a registry: the converter resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n")
 	sameTree(t, top, files)
 }
 
@@ -797,9 +807,9 @@ func TestStripGapsVia(t *testing.T) {
 // registries stay while any of them is left.
 func TestStripProblems(t *testing.T) {
 	t.Parallel()
-	const twin = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n"
-	const notes = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n"
-	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n"
+	const twin = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n"
+	const notes = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n"
+	const stray = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n"
 	files := with(stripModule(), map[string]string{
 		"testdata/sheet/twin.txtar":   twin,
 		"testdata/sheet/notes.txtar":  notes,
@@ -814,7 +824,7 @@ func TestStripProblems(t *testing.T) {
 testdata/hypercase.json`+kept+`testdata/sheet/notes.txtar: left as it was: the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out. Fix the archive by hand, then run hypercase strip again.
 testdata/sheet/old/y.txtar: left as it was: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input. Move it into a corpus's directory, or delete it, then run hypercase strip again.
 testdata/sheet/twice.txtar: removed %d sections
-testdata/sheet/twin.txtar: left as it was: the archive has problems of form, so no update writes it: out/evaluate/outcome: the section appears twice. Fix the archive by hand, then run hypercase strip again.
+testdata/sheet/twin.txtar: left as it was: the archive has problems of form, so no update writes it: out/evaluate/go/outcome: the section appears twice. Fix the archive by hand, then run hypercase strip again.
 testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/. Move it into one, or delete it, then run hypercase strip again.
 `, sectionCount(pricesFull)-sectionCount(pricesHand), sectionCount(twiceFull)-sectionCount(twiceHand)) + nextLine
 	if r.code != 1 || r.stderr != "" || r.stdout != want {
@@ -839,7 +849,7 @@ testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, te
 // name breaks the naming rule.
 func TestStripCorpusEntries(t *testing.T) {
 	t.Parallel()
-	declares := string(registry.Registry{UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Types: []registry.Type{
+	declares := string(registry.Registry{Lang: lang.Go, UpdateVar: sheetsVar, CorpusRoot: mustRoot("."), Types: []registry.Type{
 		{Dir: "csv", Description: "A CSV export of a sheet.", GoType: "example.com/sheets.CSV", Perturbations: []registry.Perturbation{}},
 		{Dir: "sheet", Description: "A sheet.", GoType: "example.com/sheets.Sheet", Perturbations: []registry.Perturbation{}},
 	}}.Marshal())
@@ -881,7 +891,7 @@ func TestStripCorpusEntries(t *testing.T) {
 // case's outcome.
 func TestViaOfUnnamedTest(t *testing.T) {
 	t.Parallel()
-	files := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- out/gone/outcome --\npassed\n-- via/gone/sheet/A1 --\n1\n"})
+	files := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/gone/go/outcome --\npassed\n-- via/gone/go/sheet/A1 --\n1\n"})
 	g := gittest.New(t)
 	g.Write(files)
 	m := model(t, g, "")
@@ -892,19 +902,19 @@ func TestViaOfUnnamedTest(t *testing.T) {
 			}
 		}
 	}
-	claims := view.Problem{Where: "testdata/sheet/", Msg: "the directory holds 1 case of the test gone, and no registry claims a test of that name over it."}
+	claims := view.Problem{Where: "testdata/sheet/", Msg: "the directory holds 1 case of the test gone/go, and no go registry claims a test named gone over it."}
 	if !slices.Contains(m.Problems, claims) || len(m.Problems) != 1 {
 		t.Errorf("the view's problems are %+v, want %+v alone", m.Problems, claims)
 	}
 
 	top := writeTree(t, files)
-	if r := stripIn(t, top, "", "--test", "gone"); r.code != 0 || r.stderr != "" {
-		t.Fatalf("hypercase strip --test gone exited %d, printing:\n%s%s", r.code, r.stdout, r.stderr)
+	if r := stripIn(t, top, "", "--test", goTest("gone")); r.code != 0 || r.stderr != "" {
+		t.Fatalf("hypercase strip --test gone/go exited %d, printing:\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	a := archive.Parse([]byte(tree(t, top)["testdata/sheet/x.txtar"]))
 	for _, sec := range a.Sections {
-		if strings.HasPrefix(sec.Name, "out/gone/") || strings.HasPrefix(sec.Name, "via/gone/") {
-			t.Errorf("hypercase strip --test gone left %s", sec.Name)
+		if strings.HasPrefix(sec.Name, "out/gone/go/") || strings.HasPrefix(sec.Name, "via/gone/go/") {
+			t.Errorf("hypercase strip --test gone/go left %s", sec.Name)
 		}
 	}
 }
@@ -1090,8 +1100,8 @@ func TestStripRoot(t *testing.T) {
 // left out.
 func TestStripRerun(t *testing.T) {
 	t.Parallel()
-	const gaps = "-- gaps --\nevaluate Evaluates A1 to 6. Waits on sheets#4.\n"
-	twice := strings.Replace(twiceFull, "-- out/evaluate/outcome --", gaps+"-- out/evaluate/outcome --", 1)
+	const gaps = "-- gaps --\nevaluate/go Evaluates A1 to 6. Waits on sheets#4.\n"
+	twice := strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", gaps+"-- out/evaluate/go/outcome --", 1)
 	for _, tt := range []struct {
 		name    string
 		changes map[string]string
@@ -1100,17 +1110,17 @@ func TestStripRerun(t *testing.T) {
 		cmd     string // the marked case's command, past hypercase strip
 		archive string // the archive whose marked case the command strips
 	}{
-		{"from step09", nil, "step09", nil, "--root . --test evaluate --gaps", "step09/testdata/sheet/twice.txtar"},
-		{"from a/b/c", nil, "a/b/c", nil, "--root ../../.. --test evaluate --gaps", "testdata/sheet/twice.txtar"},
-		{"the module root's registry records step09", map[string]string{"testdata/hypercase.json": stripRegistry("step09", sheetsVar)}, "", []string{"--root", "."}, "--root . --test evaluate --gaps", "testdata/sheet/twice.txtar"},
-		{"at the module root", nil, "", nil, "--test evaluate --gaps", "testdata/sheet/twice.txtar"},
+		{"from step09", nil, "step09", nil, "--root . --test evaluate/go --gaps", "step09/testdata/sheet/twice.txtar"},
+		{"from a/b/c", nil, "a/b/c", nil, "--root ../../.. --test evaluate/go --gaps", "testdata/sheet/twice.txtar"},
+		{"the module root's registry records step09", map[string]string{"testdata/hypercase.json": stripRegistry("step09", sheetsVar)}, "", []string{"--root", "."}, "--root . --test evaluate/go --gaps", "testdata/sheet/twice.txtar"},
+		{"at the module root", nil, "", nil, "--test evaluate/go --gaps", "testdata/sheet/twice.txtar"},
 	} {
 		t.Run(strings.ReplaceAll(tt.name, "/", "_"), func(t *testing.T) {
 			t.Parallel()
 			files := with(stripModule(), map[string]string{"step09/testdata/sheet/twice.txtar": twice, "testdata/sheet/twice.txtar": twice})
 			top := writeTree(t, with(files, tt.changes))
 			r := stripIn(t, top, tt.dir, tt.args...)
-			line := "testdata/sheet/twice.txtar: left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip " + tt.cmd + " strips it, and evaluate's other marked cases\n"
+			line := "testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip " + tt.cmd + " strips it, and evaluate/go's other marked cases\n"
 			if r.code != 0 || r.stderr != "" || !strings.Contains(r.stdout, line) {
 				t.Fatalf("strip %s from %q exited %d, with stderr %q, and printed no line %q:\n%s", strings.Join(tt.args, " "), tt.dir, r.code, r.stderr, line, r.stdout)
 			}
@@ -1141,7 +1151,7 @@ func TestStripRerunQuoted(t *testing.T) {
 	if err != nil {
 		t.Skipf("no sh to read the command: %v", err)
 	}
-	twice := strings.Replace(twiceFull, "-- out/evaluate/outcome --", "-- gaps --\nevaluate Evaluates A1 to 6. Waits on sheets#4.\n-- out/evaluate/outcome --", 1)
+	twice := strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", "-- gaps --\nevaluate/go Evaluates A1 to 6. Waits on sheets#4.\n-- out/evaluate/go/outcome --", 1)
 	files := with(stripModule(), map[string]string{
 		"my corp/x_test.go":                  "package corp\n",
 		"my corp/testdata/hypercase.json":    stripRegistry("my corp", sheetsVar),
@@ -1149,8 +1159,8 @@ func TestStripRerunQuoted(t *testing.T) {
 	})
 	top := writeTree(t, files)
 	r := stripIn(t, top, "", "--root", "my corp")
-	m := regexp.MustCompile(`left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, `).FindStringSubmatch(r.stdout)
-	if r.code != 0 || r.stderr != "" || m == nil || m[1] != "--root 'my corp' --test evaluate --gaps" {
+	m := regexp.MustCompile(`left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, `).FindStringSubmatch(r.stdout)
+	if r.code != 0 || r.stderr != "" || m == nil || m[1] != fmt.Sprintf("--root 'my corp' --test %s --gaps", goTest("evaluate")) {
 		t.Fatalf("strip --root 'my corp' exited %d, printing no command with the root quoted:\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	out, err := exec.Command(sh, "-c", "set -- "+m[1]+`; for a; do printf '%s\n' "$a"; done`).Output()
@@ -1158,7 +1168,7 @@ func TestStripRerunQuoted(t *testing.T) {
 		t.Fatalf("sh reading %s: %v", m[1], err)
 	}
 	args := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-	if want := []string{"--root", "my corp", "--test", "evaluate", "--gaps"}; !slices.Equal(args, want) {
+	if want := []string{"--root", "my corp", "--test", goTest("evaluate"), "--gaps"}; !slices.Equal(args, want) {
 		t.Fatalf("sh reads %s as %q, not %q", m[1], args, want)
 	}
 	after := tree(t, top)
@@ -1216,8 +1226,8 @@ func TestStripFailedWriteRerun(t *testing.T) {
 	if want.code != 0 || want.stderr != "" || !strings.Contains(want.stdout, "testdata/sheet/twice.txtar: left the case resolve") {
 		t.Fatalf("strip exited %d, printing:\n%s%s", want.code, want.stdout, want.stderr)
 	}
-	if _, ok := archive.Parse([]byte(tree(t, once)["testdata/sheet/twice.txtar"])).Section("via/resolve/sheet/A1"); ok {
-		t.Fatalf("strip left via/resolve/sheet/A1, a section of no case")
+	if _, ok := archive.Parse([]byte(tree(t, once)["testdata/sheet/twice.txtar"])).Section("via/resolve/go/sheet/A1"); ok {
+		t.Fatalf("strip left via/resolve/go/sheet/A1, a section of no case")
 	}
 
 	top := writeTree(t, files)
@@ -1256,8 +1266,8 @@ func TestStripMisplacedRerun(t *testing.T) {
 	if r := stripIn(t, once, ""); r.code != 0 || r.stderr != "" {
 		t.Fatalf("strip exited %d, printing:\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	if _, ok := archive.Parse([]byte(tree(t, once)["testdata/sheet/twice.txtar"])).Section("via/resolve/sheet/A1"); ok {
-		t.Fatalf("strip left via/resolve/sheet/A1, a section of no case")
+	if _, ok := archive.Parse([]byte(tree(t, once)["testdata/sheet/twice.txtar"])).Section("via/resolve/go/sheet/A1"); ok {
+		t.Fatalf("strip left via/resolve/go/sheet/A1, a section of no case")
 	}
 
 	top := writeTree(t, with(files, map[string]string{"testdata/sheet/twice.txtar": "", "testdata/sheet/old/twice.txtar": resolveViaTwice()}))
@@ -1712,7 +1722,7 @@ func TestStripToys(t *testing.T) {
 	stale := map[string]string{"step06/testdata/checks/gone.txt": "sheet/twice gone\n"}
 	for _, r := range roots {
 		p := r + "/testdata/sheet/twice.txtar"
-		stale[p] = want[p] + "-- out/gone/outcome --\npassed\n"
+		stale[p] = want[p] + "-- out/gone/go/outcome --\npassed\n"
 	}
 	for p, data := range stale {
 		full := filepath.Join(dir, filepath.FromSlash(p))
@@ -1804,10 +1814,10 @@ func TestStripToysReportFirst(t *testing.T) {
 	for _, pkg := range pkgs {
 		p := path.Join(pkg, "testdata", "sheet", "prices.txtar")
 		a := archive.Parse([]byte(files[p]))
-		_, own := a.Section("out/evaluate/outcome")
-		_, calc := a.Section("out/calc/outcome")
+		_, own := a.Section("out/evaluate/go/outcome")
+		_, calc := a.Section("out/calc/go/outcome")
 		if !own || calc {
-			t.Fatalf("after the update of %s alone, %s holds out/evaluate/outcome: %t, and out/calc/outcome: %t, where the report tests are to find the first and not the second", strings.Join(pkgs, " "), p, own, calc)
+			t.Fatalf("after the update of %s alone, %s holds out/evaluate/go/outcome: %t, and out/calc/go/outcome: %t, where the report tests are to find the first and not the second", strings.Join(pkgs, " "), p, own, calc)
 		}
 	}
 	reportsFirst("After the update of the report tests' own packages alone")

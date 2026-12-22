@@ -8,14 +8,14 @@ package sheets_test
 package fixture_test
 -- flaws --
 skipped-package
--- out/corpus-roots/inputs --
+-- out/corpus-roots/go/inputs --
 registries.txt
   all inputs
--- out/corpus-roots/outcome --
+-- out/corpus-roots/go/outcome --
 passed
--- out/corpus-roots/registries.txt --
+-- out/corpus-roots/go/registries.txt --
 the readers find no registry in the tree
--- out/packages/dirs.txt --
+-- out/packages/go/dirs.txt --
 .
   in the module at .
   the run writes its registry at testdata/hypercase.json
@@ -28,27 +28,27 @@ testdata/fixture
   in the module at .
   the run refuses it: go test ./... skips testdata, and testdata/fixture below it: it skips each directory named testdata
   the readers find no registry at testdata/fixture/testdata/hypercase.json
--- out/packages/inputs --
+-- out/packages/go/inputs --
 dirs.txt
   all inputs
--- out/packages/outcome --
+-- out/packages/go/outcome --
 passed
 reads skipped-package
--- perturbation/in-testdata/in/module/testdata/sheets_test.go --
+-- perturbation/in-testdata/go/in/module/testdata/sheets_test.go --
 package sheets_test
--- perturbation/in-testdata/in/module/testdata/testdata/fixture/fixture_test.go --
+-- perturbation/in-testdata/go/in/module/testdata/testdata/fixture/fixture_test.go --
 package fixture_test
--- perturbation/in-testdata/delete --
+-- perturbation/in-testdata/go/delete --
 module/sheets_test.go
 module/testdata/fixture/fixture_test.go
--- perturbation/in-testdata/out/corpus-roots/inputs --
+-- perturbation/in-testdata/go/out/corpus-roots/go/inputs --
 registries.txt
   all inputs
--- perturbation/in-testdata/out/corpus-roots/outcome --
+-- perturbation/in-testdata/go/out/corpus-roots/go/outcome --
 passed
--- perturbation/in-testdata/out/corpus-roots/registries.txt --
+-- perturbation/in-testdata/go/out/corpus-roots/go/registries.txt --
 the readers find no registry in the tree
--- perturbation/in-testdata/out/packages/dirs.txt --
+-- perturbation/in-testdata/go/out/packages/go/dirs.txt --
 .
   in the module at .
   the run writes its registry at testdata/hypercase.json
@@ -65,29 +65,29 @@ testdata/testdata/fixture
   in the module at .
   the run refuses it: go test ./... skips testdata, and testdata/testdata/fixture below it: it skips each directory named testdata
   the readers find no registry at testdata/testdata/fixture/testdata/hypercase.json
--- perturbation/in-testdata/out/packages/inputs --
+-- perturbation/in-testdata/go/out/packages/go/inputs --
 dirs.txt
   all inputs
--- perturbation/in-testdata/out/packages/outcome --
+-- perturbation/in-testdata/go/out/packages/go/outcome --
 passed
 reads skipped-package
--- perturbation/nested-module/in/module/inner/go.mod --
+-- perturbation/nested-module/go/in/module/inner/go.mod --
 module example.com/sheets/inner
--- perturbation/nested-module/in/module/inner/sheets_test.go --
+-- perturbation/nested-module/go/in/module/inner/sheets_test.go --
 package sheets_test
--- perturbation/nested-module/in/module/inner/testdata/fixture/fixture_test.go --
+-- perturbation/nested-module/go/in/module/inner/testdata/fixture/fixture_test.go --
 package fixture_test
--- perturbation/nested-module/delete --
+-- perturbation/nested-module/go/delete --
 module/sheets_test.go
 module/testdata/fixture/fixture_test.go
--- perturbation/nested-module/out/corpus-roots/inputs --
+-- perturbation/nested-module/go/out/corpus-roots/go/inputs --
 registries.txt
   all inputs
--- perturbation/nested-module/out/corpus-roots/outcome --
+-- perturbation/nested-module/go/out/corpus-roots/go/outcome --
 passed
--- perturbation/nested-module/out/corpus-roots/registries.txt --
+-- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
 the readers find no registry in the tree
--- perturbation/nested-module/out/packages/dirs.txt --
+-- perturbation/nested-module/go/out/packages/go/dirs.txt --
 .
   in the module at .
   the run writes its registry at testdata/hypercase.json
@@ -104,27 +104,27 @@ inner/testdata/fixture
   in the module at inner
   the run refuses it: go test ./... skips testdata, and testdata/fixture below it: it skips each directory named testdata
   the readers find no registry at inner/testdata/fixture/testdata/hypercase.json
--- perturbation/nested-module/out/packages/inputs --
+-- perturbation/nested-module/go/out/packages/go/inputs --
 dirs.txt
   all inputs
--- perturbation/nested-module/out/packages/outcome --
+-- perturbation/nested-module/go/out/packages/go/outcome --
 passed
 reads skipped-package
--- perturbation/underscored/in/module/_x/sheets_test.go --
+-- perturbation/underscored/go/in/module/_x/sheets_test.go --
 package sheets_test
--- perturbation/underscored/in/module/_x/testdata/fixture/fixture_test.go --
+-- perturbation/underscored/go/in/module/_x/testdata/fixture/fixture_test.go --
 package fixture_test
--- perturbation/underscored/delete --
+-- perturbation/underscored/go/delete --
 module/sheets_test.go
 module/testdata/fixture/fixture_test.go
--- perturbation/underscored/out/corpus-roots/inputs --
+-- perturbation/underscored/go/out/corpus-roots/go/inputs --
 registries.txt
   all inputs
--- perturbation/underscored/out/corpus-roots/outcome --
+-- perturbation/underscored/go/out/corpus-roots/go/outcome --
 passed
--- perturbation/underscored/out/corpus-roots/registries.txt --
+-- perturbation/underscored/go/out/corpus-roots/go/registries.txt --
 the readers find no registry in the tree
--- perturbation/underscored/out/packages/dirs.txt --
+-- perturbation/underscored/go/out/packages/go/dirs.txt --
 .
   in the module at .
   the run writes its registry at testdata/hypercase.json
@@ -141,9 +141,9 @@ _x/testdata/fixture
   in the module at .
   the run refuses it: go test ./... skips _x, and _x/testdata/fixture below it: it skips each directory whose name starts with . or _
   the readers find no registry at _x/testdata/fixture/testdata/hypercase.json
--- perturbation/underscored/out/packages/inputs --
+-- perturbation/underscored/go/out/packages/go/inputs --
 dirs.txt
   all inputs
--- perturbation/underscored/out/packages/outcome --
+-- perturbation/underscored/go/out/packages/go/outcome --
 passed
 reads skipped-package

@@ -15,7 +15,7 @@ func TestTwoTests(t *testing.T) {
 	// A change to what one test writes fails only its case.
 	twice := string(s.read("testdata/script/twice.txtar"))
 	s.write("testdata/script/twice.txtar", []byte(strings.Replace(twice, "-- in/shout/out/values.txt --\nA1 SIX\n", "-- in/shout/out/values.txt --\nA1 SEVEN\n", 1)), "shout now prints SEVEN")
-	s.fails(s.normal("echo-shout"), "--- PASS: TestCorpus/script/twice/echo", "--- FAIL: TestCorpus/script/twice/shout", "out/shout/values.txt differs")
+	s.fails(s.normal("echo-shout"), "--- PASS: TestCorpus/script/twice/echo", "--- FAIL: TestCorpus/script/twice/shout", "out/shout/go/values.txt differs")
 	s.done()
 }
 
@@ -28,16 +28,16 @@ func TestGapMarksOneCase(t *testing.T) {
 	s.write("testdata/script/gap.txtar", []byte(marked), "both tests now print something else")
 	want := []string{
 		"--- FAIL: TestCorpus/script/gap/echo",
-		"out/echo/values.txt differs (-golden +got):",
+		"out/echo/go/values.txt differs (-golden +got):",
 		"--- FAIL: TestCorpus/script/gap/shout",
-		`gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."`,
+		`gaps, line 1, marks the case: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."`,
 	}
 	s.fails(s.normal("echo-shout"), want...)
 	// The update writes echo's case, and leaves shout's as committed.
-	s.fails(s.update("echo-shout"), `gaps, line 1, marks the case: "shout A1 is SIX, not SIX!. Waits on sheets#11."`)
+	s.fails(s.update("echo-shout"), `gaps, line 1, marks the case: "shout/go A1 is SIX, not SIX!. Waits on sheets#11."`)
 	s.cat("testdata/script/gap.txtar")
 	got := s.read("testdata/script/gap.txtar")
-	if !bytes.Contains(got, []byte("-- out/echo/values.txt --\nA1 7\n")) || !bytes.Contains(got, []byte("-- out/shout/values.txt --\nA1 SIX!\n")) {
+	if !bytes.Contains(got, []byte("-- out/echo/go/values.txt --\nA1 7\n")) || !bytes.Contains(got, []byte("-- out/shout/go/values.txt --\nA1 SIX!\n")) {
 		t.Error("the update should write echo's case and leave shout's, a known gap, as committed")
 	}
 	r := s.normal("echo-shout")
@@ -68,7 +68,7 @@ func TestProbes(t *testing.T) {
 		"echo's probe says the input isn't for it: already serves 4",
 		"--- FAIL: TestCorpus/script/noreason/echo",
 		"echo's probe said the input isn't for it, and gave no reason.\nFix the probe: when it says no, it says why.",
-		"out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
+		"out/echo/go/values.txt is recorded, and echo's probe says the input isn't for it: no formulas\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
 		"gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\nRemove the line, or fix the probe.",
 		"echo's probe panicked: probe overflow\nFix the probe. An update writes nothing for this case.",
 	}
@@ -80,10 +80,10 @@ func TestProbes(t *testing.T) {
 	s.same("testdata/script/panics.txtar", panics)
 	// Marked as a known gap, a panic in a probe is recorded like one in a
 	// run, as error.txt.
-	s.write("testdata/script/panics.txtar", append(panics, "-- gaps --\necho The probe reads every cell. Waits on sheets#13.\n"...), "mark the case as a known gap")
+	s.write("testdata/script/panics.txtar", append(panics, "-- gaps --\necho/go The probe reads every cell. Waits on sheets#13.\n"...), "mark the case as a known gap")
 	s.contains(s.update("probe"), "--- PASS: TestCorpus/script/panics/echo")
 	s.cat("testdata/script/panics.txtar")
-	if !bytes.Contains(s.read("testdata/script/panics.txtar"), []byte("-- out/echo/error.txt --\nprobe overflow\n")) {
+	if !bytes.Contains(s.read("testdata/script/panics.txtar"), []byte("-- out/echo/go/error.txt --\nprobe overflow\n")) {
 		t.Error("the update didn't write the probe's panic as error.txt")
 	}
 	s.contains(s.normal("probe"), "--- PASS: TestCorpus/script/panics/echo")
@@ -142,11 +142,11 @@ func TestDeclaredOutputs(t *testing.T) {
 	}
 	want := []string{
 		"--- PASS: TestCorpus/script/declared/echo",
-		"out/echo/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
-		"out/echo/stdout.txt, which holds what the run wrote to stdout, is not declared.",
-		"out/echo/stderr.txt, which holds what the run wrote to stderr, is not declared.",
-		"out/echo/error.txt, which holds the error the test wrote, is not declared.",
-		"out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
+		"out/echo/go/notes.txt is not declared.\nDeclare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.",
+		"out/echo/go/stdout.txt, which holds what the run wrote to stdout, is not declared.",
+		"out/echo/go/stderr.txt, which holds what the run wrote to stderr, is not declared.",
+		"out/echo/go/error.txt, which holds the error the test wrote, is not declared.",
+		"out/echo/go/a.txt matches two of echo's output declarations, ?.txt and a.txt.\nChange the patterns so that one declaration matches each file. An update writes nothing for this case.",
 	}
 	r := s.normal("narrow")
 	s.fails(r, want...)
@@ -165,7 +165,7 @@ func TestOutputWithoutDescription(t *testing.T) {
 	want := "the suite echo declares the output values.txt with no description.\nAdd one: it says what the files hold, in prose."
 	s.fails(s.update("output-nodesc"), want)
 	s.cat("testdata/script/twice.txtar")
-	if !bytes.Contains(s.read("testdata/script/twice.txtar"), []byte("-- out/echo/values.txt --")) {
+	if !bytes.Contains(s.read("testdata/script/twice.txtar"), []byte("-- out/echo/go/values.txt --")) {
 		t.Error("the update didn't write outputs")
 	}
 	s.fails(s.normal("output-nodesc"), want)

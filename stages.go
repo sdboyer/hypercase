@@ -675,7 +675,7 @@ func productOf(l *converter, in archive.InputID, made *jenny.FS) (map[string][]b
 		}
 		files[f.Path()] = data
 	}
-	at := func(p string) string { return in.Via(l.name, p).String() }
+	at := func(p string) string { return in.Via(testID(l.name), p).String() }
 	// A name that doesn't read back is quoted, since it may hold a
 	// newline, and isn't checked further.
 	var paths []string
@@ -688,7 +688,7 @@ func productOf(l *converter, in archive.InputID, made *jenny.FS) (map[string][]b
 		}
 		paths = append(paths, p)
 	}
-	for _, p := range archive.CheckVia(in, l.name, paths) {
+	for _, p := range archive.CheckVia(in, testID(l.name), paths) {
 		problems.add(aboutFault, p.String()+".",
 			closing{fmt.Sprintf("Fix %s's jenny: what it makes is its product's input view, with the trees as its top-level directories.", l.name), claims{Nothing: true}})
 	}

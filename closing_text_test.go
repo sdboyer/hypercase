@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/lang"
 )
 
 // TestJoinedClaims: a claim's sentence that goes on from advice ending
@@ -51,7 +52,7 @@ func TestJoinedClaims(t *testing.T) {
 func textStaging(v string) *staging {
 	return &staging{
 		r:    &runner{updateVar: v},
-		c:    &anInput{name: "corpus/twice/perturbation/tr", id: archive.PerturbationID("tr"), tr: &perturbation{name: "tr"}},
+		c:    &anInput{name: archive.NewCaseID("corpus", "twice", archive.PerturbationID("tr", lang.Go), archive.TestID{}).String(), id: archive.PerturbationID("tr", lang.Go), tr: &perturbation{name: "tr"}},
 		test: &aTest{name: "echo"},
 	}
 }

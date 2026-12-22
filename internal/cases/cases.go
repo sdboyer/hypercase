@@ -14,14 +14,16 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 )
 
-// A Case names a case by its input and its test.
+// A Case names a case by its input and its test, in the language of the
+// hypercase that ran it.
 type Case struct {
 	Input archive.InputID
-	Test  string
+	Test  archive.TestID
 }
 
 // Of returns the case a section gives, by its member: that of a test's
-// out/<test>/… or via/<test>/… in any input, and whether it gives one.
+// out/<test>/<lang>/… or via/<test>/<lang>/… in any input, and whether it
+// gives one.
 func Of(m archive.Member) (Case, bool) {
 	if m.Top() != archive.Out && m.Top() != archive.Via {
 		return Case{}, false
@@ -30,13 +32,14 @@ func Of(m archive.Member) (Case, bool) {
 }
 
 // Part reports whether a section, by its member, one that gives a case, is
-// part of that case. An out/<test>/… is. A via/<test>/… is a file
-// converter's product, part of the converter's case and of no other test's,
-// so it is unless fileConverters gives its test false. fileConverters says,
-// of the tests over the archive's corpus that the caller knows, which are
-// file converters. A test it doesn't hold may be a file converter, so a
-// via/ of one is part of its case; nil knows no test.
-func Part(m archive.Member, fileConverters map[string]bool) bool {
+// part of that case. An out/<test>/<lang>/… is. A via/<test>/<lang>/… is
+// a file converter's product, part of the converter's case and of no other
+// test's, so it is unless fileConverters gives its test false.
+// fileConverters says, of the tests over the archive's corpus that the
+// caller knows, in each language, which are file converters. A test it
+// doesn't hold may be a file converter, so a via/ of one is part of its
+// case; nil knows no test.
+func Part(m archive.Member, fileConverters map[archive.TestID]bool) bool {
 	if m.Top() != archive.Via {
 		return true
 	}
@@ -78,8 +81,8 @@ func Marks(a *archive.Archive) map[Case]Mark {
 		case g.Variants:
 			shared = append(shared, g)
 			continue
-		case g.Perturbation != "":
-			c.Input = archive.PerturbationID(g.Perturbation)
+		case !g.Perturbation.IsBase():
+			c.Input = g.Perturbation
 		}
 		m[c] = Mark{Input: c.Input, Gaps: baseGaps, Line: g.Line, Text: g.Text}
 	}
@@ -109,14 +112,14 @@ func Marks(a *archive.Archive) map[Case]Mark {
 // panicked: whether a variant/* line of the base's marks the case, as the
 // archive commits it, where the input's own gaps don't and want is the
 // base's failure. The run reads a case whose test didn't run the same way.
-func CommitsFailure(a *archive.Archive, in archive.InputID, test string, want []byte) bool {
+func CommitsFailure(a *archive.Archive, in archive.InputID, test archive.TestID, want []byte) bool {
 	got, ok := a.Section(in.Out(test, archive.FailureFile).String())
 	return ok && bytes.Equal(got, want) && !CommitsPanic(a, in, test)
 }
 
 // CommitsPanic reports whether the input commits, for its case of test, an
 // outcome that says panicked.
-func CommitsPanic(a *archive.Archive, in archive.InputID, test string) bool {
+func CommitsPanic(a *archive.Archive, in archive.InputID, test archive.TestID) bool {
 	data, ok := a.Section(in.Out(test, archive.OutcomeFile).String())
 	if !ok {
 		return false

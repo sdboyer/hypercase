@@ -3,7 +3,7 @@ $ rm testdata/script/garbled.txtar  # leave twice, whose inputs the converters r
 $ edit testdata/script/twice.txtar  # evaluate writes a file
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    script/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     what ran, in order:
         parse ran on twice
         resolve ran on twice
@@ -21,33 +21,33 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
             --- PASS: TestCorpus/script/twice/evaluate
             --- PASS: TestCorpus/script/twice/parse
             --- PASS: TestCorpus/script/twice/resolve
-            --- PASS: TestCorpus/script/twice/perturbation/looped
-                --- SKIP: TestCorpus/script/twice/perturbation/looped/evaluate
-                --- PASS: TestCorpus/script/twice/perturbation/looped/parse
-                --- PASS: TestCorpus/script/twice/perturbation/looped/resolve
-            --- PASS: TestCorpus/script/twice/perturbation/upper
-                --- PASS: TestCorpus/script/twice/perturbation/upper/evaluate
-                --- PASS: TestCorpus/script/twice/perturbation/upper/parse
-                --- PASS: TestCorpus/script/twice/perturbation/upper/resolve
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- SKIP: TestCorpus/script/twice/perturbation/looped/go/evaluate
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/resolve
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/evaluate
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/parse
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/resolve
 PASS
 $ edit testdata/script/twice.txtar  # upper's committed inputs hold a resolve/error upper doesn't make
 $ go test  # tr-ladder-eval
-    script/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/twice.txtar, perturbation/looped/out/resolve/error.txt, records the error.
-    script/twice/perturbation/upper: Uppercases every file under do/out/.
+    script/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.
+    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         upper's variant of the base differs from its committed inputs:
-        perturbation/upper/in/resolve/error is no longer made
+        perturbation/upper/go/in/resolve/error is no longer made
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    script/twice/perturbation/upper: Uppercases every file under do/out/.
+    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        perturbation/upper/out/evaluate/outcome differs (-golden +got):
+        perturbation/upper/go/out/evaluate/go/outcome differs (-golden +got):
         - passed
         + stopped resolve
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. What it writes for the case, if anything, is its run's.
-        perturbation/upper/out/evaluate/inputs is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
+        perturbation/upper/go/out/evaluate/go/inputs is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Delete nothing by hand before it has run.
-        perturbation/upper/out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
+        perturbation/upper/go/out/evaluate/go/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Delete nothing by hand before it has run.
-    script/twice/perturbation/upper: Uppercases every file under do/out/.
+    script/twice/perturbation/upper/go: Uppercases every file under do/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
         resolve failed:
           an error, and the input states none of circular, dangling: A1 -> A1: cycle
@@ -71,19 +71,19 @@ $ go test  # tr-ladder-eval
             --- PASS: TestCorpus/script/twice/evaluate
             --- PASS: TestCorpus/script/twice/parse
             --- PASS: TestCorpus/script/twice/resolve
-            --- PASS: TestCorpus/script/twice/perturbation/looped
-                --- SKIP: TestCorpus/script/twice/perturbation/looped/evaluate
-                --- PASS: TestCorpus/script/twice/perturbation/looped/parse
-                --- PASS: TestCorpus/script/twice/perturbation/looped/resolve
-            --- FAIL: TestCorpus/script/twice/perturbation/upper
-                --- FAIL: TestCorpus/script/twice/perturbation/upper/evaluate
-                --- PASS: TestCorpus/script/twice/perturbation/upper/parse
-                --- FAIL: TestCorpus/script/twice/perturbation/upper/resolve
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- SKIP: TestCorpus/script/twice/perturbation/looped/go/evaluate
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/resolve
+            --- FAIL: TestCorpus/script/twice/perturbation/upper/go
+                --- FAIL: TestCorpus/script/twice/perturbation/upper/go/evaluate
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/parse
+                --- FAIL: TestCorpus/script/twice/perturbation/upper/go/resolve
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/twice/perturbation/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
+    script/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
     what ran, in order:
         parse ran on twice
         resolve ran on twice
@@ -101,12 +101,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder-eval
             --- PASS: TestCorpus/script/twice/evaluate
             --- PASS: TestCorpus/script/twice/parse
             --- PASS: TestCorpus/script/twice/resolve
-            --- PASS: TestCorpus/script/twice/perturbation/looped
-                --- SKIP: TestCorpus/script/twice/perturbation/looped/evaluate
-                --- PASS: TestCorpus/script/twice/perturbation/looped/parse
-                --- PASS: TestCorpus/script/twice/perturbation/looped/resolve
-            --- PASS: TestCorpus/script/twice/perturbation/upper
-                --- PASS: TestCorpus/script/twice/perturbation/upper/evaluate
-                --- PASS: TestCorpus/script/twice/perturbation/upper/parse
-                --- PASS: TestCorpus/script/twice/perturbation/upper/resolve
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- SKIP: TestCorpus/script/twice/perturbation/looped/go/evaluate
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/resolve
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/evaluate
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/parse
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/resolve
 PASS

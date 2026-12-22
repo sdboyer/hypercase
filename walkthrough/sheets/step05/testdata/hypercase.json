@@ -1,5 +1,6 @@
 {
-  "format": 16,
+  "format": 17,
+  "lang": "go",
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,

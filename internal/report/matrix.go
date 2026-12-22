@@ -4,6 +4,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/sdboyer/hypercase/archive"
 )
 
 // A Matrix is one corpus at B: its inputs by its tests.
@@ -17,8 +19,9 @@ type Matrix struct {
 // A Test is one of a corpus's tests: each the registries at B claim
 // over the corpus, and each that some case or gap names.
 type Test struct {
-	Name        string
-	Description Text // nil for a test no registry claims
+	Name        string // written <name>/<lang>
+	Description Text   // nil for a test no registry claims
+	id          archive.TestID
 }
 
 // A Row is one input of a corpus.
@@ -78,9 +81,9 @@ func matrices(b *snapshot, changes []Change, flaws map[string]string, links *lin
 				tests[k.test] = true
 			}
 		}
-		for _, name := range slices.Sorted(maps.Keys(tests)) {
-			test := Test{Name: name}
-			if c, ok := b.test(corpus, name); ok {
+		for _, id := range slices.SortedFunc(maps.Keys(tests), archive.TestID.Compare) {
+			test := Test{Name: id.String(), id: id}
+			if c, ok := b.test(corpus, id); ok {
 				test.Description = links.text(c.description)
 			}
 			m.Tests = append(m.Tests, test)
@@ -99,7 +102,7 @@ func matrices(b *snapshot, changes []Change, flaws map[string]string, links *lin
 				Flaws:       b.statedFlaws(k, flaws, links),
 			}
 			for _, test := range m.Tests {
-				ck := caseKey{c: k, test: test.Name}
+				ck := caseKey{c: k, test: test.id}
 				kase := Case{Test: test.Name}
 				if c := b.cases[ck]; c != nil {
 					kase.Present, kase.Outcome, kase.State = true, c.line, c.outcome.State

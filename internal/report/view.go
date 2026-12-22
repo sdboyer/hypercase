@@ -219,9 +219,9 @@ func newModel(s *snapshot, regs []found, links *linker) *view.Model {
 		}
 	}
 	m.Tests = []view.Test{}
-	for _, name := range slices.Sorted(maps.Keys(tests)) {
-		c := tests[name]
-		c.EndStates = list(endStates(c, cases[name], codes[name]))
+	for _, id := range slices.SortedFunc(maps.Keys(tests), archive.TestID.Compare) {
+		c := tests[id]
+		c.EndStates = list(endStates(c, cases[c.Name], codes[id]))
 		m.Tests = append(m.Tests, *c)
 	}
 	m.Matrix = view.NewMatrix(m)
@@ -296,11 +296,11 @@ func viewPackages(s *snapshot, regs []found, text func(string) view.Text) []view
 // viewCrossChecks returns each cross-check the registries list, by package, then by
 // name, with the groups of tests it pairs among the tests that have cases,
 // and the standing of each input that some test of a group has a case of.
-// A case's files are those it commits under out/<test>/, its outcome and
+// A case's files are those it commits under out/<test>/<lang>/, its outcome and
 // its inputs file among them, as the run compares them.
 func viewCrossChecks(s *snapshot, regs []found, text func(string) view.Text) []view.CrossCheck {
 	out := []view.CrossCheck{}
-	byInput := map[inputKey]map[string]map[string][]byte{} // input → test → the case's files
+	byInput := map[inputKey]map[archive.TestID]map[string][]byte{} // input → test → the case's files
 	for k, kase := range s.cases {
 		files := maps.Clone(kase.files)
 		if files == nil {
@@ -311,28 +311,53 @@ func viewCrossChecks(s *snapshot, regs []found, text func(string) view.Text) []v
 			files[revmap.Name] = kase.inputs.data
 		}
 		if byInput[k.c] == nil {
-			byInput[k.c] = map[string]map[string][]byte{}
+			byInput[k.c] = map[archive.TestID]map[string][]byte{}
 		}
 		byInput[k.c][k.test] = files
 	}
-	tests := map[string]bool{}
-	for k := range s.cases {
-		tests[k.test] = true
-	}
 	ins := slices.SortedFunc(maps.Keys(byInput), inputKey.compare)
+	// A cross-check compares the cases of the tests in the language of
+	// its registry, as the run of that language compares them.
+	inLang := func(lang string, files map[archive.TestID]map[string][]byte) map[string]map[string][]byte {
+		out := map[string]map[string][]byte{}
+		for id, f := range files {
+			if id.Lang() == lang {
+				out[id.Name()] = f
+			}
+		}
+		return out
+	}
+	written := func(lang string, names []string) []string {
+		out := make([]string, len(names))
+		for i, n := range names {
+			out[i] = archive.NewTestID(n, lang).String()
+		}
+		return out
+	}
 	for _, f := range regs {
+		lang := f.reg.Lang
+		tests := map[string]bool{}
+		for k := range s.cases {
+			if k.test.Lang() == lang {
+				tests[k.test.Name()] = true
+			}
+		}
 		for _, c := range f.reg.Checks {
 			if c.CrossCheck == nil {
 				continue
 			}
 			cl := view.CrossCheck{Name: c.Name, Description: text(c.Description), Package: f.pkg, Tests: list(slices.Clone(c.CrossCheck.Tests)), Files: list(slices.Clone(c.CrossCheck.Files)), Groups: []view.CrossCheckGroup{}}
 			for _, g := range crosscheck.Pairs(c.CrossCheck.Tests, slices.Sorted(maps.Keys(tests))) {
-				grp := view.CrossCheckGroup{Tests: g, Inputs: []view.CrossCheckInput{}}
+				grp := view.CrossCheckGroup{Tests: written(lang, g), Inputs: []view.CrossCheckInput{}}
 				for _, in := range ins {
-					if !slices.ContainsFunc(g, func(t string) bool { _, ok := byInput[in][t]; return ok }) {
+					files := inLang(lang, byInput[in])
+					if !slices.ContainsFunc(g, func(t string) bool { _, ok := files[t]; return ok }) {
 						continue
 					}
-					standing, detail := crosscheck.Compare(g, byInput[in], cl.Files)
+					standing, detail := crosscheck.Compare(g, files, cl.Files)
+					if standing == crosscheck.Unpaired {
+						detail = written(lang, detail)
+					}
 					grp.Inputs = append(grp.Inputs, view.CrossCheckInput{Input: in.String(), Standing: standing, Detail: list(detail)})
 				}
 				cl.Groups = append(cl.Groups, grp)
@@ -379,22 +404,24 @@ func rawID(corpus string) string { return "raw:" + corpus }
 
 // viewTests returns every test the registries list, a converter that
 // packages only use among them, and every test a case or a gap
-// names that none lists, by name, with whether the project of the
-// registry that declares each supplies Codes. A test that more than one
-// registry claims is in conflict, and shows none of its declarations.
-func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[string]*view.Test, map[string]bool) {
-	decls := map[string][]testDecl{}
+// names that none lists, by name and language, with whether the project
+// of the registry that declares each supplies Codes. A test that more than
+// one registry claims is in conflict, and shows none of its declarations.
+func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[archive.TestID]*view.Test, map[archive.TestID]bool) {
+	decls := map[archive.TestID][]testDecl{}
 	for _, f := range regs {
 		for i := range f.reg.Suites {
-			decls[f.reg.Suites[i].Name] = append(decls[f.reg.Suites[i].Name], testDecl{f: f, suite: &f.reg.Suites[i]})
+			id := archive.NewTestID(f.reg.Suites[i].Name, f.reg.Lang)
+			decls[id] = append(decls[id], testDecl{f: f, suite: &f.reg.Suites[i]})
 		}
 		for i := range f.reg.Converters {
-			decls[f.reg.Converters[i].Name] = append(decls[f.reg.Converters[i].Name], testDecl{f: f, converter: &f.reg.Converters[i]})
+			id := archive.NewTestID(f.reg.Converters[i].Name, f.reg.Lang)
+			decls[id] = append(decls[id], testDecl{f: f, converter: &f.reg.Converters[i]})
 		}
 	}
 	// The corpora whose cases or gaps name a test.
-	named := map[string]map[string]bool{}
-	name := func(test, corpus string) {
+	named := map[archive.TestID]map[string]bool{}
+	name := func(test archive.TestID, corpus string) {
 		if named[test] == nil {
 			named[test] = map[string]bool{}
 		}
@@ -414,25 +441,30 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		}
 		return out
 	}
-	paths := func(ps []registry.Path) []view.Path {
+	// A path's converters are in the language of its test.
+	paths := func(ps []registry.Path, lang string) []view.Path {
 		out := []view.Path{}
 		for _, p := range ps {
-			out = append(out, view.Path{Corpus: p.Corpus, Converters: append([]string{}, p.Converters...)})
+			vp := view.Path{Corpus: p.Corpus, Converters: []string{}}
+			for _, l := range p.Converters {
+				vp.Converters = append(vp.Converters, archive.NewTestID(l, lang).String())
+			}
+			out = append(out, vp)
 		}
 		return out
 	}
 
-	tests := map[string]*view.Test{}
-	codes := map[string]bool{}
-	for _, n := range slices.Sorted(maps.Keys(decls)) {
-		tests[n] = nil
+	tests := map[archive.TestID]*view.Test{}
+	codes := map[archive.TestID]bool{}
+	for id := range decls {
+		tests[id] = nil
 	}
-	for n := range named {
-		tests[n] = nil
+	for id := range named {
+		tests[id] = nil
 	}
 	for n := range tests {
 		c := &view.Test{
-			Name: n, Users: []string{}, Registries: []string{}, Corpora: []string{},
+			Name: n.String(), ID: n, Users: []string{}, Registries: []string{}, Corpora: []string{},
 			Outputs: []view.Output{}, ProductFiles: []view.Output{},
 		}
 		tests[n] = c
@@ -492,7 +524,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 				c.Consumes = rawID(su.Corpora[0])
 			}
 			c.Corpora = append(c.Corpora, su.Corpora...)
-			c.Paths = paths(su.Paths)
+			c.Paths = paths(su.Paths, n.Lang())
 			c.Probe = su.Probe
 			c.Outputs = outputs(su.Outputs)
 			if cl := su.Classifier; cl != nil {
@@ -511,7 +543,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		c.GoType = l.Input + " -> " + l.Product
 		c.File = l.File
 		c.Corpora = append(c.Corpora, l.Corpora...)
-		c.Paths = paths(l.Paths)
+		c.Paths = paths(l.Paths, n.Lang())
 		if !claimed {
 			// No registry owns the converter, and each that uses it lists
 			// the corpora whose types reach its input in its package, each
@@ -522,7 +554,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 				for _, cp := range x.converter.Corpora {
 					corpora[cp] = true
 				}
-				for _, p := range paths(x.converter.Paths) {
+				for _, p := range paths(x.converter.Paths, n.Lang()) {
 					if !slices.ContainsFunc(c.Paths, func(q view.Path) bool { return q.Corpus == p.Corpus && slices.Equal(q.Converters, p.Converters) }) {
 						c.Paths = append(c.Paths, p)
 					}
@@ -538,7 +570,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 		c.Outputs = outputs(l.Outputs)
 		c.ProductFiles = outputs(l.ProductFiles)
 		if c.File {
-			c.ProductDir = archive.InputID{}.ViaDir(l.Name)
+			c.ProductDir = archive.InputID{}.ViaDir(n)
 		}
 	}
 	return tests, codes
@@ -547,7 +579,7 @@ func viewTests(s *snapshot, regs []found, text func(string) view.Text) (map[stri
 // viewTypes returns the type graph's nodes, by ID: each corpus type, each
 // raw input view a suite consumes, and each stage a converter goes between
 // or a suite consumes, each with its depth through the converters.
-func viewTypes(s *snapshot, regs []found, tests map[string]*view.Test, text func(string) view.Text) map[string]view.Type {
+func viewTypes(s *snapshot, regs []found, tests map[archive.TestID]*view.Test, text func(string) view.Text) map[string]view.Type {
 	types := map[string]*view.Type{}
 	add := func(id, goType, corpus string, raw bool) *view.Type {
 		if t, ok := types[id]; ok {
@@ -567,8 +599,8 @@ func viewTypes(s *snapshot, regs []found, tests map[string]*view.Test, text func
 		}
 	}
 	into := map[string][]string{} // a type → the types converters reach it from
-	for _, name := range slices.Sorted(maps.Keys(tests)) {
-		c := tests[name]
+	for _, id := range slices.SortedFunc(maps.Keys(tests), archive.TestID.Compare) {
+		c := tests[id]
 		switch {
 		case c.Consumes != "" && strings.HasPrefix(c.Consumes, "raw:"):
 			add(c.Consumes, registry.RawInput, c.Corpora[0], true)
@@ -615,12 +647,16 @@ func viewTypes(s *snapshot, regs []found, tests map[string]*view.Test, text func
 
 // viewCorpora returns each corpus the registries declare, by directory,
 // with its perturbations and its matrix.
-func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types map[string]view.Type, text func(string) view.Text) []view.Corpus {
-	owners := map[[2]string]string{} // corpus, perturbation → the package that owns it
+func viewCorpora(s *snapshot, regs []found, tests map[archive.TestID]*view.Test, types map[string]view.Type, text func(string) view.Text) []view.Corpus {
+	type trKey struct {
+		corpus  string
+		variant archive.InputID
+	}
+	owners := map[trKey]string{} // corpus, perturbation's variant → the package that owns its perturbation
 	for _, f := range regs {
 		for _, ty := range f.reg.Types {
 			for _, tr := range ty.Perturbations {
-				k := [2]string{ty.Dir, tr.Name}
+				k := trKey{ty.Dir, archive.PerturbationID(tr.Name, f.reg.Lang)}
 				if _, ok := owners[k]; tr.Owned && !ok {
 					owners[k] = f.pkg
 				}
@@ -638,8 +674,8 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 	}
 	// at is where a test sits in a matrix: converters, then suites, then
 	// the tests no registry lists; then the depth of the type it consumes.
-	at := func(name string) (int, int) {
-		c := tests[name]
+	at := func(id archive.TestID) (int, int) {
+		c := tests[id]
 		switch c.Kind {
 		case view.Converter:
 			return 0, types[c.From].Depth
@@ -651,12 +687,12 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 	out := []view.Corpus{}
 	for _, dir := range slices.Sorted(maps.Keys(s.corpora())) {
 		cp := view.Corpus{Name: dir, Type: typeOf[dir], Description: text(s.types[dir]), Perturbations: []view.Perturbation{}, Rows: []view.Row{}}
-		for _, name := range slices.Sorted(maps.Keys(s.perturbations[dir])) {
-			tr := s.perturbations[dir][name]
+		for _, id := range slices.SortedFunc(maps.Keys(s.perturbations[dir]), archive.InputID.Compare) {
+			tr := s.perturbations[dir][id]
 			cp.Perturbations = append(cp.Perturbations, view.Perturbation{
-				Name: name, Description: text(tr.Description),
+				Name: id.Name(), Lang: id.Lang(), Description: text(tr.Description),
 				Gives: append([]string{}, tr.Gives...), Keeps: append([]string{}, tr.Keeps...),
-				Probe: tr.Probe, Owner: owners[[2]string{dir, name}],
+				Probe: tr.Probe, Owner: owners[trKey{dir, id}],
 			})
 		}
 		names := s.testsOver(dir)
@@ -670,11 +706,15 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 				names[k.test] = true
 			}
 		}
-		cp.Tests = list(slices.SortedFunc(maps.Keys(names), func(a, b string) int {
+		ids := slices.SortedFunc(maps.Keys(names), func(a, b archive.TestID) int {
 			ka, da := at(a)
 			kb, db := at(b)
-			return cmp.Or(cmp.Compare(ka, kb), cmp.Compare(da, db), cmp.Compare(a, b))
-		}))
+			return cmp.Or(cmp.Compare(ka, kb), cmp.Compare(da, db), a.Compare(b))
+		})
+		cp.Tests = []string{}
+		for _, id := range ids {
+			cp.Tests = append(cp.Tests, id.String())
+		}
 		var inputs []inputKey
 		for k := range s.inputs {
 			if k.corpus == dir {
@@ -683,7 +723,7 @@ func viewCorpora(s *snapshot, regs []found, tests map[string]*view.Test, types m
 		}
 		slices.SortFunc(inputs, inputKey.compare)
 		for _, k := range inputs {
-			cp.Rows = append(cp.Rows, viewRow(s, k, cp.Tests, text))
+			cp.Rows = append(cp.Rows, viewRow(s, k, ids, text))
 		}
 		out = append(out, cp)
 	}
@@ -705,7 +745,7 @@ func misplacedGaps(s *snapshot) []Problem {
 		c := s.cases[ck]
 		why := fmt.Sprintf("converting stopped at %s", c.outcome.Detail)
 		if c.outcome.State == archive.Skipped {
-			why = fmt.Sprintf("%s's probe skipped it: %s", ck.test, c.outcome.Detail)
+			why = fmt.Sprintf("the test's probe skipped it: %s", c.outcome.Detail)
 		}
 		out = append(out, Problem{At: s.rev.Name, Where: where, Msg: fmt.Sprintf("the line marks %s under %s, and %s, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", ck.c, ck.test, why), Case: ck.id().String()})
 	}
@@ -714,8 +754,8 @@ func misplacedGaps(s *snapshot) []Problem {
 }
 
 // viewRow returns an input's row of its corpus's matrix, with a case for
-// each of the tests names that exists or that a gap marks.
-func viewRow(s *snapshot, k inputKey, names []string, text func(string) view.Text) view.Row {
+// each of the tests that exists or that a gap marks.
+func viewRow(s *snapshot, k inputKey, tests []archive.TestID, text func(string) view.Text) view.Row {
 	ca := s.inputs[k]
 	sections := s.sections[archiveKey{corpus: k.corpus, archive: k.archive}]
 	kind := view.Base
@@ -733,14 +773,14 @@ func viewRow(s *snapshot, k inputKey, names []string, text func(string) view.Tex
 	for _, st := range ca.flaws {
 		row.Flaws = append(row.Flaws, view.Stated{Name: st.name, How: st.how})
 	}
-	for _, test := range names {
+	for _, test := range tests {
 		ck := caseKey{c: k, test: test}
 		c := s.cases[ck]
 		gap, marked := s.gaps[ck]
 		if c == nil && !marked {
 			continue
 		}
-		kase := view.Case{Test: test, Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}
+		kase := view.Case{Test: test.String(), TestID: test, Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}
 		if c != nil {
 			kase.Present, kase.Outcome = true, c.line
 			kase.State, kase.Detail = c.outcome.State, c.outcome.Detail
@@ -814,6 +854,11 @@ const errorFile = "error.txt"
 // none can is unpredicted. A test that no registry declares, or that two
 // claim, predicts nothing, and each state a case of it reaches is reached.
 func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
+	// stoppedAt names the converter a stopped case stopped at, which its
+	// outcome names, as the model names a test: in the case's language.
+	stoppedAt := func(kase view.Case) string {
+		return archive.NewTestID(kase.Detail, kase.TestID.Lang()).String()
+	}
 	taken := make([]bool, len(cases))
 	var out []view.EndState
 	add := func(es view.EndState, match func(view.Case) bool) {
@@ -869,7 +914,7 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 		}
 		for _, l := range converters {
 			add(view.EndState{State: archive.Stopped, Converter: l, Basis: view.Possible}, func(kase view.Case) bool {
-				return kase.State == archive.Stopped && kase.Detail == l
+				return kase.State == archive.Stopped && stoppedAt(kase) == l
 			})
 		}
 		if c.Kind == view.Suite && c.Probe != nil && *c.Probe {
@@ -889,7 +934,7 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 		}
 		l := left{state: kase.State, set: strings.Join(kase.Codes, " ")}
 		if kase.State == archive.Stopped {
-			l.converter = kase.Detail
+			l.converter = stoppedAt(kase)
 		}
 		if !slices.Contains(rest, l) {
 			rest = append(rest, l)
@@ -907,7 +952,7 @@ func endStates(c *view.Test, cases []view.Case, codes bool) []view.EndState {
 			es.Basis = view.Unpredicted
 		}
 		add(es, func(kase view.Case) bool {
-			return kase.State == l.state && strings.Join(kase.Codes, " ") == l.set && (l.state != archive.Stopped || kase.Detail == l.converter)
+			return kase.State == l.state && strings.Join(kase.Codes, " ") == l.set && (l.state != archive.Stopped || stoppedAt(kase) == l.converter)
 		})
 	}
 	// Each state's place, as archive.States orders them.

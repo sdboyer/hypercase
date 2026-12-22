@@ -7,9 +7,9 @@
 // It tells the sections apart by name alone, as [archive.HandWritten] does:
 // it reads no registry and runs no Go. The sections of a case a gap marks
 // are left in place unless the selection says to strip them too. Whether a
-// via/<test>/… section is part of a case turns on whether the test is a
-// file converter, which no name tells, so the caller says what it knows in
-// [Selection.FileConverters].
+// via/<test>/<lang>/… section is part of a case turns on whether the test
+// is a file converter, which no name tells, so the caller says what it
+// knows in [Selection.FileConverters].
 //
 // The package doesn't import testing.
 package strip
@@ -27,28 +27,29 @@ import (
 // A Selection says which update-written sections [Archive] removes. The
 // zero Selection is every one, but those of cases a gap marks.
 type Selection struct {
-	// Test limits it to the test's sections, at every level:
-	// out/<Test>/… and via/<Test>/…, and the same under each
-	// variant/<name>/ and perturbation/<name>/. "" is every test.
-	Test string
-	// Perturbation limits it to the sections under
-	// perturbation/<Perturbation>/: its in/…, its delete, its declined, and
-	// its cases' sections. Given with Test, it limits it to the test's
-	// sections under that perturbation's variant. "" is no limit by
-	// perturbation.
-	Perturbation string
+	// Test limits it to the test's sections, in its language, at every
+	// level: out/<test>/<lang>/… and via/<test>/<lang>/…, and the same
+	// under each variant/<name>/ and perturbation/<name>/<lang>/. The zero
+	// TestID is every test.
+	Test archive.TestID
+	// Perturbation limits it to the sections under a perturbation's
+	// variant, perturbation/<name>/<lang>/: its in/…, its delete, its
+	// declined, and its cases' sections. Given with Test, it limits it to
+	// the test's sections under that variant. The base, the zero InputID,
+	// is no limit by perturbation.
+	Perturbation archive.InputID
 	// Gaps strips the sections of cases a gap marks too.
 	Gaps bool
 	// FileConverters says, of the tests over the archive's corpus that the
-	// caller knows, which are file converters: true for a file converter,
-	// false for any other test. A via/<test>/… section is a file
-	// converter's product, part of the converter's case, and of no other
-	// test's. So a case a gap marks keeps its via/<test>/… unless
-	// FileConverters gives its test false, and then that section is removed
-	// like one of no case. A test FileConverters doesn't name may be a file
-	// converter, so its case keeps its via/<test>/… when a gap marks it.
-	// nil knows no test.
-	FileConverters map[string]bool
+	// caller knows, in each language, which are file converters: true for
+	// a file converter, false for any other test. A via/<test>/<lang>/…
+	// section is a file converter's product, part of the converter's case,
+	// and of no other test's. So a case a gap marks keeps its
+	// via/<test>/<lang>/… unless FileConverters gives its test false, and
+	// then that section is removed like one of no case. A test
+	// FileConverters doesn't name may be a file converter, so its case
+	// keeps its via/<test>/<lang>/… when a gap marks it. nil knows no test.
+	FileConverters map[archive.TestID]bool
 }
 
 // Selects reports whether sel selects the named section: an
@@ -59,14 +60,15 @@ func (sel Selection) Selects(section string) bool {
 	return err == nil && selected(m, sel)
 }
 
-// check reports a selection whose test or perturbation is no name, by the
-// naming rule.
+// check reports a selection whose test has a name or a language that
+// breaks the naming rule, or whose perturbation limit is no perturbation's
+// variant.
 func (sel Selection) check() error {
-	if sel.Test != "" && !archive.ValidName(sel.Test) {
-		return fmt.Errorf("the test %q is no test's name, which is %s. Give a test's name", sel.Test, archive.NameRule)
+	if t := sel.Test; !t.IsZero() && !t.Valid() {
+		return fmt.Errorf("the test %q is no test, which is a test's name and the language of the hypercase that runs it, <name>/<lang>, each %s. Give a test", t, archive.NameRule)
 	}
-	if sel.Perturbation != "" && !archive.ValidName(sel.Perturbation) {
-		return fmt.Errorf("the perturbation %q is no perturbation's name, which is %s. Give a perturbation's name", sel.Perturbation, archive.NameRule)
+	if p := sel.Perturbation; !p.IsBase() && (p.Kind() != archive.Perturbation || !archive.ValidName(p.Name()) || !archive.ValidName(p.Lang())) {
+		return fmt.Errorf("the input %q is no perturbation's variant, which is the perturbation's name and the language of the hypercase that made it, %s/<name>/<lang>, each %s. Give a perturbation's variant", p, archive.Perturbation, archive.NameRule)
 	}
 	return nil
 }
@@ -86,7 +88,7 @@ type Result struct {
 type Gap struct {
 	// Input is the input whose case it is.
 	Input archive.InputID
-	Test  string
+	Test  archive.TestID
 	// Gaps is the section of the gap that marks the case: gaps, for the
 	// base's cases, a perturbation's variant's, and a hand-written
 	// variant's that a variant/* gap marks, or variant/<name>/gaps, for
@@ -95,8 +97,8 @@ type Gap struct {
 	Gaps string
 	Line int
 	// Sections are the case's sections left, in archive order: its
-	// out/<Test>/…, and its via/<Test>/… unless the selection's
-	// FileConverters says the test is no file converter.
+	// out/<test>/<lang>/…, and its via/<test>/<lang>/… unless the
+	// selection's FileConverters says the test is no file converter.
 	Sections []string
 }
 
@@ -135,10 +137,10 @@ func selected(m archive.Member, sel Selection) bool {
 	if m.HandWritten() {
 		return false
 	}
-	if sel.Perturbation != "" && m.Input() != archive.PerturbationID(sel.Perturbation) {
+	if !sel.Perturbation.IsBase() && m.Input() != sel.Perturbation {
 		return false
 	}
-	if sel.Test != "" {
+	if !sel.Test.IsZero() {
 		if c, ok := cases.Of(m); !ok || c.Test != sel.Test {
 			return false
 		}

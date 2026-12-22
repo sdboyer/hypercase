@@ -165,8 +165,9 @@ type TodoCase struct {
 // AddTodo gives the model its Todo, from its matrix, its rows, its
 // problems and its Changes. It needs the matrix and the rows' stages.
 func (m *Model) AddTodo() {
-	t := &todoer{m: m, taken: map[[2]string]bool{}, missing: map[string]bool{}, misplaced: map[string]bool{}, lists: map[string]*TodoList{}, rows: rowsByInput(m), names: map[string]string{}}
+	t := &todoer{m: m, tests: testIDs(m), taken: map[[2]string]bool{}, missing: map[string]bool{}, misplaced: map[string]bool{}, lists: map[string]*TodoList{}, rows: rowsByInput(m), names: map[string]string{}}
 	if m.Changes != nil {
+		t.tests = m.Changes.tests
 		for _, gi := range m.Changes.Inputs {
 			t.names[gi.Archive] = gi.Address
 		}
@@ -265,8 +266,11 @@ func (m *Model) AddTodo() {
 
 // A todoer builds a model's Todo.
 type todoer struct {
-	m    *Model
-	rows map[string]Row
+	m *Model
+	// tests are the tests of the model, and of the base it compares, by
+	// name, as testIDs gives them.
+	tests map[string]archive.TestID
+	rows  map[string]Row
 	// names are the inputs' names, by archive, the head's first.
 	names map[string]string
 	// taken are the cases some list takes, by input and test, missing the
@@ -294,7 +298,7 @@ func (t *todoer) add(kind, group string, issue *Segment, files []FileChange, tc 
 	tc.L, tc.R = t.judge(tc, files)
 	tc.Key = tc.Address
 	if tc.Key == "" {
-		tc.Key = kind + " " + group + " " + caseAddress(tc.id, tc.Test)
+		tc.Key = kind + " " + group + " " + caseAddress(tc.id, t.tests[tc.Test])
 	}
 	l := t.list(kind)
 	i := slices.IndexFunc(l.Groups, func(g TodoGroup) bool { return g.Kind == group && issueURL(g.Issue) == issueURL(issue) })
@@ -362,7 +366,8 @@ func (t *todoer) judge(tc TodoCase, files []FileChange) (l, r string) {
 		return "", ""
 	}
 	p := kase.Paths[0]
-	product, own := productStage(tc.Test), ownStage(tc.Test)
+	test := t.tests[tc.Test]
+	product, own := productStage(test), ownStage(test)
 	first := slices.Index(p, own)
 	if i := slices.Index(p, product); i >= 0 {
 		first = i
@@ -372,7 +377,7 @@ func (t *todoer) judge(tc TodoCase, files []FileChange) (l, r string) {
 	}
 	r = p[len(p)-1]
 	// A product's changed files are named by the base's via/ names.
-	if len(files) > 0 && strings.HasPrefix(files[0].Path, archive.InputID{}.ViaDir(tc.Test)) && slices.Contains(p, product) {
+	if len(files) > 0 && strings.HasPrefix(files[0].Path, archive.InputID{}.ViaDir(test)) && slices.Contains(p, product) {
 		r = product
 	}
 	return p[first-1], r

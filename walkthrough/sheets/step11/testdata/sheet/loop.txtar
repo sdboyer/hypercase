@@ -5,140 +5,140 @@ A1 and B1 refer to each other.
 =A1
 -- flaws --
 circular
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 codes S201
 reads circular
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/inputs --
+-- out/format/go/inputs --
 formulas.txt
   in/sheet/A1
   in/sheet/B1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/inputs --
+-- out/parse/go/inputs --
 parsed.txt
   in/sheet/A1
   in/sheet/B1
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/parse/parsed.txt --
+-- out/parse/go/parsed.txt --
 A1 =B1
 B1 =A1
--- out/resolve/error.txt --
+-- out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/resolve/inputs --
+-- out/resolve/go/inputs --
 error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 codes S201
 reads circular
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/out/calc/error.txt --
+-- perturbation/looped/go/out/calc/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/calc/inputs --
+-- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/calc/outcome --
+  perturbation/looped/go/in/sheet/A1:1-1
+-- perturbation/looped/go/out/calc/go/outcome --
 passed
 codes S201
 reads circular
--- perturbation/looped/out/evaluate/outcome --
+-- perturbation/looped/go/out/evaluate/go/outcome --
 stopped resolve
--- perturbation/looped/out/format/formulas.txt --
+-- perturbation/looped/go/out/format/go/formulas.txt --
 A1 =A1
 B1 =A1
--- perturbation/looped/out/format/inputs --
+-- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
   in/sheet/B1
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/out/format/outcome --
+  perturbation/looped/go/in/sheet/A1
+-- perturbation/looped/go/out/format/go/outcome --
 passed
--- perturbation/looped/out/parse/inputs --
+-- perturbation/looped/go/out/parse/go/inputs --
 parsed.txt
   in/sheet/B1
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/out/parse/outcome --
+  perturbation/looped/go/in/sheet/A1
+-- perturbation/looped/go/out/parse/go/outcome --
 passed
--- perturbation/looped/out/parse/parsed.txt --
+-- perturbation/looped/go/out/parse/go/parsed.txt --
 A1 =A1
 B1 =A1
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/resolve/inputs --
+-- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/resolve/outcome --
+  perturbation/looped/go/in/sheet/A1:1-1
+-- perturbation/looped/go/out/resolve/go/outcome --
 passed
 codes S201
 reads circular
--- perturbation/renamed/in/sheet/A2 --
+-- perturbation/renamed/go/in/sheet/A2 --
 =B2
--- perturbation/renamed/in/sheet/B2 --
+-- perturbation/renamed/go/in/sheet/B2 --
 =A2
--- perturbation/renamed/delete --
+-- perturbation/renamed/go/delete --
 sheet/A1
 sheet/B1
--- perturbation/renamed/out/calc/error.txt --
+-- perturbation/renamed/go/out/calc/go/error.txt --
 A2 -> B2 -> A2: cycle
   sheet/A2:1: =B2
   sheet/B2:1: =A2
--- perturbation/renamed/out/calc/inputs --
+-- perturbation/renamed/go/out/calc/go/inputs --
 error.txt
-  perturbation/renamed/in/sheet/A2:1-1
-  perturbation/renamed/in/sheet/B2:1-1
--- perturbation/renamed/out/calc/outcome --
+  perturbation/renamed/go/in/sheet/A2:1-1
+  perturbation/renamed/go/in/sheet/B2:1-1
+-- perturbation/renamed/go/out/calc/go/outcome --
 passed
 codes S201
 reads circular
--- perturbation/renamed/out/evaluate/outcome --
+-- perturbation/renamed/go/out/evaluate/go/outcome --
 stopped resolve
--- perturbation/renamed/out/format/formulas.txt --
+-- perturbation/renamed/go/out/format/go/formulas.txt --
 A2 =B2
 B2 =A2
--- perturbation/renamed/out/format/inputs --
+-- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
--- perturbation/renamed/out/format/outcome --
+  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/go/in/sheet/B2
+-- perturbation/renamed/go/out/format/go/outcome --
 passed
--- perturbation/renamed/out/parse/inputs --
+-- perturbation/renamed/go/out/parse/go/inputs --
 parsed.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
--- perturbation/renamed/out/parse/outcome --
+  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/go/in/sheet/B2
+-- perturbation/renamed/go/out/parse/go/outcome --
 passed
--- perturbation/renamed/out/parse/parsed.txt --
+-- perturbation/renamed/go/out/parse/go/parsed.txt --
 A2 =B2
 B2 =A2
--- perturbation/renamed/out/resolve/error.txt --
+-- perturbation/renamed/go/out/resolve/go/error.txt --
 A2 -> B2 -> A2: cycle
   sheet/A2:1: =B2
   sheet/B2:1: =A2
--- perturbation/renamed/out/resolve/inputs --
+-- perturbation/renamed/go/out/resolve/go/inputs --
 error.txt
-  perturbation/renamed/in/sheet/A2:1-1
-  perturbation/renamed/in/sheet/B2:1-1
--- perturbation/renamed/out/resolve/outcome --
+  perturbation/renamed/go/in/sheet/A2:1-1
+  perturbation/renamed/go/in/sheet/B2:1-1
+-- perturbation/renamed/go/out/resolve/go/outcome --
 passed
 codes S201
 reads circular

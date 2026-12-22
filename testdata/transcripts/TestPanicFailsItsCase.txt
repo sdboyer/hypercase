@@ -44,16 +44,16 @@ A1 6
 -- in/do/panic --
 index out of range
 -- gaps --
-echo Panics on a panic tree. Waits on sheets#9.
--- out/echo/error.txt --
+echo/go Panics on a panic tree. Waits on sheets#9.
+-- out/echo/go/error.txt --
 index out of range
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 panicked
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 6
 $ go test  # echo
 --- PASS: TestCorpus

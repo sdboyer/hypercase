@@ -1,24 +1,24 @@
 outcome changed
-  sheet/divide calc: passed -> passed warned
-  sheet/divide/perturbation/renamed calc: passed -> passed warned
+  sheet/divide calc/go: passed -> passed warned
+  sheet/divide/perturbation/renamed/go calc/go: passed -> passed warned
 disappeared
-  sheet/blank calc: passed; codes S101; reads malformed
+  sheet/blank calc/go: passed; codes S101; reads malformed
     error.txt removed
-  sheet/blank evaluate: stopped parse
-  sheet/blank format: stopped parse
-  sheet/blank parse: passed; codes S101; reads malformed
+  sheet/blank evaluate/go: stopped parse
+  sheet/blank format/go: stopped parse
+  sheet/blank parse/go: passed; codes S101; reads malformed
     error.txt removed
-  sheet/blank resolve: stopped parse
+  sheet/blank resolve/go: stopped parse
 bytes changed
-  sheet/notes calc: passed; codes S101; reads malformed
+  sheet/notes calc/go: passed; codes S101; reads malformed
     error.txt changed
-  sheet/notes parse: passed; codes S101; reads malformed
+  sheet/notes parse/go: passed; codes S101; reads malformed
     error.txt changed
 appeared
-  sheet/empty calc: passed; codes S101; reads malformed
+  sheet/empty calc/go: passed; codes S101; reads malformed
     error.txt added
-  sheet/empty evaluate: stopped parse
-  sheet/empty format: stopped parse
-  sheet/empty parse: passed; codes S101; reads malformed
+  sheet/empty evaluate/go: stopped parse
+  sheet/empty format/go: stopped parse
+  sheet/empty parse/go: passed; codes S101; reads malformed
     error.txt added
-  sheet/empty resolve: stopped parse
+  sheet/empty resolve/go: stopped parse

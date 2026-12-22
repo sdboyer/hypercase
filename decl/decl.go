@@ -185,7 +185,7 @@ type Property struct {
 }
 
 // An Output declares a class of files a test writes under its directory,
-// out/<test>/. Every file a case writes matches exactly one of its test's
+// out/<test>/<lang>/. Every file a case writes matches exactly one of its test's
 // declarations: each file it writes with T.WriteFile, and stdout.txt,
 // stderr.txt and error.txt, which the framework writes for it.
 type Output struct {
@@ -198,7 +198,7 @@ type Output struct {
 	// Inputs says where in the case's input view the files come from: a
 	// map, an InputsFunc; AllInputs; or, for error.txt, FromPositions or
 	// AllInputs. It is required: a declaration that states none fails the
-	// run. The case's inputs file, out/<test>/inputs, records what it
+	// run. The case's inputs file, out/<test>/<lang>/inputs, records what it
 	// gives for each file.
 	Inputs Inputs
 }

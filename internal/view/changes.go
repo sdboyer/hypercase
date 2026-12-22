@@ -23,6 +23,9 @@ import (
 // made no variant count as the same.
 type Changes struct {
 	Base Rev `json:"base"`
+	// tests are the tests of both revisions, by name, as testIDs gives
+	// them.
+	tests map[string]archive.TestID
 	// Hypercases are the hypercases with a change, by significance, ties
 	// in the head's order of row groups, inputs and tests, then those only
 	// the base has, in its.
@@ -43,8 +46,8 @@ type Changes struct {
 	// the head has it.
 	Gone []GoneVariant `json:"gone"`
 	// Inputs and Tests are those the base has and the head doesn't, the
-	// inputs by archive path, the tests by name; NewInputs and NewTests
-	// those the head has and the base doesn't, likewise.
+	// inputs by archive path, the tests by name, then language; NewInputs
+	// and NewTests those the head has and the base doesn't, likewise.
 	Inputs    []GoneInput `json:"inputs"`
 	Tests     []GoneTest  `json:"tests"`
 	NewInputs []string    `json:"newInputs"`
@@ -324,7 +327,7 @@ type CaseChange struct {
 
 // A FileChange is one file of a case that changed, as the report gives it:
 // by its path under its test's directory, or, for a file of a file
-// converter's product, as via/<converter>/<path>; with Section, the archive
+// converter's product, as via/<converter>/<lang>/<path>; with Section, the archive
 // section that contains it at the head, or at the base for a file only it
 // has. How is added, changed or removed, or FileRangesOnly where the file's
 // bytes are the same at both and its reverse map isn't.
@@ -444,7 +447,7 @@ type side struct {
 // no hypercase there.
 func Compare(base, head *Model, cases []CaseChange) *Changes {
 	ch := &Changes{
-		Base: base.Rev, Hypercases: []HypercaseChange{}, Marks: []MarkCount{}, Kinds: []KindCount{}, Gone: []GoneVariant{},
+		Base: base.Rev, tests: testIDs(base, head), Hypercases: []HypercaseChange{}, Marks: []MarkCount{}, Kinds: []KindCount{}, Gone: []GoneVariant{},
 		Inputs: []GoneInput{}, Tests: []GoneTest{}, NewInputs: []string{}, NewTests: []string{},
 		Rows: []RowOrder{}, TestGroups: []TestGroupOrder{}, Findings: []FindingsChange{}, Problems: []Problem{},
 		Unplaced: []CaseChange{},
@@ -507,7 +510,7 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 		}
 		hc := HypercaseChange{Corpus: k.corpus, Archive: k.archive, Test: k.test, Members: []MemberChange{}, Kinds: []KindCount{}}
 		for _, c := range variants {
-			if mc, ok := memberChange(c, k.test, b, h, byCase); ok {
+			if mc, ok := memberChange(c, k.test, ch.tests[k.test], b, h, byCase); ok {
 				hc.Members = append(hc.Members, mc)
 				placed[[2]string{mc.Input, k.test}] = true
 			}
@@ -581,13 +584,15 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 			}
 		}
 	}
-	slices.SortFunc(ch.Tests, func(a, b GoneTest) int { return cmp.Compare(a.Name, b.Name) })
+	// Tests are by name, then language, as the matrix's are.
+	byTest := func(a, b string) int { return ch.tests[a].Compare(ch.tests[b]) }
+	slices.SortFunc(ch.Tests, func(a, b GoneTest) int { return byTest(a.Name, b.Name) })
 	for _, t := range hm.Tests {
 		if !btests[t] {
 			ch.NewTests = append(ch.NewTests, t)
 		}
 	}
-	slices.Sort(ch.NewTests)
+	slices.SortFunc(ch.NewTests, byTest)
 	slices.SortStableFunc(ch.Hypercases, func(a, b HypercaseChange) int {
 		return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind))
 	})
@@ -935,13 +940,14 @@ func standingOf(s side, variant, test string) (string, *Case) {
 }
 
 // memberChange returns what changed of one variant of a hypercase, by
-// its address, and whether anything did. cases are the report's changes,
-// by input and test.
-func memberChange(id archive.CaseID, test string, b, h side, cases map[[2]string]CaseChange) (MemberChange, bool) {
+// its address, and whether anything did, of the test of the given name, as
+// the model writes it, and ID. cases are the report's changes, by input and
+// test.
+func memberChange(id archive.CaseID, test string, testID archive.TestID, b, h side, cases map[[2]string]CaseChange) (MemberChange, bool) {
 	variant := id.String()
 	from, bcase := standingOf(b, variant, test)
 	to, hcase := standingOf(h, variant, test)
-	mc := MemberChange{Input: variant, id: id, Address: caseAddress(id, test), From: from, To: to, Kinds: []string{}, FromGap: Text{}, ToGap: Text{}, Files: []FileChange{}}
+	mc := MemberChange{Input: variant, id: id, Address: caseAddress(id, testID), From: from, To: to, Kinds: []string{}, FromGap: Text{}, ToGap: Text{}, Files: []FileChange{}}
 	for _, s := range []side{h, b} {
 		if s.input == nil {
 			continue
@@ -975,7 +981,7 @@ func memberChange(id archive.CaseID, test string, b, h side, cases map[[2]string
 	if from == StandDeclined && to == StandDeclined {
 		// The reasons are text, in which different bytes that aren't UTF-8
 		// read alike, so the sections' bytes are compared.
-		name := PerturbationVariant + "/" + mc.Name + "/declined"
+		name := id.Input().Section(archive.Declined).String()
 		bs, hs := b.secs[b.input.Archive][name], h.secs[h.input.Archive][name]
 		mc.Declined = bs.Data != hs.Data || bs.Base64 != hs.Base64
 	}

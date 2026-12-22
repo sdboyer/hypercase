@@ -3,11 +3,11 @@ A1 is a negative number, on which the code errs though nothing says it should.
 A1: unexpected "-"
 -- in/do/out/values.txt --
 A1 -3
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 3

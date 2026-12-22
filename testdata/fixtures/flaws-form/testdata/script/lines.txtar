@@ -7,5 +7,5 @@ circular
 circular
 Circular
 circular dangling
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 stale

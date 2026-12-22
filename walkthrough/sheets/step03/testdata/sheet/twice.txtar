@@ -3,12 +3,12 @@ A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 values.txt
   in/sheet/A1
   in/sheet/B1
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3

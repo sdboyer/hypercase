@@ -2,9 +2,9 @@
 
 A Rust implementation of hypercase, ported from the Go implementation at
 commit `38d7609`, and being caught up with main at `95db1046`. Its
-registries are format 16, as main's are. Where the two read the same
-corpus, they are meant to write the same bytes: the same registries,
-records, archives, transcripts and reports.
+registries are format 16, and main's format 17, which `C9` brings. Where
+the two read the same corpus, they are meant to write the same bytes: the
+same registries, records, archives, transcripts and reports.
 
 ## Layout
 
@@ -89,6 +89,9 @@ part as its reason, and a test outside the self-tests is ignored with the
 reason `catch-up: <part>`. The parts are:
 
 - `C8`: the view.
+- `C9`: the language of the hypercase that runs a test, which main writes
+  in the names of a case's sections, in gaps lines and addresses, and in
+  its registries, format 17.
 
 ## Matching Go's output
 

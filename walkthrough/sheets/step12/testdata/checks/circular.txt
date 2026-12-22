@@ -6,29 +6,29 @@ polarity csv/stray-quote: unclassified; converting stopped at import before the 
 polarity csv/wrapped: unclassified; converting stopped at parse before the predicate
 polarity sheet/blank: unclassified; converting stopped at parse before the predicate
 polarity sheet/directory: unclassified; converting stopped at parse before the predicate
-polarity sheet/divide/perturbation/looped: P, by the predicate through parse
-polarity sheet/divide/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/divide/perturbation/looped/go: P, by the predicate through parse
+polarity sheet/divide/perturbation/renamed/go: anti-P, by the predicate through parse
 polarity sheet/divide: anti-P, by the predicate through parse
 polarity sheet/last-row-ref: neither, by the predicate through parse
 polarity sheet/last-row: P, by the predicate through parse
-polarity sheet/loop/perturbation/looped: P, by the predicate through parse
-polarity sheet/loop/perturbation/renamed: P, by the predicate through parse
+polarity sheet/loop/perturbation/looped/go: P, by the predicate through parse
+polarity sheet/loop/perturbation/renamed/go: P, by the predicate through parse
 polarity sheet/loop: P, stated and by the predicate through parse
-polarity sheet/missing/perturbation/renamed: neither, by the predicate through parse
+polarity sheet/missing/perturbation/renamed/go: neither, by the predicate through parse
 polarity sheet/missing: neither, by the predicate through parse
-polarity sheet/negative/perturbation/looped: P, by the predicate through parse
-polarity sheet/negative/perturbation/renamed: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/perturbation/renamed parse)
+polarity sheet/negative/perturbation/looped/go: P, by the predicate through parse
+polarity sheet/negative/perturbation/renamed/go: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/perturbation/renamed/go parse)
 polarity sheet/negative/variant/doubled: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/variant/doubled parse)
 polarity sheet/negative/variant/summed: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative/variant/summed parse)
 polarity sheet/negative: unclassified; converting stopped at parse before the predicate (known gap: sheet/negative parse)
 polarity sheet/notes-directory: unclassified; converting stopped at parse before the predicate
 polarity sheet/notes: unclassified; converting stopped at parse before the predicate
-polarity sheet/prices/perturbation/looped: P, by the predicate through parse
-polarity sheet/prices/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/prices/perturbation/looped/go: P, by the predicate through parse
+polarity sheet/prices/perturbation/renamed/go: anti-P, by the predicate through parse
 polarity sheet/prices: anti-P, by the predicate through parse
 polarity sheet/stray: unclassified; converting stopped at parse before the predicate
-polarity sheet/twice/perturbation/looped: P, by the predicate through parse
-polarity sheet/twice/perturbation/renamed: anti-P, by the predicate through parse
+polarity sheet/twice/perturbation/looped/go: P, by the predicate through parse
+polarity sheet/twice/perturbation/renamed/go: anti-P, by the predicate through parse
 polarity sheet/twice/variant/cycle-missing: neither, by the predicate through parse
 polarity sheet/twice/variant/cycle: P, stated and by the predicate through parse
 polarity sheet/twice/variant/missing: neither, by the predicate through parse

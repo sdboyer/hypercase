@@ -76,7 +76,7 @@ func TestReport(t *testing.T) { step.Report(t) }
 // in it.
 func stale(t *testing.T, repo string) {
 	t.Helper()
-	const section = "out/calc/stdout.txt"
+	const section = "out/calc/go/stdout.txt"
 	p := filepath.Join(repo, "step12", "testdata", "sheet", "prices.txtar")
 	data, err := os.ReadFile(p)
 	if err != nil {

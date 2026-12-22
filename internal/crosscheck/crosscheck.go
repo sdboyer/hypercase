@@ -92,7 +92,7 @@ const (
 //
 // tests are the cross-check's tests, in the cross-check's order. files holds, for each
 // test that has a case of the input, the files that case commits, by path
-// under out/<test>/. At least one test has a case. only lists the files
+// under out/<test>/<lang>/. At least one test has a case. only lists the files
 // the cross-check compares; when it is empty, the cross-check compares every file.
 //
 // For Differs, detail lists the files that are not the same in every case,

@@ -3,63 +3,63 @@ findings changed
     - C103
     + C104
 outcome changed
-  csv/past-xfd import: passed; codes C103; reads out-of-range -> passed; codes C104; reads out-of-range
-  sheet/divide calc: passed -> passed warned
-  sheet/divide/perturbation/renamed calc: passed -> passed warned
+  csv/past-xfd import/go: passed; codes C103; reads out-of-range -> passed; codes C104; reads out-of-range
+  sheet/divide calc/go: passed -> passed warned
+  sheet/divide/perturbation/renamed/go calc/go: passed -> passed warned
 disappeared
-  sheet/blank calc: passed; codes S101; reads malformed
+  sheet/blank calc/go: passed; codes S101; reads malformed
     error.txt removed
-  sheet/blank evaluate: stopped parse
-  sheet/blank format: stopped parse
-  sheet/blank parse: passed; codes S101; reads malformed
+  sheet/blank evaluate/go: stopped parse
+  sheet/blank format/go: stopped parse
+  sheet/blank parse/go: passed; codes S101; reads malformed
     error.txt removed
-  sheet/blank resolve: stopped parse
+  sheet/blank resolve/go: stopped parse
 bytes changed
-  csv/wrapped calc: passed; codes S101; reads malformed
+  csv/wrapped calc/go: passed; codes S101; reads malformed
     error.txt changed
-      - via/import/sheet/B1:2-2
-      + via/import/sheet/A1:2-2
-  csv/wrapped import: passed
-    via/import/sheet/A1 changed
+      - via/import/go/sheet/B1:2-2
+      + via/import/go/sheet/A1:2-2
+  csv/wrapped import/go: passed
+    via/import/go/sheet/A1 changed
       - in/csv/wrapped.csv:1-1
       + in/csv/wrapped.csv:1-2
-    via/import/sheet/B1 ranges changed
+    via/import/go/sheet/B1 ranges changed
       - in/csv/wrapped.csv:1-2
       + in/csv/wrapped.csv:2-3
-  csv/wrapped parse: passed; codes S101; reads malformed
+  csv/wrapped parse/go: passed; codes S101; reads malformed
     error.txt changed
-      - via/import/sheet/B1:2-2
-      + via/import/sheet/A1:2-2
-  sheet/notes calc: passed; codes S101; reads malformed
+      - via/import/go/sheet/B1:2-2
+      + via/import/go/sheet/A1:2-2
+  sheet/notes calc/go: passed; codes S101; reads malformed
     error.txt changed
-  sheet/notes parse: passed; codes S101; reads malformed
+  sheet/notes parse/go: passed; codes S101; reads malformed
     error.txt changed
-  sheet/notes-directory calc: passed; codes S101; reads malformed
+  sheet/notes-directory calc/go: passed; codes S101; reads malformed
     error.txt changed
-  sheet/notes-directory parse: passed; codes S101; reads malformed
+  sheet/notes-directory parse/go: passed; codes S101; reads malformed
     error.txt changed
 ranges changed
-  sheet/twice/variant/cycle calc: passed; codes S201; reads circular
+  sheet/twice/variant/cycle calc/go: passed; codes S201; reads circular
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1
-  sheet/twice/variant/cycle format: passed
+  sheet/twice/variant/cycle format/go: passed
     formulas.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
-  sheet/twice/variant/cycle parse: passed
+  sheet/twice/variant/cycle parse/go: passed
     parsed.txt ranges changed
       - in/sheet/A1
       + variant/cycle/in/sheet/A1
-  sheet/twice/variant/cycle resolve: passed; codes S201; reads circular
+  sheet/twice/variant/cycle resolve/go: passed; codes S201; reads circular
     error.txt ranges changed
       - in/sheet/A1:1-1
       + variant/cycle/in/sheet/A1:1-1
 appeared
-  sheet/empty calc: passed; codes S101; reads malformed
+  sheet/empty calc/go: passed; codes S101; reads malformed
     error.txt added
-  sheet/empty evaluate: stopped parse
-  sheet/empty format: stopped parse
-  sheet/empty parse: passed; codes S101; reads malformed
+  sheet/empty evaluate/go: stopped parse
+  sheet/empty format/go: stopped parse
+  sheet/empty parse/go: passed; codes S101; reads malformed
     error.txt added
-  sheet/empty resolve: stopped parse
+  sheet/empty resolve/go: stopped parse

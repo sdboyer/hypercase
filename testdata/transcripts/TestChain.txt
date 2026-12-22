@@ -1,9 +1,9 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
@@ -50,21 +50,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/perturbation/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder/go
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/perturbation/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder/go
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/perturbation/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder/go
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -83,12 +83,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -105,47 +105,47 @@ b1 6
 3
 -- in/import/out/quote/B1 --
 =A1*2
--- via/import/evaluate/out/values.txt --
+-- via/import/go/evaluate/out/values.txt --
 a1 3
 b1 6
--- via/import/quote/A1 --
+-- via/import/go/quote/A1 --
 3
--- via/import/quote/B1 --
+-- via/import/go/quote/B1 --
 =A1*2
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 values.txt
-  via/import/evaluate/out/values.txt
--- out/evaluate/outcome --
+  via/import/go/evaluate/out/values.txt
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 a1 3
 b1 6
--- out/import/inputs --
-via/import/evaluate/out/values.txt
+-- out/import/go/inputs --
+via/import/go/evaluate/out/values.txt
   in/import/out/evaluate/out/values.txt
-via/import/quote/A1
+via/import/go/quote/A1
   in/import/out/quote/A1
-via/import/quote/B1
+via/import/go/quote/B1
   in/import/out/quote/B1
--- out/import/outcome --
+-- out/import/go/outcome --
 passed
--- out/list/files.txt --
+-- out/list/go/files.txt --
 3 files
 evaluate/out/values.txt "a1 3\nb1 6\n"
 quote/A1 "3\n"
 quote/B1 "=A1*2\n"
--- out/list/inputs --
+-- out/list/go/inputs --
 files.txt
-  via/import/evaluate/out/values.txt
-  via/import/quote/A1
-  via/import/quote/B1
--- out/list/outcome --
+  via/import/go/evaluate/out/values.txt
+  via/import/go/quote/A1
+  via/import/go/quote/B1
+-- out/list/go/outcome --
 passed
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/inputs --
--- out/resolve/outcome --
+-- out/resolve/go/inputs --
+-- out/resolve/go/outcome --
 passed
 -- variant/unclosed/about --
 An unclosed quote, on which the importer errs.
@@ -153,112 +153,112 @@ An unclosed quote, on which the importer errs.
 unterminated
 -- variant/unclosed/in/import/error --
 line 1: unclosed quote
--- variant/unclosed/out/evaluate/outcome --
+-- variant/unclosed/out/evaluate/go/outcome --
 stopped import
--- variant/unclosed/out/import/error.txt --
+-- variant/unclosed/out/import/go/error.txt --
 import: line 1: unclosed quote
--- variant/unclosed/out/import/inputs --
+-- variant/unclosed/out/import/go/inputs --
 error.txt
--- variant/unclosed/out/import/outcome --
+-- variant/unclosed/out/import/go/outcome --
 passed
 reads unterminated
--- variant/unclosed/out/list/outcome --
+-- variant/unclosed/out/list/go/outcome --
 stopped import
--- variant/unclosed/out/parse/outcome --
+-- variant/unclosed/out/parse/go/outcome --
 stopped import
--- variant/unclosed/out/resolve/outcome --
+-- variant/unclosed/out/resolve/go/outcome --
 stopped import
 -- variant/doubled/about --
 The prices doubled. The rest of the export is the base's.
 -- variant/doubled/in/import/out/evaluate/out/values.txt --
 a1 6
 b1 12
--- variant/doubled/via/import/evaluate/out/values.txt --
+-- variant/doubled/via/import/go/evaluate/out/values.txt --
 a1 6
 b1 12
--- variant/doubled/via/import/quote/A1 --
+-- variant/doubled/via/import/go/quote/A1 --
 3
--- variant/doubled/via/import/quote/B1 --
+-- variant/doubled/via/import/go/quote/B1 --
 =A1*2
--- variant/doubled/out/evaluate/inputs --
+-- variant/doubled/out/evaluate/go/inputs --
 values.txt
-  variant/doubled/via/import/evaluate/out/values.txt
--- variant/doubled/out/evaluate/outcome --
+  variant/doubled/via/import/go/evaluate/out/values.txt
+-- variant/doubled/out/evaluate/go/outcome --
 passed
--- variant/doubled/out/evaluate/values.txt --
+-- variant/doubled/out/evaluate/go/values.txt --
 a1 6
 b1 12
--- variant/doubled/out/import/inputs --
-via/import/evaluate/out/values.txt
+-- variant/doubled/out/import/go/inputs --
+via/import/go/evaluate/out/values.txt
   variant/doubled/in/import/out/evaluate/out/values.txt
-via/import/quote/A1
+via/import/go/quote/A1
   in/import/out/quote/A1
-via/import/quote/B1
+via/import/go/quote/B1
   in/import/out/quote/B1
--- variant/doubled/out/import/outcome --
+-- variant/doubled/out/import/go/outcome --
 passed
--- variant/doubled/out/list/files.txt --
+-- variant/doubled/out/list/go/files.txt --
 3 files
 evaluate/out/values.txt "a1 6\nb1 12\n"
 quote/A1 "3\n"
 quote/B1 "=A1*2\n"
--- variant/doubled/out/list/inputs --
+-- variant/doubled/out/list/go/inputs --
 files.txt
-  variant/doubled/via/import/evaluate/out/values.txt
-  variant/doubled/via/import/quote/A1
-  variant/doubled/via/import/quote/B1
--- variant/doubled/out/list/outcome --
+  variant/doubled/via/import/go/evaluate/out/values.txt
+  variant/doubled/via/import/go/quote/A1
+  variant/doubled/via/import/go/quote/B1
+-- variant/doubled/out/list/go/outcome --
 passed
--- variant/doubled/out/parse/inputs --
--- variant/doubled/out/parse/outcome --
+-- variant/doubled/out/parse/go/inputs --
+-- variant/doubled/out/parse/go/outcome --
 passed
--- variant/doubled/out/resolve/inputs --
--- variant/doubled/out/resolve/outcome --
+-- variant/doubled/out/resolve/go/inputs --
+-- variant/doubled/out/resolve/go/outcome --
 passed
--- perturbation/louder/in/import/out/evaluate/out/values.txt --
+-- perturbation/louder/go/in/import/out/evaluate/out/values.txt --
 A1 3
 B1 6
--- perturbation/louder/via/import/evaluate/out/values.txt --
+-- perturbation/louder/go/via/import/go/evaluate/out/values.txt --
 A1 3
 B1 6
--- perturbation/louder/via/import/quote/A1 --
+-- perturbation/louder/go/via/import/go/quote/A1 --
 3
--- perturbation/louder/via/import/quote/B1 --
+-- perturbation/louder/go/via/import/go/quote/B1 --
 =A1*2
--- perturbation/louder/out/evaluate/inputs --
+-- perturbation/louder/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/louder/via/import/evaluate/out/values.txt
--- perturbation/louder/out/evaluate/outcome --
+  perturbation/louder/go/via/import/go/evaluate/out/values.txt
+-- perturbation/louder/go/out/evaluate/go/outcome --
 passed
--- perturbation/louder/out/evaluate/values.txt --
+-- perturbation/louder/go/out/evaluate/go/values.txt --
 A1 3
 B1 6
--- perturbation/louder/out/import/inputs --
-via/import/evaluate/out/values.txt
-  perturbation/louder/in/import/out/evaluate/out/values.txt
-via/import/quote/A1
+-- perturbation/louder/go/out/import/go/inputs --
+via/import/go/evaluate/out/values.txt
+  perturbation/louder/go/in/import/out/evaluate/out/values.txt
+via/import/go/quote/A1
   in/import/out/quote/A1
-via/import/quote/B1
+via/import/go/quote/B1
   in/import/out/quote/B1
--- perturbation/louder/out/import/outcome --
+-- perturbation/louder/go/out/import/go/outcome --
 passed
--- perturbation/louder/out/list/files.txt --
+-- perturbation/louder/go/out/list/go/files.txt --
 3 files
 evaluate/out/values.txt "A1 3\nB1 6\n"
 quote/A1 "3\n"
 quote/B1 "=A1*2\n"
--- perturbation/louder/out/list/inputs --
+-- perturbation/louder/go/out/list/go/inputs --
 files.txt
-  perturbation/louder/via/import/evaluate/out/values.txt
-  perturbation/louder/via/import/quote/A1
-  perturbation/louder/via/import/quote/B1
--- perturbation/louder/out/list/outcome --
+  perturbation/louder/go/via/import/go/evaluate/out/values.txt
+  perturbation/louder/go/via/import/go/quote/A1
+  perturbation/louder/go/via/import/go/quote/B1
+-- perturbation/louder/go/out/list/go/outcome --
 passed
--- perturbation/louder/out/parse/inputs --
--- perturbation/louder/out/parse/outcome --
+-- perturbation/louder/go/out/parse/go/inputs --
+-- perturbation/louder/go/out/parse/go/outcome --
 passed
--- perturbation/louder/out/resolve/inputs --
--- perturbation/louder/out/resolve/outcome --
+-- perturbation/louder/go/out/resolve/go/inputs --
+-- perturbation/louder/go/out/resolve/go/outcome --
 passed
 $ cat testdata/export/names.txtar
 import makes files named as a case's own files are, which list reads.
@@ -268,71 +268,72 @@ a tree named inputs
 not an error
 -- in/import/out/names/outcome --
 not an outcome
--- via/import/inputs/x --
+-- via/import/go/inputs/x --
 a tree named inputs
--- via/import/names/error.txt --
+-- via/import/go/names/error.txt --
 not an error
--- via/import/names/outcome --
+-- via/import/go/names/outcome --
 not an outcome
--- out/evaluate/inputs --
--- out/evaluate/outcome --
+-- out/evaluate/go/inputs --
+-- out/evaluate/go/outcome --
 passed
--- out/import/inputs --
-via/import/inputs/x
+-- out/import/go/inputs --
+via/import/go/inputs/x
   in/import/out/inputs/x
-via/import/names/error.txt
+via/import/go/names/error.txt
   in/import/out/names/error.txt
-via/import/names/outcome
+via/import/go/names/outcome
   in/import/out/names/outcome
--- out/import/outcome --
+-- out/import/go/outcome --
 passed
--- out/list/files.txt --
+-- out/list/go/files.txt --
 3 files
 inputs/x "a tree named inputs\n"
 names/error.txt "not an error\n"
 names/outcome "not an outcome\n"
--- out/list/inputs --
+-- out/list/go/inputs --
 files.txt
-  via/import/inputs/x
-  via/import/names/error.txt
-  via/import/names/outcome
--- out/list/outcome --
+  via/import/go/inputs/x
+  via/import/go/names/error.txt
+  via/import/go/names/outcome
+-- out/list/go/outcome --
 passed
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/inputs --
--- out/resolve/outcome --
+-- out/resolve/go/inputs --
+-- out/resolve/go/outcome --
 passed
--- perturbation/louder/declined --
+-- perturbation/louder/go/declined --
 the export makes no output of evaluate
 $ cat testdata/export/empty.txtar
 import makes no file of this export, so its product is empty, and list reads an empty view.
 -- in/import/note --
 Nothing for import to make.
--- out/evaluate/inputs --
--- out/evaluate/outcome --
+-- out/evaluate/go/inputs --
+-- out/evaluate/go/outcome --
 passed
--- out/import/inputs --
--- out/import/outcome --
+-- out/import/go/inputs --
+-- out/import/go/outcome --
 passed
--- out/list/files.txt --
+-- out/list/go/files.txt --
 0 files
--- out/list/inputs --
+-- out/list/go/inputs --
 files.txt
--- out/list/outcome --
+-- out/list/go/outcome --
 passed
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/inputs --
--- out/resolve/outcome --
+-- out/resolve/go/inputs --
+-- out/resolve/go/outcome --
 passed
--- perturbation/louder/declined --
+-- perturbation/louder/go/declined --
 the export makes no output of evaluate
 $ cat testdata/hypercase.json
 {
-  "format": 16,
+  "format": 17,
+  "lang": "go",
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -628,14 +629,14 @@ $ cat testdata/hypercase.json
   "checks": []
 }
 $ go test  # chain
-    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
-    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/go/error.txt, records the error.
+    export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
     what ran, in order:
         parse ran on empty
         resolve ran on empty
@@ -678,21 +679,21 @@ $ go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/perturbation/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder/go
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/perturbation/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder/go
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/perturbation/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder/go
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -711,12 +712,12 @@ $ go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate

@@ -1,12 +1,12 @@
 parse errs on a script that states nothing.
 -- in/parse/error --
 A1: not a number
--- out/calc/inputs --
--- out/calc/outcome --
+-- out/calc/go/inputs --
+-- out/calc/go/outcome --
 passed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped parse
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse

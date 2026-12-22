@@ -1,12 +1,12 @@
 parse warns on stderr, and goes on.
 -- in/parse/stderr --
 parse: a warning
--- out/calc/inputs --
--- out/calc/outcome --
+-- out/calc/go/inputs --
+-- out/calc/go/outcome --
 passed
--- out/evaluate/inputs --
--- out/evaluate/outcome --
+-- out/evaluate/go/inputs --
+-- out/evaluate/go/outcome --
 passed
--- out/resolve/inputs --
--- out/resolve/outcome --
+-- out/resolve/go/inputs --
+-- out/resolve/go/outcome --
 passed

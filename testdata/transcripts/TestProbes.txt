@@ -15,7 +15,7 @@ $ go test  # probe
     stack of the panic: [stack]
     script/stale: The probe now says no, and the case has files from when it said yes.
         echo: Does what the input's do/ tree says.
-        out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
+        out/echo/go/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -51,7 +51,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # probe
     stack of the panic: [stack]
     script/stale: The probe now says no, and the case has files from when it said yes.
         echo: Does what the input's do/ tree says.
-        out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
+        out/echo/go/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -83,7 +83,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # probe
         Fix the probe: when it says no, it says why.
     script/stale: The probe now says no, and the case has files from when it said yes.
         echo: Does what the input's do/ tree says.
-        out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
+        out/echo/go/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -108,12 +108,12 @@ probe overflow
 -- in/do/out/values.txt --
 A1 6
 -- gaps --
-echo The probe reads every cell. Waits on sheets#13.
--- out/echo/error.txt --
+echo/go The probe reads every cell. Waits on sheets#13.
+-- out/echo/go/error.txt --
 probe overflow
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 panicked
 $ go test  # probe
     script/marked: The probe says no to a case a gap marks.
@@ -127,7 +127,7 @@ $ go test  # probe
         Fix the probe: when it says no, it says why.
     script/stale: The probe now says no, and the case has files from when it said yes.
         echo: Does what the input's do/ tree says.
-        out/echo/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
+        out/echo/go/values.txt is recorded, and echo's probe says the input isn't for it: no formulas
         If the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script

@@ -34,12 +34,11 @@ func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...str
 	}
 }
 
-// isOutcome reports whether a section is a case's outcome: out/<test>/outcome,
-// under an input's prefix.
+// isOutcome reports whether a section is a case's outcome:
+// out/<test>/<lang>/outcome, under an input's prefix.
 func isOutcome(section string) bool {
-	_, rest := archive.SplitInput(section)
-	test, file, _ := strings.Cut(strings.TrimPrefix(rest, archive.Out+"/"), "/")
-	return strings.HasPrefix(rest, archive.Out+"/") && test != "" && file == archive.OutcomeFile
+	m, err := archive.ParseMember(section)
+	return err == nil && m.Top() == archive.Out && m.Path() == archive.OutcomeFile
 }
 
 func TestLadder(t *testing.T) {
@@ -51,27 +50,27 @@ func TestLadder(t *testing.T) {
 	}
 	// A converter's case records its function's error once, and its stderr.
 	s.hasSections("testdata/script/stray.txtar", map[string]string{
-		"out/parse/error.txt":  "D1: not a number or a formula: \"total\"\n",
-		"out/parse/outcome":    "passed\nreads malformed\n",
-		"out/calc/error.txt":   "D1: not a number or a formula: \"total\"\n",
-		"out/evaluate/outcome": "stopped parse\n",
-		"out/format/outcome":   "stopped parse\n",
-		"out/resolve/outcome":  "stopped parse\n",
-	}, "out/evaluate/", "out/format/", "out/resolve/")
+		"out/parse/go/error.txt":  "D1: not a number or a formula: \"total\"\n",
+		"out/parse/go/outcome":    "passed\nreads malformed\n",
+		"out/calc/go/error.txt":   "D1: not a number or a formula: \"total\"\n",
+		"out/evaluate/go/outcome": "stopped parse\n",
+		"out/format/go/outcome":   "stopped parse\n",
+		"out/resolve/go/outcome":  "stopped parse\n",
+	}, "out/evaluate/go/", "out/format/go/", "out/resolve/go/")
 	s.hasSections("testdata/script/loop.txtar", map[string]string{
-		"out/resolve/error.txt": "A1 -> A1: cycle\n",
-		"out/format/trail.txt":  "parse\n",
-		"out/evaluate/outcome":  "stopped resolve\n",
-		"out/parse/inputs":      "",
-		"out/parse/outcome":     "passed\n",
-	}, "out/evaluate/", "out/parse/")
-	s.hasSections("testdata/script/both.txtar", map[string]string{"out/parse/error.txt": "D1: not a number\n", "out/resolve/outcome": "stopped parse\n"}, "out/resolve/")
-	s.hasSections("testdata/script/noisy.txtar", map[string]string{"out/parse/stderr.txt": "parse: a warning\n"}, "out/parse/error.txt")
+		"out/resolve/go/error.txt": "A1 -> A1: cycle\n",
+		"out/format/go/trail.txt":  "parse\n",
+		"out/evaluate/go/outcome":  "stopped resolve\n",
+		"out/parse/go/inputs":      "",
+		"out/parse/go/outcome":     "passed\n",
+	}, "out/evaluate/go/", "out/parse/go/")
+	s.hasSections("testdata/script/both.txtar", map[string]string{"out/parse/go/error.txt": "D1: not a number\n", "out/resolve/go/outcome": "stopped parse\n"}, "out/resolve/go/")
+	s.hasSections("testdata/script/noisy.txtar", map[string]string{"out/parse/go/stderr.txt": "parse: a warning\n"}, "out/parse/go/error.txt")
 	// A converter and a suite's run receive the archive's name.
 	s.hasSections("testdata/script/fine.txtar", map[string]string{
-		"out/parse/stderr.txt":     "archive: fine\n",
-		"out/evaluate/archive.txt": "fine\n",
-		"out/format/trail.txt":     "parse\n",
+		"out/parse/go/stderr.txt":     "archive: fine\n",
+		"out/evaluate/go/archive.txt": "fine\n",
+		"out/format/go/trail.txt":     "parse\n",
 	})
 
 	r := s.normal("ladder")
@@ -80,10 +79,10 @@ func TestLadder(t *testing.T) {
 		"--- PASS: TestCorpus/script/stray/calc",
 		"--- PASS: TestCorpus/script/stray/parse",
 		"--- SKIP: TestCorpus/script/stray/evaluate",
-		"script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
+		"script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.",
 		"script/stray: converting stopped at parse, on format's path, where the converter returned an error",
 		"script/stray: converting stopped at parse, on resolve's path, where the converter returned an error",
-		"script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
+		"script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/go/error.txt, records the error.",
 		"--- PASS: TestCorpus/script/loop/format",
 		"--- PASS: TestCorpus/script/loop/resolve",
 		// Converting stopped before it, so resolve's case isn't checked for
@@ -137,7 +136,7 @@ func TestTwoOrders(t *testing.T) {
 	if equalSnapshots(reverse.snapshot(), forward.snapshot()) {
 		t.Error("a suite that appends to the shared *Parsed should make the two orders differ")
 	}
-	if got := string(reverse.read("testdata/script/fine.txtar")); !strings.Contains(got, "-- out/format/trail.txt --\nparse mutate\n") {
+	if got := string(reverse.read("testdata/script/fine.txtar")); !strings.Contains(got, "-- out/format/go/trail.txt --\nparse mutate\n") {
 		t.Errorf("in reverse, format should see mutate's change:\n%s", got)
 	}
 }
@@ -167,7 +166,7 @@ func TestConverterErrors(t *testing.T) {
 	unstated := "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this case."
 	quiet := "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this case."
 	stoppedGap := "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\nRemove the line, or fix the converter or the input."
-	stoppedOrphan := "out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	stoppedOrphan := "out/evaluate/go/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
 	panics := "parse panicked: parse: boom\nFix the code. An update writes nothing for this case."
 	for _, update := range []bool{false, true} {
 		r := s.run("", "ladder", update)
@@ -212,11 +211,11 @@ func TestRenderError(t *testing.T) {
 	}
 	// RenderError gets each input's own view, renders suites' errors too,
 	// and never a panic's.
-	s.hasSections("testdata/script/quoted.txtar", map[string]string{"out/parse/error.txt": "rendered: A1: not a number\n  quote: A1 holds one\n"})
-	s.hasSections("testdata/script/quoted-other.txtar", map[string]string{"out/parse/error.txt": "rendered: A1: not a number\n  quote: A1 holds two\n"})
+	s.hasSections("testdata/script/quoted.txtar", map[string]string{"out/parse/go/error.txt": "rendered: A1: not a number\n  quote: A1 holds one\n"})
+	s.hasSections("testdata/script/quoted-other.txtar", map[string]string{"out/parse/go/error.txt": "rendered: A1: not a number\n  quote: A1 holds two\n"})
 	s.hasSections("testdata/script/suite-error.txtar", map[string]string{
-		"out/calc/error.txt":  "rendered: D1: not a number\n",
-		"out/parse/error.txt": "parse: boom\n",
+		"out/calc/go/error.txt":  "rendered: D1: not a number\n",
+		"out/parse/go/error.txt": "parse: boom\n",
 	})
 	for a, data := range before {
 		s.same("testdata/script/"+a+".txtar", data)
@@ -240,7 +239,7 @@ func TestPaths(t *testing.T) {
 	// direct let run, so their inputs files are orphans, for a person to
 	// delete.
 	for _, a := range []string{"both", "loop"} {
-		s.edit("testdata/script/"+a+".txtar", "delete the inputs of evaluate's case, before which converting stops under ladder", drop("out/evaluate/inputs"))
+		s.edit("testdata/script/"+a+".txtar", "delete the inputs of evaluate's case, before which converting stops under ladder", drop("out/evaluate/go/inputs"))
 	}
 	s.passes(s.update("ladder"))
 	r := s.normal("cycle")
@@ -260,7 +259,7 @@ func TestTwoCorpusTypes(t *testing.T) {
 	r := s.normal("two-types")
 	s.passes(r)
 	s.contains(r, "--- PASS: TestCorpus/grid/b/format", "--- PASS: TestCorpus/grid/b/grid-parse", "--- PASS: TestCorpus/script/a/format", "--- PASS: TestCorpus/script/a/parse")
-	s.hasSections("testdata/grid/b.txtar", map[string]string{"out/format/trail.txt": "grid-parse\n"})
+	s.hasSections("testdata/grid/b.txtar", map[string]string{"out/format/go/trail.txt": "grid-parse\n"})
 	s.cat("testdata/hypercase.json")
 	s.done()
 }
@@ -298,12 +297,12 @@ func TestConverterNoProduct(t *testing.T) {
 
 	// A committed file makes the marked case a known gap, and it fails the
 	// same.
-	s.edit("testdata/script/marked.txtar", "commit an outcome for the marked case", insert("out/pick/outcome", "passed\n", "out/unpick/"))
+	s.edit("testdata/script/marked.txtar", "commit an outcome for the marked case", insert("out/pick/go/outcome", "passed\n", "out/unpick/go/"))
 	marked = s.read("testdata/script/marked.txtar")
 	for _, update := range []bool{false, true} {
 		r := s.run(".", "picked", update)
 		s.fails(r, "script/marked: pick returns no product, and a gap marks its case.\n"+noProduct)
-		s.lacks(r, "marks the case: \"", "out/pick/outcome is")
+		s.lacks(r, "marks the case: \"", "out/pick/go/outcome is")
 	}
 	s.same("testdata/script/marked.txtar", marked)
 	s.done()
@@ -320,17 +319,17 @@ func TestConverterWriteFile(t *testing.T) {
 	const fine = "testdata/script/fine.txtar"
 	s.passes(s.update("ladder"))
 	s.edit(fine, "parse writes a rendering", insert("in/parse/write/render/trail", "parsed\n", "out/"))
-	s.fails(s.normal("ladder"), "out/parse/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code.")
+	s.fails(s.normal("ladder"), "out/parse/go/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code.")
 	s.passes(s.update("ladder-writes"))
 	s.hasSections(fine, map[string]string{
-		"out/parse/render/trail": "parsed\n",
-		"out/parse/inputs":       "render/trail\n  in/parse/write/render/trail\n",
-		"out/parse/outcome":      "passed\n",
+		"out/parse/go/render/trail": "parsed\n",
+		"out/parse/go/inputs":       "render/trail\n  in/parse/write/render/trail\n",
+		"out/parse/go/outcome":      "passed\n",
 	})
 	s.passes(s.normal("ladder-writes"))
 	s.edit(fine, "parse writes another rendering", set("in/parse/write/render/trail", "reparsed\n"))
 	r := s.normal("ladder-writes")
-	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed")
+	s.fails(r, "--- FAIL: TestCorpus/script/fine/parse", "out/parse/go/render/trail differs (-golden +got):\n- parsed\n+ reparsed")
 	s.contains(r, "--- PASS: TestCorpus/script/fine/format", "--- PASS: TestCorpus/script/fine/evaluate")
 	s.done()
 }
@@ -352,9 +351,9 @@ func TestConverterFatal(t *testing.T) {
 	const fault = "parse ended its run through FailNow, as t.Fatal does, so it returned no product and no error. It failed:\n  can't read the script\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case."
 	s.fails(s.update("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
 	s.hasSections(fine, map[string]string{
-		"out/parse/outcome":   "passed\n",
-		"out/format/outcome":  "stopped parse\n",
-		"out/resolve/outcome": "stopped parse\n",
+		"out/parse/go/outcome":   "passed\n",
+		"out/format/go/outcome":  "stopped parse\n",
+		"out/resolve/go/outcome": "stopped parse\n",
 	})
 	s.fails(s.normal("ladder"), "--- FAIL: TestCorpus/script/fine/parse", fault)
 	s.edit(fine, "parse calls t.Fatal under a recover", func(a *archive.Archive) {
@@ -420,8 +419,8 @@ func TestConverterTMisuse(t *testing.T) {
 	}
 	s.fails(s.update("ladder"), want...)
 	for _, m := range misuses {
-		s.hasSections("testdata/script/"+m.name+".txtar", nil, "out/parse/")
-		if _, ok := archive.Parse(s.read("testdata/script/" + m.name + ".txtar")).Section("out/parse/outcome"); ok {
+		s.hasSections("testdata/script/"+m.name+".txtar", nil, "out/parse/go/")
+		if _, ok := archive.Parse(s.read("testdata/script/" + m.name + ".txtar")).Section("out/parse/go/outcome"); ok {
 			t.Errorf("the update wrote parse's outcome for %s, whose converter misuses T", m.name)
 		}
 	}
@@ -489,7 +488,7 @@ func TestConverterDescriptions(t *testing.T) {
 	s.fails(s.normal("converter-nodesc"), want...)
 	// An update fails too, and still writes the outputs.
 	s.fails(s.update("converter-nodesc"), want...)
-	s.hasSections("testdata/script/stray.txtar", map[string]string{"out/parse/error.txt": "D1: not a number or a formula: \"total\"\n"})
+	s.hasSections("testdata/script/stray.txtar", map[string]string{"out/parse/go/error.txt": "D1: not a number or a formula: \"total\"\n"})
 	s.done()
 }
 

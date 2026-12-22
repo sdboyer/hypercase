@@ -514,16 +514,16 @@ func perturbationGrid() closingGrid {
 	at := topologyTree(tp.kinds, 0, len(tp.kinds)+1)
 	base := fmt.Sprintf("A chain of converters, each following its tree.\n-- in/%sA1 --\n1\n-- in/%sB1 --\n2\n", at, at)
 	g.prep = func(s *sandbox) { s.write(g.archive, []byte(base), "the topology's base") }
-	const v = "perturbation/t/"
+	const v = "perturbation/t/go/"
 	fails := []gridEdit{
 		{"no converter fails", func(*archive.Archive) {}},
 		{"t makes l1 err", insert("in/t/add/l1/error", "l1 errs on the input\n", "out/")},
 	}
 	commits := []gridEdit{
 		{"the archive commits what the first update wrote", func(*archive.Archive) {}},
-		{"l1's error committed", set(v+"out/l1/error.txt", "stale\n")},
-		{"l2's product with a file changed", set(v+"via/l2/"+topologyTree(tp.kinds, 2, len(tp.kinds)+1)+"A1", "9\n")},
-		{"list's files stale", set(v+"out/list/files.txt", "0 files\n")},
+		{"l1's error committed", set(v+"out/l1/go/error.txt", "stale\n")},
+		{"l2's product with a file changed", set(v+"via/l2/go/"+topologyTree(tp.kinds, 2, len(tp.kinds)+1)+"A1", "9\n")},
+		{"list's files stale", set(v+"out/list/go/files.txt", "0 files\n")},
 	}
 	g.scenarios = cross(fails, commits)
 	return g
@@ -559,7 +559,7 @@ func (tp topology) scenarios() []topologyScenario {
 	}
 	fails := []topologyEdit{{"none", "no converter fails", 0, none}}
 	commits := []topologyEdit{{"none", "the archive commits what the first update wrote", 0, none}}
-	data := func(k int) string { return fmt.Sprintf("via/l%d/%s", k, topologyTree(tp.kinds, k, n+1)) }
+	data := func(k int) string { return fmt.Sprintf("via/l%d/go/%s", k, topologyTree(tp.kinds, k, n+1)) }
 	for k := 1; k <= n; k++ {
 		l := fmt.Sprintf("l%d", k)
 		tree := "in/" + topologyTree(tp.kinds, 0, k)
@@ -580,7 +580,7 @@ func (tp topology) scenarios() []topologyScenario {
 			// converter, fails on what it commits, in each way, where it
 			// doesn't on what lk makes.
 			for j := k + 1; j <= n; j++ {
-				lj, at := fmt.Sprintf("l%d", j), fmt.Sprintf("via/l%d/%s", k, topologyTree(tp.kinds, k, j))
+				lj, at := fmt.Sprintf("l%d", j), fmt.Sprintf("via/l%d/go/%s", k, topologyTree(tp.kinds, k, j))
 				was := "the archive commits " + l + "'s product with " + lj + "'s tree saying "
 				commits = append(commits, topologyEdit{l + "-product-makes-" + lj + "-err", was + "it errs on the input", k, setAt(at+"error", lj+" errs on the input\n")})
 				if tp.kinds[j-1] == 'B' {
@@ -593,11 +593,11 @@ func (tp topology) scenarios() []topologyScenario {
 			}
 		}
 		fails = append(fails, topologyEdit{l + "-panics", l + " panics", k, setAt(tree+"panic", l+" panics\n")})
-		commits = append(commits, topologyEdit{l + "-error-committed", "the archive commits an error.txt of " + l + "'s that its run doesn't write", 0, setAt("out/"+l+"/error.txt", "stale\n")})
+		commits = append(commits, topologyEdit{l + "-error-committed", "the archive commits an error.txt of " + l + "'s that its run doesn't write", 0, setAt(archive.InputID{}.Out(goTest(l), "error.txt").String(), "stale\n")})
 	}
 	commits = append(commits,
-		topologyEdit{"list-files-stale", "the archive commits list's files stale", 0, setAt("out/list/files.txt", "0 files\n")},
-		topologyEdit{"list-stray", "the archive commits a file of list's that it doesn't make", 0, setAt("out/list/stray.txt", "a stray\n")})
+		topologyEdit{"list-files-stale", "the archive commits list's files stale", 0, setAt("out/list/go/files.txt", "0 files\n")},
+		topologyEdit{"list-stray", "the archive commits a file of list's that it doesn't make", 0, setAt("out/list/go/stray.txt", "a stray\n")})
 	var out []topologyScenario
 	for _, f := range fails {
 		for _, c := range commits {
@@ -1278,7 +1278,7 @@ func TestTopologyUsedPathLeft(t *testing.T) {
 
 	left := tp
 	left.third = 2
-	s.edit("testdata/top0/base.txtar", "delete ./c's cases of top0's base, which no package writes now", drop("out/listc/"))
+	s.edit("testdata/top0/base.txtar", "delete ./c's cases of top0's base, which no package writes now", drop("out/listc/go/"))
 	s.passes(s.run("c", left.registration('c'), true))
 	s.passes(s.normal(left.registration('a')))
 	s.passes(s.run("b", left.registration('b'), false))
@@ -1334,7 +1334,7 @@ func TestUsedPathWayClosesCycle(t *testing.T) {
 		t.Errorf("the root-package check fails %d times on used converters, and should fail once", n)
 	}
 	s.fails(s.update("cycle-a-l2b"), "which the converter l1 consumes, is reached through the cycle l3, l1, l2b, so by more than one path")
-	s.edit("testdata/top0/base.txtar", "delete l1's cases, which no package writes now", seq(drop("out/l1/"), drop("via/l1/")))
+	s.edit("testdata/top0/base.txtar", "delete l1's cases, which no package writes now", seq(drop("out/l1/go/"), drop("via/l1/go/")))
 	s.passes(s.update("cycle-a-l2b-no-l1"))
 	s.passes(s.normal("cycle-a-l2b-no-l1"))
 	s.passes(s.run("b", "cycle-b", false))

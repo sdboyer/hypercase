@@ -421,12 +421,12 @@ func TestDocUpdateMode(t *testing.T) {
 // closes at a longer fence indented less than four spaces, with a tab after
 // it.
 func TestDocGoldenSections(t *testing.T) {
-	archive := "A comment.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- flaws --\ncircular\n-- out/evaluate/outcome --\npassed\n"
-	doc := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/outcome in/ -->\n```\nstale\n  ````\t\n"
+	archive := "A comment.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- flaws --\ncircular\n-- out/evaluate/go/outcome --\npassed\n"
+	doc := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/go/outcome in/ -->\n```\nstale\n  ````\t\n"
 	root := docFixture(t, map[string]string{"doc.md": doc, "walkthrough/s/testdata/sheet/x.txtar": archive})
 	checkDoc(t, root, true)
-	want := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/outcome in/ -->\n```\n" +
-		"-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- out/evaluate/outcome --\npassed\n  ````\t\n"
+	want := "<!-- sections: walkthrough/s/testdata/sheet/x.txtar out/evaluate/go/outcome in/ -->\n```\n" +
+		"-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n=A1\n-- out/evaluate/go/outcome --\npassed\n  ````\t\n"
 	if got := readDoc(t, root); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
@@ -453,26 +453,26 @@ func TestDocGoldenMatrix(t *testing.T) {
 	t.Run("declined", func(t *testing.T) {
 		got, err := matrix(t, map[string]string{
 			"self.txtar": "-- in/sheet/A1 --\n=A1\n" +
-				"-- gaps --\nevaluate A1 evaluates to an error. Waits on sheets#1.\n" +
-				"-- out/evaluate/outcome --\nfailed\n" +
-				"-- out/parse/outcome --\npassed\n" +
-				"-- perturbation/looped/declined --\nA1 already refers to itself.\n",
+				"-- gaps --\nevaluate/go A1 evaluates to an error. Waits on sheets#1.\n" +
+				"-- out/evaluate/go/outcome --\nfailed\n" +
+				"-- out/parse/go/outcome --\npassed\n" +
+				"-- perturbation/looped/go/declined --\nA1 already refers to itself.\n",
 			"two.txtar": "-- in/sheet/A1 --\n2\n" +
-				"-- out/evaluate/outcome --\npassed\n" +
-				"-- out/parse/outcome --\npassed\n" +
-				"-- perturbation/looped/in/sheet/A1 --\n=A1\n" +
-				"-- perturbation/looped/declined --\nA1 already refers to itself.\n" +
-				"-- perturbation/looped/out/evaluate/outcome --\npassed\n" +
-				"-- perturbation/looped/out/parse/outcome --\npassed\n",
+				"-- out/evaluate/go/outcome --\npassed\n" +
+				"-- out/parse/go/outcome --\npassed\n" +
+				"-- perturbation/looped/go/in/sheet/A1 --\n=A1\n" +
+				"-- perturbation/looped/go/declined --\nA1 already refers to itself.\n" +
+				"-- perturbation/looped/go/out/evaluate/go/outcome --\npassed\n" +
+				"-- perturbation/looped/go/out/parse/go/outcome --\npassed\n",
 		}, "parse", "evaluate")
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := "input                           parse     evaluate\n" +
-			"sheet/self                      passed    failed (known gap)\n" +
-			"sheet/self/perturbation/looped  declined  declined\n" +
-			"sheet/two                       passed    passed\n" +
-			"sheet/two/perturbation/looped   passed    passed\n"
+		want := "input                              parse     evaluate\n" +
+			"sheet/self                         passed    failed (known gap)\n" +
+			"sheet/self/perturbation/looped/go  declined  declined\n" +
+			"sheet/two                          passed    passed\n" +
+			"sheet/two/perturbation/looped/go   passed    passed\n"
 		if got != want {
 			t.Errorf("got\n%s\nwant\n%s", got, want)
 		}
@@ -482,7 +482,7 @@ func TestDocGoldenMatrix(t *testing.T) {
 			"self.txtar": "-- in/sheet/A1 --\n1\n" +
 				"-- declined --\nnot a perturbation's\n" +
 				"-- delete --\nA1\n" +
-				"-- out/parse/outcome --\npassed\n",
+				"-- out/parse/go/outcome --\npassed\n",
 		}, "parse")
 		if err == nil || !regexp.MustCompile(`self\.txtar has problems of form:\n\tdeclined: .*\n\tdelete: `).MatchString(err.Error()) {
 			t.Errorf("got error %v, want the archive's problems with its declined and delete sections", err)
@@ -491,15 +491,15 @@ func TestDocGoldenMatrix(t *testing.T) {
 	t.Run("unwritten", func(t *testing.T) {
 		_, err := matrix(t, map[string]string{
 			"self.txtar": "-- in/sheet/A1 --\n1\n" +
-				"-- out/parse/outcome --\npassed\n" +
-				"-- perturbation/looped/out/parse/outcome --\npassed\n",
+				"-- out/parse/go/outcome --\npassed\n" +
+				"-- perturbation/looped/go/out/parse/go/outcome --\npassed\n",
 		}, "parse")
-		if err == nil || !strings.Contains(err.Error(), "perturbation/looped has neither inputs nor a declined section") {
+		if err == nil || !strings.Contains(err.Error(), "perturbation/looped/go has neither inputs nor a declined section") {
 			t.Errorf("got error %v, want the unwritten variant named", err)
 		}
 	})
 	t.Run("a test with no case", func(t *testing.T) {
-		_, err := matrix(t, map[string]string{"self.txtar": "-- in/sheet/A1 --\n1\n-- out/parse/outcome --\npassed\n"}, "parse", "evalute")
+		_, err := matrix(t, map[string]string{"self.txtar": "-- in/sheet/A1 --\n1\n-- out/parse/go/outcome --\npassed\n"}, "parse", "evalute")
 		if want := "walkthrough/s's corpus has no case of a test named evalute"; err == nil || err.Error() != want {
 			t.Errorf("got error %v, want %q", err, want)
 		}

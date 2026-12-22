@@ -2,15 +2,15 @@ A1 is a negative number, on which the code wrongly errs, with an error that star
 -- in/do/error --
 unexpected "-" in A1
 -- gaps --
-echo A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/echo/error.txt --
+echo/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+-- out/echo/go/error.txt --
 unexpected "-" in A1
--- out/echo/failure --
+-- out/echo/go/failure --
 an error, and the input states none of circular, dangling: unexpected "-" in A1
 the error starts with no cell: unexpected "-" in A1
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 failed
 -- variant/dangling/about --
 A1 refers to B1, which isn't defined.
@@ -18,14 +18,14 @@ A1 refers to B1, which isn't defined.
 dangling
 -- variant/dangling/in/do/error --
 A1: B1 is not defined
--- variant/dangling/out/echo/error.txt --
+-- variant/dangling/out/echo/go/error.txt --
 A1: B1 is not defined
--- variant/dangling/out/echo/inputs --
+-- variant/dangling/out/echo/go/inputs --
 error.txt
--- variant/dangling/out/echo/outcome --
+-- variant/dangling/out/echo/go/outcome --
 passed
 reads dangling
--- perturbation/looped/declined --
+-- perturbation/looped/go/declined --
 the base's do/ tree already errs
--- perturbation/upper/declined --
+-- perturbation/upper/go/declined --
 the base's do/ tree has no output

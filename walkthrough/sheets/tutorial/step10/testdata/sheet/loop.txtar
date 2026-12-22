@@ -6,62 +6,62 @@ A1 and B1 refer to each other.
 2 |         |         |
 -- flaws --
 circular
--- via/parse/cells/A1 --
+-- via/parse/go/cells/A1 --
 =B1
--- via/parse/cells/B1 --
+-- via/parse/go/cells/B1 --
 =A1
--- out/evaluate-iterative/error.txt --
+-- out/evaluate-iterative/go/error.txt --
 A1 -> B1 -> A1: cycle
--- out/evaluate-iterative/inputs --
+-- out/evaluate-iterative/go/inputs --
 error.txt
   all inputs
--- out/evaluate-iterative/outcome --
+-- out/evaluate-iterative/go/outcome --
 passed
 reads circular
--- out/evaluate/error.txt --
+-- out/evaluate/go/error.txt --
 A1 -> B1 -> A1: cycle
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 error.txt
   all inputs
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
 reads circular
--- out/parse/inputs --
-via/parse/cells/A1
+-- out/parse/go/inputs --
+via/parse/go/cells/A1
   all inputs
-via/parse/cells/B1
+via/parse/go/cells/B1
   all inputs
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- perturbation/looped/in/sheet/table.txt --
+-- perturbation/looped/go/in/sheet/table.txt --
   |    A    |    B    |
 --+---------+---------+
 1 | =A1     | =A1     |
 2 |         |         |
--- perturbation/looped/via/parse/cells/A1 --
+-- perturbation/looped/go/via/parse/go/cells/A1 --
 =A1
--- perturbation/looped/via/parse/cells/B1 --
+-- perturbation/looped/go/via/parse/go/cells/B1 --
 =A1
--- perturbation/looped/out/evaluate-iterative/error.txt --
+-- perturbation/looped/go/out/evaluate-iterative/go/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/evaluate-iterative/inputs --
+-- perturbation/looped/go/out/evaluate-iterative/go/inputs --
 error.txt
   all inputs
--- perturbation/looped/out/evaluate-iterative/outcome --
+-- perturbation/looped/go/out/evaluate-iterative/go/outcome --
 passed
 reads circular
--- perturbation/looped/out/evaluate/error.txt --
+-- perturbation/looped/go/out/evaluate/go/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/evaluate/inputs --
+-- perturbation/looped/go/out/evaluate/go/inputs --
 error.txt
   all inputs
--- perturbation/looped/out/evaluate/outcome --
+-- perturbation/looped/go/out/evaluate/go/outcome --
 passed
 reads circular
--- perturbation/looped/out/parse/inputs --
-via/parse/cells/A1
+-- perturbation/looped/go/out/parse/go/inputs --
+via/parse/go/cells/A1
   all inputs
-via/parse/cells/B1
+via/parse/go/cells/B1
   all inputs
--- perturbation/looped/out/parse/outcome --
+-- perturbation/looped/go/out/parse/go/outcome --
 passed

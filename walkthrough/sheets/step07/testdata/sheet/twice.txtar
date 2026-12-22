@@ -3,34 +3,34 @@ A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/calc/inputs --
+-- out/calc/go/inputs --
 stdout.txt
   all inputs
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/go/stdout.txt --
 6,3
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 values.txt
   in/sheet/A1
   in/sheet/B1
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1 * 2
--- out/format/inputs --
+-- out/format/go/inputs --
 formulas.txt
   in/sheet/A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/inputs --
--- out/resolve/outcome --
+-- out/resolve/go/inputs --
+-- out/resolve/go/outcome --
 passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
@@ -38,40 +38,40 @@ B1 refers back to A1, so the sheet has a cycle.
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
--- variant/cycle/out/calc/error.txt --
+-- variant/cycle/out/calc/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/calc/inputs --
+-- variant/cycle/out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
   variant/cycle/in/sheet/B1:1-1
--- variant/cycle/out/calc/outcome --
+-- variant/cycle/out/calc/go/outcome --
 passed
 reads circular
--- variant/cycle/out/evaluate/outcome --
+-- variant/cycle/out/evaluate/go/outcome --
 stopped resolve
--- variant/cycle/out/format/formulas.txt --
+-- variant/cycle/out/format/go/formulas.txt --
 A1 =B1 * 2
 B1 =A1
--- variant/cycle/out/format/inputs --
+-- variant/cycle/out/format/go/inputs --
 formulas.txt
   in/sheet/A1
   variant/cycle/in/sheet/B1
--- variant/cycle/out/format/outcome --
+-- variant/cycle/out/format/go/outcome --
 passed
--- variant/cycle/out/parse/inputs --
--- variant/cycle/out/parse/outcome --
+-- variant/cycle/out/parse/go/inputs --
+-- variant/cycle/out/parse/go/outcome --
 passed
--- variant/cycle/out/resolve/error.txt --
+-- variant/cycle/out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/resolve/inputs --
+-- variant/cycle/out/resolve/go/inputs --
 error.txt
   in/sheet/A1:1-1
   variant/cycle/in/sheet/B1:1-1
--- variant/cycle/out/resolve/outcome --
+-- variant/cycle/out/resolve/go/outcome --
 passed
 reads circular
 -- variant/missing/about --
@@ -80,102 +80,102 @@ B1 is gone, so A1 refers to a cell that doesn't exist.
 dangling
 -- variant/missing/delete --
 sheet/B1
--- variant/missing/out/calc/error.txt --
+-- variant/missing/out/calc/go/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1*2
--- variant/missing/out/calc/inputs --
+-- variant/missing/out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- variant/missing/out/calc/outcome --
+-- variant/missing/out/calc/go/outcome --
 passed
 reads dangling
--- variant/missing/out/evaluate/outcome --
+-- variant/missing/out/evaluate/go/outcome --
 stopped resolve
--- variant/missing/out/format/formulas.txt --
+-- variant/missing/out/format/go/formulas.txt --
 A1 =B1 * 2
--- variant/missing/out/format/inputs --
+-- variant/missing/out/format/go/inputs --
 formulas.txt
   in/sheet/A1
--- variant/missing/out/format/outcome --
+-- variant/missing/out/format/go/outcome --
 passed
--- variant/missing/out/parse/inputs --
--- variant/missing/out/parse/outcome --
+-- variant/missing/out/parse/go/inputs --
+-- variant/missing/out/parse/go/outcome --
 passed
--- variant/missing/out/resolve/error.txt --
+-- variant/missing/out/resolve/go/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1*2
--- variant/missing/out/resolve/inputs --
+-- variant/missing/out/resolve/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- variant/missing/out/resolve/outcome --
+-- variant/missing/out/resolve/go/outcome --
 passed
 reads dangling
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/out/calc/error.txt --
+-- perturbation/looped/go/out/calc/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/calc/inputs --
+-- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/calc/outcome --
+  perturbation/looped/go/in/sheet/A1:1-1
+-- perturbation/looped/go/out/calc/go/outcome --
 passed
 reads circular
--- perturbation/looped/out/evaluate/outcome --
+-- perturbation/looped/go/out/evaluate/go/outcome --
 stopped resolve
--- perturbation/looped/out/format/formulas.txt --
+-- perturbation/looped/go/out/format/go/formulas.txt --
 A1 =A1
--- perturbation/looped/out/format/inputs --
+-- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/out/format/outcome --
+  perturbation/looped/go/in/sheet/A1
+-- perturbation/looped/go/out/format/go/outcome --
 passed
--- perturbation/looped/out/parse/inputs --
--- perturbation/looped/out/parse/outcome --
+-- perturbation/looped/go/out/parse/go/inputs --
+-- perturbation/looped/go/out/parse/go/outcome --
 passed
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/resolve/inputs --
+-- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/resolve/outcome --
+  perturbation/looped/go/in/sheet/A1:1-1
+-- perturbation/looped/go/out/resolve/go/outcome --
 passed
 reads circular
--- perturbation/renamed/in/sheet/A2 --
+-- perturbation/renamed/go/in/sheet/A2 --
 =B2*2
--- perturbation/renamed/in/sheet/B2 --
+-- perturbation/renamed/go/in/sheet/B2 --
 3
--- perturbation/renamed/delete --
+-- perturbation/renamed/go/delete --
 sheet/A1
 sheet/B1
--- perturbation/renamed/out/calc/inputs --
+-- perturbation/renamed/go/out/calc/go/inputs --
 stdout.txt
   all inputs
--- perturbation/renamed/out/calc/outcome --
+-- perturbation/renamed/go/out/calc/go/outcome --
 passed
--- perturbation/renamed/out/calc/stdout.txt --
+-- perturbation/renamed/go/out/calc/go/stdout.txt --
 ,
 6,3
--- perturbation/renamed/out/evaluate/inputs --
+-- perturbation/renamed/go/out/evaluate/go/inputs --
 values.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
--- perturbation/renamed/out/evaluate/outcome --
+  perturbation/renamed/go/in/sheet/A2
+  perturbation/renamed/go/in/sheet/B2
+-- perturbation/renamed/go/out/evaluate/go/outcome --
 passed
--- perturbation/renamed/out/evaluate/values.txt --
+-- perturbation/renamed/go/out/evaluate/go/values.txt --
 A2 6
 B2 3
--- perturbation/renamed/out/format/formulas.txt --
+-- perturbation/renamed/go/out/format/go/formulas.txt --
 A2 =B2 * 2
--- perturbation/renamed/out/format/inputs --
+-- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/in/sheet/A2
--- perturbation/renamed/out/format/outcome --
+  perturbation/renamed/go/in/sheet/A2
+-- perturbation/renamed/go/out/format/go/outcome --
 passed
--- perturbation/renamed/out/parse/inputs --
--- perturbation/renamed/out/parse/outcome --
+-- perturbation/renamed/go/out/parse/go/inputs --
+-- perturbation/renamed/go/out/parse/go/outcome --
 passed
--- perturbation/renamed/out/resolve/inputs --
--- perturbation/renamed/out/resolve/outcome --
+-- perturbation/renamed/go/out/resolve/go/inputs --
+-- perturbation/renamed/go/out/resolve/go/outcome --
 passed

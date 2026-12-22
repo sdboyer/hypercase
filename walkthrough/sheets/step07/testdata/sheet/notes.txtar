@@ -5,31 +5,31 @@ A note kept beside the cells, in a file that is not a cell.
 remember the milk
 -- flaws --
 malformed
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 notes: not a cell name
   sheet/notes
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
   in/sheet/notes
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 reads malformed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped parse
--- out/parse/error.txt --
+-- out/parse/go/error.txt --
 notes: not a cell name
   sheet/notes
--- out/parse/inputs --
+-- out/parse/go/inputs --
 error.txt
   in/sheet/notes
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
 reads malformed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse
--- perturbation/looped/declined --
+-- perturbation/looped/go/declined --
 the base states malformed, which looped neither gives nor keeps
--- perturbation/renamed/declined --
+-- perturbation/renamed/go/declined --
 the base states malformed, which renamed neither gives nor keeps

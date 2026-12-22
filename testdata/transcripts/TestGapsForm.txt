@@ -3,12 +3,13 @@ $ go test  # judged
           gaps: the section is empty; an input with no known gaps has no gaps section
         Fix the archive by hand.
     testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it:
-          gaps, line 1: the line names echo and has no text: say what is right, and the issue it waits on
-          gaps, line 2: the test's name is followed by more than one space
+          gaps, line 1: the line names echo/go and has no text: say what is right, and the issue it waits on
+          gaps, line 2: the test is followed by more than one space
           gaps, line 3: the line is blank
-          gaps, line 5: lines 4 and 5 both mark the case of echo
-          gaps, line 6: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name
-          gaps, line 7: the line names perturbation/looped echo and has no text: say what is right, and the issue it waits on
+          gaps, line 5: lines 4 and 5 both mark the case of echo/go
+          gaps, line 6: the line starts with "perturbation/Looped/go", which is not perturbation/<name>/<lang> for a perturbation's name and the language of the hypercase that made its variant
+          gaps, line 7: the line names perturbation/looped/go echo/go and has no text: say what is right, and the issue it waits on
+          gaps, line 8: the line starts with "echo", which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go
         Fix the archive by hand.
     testdata/script/empty.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.
     testdata/script/lines.txtar has problems of form, so none of its cases run, and no update writes it. The root-package check reports them.

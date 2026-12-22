@@ -3,37 +3,37 @@ A1 refers to B1048576, on the sheet's last row, which the sheet lacks.
 =B1048576
 -- flaws --
 dangling
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 A1: B1048576 doesn't exist
   sheet/A1:1: =B1048576
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 reads dangling
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1048576
--- out/format/inputs --
+-- out/format/go/inputs --
 formulas.txt
   in/sheet/A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/error.txt --
+-- out/resolve/go/error.txt --
 A1: B1048576 doesn't exist
   sheet/A1:1: =B1048576
--- out/resolve/inputs --
+-- out/resolve/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 reads dangling
--- perturbation/looped/declined --
+-- perturbation/looped/go/declined --
 the base states dangling, which looped neither gives nor keeps
--- perturbation/renamed/declined --
+-- perturbation/renamed/go/declined --
 A1: B1048576 is on the last row, so it can't move down

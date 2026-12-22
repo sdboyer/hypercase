@@ -3,23 +3,23 @@ A quote inside an unquoted field, exported as CSV.
 4,6",=A1+B1
 -- flaws --
 stray-quote
--- out/calc/outcome --
+-- out/calc/go/outcome --
 stopped import
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped import
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped import
--- out/import/error.txt --
+-- out/import/go/error.txt --
 import: line 1: quote inside an unquoted field
   csv/stray-quote.csv:1: 4,6",=A1+B1
--- out/import/inputs --
+-- out/import/go/inputs --
 error.txt
   in/csv/stray-quote.csv:1-1
--- out/import/outcome --
+-- out/import/go/outcome --
 passed
 codes C102
 reads stray-quote
--- out/parse/outcome --
+-- out/parse/go/outcome --
 stopped import
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped import

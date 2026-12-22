@@ -37,7 +37,7 @@ const (
 	// aboutOutcome is the case's outcome, which differs from its golden or
 	// has none.
 	aboutOutcome
-	// aboutOrphan is a file the case commits under out/<test>/ that this
+	// aboutOrphan is a file the case commits under out/<test>/<lang>/ that this
 	// run doesn't produce.
 	aboutOrphan
 	// aboutProductOrphan is a file of a file converter's committed product

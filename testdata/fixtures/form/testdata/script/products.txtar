@@ -3,9 +3,9 @@ Sections under via/ that hold no product's file: one under no converter, one out
 A1 6
 -- via/A1 --
 4
--- via/import/A1 --
+-- via/import/go/A1 --
 4
--- via/import/params/x --
+-- via/import/go/params/x --
 4
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 stale

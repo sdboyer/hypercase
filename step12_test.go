@@ -99,30 +99,30 @@ func TestHypothesis(t *testing.T) {
 	s.contains(u, "--- PASS: TestCorpus/checks/circular", "--- PASS: TestCorpus/checks/circular-stated")
 	s.cat(circularFindings)
 	s.cat(statedFindings)
-	if got, want := string(s.read(circularFindings)), `polarity cells/interest/perturbation/looped: P, by the predicate through parse
+	if got, want := string(s.read(circularFindings)), `polarity cells/interest/perturbation/looped/go: P, by the predicate through parse
 polarity cells/interest: P, by the predicate through parse
-polarity cells/loop/perturbation/looped: P, by the predicate through parse
+polarity cells/loop/perturbation/looped/go: P, by the predicate through parse
 polarity cells/loop: P, stated and by the predicate through parse
-polarity cells/missing/perturbation/looped: P, by the predicate through parse
+polarity cells/missing/perturbation/looped/go: P, by the predicate through parse
 polarity cells/missing: neither, by the predicate through parse
-polarity cells/negative/perturbation/looped: unclassified; converting stopped at parse before the predicate (known gap: cells/negative/perturbation/looped parse)
+polarity cells/negative/perturbation/looped/go: unclassified; converting stopped at parse before the predicate (known gap: cells/negative/perturbation/looped/go parse)
 polarity cells/negative: anti-P, stated; converting stopped at parse before the predicate (known gap: cells/negative parse)
-polarity cells/twice/perturbation/looped: P, by the predicate through parse
+polarity cells/twice/perturbation/looped/go: P, by the predicate through parse
 polarity cells/twice/variant/cycle: P, stated and by the predicate through parse
 polarity cells/twice: anti-P, stated and by the predicate through parse
 violation cells/negative resolve: predicted "passed" for anti-P, stated; committed "stopped parse" (known gap: cells/negative parse)
 `; got != want {
 		t.Errorf("circular's findings are:\n%s\nwant:\n%s", got, want)
 	}
-	if got, want := string(s.read(statedFindings)), `polarity cells/interest/perturbation/looped: unclassified
+	if got, want := string(s.read(statedFindings)), `polarity cells/interest/perturbation/looped/go: unclassified
 polarity cells/interest: unclassified
-polarity cells/loop/perturbation/looped: unclassified
+polarity cells/loop/perturbation/looped/go: unclassified
 polarity cells/loop: P, stated
-polarity cells/missing/perturbation/looped: unclassified
+polarity cells/missing/perturbation/looped/go: unclassified
 polarity cells/missing: unclassified
-polarity cells/negative/perturbation/looped: unclassified
+polarity cells/negative/perturbation/looped/go: unclassified
 polarity cells/negative: anti-P, stated
-polarity cells/twice/perturbation/looped: unclassified
+polarity cells/twice/perturbation/looped/go: unclassified
 polarity cells/twice/variant/cycle: P, stated
 polarity cells/twice: anti-P, stated
 violation cells/negative resolve: predicted "passed" for anti-P, stated; committed "stopped parse" (known gap: cells/negative parse)
@@ -160,12 +160,12 @@ func TestHypothesisViolation(t *testing.T) {
 	s := newSandbox(t, "hypotheses")
 	s.passes(s.update("hyp"))
 	s.commit("the corpus, with resolve refusing a sheet with a cycle")
-	s.fails(s.update("hyp-resolve-accepts"), "out/resolve/error.txt records an error, but the run has none.")
+	s.fails(s.update("hyp-resolve-accepts"), "out/resolve/go/error.txt records an error, but the run has none.")
 	for _, f := range []string{"loop", "interest", "missing", "twice"} {
 		s.edit("testdata/cells/"+f+".txtar", "delete the errors resolve no longer gives", func(a *archive.Archive) {
 			var kept []archive.Section
 			for _, sec := range a.Sections {
-				if !strings.HasSuffix(sec.Name, "out/resolve/error.txt") || strings.Contains(string(sec.Data), "lacks") {
+				if !strings.HasSuffix(sec.Name, "out/resolve/go/error.txt") || strings.Contains(string(sec.Data), "lacks") {
 					kept = append(kept, sec)
 				}
 			}
@@ -178,11 +178,11 @@ func TestHypothesisViolation(t *testing.T) {
 	var added []string
 	for _, v := range []struct{ in, sources string }{
 		{"cells/interest", "by the predicate through parse"},
-		{"cells/interest/perturbation/looped", "by the predicate through parse"},
+		{"cells/interest/perturbation/looped/go", "by the predicate through parse"},
 		{"cells/loop", "stated and by the predicate through parse"},
-		{"cells/loop/perturbation/looped", "by the predicate through parse"},
-		{"cells/missing/perturbation/looped", "by the predicate through parse"},
-		{"cells/twice/perturbation/looped", "by the predicate through parse"},
+		{"cells/loop/perturbation/looped/go", "by the predicate through parse"},
+		{"cells/missing/perturbation/looped/go", "by the predicate through parse"},
+		{"cells/twice/perturbation/looped/go", "by the predicate through parse"},
 		{"cells/twice/variant/cycle", "stated and by the predicate through parse"},
 	} {
 		added = append(added,
@@ -210,14 +210,14 @@ func TestHypothesisPair(t *testing.T) {
 	s := newSandbox(t, "hypotheses")
 	s.passes(s.update("hyp"))
 	s.commit("the corpus, with format running on every sheet with a formula")
-	s.fails(s.update("hyp-format-skips"), "perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself")
+	s.fails(s.update("hyp-format-skips"), "perturbation/looped/go/out/format/go/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself")
 	for _, f := range []string{"loop", "interest", "missing", "twice"} {
-		s.edit("testdata/cells/"+f+".txtar", "delete what format no longer writes", drop("perturbation/looped/out/format/"))
+		s.edit("testdata/cells/"+f+".txtar", "delete what format no longer writes", drop("perturbation/looped/go/out/format/go/"))
 	}
 	s.passes(s.update("hyp-format-skips"))
 	s.commit("format skips a sheet whose first formula refers to itself")
 	diffHas(t, s.findingsDiff(), []string{
-		`violation cells/twice/perturbation/looped format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed "passed", and this input "skipped a cell refers to itself"`,
+		`violation cells/twice/perturbation/looped/go format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed "passed", and this input "skipped a cell refers to itself"`,
 	}, nil)
 	s.done()
 }
@@ -237,8 +237,8 @@ func TestHypothesisProvenance(t *testing.T) {
 	s.passes(s.update("hyp"))
 	s.commit("the corpus, with parse reading every reference")
 	stated := s.read(statedFindings)
-	s.fails(s.update("hyp-parse-drops"), "out/resolve/error.txt records an error, but the run has none.")
-	s.edit(interest, "delete the error resolve no longer gives", drop("out/resolve/error.txt"))
+	s.fails(s.update("hyp-parse-drops"), "out/resolve/go/error.txt records an error, but the run has none.")
+	s.edit(interest, "delete the error resolve no longer gives", drop("out/resolve/go/error.txt"))
 	s.passes(s.update("hyp-parse-drops"))
 	s.commit("parse drops a reference a * follows")
 	diffHas(t, s.findingsDiff(),
@@ -359,7 +359,7 @@ func TestHypothesisFailures(t *testing.T) {
 	r := s.normal("hyp-looped-fails")
 	s.fails(r,
 		"looped failed on the base: looped: can't loop",
-		"the hypothesis circular fails: the predicate didn't classify cells/interest/perturbation/looped, cells/loop/perturbation/looped, cells/missing/perturbation/looped, cells/negative/perturbation/looped and cells/twice/perturbation/looped: their subtests ran, and ended before the predicate could. Fix what the subtests report.\nAn update writes no findings.")
+		"the hypothesis circular fails: the predicate didn't classify cells/interest/perturbation/looped/go, cells/loop/perturbation/looped/go, cells/missing/perturbation/looped/go, cells/negative/perturbation/looped/go and cells/twice/perturbation/looped/go: their subtests ran, and ended before the predicate could. Fix what the subtests report.\nAn update writes no findings.")
 	s.lacks(r, "--- SKIP: TestCorpus/checks/circular")
 	for _, tt := range []struct{ reg, want string }{
 		{"hyp-predicate-errs", "the hypothesis circular fails: its predicate can't classify every input:\n  on cells/interest, the predicate through parse failed: can't follow the cycle\n"},
@@ -401,7 +401,7 @@ func TestHypothesisFailures(t *testing.T) {
 	s.cat(circularFindings)
 	got := string(s.read(circularFindings))
 	for _, want := range []string{
-		"polarity cells/loop/perturbation/looped: P, by the predicate\n",
+		"polarity cells/loop/perturbation/looped/go: P, by the predicate\n",
 		"polarity cells/twice: anti-P, stated and by the predicate\n",
 		// The predicate over the corpus type reads negative, where parse stops.
 		"polarity cells/negative: anti-P, stated and by the predicate\n",
@@ -426,7 +426,7 @@ func TestHypothesisRunFilter(t *testing.T) {
 	s.passes(r)
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/circular",
-		"the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
+		"the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped/go, cells/loop, cells/loop/perturbation/looped/go, cells/missing, cells/missing/perturbation/looped/go, cells/negative and cells/negative/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
 		"--- PASS: TestCorpus/checks/circular-stated")
 	s.passes(s.update("hyp", "-test.run=TestCorpus/(cells|checks)/(twice|circular)"))
 	s.same(circularFindings, findings)
@@ -434,7 +434,7 @@ func TestHypothesisRunFilter(t *testing.T) {
 	s.passes(r)
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/circular",
-		"the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
+		"the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.",
 		"--- PASS: TestCorpus/checks/circular-stated")
 	s.passes(s.update("hyp", "-test.skip=TestCorpus/cells/negative"))
 	s.same(circularFindings, findings)
@@ -627,7 +627,7 @@ func TestHypothesisShared(t *testing.T) {
 	s.passes(r)
 	s.contains(r,
 		"--- SKIP: TestCorpus/checks/loops",
-		"the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.")
+		"the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped/go didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.")
 	loops := s.read("b/testdata/checks/loops.txt")
 	r = s.run("b", "hyp-b-looped-fails", true)
 	s.passes(r)
