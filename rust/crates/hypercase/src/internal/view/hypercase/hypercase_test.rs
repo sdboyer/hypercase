@@ -69,7 +69,7 @@ fn fails(mut c: Case) -> Case {
     c
 }
 
-/// The case, a known gap the gaps line of the text marks.
+/// The case, a known gap the gap of the text marks.
 fn known(mut c: Case, gap: &str) -> Case {
     c.known_gap = true;
     c.gap = text(gap);
@@ -200,7 +200,7 @@ pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -
 /// nor a declined section is there. loop has only its base, and looped
 /// declined it. empty's base is malformed, so converting stops at parse, and
 /// looped and renamed declined it for one reason. The grid corpus's wide
-/// has a gaps line on an evaluate case that doesn't exist. One package,
+/// has a gap on an evaluate case that doesn't exist. One package,
 /// sheets, owns the perturbations. Go: sheets.
 pub(crate) fn sheets() -> Model {
     Model {
@@ -994,7 +994,7 @@ fn opens(standing: &str, reason: &str) -> Member {
 /// skipped by the probe, declined, with no outcome, or unreached, by type or
 /// because the test doesn't run over the corpus; with the cases counted and
 /// marked, and the n/a counted apart; a variant with no outcome with the
-/// text of the gaps line that marks it; and each but a case and an n/a,
+/// text of the gap that marks it; and each but a case and an n/a,
 /// which a page opens, with a key of its standing and reason, so two
 /// perturbations that declined the base for one reason share one; a case
 /// whose test failed or panicked marks its hypercase failed.
@@ -2072,7 +2072,7 @@ fn test_compare_now_declined() {
     );
 }
 
-/// Go: TestCompareGaps. A gaps line whose text changed is a member change,
+/// Go: TestCompareGaps. A gap whose text changed is a member change,
 /// on a case that exists and on one it marks that doesn't, with its links;
 /// one whose links alone changed is none.
 #[test]
@@ -2145,7 +2145,7 @@ fn test_compare_gaps() {
     let ch = compare(&sheets(), &head, &[]);
     assert!(
         ch.hypercases.is_empty(),
-        "a gaps line whose links alone changed: {:?}, want no change",
+        "a gap whose links alone changed: {:?}, want no change",
         ch.hypercases
     );
 }
@@ -2273,11 +2273,10 @@ fn test_new_matrix_mixed_paths() {
     }
 }
 
-/// Go: TestNewMatrixStrayGap. A gaps line in one input's archive under a
+/// Go: TestNewMatrixStrayGap. A gap in one input's archive under a
 /// test that doesn't run over its corpus, or that no registry lists,
 /// reaches that input alone; the corpus's other inputs stay unreached. The
-/// loader gives a test no registry lists the corpora its cases and gaps
-/// lines name.
+/// loader gives a test no registry lists the corpora its cases and gaps name.
 #[test]
 fn test_new_matrix_stray_gap() {
     let mut model = sheets();
@@ -2352,7 +2351,7 @@ fn test_new_matrix_stray_gap() {
 }
 
 /// Go: TestNewMatrixOpens. A page opens an input's case, one the probe
-/// skipped, and a stopped one that a gaps line marks or that has files,
+/// skipped, and a stopped one that a gap marks or that has files,
 /// each apart; other stopped cases show as one.
 #[test]
 fn test_new_matrix_opens() {
@@ -2396,7 +2395,7 @@ fn test_new_matrix_opens() {
             && h.key.is_empty()
             && h.standing == STAND_STOPPED
             && h.reason == "parse",
-        "empty × evaluate, its base stopped at parse with a gaps line: {h:?}, want no key, and stopped at parse"
+        "empty × evaluate, its base stopped at parse with a gap: {h:?}, want no key, and stopped at parse"
     );
     let h = hypercase(&mx, LOOP_A, "format");
     assert!(

@@ -112,8 +112,6 @@ Go's toy no longer has, so that its line is removed. The parts are:
 - `C9`: the language of the hypercase that runs a test, which Go writes
   in the names of a case's sections, in gaps and addresses, and in its
   registries, format 17.
-- `C10`: the word gap in messages, reports and the command's help, where
-  Rust says gaps line.
 - `C11`: one definition of each place where hypercase reads or writes a
   file, registries written only where readers look for them, and
   hypercase's own corpus.

@@ -264,15 +264,15 @@ fn md_report() -> Report {
     }
 }
 
-/// Go: TestWriteMarkdown. The Markdown report opens with the state, the
-/// link to the view and the revisions, a revision named by its hash shown
-/// by its commit alone, and follows with the details' sections, each
-/// folded: the cases the run fails at B, the known gaps closed, the changed
-/// findings, the problems at B, then those at A, which the state names for
-/// A, the ranked changes to the cases at A, each case a list item with its
-/// files' paths and line counts, and last the cases that appeared. A gaps
-/// line on a case whose test passed is labelled a closed gap, one on a
-/// case that ran nothing a misplaced gaps line, and any other a known gap.
+/// Go: TestWriteMarkdown. The Markdown report opens with the state, the link to
+/// the view and the revisions, a revision named by its hash shown by its commit
+/// alone, and follows with the details' sections, each folded: the cases the
+/// run fails at B, the known gaps closed, the changed findings, the problems at
+/// B, then those at A, which the state names for A, the ranked changes to the
+/// cases at A, each case a list item with its files' paths and line counts, and
+/// last the cases that appeared. A gap on a case whose test passed is labelled
+/// a closed gap, one on a case that ran nothing a misplaced gap, and any other
+/// a known gap.
 #[test]
 fn test_write_markdown() {
     let got = markdown(&md_report(), &opts("https://example.com/view.html"));
@@ -308,7 +308,7 @@ fn test_write_markdown() {
         "  - Its inputs file changed\n",
         "\n**disappeared: 1**\n\n",
         "- `sheet/blank` `format`: `skipped no formulas`\n",
-        "  - Misplaced gaps line: Waits on sheets\\#5\\.\n",
+        "  - Misplaced gap: Waits on sheets\\#5\\.\n",
         "\n**bytes changed: 1**\n\n",
         "- `sheet/loop` `calc`: `passed; codes S201`\n",
         "  - Known gap: Waits on sheets\\#4\\.\n",
@@ -767,7 +767,7 @@ fn test_write_markdown_no_file_lines() {
     }
 }
 
-/// Go: TestWriteMarkdownAppearedStates. An appeared case that no gaps line
+/// Go: TestWriteMarkdownAppearedStates. An appeared case that no gap
 /// marks is listed by its test, with its outcome's state where that isn't
 /// passed, so a new input that stops at a converter reads otherwise than
 /// one whose cases all pass, though its outcomes are left out.

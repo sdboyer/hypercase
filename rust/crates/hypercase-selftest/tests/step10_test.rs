@@ -317,10 +317,10 @@ fn test_chain_expected_errors() {
         );
 
         // Converting stops before unclosed's evaluate, so its case runs
-        // nothing: a gaps line that marks it marks a case with no verdict.
+        // nothing: a gap that marks it marks a case with no verdict.
         s.edit(
             PRICES,
-            "a gaps line marks unclosed's evaluate",
+            "a gap marks unclosed's evaluate",
             insert(
                 "variant/unclosed/gaps",
                 "evaluate The importer reads a quote to the line's end. Waits on sheets#9.\n",
@@ -1625,7 +1625,7 @@ fn test_chain_declined() {
     });
 }
 
-/// A gaps line that marks a file converter's case marks its product with
+/// A gap that marks a file converter's case marks its product with
 /// its files. No update writes either; one whose product changed writes the
 /// cases past it from the new product, which then fail in normal runs until
 /// the known gap is resolved. Here import's test fails on names, which has
@@ -1634,12 +1634,12 @@ fn test_chain_declined() {
 fn test_chain_known_gap() {
     run("TestChainKnownGap", || {
         let mut s = sandbox("TestChainKnownGap", "chain");
-        let gaps_line = "import The importer names a file error.txt. Waits on sheets#9.";
+        let gap_text = "import The importer names a file error.txt. Waits on sheets#9.";
         s.edit(
             NAMES,
-            "a gaps line marks import's case, whose test fails on names",
+            "a gap marks import's case, whose test fails on names",
             |a| {
-                insert("gaps", &format!("{gaps_line}\n"), "in/")(a);
+                insert("gaps", &format!("{gap_text}\n"), "in/")(a);
                 insert("in/import/fail-on", "not an error\n", "in/import/out/")(a);
             },
         );
@@ -1669,7 +1669,7 @@ fn test_chain_known_gap() {
             set("in/import/out/inputs/x", "another tree named inputs\n"),
         );
         let changed = format!(
-            "gaps, line 1, marks the case: \"{gaps_line}\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
+            "gaps, line 1, marks the case: \"{gap_text}\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
         );
         let n = s.normal("chain", &[]);
         s.fails(&n, &[&changed]);
@@ -1724,7 +1724,7 @@ fn test_chain_known_gap() {
 const EMPTY: &str = "testdata/export/empty.txtar";
 const GAP_NOTE: &str = "The cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.";
 
-/// Has a gaps line mark import's case, whose test fails on empty, through
+/// Has a gap mark import's case, whose test fails on empty, through
 /// its import/errorf.
 fn mark_gap(a: &mut Archive) {
     insert(
@@ -1763,7 +1763,7 @@ fn test_chain_known_gap_outcome_a_product_to_an_error() {
         let mut s = sandbox("TestChainKnownGapOutcome/a_product_to_an_error", "chain");
         s.edit(
             EMPTY,
-            "a gaps line marks import's case, whose test fails on empty",
+            "a gap marks import's case, whose test fails on empty",
             mark_gap,
         );
         let r = s.update("chain", &[]);
@@ -1820,7 +1820,7 @@ fn test_chain_known_gap_outcome_an_error_to_a_product() {
         let mut s = sandbox("TestChainKnownGapOutcome/an_error_to_a_product", "chain");
         s.edit(
             EMPTY,
-            "a gaps line marks import's case, whose test fails on empty, on which import errs, as it says",
+            "a gap marks import's case, whose test fails on empty, on which import errs, as it says",
             |a| {
                 mark_gap(a);
                 import_errs_on_empty(a);
@@ -1981,7 +1981,7 @@ fn test_chain_held_back() {
 }
 
 /// A file converter's known gap whose run differs, and that an update
-/// couldn't write even with no gaps line, keeps the update from writing the
+/// couldn't write even with no gap, keeps the update from writing the
 /// cases past it, so it doesn't say an update writes them.
 #[test]
 fn test_chain_known_gap_unwritable() {
@@ -1991,7 +1991,7 @@ fn test_chain_known_gap_unwritable() {
         s.passes(&r);
         s.edit(
             QUOTED,
-            "a gaps line marks import's case, import now errs on quoted, and the renderer panics on its error",
+            "a gap marks import's case, import now errs on quoted, and the renderer panics on its error",
             |a| {
                 insert(
                     "gaps",
@@ -2007,7 +2007,7 @@ fn test_chain_known_gap_unwritable() {
         s.fails(
             &u,
             &[
-                "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.",
+                "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.",
                 "The case of the converter import, on parse's path",
             ],
         );

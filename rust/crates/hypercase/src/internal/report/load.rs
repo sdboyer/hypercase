@@ -60,7 +60,7 @@ pub(super) struct Snapshot {
     /// The names of the converters some registry declares that no registry
     /// owns, which skip nothing, as every converter.
     pub(super) used_converters: BTreeSet<String>,
-    /// The text of the gaps line that marks a case.
+    /// The text of the gap that marks a case.
     pub(super) gaps: BTreeMap<CaseKey, Vec<u8>>,
     /// Where that line is, as a problem names it.
     pub(super) gap_at: BTreeMap<CaseKey, String>,
@@ -374,19 +374,19 @@ impl Snapshot {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Verdict {
     /// The run fails the case: its outcome says failed or panicked, the
-    /// test's own verdict, and no gaps line marks it; it says skipped under
+    /// test's own verdict, and no gap marks it; it says skipped under
     /// a test that skips nothing, which the run runs and which can't keep
-    /// that outcome, whether or not a gaps line marks it; or it is closed.
+    /// that outcome, whether or not a gap marks it; or it is closed.
     pub(super) fails: bool,
-    /// A gaps line marks the case and its test passed, so the gap is
-    /// closed, and the run fails the case until the line goes.
+    /// A gap marks the case and its test passed, so the gap is
+    /// closed, and the run fails the case until the gap is removed.
     pub(super) closed: bool,
-    /// The case is a known gap: a gaps line marks a case the run runs, and
+    /// The case is a known gap: a gap marks a case the run runs, and
     /// judges failed, its test's failure known to be wrong.
     pub(super) known_gap: bool,
-    /// A gaps line marks a case that ran nothing, which the run refuses: one
-    /// the probe skipped, or where converting stopped. Such a line neither
-    /// fails the case nor makes it a known gap.
+    /// A gap marks a case that ran nothing, which the run refuses: one the
+    /// probe skipped, or where converting stopped. Such a gap neither fails
+    /// the case nor makes it a known gap.
     pub(super) misplaced: bool,
 }
 

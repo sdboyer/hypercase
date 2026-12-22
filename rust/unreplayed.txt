@@ -1,9 +1,9 @@
 TestChecksListCorpora C13
 TestGoModInCorpusDir C13
 TestKnownGapStaleReads C12
-TestMarkedRanNothing-stopped C10
+TestMarkedRanNothing-stopped C9
 TestOtherLanguageSections C9
 TestReadsStated C12
-TestRootCheckUsedPath-a_gives_up_parse C10
+TestRootCheckUsedPath-a_gives_up_parse C9
 TestRunListsCorpora C13
 TestTRunOffGoroutine form hypercase's T has no run, as its compile_fail doctest shows, so no test can call it from a thread of its own

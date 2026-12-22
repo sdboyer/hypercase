@@ -220,7 +220,7 @@ fn ref_lead(data: &[u8]) -> bool {
     letters > 0 && digits > 0 && data[letters + digits..].starts_with(b": ")
 }
 
-/// Requires every error.txt to start with the cell it is about, as "A1: ". A case a gaps line marks is excused. Each such case
+/// Requires every error.txt to start with the cell it is about, as "A1: ". A case a gap marks is excused. Each such case
 /// is a finding, with its gap, whatever its outcome, so the findings
 /// record every case's Gap. Go: locatedCheck.
 pub fn located_check() -> Check {
@@ -346,8 +346,8 @@ pub fn path_mutating_check() -> Check {
 }
 
 /// Lists what a page made of evaluate's cases that ran shows. It leaves out
-/// each case a gaps line marks, and each case built through a converter's
-/// case a gaps line marks: the line marks the converter's case, and the
+/// each case a gap marks, and each case built through a converter's
+/// case a gap marks: the line marks the converter's case, and the
 /// converter's product still reaches the cases past it, which may be built
 /// on what the gap says is wrong. Go: pageCheck.
 pub fn page_check() -> Check {

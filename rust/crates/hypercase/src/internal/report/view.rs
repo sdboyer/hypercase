@@ -488,7 +488,7 @@ fn raw_id(corpus: &str) -> String {
 }
 
 /// Every test the registries list, a converter that packages only use among
-/// them, and every test a case or a gaps line names that none lists, by
+/// them, and every test a case or a gap names that none lists, by
 /// name, with whether the project of the registry that declares each
 /// supplies Codes, and each suite that consumes the raw input view of its
 /// one corpus, with that corpus. A test that more than one registry claims
@@ -521,7 +521,7 @@ fn view_tests(
             });
         }
     }
-    // The corpora whose cases or gaps lines name a test.
+    // The corpora whose cases or gaps name a test.
     let mut named: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for k in s.cases.keys().chain(s.gaps.keys()) {
         named.entry(&k.test).or_default().insert(&k.c.corpus);
@@ -858,12 +858,12 @@ fn view_corpora(
     out
 }
 
-/// A problem for each case that a gaps line marks and that ran nothing,
-/// which the run refuses ([`Verdict::misplaced`](super::load::Verdict)):
-/// one the probe skipped, or where converting stopped. They come by where
-/// the line is, then by the case's address, since a `variant/*` line marks
-/// the cases of several variants. The report and the view each list them
-/// with the snapshot's problems. Go: misplacedGaps.
+/// A problem for each case that a gap marks and that ran nothing, which the
+/// run refuses ([`Verdict::misplaced`](super::load::Verdict)): one the
+/// probe skipped, or where converting stopped. They come by where the gap
+/// is, then by the case's address, since a `variant/*` gap marks the cases
+/// of several variants. The report and the view each list them with the
+/// snapshot's problems. Go: misplacedGaps.
 pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
     let mut out = Vec::new();
     for (ck, r#where) in &s.gap_at {
@@ -889,7 +889,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
             at: s.rev.name.clone(),
             r#where: r#where.clone(),
             msg: format!(
-                "the line marks {} under {}, and {why}, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.",
+                "the line marks {} under {}, and {why}, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.",
                 ck.c, ck.test
             ),
             case: format!("{}#{}", ck.c, ck.test),
@@ -903,7 +903,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
 }
 
 /// An input's row of its corpus's matrix, with a case for each of the
-/// tests `names` that exists or that a gaps line marks. Go: viewRow.
+/// tests `names` that exists or that a gap marks. Go: viewRow.
 fn view_row(
     s: &Snapshot,
     k: &InputKey,

@@ -398,7 +398,7 @@ pub(super) fn excerpt_lines(
 impl Snapshot {
     /// Why lines of a section that a case's ranges point at may not be the
     /// ones the case read, where the report can tell from the revision's
-    /// files, or empty: past a file converter whose case a gaps line marks
+    /// files, or empty: past a file converter whose case a gap marks
     /// while it has committed files, whose product stays as committed while
     /// the cases past it run on what the converter makes now; and in the
     /// own inputs of a perturbation's variant that no registry owns, which
@@ -432,7 +432,7 @@ impl Snapshot {
             };
             if self.gaps.contains_key(&ck) && self.cases.contains_key(&ck) {
                 return format!(
-                    "The case of {converter} that makes these lines has committed files, and a gaps line marks it, so they stay as committed while the cases past it run on what {converter} makes now, and they may not be the lines this case read."
+                    "The case of {converter} that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what {converter} makes now, and they may not be the lines this case read."
                 );
             }
         } else if let Some((InputKind::Perturbation, name)) = input

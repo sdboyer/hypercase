@@ -10,10 +10,10 @@ use crate::archive::View;
 use crate::internal::diff;
 use crate::internal::registry::{self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type};
 
-/// Go: TestChangeClosedGap. A changed case that a gaps line marks at A, and
-/// that no line marks at B, whose outcome there says passed, shows A's line
-/// as the gap the change closed, with its link, and no gap at B. The test
-/// compares the whole change, so the line is in `closed` and nowhere else.
+/// Go: TestChangeClosedGap. A changed case that a gap marks at A, and that
+/// no gap marks at B, whose outcome there says passed, shows A's gap as the
+/// gap the change closed, with its link, and no gap at B. The test compares
+/// the whole change, so the gap is in `closed` and nowhere else.
 #[test]
 fn test_change_closed_gap() {
     let a = closing_at(
@@ -35,7 +35,7 @@ fn test_change_closed_gap() {
     };
     assert!(
         a.gaps.len() == 1 && a.gaps.contains_key(&marked),
-        "at a, the gaps lines mark {:?}, not negative's parse case alone",
+        "at a, the gaps mark {:?}, not negative's parse case alone",
         a.gaps.keys().collect::<Vec<_>>()
     );
     let (links, bad) = new_linker(&b.links);
@@ -298,12 +298,11 @@ fn test_describe_outputs_of_one_pattern() {
 }
 
 /// Go: TestChangeGapClosed. A changed case whose test passes at B under a
-/// gaps line has the line as its gap, marked closed, as the shared
-/// judgement says; one that ran nothing at B has it marked misplaced; and
-/// one whose test fails under the line has it as a known gap, marked
-/// neither. So does one skipped under parse, which has no probe, though the
-/// run fails it, so it is no known gap: a gap of this package's, #136,
-/// which this row records.
+/// gap has the gap marked closed, as the shared judgement says; one that
+/// ran nothing at B has it marked misplaced; and one whose test fails under
+/// the gap has it as a known gap, marked neither. So does one skipped under
+/// parse, which has no probe, though the run fails it, so it is no known
+/// gap: a gap of this package's, #136, which this row records.
 #[test]
 fn test_change_gap_closed() {
     const HEAD: &str = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n";

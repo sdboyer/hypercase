@@ -41,7 +41,7 @@ fn test_root_check_removed_suite() {
         let before = s.read(TWICE);
         let r = s.run("b", "pkg-b-gone", true, &[]);
         s.passes(&r);
-        let want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the workspace root. It removes shout's sections from every archive under the workspace-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
+        let want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test shout at the workspace root. It removes shout's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[want]);
         let r = s.update("pkg-a", &[]);
@@ -120,11 +120,11 @@ fn test_root_check_removed_suite_spaced() {
     });
 }
 
-/// A removed suite's sections, in a case a gaps line marks. Strip leaves a
-/// marked case's sections, so the message says to remove the line before
-/// the strip. Strip run with the line still there leaves the sections, and
-/// the check still fails on them; once the line is gone, strip and the
-/// update leave the check passing.
+/// A removed suite's sections, in a case a gap marks. Strip leaves a marked
+/// case's sections, so the message says to remove the gap before the strip.
+/// Strip run with the gap still there leaves the sections, and the check
+/// still fails on them; once the gap is gone, strip and the update leave
+/// the check passing.
 #[test]
 fn test_root_check_removed_suite_marked() {
     run("TestRootCheckRemovedSuiteMarked", || {
@@ -133,7 +133,7 @@ fn test_root_check_removed_suite_marked() {
         s.passes(&r);
         s.edit(
             TWICE,
-            "a gaps line marks shout's case",
+            "a gap marks shout's case",
             insert(
                 "gaps",
                 "shout Prints A1 as SIX. Waits on sheets#15.\n",
@@ -141,18 +141,18 @@ fn test_root_check_removed_suite_marked() {
             ),
         );
         let line = "testdata/script/twice.txtar: gaps, line 1, names shout, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line.";
-        let want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the workspace root. It removes shout's sections from every archive under the workspace-root corpus, but those of cases a gaps line marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
+        let want = "testdata/script/twice.txtar: no registry claims out/shout/inputs, out/shout/outcome and out/shout/values.txt: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test shout at the workspace root. It removes shout's sections from every archive under the workspace-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
         let cmd = s.printed_strip(&r, &["--test", "shout"]);
         let args: Vec<&str> = cmd.iter().map(String::as_str).collect();
 
-        // Strip, with the line still there, leaves the sections.
+        // Strip, with the gap still there, leaves the sections.
         let r = s.strip(&args);
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/script/twice.txtar: left the case shout, which gaps line 1 marks; hypercase strip --test shout --gaps strips it, and shout's other marked cases\n"],
+            &["testdata/script/twice.txtar: left the case shout, which the gap on line 1 of gaps marks; hypercase strip --test shout --gaps strips it, and shout's other marked cases\n"],
         );
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
@@ -174,18 +174,18 @@ fn test_root_check_removed_suite_marked() {
     });
 }
 
-/// A via/ of no test, in a case a gaps line marks. No registry says the
-/// test is no file converter, so strip reads the via/ as part of the marked
-/// case and leaves it, and the message says to remove the line before the
-/// strip, as for a removed suite's sections. Once the line is gone, strip
-/// and the update leave the check passing.
+/// A via/ of no test, in a case a gap marks. No registry says the test is
+/// no file converter, so strip reads the via/ as part of the marked case
+/// and leaves it, and the message says to remove the gap before the strip,
+/// as for a removed suite's sections. Once the gap is gone, strip and the
+/// update leave the check passing.
 #[test]
 fn test_root_check_via_marked() {
     run("TestRootCheckViaMarked", || {
         let mut s = sandbox("TestRootCheckViaMarked", "shared");
         s.edit(
             TWICE,
-            "a product no file converter makes, in a case a gaps line marks",
+            "a product no file converter makes, in a case a gap marks",
             |a| {
                 insert(
                     "gaps",
@@ -196,18 +196,18 @@ fn test_root_check_via_marked() {
             },
         );
         let line = "testdata/script/twice.txtar: gaps, line 1, names nobody, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line.";
-        let want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file converter named nobody runs over the corpus script.\nIf a file converter should write them, register it. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the workspace root.";
+        let want = "testdata/script/twice.txtar: no registry claims via/nobody/script/A1: no file converter named nobody runs over the corpus script.\nIf a file converter should write them, register it. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --test nobody at the workspace root.";
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
         let cmd = s.printed_strip(&r, &["--test", "nobody"]);
         let args: Vec<&str> = cmd.iter().map(String::as_str).collect();
 
-        // Strip, with the line still there, leaves the section.
+        // Strip, with the gap still there, leaves the section.
         let r = s.strip(&args);
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/script/twice.txtar: left the case nobody, which gaps line 1 marks; "],
+            &["testdata/script/twice.txtar: left the case nobody, which the gap on line 1 of gaps marks; "],
         );
         let r = s.normal("pkg-a", &[]);
         s.fails(&r, &[line, want]);
@@ -348,7 +348,7 @@ fn test_root_check_stale_entries() {
 }
 
 /// A package checks its cases against the flaws an input states and the
-/// gaps lines naming its own tests, and leaves the rest to the package
+/// gaps naming its own tests, and leaves the rest to the package
 /// that registers them.
 #[test]
 fn test_statements_of_another_package() {
@@ -362,7 +362,7 @@ fn test_statements_of_another_package() {
         s.write(
             "testdata/script/gapped.txtar",
             b"shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n",
-            "a gaps line naming b's test, whose case now differs",
+            "a gap naming b's test, whose case now differs",
         );
         // b's update writes loop's case, and fails on its known gap, as
         // committed.
@@ -395,7 +395,7 @@ fn test_root_check_archives() {
         s.write(
             "testdata/script/loopy.txtar",
             b"An input that states a flaw nothing declares.\n-- in/do/out/values.txt --\nA1 6\n-- flaws --\nloopy\n-- gaps --\nformat A1 prints as =6. Waits on sheets#8.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/inputs --\n-- out/shout/outcome --\npassed\n",
-            "an input with a flaw and a gaps line nothing declares",
+            "an input with a flaw and a gap nothing declares",
         );
         s.write(
             "testdata/script/typo.txtar",

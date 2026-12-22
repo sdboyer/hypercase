@@ -147,7 +147,7 @@ pub fn edits_of(l: &[GridEdit], prefixes: &[&str]) -> Vec<GridEdit> {
         .collect()
 }
 
-/// A gap marks a test's case of a grid's base with a gaps line, in the
+/// A gap marks a test's case of a grid's base with a gap, in the
 /// grid's prep, before the first update, which writes the case, a known
 /// gap: its test fails on the base, through the fail-on instruction at the
 /// section `at`, whose text a file the test reads contains. The
@@ -632,7 +632,7 @@ pub fn closing_pairs() -> (Vec<ClosingPair>, Vec<String>) {
         (
             "gap",
             vec!["runs-another"],
-            "a gaps line's note is of a case that ran nothing, which the update never runs on another value",
+            "a gap's note is of a case that ran nothing, which the update never runs on another value",
         ),
         (
             "probeFault",
@@ -1242,7 +1242,7 @@ impl<'a> Judge<'a> {
     }
 
     /// Whether the last file converter on a case's path, the one whose
-    /// product the case's ranges name, has a case that a gaps line marks
+    /// product the case's ranges name, has a case that a gap marks
     /// and that has committed files in the update, in any package: the
     /// archive then keeps the converter's committed product, and the case's
     /// view is what the converter made. Go: gapOnPath.
@@ -1397,7 +1397,7 @@ fn case_at(prefix: &str, test: &str) -> CaseAt {
     }
 }
 
-/// Whether a gaps line marks a case, by its input's prefix and its test,
+/// Whether a gap marks a case, by its input's prefix and its test,
 /// as the judge reads the gaps itself, apart from the archive package: the
 /// base's gaps marks the base's cases and, with lines that start with
 /// `perturbation/<name>`, a perturbation's variant's, and a hand-written
@@ -1434,7 +1434,7 @@ pub fn view_files(view: &View) -> Result<BTreeMap<String, String>, String> {
 /// product's, `<prefix>via/<converter>/`; otherwise in/, or the input's own
 /// `<prefix>in/`. The section holds the bytes the view had at its path, and
 /// the range's lines are lines of them, unless the update left the section
-/// as it was: past a file converter whose case a gaps line marks while it
+/// as it was: past a file converter whose case a gap marks while it
 /// has committed files, `gap_past`, or in the own in/ of a perturbation's
 /// variant no package owns, `unowned`. Go: inputsHeld.
 pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) -> String {
@@ -2169,7 +2169,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             louder_c.clone(),
         ]),
     );
-    // gap-<test>: a gaps line marks a case of import, or past it,
+    // gap-<test>: a gap marks a case of import, or past it,
     // whose test fails on the base's b1, which the doubled variant and
     // louder's change.
     let chain_gaps = |test: &str| match test {
@@ -2208,7 +2208,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             ]),
         );
     }
-    // gap-outcome-<test>: a gaps line marks a case that commits no
+    // gap-outcome-<test>: a gap marks a case that commits no
     // outcome.
     for test in ["evaluate", "import"] {
         let mut g = chain.clone();
@@ -2274,7 +2274,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         twice.clone(),
         cross(&[twice_f.clone(), twice_c.clone()]),
     );
-    // chain-twice-gap-<test>: a gaps line marks a case of export,
+    // chain-twice-gap-<test>: a gap marks a case of export,
     // or past it, whose test fails on the grid's A1, which T7 changes.
     let twice_gaps = |test: &str| match test {
         "export" => Gap {
@@ -2358,7 +2358,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         cs.clone(),
         cross(&[cs_f.clone(), cs_c.clone()]),
     );
-    // chain-shared-gap-evaluate: a gaps line marks evaluate's case,
+    // chain-shared-gap-evaluate: a gap marks evaluate's case,
     // whose test fails on the base's a1.
     let mut cs_gap = cs;
     cs_gap.prep = Some(

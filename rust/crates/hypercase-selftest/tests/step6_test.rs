@@ -221,7 +221,7 @@ fn test_two_orders() {
 
 /// A converter's test judges its case as a suite's does, and a case before
 /// which converting stopped runs no test. The update writes no case whose
-/// test fails or panics, but one a gaps line marks.
+/// test fails or panics, but one a gap marks.
 #[test]
 fn test_converter_errors() {
     run("TestConverterErrors", || {
@@ -422,7 +422,7 @@ fn test_two_corpus_types() {
 /// A converter that returns no product and no error fails at its own case,
 /// and converting stops there, before the tests over its product, whose
 /// type is an interface: a suite with a probe, and a converter. Its case
-/// fails whether or not a gaps line marks it: it has no outcome, so no
+/// fails whether or not a gap marks it: it has no outcome, so no
 /// verdict to mark.
 ///
 /// A converter's run here returns its product or an error, so it can't
@@ -437,7 +437,7 @@ fn test_converter_no_product() {
         let no_product = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.";
         let none_msg = format!("script/none: pick returns no product.\n{no_product}");
         let marked_msg = format!(
-            "script/marked: pick returns no product, and a gaps line marks its case.\n{no_product}"
+            "script/marked: pick returns no product, and a gap marks its case.\n{no_product}"
         );
         let want = [
             none_msg.as_str(),

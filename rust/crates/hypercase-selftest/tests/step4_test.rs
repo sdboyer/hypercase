@@ -360,7 +360,7 @@ fn test_known_gap_changes() {
         s.write(
             "testdata/script/negative.txtar",
             no_gap.as_bytes(),
-            "remove the gaps line",
+            "remove the gap",
         );
         let r = s.normal("judged", &["script/negative/"]);
         s.fails(
@@ -407,11 +407,11 @@ fn test_known_gap_changes() {
 }
 
 /// TestUndecidedCase: a case whose test passes, and whose right behavior
-/// waits on a decision, takes a gaps line once its input states a flaw its
-/// test reads, and its files are written again; the line then marks it as
-/// a known gap, and withdrawing the flaw closes the gap. A line alone, or
-/// with a flaw no test reads, is closed at once, and one on the case's
-/// files from when it passed fails as a known gap that differs.
+/// waits on a decision, takes a gap once its input states a flaw its test
+/// reads, and its files are written again; the gap then marks it as a known
+/// gap, and withdrawing the flaw closes the gap. A gap alone, or with a
+/// flaw no test reads, is closed at once, and one on the case's files from
+/// when it passed fails as a known gap that differs.
 #[test]
 fn test_undecided_case() {
     run("TestUndecidedCase", || {
@@ -541,7 +541,7 @@ fn test_panic_is_never_expected() {
         let r = s.update("judged", &[]);
         s.fails(&r, &[want]);
         s.same("testdata/script/loop.txtar", &looped);
-        // With a gaps line, the update writes the case, and it passes while its
+        // With a gap, the update writes the case, and it passes while its
         // error.txt matches.
         let mut marked = looped;
         marked.extend_from_slice(

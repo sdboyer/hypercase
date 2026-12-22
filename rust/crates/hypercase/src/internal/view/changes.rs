@@ -28,7 +28,7 @@ pub(crate) mod changes_test;
 /// page's subject, where a view is asked for two revisions.
 ///
 /// A hypercase changed where one of its members did: a variant whose case
-/// the report ranks, whose gaps line or declined section changed, or whose
+/// the report ranks, whose gap or declined section changed, or whose
 /// standing changed where no case records it. Each member's change has
 /// kinds, in [`KINDS`]' order, and a mark, which says how its case stands
 /// at the head: [`MARK_FAILED`], [`MARK_GAP`] or [`MARK_PASSED`]. Changes
@@ -98,7 +98,7 @@ pub struct Changes {
 // The kinds of a member's change, in order of significance. The first five
 // are the report's ranks of a case's change, by the names the report gives
 // them: a member whose case the report ranks takes its rank. The rest are
-// changes the report ranks no case on: a gaps line that marks the case was
+// changes the report ranks no case on: a gap that marks the case was
 // added, removed or reworded; a perturbation that declined the base at both
 // revisions declined it otherwise, by its declined section's bytes; and a
 // standing changed that no case records, as a perturbation's that is added
@@ -367,32 +367,32 @@ pub struct MemberChange {
     pub from_outcome: String,
     /// Its outcome at the head, or empty where it has none.
     pub to_outcome: String,
-    /// Its gaps line's text differs, between `from_gap` and `to_gap`.
+    /// Its gap's text differs, between `from_gap` and `to_gap`.
     pub gap: bool,
-    /// The gaps line's text at the base, with its links. Go: a Text that
+    /// The gap's text at the base, with its links. Go: a Text that
     /// is never nil, written as a list.
     pub from_gap: Vec<Segment>,
-    /// The gaps line's text at the head, with its links, as `from_gap`.
+    /// The gap's text at the head, with its links, as `from_gap`.
     pub to_gap: Vec<Segment>,
-    /// The gaps line at the base marks a case that ran nothing
+    /// The gap at the base marks a case that ran nothing
     /// ([`Case::misplaced`](super::Case::misplaced)).
     #[serde(skip_serializing_if = "json::is_empty")]
     pub from_misplaced: bool,
-    /// The gaps line at the head marks a case that ran nothing.
+    /// The gap at the head marks a case that ran nothing.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to_misplaced: bool,
-    /// The gaps line at the base marks a case whose test passed
+    /// The gap at the base marks a case whose test passed
     /// ([`Case::closed`](super::Case::closed)).
     #[serde(skip_serializing_if = "json::is_empty")]
     pub from_closed: bool,
-    /// The gaps line at the head marks a case whose test passed.
+    /// The gap at the head marks a case whose test passed.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to_closed: bool,
-    /// The gaps line at the base is the base's `variant/*` line
+    /// The gap at the base is the base's `variant/*` line
     /// ([`Case::shared`](super::Case::shared)).
     #[serde(skip_serializing_if = "json::is_empty")]
     pub from_shared: bool,
-    /// The gaps line at the head is the base's `variant/*` line.
+    /// The gap at the head is the base's `variant/*` line.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub to_shared: bool,
     /// Where it is a perturbation that declined the base, the reason its
@@ -1201,7 +1201,7 @@ fn member_change(
             break;
         }
     }
-    // A gaps line can mark a case that doesn't exist, so a case's gap is
+    // A gap can mark a case that doesn't exist, so a case's gap is
     // compared whether it is present or not.
     if let Some(c) = bcase
         && !c.gap.is_empty()
@@ -1288,16 +1288,15 @@ fn member_change(
 }
 
 /// The mark of a member's change. It is [`MARK_FAILED`] where the member is
-/// a case at the head that the run fails as committed
-/// ([`Case::fails`]): its test failed or panicked on it, and no gaps line
-/// marks it, or a gaps line marks it and its test passed, a gap that is
-/// closed while its line stays. Otherwise it is [`MARK_GAP`] where a gaps
-/// line marks the member's case, whether the case exists or not, at one
-/// revision and not the other, or marks it at either and the change is
-/// more than the line's words: a known gap opened or moved, or a gaps line
-/// removed. A gaps line on a case that ran nothing is no known gap but a
-/// misplaced line ([`Case::misplaced`]), which neither fails the case nor
-/// makes it a known gap, so it counts as none. Otherwise it is
+/// a case at the head that the run fails as committed ([`Case::fails`]):
+/// its test failed or panicked on it, and no gap marks it, or a gap marks
+/// it and its test passed, a gap that is closed while it stays. Otherwise
+/// it is [`MARK_GAP`] where a gap marks the member's case, whether the case
+/// exists or not, at one revision and not the other, or marks it at either
+/// and the change is more than the gap's words: a known gap opened or
+/// moved, or a gap removed. A gap on a case that ran nothing is no known
+/// gap but a misplaced gap ([`Case::misplaced`]), which neither fails the
+/// case nor makes it a known gap, so it counts as none. Otherwise it is
 /// [`MARK_PASSED`]. `to` is the member's standing at the head, `bcase` and
 /// `hcase` its case at the base and at the head, or `None`, and `kinds` its
 /// change's kinds. Go: changeMark.

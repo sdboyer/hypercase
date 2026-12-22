@@ -416,7 +416,7 @@ fn test_page_perturbation_flaws() {
     }));
 
     // A base that states nothing, and one a perturbation declines, whose
-    // variant's sections are left in the archive, or which a gaps line
+    // variant's sections are left in the archive, or which a gap
     // names.
     let mut reg = module_registry();
     reg.flaws.push(flaw("dangling", "A reference to nothing."));
@@ -467,12 +467,12 @@ fn test_page_perturbation_flaws() {
     }
 }
 
-/// Go: TestPageGaps. Each gaps line is shown on the case it marks, linked
-/// to its issue, and marks as a known gap a case the run runs and judges
-/// failed, but not one whose test passed, a gap that is closed, which the
-/// page marks as one the run fails, as it marks one that panicked. A base's
-/// line marks the base's case, never a variant's, and a perturbation's
-/// line, in its base's gaps, marks the perturbation's variant's case.
+/// Go: TestPageGaps. Each gap is shown on the case it marks, linked to its
+/// issue, and marks as a known gap a case the run runs and judges failed,
+/// but not one whose test passed, a gap that is closed, which the page
+/// marks as one the run fails, as it marks one that panicked. A base's gap
+/// marks the base's case, never a variant's, and a perturbation's gap, in
+/// its base's gaps, marks the perturbation's variant's case.
 #[test]
 fn test_page_gaps() {
     let (g, a, b) = sheets();
@@ -542,7 +542,7 @@ fn test_page_gaps() {
     );
 }
 
-/// Go: TestPageGapWithoutCase. A gaps line is shown on the case it marks
+/// Go: TestPageGapWithoutCase. A gap is shown on the case it marks
 /// even where the case, or its input, has no sections.
 #[test]
 fn test_page_gap_without_case() {
@@ -574,7 +574,7 @@ fn test_page_gap_without_case() {
     );
 }
 
-/// Go: TestPageLinks. Text that matches a link pattern, in a gaps line or a
+/// Go: TestPageLinks. Text that matches a link pattern, in a gap or a
 /// description, links to the URL the pattern's template makes, through the
 /// patterns the registries record at b.
 #[test]
@@ -614,10 +614,9 @@ fn issue_link(pattern: &str, url: &str) -> IssueLink {
     }
 }
 
-/// Go: TestPageTwoTrackers. With a pattern for each of two issue trackers,
-/// text naming an issue in either links to it in its own tracker, in gaps
-/// lines and descriptions alike, and text that matches neither pattern
-/// links nowhere.
+/// Go: TestPageTwoTrackers. With a pattern for each of two issue trackers, text
+/// naming an issue in either links to it in its own tracker, in gaps and
+/// descriptions alike, and text that matches neither pattern links nowhere.
 #[test]
 fn test_page_two_trackers() {
     let mut reg = module_registry();

@@ -2347,16 +2347,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "{rel}: {section}, line {}, names perturbation/{}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name. List the perturbation, or remove the line.",
-                "a gaps line naming no perturbation, in the root-package check",
+                "a gap naming no perturbation, in the root-package check",
             ),
             (
                 "error",
                 "{rel}: {section}, line {}, names {}, and no registry has a test of that name over the corpus {corpus}. Register the test, or remove the line.",
-                "a gaps line naming no test, in the root-package check",
+                "a gap naming no test, in the root-package check",
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                 "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check",
             ),
             (
@@ -2366,7 +2366,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gaps line marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                 "sections no registry claims, in the root-package check",
             ),
         ],

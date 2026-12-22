@@ -94,10 +94,9 @@ pub struct Project {
     /// owned or used, supplies it. A panic's error.txt has no error to give
     /// it, and so no ranges.
     pub positions: Option<PositionsFn>,
-    /// Links from the text that names an issue, in a gaps line or a
-    /// description, to the issue: one per issue tracker the project's gaps
-    /// lines name. The registry records them, and `hypercase report` reads
-    /// them from there.
+    /// Links from the text that names an issue, in a gap or a description, to
+    /// the issue: one per issue tracker the project's gaps name. The registry
+    /// records them, and `hypercase report` reads them from there.
     pub issue_links: Vec<IssueLink>,
 }
 
@@ -185,7 +184,7 @@ pub enum Inputs {
 pub type InputsFn = Rc<dyn Fn(&View, &str) -> Result<Vec<Range>, Error>>;
 
 /// A link from text that names an issue to the issue. Each match of the
-/// pattern, in a gaps line or a description, links to the URL that the
+/// pattern, in a gap or a description, links to the URL that the
 /// template makes from it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IssueLink {

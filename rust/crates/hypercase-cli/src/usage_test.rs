@@ -515,7 +515,7 @@ fn test_command_lines() {
 /// does --help before the command's name. The goldens record each
 /// command's.
 #[test]
-#[ignore = "catch-up: C10"]
+#[ignore = "catch-up: C15"]
 fn test_help() {
     let all: [&[&str]; 4] = [&[], &["report"], &["strip"], &["view"]];
     cases(all.into_iter().map(|words| {
@@ -858,17 +858,17 @@ fn test_archive_form() {
             "flaws, line 2: the line is blank",
         ),
         (
-            "a gaps line with no text",
+            "a gap with no text",
             "-- gaps --\ncalc Waits on sheets#1.\nevaluate\n",
             "gaps, line 2: the line names evaluate and has no text",
         ),
         (
-            "two gaps lines for one case",
+            "two gaps for one case",
             "-- gaps --\ncalc Waits on sheets#1.\ncalc Waits on sheets#2.\n",
             "gaps, line 2: lines 1 and 2 both mark the case of calc",
         ),
         (
-            "a perturbation's gaps line with no test",
+            "a perturbation's gap with no test",
             "-- gaps --\nperturbation/t Waits.\n",
             r#"gaps, line 1: the line names perturbation/t, then "Waits.", which is not a test's name"#,
         ),

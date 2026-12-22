@@ -421,12 +421,12 @@ fn test_conflict_kind() {
     }
 }
 
-/// Go: TestViewMisplacedGaps. A gaps line that marks a case that ran
-/// nothing, one the probe skipped or one where converting stopped, is
-/// misplaced, not a known gap: its case is misplaced and no known gap, and
-/// the model has a problem of it, at the line, saying why the case ran
-/// nothing, which names the case by its address. One that marks a case its
-/// test failed on makes it a known gap.
+/// Go: TestViewMisplacedGaps. A gap that marks a case that ran nothing, one
+/// the probe skipped or one where converting stopped, is misplaced, not a
+/// known gap: its case is misplaced and no known gap, and the model has a
+/// problem of it, at the gap, saying why the case ran nothing, which names
+/// the case by its address. One that marks a case its test failed on makes
+/// it a known gap.
 #[test]
 fn test_view_misplaced_gaps() {
     let suite = |name: &str| runs(name, "a.Parsed", &["parse"], Some(true));
@@ -463,12 +463,12 @@ fn test_view_misplaced_gaps() {
     for p in [
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 1".to_owned(),
-            msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.".to_owned(),
+            msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
             case: "sheet/x#calc".to_owned(),
         },
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 2".to_owned(),
-            msg: "the line marks sheet/x under format, and converting stopped at parse, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.".to_owned(),
+            msg: "the line marks sheet/x under format, and converting stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
             case: "sheet/x#format".to_owned(),
         },
     ] {
@@ -824,12 +824,12 @@ fn test_no_probe_agrees() {
     }
 }
 
-/// Go: TestViewClosedGap. A gaps line on a case whose test passed marks a
-/// gap that is closed, which the run fails until the line goes, so the case
+/// Go: TestViewClosedGap. A gap on a case whose test passed marks a
+/// gap that is closed, which the run fails until the gap is removed, so the case
 /// is closed, fails and is no known gap, and its hypercase is marked
 /// failed; so does a case that says skipped under a test with no probe,
-/// which the run runs, with a gaps line or without, though it isn't
-/// closed; a gaps line on a case whose test failed makes it a known gap.
+/// which the run runs, with a gap or without, though it isn't
+/// closed; a gap on a case whose test failed makes it a known gap.
 /// The report's matrix has the same known gaps.
 #[test]
 fn test_view_closed_gap() {
@@ -902,7 +902,7 @@ fn test_view_closed_gap() {
 /// The files of a revision of TestViewBaseLinks' repository: a project
 /// whose root package records the corpus root, with the link patterns and
 /// the corpus checks given, each check with a findings file, and an archive
-/// whose case under calc failed with a gaps line of the text given. Go:
+/// whose case under calc failed with a gap of the text given. Go:
 /// TestViewBaseLinks' rev.
 fn base_links_rev(
     links: Vec<IssueLink>,
@@ -949,7 +949,7 @@ fn base_links_rev(
 }
 
 /// Go: TestViewBaseLinks. Given a base, the base's model links its text
-/// with the base's issue link patterns, not the head's, so a gaps line that
+/// with the base's issue link patterns, not the head's, so a gap that
 /// changed links as each revision's patterns say; and a base's pattern that
 /// isn't a regular expression is a problem among the base's, which the
 /// head, without it, doesn't have. The description of a corpus check only
@@ -1000,7 +1000,7 @@ fn test_view_base_links() {
         .last()
         .unwrap_or_else(|| {
             panic!(
-                "x × calc has no change, and the test needs its gaps line's: {:?}",
+                "x × calc has no change, and the test needs its gap's: {:?}",
                 changes.hypercases
             )
         });
@@ -1014,7 +1014,7 @@ fn test_view_base_links() {
     ];
     assert_eq!(
         mc.from_gap, want,
-        "the base's gaps line, want it linked by the base's pattern"
+        "the base's gap, want it linked by the base's pattern"
     );
     let want = vec![
         segment("calc should pass, ", ""),
@@ -1022,7 +1022,7 @@ fn test_view_base_links() {
     ];
     assert_eq!(
         mc.to_gap, want,
-        "the head's gaps line, want it linked by the head's pattern"
+        "the head's gap, want it linked by the head's pattern"
     );
     let bad = |ps: &[view::Problem]| {
         ps.iter().any(|p| {
@@ -1121,7 +1121,7 @@ fn test_view_since() {
 }
 
 /// The model has its to-do lists, as BuildView gives it them with
-/// Model.AddTodo: x × calc, which failed with no gaps line, is the one case
+/// Model.AddTodo: x × calc, which failed with no gap, is the one case
 /// to do, a failure, which opens at its input and calc's outputs. Not in
 /// Go's tests.
 #[test]
@@ -1615,9 +1615,9 @@ fn test_misplaced_shared_gaps_order() {
 }
 
 /// Go: TestMisplacedGapsLineOrder. The problems of an archive's misplaced
-/// gaps lines come in the text order of where each line is, so line 10
-/// comes before line 2. That is wrong: they should come by line number,
-/// which waits on hypercase#181. The test records today's order.
+/// gaps come in the text order of where each gap is, so line 10 comes
+/// before line 2. That is wrong: they should come by line number, which
+/// waits on hypercase#181. The test records today's order.
 #[test]
 fn test_misplaced_gaps_line_order() {
     let mut suites = Vec::new();

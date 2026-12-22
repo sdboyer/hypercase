@@ -92,7 +92,7 @@ pub struct Problem {
     /// repository, or empty for the corpus root as a whole.
     pub r#where: String,
     pub msg: String,
-    /// For a gaps line that marks a case that ran nothing, the case's
+    /// For a gap that marks a case that ran nothing, the case's
     /// address, as the view names it; empty for any other problem.
     pub case: String,
 }
@@ -151,25 +151,25 @@ pub struct Change {
     pub inputs: String,
     /// What the input states, at B, or at A for a case that disappeared.
     pub flaws: Vec<Flaw>,
-    /// The text of the gaps line that marks the case, at the same revision,
+    /// The text of the gap that marks the case, at the same revision,
     /// or empty.
     pub gap: Text,
     /// The case's test passed where `gap` marks it, so the gap is closed,
-    /// and the run fails the case until the line goes.
+    /// and the run fails the case until the gap is removed.
     pub gap_closed: bool,
     /// The case ran nothing where `gap` marks it, so the run refuses the
-    /// line.
+    /// gap.
     pub gap_misplaced: bool,
-    /// The line of `gap` is a `variant/*` line of the base's, which marks
-    /// the case of a hand-written variant whose failure is the base's.
+    /// `gap` is a `variant/*` gap of the base's, which marks the case of a
+    /// hand-written variant whose failure is the base's.
     pub gap_shared: bool,
-    /// The text of the gaps line that marked the case as a known gap at A,
-    /// where the change closed the gap: no line marks the case at B, and
-    /// its outcome there says passed. It is empty otherwise, as it is for a
-    /// line at A that marked no known gap: on no case, on a case that ran
+    /// The text of the gap that marked the case as a known gap at A, where
+    /// the change closed the gap: no gap marks the case at B, and its
+    /// outcome there says passed. It is empty otherwise, as it is for a gap
+    /// at A that marked no known gap: on no case, on a case that ran
     /// nothing, or on one the run failed, as one whose test passed.
     pub closed: Text,
-    /// The line of `closed` was a `variant/*` line of the base's.
+    /// `closed` was a `variant/*` gap of the base's.
     pub closed_shared: bool,
 }
 

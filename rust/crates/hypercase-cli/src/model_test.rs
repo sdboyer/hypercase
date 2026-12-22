@@ -313,7 +313,7 @@ fn test_corpus_missing() {
 
 /// Go: TestProblems. What the report can't show as it is, it lists as a
 /// problem at its revision, and doesn't pick: a stated name no registry
-/// lists; a gaps line naming a test or a perturbation no registry has; a
+/// lists; a gap naming a test or a perturbation no registry has; a
 /// test two registries claim; a committed test no registry claims; a
 /// section it can't place, such as via/ before a later step teaches it; a
 /// case with files and no outcome; and a perturbation's variant no corpus
@@ -604,7 +604,7 @@ fn test_page_golden() {
 }
 
 /// Go: TestPageEscapes. What an archive holds is escaped on the page, so a
-/// </script> in a file, a description or a gaps line is text, never markup.
+/// </script> in a file, a description or a gap is text, never markup.
 #[test]
 fn test_page_escapes() {
     const EVIL: &str = "</script><script>alert(1)</script>";

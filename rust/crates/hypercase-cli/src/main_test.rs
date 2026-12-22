@@ -442,11 +442,10 @@ fn test_markdown_same_name() {
     );
 }
 
-/// Go: TestMarkdownMisplacedGap. A gaps line on a case that ran nothing,
-/// here one the probe skipped, which the run refuses, is a problem of the
-/// report, which the state counts and the details list, as the view lists
-/// it; the case, which appeared, is listed with the line, labelled a
-/// misplaced gaps line.
+/// Go: TestMarkdownMisplacedGap. A gap on a case that ran nothing, here one
+/// the probe skipped, which the run refuses, is a problem of the report,
+/// which the state counts and the details list, as the view lists it; the
+/// case, which appeared, is listed with the gap, labelled a misplaced gap.
 #[test]
 fn test_markdown_misplaced_gap() {
     let g = Repo::new();
@@ -466,10 +465,10 @@ fn test_markdown_misplaced_gap() {
         &md,
         &[
             "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
-            "- `sheet/x` `calc`: `skipped no formulas`, misplaced gaps line: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
+            "- `sheet/x` `calc`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
             concat!(
                 "- `testdata/sheet/x.txtar, gaps, line 1`: ",
-                r"the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gaps line marks a case whose test fails\, so the run refuses this one\.",
+                r"the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.",
                 "\n",
             ),
         ],

@@ -22,18 +22,17 @@ mod html_test;
 
 impl Report {
     /// Writes the report as one static HTML page, which loads nothing: its
-    /// style sheet is inline, and it has no scripts. It holds the problems
-    /// the report found, the corpus checks whose findings changed, the
-    /// ranked changes with each changed file's line diff, what changed in
-    /// its reverse map and the input lines it comes from, and each change's
-    /// gaps line, labelled a closed gap where the case's test passed and a
-    /// misplaced gaps line where the case ran nothing, or the line of the
-    /// known gap it closed, then the matrix of each corpus at B, each input
-    /// with the flaws it states, each known gap on the case it marks, and
-    /// each case marked where the run fails it or it is a known gap, then
-    /// the descriptions of what the registries declare. Where the report
-    /// read nothing at A ([`Report::unread`]), what it says of A takes the
-    /// changes' place. Text that names an issue links to it.
+    /// style sheet is inline, and it has no scripts. It holds the problems the
+    /// report found, the corpus checks whose findings changed, the ranked
+    /// changes with each changed file's line diff, what changed in its reverse
+    /// map and the input lines it comes from, and each change's gap, labelled a
+    /// closed gap where the case's test passed and a misplaced gap where the
+    /// case ran nothing, or the known gap it closed, then the matrix of each
+    /// corpus at B, each input with the flaws it states, each known gap on the
+    /// case it marks, and each case marked where the run fails it or it is a
+    /// known gap, then the descriptions of what the registries declare. Where
+    /// the report read nothing at A ([`Report::unread`]), what it says of A
+    /// takes the changes' place. Text that names an issue links to it.
     ///
     /// Go's template writes the page to `w` as it runs; this writes it
     /// whole once it is made, so a writer that fails is left with none of
@@ -419,7 +418,7 @@ impl Page {
         self.lit("</span>");
     }
 
-    /// The note that a gaps line is a `variant/*` line of the base's. Go:
+    /// The note that a gap is a `variant/*` line of the base's. Go:
     /// the template's span of class note, before such a line.
     fn shared_note(&mut self) {
         self.lit("<span class=\"note\">the base's <code>variant/*</code> line:</span> ");
@@ -457,7 +456,7 @@ impl Page {
         if !ch.gap.is_empty() {
             self.lit("\n<p class=\"gap\"><span class=\"badge\">");
             self.lit(if ch.gap_misplaced {
-                "misplaced gaps line"
+                "misplaced gap"
             } else if ch.gap_closed {
                 "closed gap"
             } else {

@@ -20,7 +20,7 @@ pub struct Matrix {
 }
 
 /// One of a corpus's tests: each the registries at B claim over the
-/// corpus, and each that some case or gaps line names.
+/// corpus, and each that some case or gap names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Test {
     pub name: String,
@@ -49,21 +49,21 @@ pub struct Case {
     pub outcome: Vec<u8>,
     /// The outcome's first word, as `outcome` is.
     pub state: String,
-    /// The text of the gaps line that marks the case, or empty.
+    /// The text of the gap that marks the case, or empty.
     pub gap: Text,
     /// The line of `gap` is a `variant/*` line of the base's, which marks
     /// the case of a hand-written variant whose failure is the base's.
     pub shared: bool,
     /// The run fails the case as committed: its outcome says failed or
-    /// panicked and no gaps line marks it, it says skipped under a test
-    /// that skips nothing, or a gaps line marks it and it says passed, a
-    /// gap that is closed. A gaps line on a case that ran nothing does
+    /// panicked and no gap marks it, it says skipped under a test
+    /// that skips nothing, or a gap marks it and it says passed, a
+    /// gap that is closed. A gap on a case that ran nothing does
     /// neither this nor `known_gap`.
     pub fails: bool,
-    /// A gaps line marks the case and its test passed, so the gap is
+    /// A gap marks the case and its test passed, so the gap is
     /// closed.
     pub closed: bool,
-    /// A gaps line marks a case the run runs, and judges failed.
+    /// A gap marks a case the run runs, and judges failed.
     pub known_gap: bool,
     /// The case changed between A and B, and `change` says how.
     pub changed: bool,

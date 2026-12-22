@@ -883,7 +883,7 @@ pub(crate) struct AnInput {
     pub(crate) prefix: String,
     /// The input's description.
     pub(crate) about: Vec<u8>,
-    /// The section that holds the input's gaps lines.
+    /// The section that holds the input's gaps.
     pub(crate) gaps_at: String,
     pub(crate) a: Rc<CheckedArchive>,
     pub(crate) flaws: Vec<String>,
@@ -1132,14 +1132,14 @@ impl AnInput {
             .map(<[u8]>::to_vec)
     }
 
-    /// The section that has a gaps line that marks the input's cases: the
+    /// The section that has a gap that marks the input's cases: the
     /// base's gaps for a `variant/*` line, and the input's own otherwise.
     /// Go: gapsOf.
     pub(crate) fn gaps_of(&self, g: &Gap) -> &str {
         if g.variants { GAPS } else { &self.gaps_at }
     }
 
-    /// A gaps line, in a message.
+    /// A gap, in a message.
     pub(crate) fn gap_at(&self, g: &Gap) -> String {
         format!("{}, line {},", self.gaps_of(g), g.line)
     }
@@ -1311,7 +1311,7 @@ impl Runner {
                     format!(
                         "each hand-written variant's case of {test} that fails with the base's failure panicked too, and the line marks no case that panicked"
                     ),
-                    "Fix what panics, or give each such variant a gaps line of its own, and remove this one.",
+                    "Fix what panics, or give each such variant a gap of its own, and remove this one.",
                 )
             } else if failed {
                 (
@@ -1337,7 +1337,7 @@ impl Runner {
                     format!(
                         "the base's case of {test} panicked without failing, and the line matches only a failure"
                     ),
-                    "Give each variant that panics as the base does a gaps line of its own, and remove this one.",
+                    "Give each variant that panics as the base does a gap of its own, and remove this one.",
                 )
             } else {
                 (
@@ -1892,16 +1892,16 @@ impl Runner {
             _ => (BTreeMap::new(), true),
         };
 
-        // A gaps line on a case whose test passes is closed, which its note
+        // A gap on a case whose test passes is closed, which its note
         // says, and no update writes the case.
         let closed = marked && outcome_state(&files) == Some(archive::PASSED);
         if marked_with_files {
-            // A gaps line marks the case, which has committed files: they
+            // A gap marks the case, which has committed files: they
             // record today's behavior, and no update writes to the case, but
             // to add the framework's files of a case marked before they were
             // written, when nothing else keeps an update from writing it.
             // could_write is true when nothing else does.
-            let gap = gap.expect("a gaps line that marks the case");
+            let gap = gap.expect("a gap that marks the case");
             let could_write = writable;
             writable = false;
             let goldens = &cf.goldens;
@@ -2019,7 +2019,7 @@ impl Runner {
 
     /// A case's files, what it made and what the framework writes for it,
     /// with its outcome and its inputs file, the files left unjudged, and
-    /// whether an update may write the case, its gaps line aside. It adds what
+    /// whether an update may write the case, its gap aside. It adds what
     /// is wrong to `ns`. `from` is the case's input view, `lr` the run of a
     /// file converter's case, none for any other test, and `hooks` the
     /// project's, or a bare Project's. Go: verdict, of the runner or of its
@@ -2065,12 +2065,11 @@ impl Runner {
     }
 
     /// Judges a case by its outcome, the test's verdict: a case whose test
-    /// failed or panicked fails, and no update writes it, unless a gaps
-    /// line marks it, and a case a gaps line marks whose test passes says
-    /// its gap is closed, and no update writes it either. It returns
-    /// whether an update may write the case. A case that fails leaves its
-    /// outcome and failure unjudged: its note says what they hold. Go:
-    /// judge.
+    /// failed or panicked fails, and no update writes it, unless a gap marks
+    /// it, and a case a gap marks whose test passes says its gap is closed, and
+    /// no update writes it either. It returns whether an update may write the
+    /// case. A case that fails leaves its outcome and failure unjudged: its
+    /// note says what they hold. Go: judge.
     fn judge(
         &self,
         ns: &mut Notes,
@@ -2164,8 +2163,8 @@ impl Runner {
                         c.gap_at(g)
                     )),
                 }
-                advice = "Fix the code or the test, or give the variant a gaps line of its own."
-                    .to_owned();
+                advice =
+                    "Fix the code or the test, or give the variant a gap of its own.".to_owned();
             }
             ns.add(NoteKind::Fault, msg, Closing::new(advice, nothing()));
         } else {
@@ -2195,7 +2194,7 @@ pub(crate) struct CaseFiles {
 }
 
 impl CaseFiles {
-    /// Whether a gaps line marks the case: `marked` says whether one marks
+    /// Whether a gap marks the case: `marked` says whether one marks
     /// it, and the case has committed files, a file converter's product
     /// included.
     pub(crate) fn marked_with_files(&self, marked: bool) -> bool {
@@ -2688,8 +2687,8 @@ impl Stoppage {
 impl Runner {
     /// Records the outcome of a case that ran nothing, its one file: a
     /// normal run compares it with its golden, and an update writes it. A
-    /// known gap, a case a gaps line marks that has committed files, keeps
-    /// them as they are: its line fails it already, and since the run made
+    /// known gap, a case a gap marks that has committed files, keeps
+    /// them as they are: its gap fails it already, and since the run made
     /// none of its files but the outcome, the upgrade that adds a missing
     /// outcome to a known gap whose files match the run's doesn't apply.
     /// Go: ranNothing.
@@ -2748,7 +2747,7 @@ impl Runner {
     /// read. It reports a misuse of T, a code, a classifier or a detail
     /// that fails, and a converter whose run ended through fail_now; the
     /// case then has no outcome, and an update writes nothing for it. Each
-    /// fails the case whether or not a gaps line marks it: the line marks
+    /// fails the case whether or not a gap marks it: the gap marks
     /// the test's verdict, and such a case has none. The test's panic and
     /// its failure, if it panicked or failed, are then reported too, which
     /// no other note shows. Go: outcome, whose report of a converter that

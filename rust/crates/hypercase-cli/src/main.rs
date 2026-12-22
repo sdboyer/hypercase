@@ -31,21 +31,21 @@
 //! repository's object store, never the working tree. A case exists at a
 //! revision when its outcome file does. The report writes one HTML page on
 //! stdout, which runs no script and loads nothing: the problems it found
-//! and doesn't pick between, a gaps line on a case that ran nothing, which
-//! the run refuses, among them; the corpus checks whose findings changed;
-//! the cases that changed, ranked, with changed outcomes first, then cases
-//! that disappeared, then files that changed under the same outcome, then
-//! inputs files that alone changed, then cases that appeared, each file
-//! with its line diff, what changed in its reverse map and the input lines
-//! it comes from, and each case with the gaps line that marks it, named the
-//! base's `variant/*` line where that line marks a hand-written variant's
-//! case, as the matrix names it too, and labelled a closed gap where its
-//! test passed, which the run fails until the line goes, and a misplaced
-//! gaps line where the case ran nothing, which the run refuses, or, where
-//! the change closed a known gap, the line that marked the case at `<a>`,
-//! named the same way: no line marks it at `<b>`, and its outcome there
-//! says passed; the matrix of each corpus at `<b>`, each case marked where
-//! the run fails it or it is a known gap; and the descriptions of what the
+//! and doesn't pick between, a gap on a case that ran nothing, which the
+//! run refuses, among them; the corpus checks whose findings changed; the
+//! cases that changed, ranked, with changed outcomes first, then cases that
+//! disappeared, then files that changed under the same outcome, then inputs
+//! files that alone changed, then cases that appeared, each file with its
+//! line diff, what changed in its reverse map and the input lines it comes
+//! from, and each case with the gap that marks it, named the base's
+//! `variant/*` line where that line marks a hand-written variant's case, as
+//! the matrix names it too, and labelled a closed gap where its test
+//! passed, which the run fails until the gap is removed, and a misplaced
+//! gap where the case ran nothing, which the run refuses, or, where the
+//! change closed a known gap, the gap that marked the case at `<a>`, named
+//! the same way: no gap marks it at `<b>`, and its outcome there says
+//! passed; the matrix of each corpus at `<b>`, each case marked where the
+//! run fails it or it is a known gap; and the descriptions of what the
 //! registries and archives declare, from `<b>`, or from `<a>` for what
 //! `<b>` lacks. With `--format text` it writes the problems, the changed
 //! findings and the ranked changes as plain text instead.
@@ -53,36 +53,36 @@
 //! With `--format markdown`, report writes the report as Markdown instead,
 //! for a comment on a pull or merge request, which the caller posts. It
 //! opens with the state, on one line: how many cases the run fails at
-//! `<b>`, as its test failed or panicked on one that no gaps line marks, or
-//! a probe skipped one under a test with none, or a gaps line marks one
-//! whose test passed, a gap that is closed; how many of the cases at `<a>`
-//! changed; and, where there are any, how many cases appeared, how many
-//! known gaps the change closed, how many corpus checks' findings changed,
-//! how many problems the report found at `<b>`, and how many at `<a>`,
-//! named for it. A link to `--view-url` follows, where it is given: the
-//! address of a page of hypercase view of the same change, an absolute
-//! http or https URL. Then come the revisions and the details, each section
-//! folded in a details element, which GitHub and GitLab render: the cases
-//! the run fails at `<b>`, a gaps line on one whose test passed labelled a
-//! closed gap, the known gaps closed, the changed findings, the problems at
-//! `<b>`, then those at `<a>`, the ranked changes to the cases at `<a>`,
-//! each case a list item with its gaps line, labelled as the HTML labels
-//! it, and the paths of its files that changed, each with how it changed,
-//! how many lines it adds and removes, and whether its reverse map changed
-//! too, and last the cases that appeared, a line for each input naming the
-//! tests of its cases that no gaps line marks, each with its outcome's
-//! state where that isn't passed, and a line for each case a gaps line
-//! marks, with its outcome and the line. It shows no line of a case's files
-//! or of their reverse maps, since the change commits them, and leaves out
-//! the flaws and the files of the cases that appeared, the input lines, the
-//! matrices and the descriptions, which the page and the view show.
-//! `--max-bytes` caps its length, at 60000 bytes unless given, which fits a
-//! GitHub comment, of at most 65536 characters, with room for lines the
-//! caller adds. Past the cap, the details stop before the first case,
-//! input's cases that appeared, problem, check's findings or known gap that
-//! doesn't fit, and a line says so, pointing to `--view-url` where it is
-//! given. report fails, writing nothing, where the state and that line
-//! alone pass the cap. The [`url`] module says how `--view-url` is checked.
+//! `<b>`, as its test failed or panicked on one that no gap marks, or a
+//! probe skipped one under a test with none, or a gap marks one whose test
+//! passed, a gap that is closed; how many of the cases at `<a>` changed;
+//! and, where there are any, how many cases appeared, how many known gaps
+//! the change closed, how many corpus checks' findings changed, how many
+//! problems the report found at `<b>`, and how many at `<a>`, named for it.
+//! A link to `--view-url` follows, where it is given: the address of a page
+//! of hypercase view of the same change, an absolute http or https URL.
+//! Then come the revisions and the details, each section folded in a
+//! details element, which GitHub and GitLab render: the cases the run fails
+//! at `<b>`, a gap on one whose test passed labelled a closed gap, the
+//! known gaps closed, the changed findings, the problems at `<b>`, then
+//! those at `<a>`, the ranked changes to the cases at `<a>`, each case a
+//! list item with its gap, labelled as the HTML labels it, and the paths of
+//! its files that changed, each with how it changed, how many lines it adds
+//! and removes, and whether its reverse map changed too, and last the cases
+//! that appeared, a line for each input naming the tests of its cases that
+//! no gap marks, each with its outcome's state where that isn't passed, and
+//! a line for each case a gap marks, with its outcome and its gap. It shows
+//! no line of a case's files or of their reverse maps, since the change
+//! commits them, and leaves out the flaws and the files of the cases that
+//! appeared, the input lines, the matrices and the descriptions, which the
+//! page and the view show. `--max-bytes` caps its length, at 60000 bytes
+//! unless given, which fits a GitHub comment, of at most 65536 characters,
+//! with room for lines the caller adds. Past the cap, the details stop
+//! before the first case, input's cases that appeared, problem, check's
+//! findings or known gap that doesn't fit, and a line says so, pointing to
+//! `--view-url` where it is given. report fails, writing nothing, where the
+//! state and that line alone pass the cap. The [`url`] module says how
+//! `--view-url` is checked.
 //!
 //! report exits 2 for a usage error: an unknown flag, a flag without its
 //! value, or a value its type refuses; `--format` other than html, text or
@@ -136,7 +136,7 @@
 //! `--perturbation` to those under a perturbation's variant,
 //! `perturbation/<name>/`; given together, they limit it to the test's
 //! sections under that variant. Either leaves the registries and findings
-//! files as they are. It leaves the sections of a case a gaps line marks in
+//! files as they are. It leaves the sections of a case a gap marks in
 //! place, and lists the case; `--gaps` strips them too. It prints a line for
 //! each archive it changed, each such case it left and each file it left
 //! with a problem, then the update to run. The line it prints for each such
@@ -157,7 +157,7 @@
 //! when reading the corpus root's `testdata/` fails, or `testdata/`, or
 //! anything strip reaches under it, is a symbolic link; and when no archive
 //! that strip strips has a section `--test` or `--perturbation` selects,
-//! counting the sections of a case a gaps line marks, which it leaves. It
+//! counting the sections of a case a gap marks, which it leaves. It
 //! exits 1 too when it left an archive or a file in place for a problem, a
 //! failed write or removal included. It exits 2 for a usage error: a flag
 //! given twice, an unknown flag, a flag without its value, a value its type

@@ -200,7 +200,7 @@ pub(crate) struct PlannedVariant {
     pub(crate) kind: InputKind,
     pub(crate) name: String,
     pub(crate) about: Vec<u8>,
-    /// The section that holds the variant's gaps lines.
+    /// The section that holds the variant's gaps.
     pub(crate) gaps_at: String,
     pub(crate) flaws: Vec<String>,
     pub(crate) gaps: Vec<Gap>,
@@ -672,7 +672,7 @@ impl Runner {
     /// compares the section as it does an outcome. What is left under
     /// perturbation/<name>/out/ is each test's orphan. A file converter has
     /// no product on the variant, so its owner's update removes the
-    /// committed one, which other cases read, unless a gaps line marks its
+    /// committed one, which other cases read, unless a gap marks its
     /// case.
     #[allow(clippy::too_many_arguments)]
     fn declined(

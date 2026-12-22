@@ -135,7 +135,7 @@ fn test_classifier_reads_verdict() {
 
 /// A case whose code, classifier or probe gives what an outcome can't hold
 /// fails, naming it, and so does a classifier or a Codes that fails or
-/// panics, whether or not a gaps line marks the case. An update writes
+/// panics, whether or not a gap marks the case. An update writes
 /// nothing for such a case, nor asks for a golden it wouldn't write, and
 /// the case's committed outcome, if any, is left, not reported as an
 /// orphan.
@@ -196,8 +196,8 @@ fn test_outcome_failures() {
             "restore the case",
         );
 
-        // A gaps line excuses none of these: each case fails the same when a
-        // line marks it, and an update writes nothing for it.
+        // A gap excuses none of these: each case fails the same when one marks
+        // it, and an update writes nothing for it.
         let mut unmarked = BTreeMap::new();
         for name in failing {
             let p = format!("testdata/script/{name}.txtar");
@@ -257,7 +257,7 @@ fn test_outcome_failures() {
         s.same(cl_error, &committed);
         s.edit(
             cl_error,
-            "mark the case with a gaps line",
+            "mark the case with a gap",
             insert(
                 "gaps",
                 "echo The classifier gives a detail. Waits on sheets#10.\n",
@@ -294,7 +294,7 @@ fn test_outcome_failures() {
             let r = s.run(".", "outcomes", update, &[]);
             s.fails(
                 &r,
-                &[&format!("{known}    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.")],
+                &[&format!("{known}    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")],
             );
             s.lacks(&r, &["the next update writes"]);
         }
@@ -309,7 +309,7 @@ fn test_outcome_failures() {
             let r = s.run(".", "outcomes", update, &[]);
             s.fails(
                 &r,
-                &[&format!("{known}    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.")],
+                &[&format!("{known}    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")],
             );
             s.lacks(&r, &["the next update writes"]);
         }
@@ -327,7 +327,7 @@ fn test_outcome_failures() {
             let r = s.run(".", "outcomes", update, &[]);
             s.fails(
                 &r,
-                &[&format!("{known}    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gaps line marks it while it has committed files.")],
+                &[&format!("{known}    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")],
             );
             s.lacks(&r, &["the next update writes"]);
         }
@@ -360,7 +360,7 @@ fn test_classifier_refusals() {
     });
 }
 
-/// A case a gaps line marked before outcomes were written has none. A normal run fails
+/// A case a gap marked before outcomes were written has none. A normal run fails
 /// on it, and says to run the update, which adds the outcome and changes
 /// nothing else, when the case's other files match the run. A known gap
 /// whose files differ gains nothing, and fails as before, and so does one
@@ -440,7 +440,7 @@ fn test_known_gap_outcome_codes() {
         let original = s.read(negative);
         s.remove(
             "testdata/script/other-test.txtar",
-            "remove the input whose gaps line fails every normal run",
+            "remove the input whose gap fails every normal run",
         );
         s.edit(
             negative,
@@ -611,7 +611,7 @@ fn test_known_gap_outcome_stale_inputs() {
     });
 }
 
-/// A skipped or stopped case that a gaps line marks, with committed files,
+/// A skipped or stopped case that a gap marks, with committed files,
 /// is a known gap like any other: an update leaves its outcome as committed,
 /// though the case now runs nothing.
 #[test]
@@ -628,8 +628,8 @@ fn test_marked_ran_nothing() {
         let gapped = "testdata/script/gapped.txtar";
         s.write(
             gapped,
-            b"The probe now says no to a case a gaps line marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n",
-            "a case a gaps line marks, which the probe now skips",
+            b"The probe now says no to a case a gap marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n",
+            "a case a gap marks, which the probe now skips",
         );
         let before = s.read(gapped);
         let skipped = "gaps, line 1, marks the case, and echo's probe says the input isn't for it: no formulas\n    Remove the line, or fix the probe.";
@@ -1227,7 +1227,7 @@ fn test_checks() {
     });
 }
 
-/// A case carries the text of the gaps line that marks it: the input's own,
+/// A case carries the text of the gap that marks it: the input's own,
 /// or for a perturbation's variant, the base's line that names the
 /// perturbation. The check's findings record every case's gap, so no line
 /// reaches a case it doesn't mark: not the base's, nor another
@@ -1403,11 +1403,11 @@ fn test_check_paths() {
 }
 
 /// A check that makes a page of evaluate's cases leaves out, by each case's
-/// Path, a case built through a converter's case that a gaps line marks, as
-/// well as a case a gaps line marks. The line marks the converter's case,
-/// whose test fails, and the converter's product still reaches evaluate's
-/// case, which runs on it. A line on a test off evaluate's path leaves
-/// nothing out, and nor does a line on another case.
+/// Path, a case built through a converter's case that a gap marks, as well
+/// as a case a gap marks. The gap marks the converter's case, whose test
+/// fails, and the converter's product still reaches evaluate's case, which
+/// runs on it. A gap on a test off evaluate's path leaves nothing out, and
+/// nor does a gap on another case.
 #[test]
 fn test_check_path_gaps() {
     run("TestCheckPathGaps", || {
@@ -1428,8 +1428,8 @@ fn test_check_path_gaps() {
             let both = tests.join(" and ");
             s.write(
                 &format!("testdata/script/{name}.txtar"),
-                format!("A script whose cases of {both} a gaps line marks, and whose tests fail on it.\n{fails}-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n{gaps}").as_bytes(),
-                &format!("a script whose cases of {both} a gaps line marks, and whose tests fail on it"),
+                format!("A script whose cases of {both} a gap marks, and whose tests fail on it.\n{fails}-- in/evaluate/out/values.txt --\nevaluate 1\n-- gaps --\n{gaps}").as_bytes(),
+                &format!("a script whose cases of {both} a gap marks, and whose tests fail on it"),
             );
         };
         for c in ["parse", "resolve", "evaluate", "format", "calc"] {

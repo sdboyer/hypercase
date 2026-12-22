@@ -40,7 +40,7 @@ pub(crate) const STRIP: Command<Runner> = Command {
         },
         Flag {
             name: "gaps",
-            usage: "strip the sections of cases a gaps line marks too",
+            usage: "strip the sections of cases a gap marks too",
             kind: Kind::OnceBool,
         },
     ],
@@ -452,9 +452,9 @@ pub(crate) fn strip_root(
             add(
                 p,
                 format!(
-                    "left the case {name}, which {} line {} marks; {} strips it, and {reach}",
-                    g.gaps,
+                    "left the case {name}, which the gap on line {} of {} marks; {} strips it, and {reach}",
                     g.line,
+                    g.gaps,
                     rerun(&dir, &corpus_root, named, &gap_sel)
                 ),
                 false,

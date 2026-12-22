@@ -220,19 +220,19 @@ pub const BY_TYPE: &str = "type";
 /// reaches, or may reach past a test two registries claim, or whose type
 /// the model doesn't know, as for a test no registry lists or two claim,
 /// and that doesn't run over the corpus. Under a test that doesn't run over
-/// the corpus, an input whose own archive has a case, or a gaps line, of
+/// the corpus, an input whose own archive has a case, or a gap, of
 /// the test is reached, with no outcome where the case doesn't exist, and
 /// the corpus's other inputs aren't. Go: NotRun.
 pub const NOT_RUN: &str = "corpus";
 
 /// The mark of a hypercase with a case the run fails as committed
-/// ([`Case::fails`]): its test failed or panicked on it, and no gaps line
+/// ([`Case::fails`]): its test failed or panicked on it, and no gap
 /// marks it; its outcome says skipped under a test with no probe, whether
-/// or not a gaps line marks it; or a gaps line marks it and its test
+/// or not a gap marks it; or a gap marks it and its test
 /// passed, a gap that is closed. Go: MarkFailed.
 pub const MARK_FAILED: &str = "failed";
 /// The mark of a hypercase with no such case and some known gap: a case
-/// whose test fails and that a gaps line marks. Go: MarkGap.
+/// whose test fails and that a gap marks. Go: MarkGap.
 pub const MARK_GAP: &str = "gap";
 /// The mark of a hypercase whose every case passed. Go: MarkPassed.
 pub const MARK_PASSED: &str = "passed";
@@ -251,7 +251,7 @@ pub const STAND_STOPPED: &str = "stopped";
 /// The standing of a variant with no outcome under a test the corpus
 /// reaches: an update has yet to write its case, as for a variant or a test
 /// added since or an archive strip stripped; or the test is one no registry
-/// lists, or a gaps line marks a case that doesn't exist. Go:
+/// lists, or a gap marks a case that doesn't exist. Go:
 /// StandNoOutcome.
 pub const STAND_NO_OUTCOME: &str = "nooutcome";
 /// The standing of a perturbation that declined the base, and so made no
@@ -334,7 +334,7 @@ pub struct Member {
     /// The converter converting stopped at, the reason the test's probe
     /// skipped it, the reason the perturbation declined the base, as its
     /// [`Variant::declined`] gives it, or, for a variant with no outcome,
-    /// the text of the gaps line that marks the case, if one does.
+    /// the text of the gap that marks the case, if one does.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub reason: String,
     /// The member's merge key: members a page shows next to each other that
@@ -348,7 +348,7 @@ pub struct Member {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub key: String,
     /// A page opens the member's case, to show its files: a case's, one the
-    /// test's probe skipped, and a stopped one whose case a gaps line marks
+    /// test's probe skipped, and a stopped one whose case a gap marks
     /// or has files, which nothing else shows.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub opens: bool,
@@ -963,7 +963,7 @@ fn new_hypercase(
     };
     // A test runs over the corpora its declaration lists. A test no
     // registry lists runs over none: its corpora are those its cases and
-    // gaps lines name.
+    // gaps name.
     let over = decl.corpora.iter().flatten().any(|c| *c == corpus.name) && !decl.kind.is_empty();
     if decl.paths.is_some() || !over {
         let paths: Vec<Path> = decl
@@ -976,7 +976,7 @@ fn new_hypercase(
         h.paths = (!paths.is_empty() || !over).then_some(paths);
     }
     // Under a test that doesn't run over the corpus, only an input whose
-    // own archive has a case or a gaps line of it reaches it.
+    // own archive has a case or a gap of it reaches it.
     let mut reached = corpus.tests.iter().any(|t| t == test);
     if reached && !over {
         reached = vrows.iter().flatten().any(|r| case_at(r, test).is_some());

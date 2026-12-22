@@ -44,7 +44,7 @@ struct MarkCase {
     kinds: &'static [&'static str],
 }
 
-/// Gives the sheet corpus's row's case a gaps line of the text, a known
+/// Gives the sheet corpus's row's case a gap of the text, a known
 /// gap where the case is present, or none for no text. Go:
 /// TestCompareMarks' gap.
 fn gap(m: &mut Model, row: usize, kase: usize, line: &str) {
@@ -56,12 +56,12 @@ fn gap(m: &mut Model, row: usize, kase: usize, line: &str) {
 }
 
 /// Go: TestCompareMarks. A change is failed where the run fails its case at
-/// the head, its test having failed or panicked on it, and no gaps line
-/// marks it; gap where a gaps line marks its case at one revision and not
-/// the other, on a case that exists or one that doesn't, or marks it and
-/// the change is more than the line's words, as for a known gap; and passed
-/// otherwise, as for a case that failed at the base and passes at the head,
-/// and one that failed and is gone.
+/// the head, its test having failed or panicked on it, and no gap marks it;
+/// gap where a gap marks its case at one revision and not the other, on a
+/// case that exists or one that doesn't, or marks it and the change is more
+/// than the gap's words, as for a known gap; and passed otherwise, as for a
+/// case that failed at the base and passes at the head, and one that failed
+/// and is gone.
 #[test]
 fn test_compare_marks() {
     fn same(_: &mut Model) {}
@@ -118,7 +118,7 @@ fn test_compare_marks() {
             kinds: &[KIND_OUTCOME],
         },
         MarkCase {
-            name: "a gaps line reworded alone",
+            name: "a gap reworded alone",
             base: same,
             head: |m| gap(m, 2, 1, "resolve misses the cycle (#10)"),
             changes: Vec::new(),
@@ -129,7 +129,7 @@ fn test_compare_marks() {
             kinds: &[KIND_GAP],
         },
         MarkCase {
-            name: "a gaps line added",
+            name: "a gap added",
             base: same,
             head: |m| gap(m, 0, 0, "parse is slow (#11)"),
             changes: Vec::new(),
@@ -140,7 +140,7 @@ fn test_compare_marks() {
             kinds: &[KIND_GAP],
         },
         MarkCase {
-            name: "a gaps line removed",
+            name: "a gap removed",
             base: same,
             head: |m| gap(m, 2, 1, ""),
             changes: Vec::new(),
@@ -151,7 +151,7 @@ fn test_compare_marks() {
             kinds: &[KIND_GAP],
         },
         MarkCase {
-            name: "a gaps line on no case removed",
+            name: "a gap on no case removed",
             base: same,
             head: |m| m.corpora[1].rows[0].cases[2].gap = Text::default(),
             changes: Vec::new(),
@@ -305,8 +305,7 @@ fn test_compare_order() {
         [DIVIDE_A, "calc", MARK_PASSED, KIND_BYTES],
     ];
     assert_eq!(got, want, "hypercases");
-    // divide × calc's most significant member is its known gap, whose gaps
-    // line is new.
+    // divide × calc's most significant member is its new known gap.
     let changes = [
         ranked(KIND_BYTES, "sheet/divide", &["calc"]),
         ranked(KIND_BYTES, "sheet/divide/perturbation/looped", &["calc"]),
@@ -380,7 +379,7 @@ fn test_compare_summary() {
         .iter()
         .find(|h| h.archive == DIVIDE_A && h.test == "resolve")
         .expect("divide × resolve has a change");
-    // looped's gaps line, which marks its case at the head, is new.
+    // looped's gap, which marks its case at the head, is new.
     let want = vec![
         kind_count(KIND_OUTCOME, 1),
         kind_count(KIND_DISAPPEARED, 1),
@@ -957,7 +956,7 @@ fn test_compare_report_only() {
 }
 
 /// Go: TestCompareMarkNotRun. A case that ran nothing is never failed, as a
-/// hypercase's mark counts its cases alone. A gaps line added to a case
+/// hypercase's mark counts its cases alone. A gap added to a case
 /// where converting stopped is misplaced, a problem with the archive and no
 /// known gap, so it is neither failed nor gap, but passed, and the change
 /// says it is misplaced; and a case whose converting now stops, with a file
@@ -997,10 +996,10 @@ fn test_compare_mark_not_run() {
 }
 
 /// Go: TestCompareGapBesideDecline. A perturbation with a row is one that
-/// made a variant, whatever its declined section says, so a gaps line on
-/// its row's case is read at either revision: a gaps line still in the
+/// made a variant, whatever its declined section says, so a gap on
+/// its row's case is read at either revision: a gap still in the
 /// archive never reads as removed. One that made no variant has no row, and
-/// no case a gaps line can mark.
+/// no case a gap can mark.
 #[test]
 fn test_compare_gap_beside_decline() {
     let mut head = sheets();
@@ -1032,7 +1031,7 @@ fn test_compare_gap_beside_decline() {
         m.is_some_and(|m| m.to == STAND_NO_OUTCOME
             && !m.kinds.iter().any(|k| k == KIND_GAP)
             && plain_text(&m.to_gap) == "resolve misses the cycle (#9)"),
-        "looped × resolve: {m:?}, want no outcome, its gaps line the same"
+        "looped × resolve: {m:?}, want no outcome, its gap the same"
     );
 }
 
