@@ -46,8 +46,8 @@ type Changes struct {
 	// the head has it.
 	Gone []GoneVariant `json:"gone"`
 	// Inputs and Tests are those the base has and the head doesn't, the
-	// inputs by archive path, the tests by name; NewInputs and NewTests
-	// those the head has and the base doesn't, likewise.
+	// inputs by archive path, the tests by name, then language; NewInputs
+	// and NewTests those the head has and the base doesn't, likewise.
 	Inputs    []GoneInput `json:"inputs"`
 	Tests     []GoneTest  `json:"tests"`
 	NewInputs []string    `json:"newInputs"`
@@ -584,13 +584,15 @@ func Compare(base, head *Model, cases []CaseChange) *Changes {
 			}
 		}
 	}
-	slices.SortFunc(ch.Tests, func(a, b GoneTest) int { return cmp.Compare(a.Name, b.Name) })
+	// Tests are by name, then language, as the matrix's are.
+	byTest := func(a, b string) int { return ch.tests[a].Compare(ch.tests[b]) }
+	slices.SortFunc(ch.Tests, func(a, b GoneTest) int { return byTest(a.Name, b.Name) })
 	for _, t := range hm.Tests {
 		if !btests[t] {
 			ch.NewTests = append(ch.NewTests, t)
 		}
 	}
-	slices.Sort(ch.NewTests)
+	slices.SortFunc(ch.NewTests, byTest)
 	slices.SortStableFunc(ch.Hypercases, func(a, b HypercaseChange) int {
 		return significance(a.Mark, a.Kind).compare(significance(b.Mark, b.Kind))
 	})

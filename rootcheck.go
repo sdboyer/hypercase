@@ -644,7 +644,13 @@ func (r *runner) checkArchive(t *testing.T, p, corpus string, tests, products, f
 	// register and no strip.
 	testClaim := func(what, fact, register string, test archive.TestID, whose, converter string) claim {
 		if !test.Valid() {
-			return claim{what, fact + ", and none can, since the name breaks the naming rule: " + nameRule, "", whose, converter}
+			why := "the name breaks the naming rule: " + nameRule
+			// The archive's check refuses a language that breaks the
+			// naming rule, so a name the rule accepts is a reserved one.
+			if archive.ValidName(test.Name()) {
+				why = fmt.Sprintf("the name %s is reserved: an input's subtests name its variants %s/<name> and %s/<name>/<lang>", test.Name(), archive.Variant, archive.Perturbation)
+			}
+			return claim{what, fact + ", and none can, since " + why, "", whose, converter}
 		}
 		return claim{what, fact + ".\n" + register, "--test " + test.String(), whose, converter}
 	}

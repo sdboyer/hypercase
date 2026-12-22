@@ -456,6 +456,123 @@ func TestViewCrossChecks(t *testing.T) {
 	}
 }
 
+// TestViewCrossChecksByLanguage: a cross-check compares the cases of the
+// tests in the language of its registry. Where the registries of two
+// languages list the same cross-checks over tests of the same names, each
+// pairs its own language's cases: here the Go cases agree, and the Rust
+// ones differ. A cross-check by pattern pairs the tests of its own
+// language alone: Rust's format and format-iterative, which only Rust
+// has, make a group of Rust's twins, and none of Go's.
+func TestViewCrossChecksByLanguage(t *testing.T) {
+	sheet := []string{"sheet"}
+	reg := func(l string, tests ...string) *registry.Registry {
+		var suites []registry.Suite
+		for _, name := range tests {
+			suites = append(suites, registry.Suite{Name: name, Description: "Runs.", Consumes: "a.Sheet", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)})
+		}
+		return &registry.Registry{
+			Format: registry.Format,
+			Lang:   l,
+			Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
+			Suites: suites,
+			Checks: []registry.Check{
+				{Name: "same-values", Description: "The evaluators print the same values.", CrossCheck: &registry.CrossCheck{Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}}},
+				{Name: "twins", Description: "Each iterative test commits its twin's files.", CrossCheck: &registry.CrossCheck{Tests: []string{"*-iterative", "*"}, Files: []string{}}},
+			},
+		}
+	}
+	const rust = "rust"
+	regs := []found{
+		{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg(lang.Go, "evaluate", "evaluate-iterative")},
+		{path: "sheets/testdata/hypercase.json", pkg: "sheets", findings: "sheets/testdata/checks", reg: reg(rust, "evaluate", "evaluate-iterative", "format", "format-iterative")},
+	}
+	kase := func(l, test, values string) string {
+		id := archive.NewTestID(test, l)
+		in := archive.InputID{}
+		return fmt.Sprintf("-- %s --\npassed\n-- %s --\n%s\n", in.Out(id, archive.OutcomeFile), in.Out(id, "values.txt"), values)
+	}
+	files := fstest.MapFS{
+		"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n" +
+			kase(lang.Go, "evaluate", "A1 1") + kase(lang.Go, "evaluate-iterative", "A1 1") +
+			kase(rust, "evaluate", "A1 1") + kase(rust, "evaluate-iterative", "A1 2") +
+			kase(rust, "format", "A1 1") + kase(rust, "format-iterative", "A1 1"))},
+	}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, regs, s.linker())
+	group := func(l, standing string, detail []string, tests ...string) view.CrossCheckGroup {
+		ids := make([]string, len(tests))
+		for i, test := range tests {
+			ids[i] = archive.NewTestID(test, l).String()
+		}
+		return view.CrossCheckGroup{Tests: ids, Inputs: []view.CrossCheckInput{{Input: "sheet/a", Standing: standing, Detail: detail}}}
+	}
+	sameValues := func(pkg string, g view.CrossCheckGroup) view.CrossCheck {
+		return view.CrossCheck{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: pkg, Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Groups: []view.CrossCheckGroup{g}}
+	}
+	twins := func(pkg string, gs ...view.CrossCheckGroup) view.CrossCheck {
+		return view.CrossCheck{Name: "twins", Description: view.Text{{Text: "Each iterative test commits its twin's files."}}, Package: pkg, Tests: []string{"*-iterative", "*"}, Files: []string{}, Groups: gs}
+	}
+	want := []view.CrossCheck{
+		sameValues(".", group(lang.Go, "agrees", []string{}, "evaluate", "evaluate-iterative")),
+		twins(".", group(lang.Go, "agrees", []string{}, "evaluate-iterative", "evaluate")),
+		sameValues("sheets", group(rust, "differs", []string{"values.txt"}, "evaluate", "evaluate-iterative")),
+		twins("sheets",
+			group(rust, "differs", []string{"values.txt"}, "evaluate-iterative", "evaluate"),
+			group(rust, "agrees", []string{}, "format-iterative", "format")),
+	}
+	if !reflect.DeepEqual(m.CrossChecks, want) {
+		t.Errorf("the model's cross-checks\n got %+v\nwant %+v", m.CrossChecks, want)
+	}
+}
+
+// TestViewPerturbationsByLanguage: where the registries of two languages
+// list a perturbation of one name, the model has the perturbation of each,
+// and writes both by name alone, with no language. Showing their languages
+// waits on hypercase#212.
+func TestViewPerturbationsByLanguage(t *testing.T) {
+	reg := func(l string) *registry.Registry {
+		return &registry.Registry{
+			Format: registry.Format,
+			Lang:   l,
+			Types: []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet", Perturbations: []registry.Perturbation{
+				{Name: "looped", Description: "Puts A1 on a cycle.", Gives: []string{}, Keeps: []string{}, Owned: true},
+			}}},
+		}
+	}
+	const rust = "rust"
+	regs := []found{
+		{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg(lang.Go)},
+		{path: "sheets/testdata/hypercase.json", pkg: "sheets", findings: "sheets/testdata/checks", reg: reg(rust)},
+	}
+	files := fstest.MapFS{"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
+	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, regs, s.linker())
+	if len(m.Corpora) != 1 {
+		t.Fatalf("the model has %d corpora, want 1", len(m.Corpora))
+	}
+	var langs []string
+	for _, p := range m.Corpora[0].Perturbations {
+		langs = append(langs, p.Lang)
+	}
+	if want := []string{lang.Go, rust}; !slices.Equal(langs, want) {
+		t.Errorf("the model's perturbations are of %q, want %q", langs, want)
+	}
+	got, err := json.Marshal(m.Corpora[0].Perturbations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := `{"name":"looped","description":[{"text":"Puts A1 on a cycle."}],"gives":[],"keeps":[],"probe":false,"owner":%s}`
+	if want := fmt.Sprintf("["+one+","+one+"]", `"."`, `"sheets"`); string(got) != want {
+		t.Errorf("the model writes the perturbations as\n%s\nwant\n%s", got, want)
+	}
+}
+
 // TestSnapshotNoProbe: a test skips nothing where one registry alone claims
 // it with no probe, as a converter or as a suite whose registry records
 // none, or where it is a converter no registry owns; not where two

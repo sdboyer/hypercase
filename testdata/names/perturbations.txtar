@@ -25,6 +25,8 @@ perturbation has none of among them.
 "perturbation/looped/go/in/A1"
 "perturbation/looped/go/out/calc/go"
 "perturbation/looped/go/via/parse/go/A1"
+"perturbation/looped/go/out/calc/rust/stdout.txt"
+"perturbation/looped/rust/via/parse/go/sheet/A1"
 -- out/names/go/inputs --
 sections.txt
   all inputs
@@ -92,3 +94,7 @@ passed
   refused: an output belongs under its test and the language of the hypercase that ran it, as perturbation/looped/go/out/<test>/<lang>/<file>
 "perturbation/looped/go/via/parse/go/A1"
   refused: a product's file belongs in a tree, as perturbation/looped/go/via/parse/go/<tree>/<file>
+"perturbation/looped/go/out/calc/rust/stdout.txt"
+  refused: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/go/ belongs to a test of go, not of rust
+"perturbation/looped/rust/via/parse/go/sheet/A1"
+  refused: the hypercase that makes a perturbation's variant runs its cases, so a section under perturbation/looped/rust/ belongs to a test of rust, not of go

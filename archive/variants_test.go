@@ -332,6 +332,7 @@ func TestBaseGapsWithPerturbations(t *testing.T) {
 		{"perturbation/looped/go calc x.\n", `gaps, line 1: the line names perturbation/looped/go, then "calc", which is not a test: one is written <name>/<lang>`},
 		{"perturbation/looped/go calc/go\n", "gaps, line 1: the line names perturbation/looped/go calc/go and has no text"},
 		{"perturbation/looped/go\n", `gaps, line 1: the line names perturbation/looped/go, then "", which is not a test: one is written <name>/<lang>`},
+		{"perturbation/looped/rust calc/go x.\n", "gaps, line 1: the line names perturbation/looped/rust, then calc/go, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/rust"},
 	} {
 		_, ps := ParseGaps([]byte(tt.data))
 		if len(ps) != 1 || ps[0].String() != tt.want && !strings.HasPrefix(ps[0].String(), tt.want) {

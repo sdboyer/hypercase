@@ -545,6 +545,28 @@ func TestCompareNewQuiet(t *testing.T) {
 	}
 }
 
+// TestCompareTestsByName: the tests only the base has, and those only the
+// head has, are each in the order of their names, then their languages, as
+// the matrix's are: lint before lint-x, though lint/go sorts after
+// lint-x/go as a string.
+func TestCompareTestsByName(t *testing.T) {
+	lints := quiet()
+	at := slices.IndexFunc(lints.Tests, func(c Test) bool { return c.ID == goID("lint") })
+	lints.Tests = slices.Insert(lints.Tests, at+1, goTest(Test{Name: "lint-x", Kind: Suite, Consumes: "Drafts", Corpora: []string{"drafts"}, Paths: []Path{{Corpus: "drafts", Converters: []string{}}}}))
+	lints.Corpora[len(lints.Corpora)-1].Tests = goNames("lint", "lint-x")
+	want := goNames("lint", "lint-x")
+	var gone []string
+	for _, g := range Compare(lints, sheets(), nil).Tests {
+		gone = append(gone, g.Name)
+	}
+	if !slices.Equal(gone, want) {
+		t.Errorf("tests only the base has %q, want %q", gone, want)
+	}
+	if got := Compare(sheets(), lints, nil).NewTests; !slices.Equal(got, want) {
+		t.Errorf("tests only the head has %q, want %q", got, want)
+	}
+}
+
 // TestCompareReportOnly: what a case records changes only as the report
 // ranks it: an outcome and an inputs file that differ between the
 // revisions are no change where the report ranks none, though the view

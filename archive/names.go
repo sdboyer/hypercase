@@ -189,6 +189,9 @@ func (id InputID) Section(top string) Member { return Member{input: id, top: top
 // optionally after variant/<name>/ or perturbation/<name>/<lang>/. A
 // hand-written variant has about and delete too, and a perturbation's
 // variant has delete and declined, but none of flaws, properties and gaps.
+// The hypercase that makes a perturbation's variant runs its cases, so the
+// out/ and via/ sections under perturbation/<name>/<lang>/ are of tests in
+// that language.
 type Member struct {
 	input InputID
 	top   string // In, Out, Via, Flaws, Properties, Gaps, About, Delete or Declined
@@ -224,10 +227,18 @@ func ParseMember(name string) (Member, error) {
 	switch {
 	case top == In:
 		return m, m.parseIn(name, below)
-	case top == Out:
-		return m, m.parseOut(name, below)
-	case top == Via:
-		return m, m.parseVia(name, below)
+	case top == Out || top == Via:
+		parse := m.parseOut
+		if top == Via {
+			parse = m.parseVia
+		}
+		if err := parse(name, below); err != nil {
+			return Member{}, err
+		}
+		if id.kind == Perturbation && m.test.lang != id.lang {
+			return Member{}, fmt.Errorf("the hypercase that makes a perturbation's variant runs its cases, so a section under %s belongs to a test of %s, not of %s", id.Prefix(), id.lang, m.test.lang)
+		}
+		return m, nil
 	}
 	// The rest are one section each: the base's flaws, properties and gaps,
 	// which its first element's check left, and a variant's own.

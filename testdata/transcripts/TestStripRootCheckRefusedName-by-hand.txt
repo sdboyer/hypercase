@@ -85,13 +85,17 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     --- PASS: TestCorpus/checks
         --- PASS: TestCorpus/checks/products
 PASS
-$ edit testdata/export/prices.txtar  # outcomes and a product of tests whose names break the naming rule
+$ edit testdata/export/prices.txtar  # outcomes and products of tests whose names break the naming rule, or are reserved
 $ go test  # strip-a
     testdata/export/prices.txtar: no registry claims out/Old/go/outcome: no go test named Old runs over the corpus export, and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/export/prices.txtar: no registry claims out/my test/go/outcome: no go test named my test runs over the corpus export, and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims out/variant/go/outcome: no go test named variant runs over the corpus export, and none can, since the name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/export/prices.txtar: no registry claims via/Old/go/quote/A1: no go file converter named Old runs over the corpus export, and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.
+        FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims via/perturbation/go/quote/A1: no go file converter named perturbation runs over the corpus export, and none can, since the name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves them in place. Delete them by hand, or run hypercase strip --root . at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the module-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         import ran
@@ -138,6 +142,14 @@ usage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang
 [exit 2]
 $ hypercase strip --root . --test my test/go
 hypercase strip: --test "my test/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation.
+usage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
+[exit 2]
+$ hypercase strip --root . --test variant/go
+hypercase strip: --test "variant/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation.
+usage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
+[exit 2]
+$ hypercase strip --root . --test perturbation/go
+hypercase strip: --test "perturbation/go" names no test: a test's name is lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than variant and perturbation.
 usage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
 [exit 2]
 # the update, run until a pass changes nothing; that pass:

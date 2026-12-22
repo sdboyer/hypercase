@@ -185,12 +185,13 @@ func (g Gap) Case() string {
 // ParseGaps parses the base's gaps section. Each line is a test, written
 // <name>/<lang> as [ParseTestID] takes it, one space, then the text, to
 // the end of the line; a line that marks a case of a perturbation's
-// variant starts with perturbation/<name>/<lang> and one space, and one
-// that marks the cases of the hand-written variants that share the base's
-// gap starts with variant/* and one space. Text that is empty or starts
-// with a space, a blank line, two lines for one case, a variant/* line for
-// a test whose base's case no line marks, and an empty section are each a
-// problem of form.
+// variant starts with perturbation/<name>/<lang> and one space, and names
+// a test in that language, and one that marks the cases of the
+// hand-written variants that share the base's gap starts with variant/*
+// and one space. Text that is empty or starts with a space, a blank line,
+// two lines for one case, a perturbation's line that names a test of
+// another language, a variant/* line for a test whose base's case no line
+// marks, and an empty section are each a problem of form.
 func ParseGaps(data []byte) ([]Gap, []Problem) {
 	return ParseGapsIn(Gaps, data)
 }
@@ -248,6 +249,8 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not %s: a hand-written variant's own gaps mark its cases", head, VariantsMark)})
 		case notTest != nil:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go", gapLead(isPerturbation || isVariants, head), written)})
+		case isPerturbation && test.Lang() != id.Lang():
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s, then %s, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is %s", head, test, NewTestID(test.Name(), id.Lang()))})
 		case text == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s and has no text: say what is right, and the issue it waits on", g.Case())})
 		case text[0] == ' ':

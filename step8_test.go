@@ -795,6 +795,54 @@ func TestCheckSharedGaps(t *testing.T) {
 	s.done()
 }
 
+// TestOtherLanguageSections: an archive may have the sections of another
+// language's hypercase: its tests' outputs, a perturbation's variant it
+// made, and gaps lines that name its tests. The Go hypercase runs none of
+// those cases: its looped variant reads its own inputs, not the Rust
+// variant's, which differ. No gaps line of another language's tests marks
+// a case of its own: a variant/* line of Rust's echo leaves Go's echo case
+// of a hand-written variant that fails as the base's does unmarked, and
+// failing. The update writes its own sections, here none it hasn't, and
+// leaves the others byte for byte. With no registry of that language under the root, the
+// root-package check and the corpus checks report them as no registry's.
+// How the hypercases of two languages share one corpus waits on
+// hypercase#212.
+func TestOtherLanguageSections(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "check-gaps")
+	const loop, negative = "testdata/script/loop.txtar", "testdata/script/negative.txtar"
+	echo, looped := archive.NewTestID("echo", "rust"), archive.PerturbationID("looped", "rust")
+	base, neg, doubled := archive.InputID{}, archive.VariantID("neg"), archive.VariantID("doubled")
+	rust := map[string]string{
+		base.Out(echo, archive.OutcomeFile).String():   "passed\n",
+		base.Out(echo, "values.txt").String():          "A1 one\n",
+		neg.Out(echo, archive.OutcomeFile).String():    "failed\n",
+		looped.In("do/error").String():                 "cycle: A1 -> A1\n",
+		looped.Out(echo, archive.OutcomeFile).String(): "failed\nreads circular\n",
+	}
+	s.edit(loop, "sections the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them", func(a *archive.Archive) {
+		for name, data := range rust {
+			set(name, data)(a)
+		}
+		set(neg.Section(archive.Gaps).String(), fmt.Sprintf("%s A negative number is valid, and evaluates to itself. Waits on sheets#3.\n%s A negative number is valid, and evaluates to itself. Waits on sheets#3.\n", goTest("echo"), echo))(a)
+		set(base.Section(archive.Gaps).String(), fmt.Sprintf("%s %s A cycle's error starts with the cell where it starts. Waits on sheets#4.\n%s %s A cycle's error starts with the cell where it starts. Waits on sheets#4.\n", archive.PerturbationID("looped", lang.Go), goTest("echo"), looped, echo))(a)
+		*a = *a.Place()
+	})
+	const sharedGaps = "%[1]s A negative number is valid, and evaluates to itself. Waits on sheets#3.\n%[2]s A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* %[2]s A negative number beside a formula is valid. Waits on sheets#3.\n"
+	s.edit(negative, "a variant that keeps the base's failure, and lines of Rust's echo, a variant/* line among them", func(a *archive.Archive) {
+		set(base.Section(archive.Gaps).String(), fmt.Sprintf(sharedGaps, goTest("echo"), echo))(a)
+		set(doubled.Section(archive.About).String(), "B1 doubles A1, and the code errs on A1 as on the base.\n")(a)
+		set(doubled.In("do/out/b.txt").String(), "b1 is twice a1\n")(a)
+		*a = *a.Place()
+	})
+	loopEdited, negativeEdited := s.read(loop), s.read(negative)
+	s.fails(s.update("check-gaps"))
+	s.same(loop, loopEdited)
+	s.same(negative, negativeEdited)
+	s.fails(s.normal("check-gaps"))
+	s.done()
+}
+
 // testPaths returns the paths a registry records for its test of the
 // given kind, suite or converter, and name.
 func (s *sandbox) testPaths(reg, kind, name string) []registry.Path {
