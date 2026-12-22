@@ -119,8 +119,8 @@ type Type[T ~struct{ fs.FS }] struct {
 	Description string
 	// Perturbations are the type's perturbations. Each makes a variant of every
 	// archive's base it doesn't decline, so every package that runs the
-	// type runs them. One package owns each, by giving it to
-	// hypercase.Own, and writes and judges its variants' inputs.
+	// type runs them. In each language, one package owns each, by giving
+	// it to hypercase.Own, and writes and judges its variants' inputs.
 	Perturbations []Perturbation[T]
 }
 

@@ -20,7 +20,8 @@ import (
 // Corpus names, on their raw input views, with no corpus type.
 type Suite[In any] struct {
 	// Name is the test's name, and names its directory, out/<Name>/. Test
-	// names are unique per corpus root, converters' and suites' together.
+	// names are unique per language per corpus root, converters' and
+	// suites' together.
 	Name string
 	// Description says what the suite does. It is required.
 	Description string

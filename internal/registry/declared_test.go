@@ -31,8 +31,9 @@ const rust = "rust"
 //     sheet, and lists circular too, and sheet's type, whose perturbation
 //     it doesn't own.
 //   - a-b uses import from the csv corpus, whose type it declares.
-//   - r, in Rust, owns a suite named calc over sheet, and sheet's
-//     perturbation upper in Rust.
+//   - r, in Rust, owns a suite named calc over the corpus grid, whose
+//     type it declares, named as Rust names a type, m::Grid, and owns
+//     grid's perturbation upper.
 //   - z declares the corpus loose, of a suite over the raw input view.
 type declaredTree struct {
 	dot, a, ab, r, z, other Registry
@@ -74,8 +75,12 @@ func newDeclaredTree() *declaredTree {
 	tr.a.Converters = []Converter{parse, fromSheet}
 	tr.ab.Types = []Type{csv}
 	tr.ab.Converters = []Converter{fromCSV}
-	tr.r.Types = []Type{owned(sheet)}
-	tr.r.Suites = []Suite{calc}
+	grid := Type{Dir: "grid", Description: "A grid.", GoType: "m::Grid",
+		Perturbations: []Perturbation{{Name: "upper", Description: "Uppercases.", Gives: []string{}, Keeps: []string{}, Probe: true}}}
+	tr.r.Types = []Type{owned(grid)}
+	rustCalc := calc
+	rustCalc.Consumes, rustCalc.Corpora, rustCalc.Paths = "m::Grid", []string{"grid"}, []Path{{Corpus: "grid", Converters: []string{}}}
+	tr.r.Suites = []Suite{rustCalc}
 	tr.z.Suites = []Suite{{Name: "tally", Description: "Tallies.", Consumes: RawInput, Corpora: []string{"loose"},
 		Paths: []Path{{Corpus: "loose", Converters: []string{}}}, Probe: new(false), Outputs: stdout}}
 	tr.other.CorpusRoot = mustCorpusRoot("other")
@@ -116,12 +121,14 @@ func dirsOf(ps []root.Pkg) []string {
 // TestDeclare: the registries of a corpus root merge into one Declared,
 // in one order: the registries, and the packages of each entry, in their
 // packages' order, as root.Packages walks them, and every other list
-// sorted by its key. A test, or a perturbation's variant, is keyed by its
-// name and the language of its registry, so a Go suite and a Rust suite of
-// one name are two tests, and a Go owner and a Rust owner of one
-// perturbation own two variants. A converter that packages only use takes
-// its entry from its first user, and runs over every user's corpora, by
-// every user's paths.
+// sorted by its key. A test is keyed by its name and the language of its
+// registry, so a Go suite and a Rust suite of one name are two tests, and
+// a perturbation's variant is keyed by language too, as
+// perturbation/upper/rust. The Rust registry declares a corpus directory
+// of its own: a Go and a Rust registry that declare one directory
+// disagree on its type (TestDeclareDisagreements). A converter that
+// packages only use takes its entry from its first user, and runs over
+// every user's corpora, by every user's paths.
 func TestDeclare(t *testing.T) {
 	d, err := ReadDeclared(newDeclaredTree().fsys(), root.ModuleRoot())
 	if err != nil {
@@ -174,8 +181,9 @@ func TestDeclare(t *testing.T) {
 	}
 	if want := []string{
 		`csv ["a-b"] example.com/m.CSV`,
+		`grid ["r"] m::Grid; perturbation/upper/rust, "Uppercases.", owned by r`,
 		`loose ["z"]`,
-		`sheet ["." "a" "r"] example.com/m.Sheet; perturbation/upper/go, "Uppercases.", owned by .; perturbation/upper/rust, "Uppercases.", owned by r`,
+		`sheet ["." "a"] example.com/m.Sheet; perturbation/upper/go, "Uppercases.", owned by .`,
 	}; !slices.Equal(corpora, want) {
 		t.Errorf("the corpora are\n%s\nwant\n%s", strings.Join(corpora, "\n"), strings.Join(want, "\n"))
 	}
@@ -213,7 +221,7 @@ func TestDeclare(t *testing.T) {
 	}
 	if want := []string{
 		`calc/go suite, owned by ., used by [], Runs calc., over ["sheet"] by ["sheet:"]`,
-		`calc/rust suite, owned by r, used by [], Runs calc., over ["sheet"] by ["sheet:"]`,
+		`calc/rust suite, owned by r, used by [], Runs calc., over ["grid"] by ["grid:"]`,
 		`import/go converter, no owner, used by ["a" "a-b"], Imports a CSV. over ["sheet"], over ["csv" "sheet"] by ["csv:" "sheet:"]`,
 		`parse/go converter, owned by ., used by ["a"], Parses. over ["sheet"], over ["sheet"] by ["sheet:"]`,
 		`tally/go suite, owned by z, used by [], Tallies., over ["loose"] by ["loose:"]`,
@@ -228,11 +236,15 @@ func TestDeclare(t *testing.T) {
 	for _, c := range d.Owned("sheet") {
 		owned = append(owned, c.ID.String())
 	}
-	if want := []string{"calc/go", "calc/rust", "parse/go"}; !slices.Equal(owned, want) || len(d.Owned("csv")) != 0 {
+	if want := []string{"calc/go", "parse/go"}; !slices.Equal(owned, want) || len(d.Owned("csv")) != 0 {
 		t.Errorf("the tests owned over sheet are %q, want %q, and over csv %v, want none", owned, want, d.Owned("csv"))
 	}
+	if g := d.Owned("grid"); len(g) != 1 || g[0].ID != archive.NewTestID("calc", rust) {
+		t.Errorf("the tests owned over grid are %v, want calc/rust alone", g)
+	}
 	for dir, want := range map[string]map[archive.TestID]bool{
-		"sheet": {archive.NewTestID("calc", lang.Go): false, archive.NewTestID("calc", rust): false, archive.NewTestID("import", lang.Go): true, archive.NewTestID("parse", lang.Go): false},
+		"sheet": {archive.NewTestID("calc", lang.Go): false, archive.NewTestID("import", lang.Go): true, archive.NewTestID("parse", lang.Go): false},
+		"grid":  {archive.NewTestID("calc", rust): false},
 		"csv":   {archive.NewTestID("import", lang.Go): true},
 		"loose": {archive.NewTestID("tally", lang.Go): false},
 		"gone":  {},
@@ -250,7 +262,8 @@ func TestDeclare(t *testing.T) {
 // perturbation, in one language, that no package of that language owns,
 // or that two do; a flaw's, or a property's, two entries; and a
 // converter's entries that differ. Registries of two languages disagree
-// on none of their tests and perturbations, which are keyed by language.
+// on none of their tests, which are keyed by language, but do on a corpus
+// directory both declare, since each names its type as its language does.
 func TestDeclareDisagreements(t *testing.T) {
 	const stale = "If they register one declaration already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests."
 	for _, tt := range []struct {
@@ -263,6 +276,18 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.dot.Flaws[0].Description = "Another loop."
 		}, []string{
 			"they record different update variables: A_UPDATE, in a/testdata/hypercase.json and z/testdata/hypercase.json; M_UPDATE_GOLDEN, in testdata/hypercase.json, a-b/testdata/hypercase.json and r/testdata/hypercase.json.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
+		}},
+		// Where no registry records an update variable, the fix names the
+		// project's update, with no command, as strip does.
+		{"no update variable", func(tr *declaredTree) {
+			for _, r := range []*Registry{&tr.dot, &tr.a, &tr.ab, &tr.r, &tr.z} {
+				r.UpdateVar = ""
+			}
+			tr.z.Suites[0].Corpora, tr.z.Suites[0].Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
+			tr.a.Flaws[0].Description = "Another loop."
+		}, []string{
+			"the corpus directory csv has two different corpus types:\n  ./a-b: example.com/m.CSV: \"A CSV.\"\n  ./z: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run the project's update over the whole module, which rewrites the registry of every package with tests.",
+			"the flaw circular has two different entries:\n  .: \"A loop.\"\n  ./a: \"Another loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run the project's update over the whole module, which rewrites the registry of every package with tests.",
 		}},
 		{"a suite two packages own", func(tr *declaredTree) {
 			tr.z.Suites = append(tr.z.Suites, tr.dot.Suites[0])
@@ -286,17 +311,28 @@ func TestDeclareDisagreements(t *testing.T) {
 			tr.ab.Types[0].Dir = "sheet"
 			tr.ab.Converters[0].Corpora, tr.ab.Converters[0].Paths = []string{"sheet"}, []Path{{Corpus: "sheet", Converters: []string{}}}
 		}, []string{
-			"the corpus directory sheet has two different corpus types:\n  ., ./a and ./r: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b: example.com/m.CSV: \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
+			"the corpus directory sheet has two different corpus types:\n  . and ./a: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./a-b: example.com/m.CSV: \"A CSV.\"\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
 		}},
 		{"a corpus type and the raw input view", func(tr *declaredTree) {
 			tr.z.Suites[0].Corpora, tr.z.Suites[0].Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
 		}, []string{
 			"the corpus directory csv has two different corpus types:\n  ./a-b: example.com/m.CSV: \"A CSV.\"\n  ./z: the raw input view, fs.FS, which a suite's Corpus names\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run M_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.",
 		}},
-		{"a perturbation no package of its language owns", func(tr *declaredTree) {
+		// A Go registry and a Rust registry that declare one corpus
+		// directory name its type as each language does, so they
+		// disagree on it. hypercase#212 decides how a directory's type is
+		// keyed across languages; this is the refusal until then.
+		{"a corpus directory of a Go and a Rust registry", func(tr *declaredTree) {
+			sheet := tr.dot.Types[0]
+			sheet.GoType = "m::Sheet"
+			tr.r.Types = append(tr.r.Types, sheet)
+		}, []string{
+			"the corpus directory sheet has two different corpus types:\n  . and ./a: example.com/m.Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\n  ./r: m::Sheet: \"A sheet.\"; the perturbation upper: \"Uppercases.\", gives [], keeps [circular], with a probe\nAn archive's directory gives its type.\nDeclare the type once, in a package the others import, and register that declaration. " + stale,
+		}},
+		{"a perturbation no package owns", func(tr *declaredTree) {
 			tr.r.Types[0].Perturbations[0].Owned = false
 		}, []string{
-			"the perturbation upper/rust, of testdata/sheet/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.\nGive it to hypercase.Own in one package that registers its corpus type.",
+			"the perturbation upper/rust, of testdata/grid/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.\nGive it to hypercase.Own in one package that registers its corpus type.",
 		}},
 		{"a perturbation two packages of its language own", func(tr *declaredTree) {
 			tr.a.Types[0].Perturbations[0].Owned = true
@@ -332,7 +368,7 @@ func TestDeclareDisagreements(t *testing.T) {
 		}, []string{
 			"the test parse/go is owned by . and ./a, each as a converter.",
 			"the corpus directory loose has two different corpus types:",
-			"the perturbation upper/rust, of testdata/sheet/, is owned by no package",
+			"the perturbation upper/rust, of testdata/grid/, is owned by no package",
 			"the flaw circular has two different entries:",
 			"the property loops has two different entries:",
 		}},

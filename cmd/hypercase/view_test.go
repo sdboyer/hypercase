@@ -240,6 +240,37 @@ func TestViewBase(t *testing.T) {
 	}
 }
 
+// TestViewBaseNoModule: a base with no go.mod at the corpus root, from
+// before the module was created, has no registries and no corpus, so
+// every case of the revision shown appears since it.
+func TestViewBaseNoModule(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	c := revisions(t, g, map[string]string{"README": "No module yet.\n"}, module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"}))
+	m := model(t, g, "", "--base", c[0], "--rev", c[1])
+	if m.Changes == nil {
+		t.Fatal("with --base, the model has no changes")
+	}
+	if m.Changes.Base.Commit != c[0] {
+		t.Errorf("the changes' base is %+v, want the commit %s", m.Changes.Base, c[0])
+	}
+	var found *view.MemberChange
+	for _, h := range m.Changes.Hypercases {
+		for i := range h.Members {
+			if h.Archive == "testdata/sheet/x.txtar" && h.Test == goTest("calc") && h.Members[i].Input == "sheet/x" {
+				found = &h.Members[i]
+			}
+		}
+	}
+	if found == nil || found.From != view.StandNone || found.To != view.StandCase || found.ToOutcome != "passed" || !slices.Equal(found.Kinds, []string{view.KindAppeared}) {
+		t.Errorf("x × calc's change is %+v, want sheet/x appearing as a passed case", found)
+	}
+	if want := []string{"testdata/sheet/x.txtar"}; !slices.Equal(m.Changes.NewInputs, want) {
+		t.Errorf("the inputs only the revision shown has %v, want %v", m.Changes.NewInputs, want)
+	}
+	ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
+}
+
 // TestViewOutputUnderVia: an output of an input's case that sits in a
 // directory named via/ in its test's out/ directory is the case's output,
 // not a file of a product, so its change's section is in out/, whatever

@@ -29,6 +29,9 @@ type snapshot struct {
 	rev      Rev
 	root     string // the corpus root, as a slash path from the top of the repository
 	loc      located
+	// declared is the revision's registries, merged, which it is loaded
+	// from: none, where the revision has no module at the corpus root.
+	declared *registry.Declared
 	links    []registry.IssueLink
 	// linkRegs holds the registries that give each link pattern, by path.
 	linkRegs map[string][]string
@@ -114,7 +117,8 @@ func (s *snapshot) test(corpus string, id archive.TestID) (*aTest, bool) {
 }
 
 // listed reports whether the registries list, over the corpus, the
-// perturbation that makes the variant in. A package owns each they list.
+// perturbation that makes the variant in. A package of the variant's
+// language owns each they list.
 func (s *snapshot) listed(corpus string, in archive.InputID) bool {
 	_, ok := s.perturbations[corpus][in]
 	return ok
@@ -476,6 +480,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *regist
 	if d == nil {
 		d = &registry.Declared{}
 	}
+	s.declared = d
 	for _, g := range d.Regs {
 		s.links = append(s.links, g.Registry.IssueLinks...)
 		for _, l := range g.Registry.IssueLinks {

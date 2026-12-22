@@ -155,7 +155,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	}
 	hs := snaps[head]
 	links := hs.linker()
-	m := newModel(hs, regs[head], links)
+	m := newModel(hs, links)
 	m.Rev.Subject = subjects[head]
 	switch {
 	case unread != nil:
@@ -168,7 +168,7 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 		// and has a problem for each of them that isn't a regular
 		// expression, as the head's has for its.
 		bs := snaps[0]
-		m.Changes = viewChanges(bs, hs, newModel(bs, regs[0], bs.linker()), m, links)
+		m.Changes = viewChanges(bs, hs, newModel(bs, bs.linker()), m, links)
 		m.Changes.Base.Subject = subjects[0]
 	}
 	m.Navigate()
@@ -176,10 +176,11 @@ func BuildView(opts ViewOptions) (*view.Model, error) {
 	return m, nil
 }
 
-// newModel returns the model of a snapshot, loaded from d, the registries
-// merged. Every list in it has one order, so the model depends only on the
-// snapshot.
-func newModel(s *snapshot, d *registry.Declared, links *linker) *view.Model {
+// newModel returns the model of a snapshot, from the registries it is
+// loaded from. Every list in it has one order, so the model depends only
+// on the snapshot.
+func newModel(s *snapshot, links *linker) *view.Model {
+	d := s.declared
 	text := func(str string) view.Text { return viewText(links.text(str)) }
 	format := 0
 	for _, g := range d.Regs {

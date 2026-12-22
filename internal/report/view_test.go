@@ -227,7 +227,7 @@ func TestViewMisplacedGaps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
+	m := newModel(s, s.linker())
 	want := map[string][2]bool{"calc/go": {true, false}, "format/go": {true, false}, "evaluate/go": {false, true}} // misplaced, known gap
 	for _, c := range m.Corpora[0].Rows[0].Cases {
 		if w := want[c.Test]; c.Misplaced != w[0] || c.KnownGap != w[1] {
@@ -382,7 +382,7 @@ func TestViewCrossChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
+	m := newModel(s, s.linker())
 	evaluators := []view.CrossCheckInput{
 		{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
 		{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
@@ -476,7 +476,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
+	m := newModel(s, s.linker())
 	group := func(l, standing string, detail []string, tests ...string) view.CrossCheckGroup {
 		ids := make([]string, len(tests))
 		for i, test := range tests {
@@ -524,7 +524,7 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
+	m := newModel(s, s.linker())
 	if len(m.Corpora) != 1 {
 		t.Fatalf("the model has %d corpora, want 1", len(m.Corpora))
 	}
@@ -651,7 +651,7 @@ func TestViewClosedGap(t *testing.T) {
 		t.Fatal(err)
 	}
 	links := s.linker()
-	m := newModel(s, regs, links)
+	m := newModel(s, links)
 	want := map[string][3]bool{"calc/go": {true, false, true}, "evaluate/go": {false, true, false}, "lint/go": {true, false, false}} // fails, known gap, closed
 	for _, c := range m.Corpora[0].Rows[0].Cases {
 		if w := want[c.Test]; c.Fails != w[0] || c.KnownGap != w[1] || c.Closed != w[2] {

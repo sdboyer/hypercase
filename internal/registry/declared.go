@@ -302,7 +302,12 @@ func Declare(s *Set) (*Declared, error) {
 			d.UpdateVar = g.Registry.UpdateVar
 		}
 	}
-	update := d.UpdateVar + "=1 go test ./..."
+	// The update's command, or, where no registry records the update
+	// variable, the update named with none, as strip names it.
+	update := "the project's update over the whole module"
+	if d.UpdateVar != "" {
+		update = d.UpdateVar + "=1 go test ./..."
+	}
 	stale := fmt.Sprintf("If they register one declaration already, a registry is stale: run %s, which rewrites the registry of every package with tests.", update)
 	var es Disagreements
 	es = append(es, d.declareTests()...)
@@ -472,8 +477,8 @@ func pkgsAs(pkgs []string, kind string) string {
 // and its perturbations, and refuses each directory whose registries give
 // it two different types, and each perturbation, in a language, that no
 // package of that language owns, or that more than one does. update is
-// the update's command, and stale what the fix of two entries that differ
-// says of a registry that is stale.
+// the update's command, or the update named, and stale what the fix of
+// two entries that differ says of a registry that is stale.
 func (d *Declared) declareCorpora(update, stale string) Disagreements {
 	// An entry is one way the registries declare a directory: its words,
 	// as the disagreement shows them, its type, nil for the raw input
