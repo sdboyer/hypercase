@@ -283,6 +283,12 @@ passed
 and `inputs` records each output's declared inputs. hypercase also writes
 `hypercase.json` with everything the package registered.
 
+hypercase writes these files during an **update**: a run of the tests with the
+project's update variable set to 1. `tutorial.Project` names that variable, so
+here an update is `SHEETS_UPDATE_GOLDEN=1 go test ./...`. A normal run,
+`go test ./...`, writes nothing. It compares what the tests produce, and what
+the package registers, with the committed files, and fails when they differ.
+
 ## 4. Expected errors
 
 Invalid inputs belong in the corpus too, so tests need a way to tell expected
@@ -735,7 +741,10 @@ that appeared. `hypercase view --base` shows the same changes in the matrix,
 with the most significant first.
 
 Here we fix the bug from step 5 so `sheet.ParseTableFS` accepts negative
-numbers like `-3`, and remove the gap from `negative.txtar`. On the branch:
+numbers like `-3`. In `negative.txtar`, we remove the gap. We also remove the
+`out/parse/go/error.txt` section by hand, because an update does not remove an
+output that the test stops writing. Then we run an update and commit the result
+on a branch. On the branch:
 
 ```sh
 hypercase report "$(git merge-base main HEAD)" HEAD > report.html
