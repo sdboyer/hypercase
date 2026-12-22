@@ -1067,13 +1067,13 @@ fn rust_dir() -> PathBuf {
 }
 
 /// The paths of the archives under `dir`, but in a build's target
-/// directory.
+/// directory or in git's.
 fn archives(dir: &Path, out: &mut Vec<PathBuf>) {
     for e in std::fs::read_dir(dir).unwrap_or_else(|err| panic!("{}: {err}", dir.display())) {
         let e = e.unwrap();
         let p = e.path();
         if e.file_type().unwrap().is_dir() {
-            if e.file_name() != "target" {
+            if e.file_name() != "target" && e.file_name() != ".git" {
                 archives(&p, out);
             }
         } else if p.extension().is_some_and(|x| x == "txtar") {
@@ -1082,14 +1082,14 @@ fn archives(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Go: TestTokenBudgetCorpora. No file of an archive in the Rust tree, the
-/// vendored Go corpora and the Rust toy's, that a lexer reads comes near
+/// Go: TestTokenBudgetCorpora. No file of an archive in the repository,
+/// Go's corpora and the Rust toy's, that a lexer reads comes near
 /// [`TOKEN_BUDGET`]: each gives at most one token for each of its bytes and
 /// one more, a quarter of the budget.
 #[test]
 fn test_token_budget_corpora() {
     let mut paths = Vec::new();
-    archives(&rust_dir(), &mut paths);
+    archives(&rust_dir().join(".."), &mut paths);
     let mut lexed = 0;
     for p in paths {
         let data = std::fs::read(&p).unwrap();
@@ -1117,7 +1117,7 @@ fn test_token_budget_corpora() {
     }
     assert!(
         lexed > 0,
-        "no archive in the Rust tree has a file a lexer reads"
+        "no archive in the repository has a file a lexer reads"
     );
 }
 

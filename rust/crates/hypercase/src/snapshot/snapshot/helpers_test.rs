@@ -69,11 +69,11 @@ pub(super) fn sheet_type() -> Type<Sheet> {
 /// The archive the tests work on, testdata/sheet/twice.txtar: a base with
 /// its comment, flaws, gaps and outputs; the hand-written variants
 /// cycle, which replaces B1, adds C1 and deletes D1, and missing; and the
-/// perturbation looped's variant. It is vendored under third_party/hypercase/.
+/// perturbation looped's variant. It is read from the Go tree.
 pub(super) fn twice() -> Vec<u8> {
     read_file(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../third_party/hypercase/snapshot/testdata/sheet/twice.txtar"
+        "/../../../snapshot/testdata/sheet/twice.txtar"
     ))
 }
 
@@ -452,7 +452,12 @@ pub(super) fn rerun(module: &str, name: &str, envs: &[(&str, &str)]) {
     );
     let exe = std::env::current_exe().expect("the test binary");
     let out = Command::new(exe)
-        .args([test.as_str(), "--exact", "--test-threads=1"])
+        .args([
+            test.as_str(),
+            "--exact",
+            "--include-ignored",
+            "--test-threads=1",
+        ])
         .env(CHILD, "1")
         .envs(envs.iter().copied())
         .stdin(Stdio::null())

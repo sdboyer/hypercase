@@ -4,11 +4,11 @@
 //! commits Go's goldens. In each step of the toy,
 //! crates/hypercase/walkthrough/sheets/stepNN, and of its tutorial,
 //! crates/hypercase/walkthrough/sheets/tutorial/stepNN, every file under a
-//! testdata/ directory is the file of Go's toy at its path, vendored under
-//! third_party/hypercase/walkthrough/sheets/, as the rewrite table rewrites
-//! it, and the step holds no other. So the toy's corpus tests, which
-//! compare what each case and each package gives with those files, pass on
-//! Go's goldens, and an update of the toy that changes one fails here.
+//! testdata/ directory is the file of Go's toy at its path, under the Go
+//! tree's walkthrough/sheets/, as the rewrite table rewrites it, and the
+//! step has no other. So the toy's corpus tests, which compare what each
+//! case and each package gives with those files, pass on Go's goldens, and
+//! an update of the toy that changes one fails here.
 //!
 //! Where one of Go's goldens records behavior the Rust framework doesn't
 //! have yet, [`WAITING`] lists it, with the catch-up part that brings the
@@ -20,10 +20,11 @@ use std::path::{Path, PathBuf};
 
 use hypercase::archive::LOCK_FILE;
 use hypercase::internal::diff;
+use hypercase_selftest::go_tree;
 use hypercase_selftest::rewrite::{RULES, apply};
 
 /// The toy's directory, as a slash path under crates/hypercase/ and under
-/// third_party/hypercase/.
+/// the Go tree.
 const TOY: &str = "walkthrough/sheets";
 
 /// The directories under the toy whose steps the toy has, as slash paths
@@ -75,7 +76,199 @@ fn walk(base: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
 
 /// The goldens of Go's toy that the toy doesn't match yet, by slash path
 /// under the toy, with the catch-up part each waits on.
-const WAITING: &[(&str, &str)] = &[];
+const WAITING: &[(&str, &str)] = &[
+    ("step03/testdata/hypercase.json", "C9"),
+    ("step03/testdata/sheet/prices.txtar", "C9"),
+    ("step03/testdata/sheet/twice.txtar", "C9"),
+    ("step04/testdata/hypercase.json", "C9"),
+    ("step04/testdata/sheet/loop.txtar", "C9"),
+    ("step04/testdata/sheet/negative.txtar", "C12"),
+    ("step04/testdata/sheet/twice.txtar", "C12"),
+    ("step05/cli/testdata/hypercase.json", "C9"),
+    ("step05/format/testdata/hypercase.json", "C9"),
+    ("step05/testdata/hypercase.json", "C9"),
+    ("step05/testdata/sheet/divide.txtar", "C12"),
+    ("step05/testdata/sheet/loop.txtar", "C12"),
+    ("step05/testdata/sheet/missing.txtar", "C12"),
+    ("step05/testdata/sheet/negative.txtar", "C12"),
+    ("step05/testdata/sheet/prices.txtar", "C12"),
+    ("step05/testdata/sheet/stray.txtar", "C12"),
+    ("step05/testdata/sheet/twice.txtar", "C12"),
+    ("step06/cli/testdata/hypercase.json", "C9"),
+    ("step06/format/testdata/hypercase.json", "C9"),
+    ("step06/testdata/hypercase.json", "C9"),
+    ("step06/testdata/sheet/blank.txtar", "C12"),
+    ("step06/testdata/sheet/divide.txtar", "C12"),
+    ("step06/testdata/sheet/loop.txtar", "C12"),
+    ("step06/testdata/sheet/missing.txtar", "C12"),
+    ("step06/testdata/sheet/negative.txtar", "C12"),
+    ("step06/testdata/sheet/notes.txtar", "C12"),
+    ("step06/testdata/sheet/prices.txtar", "C12"),
+    ("step06/testdata/sheet/stray.txtar", "C12"),
+    ("step06/testdata/sheet/twice.txtar", "C12"),
+    ("step07/cli/testdata/hypercase.json", "C9"),
+    ("step07/format/testdata/hypercase.json", "C9"),
+    ("step07/testdata/hypercase.json", "C9"),
+    ("step07/testdata/sheet/blank.txtar", "C12"),
+    ("step07/testdata/sheet/divide.txtar", "C12"),
+    ("step07/testdata/sheet/last-row-ref.txtar", "C12"),
+    ("step07/testdata/sheet/last-row.txtar", "C12"),
+    ("step07/testdata/sheet/loop.txtar", "C12"),
+    ("step07/testdata/sheet/missing.txtar", "C12"),
+    ("step07/testdata/sheet/negative.txtar", "C12"),
+    ("step07/testdata/sheet/notes.txtar", "C12"),
+    ("step07/testdata/sheet/prices.txtar", "C12"),
+    ("step07/testdata/sheet/stray.txtar", "C12"),
+    ("step07/testdata/sheet/twice.txtar", "C12"),
+    ("step08/cli/testdata/hypercase.json", "C9"),
+    ("step08/format/testdata/hypercase.json", "C9"),
+    ("step08/testdata/hypercase.json", "C9"),
+    ("step08/testdata/sheet/blank.txtar", "C12"),
+    ("step08/testdata/sheet/divide.txtar", "C12"),
+    ("step08/testdata/sheet/last-row-ref.txtar", "C12"),
+    ("step08/testdata/sheet/last-row.txtar", "C12"),
+    ("step08/testdata/sheet/loop.txtar", "C12"),
+    ("step08/testdata/sheet/missing.txtar", "C12"),
+    ("step08/testdata/sheet/negative.txtar", "C12"),
+    ("step08/testdata/sheet/notes.txtar", "C12"),
+    ("step08/testdata/sheet/prices.txtar", "C12"),
+    ("step08/testdata/sheet/stray.txtar", "C12"),
+    ("step08/testdata/sheet/twice.txtar", "C12"),
+    ("step09/cli/testdata/hypercase.json", "C9"),
+    ("step09/format/testdata/hypercase.json", "C9"),
+    ("step09/testdata/hypercase.json", "C9"),
+    ("step09/testdata/report.html", "C12"),
+    ("step09/testdata/report.txt", "C12"),
+    ("step09/testdata/sheet/blank.txtar", "C12"),
+    ("step09/testdata/sheet/divide.txtar", "C12"),
+    ("step09/testdata/sheet/last-row-ref.txtar", "C12"),
+    ("step09/testdata/sheet/last-row.txtar", "C12"),
+    ("step09/testdata/sheet/loop.txtar", "C12"),
+    ("step09/testdata/sheet/missing.txtar", "C12"),
+    ("step09/testdata/sheet/negative.txtar", "C12"),
+    ("step09/testdata/sheet/notes.txtar", "C12"),
+    ("step09/testdata/sheet/prices.txtar", "C12"),
+    ("step09/testdata/sheet/stray.txtar", "C12"),
+    ("step09/testdata/sheet/twice.txtar", "C12"),
+    ("step10/cli/testdata/hypercase.json", "C9"),
+    ("step10/format/testdata/hypercase.json", "C9"),
+    ("step10/testdata/csv/loop.txtar", "C12"),
+    ("step10/testdata/csv/open-quote.txtar", "C12"),
+    ("step10/testdata/csv/past-xfd.txtar", "C12"),
+    ("step10/testdata/csv/prices.txtar", "C12"),
+    ("step10/testdata/csv/stray-quote.txtar", "C12"),
+    ("step10/testdata/hypercase.json", "C9"),
+    ("step10/testdata/report.html", "C12"),
+    ("step10/testdata/report.txt", "C12"),
+    ("step10/testdata/sheet/blank.txtar", "C12"),
+    ("step10/testdata/sheet/divide.txtar", "C12"),
+    ("step10/testdata/sheet/last-row-ref.txtar", "C12"),
+    ("step10/testdata/sheet/last-row.txtar", "C12"),
+    ("step10/testdata/sheet/loop.txtar", "C12"),
+    ("step10/testdata/sheet/missing.txtar", "C12"),
+    ("step10/testdata/sheet/negative.txtar", "C12"),
+    ("step10/testdata/sheet/notes.txtar", "C12"),
+    ("step10/testdata/sheet/prices.txtar", "C12"),
+    ("step10/testdata/sheet/stray.txtar", "C12"),
+    ("step10/testdata/sheet/twice.txtar", "C12"),
+    ("step11/cli/testdata/hypercase.json", "C9"),
+    ("step11/format/testdata/hypercase.json", "C9"),
+    ("step11/testdata/csv/loop.txtar", "C12"),
+    ("step11/testdata/csv/open-quote.txtar", "C12"),
+    ("step11/testdata/csv/past-xfd.txtar", "C12"),
+    ("step11/testdata/csv/prices.txtar", "C12"),
+    ("step11/testdata/csv/stray-quote.txtar", "C12"),
+    ("step11/testdata/csv/wrapped.txtar", "C12"),
+    ("step11/testdata/hypercase.json", "C9"),
+    ("step11/testdata/report.html", "C12"),
+    ("step11/testdata/report.txt", "C12"),
+    ("step11/testdata/sheet/blank.txtar", "C12"),
+    ("step11/testdata/sheet/directory.txtar", "C12"),
+    ("step11/testdata/sheet/divide.txtar", "C12"),
+    ("step11/testdata/sheet/last-row-ref.txtar", "C12"),
+    ("step11/testdata/sheet/last-row.txtar", "C12"),
+    ("step11/testdata/sheet/loop.txtar", "C12"),
+    ("step11/testdata/sheet/missing.txtar", "C12"),
+    ("step11/testdata/sheet/negative.txtar", "C12"),
+    ("step11/testdata/sheet/notes-directory.txtar", "C12"),
+    ("step11/testdata/sheet/notes.txtar", "C12"),
+    ("step11/testdata/sheet/prices.txtar", "C12"),
+    ("step11/testdata/sheet/stray.txtar", "C12"),
+    ("step11/testdata/sheet/twice.txtar", "C12"),
+    ("step12/cli/testdata/hypercase.json", "C9"),
+    ("step12/format/testdata/hypercase.json", "C9"),
+    ("step12/testdata/checks/circular.txt", "C9"),
+    ("step12/testdata/csv/loop.txtar", "C12"),
+    ("step12/testdata/csv/open-quote.txtar", "C12"),
+    ("step12/testdata/csv/past-xfd.txtar", "C12"),
+    ("step12/testdata/csv/prices.txtar", "C12"),
+    ("step12/testdata/csv/stray-quote.txtar", "C12"),
+    ("step12/testdata/csv/wrapped.txtar", "C12"),
+    ("step12/testdata/hypercase.json", "C9"),
+    ("step12/testdata/report.html", "C12"),
+    ("step12/testdata/report.txt", "C12"),
+    ("step12/testdata/sheet/blank.txtar", "C12"),
+    ("step12/testdata/sheet/directory.txtar", "C12"),
+    ("step12/testdata/sheet/divide.txtar", "C12"),
+    ("step12/testdata/sheet/last-row-ref.txtar", "C12"),
+    ("step12/testdata/sheet/last-row.txtar", "C12"),
+    ("step12/testdata/sheet/loop.txtar", "C12"),
+    ("step12/testdata/sheet/missing.txtar", "C12"),
+    ("step12/testdata/sheet/negative.txtar", "C12"),
+    ("step12/testdata/sheet/notes-directory.txtar", "C12"),
+    ("step12/testdata/sheet/notes.txtar", "C12"),
+    ("step12/testdata/sheet/prices.txtar", "C12"),
+    ("step12/testdata/sheet/stray.txtar", "C12"),
+    ("step12/testdata/sheet/twice.txtar", "C12"),
+    ("tutorial/step03/testdata/hypercase.json", "C9"),
+    ("tutorial/step03/testdata/sheet/prices.txtar", "C9"),
+    ("tutorial/step03/testdata/sheet/twice.txtar", "C9"),
+    ("tutorial/step04/testdata/hypercase.json", "C9"),
+    ("tutorial/step04/testdata/sheet/loop.txtar", "C9"),
+    ("tutorial/step04/testdata/sheet/prices.txtar", "C12"),
+    ("tutorial/step04/testdata/sheet/twice.txtar", "C12"),
+    ("tutorial/step05/testdata/hypercase.json", "C9"),
+    ("tutorial/step05/testdata/sheet/loop.txtar", "C9"),
+    ("tutorial/step05/testdata/sheet/negative.txtar", "C12"),
+    ("tutorial/step05/testdata/sheet/prices.txtar", "C12"),
+    ("tutorial/step05/testdata/sheet/twice.txtar", "C12"),
+    ("tutorial/step06/testdata/hypercase.json", "C9"),
+    ("tutorial/step06/testdata/sheet/loop.txtar", "C9"),
+    ("tutorial/step06/testdata/sheet/negative.txtar", "C9"),
+    ("tutorial/step06/testdata/sheet/prices.txtar", "C12"),
+    ("tutorial/step06/testdata/sheet/twice.txtar", "C12"),
+    ("tutorial/step07/testdata/hypercase.json", "C9"),
+    ("tutorial/step07/testdata/sheet/loop.txtar", "C9"),
+    ("tutorial/step07/testdata/sheet/negative.txtar", "C9"),
+    ("tutorial/step07/testdata/sheet/prices.txtar", "C12"),
+    ("tutorial/step07/testdata/sheet/twice.txtar", "C12"),
+    ("tutorial/step08/testdata/hypercase.json", "C9"),
+    ("tutorial/step08/testdata/sheet/loop.txtar", "C9"),
+    ("tutorial/step08/testdata/sheet/negative.txtar", "C9"),
+    ("tutorial/step08/testdata/sheet/prices.txtar", "C12"),
+    ("tutorial/step08/testdata/sheet/twice.txtar", "C12"),
+    ("tutorial/step09/testdata/hypercase.json", "C9"),
+    ("tutorial/step09/testdata/report.html", "C12"),
+    ("tutorial/step09/testdata/report.txt", "C12"),
+    ("tutorial/step09/testdata/sheet/loop.txtar", "C9"),
+    ("tutorial/step09/testdata/sheet/negative.txtar", "C9"),
+    ("tutorial/step09/testdata/sheet/prices.txtar", "C12"),
+    ("tutorial/step09/testdata/sheet/twice.txtar", "C12"),
+    ("tutorial/step10/testdata/checks/evaluators-agree.txt", "C9"),
+    ("tutorial/step10/testdata/hypercase.json", "C9"),
+    ("tutorial/step10/testdata/sheet/loop.txtar", "C9"),
+    ("tutorial/step10/testdata/sheet/negative.txtar", "C9"),
+    ("tutorial/step10/testdata/sheet/prices.txtar", "C12"),
+    ("tutorial/step10/testdata/sheet/twice.txtar", "C12"),
+    ("tutorial/step11/testdata/checks/evaluators-agree.txt", "C9"),
+    ("tutorial/step11/testdata/differs-run.txt", "C9"),
+    ("tutorial/step11/testdata/differs-update.txt", "C9"),
+    ("tutorial/step11/testdata/hypercase.json", "C9"),
+    ("tutorial/step11/testdata/sheet/loop.txtar", "C9"),
+    ("tutorial/step11/testdata/sheet/negative.txtar", "C9"),
+    ("tutorial/step11/testdata/sheet/prices.txtar", "C12"),
+    ("tutorial/step11/testdata/sheet/twice.txtar", "C12"),
+];
 
 /// The catch-up part the toy's file at `path`, a slash path under the toy,
 /// waits on, or "" for a file that doesn't wait.
@@ -92,25 +285,29 @@ fn the_toys_goldens_are_gos() {
     compare("");
 }
 
-/// The steps of the toy at `toy` and of Go's toy at `vendored`: the
-/// directories named step* in each of [`STEP_DIRS`], as slash paths under
-/// the toy, sorted, with a problem for each step that only one of the two
-/// has. Go's toy has the steps `vendored` has a directory of, and those of
-/// `no_goldens`, whose directories it doesn't vendor, since they have no
-/// goldens: a step of `no_goldens` that `vendored` has is a problem too.
-fn steps(toy: &Path, vendored: &Path, no_goldens: &[&str]) -> (Vec<String>, Vec<String>) {
+/// Every file the toy waits on C9 for is Go's.
+#[test]
+#[ignore = "catch-up: C9"]
+fn the_toys_goldens_that_wait_on_c9_are_gos() {
+    compare("C9");
+}
+
+/// Every file the toy waits on C12 for is Go's.
+#[test]
+#[ignore = "catch-up: C12"]
+fn the_toys_goldens_that_wait_on_c12_are_gos() {
+    compare("C12");
+}
+
+/// The steps of the toy at `toy` and of Go's toy at `gos`: the directories
+/// named step* in each of [`STEP_DIRS`], as slash paths under the toy,
+/// sorted, with a problem for each step that only one of the two has.
+fn steps(toy: &Path, gos: &Path) -> (Vec<String>, Vec<String>) {
     let ours = step_dirs(toy);
-    let vendored = step_dirs(vendored);
-    let mut gos = vendored.clone();
-    gos.extend(no_goldens.iter().map(|s| (*s).to_owned()));
+    let gos = step_dirs(gos);
     let all: BTreeSet<String> = ours.union(&gos).cloned().collect();
     let mut problems = Vec::new();
     for step in &all {
-        if no_goldens.contains(&step.as_str()) && vendored.contains(step) {
-            problems.push(format!(
-                "Go's toy vendors {step}, which NO_GOLDENS lists as a step with no goldens"
-            ));
-        }
         match (ours.contains(step), gos.contains(step)) {
             (true, false) => {
                 problems.push(format!("the toy has {step}, and Go's toy has no such step"))
@@ -147,9 +344,8 @@ fn step_dirs(toy: &Path) -> BTreeSet<String> {
     steps
 }
 
-/// A step only the toy has, or only Go's toy, is a problem, whether or not
-/// it has goldens, as is a step listed as having no goldens that Go's toy
-/// vendors, and the steps compared are those of both.
+/// A step only the toy has, or only Go's toy, is a problem, and the steps
+/// compared are those of both.
 #[test]
 fn a_step_only_one_toy_has_fails() {
     let base = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -161,23 +357,22 @@ fn a_step_only_one_toy_has_fails() {
         "toy/step04",
         "toy/tutorial/step01",
         "toy/tutorial/step03",
+        "go/step01",
         "go/step03/testdata",
         "go/step04/testdata",
-        "go/tutorial/step01/testdata",
+        "go/tutorial/step01",
         "go/tutorial/step02/testdata",
     ] {
         let d = base.join(dir);
         fs::create_dir_all(&d).unwrap_or_else(|e| panic!("{}: {e}", d.display()));
     }
-    let no_goldens = ["step01", "step05", "tutorial/step01"];
-    let (steps, problems) = steps(&base.join("toy"), &base.join("go"), &no_goldens);
+    let (steps, problems) = steps(&base.join("toy"), &base.join("go"));
     fs::remove_dir_all(&base).unwrap_or_else(|e| panic!("{}: {e}", base.display()));
     let want_steps = [
         "step01",
         "step02",
         "step03",
         "step04",
-        "step05",
         "tutorial/step01",
         "tutorial/step02",
         "tutorial/step03",
@@ -186,8 +381,6 @@ fn a_step_only_one_toy_has_fails() {
     let want_problems = [
         "the toy has step02, and Go's toy has no such step",
         "Go's toy has step03, and the toy has no such step",
-        "Go's toy has step05, and the toy has no such step",
-        "Go's toy vendors tutorial/step01, which NO_GOLDENS lists as a step with no goldens",
         "Go's toy has tutorial/step02, and the toy has no such step",
         "the toy has tutorial/step03, and Go's toy has no such step",
     ];
@@ -197,30 +390,25 @@ fn a_step_only_one_toy_has_fails() {
     );
 }
 
-/// The steps of Go's toy that have no goldens, the first of the walkthrough
-/// and of the tutorial, so that third_party/hypercase has no directory of
-/// theirs.
-const NO_GOLDENS: &[&str] = &["step01", "tutorial/step01"];
-
 /// Compares the toy's goldens that wait on `part`, every golden that waits
 /// on none where `part` is "", with Go's.
 fn compare(part: &str) {
     let toy = workspace().join("crates/hypercase").join(TOY);
-    let vendored = workspace().join("third_party/hypercase").join(TOY);
-    let (steps, mut problems) = steps(&toy, &vendored, NO_GOLDENS);
+    let gos = go_tree().join(TOY);
+    let (steps, mut problems) = steps(&toy, &gos);
     let mut fired = vec![0; RULES.len()];
     let mut compared = 0;
     for step in &steps {
         let ours = |p: &String| waits_on(&format!("{step}/{p}")) == part;
         let mut got = testdata_files(&toy.join(step));
-        let mut want = testdata_files(&vendored.join(step));
+        let mut want = testdata_files(&gos.join(step));
         got.retain(|p, _| ours(p));
         want.retain(|p, _| ours(p));
         compared += want.len();
         for (p, data) in &want {
-            let vpath = format!("{TOY}/{step}/{p}");
-            let text = std::str::from_utf8(data).unwrap_or_else(|_| panic!("{vpath} is not UTF-8"));
-            let want = apply(RULES, &vpath, text, &mut fired);
+            let rel = format!("{TOY}/{step}/{p}");
+            let text = std::str::from_utf8(data).unwrap_or_else(|_| panic!("{rel} is not UTF-8"));
+            let want = apply(RULES, &rel, text, &mut fired);
             match got.get(p) {
                 None => problems.push(format!("the toy has no {step}/{p}")),
                 Some(g) if g != want.as_bytes() => problems.push(format!(

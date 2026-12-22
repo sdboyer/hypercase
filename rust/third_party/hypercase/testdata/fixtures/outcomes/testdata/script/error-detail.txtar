@@ -1,6 +1,0 @@
-The classifier reads the error of a case with a code.
--- in/cl/err --
--- in/do/error --
-codes S1
--- flaws --
-circular

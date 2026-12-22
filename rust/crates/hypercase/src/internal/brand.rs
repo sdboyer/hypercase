@@ -2,9 +2,8 @@
 
 //! hypercase's mark, as the view's page takes it: the one file of it,
 //! `internal/brand/hypercase.svg`, which Go's internal/brand embeds too.
-//! The report doesn't show it: it writes what Go's report wrote at the
-//! commit `third_party/hypercase` vendors, whose goldens it is compared
-//! with. Go: package brand.
+//! The HTML report doesn't show it yet, though Go's does: the catch-up
+//! part C14 brings it. Go: package brand.
 
 use std::sync::LazyLock;
 

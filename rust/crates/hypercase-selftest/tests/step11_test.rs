@@ -115,42 +115,44 @@ fn test_inputs_required_suite() {
 /// Go: TestInputsRequired, its subtest kept.
 #[test]
 fn test_inputs_required_kept() {
-    let mut s = sandbox("TestInputsRequired/kept", "basic");
-    let want = "the suite echo declares the output values.txt with no Inputs.";
-    s.edit(
-        TWICE,
-        "echo's values.txt, for the update to write, beside the inputs file of an older map",
-        |a| {
-            drop_sections("out/echo/values.txt")(a);
-            set(
-                "out/echo/inputs",
-                "values.txt\n  in/do/out/values.txt:1-1\n",
-            )(a);
-        },
-    );
-    let r = s.update("inputs-none-suite", &[]);
-    s.fails(&r, &[want]);
-    s.has_sections(
-        TWICE,
-        &[
-            ("out/echo/values.txt", "A1 6\nB1 3\n"),
-            (
-                "out/echo/inputs",
-                "values.txt\n  in/do/out/values.txt:1-1\n",
-            ),
-        ],
-        &[],
-    );
-    let r = s.normal("inputs-none-suite", &[]);
-    s.fails(&r, &[want]);
-    s.done();
+    run("TestInputsRequired/kept", || {
+        let mut s = sandbox("TestInputsRequired/kept", "basic");
+        let want = "the suite echo declares the output values.txt with no Inputs.";
+        s.edit(
+            TWICE,
+            "echo's values.txt, for the update to write, beside the inputs file of an older map",
+            |a| {
+                drop_sections("out/echo/values.txt")(a);
+                set(
+                    "out/echo/inputs",
+                    "values.txt\n  in/do/out/values.txt:1-1\n",
+                )(a);
+            },
+        );
+        let r = s.update("inputs-none-suite", &[]);
+        s.fails(&r, &[want]);
+        s.has_sections(
+            TWICE,
+            &[
+                ("out/echo/values.txt", "A1 6\nB1 3\n"),
+                (
+                    "out/echo/inputs",
+                    "values.txt\n  in/do/out/values.txt:1-1\n",
+                ),
+            ],
+            &[],
+        );
+        let r = s.normal("inputs-none-suite", &[]);
+        s.fails(&r, &[want]);
+        s.done();
+    });
 }
 
 /// Go: TestInputsRequired, its subtest converter.
 #[test]
 fn test_inputs_required_converter() {
-    run("TestInputsRequired/lift", || {
-        let mut s = sandbox("TestInputsRequired/lift", "shared-ladder");
+    run("TestInputsRequired/converter", || {
+        let mut s = sandbox("TestInputsRequired/converter", "shared-ladder");
         let want = [
             "the converter parse declares the output error.txt with no Inputs.\nState where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.",
             "the converter parse declares the output stderr.txt with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the input view it comes from, or decl.AllInputs.",
@@ -202,36 +204,38 @@ fn test_inputs_required_converter() {
 /// Go: TestInputsRequired, its subtest product.
 #[test]
 fn test_inputs_required_product() {
-    let mut s = sandbox("TestInputsRequired/product", "chain-shared");
-    let want = [
-        "the converter import declares the product file parse/* with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.",
-    ];
-    let prices = "testdata/export/prices.txtar";
-    let r = s.update("inputs-none-product-a", &[]);
-    s.fails(&r, &want);
-    s.has_sections(
-        prices,
-        &[("via/import/quote/A1", "3\n"), ("out/parse/inputs", "")],
-        &["out/import/inputs"],
-    );
-    let r = s.run("b", "inputs-none-product-b", true, &[]);
-    s.fails(&r, &want);
-    s.has_sections(
-        prices,
-        &[
-            ("out/list/files.txt", "3 files\n"),
-            (
-                "out/list/inputs",
-                "files.txt\n  via/import/evaluate/out/values.txt\n  via/import/quote/A1\n",
-            ),
-        ],
-        &[],
-    );
-    let r = s.normal("inputs-none-product-a", &[]);
-    s.fails(&r, &want);
-    let r = s.run("b", "inputs-none-product-b", false, &[]);
-    s.fails(&r, &want);
-    s.done();
+    run("TestInputsRequired/product", || {
+        let mut s = sandbox("TestInputsRequired/product", "chain-shared");
+        let want = [
+            "the converter import declares the product file parse/* with no Inputs.\nState where its files come from: a decl.InputsFunc, which maps each file to the lines of the converter's input view it comes from, or decl.AllInputs.",
+        ];
+        let prices = "testdata/export/prices.txtar";
+        let r = s.update("inputs-none-product-a", &[]);
+        s.fails(&r, &want);
+        s.has_sections(
+            prices,
+            &[("via/import/quote/A1", "3\n"), ("out/parse/inputs", "")],
+            &["out/import/inputs"],
+        );
+        let r = s.run("b", "inputs-none-product-b", true, &[]);
+        s.fails(&r, &want);
+        s.has_sections(
+            prices,
+            &[
+                ("out/list/files.txt", "3 files\n"),
+                (
+                    "out/list/inputs",
+                    "files.txt\n  via/import/evaluate/out/values.txt\n  via/import/quote/A1\n",
+                ),
+            ],
+            &[],
+        );
+        let r = s.normal("inputs-none-product-a", &[]);
+        s.fails(&r, &want);
+        let r = s.run("b", "inputs-none-product-b", false, &[]);
+        s.fails(&r, &want);
+        s.done();
+    });
 }
 
 /// Go: TestInputsRequired, its subtest no-positions.
@@ -337,8 +341,8 @@ fn test_inputs_faults_suite() {
 /// Go: TestInputsFaults, its subtest converter.
 #[test]
 fn test_inputs_faults_converter() {
-    run("TestInputsFaults/lift", || {
-        let mut s = sandbox("TestInputsFaults/lift", "ladder");
+    run("TestInputsFaults/converter", || {
+        let mut s = sandbox("TestInputsFaults/converter", "ladder");
         let finder = "testdata/script/finder.txtar";
         s.write(
             finder,
@@ -624,29 +628,31 @@ fn test_inputs_positions_of_another_package() {
 /// which its case's Positions reads.
 #[test]
 fn test_inputs_positions_read_the_view() {
-    let mut s = sandbox("TestInputsPositionsReadTheView", "basic");
-    let rooted = "testdata/script/rooted.txtar";
-    s.write(
-        rooted,
-        b"The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- flaws --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/flaws --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n",
-        "a case whose error names its file under the root its view names",
-    );
-    let r = s.update("judged", &[]);
-    s.passes(&r);
-    s.has_sections(
-        rooted,
-        &[
-            ("out/echo/inputs", "error.txt\n  in/do/error:2-2\n"),
-            (
-                "variant/moved/out/echo/inputs",
-                "error.txt\n  variant/moved/in/do/error:1-2\n",
-            ),
-        ],
-        &[],
-    );
-    let r = s.normal("judged", &[]);
-    s.passes(&r);
-    s.done();
+    run("TestInputsPositionsReadTheView", || {
+        let mut s = sandbox("TestInputsPositionsReadTheView", "basic");
+        let rooted = "testdata/script/rooted.txtar";
+        s.write(
+            rooted,
+            b"The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- flaws --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/flaws --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n",
+            "a case whose error names its file under the root its view names",
+        );
+        let r = s.update("judged", &[]);
+        s.passes(&r);
+        s.has_sections(
+            rooted,
+            &[
+                ("out/echo/inputs", "error.txt\n  in/do/error:2-2\n"),
+                (
+                    "variant/moved/out/echo/inputs",
+                    "error.txt\n  variant/moved/in/do/error:1-2\n",
+                ),
+            ],
+            &[],
+        );
+        let r = s.normal("judged", &[]);
+        s.passes(&r);
+        s.done();
+    });
 }
 
 /// Positions receives the case's input view, the one RenderError receives,

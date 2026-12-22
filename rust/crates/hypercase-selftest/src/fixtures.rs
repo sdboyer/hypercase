@@ -6,8 +6,8 @@
 //!
 //! A fixture's inputs steer its tests: each file under an input view's
 //! `<tree>/` is an instruction for the suite that follows the tree
-//! ([`steered`]). The fixtures' archives, under
-//! `third_party/hypercase/testdata/fixtures/`, are Go's, unchanged.
+//! ([`steered`]). The fixtures' archives are Go's, read from the Go tree's
+//! `testdata/fixtures/`.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -1218,7 +1218,7 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
     ("file-dir", &[pkg(".", "nested")]),
     ("shared", &[pkg(".", "pkg-a"), pkg("b", "pkg-b")]),
     ("ladder", &[pkg(".", "ladder")]),
-    ("lift-errors", &[pkg(".", "ladder")]),
+    ("converter-errors", &[pkg(".", "ladder")]),
     ("render", &[pkg(".", "ladder-render")]),
     ("params", &[pkg(".", "calc-only")]),
     ("two-types", &[pkg(".", "two-types")]),

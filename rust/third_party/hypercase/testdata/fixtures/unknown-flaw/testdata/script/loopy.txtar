@@ -1,5 +1,0 @@
-The input states a flaw nothing declares.
--- in/do/out/values.txt --
-A1 6
--- flaws --
-loopy

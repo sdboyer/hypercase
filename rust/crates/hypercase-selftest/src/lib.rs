@@ -3,7 +3,7 @@
 //! hypercase's self-tests: hypercase run on fixtures of its own, each a
 //! registration and a corpus, in a sandbox, with each run compared with
 //! the transcript of Go's hypercase on the same fixture. The transcripts
-//! and the fixtures are vendored, unchanged, under third_party/hypercase/.
+//! and the fixtures are read from the Go tree, the repository's root.
 //!
 //! A run is compared by its records: its messages, in order, the result of
 //! each test and of each node above one, and its refusal. [`transcript`]
@@ -29,3 +29,11 @@ pub mod records;
 pub mod rewrite;
 pub mod sandbox;
 pub mod transcript;
+
+use std::path::{Path, PathBuf};
+
+/// The Go tree, the repository's root, whose fixtures, transcripts and
+/// walkthrough goldens the self-tests read.
+pub fn go_tree() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}

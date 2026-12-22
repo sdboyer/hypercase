@@ -835,8 +835,7 @@ fn test_parse_any() {
 const CHECK_SINCE: &[(&str, i64)] = &[];
 
 /// The file that holds format `f`'s key paths: Go's testdata, read from the
-/// Go tree, as the page's script is, since the vendored goldens predate
-/// today's format. Go: keysFile.
+/// Go tree, as every golden of Go's is. Go: keysFile.
 fn keys_file(f: i64) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../../internal/registry/testdata")

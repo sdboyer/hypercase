@@ -740,8 +740,8 @@ fn test_strip_root_check_refused_archive() {
 /// only on the inputs and the code, and the code fails.
 #[test]
 fn test_strip_failing_converter() {
-    run("TestStripFailingLift", || {
-        let mut s = sandbox("TestStripFailingLift", "strip");
+    run("TestStripFailingConverter", || {
+        let mut s = sandbox("TestStripFailingConverter", "strip");
         s.settle(&STRIP_MODULE);
         s.edit(
             PRICES,

@@ -1,5 +1,0 @@
-echo prints 6 for A1, and shout prints 7.
--- in/do/out/values.txt --
-A1 6
--- in/shout/out/values.txt --
-A1 7

@@ -14,8 +14,7 @@
 //! `testdata/transcripts/<test>.txt`: each run's records with those of
 //! Go's run, as [`crate::records`] reads them; each edit, removal, file
 //! and note as it is. Go's tests compare `go test -v`'s text, and rewrite
-//! the transcripts when asked; here the vendored transcripts are never
-//! rewritten.
+//! the transcripts when asked; here Go's transcripts are never rewritten.
 //!
 //! A run's records are normalized as Go's output was: the sandbox's path,
 //! as given and with its links resolved, reads `$SANDBOX`.
@@ -100,11 +99,6 @@ pub fn end_at_bound() {
         );
         std::process::exit(PAST_BOUND);
     });
-}
-
-/// The directory, under third_party/, of hypercase's vendored files.
-fn vendored() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../third_party/hypercase")
 }
 
 /// The manifest of the sandbox's root: the workspace's, and the root
@@ -328,12 +322,12 @@ impl Sandbox {
         s
     }
 
-    /// Copies the vendored fixture into the sandbox, the rewrite table
-    /// applied to each file's text, and each of Go's package test files
-    /// written as a package's manifest and test file.
+    /// Copies Go's fixture into the sandbox, the rewrite table applied to
+    /// each file's text, and each of Go's package test files written as a
+    /// package's manifest and test file.
     fn copy_fixture(&self, fixture: &str) {
         let rel = format!("testdata/fixtures/{fixture}");
-        let src = vendored().join(&rel);
+        let src = crate::go_tree().join(&rel);
         let mut files = Vec::new();
         walk(&src, "", &mut files);
         assert!(!files.is_empty(), "the fixture {fixture} holds no file");
@@ -1034,8 +1028,8 @@ impl Sandbox {
     pub fn done(mut self) {
         let name = format!("{}.txt", self.test.replace('/', "-"));
         let rel = format!("testdata/transcripts/{name}");
-        let raw =
-            std::fs::read_to_string(vendored().join(&rel)).unwrap_or_else(|e| panic!("{rel}: {e}"));
+        let raw = std::fs::read_to_string(crate::go_tree().join(&rel))
+            .unwrap_or_else(|e| panic!("{rel}: {e}"));
         let mut fired = vec![0; RULES.len()];
         let want = transcript::read(&rel, &raw, RULES, &mut fired)
             .unwrap_or_else(|e| panic!("{rel}: {e}"));

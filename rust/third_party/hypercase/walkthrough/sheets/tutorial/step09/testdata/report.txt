@@ -1,7 +1,0 @@
-outcome changed
-  sheet/negative evaluate: stopped parse -> passed; reads circular
-    table.txt added
-  sheet/negative parse: failed -> passed
-    error.txt removed
-    failure removed
-    via/parse/cells/A1 added

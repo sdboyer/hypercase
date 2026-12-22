@@ -187,8 +187,8 @@ fn test_chain() {
 /// what its run returns, and the tests past it read only that.
 #[test]
 fn test_file_converter_write_file() {
-    run("TestFileLiftWriteFile", || {
-        let mut s = sandbox("TestFileLiftWriteFile", "chain");
+    run("TestFileConverterWriteFile", || {
+        let mut s = sandbox("TestFileConverterWriteFile", "chain");
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.edit(
@@ -459,8 +459,8 @@ fn test_chain_reads_committed() {
 /// archive commits it.
 #[test]
 fn test_chain_past_a_failing_converter() {
-    run("TestChainPastAFailingLift", || {
-        let mut s = sandbox("TestChainPastAFailingLift", "chain-past");
+    run("TestChainPastAFailingConverter", || {
+        let mut s = sandbox("TestChainPastAFailingConverter", "chain-past");
         let r = s.update("chain-past", &[]);
         s.passes(&r);
         s.cat("testdata/export/stuck.txtar");
@@ -1533,8 +1533,8 @@ fn test_chain_orphan_as_update() {
 /// converter's test.
 #[test]
 fn test_chain_converter_now_errs() {
-    run("TestChainLiftNowErrs", || {
-        let mut s = sandbox("TestChainLiftNowErrs", "chain");
+    run("TestChainConverterNowErrs", || {
+        let mut s = sandbox("TestChainConverterNowErrs", "chain");
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.edit(NAMES, "import now errs on names, which says so", |a| {
@@ -2368,26 +2368,28 @@ fn test_chain_check_paths_through_import() {
 
 #[test]
 fn test_chain_check_paths_through_export_and_import() {
-    chain_check_paths(
-        "through_export_and_import",
-        "chain-twice",
-        "chain-twice-paths",
-        "grid export: through no converter\ngrid import: through export\ngrid list: through import, export\n",
-        &[
-            (
-                "suite list",
-                vec![
-                    path("export", &["import"]),
-                    path("grid", &["import", "export"]),
-                    path("script", &[]),
-                ],
-            ),
-            (
-                "converter import",
-                vec![path("export", &[]), path("grid", &["export"])],
-            ),
-        ],
-    );
+    run("TestChainCheckPaths/through_export_and_import", || {
+        chain_check_paths(
+            "through_export_and_import",
+            "chain-twice",
+            "chain-twice-paths",
+            "grid export: through no converter\ngrid import: through export\ngrid list: through import, export\n",
+            &[
+                (
+                    "suite list",
+                    vec![
+                        path("export", &["import"]),
+                        path("grid", &["import", "export"]),
+                        path("script", &[]),
+                    ],
+                ),
+                (
+                    "converter import",
+                    vec![path("export", &[]), path("grid", &["export"])],
+                ),
+            ],
+        );
+    });
 }
 
 /// A child run of the update, as a ChildRun.
@@ -3141,7 +3143,7 @@ fn test_chain_shared() {
 /// user's cases past the converter run.
 #[test]
 fn test_chain_used_converter_reads() {
-    let mut s = sandbox("TestChainUsedLiftReads", "chain-shared");
+    let mut s = sandbox("TestChainUsedConverterReads", "chain-shared");
     // ./b's update runs first: the paths check of . reads ./b's registry,
     // which ./b's update rewrites.
     let r = s.run("b", "used-unregistered-b", true, &[]);
@@ -3398,9 +3400,9 @@ fn converter_entries_fix() -> String {
 /// its subtest a copy with no outputs.
 #[test]
 fn test_chain_converter_entries_a_copy_with_no_outputs() {
-    run("TestChainLiftEntries/a_copy_with_no_outputs", || {
+    run("TestChainConverterEntries/a_copy_with_no_outputs", || {
         let mut s = sandbox(
-            "TestChainLiftEntries/a_copy_with_no_outputs",
+            "TestChainConverterEntries/a_copy_with_no_outputs",
             "chain-shared",
         );
         s.write(
@@ -3465,8 +3467,8 @@ type ConverterChange = Box<dyn FnOnce(&mut registry::Converter)>;
 /// TestChainConverterEntries, its subtest each field.
 #[test]
 fn test_chain_converter_entries_each_field() {
-    run("TestChainLiftEntries/each_field", || {
-        let mut s = sandbox("TestChainLiftEntries/each_field", "chain-shared");
+    run("TestChainConverterEntries/each_field", || {
+        let mut s = sandbox("TestChainConverterEntries/each_field", "chain-shared");
         all_pass(&mut s, &CHAIN_SHARED);
         let r = s.normal("chain-a", &[]);
         s.passes(&r);
@@ -3595,27 +3597,32 @@ fn test_chain_converter_entries_each_field() {
 /// package.
 #[test]
 fn test_chain_converter_entries_an_untested_package() {
-    let mut s = sandbox("TestChainLiftEntries/an_untested_package", "chain-shared");
-    all_pass(&mut s, &CHAIN_SHARED);
-    let reg = "b/testdata/hypercase.json";
-    let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
-    converter_of(&mut g, "import").description = "Imports the export.".to_owned();
-    s.write(
-        reg,
-        &g.marshal(),
-        "b's registry records another description for import",
-    );
-    s.remove(
-        &format!("b/{PACKAGE_TEST_PATH}"),
-        "remove b's tests, and leave its registry",
-    );
-    let r = s.normal("chain-a", &[]);
-    s.fails(
-        &r,
-        &["b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests."],
-    );
-    s.lacks(&r, &["the registries that own or use the converter"]);
-    s.done();
+    run("TestChainConverterEntries/an_untested_package", || {
+        let mut s = sandbox(
+            "TestChainConverterEntries/an_untested_package",
+            "chain-shared",
+        );
+        all_pass(&mut s, &CHAIN_SHARED);
+        let reg = "b/testdata/hypercase.json";
+        let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
+        converter_of(&mut g, "import").description = "Imports the export.".to_owned();
+        s.write(
+            reg,
+            &g.marshal(),
+            "b's registry records another description for import",
+        );
+        s.remove(
+            &format!("b/{PACKAGE_TEST_PATH}"),
+            "remove b's tests, and leave its registry",
+        );
+        let r = s.normal("chain-a", &[]);
+        s.fails(
+            &r,
+            &["b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests."],
+        );
+        s.lacks(&r, &["the registries that own or use the converter"]);
+        s.done();
+    });
 }
 
 /// import's case of the base: its outcome and its product.
@@ -3635,8 +3642,8 @@ fn import_case(s: &Sandbox) -> std::collections::BTreeMap<String, Vec<u8>> {
 /// The update writes nothing for the case.
 #[test]
 fn test_file_converter_uncalled() {
-    run("TestFileLiftUncalled", || {
-        let mut s = sandbox("TestFileLiftUncalled", "chain");
+    run("TestFileConverterUncalled", || {
+        let mut s = sandbox("TestFileConverterUncalled", "chain");
         let r = s.update("chain", &[]);
         s.passes(&r);
         let before = import_case(&s);
@@ -3669,8 +3676,8 @@ fn test_file_converter_uncalled() {
 /// the rewrite table drops its run from the transcript.
 #[test]
 fn test_file_converter_refusals() {
-    run("TestFileLiftRefusals", || {
-        let mut s = sandbox("TestFileLiftRefusals", "chain");
+    run("TestFileConverterRefusals", || {
+        let mut s = sandbox("TestFileConverterRefusals", "chain");
         for (reg, want) in [
             (
                 "file-value-converter",

@@ -1174,8 +1174,8 @@ fn test_perturbation_gaps() {
 /// past it.
 #[test]
 fn test_perturbation_converters() {
-    run("TestPerturbationLifts", || {
-        let mut s = sandbox("TestPerturbationLifts", "perturbations");
+    run("TestPerturbationConverters", || {
+        let mut s = sandbox("TestPerturbationConverters", "perturbations");
         s.remove("testdata/script/errs.txtar", "");
         s.remove("testdata/script/garbled.txtar", "");
         s.edit(TWICE, "a hand-written variant parse errs on", |a| {
@@ -2093,58 +2093,60 @@ fn test_perturbation_owners() {
 /// skipped in the others, in their updates and their normal runs.
 #[test]
 fn test_perturbation_failures() {
-    let mut s = sandbox("TestPerturbationFailures", "perturbation-failures");
-    s.write_package_tests("b", "a package b over the corpus");
-    let want = [
-        "script/error/perturbation/poke: Adds do/out/p.txt.\n    poke failed on the base: poke: the base is too big\n    Fix its jenny, or make its probe decline such a base.",
-        "script/panic/perturbation/poke: Adds do/out/p.txt.\n    poke panicked on the base: boom\n    Fix its jenny.",
-        "script/same/perturbation/poke: Adds do/out/p.txt.\n    poke made an input view equal to the base's. A variant changes the base.\n    Make its probe decline such a base.",
-        "script/flat/perturbation/poke: Adds do/out/p.txt.\n    poke made a variant an archive can't hold:\n      perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>",
-        "script/marker/perturbation/poke: Adds do/out/p.txt.\n    poke made files an archive can't hold:\n      do/out/m.txt: its line 2 is shaped like a section marker",
-        "script/nest/perturbation/poke: Adds do/out/p.txt.\n    poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.\n    Fix its jenny.",
-        "script/probe-panic/perturbation/poke: Adds do/out/p.txt.\n    poke's probe panicked on the base: probe boom\n    Fix the probe.",
-        "script/probe-none/perturbation/poke: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.",
-        "script/probe-lines/perturbation/poke: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and \"the base is\\ntoo small\" can't be held in a declined section: a reason is one line, not empty, with no space at either end\n    Fix the probe.",
-    ];
-    let r = s.update("poke", &[]);
-    s.fails(&r, &want);
-    let r = s.normal("poke", &[]);
-    s.fails(&r, &want);
-    s.fails(
-        &r,
-        &["script/probe-no/perturbation/poke: poke declines the base: the base is too small"],
-    );
-    for a in ["error", "same", "probe-no"] {
-        s.cat(&format!("testdata/script/{a}.txtar"));
-    }
-    // A package that doesn't own the perturbation skips the variant on every
-    // failure, in its update and in its normal run, and leaves the owner
-    // to report why.
-    let skipped: Vec<String> = [
-        "error",
-        "panic",
-        "same",
-        "flat",
-        "marker",
-        "nest",
-        "probe-panic",
-        "probe-none",
-        "probe-lines",
-    ]
-    .iter()
-    .map(|a| {
-        format!(
-            "script/{a}/perturbation/poke: the perturbation poke failed on the base, and the package that owns it reports why."
-        )
-    })
-    .collect();
-    let skipped: Vec<&str> = skipped.iter().map(String::as_str).collect();
-    for update in [true, false] {
-        let b = s.run("b", "poke-b", update, &[]);
-        s.passes(&b);
-        s.contains(&b, &skipped);
-    }
-    s.done();
+    run("TestPerturbationFailures", || {
+        let mut s = sandbox("TestPerturbationFailures", "perturbation-failures");
+        s.write_package_tests("b", "a package b over the corpus");
+        let want = [
+            "script/error/perturbation/poke: Adds do/out/p.txt.\n    poke failed on the base: poke: the base is too big\n    Fix its jenny, or make its probe decline such a base.",
+            "script/panic/perturbation/poke: Adds do/out/p.txt.\n    poke panicked on the base: boom\n    Fix its jenny.",
+            "script/same/perturbation/poke: Adds do/out/p.txt.\n    poke made an input view equal to the base's. A variant changes the base.\n    Make its probe decline such a base.",
+            "script/flat/perturbation/poke: Adds do/out/p.txt.\n    poke made a variant an archive can't hold:\n      perturbation/poke/in/flat: an input belongs in a tree, as perturbation/poke/in/<tree>/<file>",
+            "script/marker/perturbation/poke: Adds do/out/p.txt.\n    poke made files an archive can't hold:\n      do/out/m.txt: its line 2 is shaped like a section marker",
+            "script/nest/perturbation/poke: Adds do/out/p.txt.\n    poke made an input view no file tree holds: it holds tr/nest, and tr/nest/x below it.\n    Fix its jenny.",
+            "script/probe-panic/perturbation/poke: Adds do/out/p.txt.\n    poke's probe panicked on the base: probe boom\n    Fix the probe.",
+            "script/probe-none/perturbation/poke: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and gave no reason.\n    Fix the probe: when it says no, it says why.",
+            "script/probe-lines/perturbation/poke: Adds do/out/p.txt.\n    poke's probe said the base isn't for it, and \"the base is\\ntoo small\" can't be held in a declined section: a reason is one line, not empty, with no space at either end\n    Fix the probe.",
+        ];
+        let r = s.update("poke", &[]);
+        s.fails(&r, &want);
+        let r = s.normal("poke", &[]);
+        s.fails(&r, &want);
+        s.fails(
+            &r,
+            &["script/probe-no/perturbation/poke: poke declines the base: the base is too small"],
+        );
+        for a in ["error", "same", "probe-no"] {
+            s.cat(&format!("testdata/script/{a}.txtar"));
+        }
+        // A package that doesn't own the perturbation skips the variant on
+        // every failure, in its update and in its normal run, and leaves the
+        // owner to report why.
+        let skipped: Vec<String> = [
+            "error",
+            "panic",
+            "same",
+            "flat",
+            "marker",
+            "nest",
+            "probe-panic",
+            "probe-none",
+            "probe-lines",
+        ]
+        .iter()
+        .map(|a| {
+            format!(
+                "script/{a}/perturbation/poke: the perturbation poke failed on the base, and the package that owns it reports why."
+            )
+        })
+        .collect();
+        let skipped: Vec<&str> = skipped.iter().map(String::as_str).collect();
+        for update in [true, false] {
+            let b = s.run("b", "poke-b", update, &[]);
+            s.passes(&b);
+            s.contains(&b, &skipped);
+        }
+        s.done();
+    });
 }
 
 /// Go's tr-bare and tr-use are refusals of misuses that don't compile

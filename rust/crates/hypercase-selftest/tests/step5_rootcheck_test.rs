@@ -633,21 +633,23 @@ fn test_root_check_stale() {
 
 #[test]
 fn test_two_root_packages() {
-    let mut s = sandbox("TestTwoRootPackages", "shared");
-    let data = s.read(TWICE);
-    s.write(
-        "corp/testdata/script/twice.txtar",
-        &data,
-        "a corpus under the root corp",
-    );
-    let r = s.update("corp-a", &[]);
-    s.passes(&r);
-    let r = s.run("b", "corp-b", true, &[]);
-    s.passes(&r);
-    let r = s.normal("corp-a", &[]);
-    s.fails(
-        &r,
-        &[". and ./b register the root-package check for the corpus root corp. It runs once per corpus root.\nRegister it in one package."],
-    );
-    s.done();
+    run("TestTwoRootPackages", || {
+        let mut s = sandbox("TestTwoRootPackages", "shared");
+        let data = s.read(TWICE);
+        s.write(
+            "corp/testdata/script/twice.txtar",
+            &data,
+            "a corpus under the root corp",
+        );
+        let r = s.update("corp-a", &[]);
+        s.passes(&r);
+        let r = s.run("b", "corp-b", true, &[]);
+        s.passes(&r);
+        let r = s.normal("corp-a", &[]);
+        s.fails(
+            &r,
+            &[". and ./b register the root-package check for the corpus root corp. It runs once per corpus root.\nRegister it in one package."],
+        );
+        s.done();
+    });
 }

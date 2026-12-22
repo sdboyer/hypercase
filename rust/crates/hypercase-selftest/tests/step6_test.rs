@@ -174,7 +174,7 @@ fn test_two_orders() {
         let mut errors = Vec::new();
         for (fixture, reg) in [
             ("ladder", "ladder"),
-            ("lift-errors", "ladder"),
+            ("converter-errors", "ladder"),
             ("render", "ladder-render"),
             ("chain", "chain"),
             ("chain-past", "chain-past"),
@@ -224,8 +224,8 @@ fn test_two_orders() {
 /// test fails or panics, but one a gaps line marks.
 #[test]
 fn test_converter_errors() {
-    run("TestLiftErrors", || {
-        let mut s = sandbox("TestLiftErrors", "lift-errors");
+    run("TestConverterErrors", || {
+        let mut s = sandbox("TestConverterErrors", "converter-errors");
         let gapped = s.read("testdata/script/gapped.txtar");
         let panics_gapped = s.read("testdata/script/panics-gapped.txtar");
         let orphan = s.read("testdata/script/stopped-orphan.txtar");
@@ -430,8 +430,8 @@ fn test_two_corpus_types() {
 /// test, by the reason form.
 #[test]
 fn test_converter_no_product() {
-    run("TestLiftNoProduct", || {
-        let mut s = sandbox("TestLiftNoProduct", "no-product");
+    run("TestConverterNoProduct", || {
+        let mut s = sandbox("TestConverterNoProduct", "no-product");
         let none = s.read("testdata/script/none.txtar");
         let marked = s.read("testdata/script/marked.txtar");
         let no_product = "pick: Picks the script's view, as its pick/ tree says.\npick returned no product and no error, so the case has no outcome.\nFix the converter: it returns its product, or an error that says why the input has none. An update writes nothing for this case.";
@@ -488,8 +488,8 @@ fn test_converter_no_product() {
 /// each with its golden, apart from the product the tests past it read.
 #[test]
 fn test_converter_write_file() {
-    run("TestLiftWriteFile", || {
-        let mut s = sandbox("TestLiftWriteFile", "ladder");
+    run("TestConverterWriteFile", || {
+        let mut s = sandbox("TestConverterWriteFile", "ladder");
         let fine = "testdata/script/fine.txtar";
         let r = s.update("ladder", &[]);
         s.passes(&r);
@@ -547,8 +547,8 @@ fn test_converter_write_file() {
 /// it.
 #[test]
 fn test_converter_fatal() {
-    run("TestLiftFatal", || {
-        let mut s = sandbox("TestLiftFatal", "ladder");
+    run("TestConverterFatal", || {
+        let mut s = sandbox("TestConverterFatal", "ladder");
         let fine = "testdata/script/fine.txtar";
         let r = s.update("ladder", &[]);
         s.passes(&r);
@@ -607,8 +607,8 @@ fn test_converter_fatal() {
 /// logs neither, as rules of the rewrite table say.
 #[test]
 fn test_converter_cleanup() {
-    run("TestLiftCleanup", || {
-        let mut s = sandbox("TestLiftCleanup", "ladder");
+    run("TestConverterCleanup", || {
+        let mut s = sandbox("TestConverterCleanup", "ladder");
         let fine = "testdata/script/fine.txtar";
         s.edit(
             fine,
@@ -671,8 +671,8 @@ fn test_converter_cleanup_after_variants() {
 /// and converting stops at the converter for the cases past it.
 #[test]
 fn test_converter_t_misuse() {
-    run("TestLiftTMisuse", || {
-        let mut s = sandbox("TestLiftTMisuse", "ladder");
+    run("TestConverterTMisuse", || {
+        let mut s = sandbox("TestConverterTMisuse", "ladder");
         let misuses = [
             (
                 "write-error",
@@ -726,8 +726,8 @@ fn test_converter_t_misuse() {
 /// transcript.
 #[test]
 fn test_converter_refusals() {
-    run("TestLiftRefusals", || {
-        let mut s = sandbox("TestLiftRefusals", "ladder");
+    run("TestConverterRefusals", || {
+        let mut s = sandbox("TestConverterRefusals", "ladder");
         for (reg, want) in [
             (
                 "fs-product",
@@ -804,8 +804,8 @@ fn test_converter_refusals() {
 /// is found.
 #[test]
 fn test_converter_relations() {
-    run("TestLiftRelations", || {
-        let mut s = sandbox("TestLiftRelations", "no-archive");
+    run("TestConverterRelations", || {
+        let mut s = sandbox("TestConverterRelations", "no-archive");
         let r = s.normal("converter-only", &[]);
         s.passes(&r);
         let r = s.update("calc-only", &[]);
@@ -835,8 +835,8 @@ fn test_converter_relations() {
 
 #[test]
 fn test_converter_descriptions() {
-    run("TestLiftDescriptions", || {
-        let mut s = sandbox("TestLiftDescriptions", "ladder");
+    run("TestConverterDescriptions", || {
+        let mut s = sandbox("TestConverterDescriptions", "ladder");
         let want = [
             "the corpus type hypercase_selftest::fixtures::Script, of testdata/script/, has no description.\nAdd one: it says what the type's inputs are, in prose.",
             "the converter parse has no description.\nAdd one: it says what the converter does, in prose.",
