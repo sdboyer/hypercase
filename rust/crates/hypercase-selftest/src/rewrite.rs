@@ -1145,21 +1145,21 @@ pub const RULES: &[Rule] = &[
     // them.
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "cff5d2946b23550e660221a49c8ae90e056618df",
+        from: "031a39249a3dc60efeb66e24ffccc3d5fdaf7ba8",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "cff5d2946b23",
+        from: "031a39249a3d",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "5929cb4595f9",
+        from: "2d2a4b0acde4",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
