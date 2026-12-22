@@ -265,20 +265,22 @@ fn test_declared_outputs() {
 
 #[test]
 fn test_output_without_description() {
-    let mut s = sandbox("TestOutputWithoutDescription", "missing-golden");
-    let want = "the suite echo declares the output values.txt with no description.\nAdd one: it says what the files hold, in prose.";
-    let r = s.update("output-nodesc", &[]);
-    s.fails(&r, &[want]);
-    s.cat("testdata/script/twice.txtar");
-    if !holds(
-        &s.read("testdata/script/twice.txtar"),
-        "-- out/echo/values.txt --",
-    ) {
-        s.error("the update didn't write outputs");
-    }
-    let r = s.normal("output-nodesc", &[]);
-    s.fails(&r, &[want]);
-    s.done();
+    run("TestOutputWithoutDescription", || {
+        let mut s = sandbox("TestOutputWithoutDescription", "missing-golden");
+        let want = "the suite echo declares the output values.txt with no description.\nAdd one: it says what the files hold, in prose.";
+        let r = s.update("output-nodesc", &[]);
+        s.fails(&r, &[want]);
+        s.cat("testdata/script/twice.txtar");
+        if !holds(
+            &s.read("testdata/script/twice.txtar"),
+            "-- out/echo/values.txt --",
+        ) {
+            s.error("the update didn't write outputs");
+        }
+        let r = s.normal("output-nodesc", &[]);
+        s.fails(&r, &[want]);
+        s.done();
+    });
 }
 
 /// Go's corpus-set registers a suite over a corpus type that names a

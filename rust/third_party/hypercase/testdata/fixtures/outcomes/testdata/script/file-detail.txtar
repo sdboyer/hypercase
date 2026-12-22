@@ -1,5 +1,0 @@
-The classifier reads the case's file.
--- in/cl/file --
-values.txt
--- in/do/out/values.txt --
-big

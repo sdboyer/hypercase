@@ -1,5 +1,0 @@
-echo panics, and a known gap marks the case.
--- in/do/panic --
-boom
--- gaps --
-echo Panics on every input. Waits on sheets#9.

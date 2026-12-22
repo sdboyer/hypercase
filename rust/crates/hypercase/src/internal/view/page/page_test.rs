@@ -1066,33 +1066,200 @@ fn rust_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The paths of the archives under `dir`, but in a build's target
-/// directory.
-fn archives(dir: &Path, out: &mut Vec<PathBuf>) {
-    for e in std::fs::read_dir(dir).unwrap_or_else(|err| panic!("{}: {err}", dir.display())) {
-        let e = e.unwrap();
-        let p = e.path();
-        if e.file_type().unwrap().is_dir() {
-            if e.file_name() != "target" {
-                archives(&p, out);
+/// Go: readArchives. The .txtar files of `fsys`, by their slash paths, in
+/// lexical order, with their bytes. It passes over .git, .claude, where
+/// other checkouts are, and whatever a .gitignore in the tree ignores: a
+/// build's output, whose files the build writes and removes while a test
+/// reads, and which the walk never opens. Only the tree's own .gitignore
+/// files count, what the repository declares, never .git/info/exclude or a
+/// user's excludes. Of a .gitignore, it reads the two forms of a line this
+/// repository uses: a path from the file's directory, /<path>, or /<path>/
+/// for a directory only, and a name, ignored at any depth below it. Any
+/// other line is an error, never a pattern misread.
+fn read_archives(fsys: &dyn jenny::fs::Fs) -> Result<Vec<(String, Vec<u8>)>, jenny::Error> {
+    use jenny::fs::{Step, base, join, walk_dir};
+    let mut out = Vec::new();
+    let mut any_paths = std::collections::BTreeSet::new();
+    let mut dir_paths = std::collections::BTreeSet::new();
+    // Each ignored name, with the directory of its .gitignore.
+    let mut names: Vec<(String, String)> = Vec::new();
+    walk_dir(fsys, ".", &mut |p, d, err| {
+        if let Some(err) = err {
+            return Err(err);
+        }
+        let d = d.expect("an entry for a path the walk read");
+        let ignored = any_paths.contains(p)
+            || d.is_dir() && dir_paths.contains(p)
+            || names.iter().any(|(dir, name)| {
+                name == base(p) && (dir == "." || p.starts_with(&format!("{dir}/")))
+            });
+        if p != "." && ignored {
+            return Ok(if d.is_dir() {
+                Step::SkipDir
+            } else {
+                Step::Continue
+            });
+        }
+        if d.is_dir() {
+            if d.name() == ".git" || d.name() == ".claude" {
+                return Ok(Step::SkipDir);
             }
-        } else if p.extension().is_some_and(|x| x == "txtar") {
-            out.push(p);
+            let file = join(&[p, ".gitignore"]);
+            let rules = match fsys.read_file(&file) {
+                Ok(rules) => rules,
+                Err(err) if err.is_not_exist() => return Ok(Step::Continue),
+                Err(err) => return Err(err),
+            };
+            for line in String::from_utf8_lossy(&rules).split('\n') {
+                let (rest, anchored) = line.strip_prefix('/').map_or((line, false), |r| (r, true));
+                let (rest, dir_only) = rest.strip_suffix('/').map_or((rest, false), |r| (r, true));
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                if rest.is_empty()
+                    || rest.contains([' ', '\t', '\r', '*', '?', '[', ']', '\\', '!'])
+                    || !anchored && line.contains('/')
+                {
+                    return Err(jenny::Error::new(format!(
+                        "{file}: {} is no line read_archives reads: it reads /<path>, /<path>/ and a name with no slash, none with whitespace or any of * ? [ ] \\ !",
+                        jenny::quote::quote(line)
+                    )));
+                }
+                if anchored && dir_only {
+                    dir_paths.insert(join(&[p, rest]));
+                } else if anchored {
+                    any_paths.insert(join(&[p, rest]));
+                } else {
+                    names.push((p.to_owned(), rest.to_owned()));
+                }
+            }
+            return Ok(Step::Continue);
+        }
+        if p.ends_with(".txtar") {
+            out.push((p.to_owned(), fsys.read_file(p)?));
+        }
+        Ok(Step::Continue)
+    })?;
+    Ok(out)
+}
+
+/// Go: vanishing. A tree whose listings name directories, `gone`, that are
+/// no longer there when a reader opens them, as a build's are when the
+/// build removes them.
+struct Vanishing {
+    fsys: jenny::fs::MapFs,
+    gone: &'static [&'static str],
+}
+
+impl jenny::fs::Fs for Vanishing {
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, jenny::Error> {
+        self.fsys.read_file(path)
+    }
+
+    fn read_dir(&self, path: &str) -> Result<Vec<jenny::fs::DirEntry>, jenny::Error> {
+        if self.gone.contains(&path) {
+            return Err(jenny::fs::PathError::new("open", path, jenny::fs::NotExist).into());
+        }
+        self.fsys.read_dir(path)
+    }
+
+    fn stat(&self, path: &str) -> Result<jenny::fs::FileInfo, jenny::Error> {
+        self.fsys.stat(path)
+    }
+}
+
+/// Go: TestReadArchives. [`read_archives`] reads a tree's archives but
+/// those in .git, in .claude, and in what its .gitignore files ignore: an
+/// anchored path, file or directory; an anchored path with a trailing
+/// slash, a directory only, so a file of that name is read; and a name, at
+/// any depth below its .gitignore and nowhere else, not even in a
+/// directory the walk reaches after it. It never opens an ignored
+/// directory, so a directory a build removes there, as rustc removes its
+/// temporary ones, is nothing to it. One removed elsewhere fails it, as
+/// does a .gitignore line of a form it doesn't read.
+#[test]
+fn test_read_archives() {
+    let tree = |toy_ignore: &str| -> jenny::fs::MapFs {
+        [
+            (".gitignore", "# Build output.\n.hypercase.lock\n/walkthrough/site/public/\n/rust/target/\n/drop.txtar\n/kept.txtar/\nskip.txtar\n"),
+            ("drop.txtar", "drop"),
+            ("kept.txtar", "kept"),
+            ("skip.txtar", "skip"),
+            ("sub/deep/skip.txtar", "skip"),
+            ("zoo/local.txtar", "local"),
+            ("toy/x/local.txtar", "local"),
+            ("a.txtar", "a"),
+            ("sub/b.txtar", "b"),
+            ("sub/c.txt", "c"),
+            (".git/d.txtar", "d"),
+            (".claude/worktrees/x/e.txtar", "e"),
+            ("rust/target/debug/deps/rustc1XVjWR/f.txtar", "f"),
+            ("rust/target/g.txtar", "g"),
+            ("walkthrough/site/public/h.txtar", "h"),
+            ("walkthrough/site/public.txtar", "i"),
+            ("toy/.gitignore", toy_ignore),
+            ("toy/target/tmp/j.txtar", "j"),
+            ("target/k.txtar", "k"),
+            ("toy/testdata/.hypercase.lock", "l"),
+        ]
+        .into_iter()
+        .map(|(p, d)| (p.to_owned(), d.as_bytes().to_vec()))
+        .collect()
+    };
+    let toy_ignore = "/target\nlocal.txtar\n";
+    let got = read_archives(&Vanishing {
+        fsys: tree(toy_ignore),
+        gone: &["rust/target/debug/deps/rustc1XVjWR"],
+    })
+    .unwrap();
+    let got: Vec<(&str, &str)> = got
+        .iter()
+        .map(|(p, d)| (p.as_str(), std::str::from_utf8(d).unwrap()))
+        .collect();
+    let want = [
+        ("a.txtar", "a"),
+        ("kept.txtar", "kept"),
+        ("sub/b.txtar", "b"),
+        ("target/k.txtar", "k"),
+        ("walkthrough/site/public.txtar", "i"),
+        ("zoo/local.txtar", "local"),
+    ];
+    assert_eq!(got, want, "read_archives read");
+    let err = read_archives(&Vanishing {
+        fsys: tree(toy_ignore),
+        gone: &["sub"],
+    })
+    .expect_err("read_archives of a tree whose sub is gone when it opens it read it");
+    assert!(
+        err.is_not_exist(),
+        "read_archives of a tree whose sub is gone when it opens it gave the error {err}, want one that says it doesn't exist"
+    );
+    for line in ["*.log", "!keep", "a/b", "/", "/a b", "/a*/"] {
+        let want = format!(
+            "toy/.gitignore: {} is no line read_archives reads",
+            jenny::quote::quote(line)
+        );
+        match read_archives(&tree(&format!("{line}\n"))) {
+            Err(err) if err.to_string().starts_with(&want) => {}
+            other => panic!(
+                "read_archives with the .gitignore line {line:?} gave {other:?}, want an error that begins {want:?}"
+            ),
         }
     }
 }
 
-/// Go: TestTokenBudgetCorpora. No file of an archive in the Rust tree, the
-/// vendored Go corpora and the Rust toy's, that a lexer reads comes near
-/// [`TOKEN_BUDGET`]: each gives at most one token for each of its bytes and
-/// one more, a quarter of the budget.
+/// Go: TestTokenBudgetCorpora. No file of an archive in the repository's
+/// working tree that its .gitignore files don't ignore, Go's corpora and
+/// the Rust toy's, that a lexer reads comes near [`TOKEN_BUDGET`]: each
+/// gives at most one token for each of its bytes and one more, a quarter of
+/// the budget. It reads the archives [`read_archives`] reads.
 #[test]
 fn test_token_budget_corpora() {
-    let mut paths = Vec::new();
-    archives(&rust_dir(), &mut paths);
+    let root = rust_dir().join("..");
+    let root = root.to_str().expect("a UTF-8 path");
+    let archives = read_archives(&jenny::fs::dir_fs(root)).unwrap();
     let mut lexed = 0;
-    for p in paths {
-        let data = std::fs::read(&p).unwrap();
+    for (p, data) in archives {
         for f in txtar::parse(&data).files {
             let Lexing::Lexer(lexer) = lexer_for(&f.name) else {
                 continue;
@@ -1102,13 +1269,13 @@ fn test_token_budget_corpora() {
             }
             let text = String::from_utf8_lossy(&f.data);
             let it = lexer.tokenise(&text).unwrap_or_else(|err| {
-                panic!("{}: {}: {err}", p.display(), f.name);
+                panic!("{}: {}: {err}", p, f.name);
             });
             let n = it.take(TOKEN_BUDGET * (f.data.len() + 1) + 1).count();
             assert!(
                 n <= f.data.len() + 1,
                 "{}: {} gives {n} tokens for its {} bytes, more than one for each byte and one more",
-                p.display(),
+                p,
                 f.name,
                 f.data.len()
             );
@@ -1117,7 +1284,7 @@ fn test_token_budget_corpora() {
     }
     assert!(
         lexed > 0,
-        "no archive in the Rust tree has a file a lexer reads"
+        "no archive in the repository has a file a lexer reads"
     );
 }
 

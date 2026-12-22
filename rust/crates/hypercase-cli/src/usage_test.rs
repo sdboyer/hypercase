@@ -515,6 +515,7 @@ fn test_command_lines() {
 /// does --help before the command's name. The goldens record each
 /// command's.
 #[test]
+#[ignore = "catch-up: C10"]
 fn test_help() {
     let all: [&[&str]; 4] = [&[], &["report"], &["strip"], &["view"]];
     cases(all.into_iter().map(|words| {

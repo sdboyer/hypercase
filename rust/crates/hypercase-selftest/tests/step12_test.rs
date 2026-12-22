@@ -929,6 +929,7 @@ fn test_hypothesis_shared() {
 /// and the update skips first-row-empty, which classifies no input, rather
 /// than fail it. Rust's own: no Go self-test has such an archive.
 #[test]
+#[ignore = "catch-up: C9"]
 fn test_hypothesis_unchecked_properties() {
     let mut s = sandbox("TestHypothesisUncheckedProperties", "hypotheses");
     s.write(

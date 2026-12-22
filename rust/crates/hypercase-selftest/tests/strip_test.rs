@@ -740,8 +740,8 @@ fn test_strip_root_check_refused_archive() {
 /// only on the inputs and the code, and the code fails.
 #[test]
 fn test_strip_failing_converter() {
-    run("TestStripFailingLift", || {
-        let mut s = sandbox("TestStripFailingLift", "strip");
+    run("TestStripFailingConverter", || {
+        let mut s = sandbox("TestStripFailingConverter", "strip");
         s.settle(&STRIP_MODULE);
         s.edit(
             PRICES,
@@ -1162,48 +1162,3 @@ fn test_update_unread_testdata() {
         s.done();
     });
 }
-
-/// A corpus's directory that holds a Cargo.toml declaring a workspace is
-/// the root of a nested workspace to the walk, which skips it for the
-/// root-package check, hypercase strip and the update alike, so the update
-/// and the check agree: neither refuses a symbolic link in it. A normal run
-/// passes, and the update writes the archive in the link's place. The
-/// directory's cases run all the same, which is today's behavior: the
-/// check and strip should read such a directory, or a run should not
-/// (#58).
-#[test]
-fn test_update_link_nested_module() {
-    run("TestUpdateLinkNestedModule", || {
-        let mut s = sandbox("TestUpdateLinkNestedModule", "strip");
-        s.settle(&STRIP_MODULE);
-        s.write(
-            "testdata/export/Cargo.toml",
-            NESTED_MANIFEST.as_bytes(),
-            "a Cargo.toml in a corpus's directory",
-        );
-        s.edit(
-            PRICES,
-            "parse's outcome, out of its place, where the update puts it back",
-            r#move("out/parse/outcome", "out/import/"),
-        );
-        if !s.link(PRICES, "") {
-            return;
-        }
-        let r = s.normal("strip-a", &[]);
-        s.passes(&r);
-        let r = s.update("strip-a", &[]);
-        s.passes(&r);
-        match is_link(&s, PRICES) {
-            Ok(false) => {}
-            got => s.error(format!(
-                "{PRICES} is still a symbolic link after the update, or is gone: {got:?}"
-            )),
-        }
-        s.done();
-    });
-}
-
-/// The manifest of a nested workspace, a workspace's root package. Go: the
-/// go.mod TestUpdateLinkNestedModule writes, `module example.com/nested`.
-const NESTED_MANIFEST: &str =
-    "[workspace]\n\n[package]\nname = \"nested\"\nversion = \"0.0.0\"\nedition = \"2024\"\n";

@@ -83,8 +83,8 @@ fn test_use() {
 
 #[test]
 fn test_root_check_converters() {
-    run("TestRootCheckLifts", || {
-        let mut s = sandbox("TestRootCheckLifts", "shared-ladder");
+    run("TestRootCheckConverters", || {
+        let mut s = sandbox("TestRootCheckConverters", "shared-ladder");
         let r = s.update("ladder-a", &[]);
         s.passes(&r);
         let r = s.run("b", "ladder-b-owns", true, &[]);
@@ -215,8 +215,8 @@ fn test_root_check_used_path() {
 /// named as the converter's owner.
 #[test]
 fn test_root_check_converter_owner_untested() {
-    run("TestRootCheckLiftOwnerUntested", || {
-        let mut s = sandbox("TestRootCheckLiftOwnerUntested", "shared-ladder");
+    run("TestRootCheckConverterOwnerUntested", || {
+        let mut s = sandbox("TestRootCheckConverterOwnerUntested", "shared-ladder");
         let r = s.update("ladder-a", &[]);
         s.passes(&r);
         let r = s.run("b", "ladder-b-owns", true, &[]);
@@ -284,32 +284,34 @@ fn test_root_check_converter_owner_untested() {
 /// their registries' failures is reported.
 #[test]
 fn test_root_check_converter_used_untested() {
-    let mut s = sandbox("TestRootCheckLiftUsedUntested", "shared-ladder");
-    s.edit(
-        "testdata/script/x.txtar",
-        "remove the outcomes of the root package's converters, which it owns no longer",
-        drop_sections("out/"),
-    );
-    // The root package registers no corpus type, and b uses parse, which
-    // no package owns.
-    let r = s.update("root-only", &[]);
-    s.passes(&r);
-    let r = s.run("b", "ladder-b", true, &[]);
-    s.passes(&r);
-    let r = s.normal("root-only", &[]);
-    s.fails(
-        &r,
-        &["the converter parse is used by ./b, and no package owns it, so its error is recorded nowhere."],
-    );
+    run("TestRootCheckConverterUsedUntested", || {
+        let mut s = sandbox("TestRootCheckConverterUsedUntested", "shared-ladder");
+        s.edit(
+            "testdata/script/x.txtar",
+            "remove the outcomes of the root package's converters, which it owns no longer",
+            drop_sections("out/"),
+        );
+        // The root package registers no corpus type, and b uses parse, which
+        // no package owns.
+        let r = s.update("root-only", &[]);
+        s.passes(&r);
+        let r = s.run("b", "ladder-b", true, &[]);
+        s.passes(&r);
+        let r = s.normal("root-only", &[]);
+        s.fails(
+            &r,
+            &["the converter parse is used by ./b, and no package owns it, so its error is recorded nowhere."],
+        );
 
-    s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
-    let r = s.normal("root-only", &[]);
-    s.fails(
-        &r,
-        &["b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections."],
-    );
-    s.lacks(&r, &["the converter parse", "no registry claims"]);
-    s.done();
+        s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
+        let r = s.normal("root-only", &[]);
+        s.fails(
+            &r,
+            &["b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections."],
+        );
+        s.lacks(&r, &["the converter parse", "no registry claims"]);
+        s.done();
+    });
 }
 
 /// Converters share the suites' test names, so a suite named like a
@@ -327,8 +329,8 @@ fn test_root_check_converter_used_untested() {
 /// needs.
 #[test]
 fn test_root_check_converter_suite_name() {
-    run("TestRootCheckLiftSuiteName", || {
-        let mut s = sandbox("TestRootCheckLiftSuiteName", "shared-ladder");
+    run("TestRootCheckConverterSuiteName", || {
+        let mut s = sandbox("TestRootCheckConverterSuiteName", "shared-ladder");
         let r = s.update("ladder-a-useonly", &[]);
         s.passes(&r);
         let r = s.run("b", "ladder-b-suite", true, &[]);
@@ -387,8 +389,8 @@ fn test_root_check_converter_suite_name() {
 /// leads too.
 #[test]
 fn test_root_check_converter_suite_name_untested() {
-    run("TestRootCheckLiftSuiteNameUntested", || {
-        let mut s = sandbox("TestRootCheckLiftSuiteNameUntested", "shared-ladder");
+    run("TestRootCheckConverterSuiteNameUntested", || {
+        let mut s = sandbox("TestRootCheckConverterSuiteNameUntested", "shared-ladder");
         let r = s.update("ladder-a-useonly", &[]);
         s.passes(&r);
         s.write_package_tests("c", "a package c over the corpus");
@@ -435,8 +437,8 @@ fn test_root_check_converter_suite_name_untested() {
 /// only reads its product removes its test with hypercase.Use.
 #[test]
 fn test_root_check_converter_suite_name_many() {
-    run("TestRootCheckLiftSuiteNameMany", || {
-        let mut s = sandbox("TestRootCheckLiftSuiteNameMany", "shared-ladder");
+    run("TestRootCheckConverterSuiteNameMany", || {
+        let mut s = sandbox("TestRootCheckConverterSuiteNameMany", "shared-ladder");
         let r = s.update("ladder-a", &[]);
         s.passes(&r);
         s.write_package_tests("c", "a package c over the corpus");

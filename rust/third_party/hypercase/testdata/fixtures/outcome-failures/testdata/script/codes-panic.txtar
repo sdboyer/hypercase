@@ -1,5 +1,0 @@
-Codes panics on echo's error.
--- in/do/error --
-codes-panic
--- flaws --
-circular

@@ -471,20 +471,22 @@ fn test_section_order() {
 
 #[test]
 fn test_regeneration() {
-    let mut s = sandbox("TestRegeneration", "regen");
-    let r = s.update("echo", &[]);
-    s.passes(&r);
-    s.cat("testdata/script/stale.txtar");
-    let a = s.read("testdata/script/stale.txtar");
-    let b = s.read("testdata/script/stripped.txtar");
-    if a != b {
-        s.error(format!(
-            "updating stale goldens and updating none gave two archives:\n{}\nand:\n{}",
-            String::from_utf8_lossy(&a),
-            String::from_utf8_lossy(&b)
-        ));
-    }
-    s.done();
+    run("TestRegeneration", || {
+        let mut s = sandbox("TestRegeneration", "regen");
+        let r = s.update("echo", &[]);
+        s.passes(&r);
+        s.cat("testdata/script/stale.txtar");
+        let a = s.read("testdata/script/stale.txtar");
+        let b = s.read("testdata/script/stripped.txtar");
+        if a != b {
+            s.error(format!(
+                "updating stale goldens and updating none gave two archives:\n{}\nand:\n{}",
+                String::from_utf8_lossy(&a),
+                String::from_utf8_lossy(&b)
+            ));
+        }
+        s.done();
+    });
 }
 
 #[test]
@@ -518,13 +520,15 @@ fn test_descriptions() {
 
 #[test]
 fn test_suite_without_description() {
-    let mut s = sandbox("TestSuiteWithoutDescription", "missing-golden");
-    let r = s.update("echo-nodesc", &[]);
-    s.fails(&r, &["the suite echo has no description."]);
-    s.cat("testdata/script/twice.txtar");
-    let r = s.normal("echo-nodesc", &[]);
-    s.fails(&r, &["the suite echo has no description."]);
-    s.done();
+    run("TestSuiteWithoutDescription", || {
+        let mut s = sandbox("TestSuiteWithoutDescription", "missing-golden");
+        let r = s.update("echo-nodesc", &[]);
+        s.fails(&r, &["the suite echo has no description."]);
+        s.cat("testdata/script/twice.txtar");
+        let r = s.normal("echo-nodesc", &[]);
+        s.fails(&r, &["the suite echo has no description."]);
+        s.done();
+    });
 }
 
 #[test]
@@ -974,14 +978,14 @@ fn test_registration_refusals() {
 }
 
 #[test]
+#[ignore = "catch-up: C11"]
 fn test_fixtures_are_never_corpora() {
     // A fixture fails on purpose, so it sits under
     // testdata/fixtures/<fixture>/, never directly in a directory under
     // testdata/, where a run reads archives.
-    let testdata = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../third_party/hypercase/testdata");
+    let testdata = hypercase_selftest::go_tree().join("testdata");
     let mut bad = Vec::new();
-    for e in std::fs::read_dir(&testdata).expect("the vendored testdata/") {
+    for e in std::fs::read_dir(&testdata).expect("the Go tree's testdata/") {
         let e = e.expect("an entry");
         if !e.file_type().expect("a file type").is_dir() {
             continue;

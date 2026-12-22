@@ -1,5 +1,0 @@
-The classifier panics.
--- in/cl/panic --
-classifier boom
--- in/do/out/values.txt --
-A1 6

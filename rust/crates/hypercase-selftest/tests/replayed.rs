@@ -1,6 +1,6 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! Every vendored transcript is replayed by a self-test, one that compares
+//! Every transcript of Go's is replayed by a self-test, one that compares
 //! its run with the transcript, but those `unreplayed.txt` lists, each with
 //! a reason, and those of the tests `pending.txt` lists, some of which may
 //! fail before they compare. Nothing else fails on a transcript that no
@@ -21,6 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use hypercase_selftest::go_tree;
 use hypercase_selftest::sandbox::REPLAYED_ENV;
 
 /// The list of transcripts that no self-test replays, under rust/.
@@ -29,15 +30,16 @@ const LIST: &str = "unreplayed.txt";
 /// The list of tests expected to fail, under rust/.
 const PENDING: &str = "pending.txt";
 
-/// The directory of the vendored transcripts, under third_party/hypercase/.
+/// The directory of Go's transcripts, under the Go tree.
 const DIR: &str = "testdata/transcripts";
 
 fn rust_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn vendored() -> BTreeSet<String> {
-    names(&rust_dir().join("third_party/hypercase").join(DIR))
+/// The names of Go's transcripts.
+fn gos() -> BTreeSet<String> {
+    names(&go_tree().join(DIR))
 }
 
 /// The names of the transcripts in `dir`, each its file's name without
@@ -87,10 +89,10 @@ fn is_reason(reason: &str) -> bool {
 
 /// The transcripts the list's text names, each with its line and reason,
 /// and what is wrong with its lines: a line that is no entry, a transcript
-/// listed twice, or one that isn't vendored.
+/// listed twice, or one that is no transcript of Go's.
 fn read_list<'a>(
     text: &'a str,
-    vendored: &BTreeSet<String>,
+    gos: &BTreeSet<String>,
 ) -> (BTreeMap<&'a str, (usize, &'a str)>, Vec<String>) {
     let mut listed = BTreeMap::new();
     let mut problems = Vec::new();
@@ -104,8 +106,8 @@ fn read_list<'a>(
         } else if let Some((m, _)) = listed.get(name) {
             problems.push(format!("{LIST}:{n}: {name} is listed on line {m} too"));
         } else {
-            if !vendored.contains(name) {
-                problems.push(format!("{LIST}:{n}: {name} is no vendored transcript"));
+            if !gos.contains(name) {
+                problems.push(format!("{LIST}:{n}: {name} is no transcript of Go's"));
             }
             listed.insert(name, (n, reason));
         }
@@ -114,17 +116,17 @@ fn read_list<'a>(
 }
 
 /// What is wrong with the list, given the transcripts of pending tests,
-/// the vendored transcripts and those the self-tests replayed: besides its
+/// Go's transcripts and those the self-tests replayed: besides its
 /// lines' problems, a transcript that no self-test replays and neither
 /// list accounts for, and a listed transcript that a self-test replays or
 /// whose test is pending.
 fn problems(
     text: &str,
     pending: &BTreeSet<String>,
-    vendored: &BTreeSet<String>,
+    gos: &BTreeSet<String>,
     replayed: &BTreeSet<String>,
 ) -> Vec<String> {
-    let (listed, mut problems) = read_list(text, vendored);
+    let (listed, mut problems) = read_list(text, gos);
     for (name, (n, reason)) in &listed {
         if replayed.contains(*name) {
             problems.push(format!(
@@ -136,7 +138,7 @@ fn problems(
             ));
         }
     }
-    for name in vendored {
+    for name in gos {
         if !replayed.contains(name)
             && !listed.contains_key(name.as_str())
             && !pending.contains(name)
@@ -147,16 +149,16 @@ fn problems(
         }
     }
     for name in replayed {
-        if !vendored.contains(name) {
+        if !gos.contains(name) {
             problems.push(format!(
-                "a self-test recorded {name}, which is no vendored transcript"
+                "a self-test recorded {name}, which is no transcript of Go's"
             ));
         }
     }
     problems
 }
 
-/// Every vendored transcript is replayed or accounted for, and none listed
+/// Every transcript of Go's is replayed or accounted for, and none listed
 /// is replayed, by the records of a run of the workspace's tests.
 #[test]
 #[ignore = "reads the records of a run of the workspace's tests with HYPERCASE_SELFTEST_REPLAYED set"]
@@ -169,7 +171,7 @@ fn every_transcript_is_replayed() {
     let problems = problems(
         &read(LIST),
         &pending(&read(PENDING)),
-        &vendored(),
+        &gos(),
         &names(Path::new(&dir)),
     );
     assert!(
@@ -179,11 +181,11 @@ fn every_transcript_is_replayed() {
     );
 }
 
-/// Every line of the list names a vendored transcript once, with a reason.
+/// Every line of the list names a transcript of Go's once, with a reason.
 #[test]
-fn the_list_names_vendored_transcripts() {
+fn the_list_names_gos_transcripts() {
     let text = read(LIST);
-    let (_, problems) = read_list(&text, &vendored());
+    let (_, problems) = read_list(&text, &gos());
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
@@ -193,10 +195,10 @@ fn set(names: &[&str]) -> BTreeSet<String> {
 
 #[test]
 fn a_transcript_no_test_replays_fails_unless_accounted_for() {
-    let vendored = set(&["TestA", "TestB", "TestC-sub", "TestD"]);
+    let gos = set(&["TestA", "TestB", "TestC-sub", "TestD"]);
     let replayed = set(&["TestA"]);
     assert_eq!(
-        problems("", &set(&[]), &vendored, &replayed),
+        problems("", &set(&[]), &gos, &replayed),
         [
             "no self-test replays testdata/transcripts/TestB.txt, unreplayed.txt doesn't list it, and pending.txt doesn't list its test: port its test, or list it with a reason",
             "no self-test replays testdata/transcripts/TestC-sub.txt, unreplayed.txt doesn't list it, and pending.txt doesn't list its test: port its test, or list it with a reason",
@@ -207,7 +209,7 @@ fn a_transcript_no_test_replays_fails_unless_accounted_for() {
         problems(
             "TestB C3\nTestC-sub form Rust's converters can't return neither a product nor an error\n",
             &set(&["TestD"]),
-            &vendored,
+            &gos,
             &replayed
         ),
         Vec::<String>::new()
@@ -216,12 +218,12 @@ fn a_transcript_no_test_replays_fails_unless_accounted_for() {
 
 #[test]
 fn a_listed_transcript_a_test_replays_or_pending_lists_fails() {
-    let vendored = set(&["TestA", "TestB", "TestC"]);
+    let gos = set(&["TestA", "TestB", "TestC"]);
     assert_eq!(
         problems(
             "TestA C4\nTestB C3\nTestC form why\n",
             &set(&["TestA", "TestC"]),
-            &vendored,
+            &gos,
             &set(&["TestA"])
         ),
         [
@@ -233,10 +235,10 @@ fn a_listed_transcript_a_test_replays_or_pending_lists_fails() {
 
 #[test]
 fn a_line_that_is_no_entry_fails() {
-    let vendored = set(&["TestA", "TestB"]);
+    let gos = set(&["TestA", "TestB"]);
     let text = "TestA\nTestA form\nTestA form \nTestA C3 too\nTestA c3\nTestA C\n TestA C3\nTestB C3\nTestB C4\nTestZ C3\n";
     assert_eq!(
-        problems(text, &set(&[]), &vendored, &set(&["TestA", "TestY"])),
+        problems(text, &set(&[]), &gos, &set(&["TestA", "TestY"])),
         [
             "unreplayed.txt:1: not `<transcript> <part>` or `<transcript> form <why>`: \"TestA\"",
             "unreplayed.txt:2: not `<transcript> <part>` or `<transcript> form <why>`: \"TestA form\"",
@@ -246,8 +248,8 @@ fn a_line_that_is_no_entry_fails() {
             "unreplayed.txt:6: not `<transcript> <part>` or `<transcript> form <why>`: \"TestA C\"",
             "unreplayed.txt:7: not `<transcript> <part>` or `<transcript> form <why>`: \" TestA C3\"",
             "unreplayed.txt:9: TestB is listed on line 8 too",
-            "unreplayed.txt:10: TestZ is no vendored transcript",
-            "a self-test recorded TestY, which is no vendored transcript",
+            "unreplayed.txt:10: TestZ is no transcript of Go's",
+            "a self-test recorded TestY, which is no transcript of Go's",
         ]
     );
 }

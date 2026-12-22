@@ -65,7 +65,7 @@ pub const ROOT_POSSESSIVE: Fact = Fact {
 };
 
 /// The tree the root heads, as a noun: the whole workspace, the workspace
-/// at a path, a corpus root of that workspace. No vendored transcript
+/// at a path, a corpus root of that workspace. No transcript of Go's
 /// holds a message that names it, so the rewrite table has no rule for
 /// it.
 pub const WORKSPACE: Fact = Fact {
@@ -74,7 +74,7 @@ pub const WORKSPACE: Fact = Fact {
 };
 
 /// [`WORKSPACE`] with its toolchain's name, as in a corpus root inside a
-/// Cargo workspace. Like [`WORKSPACE`], no vendored transcript names it.
+/// Cargo workspace. Like [`WORKSPACE`], no transcript of Go's names it.
 pub const NAMED_WORKSPACE: Fact = Fact {
     go: "Go module",
     rust: "Cargo workspace",

@@ -121,10 +121,10 @@ fn error<T>(line: usize, msg: impl Into<String>) -> Result<T, ParseError> {
     })
 }
 
-/// Reads the vendored transcript at `path`, a slash path under
-/// third_party/hypercase/, whose text is `raw`: it applies the rewrite
-/// table `rules` to the text, as to every vendored file, adding each
-/// rule's matches to `fired`, and parses what they leave.
+/// Reads Go's transcript at `path`, a slash path under the Go tree, whose
+/// text is `raw`: it applies the rewrite table `rules` to the text, as to
+/// every file of Go's the self-tests read, adding each rule's matches to
+/// `fired`, and parses what they leave.
 pub fn read(
     path: &str,
     raw: &str,

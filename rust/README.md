@@ -1,10 +1,12 @@
 # hypercase in Rust
 
 A Rust implementation of hypercase, ported from the Go implementation at
-commit `38d7609`, and being caught up with main at `95db1046`. Its
-registries are format 16, and main's format 17, which `C9` brings. Where
-the two read the same corpus, they are meant to write the same bytes: the
-same registries, records, archives, transcripts and reports.
+commit `38d7609`, and being caught up with the Go implementation in this
+repository. The parts of catching up, below, say what Go does that Rust
+doesn't do yet. Rust's registries are format 16, and Go's are format 17,
+which `C9` brings. Where the two read the same corpus, they are meant to
+write the same bytes: the same registries, records, archives, transcripts
+and reports.
 
 ## Layout
 
@@ -21,9 +23,24 @@ same registries, records, archives, transcripts and reports.
   error type and quoting that hypercase shares with them.
 - `crates/hypercase/walkthrough/sheets`: the sheets toy, the walkthrough's
   steps and the tutorial's, in Rust, as a workspace of their own.
-- `third_party/hypercase`: the Go implementation's goldens at `95db1046`,
-  on main, which the tests compare with. Its [README](third_party/hypercase/README.md)
-  says what is there and how it is checked.
+
+## Go's goldens
+
+The tests compare Rust's output with the Go implementation's goldens, which
+they read from the Go tree, the repository's root:
+
+- `testdata/`: the self-tests' fixtures, and the transcripts of Go's runs
+  of them.
+- `snapshot/testdata/`: an archive of the snapshot package's tests.
+- `cmd/hypercase/testdata/`: the command's reports, view page and help.
+- `internal/registry/testdata/`: the key paths of each registry format.
+- `walkthrough/sheets/`: the goldens of each step of the sheets toy.
+
+No Rust test writes them. Where Rust's output differs from Go's on
+purpose, as in the names of types and paths, the rewrite table of
+`hypercase-selftest` changes the text of Go's transcripts, fixtures and
+toy goldens before the comparison. Its `rewrite_table` test checks that
+each rule applies where it says it does.
 
 ## Running the tests
 
@@ -60,10 +77,8 @@ so that its line is removed, and when it fails in another way:
 
 Each self-test replays the transcript of Go's test of the same name: it
 compares its run with `testdata/transcripts/<test>.txt`, where a subtest's
-name has `-` in place of `/`. A Go test renamed since `95db1046` is named
-here, in its self-test and in `pending.txt`, by the name its vendored
-transcript has. A transcript that no self-test replays would fail nothing,
-so `unreplayed.txt` lists those transcripts, one per line, as
+name has `-` in place of `/`. A transcript that no self-test replays would
+fail nothing, so `unreplayed.txt` lists those transcripts, one per line, as
 `<transcript> <reason>`, each named by its file's name without `.txt`.
 The reason is a part of catching up, or `form` followed by why. A
 transcript whose test `pending.txt` lists needs no line: a test listed as
@@ -82,16 +97,33 @@ HYPERCASE_SELFTEST_REPLAYED=<dir> cargo test --workspace
 HYPERCASE_SELFTEST_REPLAYED=<dir> cargo test -p hypercase-selftest --test replayed -- --ignored
 ```
 
-The goldens are newer than the port, so some tests wait on the part of
-catching up that makes them pass, and some transcripts on the part that
-ports their tests. A line of `pending.txt` or `unreplayed.txt` gives that
-part as its reason, and a test outside the self-tests is ignored with the
-reason `catch-up: <part>`. The parts are:
+Go is ahead of the port, so some tests wait on the part of catching up
+that makes them pass, and some transcripts on the part that ports their
+tests. A line of `pending.txt` or `unreplayed.txt` gives that part as its
+reason, and a test outside the self-tests is ignored with the reason
+`catch-up: <part>`. A test that waits on more than one part gives one of
+them, and once that part is ported, the next. A golden of Go's sheets toy
+that the Rust toy doesn't match yet is listed in `WAITING`, in the
+`walkthrough_goldens` test of `hypercase-selftest`, with the part it waits
+on, and that test fails on a listed golden that the toy matches or that
+Go's toy no longer has, so that its line is removed. The parts are:
 
 - `C8`: the view.
-- `C9`: the language of the hypercase that runs a test, which main writes
-  in the names of a case's sections, in gaps lines and addresses, and in
-  its registries, format 17.
+- `C9`: the language of the hypercase that runs a test, which Go writes
+  in the names of a case's sections, in gaps and addresses, and in its
+  registries, format 17.
+- `C10`: the word gap in messages, reports and the command's help, where
+  Rust says gaps line.
+- `C11`: one definition of each place where hypercase reads or writes a
+  file, registries written only where readers look for them, and
+  hypercase's own corpus.
+- `C12`: an outcome's reads that list only the flaws its input states.
+- `C13`: one grammar for each kind of name inside an archive, and one rule
+  for listing a corpus's inputs.
+- `C14`: hypercase's mark on the HTML report.
+- `C15`: the Markdown report that `--view-url` cuts to its head.
+- `C16`: a corpus root's registries, read once as a set, and an update
+  that a registry the set refuses doesn't fail.
 
 ## Matching Go's output
 
@@ -114,7 +146,3 @@ implementations share them. It highlights a plain-text file and a CSV file
 as Go's chroma does, byte for byte, and shows a file of any other
 extension as plain text; its documentation says how its files are checked
 against Go's.
-
-The registry's tests read the key paths of the current registry format,
-`internal/registry/testdata/keys-<N>.txt`, from the Go tree too, since the
-vendored goldens predate that format.
