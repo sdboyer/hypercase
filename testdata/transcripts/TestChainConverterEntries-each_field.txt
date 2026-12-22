@@ -1,24 +1,3 @@
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
-    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    what ran, in order:
-        import ran
-        parse ran on prices
-        resolve ran on prices
-        import ran
-        parse ran on prices
-        resolve ran on prices
---- PASS: TestCorpus
-    --- PASS: TestCorpus/export
-        --- PASS: TestCorpus/export/prices
-            --- PASS: TestCorpus/export/prices/import
-            --- PASS: TestCorpus/export/prices/parse
-            --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder/go
-                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
-    --- PASS: TestCorpus/script
-PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     what ran, in order:
         import ran
@@ -39,6 +18,27 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
             --- PASS: TestCorpus/export/prices/perturbation/louder/go
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
+    --- PASS: TestCorpus/script
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
 PASS
 $ go test  # chain-a
@@ -63,7 +63,7 @@ $ go test  # chain-a
 PASS
 $ edit b/testdata/hypercase.json  # b's registry records another description for import
 $ go test  # chain-a
-    the registries that own or use the converter import differ in description:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in description:
           description:
             .: "Imports the export as a script, as its import/ tree says."
             ./b: "Imports the export."
@@ -90,7 +90,7 @@ FAIL
 [exit 1]
 $ edit b/testdata/hypercase.json  # b's registry records another input for import
 $ go test  # chain-a
-    the registries that own or use the converter import differ in input:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in input:
           input:
             .: github.com/sdboyer/hypercase_test.Export
             ./b: github.com/sdboyer/hypercase_test.Grid
@@ -117,7 +117,7 @@ FAIL
 [exit 1]
 $ edit b/testdata/hypercase.json  # b's registry records another product for import
 $ go test  # chain-a
-    the registries that own or use the converter import differ in product:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in product:
           product:
             .: github.com/sdboyer/hypercase_test.Script
             ./b: *github.com/sdboyer/hypercase_test.Parsed
@@ -144,7 +144,7 @@ FAIL
 [exit 1]
 $ edit b/testdata/hypercase.json  # b's registry records another file for import
 $ go test  # chain-a
-    the registries that own or use the converter import differ in file:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in file:
           file:
             .: true
             ./b: false
@@ -171,7 +171,7 @@ FAIL
 [exit 1]
 $ edit b/testdata/hypercase.json  # b's registry records another outputs for import
 $ go test  # chain-a
-    the registries that own or use the converter import differ in outputs:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in outputs:
           outputs:
             .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: error.txt "Why." (inputs: positions)
@@ -198,7 +198,7 @@ FAIL
 [exit 1]
 $ edit b/testdata/hypercase.json  # b's registry records another outputs for import
 $ go test  # chain-a
-    the registries that own or use the converter import differ in outputs:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in outputs:
           outputs:
             .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: error.txt "Why the importer errs on the export." (inputs: all)
@@ -225,7 +225,7 @@ FAIL
 [exit 1]
 $ edit b/testdata/hypercase.json  # b's registry records another productFiles for import
 $ go test  # chain-a
-    the registries that own or use the converter import differ in productFiles:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in productFiles:
           productFiles:
             .: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a case's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a case's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
             ./b: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func)
@@ -252,7 +252,7 @@ FAIL
 [exit 1]
 $ edit b/testdata/hypercase.json  # b's registry records another productFiles for import
 $ go test  # chain-a
-    the registries that own or use the converter import differ in productFiles:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in productFiles:
           productFiles:
             .: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: func), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a case's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a case's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
             ./b: evaluate/* "What evaluate does, as a script's evaluate/ tree says." (inputs: all), evaluate/out/* "An output evaluate returns." (inputs: func), inputs/* "A tree named as a case's inputs file is." (inputs: func), list/* "What list does, as a script's list/ tree says." (inputs: func), names/* "Files named as a case's own files are." (inputs: func), parse/* "What parse does, as a script's parse/ tree says." (inputs: func), quote/* "What a renderer of errors quotes." (inputs: func), resolve/* "What resolve does, as a script's resolve/ tree says." (inputs: func)
@@ -279,7 +279,7 @@ FAIL
 [exit 1]
 $ edit b/testdata/hypercase.json  # b's registry records another description and other outputs for import
 $ go test  # chain-a
-    the registries that own or use the converter import differ in description and outputs:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in description and outputs:
           description:
             .: "Imports the export as a script, as its import/ tree says."
             ./b: "Imports the export."
@@ -309,7 +309,7 @@ FAIL
 [exit 1]
 $ edit b/testdata/hypercase.json  # b's registry records another description for parse
 $ go test  # chain-a
-    the registries that own or use the converter parse differ in description:
+    the registries of the module-root corpus disagree: the registries that own or use the converter parse/go differ in description:
           description:
             .: "Parses the script, as its parse/ tree says."
             ./b: "Parses."
@@ -334,27 +334,6 @@ $ go test  # chain-a
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
-$ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
-    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    what ran, in order:
-        import ran
-        parse ran on prices
-        resolve ran on prices
-        import ran
-        parse ran on prices
-        resolve ran on prices
---- PASS: TestCorpus
-    --- PASS: TestCorpus/export
-        --- PASS: TestCorpus/export/prices
-            --- PASS: TestCorpus/export/prices/import
-            --- PASS: TestCorpus/export/prices/parse
-            --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder/go
-                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
-    --- PASS: TestCorpus/script
-PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
     what ran, in order:
         import ran
@@ -375,6 +354,27 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
             --- PASS: TestCorpus/export/prices/perturbation/louder/go
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
                 --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
+    --- PASS: TestCorpus/script
+PASS
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+    what ran, in order:
+        import ran
+        parse ran on prices
+        resolve ran on prices
+        import ran
+        parse ran on prices
+        resolve ran on prices
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/export
+        --- PASS: TestCorpus/export/prices
+            --- PASS: TestCorpus/export/prices/import
+            --- PASS: TestCorpus/export/prices/parse
+            --- PASS: TestCorpus/export/prices/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
 PASS
 $ go test  # chain-a

@@ -124,6 +124,10 @@ Go's toy no longer has, so that its line is removed. The parts are:
 - `C15`: the Markdown report that `--view-url` cuts to its head.
 - `C16`: a corpus root's registries, read once as a set, and an update
   that a registry the set refuses doesn't fail.
+- `C17`: a corpus root's registries merged once, where two registries
+  that say different things about one fact fail every reader, and an
+  update logs them and fails on none. The view's model no longer has a
+  test's `conflict`, which the page doesn't read.
 
 ## Matching Go's output
 

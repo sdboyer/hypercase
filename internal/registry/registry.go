@@ -318,43 +318,6 @@ const (
 	InputsNone = "none"
 )
 
-// FileConverters returns what the registries say of the tests over each
-// corpus, by corpus and then test, in the language of the registry that
-// records it: whether the test is a file converter, whose
-// via/<test>/<lang>/… is part of its case. A test is one when any of their
-// entries for a converter of its name and language over the corpus, owned
-// or used, records a file converter. Every other test they record over the corpus, a
-// suite or a converter, is none. So registries that disagree on a converter
-// make it a file converter, and a known gap keeps its via/. The
-// root-package check fails on each registry that makes them disagree: on
-// the converter's entries where the registries of packages with tests
-// differ, and on a registry in a package with none by its own failure,
-// since it compares no such registry's entries. hypercase strip and the
-// root-package check both read the registries through it, so that the
-// check's advice on a known gap's via/ is what strip does, and while they
-// disagree on a converter, the check's advice on a known gap's via/ of the
-// converter waits on them.
-func FileConverters(regs []*Registry) map[string]map[archive.TestID]bool {
-	converters := map[string]map[archive.TestID]bool{}
-	test := func(id archive.TestID, file bool, corpora []string) {
-		for _, c := range corpora {
-			if converters[c] == nil {
-				converters[c] = map[archive.TestID]bool{}
-			}
-			converters[c][id] = converters[c][id] || file
-		}
-	}
-	for _, r := range regs {
-		for _, s := range r.Suites {
-			test(archive.NewTestID(s.Name, r.Lang), false, s.Corpora)
-		}
-		for _, l := range r.Converters {
-			test(archive.NewTestID(l.Name, r.Lang), l.File, l.Corpora)
-		}
-	}
-	return converters
-}
-
 // Marshal returns the registry's bytes: indented JSON, ending with a
 // newline, with every list sorted, so the bytes depend only on what was
 // registered. It writes today's format, which records whether each suite
@@ -918,7 +881,7 @@ type Declaration struct {
 // Declarations returns the corpus directories r declares: the corpora of
 // each suite over the raw input, in the suites' order, then each corpus
 // type's Dir, in the types' order. It is the one rule of what a registry
-// declares, which the root-package check and snapshot.Create share.
+// declares, which Declare merges.
 func (r *Registry) Declarations() []Declaration {
 	var ds []Declaration
 	for _, s := range r.Suites {

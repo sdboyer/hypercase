@@ -26,6 +26,7 @@
 . TestChainRenderError C9
 . TestChainRootCheck C10
 . TestChainRootCheckUsedPath C10
+. TestChainRootCheckUsedUnowned C17
 . TestChainSectionOrder C9
 . TestChainShared C12
 . TestChainSharedCheckPaths C10
@@ -36,6 +37,7 @@
 . TestChainTwiceShared C9
 . TestChainTwiceStaleProduct C12
 . TestChainUpdate C9
+. TestChainUsedConverterReads C17
 . TestChainVariantAsUpdate C12
 . TestChangedOutput C9
 . TestCheckFailures C9

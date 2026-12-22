@@ -654,7 +654,6 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s: %s, line %d, names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s. List the perturbation, or remove the line.", "a gap naming no perturbation, in the root-package check"},
 		{"Errorf", "%s: %s, line %d, names %s, and no %s registry has a test named %s over the corpus %s. Register the test, or remove the line.", "a gap naming no test, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. %s leaves them in place. Delete them by hand, or run %s at the module root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under %s, and the registries and findings files of the root, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check"},
-		{"Errorf", "%s: no registry claims %s: %s. If not, first settle whether %s is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether %s strip from removing them.", "sections no registry claims, of a converter the registries differ on, in the root-package check"},
 		{"Errorf", "%s: no registry claims %s: %s. If not, %srun %s at the module root. It removes %s from every archive under %s, but those of cases a gap marks, and lists what it leaves. Then run %s until it changes nothing, and read what it reports.", "sections no registry claims, in the root-package check"},
 	},
 	"runner.checkTestDescriptions": {
@@ -731,7 +730,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "reading %s: %v, so the update wrote nothing. Fix what failed, then run %s again.", "testdata/, which an update can't read for symbolic links, so it writes nothing"},
 		{"Errorf", "%s, so the update wrote nothing. Remove %s, or replace it with a copy of what it names, if it names anything, then run %s again.", "the symbolic links under testdata/, or testdata/ itself as one, as walk.LinkReason words them, which an update writes nothing through"},
 	},
-	"runner.refuseSet": {
+	"runner.refuseRegistries": {
+		{"Logf", "The update fails on none of the disagreements of the registries of %s: %s The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...", "the disagreements of the corpus root's registries, in an update, which fails on none of them"},
+		{"Errorf", "the registries of %s disagree: %s %s", "a disagreement of the corpus root's registries, as registry.Declare words it, with how to end it, before any case runs"},
 		{"Errorf", "finding the module's registries: %v", "the module's registries that can't be found or read, before any case runs"},
 		{"Logf", "The update fails on none of the registries the run refuses: %s The module's update runs packages at once, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: go test ./...", "the registries the corpus root's registry set refuses, in an update, which fails on none of them"},
 		{"Errorf", "%s is a registry, and %v. Delete it, or restore the package's tests.", "a registry of the corpus root in a package with no tests, before any case runs"},
@@ -743,15 +744,8 @@ var messageSites = map[string][]messageSite{
 	},
 	"runner.rootCheck": {
 		{"Errorf", "%s register the root-package check for %s. It runs once per corpus root. Register it in one package.", "a root-package check registered twice"},
-		{"Errorf", "the test %s is %s. %s %s", "a test two registrations hold, in the root-package check"},
-		{"Errorf", "the converter %s is used by %s, and no package owns it, so its error is recorded nowhere. %s", "a converter packages use and no package owns, in the root-package check"},
-		{"Errorf", "the corpus directory %s has two different corpus types: %s An archive's directory gives its type. %s", "a corpus directory with two corpus types, in the root-package check"},
-		{"Errorf", "the perturbation %s, of testdata/%s/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes. Give it to hypercase.Own in one package that registers its corpus type.", "a perturbation no package owns, in the root-package check"},
-		{"Errorf", "the perturbation %s, of testdata/%s/, is owned by %s. One package owns each perturbation. Own it in one of them.", "a perturbation two packages own, in the root-package check"},
-		{"Errorf", "the flaw %s has two different entries: %s Declare the flaw once, in a package the others import, and register that declaration. %s", "a flaw's differing entries, in the root-package check"},
-		{"Errorf", "the property %s has two different entries: %s Declare the property once, in a package the others import, and register that declaration. %s", "a property's differing entries, in the root-package check"},
+		{"Errorf", "the converter %s is used by %s, and no package owns it, so its error is recorded nowhere. Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.", "a converter packages use and no package owns, in the root-package check"},
 		{"Errorf", "%s each classify inputs by a predicate for the property %s. A corpus root has one predicate per property, so an input's polarity is one fact. Give the predicate to one hypothesis, and let the others classify by statements.", "a property two packages' hypotheses each give a predicate, in the root-package check"},
-		{"Errorf", "the registries that own or use the converter %s differ in %s: %s Every package that owns or uses a converter registers one declaration of it: %s. Declare the converter once, in a package the others import, and register that declaration. %s", "a converter's differing registry entries, in the root-package check"},
 		{"Errorf", "%s is a temp file left by a write that was cut short. %s.", "a temp file a write left in a corpus's directory, as walk.Inputs refuses it, in the root-package check"},
 		{"Errorf", "%s is no archive a run reads: %s. %s.", "an entry of a corpus's directory that is no input, as walk.Inputs refuses it, in the root-package check"},
 		{"Errorf", "reading %s: %v", "a corpus's directory, which can't be read, in the root-package check"},
@@ -785,6 +779,8 @@ var messageSites = map[string][]messageSite{
 	"runner.runChecks": {
 		{"Skipf", "%s can't read its cases yet: the run refuses registries of %s, and says why of each. The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.", "a corpus check or hypothesis whose corpus root's registry set is refused, in an update, which skips it"},
 		{"Errorf", "%s can't read its cases: the run refuses registries of %s, and says why of each. No check runs, and an update writes no findings.", "a corpus check or hypothesis whose corpus root's registry set the run refuses"},
+		{"Skipf", "%s can't read its cases yet: the registries of %s disagree, and the run says how. The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.", "a corpus check or hypothesis whose corpus root's registries disagree, in an update, which skips it"},
+		{"Errorf", "%s can't read its cases: the registries of %s disagree, and the run says how. No check runs, and an update writes no findings.", "a corpus check or hypothesis whose corpus root's registries disagree"},
 		{"Errorf", "%s can't read its cases: %v Fix what the message names. No check runs, and an update writes no findings.", "a corpus check or hypothesis that can't read its cases"},
 		{"Errorf", "%s can't read its cases: %s. No check runs, and an update writes no findings. %s.", "a corpus check or hypothesis whose corpus has an entry that is no input, as walk.Inputs refuses it"},
 		{"Skipf", "the hypothesis %s classifies inputs by its predicate, and the cases of %s didn't run, so the predicate didn't classify them. A run that runs every case evaluates it.", "a hypothesis whose predicate's inputs' subtests didn't run, as under -run or -skip, which it skips: it fails nothing"},

@@ -103,16 +103,13 @@ type RowGroup struct {
 type Reach struct {
 	// ByType records that the row group's type is the test group's, or a
 	// chain of converters goes from the one to the other, or the test
-	// group's is the raw input view of one of the row group's corpora; or
-	// that a test two registries claim, which may be a converter, runs over
-	// one of the corpora, so what lies past it isn't known.
+	// group's is the raw input view of one of the row group's corpora.
 	ByType bool `json:"byType"`
 	// Paths are the distinct paths of converters that the test group's
 	// tests record from the row group's corpora, each nearest the tests
 	// first, sorted: none where no test of the group runs over any of the
 	// corpora, and nil where one that does records no path from one it runs
-	// over, as a test two registries claim doesn't, whose paths the model
-	// leaves out. A path from a test's own type has no converters.
+	// over. A path from a test's own type has no converters.
 	Paths [][]string `json:"paths"`
 }
 
@@ -192,10 +189,9 @@ const (
 	// ByType is a test whose type no chain of converters reaches from the
 	// corpus's.
 	ByType = "type"
-	// NotRun is a test whose type the corpus's reaches, or may reach past
-	// a test two registries claim, or whose type the model doesn't know,
-	// as for a test no registry lists or two claim, and that doesn't run
-	// over the corpus. Under a test that doesn't run over the corpus, an
+	// NotRun is a test whose type the corpus's reaches, or whose type the
+	// model doesn't know, as for a test no registry lists, and that
+	// doesn't run over the corpus. Under a test that doesn't run over the corpus, an
 	// input whose own archive has a case, or a gap, of the test is
 	// reached, with no outcome where the case doesn't exist, and the
 	// corpus's other inputs aren't.
@@ -260,8 +256,7 @@ type Hypercase struct {
 	// Paths are the converters the test's input passes through from the
 	// input's corpus, as the test's Paths give them, nearest the test
 	// first: none where the test doesn't run over the corpus, and nil where
-	// it does and records no path from it, as a test no registry alone
-	// declares doesn't, whose paths the model leaves out.
+	// it does and records no path from it.
 	Paths []Path `json:"paths"`
 	// Members are each variant's standing in the hypercase, in the order of
 	// the input's Variants, under the test's one variant.
@@ -466,19 +461,15 @@ func testRank(c Test, at map[string]int) int {
 type graph struct {
 	order []string
 	// consumes is each test's type: a suite's, the type a converter goes
-	// from, or "" for a test no registry lists, or that two claim.
+	// from, or "" for a test no registry lists.
 	consumes map[string]string
 	// reaches holds, for each type, the types it reaches through
 	// converters, its own among them.
 	reaches map[string]map[string]bool
-	// unknown holds the corpora a test that two registries claim runs over:
-	// it may be a converter, of which the model has no edge, so what they
-	// reach past it isn't known.
-	unknown map[string]bool
 }
 
 func newGraph(m *Model) graph {
-	g := graph{order: []string{}, consumes: map[string]string{}, reaches: map[string]map[string]bool{}, unknown: map[string]bool{}}
+	g := graph{order: []string{}, consumes: map[string]string{}, reaches: map[string]map[string]bool{}}
 	known := map[string]bool{}
 	for _, t := range m.Types {
 		known[t.ID] = true
@@ -499,15 +490,6 @@ func newGraph(m *Model) graph {
 	typeOf := map[string]string{}
 	for _, c := range m.Corpora {
 		typeOf[c.Name] = c.Type
-	}
-	// The model gives a test two registries claim the kind of the first,
-	// so any of them may be a converter.
-	for _, c := range m.Tests {
-		if c.Conflict {
-			for _, corpus := range c.Corpora {
-				g.unknown[corpus] = true
-			}
-		}
 	}
 	// The order walks converters; no converter goes to a raw input view, so
 	// each is a root, and moves after to just before its corpus type.
@@ -592,13 +574,10 @@ func newGraph(m *Model) graph {
 // byType reports whether a corpus reaches a test's type through converters:
 // its type is the test's, or reaches it, or the test consumes the
 // corpus's raw input view, or the raw input view of several corpora,
-// which every corpus has. Where a test two registries claim runs over
-// the corpus, it reports true for every test whose type the model knows:
-// that test may be a converter, and what the corpus reaches past it isn't
-// known.
+// which every corpus has.
 func (g graph) byType(c Corpus, test string) bool {
 	t := g.consumes[test]
-	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name) || t == registry.RawInput || g.unknown[c.Name])
+	return t != "" && (g.reaches[c.Type][t] || t == rawID(c.Name) || t == registry.RawInput)
 }
 
 // rawID is the ID of the type node of a corpus's raw input view.
@@ -622,9 +601,8 @@ func reach(g graph, corpora []Corpus, cg TestGroup, decls map[string]Test) Reach
 		if decl.Kind == "" || !slices.ContainsFunc(decl.Corpora, of) {
 			continue
 		}
-		// A test over the corpora that records no path from one of them,
-		// as one two registries claim doesn't, leaves the group's paths
-		// from them unknown.
+		// A test over the corpora that records no path from one of them
+		// leaves the group's paths from them unknown.
 		for _, c := range corpora {
 			if slices.Contains(decl.Corpora, c.Name) && !slices.ContainsFunc(decl.Paths, func(p Path) bool { return p.Corpus == c.Name }) {
 				r.Paths = nil

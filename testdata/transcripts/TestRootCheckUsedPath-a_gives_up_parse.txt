@@ -1,4 +1,7 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-producer
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the test evaluate/go is owned by . and ./b, each as a suite. Test names are unique per language per corpus root, and one package owns each test.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     what ran, in order:
         parse ran on x
         resolve ran on x

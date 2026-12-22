@@ -94,10 +94,8 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 				cd.Classifier = &Described{Name: cl.Name, Description: links.text(cl.Description), OnlyAtA: onlyA}
 			}
 			// What the test declares at A and not at B, B lacks: an
-			// output declaration of another pattern, or a classifier. A
-			// test in conflict at either revision has no declarations to
-			// take from.
-			if atA && atB && !testA.conflict && !testB.conflict {
+			// output declaration of another pattern, or a classifier.
+			if atA && atB {
 				for _, o := range testA.outputs {
 					if !slices.ContainsFunc(testB.outputs, func(p registry.Output) bool { return p.Pattern == o.Pattern }) {
 						cd.Outputs = append(cd.Outputs, output(o, testA, true))
@@ -143,19 +141,10 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 	return corpora, flaws
 }
 
-// corpora returns the directories of the corpora the registries declare:
-// each corpus type's, and each a test runs over.
+// corpora returns the directories of the corpora the registries declare,
+// as registry.Declared lists them.
 func (s *snapshot) corpora() map[string]bool {
-	out := map[string]bool{}
-	for dir := range s.types {
-		out[dir] = true
-	}
-	for _, c := range s.tests {
-		for dir := range c.corpora {
-			out[dir] = true
-		}
-	}
-	return out
+	return s.dirs
 }
 
 // testsOver returns the tests the registries claim over a corpus.

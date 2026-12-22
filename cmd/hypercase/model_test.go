@@ -61,6 +61,7 @@ func TestPageRows(t *testing.T) {
 		{Name: "doubled", Description: "Doubles each number.", Owned: true},
 		{Name: "blanked", Description: "Empties each cell.", Owned: true},
 	}}}
+	reg = consuming(reg, "example.com/m.Sheet")
 	calc := archive.NewTestID("calc", lang.Go)
 	// out is the input's case of calc, which passed.
 	out := func(in archive.InputID) string {
@@ -183,17 +184,16 @@ func TestCorpusMissing(t *testing.T) {
 
 // TestProblems: what the report can't show as it is, it lists as a problem
 // at its revision, and doesn't pick: a stated name no registry lists; a
-// gap naming a test or a perturbation no registry has; a test two
-// registries claim; a committed test no registry claims; a section it
-// can't place, such as via/ before a later step teaches it; a case with
-// files and no outcome; and a perturbation's variant no corpus type lists.
+// gap naming a test or a perturbation no registry has; a committed test no
+// registry claims; a section it can't place, such as via/ before a later
+// step teaches it; a case with files and no outcome; and a perturbation's
+// variant no corpus type lists.
 func TestProblems(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"}}
+	reg = consuming(reg, "example.com/m.Sheet")
 	reg.Properties = []registry.Property{{Name: "circular", Description: "Some cell refers back to itself."}}
-	other := registry.Registry{Lang: lang.Go, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), Types: reg.Types,
-		Suites: []registry.Suite{{Name: "evaluate", Description: "Evaluates, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
 	files := module(map[string]string{
 		"x": "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n" +
 			"-- gaps --\nnope/go Waits on sheets#1.\nperturbation/gone/go calc/go Waits on sheets#2.\n" +
@@ -203,17 +203,14 @@ func TestProblems(t *testing.T) {
 			"-- perturbation/t/go/in/sheet/A1 --\n2\n-- perturbation/t/go/out/calc/go/outcome --\npassed\n-- perturbation/t/go/about --\nNo.\n",
 	})
 	files["testdata/hypercase.json"] = string(reg.Marshal())
-	files["pkg/x_test.go"] = "package pkg\n"
-	files["pkg/testdata/hypercase.json"] = string(other.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
 	ps := section(t, page, `<section id="problems">`, "</section>")
 	const x = "<code>testdata/sheet/x.txtar"
 	want := []string{
-		`<h2>Problems <span class="count">15</span></h2>`,
+		`<h2>Problems <span class="count">14</span></h2>`,
 		`<h3>At <span class="rev">` + c[1] + `</span></h3>`,
-		"<li>testdata/hypercase.json and pkg/testdata/hypercase.json each claim the test evaluate/go, and a test is unique per language per corpus root, so the report shows neither one&#39;s description of it.</li>",
 		x + ", flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>",
 		x + ", properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>",
 		x + ", gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>",
@@ -230,12 +227,9 @@ func TestProblems(t *testing.T) {
 		"<code>testdata/sheet/</code>: the directory holds 1 case of the test old/go, and no go registry claims a test named old over it.</li>",
 	}
 	holds(t, "the problems", ps, want...)
-	if n := strings.Count(ps, "<li>"); n != 15 {
-		t.Errorf("the page lists %d problems, want 15:\n%s", n, ps)
+	if n := strings.Count(ps, "<li>"); n != 14 {
+		t.Errorf("the page lists %d problems, want 14:\n%s", n, ps)
 	}
-	// The report doesn't pick a description for evaluate, and shows what
-	// it placed.
-	holds(t, "evaluate's description", page, "<dt>evaluate/go</dt><dd></dd>")
 	_, cases := matrixRow(t, page, "sheet", "sheet/x")
 	var tests []string
 	m := section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>")
@@ -256,7 +250,7 @@ func TestProblems(t *testing.T) {
 	c = append(c, revisions(t, g, later)...)
 	both := section(t, ok(t, g, "", "report", c[1], c[2]), `<section id="problems">`, "</section>")
 	atB, atA := `<h3>At <span class="rev">`+c[2]+`</span></h3>`, `<h3>At <span class="rev">`+c[1]+`</span></h3>`
-	holds(t, "the problems at both", both, `<h2>Problems <span class="count">16</span></h2>`, atB, atA, "the input states later")
+	holds(t, "the problems at both", both, `<h2>Problems <span class="count">15</span></h2>`, atB, atA, "the input states later")
 	if strings.Index(both, atB) > strings.Index(both, atA) {
 		t.Errorf("the problems at a come before b's:\n%s", both)
 	}
@@ -380,7 +374,7 @@ func TestPageDescriptions(t *testing.T) {
 		r.Suites[0].Description = "Runs calc, " + version + "."
 		r.Suites[0].Outputs = []registry.Output{{Pattern: "stdout.txt", Description: "What calc prints, " + version + ".", Inputs: registry.InputsAll}}
 		r.Suites[1].Classifier = &registry.Classifier{Name: "div-zero", Description: "Adds div-zero, " + version + "."}
-		return r
+		return consuming(r, "example.com/m.Sheet")
 	}
 	ra, rb := reg("at a"), reg("at b")
 	// b drops calc's stdout.txt and evaluate's classifier; a's describe
@@ -390,7 +384,7 @@ func TestPageDescriptions(t *testing.T) {
 	ra.Suites[0].Classifier = &registry.Classifier{Name: "slow", Description: "Adds slow, at a."}
 	rb.Suites[0].Classifier = &registry.Classifier{Name: "slow", Description: "Adds slow, at b."}
 	rb.Suites[1].Classifier = nil
-	ra.Suites = append(ra.Suites, registry.Suite{Name: "old", Description: "A test only a has.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false),
+	ra.Suites = append(ra.Suites, registry.Suite{Name: "old", Description: "A test only a has.", Consumes: "example.com/m.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false),
 		Outputs: []registry.Output{{Pattern: "old.txt", Description: "What old wrote.", Inputs: registry.InputsAll}}})
 	ra.Types[0].Perturbations = append(ra.Types[0].Perturbations, registry.Perturbation{Name: "doubled", Description: "A perturbation only a has.", Keeps: []string{"dangling"}, Owned: true})
 	ra.Flaws = append(ra.Flaws, registry.Flaw{Name: "retired", Description: "A flaw only a lists."})
@@ -430,33 +424,6 @@ func TestPageDescriptions(t *testing.T) {
 		"<dt>dangling</dt><dd>A reference to nothing, at b.</dd>", "<dt>retired"+only+"</dt><dd>A flaw only a lists.</dd>")
 	head, _ := matrixRow(t, page, "sheet", "sheet/kept/variant/v")
 	holds(t, "kept/variant/v's row", head, `<div class="desc">A variant both have, at b.</div>`)
-}
-
-// TestPageDescribeConflict: a test two registries claim at b has no
-// declarations there, and the page takes none of a's for it, whose outputs
-// and classifier b doesn't lack but declares twice: it shows neither
-// description, and none of a's declarations marked only at a.
-func TestPageDescribeConflict(t *testing.T) {
-	t.Parallel()
-	ra := moduleRegistry()
-	ra.Suites[0].Outputs = []registry.Output{{Pattern: "stdout.txt", Description: "What calc prints, at a.", Inputs: registry.InputsAll}}
-	ra.Suites[0].Classifier = &registry.Classifier{Name: "slow", Description: "Adds slow, at a."}
-	other := registry.Registry{Lang: lang.Go, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."),
-		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
-	const x = "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"
-	a := module(map[string]string{"x": x})
-	a["testdata/hypercase.json"] = string(ra.Marshal())
-	b := module(map[string]string{"x": x})
-	b["pkg/x_test.go"] = "package pkg\n"
-	b["pkg/testdata/hypercase.json"] = string(other.Marshal())
-	g := gittest.New(t)
-	c := revisions(t, g, a, b)
-	page := ok(t, g, "", "report", c[0], c[1])
-	d := section(t, page, `<section class="corpus" id="describe-sheet">`, "</section>")
-	holds(t, "the sheet corpus's descriptions", d, "<dt>calc/go</dt><dd></dd>")
-	lacks(t, "the sheet corpus's descriptions", d, "at a.", "only at")
-	holds(t, "the problems", section(t, page, `<section id="problems">`, "</section>"),
-		"each claim the test calc/go, and a test is unique per language per corpus root")
 }
 
 // TestPageProducts: the page shows a change to a file converter's product

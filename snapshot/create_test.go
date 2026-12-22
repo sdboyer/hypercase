@@ -245,6 +245,31 @@ func TestCreateStaleRegistry(t *testing.T) {
 	}
 }
 
+// TestCreateRegistriesDisagree: registries of the corpus root that
+// disagree, here on a flaw's description, fail Create, saying the
+// disagreement and how to end it, and nothing is written.
+func TestCreateRegistriesDisagree(t *testing.T) {
+	mod := newBareModule(t)
+	reg := func(description string) registry.Registry {
+		return registry.Registry{Lang: lang.Go, UpdateVar: updateVar, CorpusRoot: mustRoot("corp"), Types: []registry.Type{{Dir: sheetType.Dir}}, Flaws: []registry.Flaw{{Name: "circular", Description: description}}}
+	}
+	writeRegistryOf(t, mod, reg("A loop."), true)
+	writeRegistryOf(t, filepath.Join(mod, "pkg"), reg("A cycle."), true)
+	if err := os.Mkdir(filepath.Join(mod, "corp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := dirs(t, mod)
+	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
+	is(t, err, `the registries of the corpus root "corp" disagree: the flaw circular has two different entries:`+"\n"+
+		`  .: "A loop."`+"\n"+
+		`  ./pkg: "A cycle."`+"\n"+
+		"Declare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run "+updateVar+"=1 go test ./..., which rewrites the registry of every package with tests.\n"+
+		"Create writes nothing until each disagreement is ended, as it says. Each path is from the module root, "+mod+".")
+	if got := dirs(t, mod); !slices.Equal(got, before) {
+		t.Errorf("a refused Create left %q, not %q", got, before)
+	}
+}
+
 // TestCreateUnreadableRegistry: a registry Create can't read fails it,
 // naming the registry by its path from the module root, and why, and
 // nothing is written. That is one that isn't valid JSON, even another

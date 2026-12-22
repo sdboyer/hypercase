@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -134,6 +135,21 @@ func moduleRegistry() registry.Registry {
 			{Name: "evaluate", Description: "Evaluates.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)},
 		},
 	}
+}
+
+// consuming makes each of r's suites over the raw input of testdata/sheet/
+// consume goType, the corpus type of sheet, as a tree whose registries
+// declare that type needs: registries that give a directory both a corpus
+// type and suites over its raw input disagree, which fails every reader of
+// them.
+func consuming(r registry.Registry, goType string) registry.Registry {
+	r.Suites = slices.Clone(r.Suites)
+	for i, s := range r.Suites {
+		if s.Consumes == registry.RawInput && slices.Contains(s.Corpora, "sheet") {
+			r.Suites[i].Consumes = goType
+		}
+	}
+	return r
 }
 
 // goldenVar rewrites the goldens, as it does for the module's other tests.

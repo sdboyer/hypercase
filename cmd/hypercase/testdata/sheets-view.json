@@ -193,7 +193,6 @@
       ],
       "owner": "step11/cli",
       "users": [],
-      "conflict": false,
       "registries": [
         "step11/cli/testdata/hypercase.json"
       ],
@@ -314,7 +313,6 @@
       ],
       "owner": "step11",
       "users": [],
-      "conflict": false,
       "registries": [
         "step11/testdata/hypercase.json"
       ],
@@ -409,7 +407,6 @@
       ],
       "owner": "step11/format",
       "users": [],
-      "conflict": false,
       "registries": [
         "step11/format/testdata/hypercase.json"
       ],
@@ -497,7 +494,6 @@
         "step11/cli",
         "step11/format"
       ],
-      "conflict": false,
       "registries": [
         "step11/testdata/hypercase.json"
       ],
@@ -593,7 +589,6 @@
       "users": [
         "step11/format"
       ],
-      "conflict": false,
       "registries": [
         "step11/testdata/hypercase.json"
       ],
@@ -690,7 +685,6 @@
       ],
       "owner": "step11",
       "users": [],
-      "conflict": false,
       "registries": [
         "step11/testdata/hypercase.json"
       ],

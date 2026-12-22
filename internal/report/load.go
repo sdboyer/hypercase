@@ -29,13 +29,18 @@ type snapshot struct {
 	rev      Rev
 	root     string // the corpus root, as a slash path from the top of the repository
 	loc      located
+	// declared is the revision's registries, merged, which it is loaded
+	// from: none, where the revision has no module at the corpus root.
+	declared *registry.Declared
 	links    []registry.IssueLink
 	// linkRegs holds the registries that give each link pattern, by path.
 	linkRegs map[string][]string
 	// types holds the description of each corpus type, by its directory.
 	types map[string]string
-	// tests holds each test the registries claim, by name and language,
-	// which is unique per corpus root.
+	// dirs are the corpus directories the registries declare.
+	dirs map[string]bool
+	// tests are the tests packages own, by name and language, which is
+	// unique per corpus root.
 	tests map[archive.TestID]*aTest
 	flaws map[string]string // flaw → description
 	// properties holds the names of the properties the registries list.
@@ -43,19 +48,15 @@ type snapshot struct {
 	// perturbations holds each corpus's perturbations, by the variant
 	// each makes in the language of the registries that list it.
 	perturbations map[string]map[archive.InputID]registry.Perturbation // corpus → variant → its perturbation's declaration
-	// owned holds the variants over each corpus whose perturbation some
-	// registry of their language owns, whose package writes their own
-	// inputs.
-	owned map[string]map[archive.InputID]bool
 	// fileConverters is what the registries say of the tests over each
-	// corpus, as registry.FileConverters reads them, as hypercase strip and
-	// the root-package check read them: whether each is a file converter,
-	// whose case commits a product under via/<converter>/<lang>/.
+	// corpus, as registry.Declared.FileConverters reads them, as hypercase
+	// strip and the root-package check read them: whether each is a file
+	// converter, whose case commits a product under via/<converter>/<lang>/.
 	fileConverters map[string]map[archive.TestID]bool
 	inputs         map[inputKey]*inputAt
 	cases          map[caseKey]*caseAt
-	// usedConverters holds the converters some registry declares that no
-	// registry owns, which skip nothing, as every converter.
+	// usedConverters are the converters packages only use, which no
+	// package owns, which skip nothing, as every converter.
 	usedConverters map[archive.TestID]bool
 	gaps           map[caseKey]string // the text of the gap that marks a case
 	gapAt          map[caseKey]string // where that gap is, as a problem names it
@@ -90,8 +91,7 @@ type archiveKey struct {
 	corpus, archive string
 }
 
-// An aTest is a test that the registries claim: a suite, or a converter its
-// package owns.
+// An aTest is a test a package owns: a suite, or a converter.
 type aTest struct {
 	description string
 	// outputs are its output declarations, and a file converter's product
@@ -99,28 +99,29 @@ type aTest struct {
 	outputs    []registry.Output
 	classifier *registry.Classifier
 	corpora    map[string]bool
-	// positions records that the registry that claims the test records
-	// that the project supplies Positions.
+	// positions records that the registry of the package that owns the
+	// test records that the project supplies Positions.
 	positions bool
-	// registries are the registries that claim the test, by path. When
-	// two do, the test is in conflict, and the report shows neither one's
-	// description, outputs or classifier.
-	registries []string
-	conflict   bool
-	// noProbe records that the first registry that claims the test declares
-	// it with no probe: as a converter, or as a suite whose registry
-	// records that it has none.
+	// noProbe records that the test has no probe: a converter, or a suite
+	// whose registry records that it has none.
 	noProbe bool
 }
 
-// test returns the test that the registries claim over the corpus, if
-// they do.
+// test returns the test a package owns over the corpus, if one does.
 func (s *snapshot) test(corpus string, id archive.TestID) (*aTest, bool) {
 	c, ok := s.tests[id]
 	if !ok || !c.corpora[corpus] {
 		return nil, false
 	}
 	return c, true
+}
+
+// listed reports whether the registries list, over the corpus, the
+// perturbation that makes the variant in. A package of the variant's
+// language owns each they list.
+func (s *snapshot) listed(corpus string, in archive.InputID) bool {
+	_, ok := s.perturbations[corpus][in]
+	return ok
 }
 
 // An inputKey names an input: its corpus, its archive, and the input
@@ -230,11 +231,11 @@ func (c *caseAt) ran() bool {
 }
 
 // noProbe reports whether a test skips nothing, as view.Test.NoProbe
-// does: one registry alone claims it, as a converter or as a suite whose
-// registry records no probe, or it is a converter that no registry owns.
+// does: a package owns it, as a converter or as a suite whose registry
+// records no probe, or it is a converter that packages only use.
 func (s *snapshot) noProbe(id archive.TestID) bool {
 	if c, ok := s.tests[id]; ok {
-		return !c.conflict && c.noProbe
+		return c.noProbe
 	}
 	return s.usedConverters[id]
 }
@@ -312,70 +313,84 @@ func (c *caseAt) mapOf(path string) *revmap.File {
 	return &f
 }
 
-// A found registry is one of the corpus root's, as a revision commits it.
-// Its paths are from the top of the repository.
-type found struct {
-	path     string // the registry
-	pkg      string // its package's directory
-	findings string // its package's findings directory
-	reg      *registry.Registry
-}
-
-// readRegistries reads the corpus root's registries at a revision, as a
-// registry.Set of the revision's module, which a snapshot is loaded from.
-// Registries the set refuses are an *unreadSet, which says why of each, as
-// unreadable does, for cmd, the command.
-func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) ([]found, error) {
+// readRegistries reads the corpus root's registries at a revision, merged
+// as a registry.Declared of the revision's module, which a snapshot is
+// loaded from. Registries the set refuses, or that disagree, are an
+// *unreadSet, which says why, for cmd, the command.
+func readRegistries(cmd string, rev Rev, tree fs.FS, loc located) (*registry.Declared, error) {
 	sub, err := fs.Sub(tree, loc.mod)
 	if err != nil {
 		return nil, err
 	}
-	set, err := registry.ReadSet(sub, loc.root)
+	d, err := registry.ReadDeclared(sub, loc.root)
 	var errs registry.SetErrors
+	var ds registry.Disagreements
 	switch {
 	case errors.As(err, &errs):
 		return nil, &unreadSet{cmd: cmd, rev: rev, loc: loc, errs: errs}
+	case errors.As(err, &ds):
+		return nil, &unreadSet{cmd: cmd, rev: rev, loc: loc, disagreements: ds}
 	case err != nil:
 		return nil, fmt.Errorf("finding the registries at %s: %w", rev.Name, err)
 	}
-	var out []found
-	for _, g := range set.Regs {
-		out = append(out, found{path: loc.at(g.Path()), pkg: loc.at(g.Package.Dir()), findings: loc.at(g.Package.Findings()), reg: g.Registry})
-	}
-	return out, nil
+	return d, nil
+}
+
+// registered reports whether d, a revision's registries merged, has a
+// registry, which records the corpus root.
+func registered(d *registry.Declared) bool {
+	return d != nil && len(d.Regs) > 0
 }
 
 // An unreadSet is a revision's registries that a registry.Set of the
-// corpus root refuses, as cmd, the command, read them.
+// corpus root refuses, errs, or that disagree, disagreements, as cmd, the
+// command, read them.
 type unreadSet struct {
-	cmd  string
-	rev  Rev
-	loc  located
-	errs registry.SetErrors
+	cmd           string
+	rev           Rev
+	loc           located
+	errs          registry.SetErrors
+	disagreements registry.Disagreements
 }
 
 // path is the first registry the set refuses, by its path from the top of
-// the repository.
-func (e *unreadSet) path() string { return e.loc.at(e.errs[0].Path) }
+// the repository, or "" for registries that disagree.
+func (e *unreadSet) path() string {
+	if len(e.errs) == 0 {
+		return ""
+	}
+	return e.loc.at(e.errs[0].Path)
+}
 
 func (e *unreadSet) Error() string {
-	msgs := make([]string, len(e.errs))
-	for i, se := range e.errs {
-		msgs[i] = unreadable(e.cmd, e.loc.at(se.Path), e.rev, se.Err).Error()
+	var msgs []string
+	for _, se := range e.errs {
+		msgs = append(msgs, unreadable(e.cmd, e.loc.at(se.Path), e.rev, se.Err).Error())
+	}
+	for _, d := range e.disagreements {
+		msgs = append(msgs, fmt.Sprintf("the registries at %s disagree: %s\n%s", e.rev.Name, d.Fact, d.Fix))
 	}
 	return strings.Join(msgs, "\n")
 }
 
 // unreadBase returns what the command says of a base whose registries a
-// set refuses, e's: why of each, and that it shows no change since the
-// base, only the corpus at head. The base can't be changed, so it gives
-// no fix.
+// set refuses, or that disagree, e's: why of each, and that it shows no
+// change since the base, only the corpus at head. The base can't be
+// changed, so it gives no fix.
 func unreadBase(e *unreadSet, head Rev) string {
+	shows := fmt.Sprintf("The %s shows no change since %s, only the corpus at %s.", e.cmd, e.rev.Name, head.Name)
+	if len(e.disagreements) > 0 {
+		facts := make([]string, len(e.disagreements))
+		for i, d := range e.disagreements {
+			facts[i] = d.Fact
+		}
+		return fmt.Sprintf("the registries at %s disagree: %s\n%s", e.rev.Name, strings.Join(facts, "\n"), shows)
+	}
 	whats := make([]string, len(e.errs))
 	for i, se := range e.errs {
 		whats[i] = refusal(e.loc.at(se.Path), e.rev, se.Err)
 	}
-	return fmt.Sprintf("%s. The %s shows no change since %s, only the corpus at %s.", strings.Join(whats, "; "), e.cmd, e.rev.Name, head.Name)
+	return fmt.Sprintf("%s. %s", strings.Join(whats, "; "), shows)
 }
 
 // refusal says why the registry at p, at rev, can't be read, for err, the
@@ -427,13 +442,13 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)
 }
 
-// load reads the corpus root at a revision, from the registries that
-// record it, for cmd, the command, which compares the revision with
-// another where compares says so: every archive in the corpora they
-// declare, as walk.Inputs lists them, and each of their packages' findings
-// files. An entry of a corpus's directory that walk.Inputs refuses is a
-// *refusedEntry.
-func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []found) (*snapshot, error) {
+// load reads the corpus root at a revision, from its registries, merged as
+// d, or none where d is nil, for cmd, the command, which compares the
+// revision with another where compares says so: every archive in the
+// corpora they declare, as walk.Inputs lists them, and each of their
+// packages' findings files. An entry of a corpus's directory that
+// walk.Inputs refuses is a *refusedEntry.
+func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, d *registry.Declared) (*snapshot, error) {
 	s := &snapshot{
 		cmd:            cmd,
 		compares:       compares,
@@ -442,11 +457,12 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 		loc:            loc,
 		linkRegs:       map[string][]string{},
 		types:          map[string]string{},
+		dirs:           map[string]bool{},
 		tests:          map[archive.TestID]*aTest{},
 		flaws:          map[string]string{},
 		properties:     map[string]bool{},
 		perturbations:  map[string]map[archive.InputID]registry.Perturbation{},
-		owned:          map[string]map[archive.InputID]bool{},
+		fileConverters: map[string]map[archive.TestID]bool{},
 		usedConverters: map[archive.TestID]bool{},
 		leftOut:        map[caseKey]bool{},
 		inputs:         map[inputKey]*inputAt{},
@@ -461,86 +477,61 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 		findings:       map[checkKey][]string{},
 		unread:         map[checkKey]bool{},
 	}
-	parsed := make([]*registry.Registry, len(regs))
-	for i, f := range regs {
-		parsed[i] = f.reg
+	if d == nil {
+		d = &registry.Declared{}
 	}
-	s.fileConverters = registry.FileConverters(parsed)
-	declared := map[string]bool{} // the corpora's directories
-	for _, f := range regs {
-		g := f.reg
-		s.links = append(s.links, g.IssueLinks...)
-		for _, l := range g.IssueLinks {
-			if !slices.Contains(s.linkRegs[l.Pattern], f.path) {
-				s.linkRegs[l.Pattern] = append(s.linkRegs[l.Pattern], f.path)
-			}
-		}
-		for _, p := range g.Flaws {
-			if _, ok := s.flaws[p.Name]; !ok {
-				s.flaws[p.Name] = p.Description
-			}
-		}
-		for _, p := range g.Properties {
-			s.properties[p.Name] = true
-		}
-		for _, ty := range g.Types {
-			declared[ty.Dir] = true
-			if _, ok := s.types[ty.Dir]; !ok {
-				s.types[ty.Dir] = ty.Description
-			}
-			if s.perturbations[ty.Dir] == nil {
-				s.perturbations[ty.Dir] = map[archive.InputID]registry.Perturbation{}
-				s.owned[ty.Dir] = map[archive.InputID]bool{}
-			}
-			for _, tr := range ty.Perturbations {
-				id := archive.PerturbationID(tr.Name, g.Lang)
-				if _, ok := s.perturbations[ty.Dir][id]; !ok {
-					s.perturbations[ty.Dir][id] = tr
-				}
-				s.owned[ty.Dir][id] = s.owned[ty.Dir][id] || tr.Owned
-			}
-		}
-		claim := func(name, description string, outputs []registry.Output, classifier *registry.Classifier, corpora []string, noProbe bool) {
-			id := archive.NewTestID(name, g.Lang)
-			c := s.tests[id]
-			if c == nil {
-				c = &aTest{description: description, outputs: outputs, classifier: classifier, corpora: map[string]bool{}, positions: g.Positions, noProbe: noProbe}
-				s.tests[id] = c
-			}
-			if !slices.Contains(c.registries, f.path) {
-				c.registries = append(c.registries, f.path)
-			}
-			for _, corpus := range corpora {
-				declared[corpus] = true
-				c.corpora[corpus] = true
-			}
-		}
-		for _, suite := range g.Suites {
-			claim(suite.Name, suite.Description, suite.Outputs, suite.Classifier, suite.Corpora, suite.Probe != nil && !*suite.Probe)
-		}
-		for _, l := range g.Converters {
-			if l.Owned {
-				// A file converter's product declarations are described
-				// with its outputs, each named
-				// via/<converter>/<lang>/<pattern>, as its product's files
-				// are shown, and its map names them.
-				outputs := slices.Clone(l.Outputs)
-				for _, o := range l.ProductFiles {
-					outputs = append(outputs, registry.Output{Pattern: archive.InputID{}.Via(archive.NewTestID(l.Name, g.Lang), o.Pattern).String(), Description: o.Description, Inputs: o.Inputs})
-				}
-				claim(l.Name, l.Description, outputs, nil, l.Corpora, true)
-			} else {
-				s.usedConverters[archive.NewTestID(l.Name, g.Lang)] = true
+	s.declared = d
+	for _, g := range d.Regs {
+		s.links = append(s.links, g.Registry.IssueLinks...)
+		for _, l := range g.Registry.IssueLinks {
+			if p := loc.at(g.Path()); !slices.Contains(s.linkRegs[l.Pattern], p) {
+				s.linkRegs[l.Pattern] = append(s.linkRegs[l.Pattern], p)
 			}
 		}
 	}
-	for _, id := range slices.SortedFunc(maps.Keys(s.tests), archive.TestID.Compare) {
-		if c := s.tests[id]; len(c.registries) > 1 {
-			s.problem("", fmt.Sprintf("%s each claim the test %s, and a test is unique per language per corpus root, so the "+s.cmd+" shows neither one's description of it.", andList(c.registries), id))
-			c.description, c.outputs, c.classifier, c.conflict = "", nil, nil, true
-		}
+	for _, f := range d.Flaws {
+		s.flaws[f.Entry.Name] = f.Entry.Description
 	}
-	for _, corpus := range slices.Sorted(maps.Keys(declared)) {
+	for _, p := range d.Properties {
+		s.properties[p.Entry.Name] = true
+	}
+	for _, c := range d.Corpora {
+		s.dirs[c.Dir] = true
+		if c.Type != nil {
+			s.types[c.Dir] = c.Type.Description
+		}
+		s.perturbations[c.Dir] = map[archive.InputID]registry.Perturbation{}
+		for _, tr := range c.Perturbations {
+			s.perturbations[c.Dir][tr.ID] = tr.Entry
+		}
+		s.fileConverters[c.Dir] = d.FileConverters(c.Dir)
+	}
+	for _, t := range d.Tests {
+		if t.Owner == nil {
+			s.usedConverters[t.ID] = true
+			continue
+		}
+		c := &aTest{corpora: map[string]bool{}, positions: t.Owner.Registry.Positions, noProbe: true}
+		for _, corpus := range t.Corpora() {
+			c.corpora[corpus] = true
+		}
+		if su := t.Suite; su != nil {
+			c.description, c.outputs, c.classifier = su.Description, su.Outputs, su.Classifier
+			c.noProbe = su.Probe != nil && !*su.Probe
+		} else {
+			// A file converter's product declarations are described with
+			// its outputs, each named via/<converter>/<lang>/<pattern>, as
+			// its product's files are shown, and its map names them.
+			l := t.Converter
+			c.description, c.outputs = l.Description, slices.Clone(l.Outputs)
+			for _, o := range l.ProductFiles {
+				c.outputs = append(c.outputs, registry.Output{Pattern: archive.InputID{}.Via(t.ID, o.Pattern).String(), Description: o.Description, Inputs: o.Inputs})
+			}
+		}
+		s.tests[t.ID] = c
+	}
+	for _, c := range d.Corpora {
+		corpus := c.Dir
 		dir := loc.at(loc.root.Corpus(corpus))
 		inputs, err := walk.Inputs(tree, dir, false)
 		var e *walk.EntryError
@@ -561,7 +552,7 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 		}
 	}
 	s.unclaimedTests()
-	if err := s.readFindings(tree, regs); err != nil {
+	if err := s.readFindings(tree, d); err != nil {
 		return nil, err
 	}
 	return s, nil

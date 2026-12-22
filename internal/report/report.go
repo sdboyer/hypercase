@@ -252,7 +252,7 @@ func Build(opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	var regs [2][]found
+	var regs [2]*registry.Declared
 	var locs [2]located
 	var unread *unreadSet
 	for i := range revs {
@@ -266,8 +266,8 @@ func Build(opts Options) (*Report, error) {
 	}
 	const advice = "Name the corpus root with --root, relative to the current directory, or run the report from the directory of a package that registers it"
 	switch {
-	case len(regs[1]) > 0:
-	case len(regs[0]) > 0 || unread != nil:
+	case registered(regs[1]):
+	case registered(regs[0]) || unread != nil:
 		return nil, fmt.Errorf("no registry records the corpus root %s at %s, though some do at %s, and the report shows the corpus at its second revision.\n%s", root, revs[1].Name, revs[0].Name, advice)
 	default:
 		return nil, fmt.Errorf("no registry records the corpus root %s, at %s or at %s.\n%s", root, revs[0].Name, revs[1].Name, advice)

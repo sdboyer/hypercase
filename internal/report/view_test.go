@@ -24,25 +24,40 @@ import (
 // repository, which the tests that load a snapshot load.
 var atModuleRoot = located{path: ".", ok: true, mod: ".", root: introot.ModuleRoot()}
 
+// declare merges the registries of packages, each by its directory, as
+// registry.Declare does, the packages in the order of their directories.
+func declare(t testing.TB, regs map[string]*registry.Registry) *registry.Declared {
+	t.Helper()
+	set := &registry.Set{Root: introot.ModuleRoot()}
+	for _, dir := range slices.Sorted(maps.Keys(regs)) {
+		pkg, err := introot.PackageOf(fstest.MapFS{}, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		set.Regs = append(set.Regs, registry.Reg{Package: pkg, Registry: regs[dir]})
+	}
+	d, err := registry.Declare(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
 // endStateTests are tests of each kind a model holds: declared, as a suite
 // or a converter, with or without error.txt among its outputs, with paths
-// that hold converters, paths that hold none, or none recorded, and, for a
-// suite, with a probe or without one; claimed by two registries; and named
-// only by cases.
+// that have converters, paths that have none, or none recorded, and, for a
+// suite, with a probe or without one; and named only by cases.
 func endStateTests() []view.Test {
 	var tests []view.Test
-	for _, kind := range []struct {
-		kind     string
-		conflict bool
-	}{{view.Suite, false}, {view.Converter, false}, {view.Suite, true}, {"", false}} {
+	for _, kind := range []string{view.Suite, view.Converter, ""} {
 		for _, outputs := range [][]view.Output{nil, {{Pattern: "error.txt"}}, {{Pattern: "*.txt"}}, {{Pattern: "values.txt"}}} {
 			for _, paths := range [][]view.Path{nil, {{Corpus: "a", Converters: []string{}}}, {{Corpus: "a", Converters: []string{"r/go", "q/go", "p/go"}}, {Corpus: "b", Converters: []string{"p/go"}}}} {
 				probes := []*bool{nil}
-				if kind.kind == view.Suite && !kind.conflict {
+				if kind == view.Suite {
 					probes = []*bool{new(true), new(false)}
 				}
 				for _, probe := range probes {
-					tests = append(tests, view.Test{Name: "c/go", ID: archive.NewTestID("c", lang.Go), Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths, Probe: probe})
+					tests = append(tests, view.Test{Name: "c/go", ID: archive.NewTestID("c", lang.Go), Kind: kind, Outputs: outputs, Paths: paths, Probe: probe})
 				}
 			}
 		}
@@ -80,7 +95,7 @@ var endStateCases = func() []view.Case {
 // archive.States gives; every state the test's declaration predicts is
 // listed, reached or not, on the basis the declaration gives it; and every
 // state a case reaches that it doesn't is unpredicted, or, for a test no
-// registry alone declares, reached.
+// registry declares, reached.
 func TestEndStatesGenerated(t *testing.T) {
 	t.Parallel()
 	order := archive.States
@@ -93,7 +108,7 @@ func TestEndStatesGenerated(t *testing.T) {
 			(kase.State != archive.Stopped || es.Converter == archive.NewTestID(kase.Detail, lang.Go).String())
 	}
 	for _, c := range endStateTests() {
-		declared := c.Kind != "" && !c.Conflict
+		declared := c.Kind != ""
 		declaresError := slices.ContainsFunc(c.Outputs, func(o view.Output) bool { return o.Pattern == "error.txt" || o.Pattern == "*.txt" })
 		var onPaths []string
 		for _, p := range c.Paths {
@@ -184,46 +199,6 @@ func TestEndStatesGenerated(t *testing.T) {
 	}
 }
 
-// TestConflictKind: a test two registries claim takes its kind from the
-// first claim, a suite or a converter its registry owns, not from a
-// converter that registry only uses.
-func TestConflictKind(t *testing.T) {
-	sheet := []string{"sheet"}
-	paths := []registry.Path{{Corpus: "sheet"}}
-	converter := func(name string, owned bool) registry.Converter {
-		return registry.Converter{Name: name, Description: "Converters.", Input: "a.In", Product: "a.Out", Owned: owned, Corpora: sheet, Paths: paths}
-	}
-	suite := func(name string) registry.Suite {
-		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.RawInput, Corpora: sheet, Paths: paths, Probe: new(true)}
-	}
-	a := &registry.Registry{
-		Format:     registry.Format,
-		Lang:       lang.Go,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-		Converters: []registry.Converter{converter("mixed", false), converter("converted", true)},
-		Suites:     []registry.Suite{suite("mixed")},
-	}
-	b := &registry.Registry{
-		Format:     registry.Format,
-		Lang:       lang.Go,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-		Converters: []registry.Converter{converter("mixed", true)},
-		Suites:     []registry.Suite{suite("converted")},
-	}
-	regs := []found{{path: "a/testdata/hypercase.json", pkg: "a", findings: "a/testdata/checks", reg: a}, {path: "b/testdata/hypercase.json", pkg: "b", findings: "b/testdata/checks", reg: b}}
-	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
-	s, err := load(command, true, Rev{Name: "a"}, tree, atModuleRoot, regs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tests, _ := viewTests(s, regs, func(string) view.Text { return nil })
-	for name, want := range map[string]string{"mixed": view.Suite, "converted": view.Converter} {
-		if c := tests[archive.NewTestID(name, lang.Go)]; !c.Conflict || c.Kind != want {
-			t.Errorf("%s: conflict %v, kind %s; want in conflict, a %s", name, c.Conflict, c.Kind, want)
-		}
-	}
-}
-
 // TestViewMisplacedGaps: a gap that marks a case that ran nothing, one the
 // probe skipped or one where converting stopped, is misplaced, not a known
 // gap: its case is misplaced and no known gap, and the model has a problem
@@ -242,7 +217,7 @@ func TestViewMisplacedGaps(t *testing.T) {
 		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 		Suites:     []registry.Suite{suite("calc", "parse"), suite("format", "parse"), suite("evaluate", "parse")},
 	}
-	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
 		"-- gaps --\ncalc/go calc should take a sheet with no formulas\nformat/go format should run where parse fails\nevaluate/go evaluate is wrong\n" +
 		"-- out/calc/go/outcome --\nskipped no formulas\n" +
@@ -252,7 +227,7 @@ func TestViewMisplacedGaps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
+	m := newModel(s, s.linker())
 	want := map[string][2]bool{"calc/go": {true, false}, "format/go": {true, false}, "evaluate/go": {false, true}} // misplaced, known gap
 	for _, c := range m.Corpora[0].Rows[0].Cases {
 		if w := want[c.Test]; c.Misplaced != w[0] || c.KnownGap != w[1] {
@@ -298,7 +273,7 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 		want = append(want, "sheet/x/variant/"+v+"#format/go")
 	}
 	slices.Sort(want)
-	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
 	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
@@ -336,7 +311,7 @@ func TestMisplacedGapsLineOrder(t *testing.T) {
 		outs += fmt.Sprintf("-- %s --\nstopped parse\n", archive.InputID{}.Out(archive.NewTestID(name, lang.Go), archive.OutcomeFile))
 	}
 	x += "-- gaps --\n" + gaps + outs
-	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
 	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
@@ -381,7 +356,7 @@ func TestViewCrossChecks(t *testing.T) {
 			{Name: "failed", Description: "Lists the failed cases."},
 		},
 	}
-	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
 	kase := func(prefix, test, outcome, values string) string {
 		in, _ := archive.SplitInput(prefix)
 		id := archive.NewTestID(test, lang.Go)
@@ -407,7 +382,7 @@ func TestViewCrossChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
+	m := newModel(s, s.linker())
 	evaluators := []view.CrossCheckInput{
 		{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
 		{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
@@ -482,10 +457,10 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 		}
 	}
 	const rust = "rust"
-	regs := []found{
-		{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg(lang.Go, "evaluate", "evaluate-iterative")},
-		{path: "sheets/testdata/hypercase.json", pkg: "sheets", findings: "sheets/testdata/checks", reg: reg(rust, "evaluate", "evaluate-iterative", "format", "format-iterative")},
-	}
+	regs := declare(t, map[string]*registry.Registry{
+		".":      reg(lang.Go, "evaluate", "evaluate-iterative"),
+		"sheets": reg(rust, "evaluate", "evaluate-iterative", "format", "format-iterative"),
+	})
 	kase := func(l, test, values string) string {
 		id := archive.NewTestID(test, l)
 		in := archive.InputID{}
@@ -501,7 +476,7 @@ func TestViewCrossChecksByLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
+	m := newModel(s, s.linker())
 	group := func(l, standing string, detail []string, tests ...string) view.CrossCheckGroup {
 		ids := make([]string, len(tests))
 		for i, test := range tests {
@@ -543,16 +518,13 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 		}
 	}
 	const rust = "rust"
-	regs := []found{
-		{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg(lang.Go)},
-		{path: "sheets/testdata/hypercase.json", pkg: "sheets", findings: "sheets/testdata/checks", reg: reg(rust)},
-	}
+	regs := declare(t, map[string]*registry.Registry{".": reg(lang.Go), "sheets": reg(rust)})
 	files := fstest.MapFS{"testdata/sheet/a.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n")}}
 	s, err := load(viewCommand, false, Rev{Name: "a"}, files, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(s, regs, s.linker())
+	m := newModel(s, s.linker())
 	if len(m.Corpora) != 1 {
 		t.Fatalf("the model has %d corpora, want 1", len(m.Corpora))
 	}
@@ -573,21 +545,19 @@ func TestViewPerturbationsByLanguage(t *testing.T) {
 	}
 }
 
-// TestSnapshotNoProbe: a test skips nothing where one registry alone claims
-// it with no probe, as a converter or as a suite whose registry records
-// none, or where it is a converter no registry owns; not where two
-// registries claim it, the first claim has a probe, or no registry declares
-// it.
+// TestSnapshotNoProbe: a test skips nothing where a registry claims it
+// with no probe, as a converter or as a suite whose registry records none,
+// or where it is a converter no registry owns; not where the claim has a
+// probe, or no registry declares it.
 func TestSnapshotNoProbe(t *testing.T) {
 	s := &snapshot{
 		tests: map[archive.TestID]*aTest{
-			archive.NewTestID("converter", lang.Go): {noProbe: true, registries: []string{"a"}},
-			archive.NewTestID("probed", lang.Go):    {registries: []string{"a"}},
-			archive.NewTestID("conflict", lang.Go):  {noProbe: true, conflict: true, registries: []string{"a", "b"}},
+			archive.NewTestID("converter", lang.Go): {noProbe: true},
+			archive.NewTestID("probed", lang.Go):    {},
 		},
 		usedConverters: map[archive.TestID]bool{archive.NewTestID("used", lang.Go): true},
 	}
-	for name, want := range map[string]bool{"converter": true, "probed": false, "conflict": false, "used": true, "nobody": false} {
+	for name, want := range map[string]bool{"converter": true, "probed": false, "used": true, "nobody": false} {
 		if got := s.noProbe(archive.NewTestID(name, lang.Go)); got != want {
 			t.Errorf("noProbe(%q) = %v, want %v", name, got, want)
 		}
@@ -601,10 +571,9 @@ func TestSnapshotNoProbe(t *testing.T) {
 // TestNoProbeAgrees: the loader's rule of which tests skip nothing, which
 // decides the files and inputs maps of a skipped case, and the model's,
 // Test.NoProbe, which decides whether the run fails it as a case, agree on
-// every test, over registries that declare it as an owned converter, a
-// converter packages only use, a suite with a probe and one with none,
-// alone or claimed by two, a suite that another registry uses as a
-// converter, and over a test only a case names.
+// every test, over registries that declare it as an owned converter, one
+// another package uses too, a converter packages only use, a suite with a
+// probe and one with none, and over a test only a case names.
 func TestNoProbeAgrees(t *testing.T) {
 	sheet := []string{"sheet"}
 	paths := []registry.Path{{Corpus: "sheet"}}
@@ -612,23 +581,22 @@ func TestNoProbeAgrees(t *testing.T) {
 		return registry.Converter{Name: name, Description: "Converters.", Input: "a.In", Product: "a.Out", Owned: owned, Corpora: sheet, Paths: paths}
 	}
 	suite := func(name string, probe *bool) registry.Suite {
-		return registry.Suite{Name: name, Description: "Runs.", Consumes: registry.RawInput, Corpora: sheet, Paths: paths, Probe: probe}
+		return registry.Suite{Name: name, Description: "Runs.", Consumes: "a.In", Corpora: sheet, Paths: paths, Probe: probe}
 	}
 	a := &registry.Registry{
 		Format:     registry.Format,
 		Lang:       lang.Go,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-		Converters: []registry.Converter{converter("owned", true), converter("used", false), converter("both", true), converter("twice", true), converter("ownedused", true), converter("usedtwice", false)},
-		Suites:     []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false)), suite("claimed", new(false)), suite("suiteused", new(true)), suite("suiteusedopen", new(false))},
+		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.In"}},
+		Converters: []registry.Converter{converter("owned", true), converter("used", false), converter("ownedused", true), converter("usedtwice", false)},
+		Suites:     []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false))},
 	}
 	b := &registry.Registry{
 		Format:     registry.Format,
 		Lang:       lang.Go,
-		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
-		Converters: []registry.Converter{converter("twice", true), converter("ownedused", false), converter("usedtwice", false), converter("suiteused", false), converter("suiteusedopen", false)},
-		Suites:     []registry.Suite{suite("both", new(false)), suite("claimed", new(false))},
+		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.In"}},
+		Converters: []registry.Converter{converter("ownedused", false), converter("usedtwice", false)},
 	}
-	regs := []found{{path: "a/testdata/hypercase.json", pkg: "a", findings: "a/testdata/checks", reg: a}, {path: "b/testdata/hypercase.json", pkg: "b", findings: "b/testdata/checks", reg: b}}
+	regs := declare(t, map[string]*registry.Registry{"a": a, "b": b})
 	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/go/outcome --\nskipped no formulas\n")}}
 	s, err := load(command, true, Rev{Name: "a"}, tree, atModuleRoot, regs)
 	if err != nil {
@@ -637,8 +605,7 @@ func TestNoProbeAgrees(t *testing.T) {
 	tests, _ := viewTests(s, regs, func(string) view.Text { return nil })
 	want := map[string]bool{
 		"owned": true, "used": true, "ownedused": true, "usedtwice": true, "unprobed": true,
-		"probed": false, "both": false, "twice": false, "claimed": false,
-		"suiteused": false, "suiteusedopen": true, "stray": false,
+		"probed": false, "stray": false,
 	}
 	if len(tests) != len(want) {
 		t.Fatalf("the tests are %v, want %v", slices.SortedFunc(maps.Keys(tests), archive.TestID.Compare), slices.Sorted(maps.Keys(want)))
@@ -673,7 +640,7 @@ func TestViewClosedGap(t *testing.T) {
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Suites: []registry.Suite{suite("calc"), suite("evaluate"), lint},
 	}
-	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
 		"-- gaps --\ncalc/go calc should fail here\nevaluate/go evaluate is wrong\nlint/go lint has no probe\n" +
 		"-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n" +
@@ -684,7 +651,7 @@ func TestViewClosedGap(t *testing.T) {
 		t.Fatal(err)
 	}
 	links := s.linker()
-	m := newModel(s, regs, links)
+	m := newModel(s, links)
 	want := map[string][3]bool{"calc/go": {true, false, true}, "evaluate/go": {false, true, false}, "lint/go": {true, false, false}} // fails, known gap, closed
 	for _, c := range m.Corpora[0].Rows[0].Cases {
 		if w := want[c.Test]; c.Fails != w[0] || c.KnownGap != w[1] || c.Closed != w[2] {

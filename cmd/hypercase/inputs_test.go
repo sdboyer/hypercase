@@ -46,7 +46,8 @@ func lines(section string, start, end int) revmap.Range {
 // Lines that may not be the ones the case read carry a note: past a file
 // converter whose case a gap marks while it has committed files, in the
 // base, a variant or a perturbation's variant, and in the own inputs of a
-// perturbation's variant no registry owns. A gap that marks a converter's
+// perturbation's variant no registry lists, which no package owns, and
+// which is a problem at each revision. A gap that marks a converter's
 // case the revision doesn't have gives no note. A range into a section the
 // archive doesn't hold, or past its last line, is a problem at its
 // revision, and the page shows no lines of it. The text list shows no
@@ -55,10 +56,7 @@ func TestInputLines(t *testing.T) {
 	t.Parallel()
 	reg := productRegistry()
 	reg.Types[0].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
-	reg.Types[1].Perturbations = []registry.Perturbation{
-		{Name: "t", Description: "Owned.", Owned: true},
-		{Name: "u", Description: "Owned by no registry."},
-	}
+	reg.Types[1].Perturbations = []registry.Perturbation{{Name: "t", Description: "Owned.", Owned: true}}
 	const w4 = "-- in/sheet/A1 --\nw\nx\ny\nz\n"
 	out := func(data string) [][2]string { return [][2]string{{"stdout.txt", data}} }
 	std := func(rs ...revmap.Range) revmap.File { return revmap.File{Path: "stdout.txt", Ranges: rs} }
@@ -216,10 +214,11 @@ func TestInputLines(t *testing.T) {
 	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
 	const x = "testdata/sheet/bad.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to "
 	const unbornCase = "    testdata/csv/unborn.txtar, via/import/go/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n"
+	const unlisted = "    testdata/sheet/unowned.txtar, perturbation/u/go/: no corpus type of testdata/sheet/ in a go registry lists the perturbation u, so the report can't say what its variant states.\n"
 	if want := "problems\n  at " + c[1] + "\n" + unbornCase +
 		"    " + x + "in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n" +
-		"    " + x + "in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n" +
-		"  at " + c[0] + "\n" + unbornCase; !strings.HasPrefix(text, want+"bytes changed\n") {
+		"    " + x + "in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n" + unlisted +
+		"  at " + c[0] + "\n" + unbornCase + unlisted; !strings.HasPrefix(text, want+"bytes changed\n") {
 		t.Errorf("the text list is\n%s\nwant it to start with\n%s", text, want)
 	}
 	lacks(t, "the text list", text, "   1  w", "input lines")

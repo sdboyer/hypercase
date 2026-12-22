@@ -83,10 +83,6 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # hyp-unsettled
         --- SKIP: TestCorpus/checks/shown-parsed
 PASS
 $ go test  # hyp-unsettled
-    the corpus directory cells has two different corpus types:
-          . and ./b: github.com/sdboyer/hypercase_test.Cells: "A small sheet: one file per cell under in/c/, holding a number or a formula."; the perturbation looped: "The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.", gives [], keeps [], with a probe
-          ./b: the raw input view, fs.FS, which a suite's Corpus names
-        An archive's directory gives its type. A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     testdata/rows/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.
         Declare a decl.Type with that Dir, or move or delete the archives.
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/go/error.txt, records the error.

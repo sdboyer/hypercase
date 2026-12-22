@@ -196,7 +196,7 @@ func (r *runner) findingsDir() string {
 // runChecks runs the package's corpus checks, each the subtest
 // checks/<name>, over the cases as the files on disk commit them, and
 // fails each findings file no check of the package owns.
-func (r *runner) runChecks(t *testing.T, set *registry.Set, setErr error) {
+func (r *runner) runChecks(t *testing.T, d *registry.Declared, regErr error) {
 	t.Helper()
 	r.orphanFindings(t)
 	if len(r.checks) == 0 {
@@ -204,20 +204,26 @@ func (r *runner) runChecks(t *testing.T, set *registry.Set, setErr error) {
 	}
 	var cases []Case
 	var others map[string]bool
-	err := setErr
-	if set != nil {
-		cases, others, err = r.readCases(set)
+	err := regErr
+	if d != nil {
+		cases, others, err = r.readCases(d)
 	}
 	t.Run(archive.ChecksDir, func(t *testing.T) {
 		for _, c := range r.checks {
 			t.Run(c.Name, func(t *testing.T) {
 				var regs registry.SetErrors
+				var ds registry.Disagreements
 				var entry *walk.EntryError
 				switch {
 				case errors.As(err, &regs) && r.update:
 					t.Skipf("%s can't read its cases yet: the run refuses registries of %s, and says why of each.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.", c.what(), r.rootName())
 				case errors.As(err, &regs):
 					t.Errorf("%s can't read its cases: the run refuses registries of %s, and says why of each. No check runs, and an update writes no findings.", c.what(), r.rootName())
+					return
+				case errors.As(err, &ds) && r.update:
+					t.Skipf("%s can't read its cases yet: the registries of %s disagree, and the run says how.\nThe module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.", c.what(), r.rootName())
+				case errors.As(err, &ds):
+					t.Errorf("%s can't read its cases: the registries of %s disagree, and the run says how. No check runs, and an update writes no findings.", c.what(), r.rootName())
 					return
 				case errors.As(err, &entry):
 					t.Errorf("%s can't read its cases: %s. No check runs, and an update writes no findings.\n%s.", c.what(), entry.What(entry.Path), entry.Fix)
@@ -422,19 +428,19 @@ func (r *runner) uncoveredCorpora(others map[string]bool, cases []Case, property
 }
 
 // readCases reads every case over the corpus root: each input of each
-// archive in each corpus a registry under the corpus root has tests
-// over, and each such test. They are sorted by corpus, then archive,
-// then input, the base first, then its hand-written variants in the order
+// archive in each corpus d, its registries merged, has tests packages own
+// over, and each such test. They are sorted by corpus, then archive, then
+// input, the base first, then its hand-written variants in the order
 // written, then its perturbations' by name, then test. An archive that
-// can't be read, or a case's outcome, is an error, and so is
-// a perturbation's variant whose flaws can't be known: one no corpus
-// type lists, or one its perturbation declines by the flaws the base
-// states, unless the archive records the decline, holding the variant's
-// declined section and none of its inputs. A variant whose decline the
-// archive records has no cases. An entry of a corpus's directory that
-// walk.Inputs refuses is a *walk.EntryError. It gives too the other corpus
-// roots below this one, by path, which set's registries name.
-func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
+// can't be read, or a case's outcome, is an error, and so is a
+// perturbation's variant whose flaws can't be known: one no corpus type
+// lists, or one its perturbation declines by the flaws the base states,
+// unless the archive records the decline, holding the variant's declined
+// section and none of its inputs. A variant whose decline the archive
+// records has no cases. An entry of a corpus's directory that walk.Inputs
+// refuses is a *walk.EntryError. It gives too the other corpus roots below
+// this one, by path, which d's registries name.
+func (r *runner) readCases(d *registry.Declared) ([]Case, map[string]bool, error) {
 	// A corpusTest is a test over one corpus, and its path from the corpus.
 	type corpusTest struct {
 		entry Entry
@@ -442,50 +448,40 @@ func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 		path  []archive.TestID
 	}
 	byCorpus := map[string][]corpusTest{}                                   // corpus → its tests
-	products := map[archive.TestID]bool{}                                   // the file converters
 	perturbations := map[string]map[archive.InputID]registry.Perturbation{} // corpus → perturbation's variant → its declaration
 	others := map[string]bool{}                                             // the other corpus roots below this one, by path
-	for _, c := range set.Others {
+	for _, c := range d.Others {
 		others[r.abs(c.String())] = true
 	}
-	for _, sr := range set.Regs {
-		g := sr.Registry
-		pkg := r.pkgName(r.abs(sr.Package.Dir()))
+	for _, c := range d.Corpora {
+		perturbations[c.Dir] = map[archive.InputID]registry.Perturbation{}
+		for _, tr := range c.Perturbations {
+			perturbations[c.Dir][tr.ID] = tr.Entry
+		}
+	}
+	for _, test := range d.Tests {
+		if test.Owner == nil {
+			continue
+		}
+		e := Entry{Kind: test.Kind(), Name: test.ID.Name(), Package: r.pkgName(r.abs(test.Owner.Package.Dir()))}
+		switch {
+		case test.Suite != nil:
+			e.Description = test.Suite.Description
+			if cl := test.Suite.Classifier; cl != nil {
+				e.Classifier = cl.Name
+			}
+		default:
+			e.Description = test.Converter.Description
+		}
 		// Parse refuses paths that aren't one from each corpus, so each
 		// corpus has its path at its index.
-		add := func(e Entry, corpora []string, paths []registry.Path) {
-			for i, corpus := range corpora {
-				path := make([]archive.TestID, len(paths[i].Converters))
-				for j, l := range paths[i].Converters {
-					path[j] = archive.NewTestID(l, g.Lang)
-				}
-				byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, archive.NewTestID(e.Name, g.Lang), path})
+		paths := test.Paths()
+		for i, corpus := range test.Corpora() {
+			path := make([]archive.TestID, len(paths[i].Converters))
+			for j, l := range paths[i].Converters {
+				path[j] = archive.NewTestID(l, test.ID.Lang())
 			}
-		}
-		for _, s := range g.Suites {
-			e := Entry{Kind: "suite", Name: s.Name, Description: s.Description, Package: pkg}
-			if s.Classifier != nil {
-				e.Classifier = s.Classifier.Name
-			}
-			add(e, s.Corpora, s.Paths)
-		}
-		for _, l := range g.Converters {
-			if !l.Owned {
-				continue
-			}
-			products[archive.NewTestID(l.Name, g.Lang)] = l.File
-			add(Entry{Kind: "converter", Name: l.Name, Description: l.Description, Package: pkg}, l.Corpora, l.Paths)
-		}
-		for _, ct := range g.Types {
-			if perturbations[ct.Dir] == nil {
-				perturbations[ct.Dir] = map[archive.InputID]registry.Perturbation{}
-			}
-			for _, tr := range ct.Perturbations {
-				id := archive.PerturbationID(tr.Name, g.Lang)
-				if _, ok := perturbations[ct.Dir][id]; !ok {
-					perturbations[ct.Dir][id] = tr
-				}
-			}
+			byCorpus[corpus] = append(byCorpus[corpus], corpusTest{e, test.ID, path})
 		}
 	}
 	var cases []Case
@@ -545,7 +541,7 @@ func (r *runner) readCases(set *registry.Set) ([]Case, map[string]bool, error) {
 					e := test.entry
 					kase := Case{Type: corpus, Archive: name, Input: c.id, Test: test.id, Entry: e, Path: test.path, Flaws: c.flaws, Gap: marks[casemarks.Case{Input: c.id, Test: test.id}].Text, stated: c.properties}
 					kase.Files = committedUnder(a, c.id.OutDir(test.id))
-					if e.Kind == "converter" && products[test.id] {
+					if l := d.Test(test.id); l.Converter != nil && l.Converter.File {
 						kase.Product = committedUnder(a, c.id.ViaDir(test.id))
 					}
 					if data, ok := kase.Files[archive.OutcomeFile]; ok {

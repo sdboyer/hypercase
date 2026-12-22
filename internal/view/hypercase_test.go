@@ -397,8 +397,7 @@ func TestNewMatrixExpands(t *testing.T) {
 	}
 }
 
-// TestNewMatrixNoPaths: where no test records paths, as a test no registry
-// alone declares doesn't, no reach of a test group whose tests run over
+// TestNewMatrixNoPaths: where no test records paths, no reach of a test group whose tests run over
 // the row group's corpora has paths, nor any hypercase; a reach of a group
 // none of whose tests runs over them has none.
 func TestNewMatrixNoPaths(t *testing.T) {
@@ -989,50 +988,6 @@ func TestNewMatrixEmpty(t *testing.T) {
 	}
 }
 
-// TestNewMatrixConflict: a test that two registries claim, with the kind of
-// either, may be a converter, of which the model has no types, so what the
-// corpora it runs over reach past it isn't known: a test such a corpus
-// doesn't run is not run there, not unreached by type, and its type's row
-// group may reach every test group of a known type. Its cases are marked by
-// their verdicts, as any test's are.
-func TestNewMatrixConflict(t *testing.T) {
-	for _, kind := range []string{Converter, Suite} {
-		model := sheets()
-		for i, c := range model.Tests {
-			if c.ID == goID("parse") {
-				model.Tests[i] = goTest(Test{Name: "parse", Kind: kind, Conflict: true, Corpora: []string{"csv", "sheet"}})
-			}
-		}
-		m := NewMatrix(model)
-		if h := hypercase(t, m, pricesA, "format/go"); h.Unreached != NotRun {
-			t.Errorf("parse a conflicted %s: prices × format is unreached %q, want %q", kind, h.Unreached, NotRun)
-		}
-		if h := hypercase(t, m, divideA, "parse/go"); h.Mark != MarkPassed {
-			t.Errorf("parse a conflicted %s: divide × parse is marked %q, want %q", kind, h.Mark, MarkPassed)
-		}
-	}
-	model := sheets()
-	for i, c := range model.Tests {
-		if c.ID == goID("parse") {
-			model.Tests[i] = goTest(Test{Name: "parse", Kind: Converter, Conflict: true, Corpora: []string{"csv", "sheet"}})
-		}
-	}
-	m := NewMatrix(model)
-	for _, g := range m.Rows {
-		if g.Type != "CSV" && g.Type != "Sheet" {
-			continue
-		}
-		for i, r := range g.Reach {
-			if m.TestGroups[i].Type != "" && !r.ByType {
-				t.Errorf("%s doesn't reach %s by type, though what it reaches past parse isn't known", g.Type, m.TestGroups[i].Type)
-			}
-		}
-	}
-	if h := hypercase(t, m, wideA, "calc/go"); h.Unreached != ByType {
-		t.Errorf("wide × calc is unreached %q, want %q: parse doesn't run over grid", h.Unreached, ByType)
-	}
-}
-
 // TestCompareDeclinedBytes: a declined reason whose bytes changed is a
 // member change, though its bytes that aren't UTF-8 read alike as text.
 func TestCompareDeclinedBytes(t *testing.T) {
@@ -1149,10 +1104,9 @@ func TestCompareMissingDeclined(t *testing.T) {
 	}
 }
 
-// TestNoProbe: a test a registry declares alone with no probe is a
-// converter, or a suite of a registry that records it has none; one with a
-// probe, one of a registry that doesn't say, and one two registries claim
-// aren't.
+// TestNoProbe: a test a registry declares with no probe is a converter, or
+// a suite of a registry that records it has none; one with a probe, one of
+// a registry that doesn't say, and one no registry lists aren't.
 func TestNoProbe(t *testing.T) {
 	yes, no := true, false
 	for _, tt := range []struct {
@@ -1163,7 +1117,6 @@ func TestNoProbe(t *testing.T) {
 		{Test{Kind: Suite, Probe: &no}, true},
 		{Test{Kind: Suite, Probe: &yes}, false},
 		{Test{Kind: Suite}, false},
-		{Test{Kind: Converter, Conflict: true}, false},
 		{Test{}, false},
 	} {
 		if got := tt.test.NoProbe(); got != tt.want {
@@ -1198,8 +1151,7 @@ func TestNewMatrixNoProbeSkipped(t *testing.T) {
 }
 
 // TestNewMatrixMixedPaths: where one test of a test group records no
-// paths, as one two registries claim doesn't, and runs over a row
-// group's corpus, the group's paths from it aren't known, whatever the
+// paths, and runs over a row group's corpus, the group's paths from it aren't known, whatever the
 // group's other tests record; where no test of the group runs over the
 // corpora, the group has no path from them.
 func TestNewMatrixMixedPaths(t *testing.T) {
@@ -1375,29 +1327,6 @@ func TestNewMatrixPartialPaths(t *testing.T) {
 	}
 	if h := hypercase(t, mx, pricesA, "resolve/go"); len(h.Paths) != 1 {
 		t.Errorf("prices × resolve's paths %#v, want its one", h.Paths)
-	}
-}
-
-// TestNewMatrixConflictTypeless: a test two registries claim over one
-// corpus with no type leaves what another such corpus reaches known.
-func TestNewMatrixConflictTypeless(t *testing.T) {
-	m := &Model{
-		Types: []Type{{ID: "Sheet", Corpus: "sheet"}},
-		Tests: []Test{
-			goTest(Test{Name: "calc", Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}}),
-			goTest(Test{Name: "dup", Kind: Suite, Conflict: true, Corpora: []string{"z1"}}),
-		},
-		Corpora: []Corpus{
-			{Name: "sheet", Type: "Sheet", Tests: goNames("calc"), Rows: []Row{{Input: "sheet/a", ID: address("sheet/a"), Archive: "testdata/sheet/a.txtar", Kind: Base}}},
-			{Name: "z1", Tests: goNames("dup"), Rows: []Row{{Input: "z1/b", ID: address("z1/b"), Archive: "testdata/z1/b.txtar", Kind: Base}}},
-			{Name: "z2", Rows: []Row{{Input: "z2/c", ID: address("z2/c"), Archive: "testdata/z2/c.txtar", Kind: Base}}},
-		},
-	}
-	mx := NewMatrix(m)
-	for archive, want := range map[string]string{"testdata/z1/b.txtar": NotRun, "testdata/z2/c.txtar": ByType} {
-		if got := hypercase(t, mx, archive, "calc/go").Unreached; got != want {
-			t.Errorf("%s × calc: unreached %q, want %q", archive, got, want)
-		}
 	}
 }
 

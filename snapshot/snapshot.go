@@ -141,7 +141,8 @@ func noCorpus(fn string) error {
 // the module root must be valid JSON, and of another corpus root's it uses
 // only the head's fields, which name the corpus root; each registry of c it
 // parses whole, and its package has a _test.go file. While the set refuses
-// one, Create writes nothing. project is the project's declaration, as the
+// one, or c's registries disagree, as registry.Declare finds, Create writes
+// nothing. project is the project's declaration, as the
 // project registers it: no update creates an archive, so while the variable
 // its UpdateVar names is set, Create fails, naming it, and writes nothing.
 //
@@ -258,16 +259,17 @@ func under(c root.Corpus, rel string) string {
 // there: the root-package check names a registry so, and a directory so in
 // its refusal of an undeclared directory.
 //
-// It reads the corpus root's registries as a registry.Set, and each
+// It reads the corpus root's registries as a registry.Declared, and each
 // registry the set refuses fails Create before it writes anything: one
 // whose head can't be read, and, of the corpus root's, one registry.Parse
-// refuses, and one in a package with no _test.go file. So does a registry,
-// or a directory, that can't be read.
+// refuses, and one in a package with no _test.go file. So do registries
+// that disagree, and a registry, or a directory, that can't be read.
 func recorded(c root.Corpus, dir, updateVar string) error {
 	// fromModule says the paths a refusal names are from the module root.
 	fromModule := " Each path is from the module root, " + c.Module() + "."
-	set, err := registry.ReadSet(os.DirFS(c.Module()), corpusRoot(c))
+	d, err := registry.ReadDeclared(os.DirFS(c.Module()), corpusRoot(c))
 	var errs registry.SetErrors
+	var disagree registry.Disagreements
 	switch {
 	case errors.As(err, &errs):
 		var lines []string
@@ -296,14 +298,16 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 			fixes = append(fixes, "Delete each registry in a package with no _test.go file, or restore the package's tests.")
 		}
 		return fmt.Errorf("%s\nCreate writes nothing until each is fixed.%s\n%s", strings.Join(lines, "\n"), fromModule, strings.Join(fixes, " "))
+	case errors.As(err, &disagree):
+		return fmt.Errorf("the registries of the corpus root %q disagree: %v\nCreate writes nothing until each disagreement is ended, as it says.%s", c.Rel(), disagree, fromModule)
 	case err != nil:
 		return fmt.Errorf("finding the registries under the module root %s: %v.\nFix what stopped it, and create the input again.", c.Module(), err)
 	}
-	if len(set.Regs) == 0 {
+	if len(d.Regs) == 0 {
 		have := "no registry is under it"
-		if len(set.Others) > 0 {
+		if len(d.Others) > 0 {
 			roots := map[string]bool{}
-			for _, o := range set.Others {
+			for _, o := range d.Others {
 				roots[o.String()] = true
 			}
 			have = "its registries record " + quotedList(roots)
@@ -311,10 +315,8 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 		return fmt.Errorf("no registry under the module root %s records the corpus root %q, so no package's tests would read the input: %s.\nPass root.Find the path a package passes to hypercase.Root, or . for one that passes none. A new package's first update, %s=1 go test ./..., writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still.", c.Module(), c.Rel(), have, updateVar)
 	}
 	declared := map[string]bool{} // the directories the root's registries declare
-	for _, g := range set.Regs {
-		for _, d := range g.Registry.Declarations() {
-			declared[d.Dir] = true
-		}
+	for _, cp := range d.Corpora {
+		declared[cp.Dir] = true
 	}
 	if !declared[dir] {
 		// dirPath names a corpus directory as the root-package check's

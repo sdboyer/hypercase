@@ -80,7 +80,7 @@ type Option struct {
 // Own is the option that registers the tests the package owns: suites, and
 // converters, [Converter] and [FileConverter] values. The package runs
 // their cases, and writes and judges their sections. One package owns each
-// test.
+// test, by its name and language.
 //
 // Own also takes the corpus checks, hypotheses and cross-checks the package
 // owns, [Check], [Hypothesis] and [CrossCheck] values, as Register does: it
@@ -98,7 +98,8 @@ type Option struct {
 // failing on each case whose output on those inputs differs from what the
 // update wrote,
 // until the module's update rewrites them. A corpus type the package
-// registers lists each, and one package owns each perturbation.
+// registers lists each, and in each language one package owns each
+// perturbation.
 func Own(tests ...any) Option {
 	return Option{apply: func(r *registrations) {
 		for _, item := range tests {
