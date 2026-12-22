@@ -11,7 +11,7 @@ this, you only need to learn a handful of names that each project defines for
 its own suite; each relevant step lists those important names at the top.
 
 The system under test is `walkthrough/sheets/sheet`, a toy spreadsheet package.
-A sheet is a fixed-width ASCII table holding numbers or formulas:
+A sheet is a fixed-width ASCII table that contains numbers or formulas:
 
 ```
   |    A    |    B    |
@@ -36,7 +36,7 @@ Each step adds one feature to the test.
 
 ## 1. A table test
 
-We start with a plain Go table test in `evaluate_test.go`. Each row holds an
+We start with a plain Go table test in `evaluate_test.go`. Each row has an
 input sheet and its expected output:
 
 <!-- source: walkthrough/sheets/tutorial/step01/evaluate_test.go -->
@@ -194,16 +194,16 @@ hypercase stores each **input** alongside its outputs in a single
 [txtar](https://pkg.go.dev/golang.org/x/tools/txtar) file:
 
 - A header comment describing the input.
-- `in/` sections holding the input files.
-- `out/` sections holding the expected outputs.
+- `in/` sections containing the input files.
+- `out/` sections containing the expected outputs.
 
 The files under `testdata/sheet/` form the **corpus** `sheet`.
 
 The table loop becomes a hypercase **test** (`hypercase.Suite`), which runs on
 every input in its corpus. Running one input through one test is a **case**.
 The test receives the input as an `fs.FS` and a `*hypercase.T`, which wraps
-`testing.TB` and writes output files under `out/evaluate/go/`, after the
-test's name the language of the hypercase that runs it. See
+`testing.TB` and writes output files under `out/evaluate/go/`. The `go` after
+the test's name is the language the test is written in. See
 `evaluate_test.go`:
 
 <!-- source: walkthrough/sheets/tutorial/step03/evaluate_test.go -->
@@ -283,6 +283,15 @@ passed
 and `inputs` records each output's declared inputs. hypercase also writes
 `hypercase.json` with everything the package registered.
 
+hypercase writes these files during an **update**: a run of the tests with the
+project's update variable set to 1. `tutorial.Project` is a `decl.Project`,
+and its `UpdateVar` field names that variable, so here an update is
+`SHEETS_UPDATE_GOLDEN=1 go test ./...`. A normal run, `go test ./...`, writes
+nothing. It compares what the tests produce, and what the package registers,
+with the committed files, and fails when they differ. Both kinds of run also
+fail when the committed files have an output that the tests no longer produce.
+An update leaves that output in place, so you remove it by hand.
+
 ## 4. Expected errors
 
 Invalid inputs belong in the corpus too, so tests need a way to tell expected
@@ -314,7 +323,7 @@ reads circular
 ```
 
 A test checks for flaws it expects with `t.Has`. In `evaluate_test.go`,
-`evaluate` registers `circular`, declares `error.txt`, and passes when
+`init` registers `circular`. `evaluate` declares `error.txt`, and passes when
 `sheet.EvalTableFS` returns an error on a `circular` input:
 
 <!-- source: walkthrough/sheets/tutorial/step04/evaluate_test.go -->
@@ -376,18 +385,19 @@ var evaluate = hypercase.Suite[fs.FS]{
 func TestCorpus(t *testing.T) { hypercase.Test(t) }
 ```
 
-The `reads` line in `outcome` records which of the flaws the input states
-the test checked. A sheet that states none has no `reads` line.
+The `reads` line in `outcome` lists each flaw that the input states and the
+test checked with `t.Has`. An input that states no flaws, such as
+`twice.txtar`, has no `reads` line.
 
 ## 5. Gaps
 
 Sometimes you find a bug in the system under test and want to commit a
 reproducing input before fixing it, without breaking CI or hiding the bug
 behind a skip. A **gap** lets you commit that failing case by adding a `gaps`
-section naming the test with its language, as `evaluate/go`, what the right
-behavior is, and the tracking issue.
-hypercase records the test's current outputs along with its failure message in
-`out/<test>/<lang>/failure`.
+section. Each line of the section names a test and its language, as
+`evaluate/go`, then says what the right behavior is and names the tracking
+issue. hypercase records the test's current outputs, and records its failure
+message in `out/<test>/<lang>/failure`.
 
 `sheet.EvalTableFS` currently rejects negative numbers like `-3`. This step
 changes no Go code—it adds `negative.txtar` with a gap for `evaluate`.
@@ -436,7 +446,7 @@ inspect the intermediate output.
 
 To split parsing out of `evaluate`, we add `parse_test.go`. It defines typed
 inputs `Sheet` and `Cells` and adds a `parse` converter that turns a `Sheet`
-into one file per cell under `via/parse/go/cells/`.
+into one file per non-empty cell under `via/parse/go/cells/`.
 
 <!-- source: walkthrough/sheets/tutorial/step06/parse_test.go -->
 ```go
@@ -553,8 +563,8 @@ var evaluate = hypercase.Suite[Cells]{
 func TestCorpus(t *testing.T) { hypercase.Test(t) }
 ```
 
-On a valid input like `twice.txtar`, `parse` writes one file per cell under
-`via/parse/go/cells/`, and `evaluate` runs on those files.
+On a valid input like `twice.txtar`, `parse` writes one file per non-empty
+cell under `via/parse/go/cells/`, and `evaluate` runs on those files.
 
 <!-- sections: walkthrough/sheets/tutorial/step06/testdata/sheet/twice.txtar via/parse/go/ out/evaluate/go/table.txt -->
 ```
@@ -570,8 +580,8 @@ On a valid input like `twice.txtar`, `parse` writes one file per cell under
 ```
 
 On `negative.txtar`, `parse` fails and produces no cell files, so `evaluate`
-never runs; its outcome records `stopped parse` to show which upstream
-converter blocked it. Because parsing is now its own test, the gap moves from
+never runs. Its outcome is `stopped parse`, which says that converting stopped
+at `parse`. Because parsing is now its own test, the gap moves from
 `evaluate` to `parse`.
 
 <!-- source: walkthrough/sheets/tutorial/step06/testdata/sheet/negative.txtar -->
@@ -627,14 +637,14 @@ circular
 ```
 
 hypercase runs `parse` and `evaluate` on `cycle` just like any other input,
-recording its outputs alongside the base input. In the matrix, `twice` now
-shows 2 cases per column and expands to show the base input alongside `cycle`.
+recording its outputs alongside the base input. In the matrix, `twice` shows
+2 cases under each test and expands to show the base input alongside `cycle`.
 
 ## 8. Perturbations
 
 Hand-written variants work for one-off edits, but repeating the same edit by
 hand across every input does not scale. A **perturbation** generates a variant
-for every input of an input type using one mechanical transformation.
+for every input of an input type using one mechanical edit.
 
 We add `looped_test.go` to define `looped`: it replaces a sheet's first cell
 with a self-reference (`=A1`) and marks each generated variant with the
@@ -696,7 +706,8 @@ func init() {
 
 hypercase generates a `looped` variant for every `sheet` input, such as
 `twice.txtar`, and runs `parse` and `evaluate` on it just like a hand-written
-variant.
+variant. The variant's sections are under `perturbation/looped/go/`, where
+`go` is the language the perturbation is written in.
 
 <!-- sections: walkthrough/sheets/tutorial/step08/testdata/sheet/twice.txtar perturbation/looped/go/in/ perturbation/looped/go/out/evaluate/go/error.txt -->
 ```
@@ -709,8 +720,9 @@ variant.
 A1 -> A1: cycle
 ```
 
-If a perturbation's `Probe` declines an input—for example, `A1` already refers
-to itself—hypercase records the reason and skips generating a variant.
+If a perturbation's `Probe` declines an input—for example, because `A1`
+already refers to itself—hypercase records the reason in a
+`perturbation/looped/go/declined` section and generates no variant.
 
 Like [QuickCheck](https://en.wikipedia.org/wiki/QuickCheck), perturbations
 expand test coverage mechanically instead of relying only on hand-written
@@ -725,21 +737,25 @@ Inspecting changes across the matrix.
 ## 9. Reading a change
 
 A single code change can affect cases across the entire corpus, and raw git
-diffs sort those changes by file path rather than importance. `hypercase view
---base` and `hypercase report` compare two git revisions and rank what
-changed: outcome changes first, then added or removed cases, then output-only
-diffs.
+diffs sort those changes by file path rather than importance.
+`hypercase report` compares two git revisions and ranks what changed: changed
+outcomes first, then cases that disappeared, then changed files, then cases
+that appeared. `hypercase view --base` shows the changes in the matrix.
 
 Here we fix the bug from step 5 so `sheet.ParseTableFS` accepts negative
-numbers like `-3`, and remove the gap from `negative.txtar`. On the branch:
+numbers like `-3`. In `negative.txtar`, we remove the gap. We also remove the
+`out/parse/go/error.txt` section by hand, because an update leaves in place an
+output that the test no longer writes. Then we run an update and commit the
+result on a branch. On the branch:
 
 ```sh
 hypercase report "$(git merge-base main HEAD)" HEAD > report.html
 hypercase report --format text "$(git merge-base main HEAD)" HEAD
 ```
 
-The text report (`report.txt`) shows the closed gap and the downstream case
-that unblocked.
+The text report (`report.txt`) shows the two outcomes that changed. Before the
+fix, `parse` failed on `negative`, so converting stopped at `parse` and
+`evaluate` did not run. After the fix, both cases pass.
 
 <!-- source: walkthrough/sheets/tutorial/step09/testdata/report.txt -->
 ```
@@ -752,9 +768,10 @@ outcome changed
     via/parse/go/cells/A1 added
 ```
 
-Pass `--format markdown` for a pull-request comment, or open the HTML
-`hypercase view` and `hypercase report` tabs on the right to inspect the same
-change interactively—including the closed gap under `parse`.
+Pass `--format markdown` to get a comment for a pull request. The
+`hypercase view` and `hypercase report` tabs on the right show the same change
+as HTML pages. The view labels the change to the case of `parse` on `negative`
+"known gap removed", and the report labels it "known gap closed".
 
 # Part 3: More than one implementation
 
@@ -789,7 +806,8 @@ pairs each with the test the other pattern names with the same words.
 
 In `evaluate_test.go`, we add the cross-check `evaluators-agree`, and `init`
 registers it. Its patterns pair `evaluate-iterative` with `evaluate`, and would
-pair any other test whose name ends in `-iterative` with its twin.
+pair any other test whose name ends in `-iterative` with the test of the same
+name without `-iterative`.
 
 <!-- source: walkthrough/sheets/tutorial/step10/evaluate_test.go#cross-check -->
 ```go
@@ -801,9 +819,10 @@ var evaluatorsAgree = hypercase.CrossCheck{
 ```
 
 hypercase checks a cross-check after the cases have run. For each input, it
-compares the files that the paired tests committed. It records each case of
-`evaluate-iterative` that agrees with its twin in
-`testdata/checks/evaluators-agree.txt`.
+compares the files that the paired tests committed. It records, in
+`testdata/checks/evaluators-agree.txt`, each case of `evaluate-iterative` that
+agrees with the case of `evaluate` on the same input. Each line names a case
+by its input, then `#`, then its test and the test's language.
 
 <!-- source: walkthrough/sheets/tutorial/step10/testdata/checks/evaluators-agree.txt -->
 ```
@@ -851,7 +870,7 @@ sheet/prices/perturbation/looped/go: The first cell, in cell order, replaced by 
 An update rewrites those two files to match the buggy evaluator. The
 cross-check then fails the update, and its message shows each file that
 differs between the two tests. (The first line is a note that hypercase prints
-during every update.)
+during every update of the package that registers `hypercase.RootPackage()`.)
 
 <!-- source: walkthrough/sheets/tutorial/step11/testdata/differs-update.txt -->
 ```
