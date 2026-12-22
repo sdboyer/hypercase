@@ -8,7 +8,7 @@ import (
 
 // WriteText writes the problems, the changed findings and the ranked
 // changes as plain text. Where the report read nothing at A
-// (Report.Unread), the first line says so. The problems, when there are
+// (Report.Unread), the first lines say so. The problems, when there are
 // any, come next,
 // under the heading problems: under it, a line per revision that has them,
 // in the report's order, and under that, one line per problem, its place,

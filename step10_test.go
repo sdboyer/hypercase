@@ -421,7 +421,12 @@ func TestChainTwiceShared(t *testing.T) {
 			s.passes(r)
 		}
 	}
-	update()
+	// Until the root package's update runs, its registry owns import and
+	// list, as ./b's does, so the first update runs it first. Run at once,
+	// ./b's update would log the disagreement or not by which of them
+	// reads or writes the registry first.
+	s.passes(s.update("chain-twice-a"))
+	s.passes(s.run("b", "chain-twice-b", true))
 	s.passes(s.normal("chain-twice-a"))
 	s.passes(s.run("b", "chain-twice-b", false))
 	clean := s.read(sheet)
@@ -1768,9 +1773,9 @@ func TestChainSharedProjects(t *testing.T) {
 	})
 }
 
-// TestChainConverterEntries: the root-package check fails when the
-// registries that own or use a converter record it differently, once per
-// converter, naming the packages and each field that differs. A package
+// TestChainConverterEntries: the registries disagree when those that own
+// or use a converter record it differently, which fails the normal run once
+// per converter, naming the packages and each field that differs. A package
 // that only uses a file converter tells by its own declaration whether an
 // update writes the converter's case, and so the cases past it, and one
 // that uses any converter stages the cases past it by its own declaration,
@@ -1778,7 +1783,7 @@ func TestChainSharedProjects(t *testing.T) {
 // package with no _test.go file isn't compared.
 func TestChainConverterEntries(t *testing.T) {
 	t.Parallel()
-	const breakage = "the registries that own or use the converter import differ in "
+	const breakage = "the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in "
 	const fix = "\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration." + staleRegistry
 
 	// ./b uses a copy of import that declares no outputs, so its update
@@ -1789,9 +1794,11 @@ func TestChainConverterEntries(t *testing.T) {
 		s := newSandbox(t, "chain-shared")
 		const quoted = "testdata/export/quoted.txtar"
 		s.write(quoted, []byte("import errs on the export.\n-- flaws --\nunterminated\n-- in/import/error --\nline 1: unclosed quote\n"), "an export import errs on")
-		rs := s.parallel(childRun{"", "chain-a", true}, childRun{"b", "chain-b-nooutputs", true})
-		s.passes(rs[0])
-		s.fails(rs[1], "The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it.")
+		// The owner's update runs first. Run at once, it would log the
+		// disagreement or not by whether ./b's update had rewritten ./b's
+		// registry when it read it.
+		s.passes(s.update("chain-a"))
+		s.fails(s.run("b", "chain-b-nooutputs", true), "The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it.")
 		s.hasSections(quoted, map[string]string{"out/import/go/outcome": "passed\n"}, "out/list/go/", "out/evaluate/go/")
 		s.fails(s.normal("chain-a"), breakage+"outputs:\n  outputs:\n    .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n    ./b: none"+fix)
 		s.done()
@@ -1804,10 +1811,13 @@ func TestChainConverterEntries(t *testing.T) {
 	t.Run("each field", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "chain-shared")
+		// The module's update, one package after the other, ./b's first,
+		// so the owner's reads the registry ./b's rewrites. Run at once,
+		// the owner's update would log the disagreement or not by which of
+		// them reads or writes the registry first.
 		update := func() {
-			for _, r := range s.parallel(childRun{"", "chain-a", true}, childRun{"b", "chain-b", true}) {
-				s.passes(r)
-			}
+			s.passes(s.run("b", "chain-b", true))
+			s.passes(s.update("chain-a"))
 		}
 		update()
 		s.passes(s.normal("chain-a"))
@@ -1863,7 +1873,7 @@ func TestChainConverterEntries(t *testing.T) {
 		// parse is an ordinary converter: ./b stages the cases past it by
 		// its own declaration.
 		s.fails(edit("parse", "b's registry records another description for parse", func(l *registry.Converter) { l.Description = "Parses." }),
-			"the registries that own or use the converter parse differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration."+staleRegistry)
+			"the registries of the module-root corpus disagree: the registries that own or use the converter parse/go differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration."+staleRegistry)
 
 		// The packages register one declaration of each converter, so the
 		// registry is stale, and the module's update rewrites it.
@@ -1874,8 +1884,8 @@ func TestChainConverterEntries(t *testing.T) {
 	})
 
 	// ./b has no _test.go file, so no test runs what its registry records:
-	// the run refuses the registry, and the root-package check, which
-	// would compare its entry of import with the owner's, doesn't run.
+	// the run refuses the registry, and doesn't compare its entry of import
+	// with the owner's.
 	t.Run("an untested package", func(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "chain-shared")

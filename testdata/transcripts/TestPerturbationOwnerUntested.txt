@@ -1,5 +1,8 @@
 $ edit b/corpus_test.go  # a package b over the corpus
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-owns-looped
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps

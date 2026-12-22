@@ -101,7 +101,7 @@ func closingAt(t *testing.T, name, negative string) *snapshot {
 		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
 	tree := fstest.MapFS{"testdata/sheet/negative.txtar": {Data: []byte(negative)}}
-	s, err := load(command, true, Rev{Name: name}, tree, atModuleRoot, []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}})
+	s, err := load(command, true, Rev{Name: name}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestDescribeOutputsOfOnePattern(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s, err := load(command, true, Rev{Name: name}, fstest.MapFS{}, atModuleRoot, []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}})
+		s, err := load(command, true, Rev{Name: name}, fstest.MapFS{}, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
 		if err != nil {
 			t.Fatal(err)
 		}

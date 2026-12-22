@@ -1,14 +1,15 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-echo
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the test echo/go is owned by . and ./b, each as a suite. Test names are unique per language per corpus root, and one package owns each test.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ go test  # pkg-a
-    the test echo is owned by . and ./b, each as a suite. Test names are unique per corpus root, and one package owns each test.
+    the registries of the module-root corpus disagree: the test echo/go is owned by . and ./b, each as a suite. Test names are unique per language per corpus root, and one package owns each test.
         Rename one of the suites, or remove one.
-    testdata/script/twice.txtar: no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt: no go test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test shout/go at the module root. It removes shout/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     script/twice: A1 is twice B1. The root package, ., prints it with echo, and ./b with shout.
         echo: Does what the input's do/ tree says.
         out/echo/go/inputs differs (-golden +got):
@@ -26,18 +27,38 @@ $ go test  # pkg-a
             --- FAIL: TestCorpus/script/twice/echo
 FAIL
 [exit 1]
+$ go test ./b  # pkg-b-echo
+    the registries of the module-root corpus disagree: the test echo/go is owned by . and ./b, each as a suite. Test names are unique per language per corpus root, and one package owns each test.
+        Rename one of the suites, or remove one.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the test echo/go is owned by . and ./b, each as a suite. Test names are unique per language per corpus root, and one package owns each test.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
 $ edit c/corpus_test.go  # a package c over the corpus
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./c  # pkg-b-echo
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the test echo/go is owned by ., ./b and ./c, each as a suite. Test names are unique per language per corpus root, and one package owns each test.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ go test  # pkg-a
-    the test echo is owned by ., ./b and ./c, each as a suite. Test names are unique per corpus root, and one package owns each test.
+    the registries of the module-root corpus disagree: the test echo/go is owned by ., ./b and ./c, each as a suite. Test names are unique per language per corpus root, and one package owns each test.
         Rename or remove all but one of the suites.
-    testdata/script/twice.txtar: no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt: no go test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test shout/go at the module root. It removes shout/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     script/twice: A1 is twice B1. The root package, ., prints it with echo, and ./b with shout.
         echo: Does what the input's do/ tree says.
         out/echo/go/inputs differs (-golden +got):

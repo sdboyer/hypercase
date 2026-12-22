@@ -52,7 +52,7 @@ func TestViewChanges(t *testing.T) {
 		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: "a.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		Checks:     []registry.Check{{Name: "names", Description: "Checks the names."}},
 	}
-	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
+	regs := declare(t, map[string]*registry.Registry{".": reg})
 	at := func(name, negative, findings string) *snapshot {
 		t.Helper()
 		tree := fstest.MapFS{
@@ -154,7 +154,7 @@ func TestViewCompares(t *testing.T) {
 		{false, []string{"So the view shows none of its findings here.", "so the view leaves it out."}},
 		{true, []string{"So the view shows no change in its findings here.", "so the view leaves it out, and doesn't compare its case's product."}},
 	} {
-		s, err := load(viewCommand, tc.compares, Rev{Name: "a"}, tree, atModuleRoot, []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}})
+		s, err := load(viewCommand, tc.compares, Rev{Name: "a"}, tree, atModuleRoot, declare(t, map[string]*registry.Registry{".": reg}))
 		if err != nil {
 			t.Fatal(err)
 		}

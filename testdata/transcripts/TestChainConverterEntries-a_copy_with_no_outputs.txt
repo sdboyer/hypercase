@@ -30,6 +30,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
     --- PASS: TestCorpus/script
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b-nooutputs
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the registries that own or use the converter import/go differ in outputs:
+            outputs:
+              .: error.txt "Why the importer errs on the export." (inputs: positions)
+              ./b: none
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     export/quoted: import errs on the export.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
@@ -67,7 +73,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b-nooutputs
 FAIL
 [exit 1]
 $ go test  # chain-a
-    the registries that own or use the converter import differ in outputs:
+    the registries of the module-root corpus disagree: the registries that own or use the converter import/go differ in outputs:
           outputs:
             .: error.txt "Why the importer errs on the export." (inputs: positions)
             ./b: none

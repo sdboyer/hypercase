@@ -368,9 +368,8 @@ func TestViewCorpusDirRefused(t *testing.T) {
 
 // TestViewDeterministic: one revision gives the same model and the same
 // page, byte for byte, however often it is read. The odd module's is read
-// ten times, since what map order would move there, the type of a corpus a
-// raw suite runs over alone and the depths of a cycle of converters, could
-// come out the same a few times by chance.
+// ten times, since what map order would move there, the depths of a cycle
+// of converters, could come out the same a few times by chance.
 func TestViewDeterministic(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -406,15 +405,14 @@ const (
 // an HTML comment, if it weren't escaped; cases whose outcomes contradict
 // what their cases state, both ways, and one a gap marks; an inputs file's
 // range past its section's end; a case with no outcome file, and one its
-// suite's probe skipped with an inputs file; a suite, calc, that consumes
-// the raw input view of the corpus alone, beside the corpus's type; and a
-// cycle of converters, ab and ba, which a run refuses but a registry
-// records. Its suites have probes, so a case whose outcome says skipped ran
+// suite's probe skipped with an inputs file; and a cycle of converters, ab
+// and ba, which a run refuses but a registry records. Its suites have probes, so a case whose outcome says skipped ran
 // nothing.
 func oddModule(t *testing.T) *gittest.Repo {
 	t.Helper()
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
+	reg = consuming(reg, oddSheet)
 	reg.Suites[0].Probe, reg.Suites[1].Probe = new(true), new(true)
 	converter := func(name, from, to string, before ...string) registry.Converter {
 		return registry.Converter{
@@ -444,8 +442,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 }
 
 // TestViewOdd: the odd module's model holds what its registries and
-// archives hold, as they hold it. The corpus's type is its corpus type,
-// not the raw input view calc consumes. On the cycle of converters, a type's
+// archives hold, as they hold it. On the cycle of converters, a type's
 // depth is what the walk from each type in turn, by ID, gives it. The run
 // fails a case whose test's verdict says failed, but where a gap
 // marks it, under a test no registry declares as under any other.
@@ -463,7 +460,7 @@ func TestViewOdd(t *testing.T) {
 	for _, ty := range m.Types {
 		depths[ty.ID] = ty.Depth
 	}
-	if want := map[string]int{oddA: 2, oddB: 1, oddSheet: 0, "raw:sheet": 0}; !reflect.DeepEqual(depths, want) {
+	if want := map[string]int{oddA: 2, oddB: 1, oddSheet: 0}; !reflect.DeepEqual(depths, want) {
 		t.Errorf("the types' depths are %v, want %v", depths, want)
 	}
 	fails := map[string]bool{}
@@ -524,13 +521,15 @@ func TestViewOdd(t *testing.T) {
 
 // TestViewOneTypeTwoCorpora: two packages' registries that give one Go
 // type as the corpus type of two corpora, which no package's own
-// registration can, give one type node, of the corpus of the registry
-// first by path, here b's sheet2, and the other corpus no type. Today's behavior: such registries should be
-// refused (#59), and until then the view can't show both.
+// registration can, give one type node, of the corpus first by directory,
+// here sheet, and the other corpus no type. Today's behavior: such
+// registries should be refused (#59), and until then the view can't show
+// both.
 func TestViewOneTypeTwoCorpora(t *testing.T) {
 	t.Parallel()
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
+	reg = consuming(reg, oddSheet)
 	other := moduleRegistry()
 	other.RootPackage = false
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
@@ -550,10 +549,10 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	for _, c := range m.Corpora {
 		corpora = append(corpora, c.Name+" of "+c.Type)
 	}
-	if want := []string{"raw:sheet of sheet", oddSheet + " of sheet2"}; !reflect.DeepEqual(types, want) {
+	if want := []string{oddSheet + " of sheet"}; !reflect.DeepEqual(types, want) {
 		t.Errorf("the types are %q, want %q", types, want)
 	}
-	if want := []string{"sheet of ", "sheet2 of " + oddSheet}; !reflect.DeepEqual(corpora, want) {
+	if want := []string{"sheet of " + oddSheet, "sheet2 of "}; !reflect.DeepEqual(corpora, want) {
 		t.Errorf("the corpora are %q, want %q", corpora, want)
 	}
 	checkReferences(t, m)
@@ -855,16 +854,15 @@ func TestViewLockFile(t *testing.T) {
 // TestViewUsedConverter: a converter no registry owns, which two packages
 // use, each over its own corpus, runs over both, with both packages' paths,
 // so a case stopped at a converter on one package's path is stopped as its
-// test predicts. The rest of its declaration is the first user's
-// registry's, by path, here b's. No registry claims the test, as the
-// loader's problem says, since a converter is claimed by the package that
-// owns it.
+// test predicts. Its users, in their packages' order, list the rest of its
+// declaration alike. No registry claims the test, as the loader's problem
+// says, since a converter is claimed by the package that owns it.
 func TestViewUsedConverter(t *testing.T) {
 	t.Parallel()
 	const sheet2 = "example.com/m.Sheet2"
 	used := func(corpus string, before ...string) registry.Converter {
 		return registry.Converter{
-			Name: "resolve", Description: "Resolves " + corpus + ".", Input: oddSheet, Product: oddA,
+			Name: "resolve", Description: "Resolves a sheet.", Input: oddSheet, Product: oddA,
 			Corpora: []string{corpus}, Paths: []registry.Path{{Corpus: corpus, Converters: append([]string{}, before...)}},
 			Outputs: []registry.Output{}, ProductFiles: []registry.Output{},
 		}
@@ -872,6 +870,7 @@ func TestViewUsedConverter(t *testing.T) {
 	reg := moduleRegistry()
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
 	reg.Converters = []registry.Converter{used("sheet")}
+	reg = consuming(reg, oddSheet)
 	other := moduleRegistry()
 	other.RootPackage = false
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: sheet2, Perturbations: []registry.Perturbation{}}}
@@ -907,8 +906,8 @@ func TestViewUsedConverter(t *testing.T) {
 	if want := []string{".", "b"}; c.Owner != "" || !reflect.DeepEqual(c.Users, want) {
 		t.Errorf("resolve's owner is %q and its users %q, want none and %q", c.Owner, c.Users, want)
 	}
-	if got := plainText(c.Description); got != "Resolves sheet2." {
-		t.Errorf("resolve's description is %q, want b's, the first registry by path", got)
+	if got := plainText(c.Description); got != "Resolves a sheet." {
+		t.Errorf("resolve's description is %q, want its users'", got)
 	}
 	var problems []string
 	for _, p := range m.Problems {

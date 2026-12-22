@@ -125,6 +125,13 @@ $ go test  # hyp
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-other-description
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the property circular has two different entries:
+            .: "Some cell refers back to itself, directly or through other cells."
+            ./b: "A loop."
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
+    the hypothesis loops can't read its cases yet: the registries of the module-root corpus disagree, and the run says how.
+        The module's update runs packages at once, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.
 --- PASS: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -134,15 +141,17 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-other-description
             --- PASS: TestCorpus/cells/twice/perturbation/looped/go
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/show
     --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/loops
+        --- SKIP: TestCorpus/checks/loops
 PASS
 $ go test  # hyp
-    the property circular has two different entries:
+    the registries of the module-root corpus disagree: the property circular has two different entries:
           .: "Some cell refers back to itself, directly or through other cells."
           ./b: "A loop."
         Declare the property once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/go/error.txt, records the error.
     cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.
+    the hypothesis circular can't read its cases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
+    the hypothesis circular-stated can't read its cases: the registries of the module-root corpus disagree, and the run says how. No check runs, and an update writes no findings.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/cells
         --- PASS: TestCorpus/cells/twice
@@ -160,8 +169,8 @@ $ go test  # hyp
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/format
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/parse
                 --- PASS: TestCorpus/cells/twice/perturbation/looped/go/resolve
-    --- PASS: TestCorpus/checks
-        --- PASS: TestCorpus/checks/circular
-        --- PASS: TestCorpus/checks/circular-stated
+    --- FAIL: TestCorpus/checks
+        --- FAIL: TestCorpus/checks/circular
+        --- FAIL: TestCorpus/checks/circular-stated
 FAIL
 [exit 1]

@@ -136,19 +136,26 @@ func TestRootCheckViaMarked(t *testing.T) {
 }
 
 // TestRootCheckTestTwice: a suite two packages own is one rename or
-// removal from a unique name, and one three own is two.
+// removal from a unique name, and one three own is two. The registries
+// disagree, which fails the normal run of every package over the corpus
+// root, not only the root package's, and no update.
 func TestRootCheckTestTwice(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	s.run("b", "pkg-b-echo", true)
+	s.passes(s.run("b", "pkg-b-echo", true))
+	twice := disagree("the test echo/go is owned by . and ./b, each as a suite. Test names are unique per language per corpus root, and one package owns each test.", "Rename one of the suites, or remove one.")
 	r := s.normal("pkg-a")
-	s.fails(r, "the test echo is owned by . and ./b, each as a suite. Test names are unique per corpus root, and one package owns each test.\nRename one of the suites, or remove one.")
+	s.fails(r, twice)
 	s.lacks(r, "hypercase.Use")
+	s.fails(s.run("b", "pkg-b-echo", false), twice)
+	r = s.update("pkg-a")
+	s.passes(r)
+	s.contains(r, "The update fails on none of the disagreements of the registries of the module-root corpus:\n  the test echo/go is owned by . and ./b, each as a suite.")
 
 	s.write("c/corpus_test.go", []byte(packageTestFile), "a package c over the corpus")
 	s.run("c", "pkg-b-echo", true)
 	r = s.normal("pkg-a")
-	s.fails(r, "the test echo is owned by ., ./b and ./c, each as a suite. Test names are unique per corpus root, and one package owns each test.\nRename or remove all but one of the suites.")
+	s.fails(r, disagree("the test echo/go is owned by ., ./b and ./c, each as a suite. Test names are unique per language per corpus root, and one package owns each test.", "Rename or remove all but one of the suites."))
 	s.lacks(r, "hypercase.Use")
 	s.done()
 }
@@ -161,13 +168,20 @@ func TestRootCheckFlawEntries(t *testing.T) {
 	// One flaw declared once and registered by both is one flaw.
 	s.passes(s.normal("pkg-a-circular"))
 	s.passes(s.run("b", "pkg-b-loop", true))
-	s.fails(s.normal("pkg-a-circular"), "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration."+staleRegistry)
+	s.fails(s.normal("pkg-a-circular"), disagree("the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry))
 	s.done()
 }
 
-// staleRegistry is what the root-package check adds to the fix of two
-// registries' entries that differ: they may differ where the packages'
-// code agrees, in a registry that is stale.
+// disagree is what a normal run says of the module-root corpus's
+// registries that disagree, as registry.Declare words it: what they
+// disagree on, fact, and how to end it, fix.
+func disagree(fact, fix string) string {
+	return "the registries of the module-root corpus disagree: " + fact + "\n" + fix
+}
+
+// staleRegistry is what a disagreement adds to the fix of two registries'
+// entries that differ: they may differ where the packages' code agrees, in
+// a registry that is stale.
 const staleRegistry = " If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests."
 
 // untestedRefusal is the run's refusal of the registry reg, by slash path
@@ -199,17 +213,20 @@ func refusedCheck(name string) string {
 }
 
 // TestRootCheckStaleEntries: two registries whose entries of a corpus type
-// or a flaw differ fail the root-package check, though the packages
-// register one declaration, when one registry is stale, as after a hand
-// edit. The fix says so, and the module's update, which rewrites the
+// or a flaw differ, or that record different update variables, disagree,
+// which fails a normal run, though the packages register one declaration,
+// or one project, when one registry is stale, as after a hand edit. The fix says so, and the module's update, which rewrites the
 // registries, ends it.
 func TestRootCheckStaleEntries(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
+	// The module's update, one package after the other, ./b's first, so
+	// the root package's reads the registry ./b's rewrites. Run at once,
+	// the root package's update would log the disagreement or not by
+	// which of them reads or writes the registry first.
 	update := func() {
-		for _, r := range s.parallel(childRun{"", "pkg-a-circular", true}, childRun{"b", "pkg-b-circular", true}) {
-			s.passes(r)
-		}
+		s.passes(s.run("b", "pkg-b-circular", true))
+		s.passes(s.update("pkg-a-circular"))
 	}
 	update()
 	s.passes(s.normal("pkg-a-circular"))
@@ -220,8 +237,9 @@ func TestRootCheckStaleEntries(t *testing.T) {
 		change func(g *registry.Registry)
 		want   string
 	}{
-		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, "the corpus directory script has two different corpus types:\n  .: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: github.com/sdboyer/hypercase_test.Script: \"Scripts.\"\nAn archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration." + staleRegistry},
-		{"the flaw circular's description", func(g *registry.Registry) { g.Flaws[0].Description = "A loop." }, "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration." + staleRegistry},
+		{"the corpus type script's description", func(g *registry.Registry) { g.Types[0].Description = "Scripts." }, disagree("the corpus directory script has two different corpus types:\n  .: github.com/sdboyer/hypercase_test.Script: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: github.com/sdboyer/hypercase_test.Script: \"Scripts.\"\nAn archive's directory gives its type.", "Declare the type once, in a package the others import, and register that declaration."+staleRegistry)},
+		{"the flaw circular's description", func(g *registry.Registry) { g.Flaws[0].Description = "A loop." }, disagree("the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"", "Declare the flaw once, in a package the others import, and register that declaration."+staleRegistry)},
+		{"update variable", func(g *registry.Registry) { g.UpdateVar = "B_UPDATE_GOLDEN" }, disagree("they record different update variables: B_UPDATE_GOLDEN, in b/testdata/hypercase.json; FIXTURE_UPDATE_GOLDEN, in testdata/hypercase.json.", "One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.")},
 	} {
 		g, err := registry.Parse(clean)
 		if err != nil {

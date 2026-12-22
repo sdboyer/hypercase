@@ -285,7 +285,7 @@ func diffFile(path string, a Section, inA bool, c Section, inC bool) (FileDiff, 
 
 // pathsOf returns the converters of a test's paths from a corpus, nearest
 // the test first: one with no converters where the test records none from
-// it, as a test no registry alone declares doesn't.
+// it, as a test no registry lists doesn't.
 func pathsOf(decl Test, corpus string) [][]string {
 	var out [][]string
 	for _, p := range decl.Paths {

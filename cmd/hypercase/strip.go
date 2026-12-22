@@ -209,12 +209,13 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	}
 
 	// The registries, read before anything is removed: those that record
-	// the corpus root, and the corpus roots the others record. A registry
-	// the set can't take fails strip, since strip can't tell which corpus
-	// root it records, or which of the tests it registers are file
-	// converters.
-	set, err := registry.ReadSet(os.DirFS(mod), rootRel)
+	// the corpus root, merged, and the corpus roots the others record. A
+	// registry the set can't take fails strip, since strip can't tell which
+	// corpus root it records, or which of the tests it registers are file
+	// converters, and so do registries that disagree.
+	d, err := registry.ReadDeclared(os.DirFS(mod), rootRel)
 	var refused registry.SetErrors
+	var disagree registry.Disagreements
 	switch {
 	case errors.As(err, &refused):
 		var lines []string
@@ -227,31 +228,18 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			lines = append(lines, fmt.Sprintf("%s can't be read as a registry: %v.", p, e.Err))
 		}
 		return fail("%s Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run %s again.", strings.Join(lines, "\n"), again)
+	case errors.As(err, &disagree):
+		return fail("the registries of %s disagree: %v\nNothing was removed. End each disagreement as it says, then run %s again.", rootName, disagree, again)
 	case err != nil:
 		return fail("finding the module's registries failed: %v. Nothing was removed.\nFix what failed, then run %s again.", err, again)
 	}
 	var own []ownRegistry
 	others := map[string]bool{}
-	for _, c := range set.Others {
+	for _, c := range d.Others {
 		others[filepath.Join(mod, filepath.FromSlash(c.String()))] = true
 	}
-	vars := map[string][]string{} // update variable → the registries that record it
-	var regs []*registry.Registry // those that record the corpus root
-	for _, g := range set.Regs {
-		p := filepath.Join(mod, filepath.FromSlash(g.Path()))
-		own = append(own, ownRegistry{path: p, findings: filepath.Join(mod, filepath.FromSlash(g.Package.Findings()))})
-		if v := g.Registry.UpdateVar; v != "" {
-			vars[v] = append(vars[v], rel(p))
-		}
-		regs = append(regs, g.Registry)
-	}
-	converters := registry.FileConverters(regs) // corpus → test → whether it is a file converter
-	if len(vars) > 1 {
-		var each []string
-		for _, v := range slices.Sorted(maps.Keys(vars)) {
-			each = append(each, fmt.Sprintf("%s, in %s", v, strings.Join(vars[v], " and ")))
-		}
-		return fail("the registries that record %s record different update variables: %s. Nothing was removed.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, run its update, then run %s again.", rootName, strings.Join(each, "; "), again)
+	for _, g := range d.Regs {
+		own = append(own, ownRegistry{path: filepath.Join(mod, filepath.FromSlash(g.Path())), findings: filepath.Join(mod, filepath.FromSlash(g.Package.Findings()))})
 	}
 
 	// The archives: the inputs of each corpus the registries declare, as
@@ -261,10 +249,8 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	// testdata/ fails strip, and so does an entry of a corpus's directory
 	// that is no input.
 	declared := map[string]bool{}
-	for _, g := range regs {
-		for _, d := range g.Declarations() {
-			declared[d.Dir] = true
-		}
+	for _, c := range d.Corpora {
+		declared[c.Dir] = true
 	}
 	paths, links, err := walk.ArchivesOutside(td, others, declared)
 	if err != nil {
@@ -316,7 +302,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		// What the registries say of the file converters over the corpus.
 		each := sel
 		corpus, _, _ := strings.Cut(root.Rel(td, p), "/")
-		each.FileConverters = converters[corpus]
+		each.FileConverters = d.FileConverters(corpus)
 		r, err := strip.Archive(corpusRoot, p, each)
 		if err != nil {
 			add(p, fmt.Sprintf("left as it was: %v, then run %s again.", err, again), true)
@@ -385,10 +371,8 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			code = 1
 		}
 	}
-	if len(vars) == 1 {
-		for v := range vars {
-			fmt.Fprintf(stdout, "Next, run %s=1 go test ./... at the module root, and again until it changes nothing.\n", v)
-		}
+	if d.UpdateVar != "" {
+		fmt.Fprintf(stdout, "Next, run %s=1 go test ./... at the module root, and again until it changes nothing.\n", d.UpdateVar)
 	} else {
 		fmt.Fprintf(stdout, "Next, run the project's update over the whole module, at its root, and again until it changes nothing: no registry records %s, so strip can't name its update variable.\n", rootName)
 	}

@@ -220,16 +220,12 @@ type Test struct {
 	Description Text   `json:"description"`
 	// Owner is the directory of the package that owns the test, or "" where
 	// none does: a converter that packages only use, or a test no registry
-	// lists. Users are the packages that only use a converter. A converter
-	// they only use runs over every user's Corpora, with every user's
-	// Paths, and the rest of its declaration is the first user's
-	// registry's, by path.
-	Owner string   `json:"owner"`
-	Users []string `json:"users"`
-	// Conflict records that more than one package claims the test,
-	// whose Registries are then theirs; the model then shows none of its
-	// declarations, as the report doesn't.
-	Conflict   bool     `json:"conflict"`
+	// lists. Users are the packages that only use a converter, in their
+	// order. A converter they only use runs over every user's Corpora,
+	// with every user's Paths, and the rest of its declaration is the
+	// first user's registry's. Registries is the owner's registry, or none.
+	Owner      string   `json:"owner"`
+	Users      []string `json:"users"`
 	Registries []string `json:"registries"`
 	// Consumes is the type node a suite consumes, and From and To the type
 	// nodes a converter goes between, each a Type's ID.
@@ -248,12 +244,12 @@ type Test struct {
 	// gaps name.
 	Corpora []string `json:"corpora"`
 	// Paths are the converters the test's input passes through from each of
-	// its corpora, nearest the test first, or nil for a test no
-	// registry alone declares.
+	// its corpora, nearest the test first, or nil for a test no registry
+	// lists.
 	Paths []Path `json:"paths"`
 	// Probe records whether a suite has a probe, or is nil where no
 	// registry says: for a converter, which has none, and for a test no
-	// registry declares alone.
+	// registry lists.
 	Probe *bool `json:"probe"`
 	// Outputs are the test's output declarations, and ProductFiles a
 	// file converter's product's, each by its path under
@@ -277,12 +273,12 @@ func testIDs(models ...*Model) map[string]archive.TestID {
 	return ids
 }
 
-// NoProbe reports whether a registry declares the test alone and says
-// it has no probe: a converter, or a suite whose registry records none. No
+// NoProbe reports whether a registry declares the test and says it has no
+// probe: a converter, or a suite whose registry records none. No
 // case of such a test is skipped, so the run runs it on a case whose
 // outcome says skipped, and fails that outcome.
 func (c Test) NoProbe() bool {
-	return !c.Conflict && (c.Kind == Converter || c.Kind == Suite && c.Probe != nil && !*c.Probe)
+	return c.Kind == Converter || c.Kind == Suite && c.Probe != nil && !*c.Probe
 }
 
 // A Path is the converters a test's input passes through from one corpus,

@@ -185,6 +185,7 @@ func TestPageIDs(t *testing.T) {
 		{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet"},
 		{Dir: "flaws", Description: "Flaws, as a corpus.", GoType: "example.com/m.Flaws"},
 	}
+	r = consuming(r, "example.com/m.Sheet")
 	rev := func(value string) map[string]string {
 		m := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n" + value + "\n-- flaws --\ncircular\n-- out/calc/go/outcome --\npassed\n"})
 		m["testdata/hypercase.json"] = string(r.Marshal())
@@ -247,6 +248,7 @@ func TestPagePerturbationFlaws(t *testing.T) {
 			reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
 				{Name: "t", Description: "Makes A1 refer to itself.", Gives: []string{"circular"}, Keeps: tt.keeps, Owned: true},
 			}}}
+			reg = consuming(reg, "example.com/m.Sheet")
 			files := module(map[string]string{"x": archive})
 			files["testdata/hypercase.json"] = string(reg.Marshal())
 			g := gittest.New(t)
@@ -274,6 +276,7 @@ func TestPagePerturbationFlaws(t *testing.T) {
 		{Name: "looped", Description: "Adds a cycle.", Gives: []string{"circular"}, Owned: true},
 		{Name: "kept", Description: "Adds a number.", Keeps: []string{"dangling", "circular"}, Owned: true},
 	}}}
+	reg = consuming(reg, "example.com/m.Sheet")
 	files := module(map[string]string{
 		"plain": "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- perturbation/kept/go/in/sheet/B1 --\n1\n-- perturbation/kept/go/out/calc/go/outcome --\npassed\n-- perturbation/looped/go/in/sheet/A1 --\n=A1\n-- perturbation/looped/go/out/calc/go/outcome --\nfailed\n",
 		// looped declines both bases: it neither gives nor keeps dangling.

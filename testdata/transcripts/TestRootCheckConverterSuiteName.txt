@@ -12,16 +12,17 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a-useonly
             --- PASS: TestCorpus/script/x/resolve
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # ladder-b-suite
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the test parse/go is owned by ./b as a suite, and used by . as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/x
             --- PASS: TestCorpus/script/x/parse
 PASS
 $ go test  # ladder-a-useonly
-    the test parse is owned by ./b as a suite, and used by . as a converter. Converters share the suites' test names, which are unique per corpus root. No package owns the converter, and owning it would add a test of the name.
+    the registries of the module-root corpus disagree: the test parse/go is owned by ./b as a suite, and used by . as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.
         Rename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it.
-    the converter parse is used by ., and no package owns it, so its error is recorded nowhere.
-        Once no suite shares the converter's name, own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -36,6 +37,9 @@ FAIL
 [exit 1]
 $ edit c/corpus_test.go  # a package c over the corpus
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./c  # ladder-b
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the test parse/go is owned by ./b as a suite, and used by . and ./c, each as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     what ran, in order:
         parse ran on x
         outline's probe ran
@@ -46,10 +50,8 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./c  # ladder-b
             --- PASS: TestCorpus/script/x/outline
 PASS
 $ go test  # ladder-a-useonly
-    the test parse is owned by ./b as a suite, and used by . and ./c, each as a converter. Converters share the suites' test names, which are unique per corpus root. No package owns the converter, and owning it would add a test of the name.
+    the registries of the module-root corpus disagree: the test parse/go is owned by ./b as a suite, and used by . and ./c, each as a converter. Converters share the suites' test names, which are unique per language per corpus root. No package owns the converter, and owning it would add a test of the name.
         Rename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it.
-    the converter parse is used by . and ./c, and no package owns it, so its error is recorded nowhere.
-        Once no suite shares the converter's name, own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.
     what ran, in order:
         parse ran on x
         resolve ran on x
@@ -63,6 +65,9 @@ $ go test  # ladder-a-useonly
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the test parse/go is owned by ./b as a suite, and by . as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/x: The root package, ., owns parse, resolve and evaluate, and ./b uses parse for outline.
         parse: Parses the script, as its parse/ tree says.
@@ -82,7 +87,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder-a
 FAIL
 [exit 1]
 $ go test  # ladder-a
-    the test parse is owned by ./b as a suite, and by . as a converter. Converters share the suites' test names, which are unique per corpus root, and one package owns each test.
+    the registries of the module-root corpus disagree: the test parse/go is owned by ./b as a suite, and by . as a converter. Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.
         Rename the suite or the converter, or remove one.
     script/x: The root package, ., owns parse, resolve and evaluate, and ./b uses parse for outline.
         parse: Parses the script, as its parse/ tree says.

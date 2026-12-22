@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // A FindingsChange is what changed in one corpus check's findings between
@@ -61,9 +62,9 @@ func (s *snapshot) noFindings(its string) string {
 // check's findings. A findings file that isn't as an update writes it is
 // a problem, and the report shows no change in its check's findings at
 // this revision. A package's problems are listed by path.
-func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
-	for _, f := range regs {
-		pkg, dir := f.pkg, f.findings
+func (s *snapshot) readFindings(tree fs.FS, d *registry.Declared) error {
+	for _, g := range d.Regs {
+		pkg, dir, reg := s.loc.at(g.Package.Dir()), s.loc.at(g.Package.Findings()), s.loc.at(g.Path())
 		entries, err := fs.ReadDir(tree, dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("reading %s at %s: %w", dir, s.rev.Name, err)
@@ -73,7 +74,7 @@ func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
 			problems = append(problems, Problem{At: s.rev.Name, Where: where, Msg: msg})
 		}
 		owns := map[string]bool{}
-		for _, c := range f.reg.Checks {
+		for _, c := range g.Registry.Checks {
 			owns[c.Name] = true
 			s.checks[checkKey{pkg: pkg, name: c.Name}] = c.Description
 		}
@@ -87,18 +88,18 @@ func (s *snapshot) readFindings(tree fs.FS, regs []found) error {
 				files[name] = true
 			case txt && owns[name]:
 				irregular[name] = true
-				problem(path.Join(dir, e.Name()), fmt.Sprintf("%s lists the corpus check %s, and this isn't a regular file, as the findings file an update writes for it is. So the "+s.cmd+" shows "+s.noFindings("its")+" here.", f.path, name))
+				problem(path.Join(dir, e.Name()), fmt.Sprintf("%s lists the corpus check %s, and this isn't a regular file, as the findings file an update writes for it is. So the "+s.cmd+" shows "+s.noFindings("its")+" here.", reg, name))
 			default:
-				problem(path.Join(dir, e.Name()), fmt.Sprintf("the file is the findings of no corpus check %s lists, so the "+s.cmd+" leaves it out.", f.path))
+				problem(path.Join(dir, e.Name()), fmt.Sprintf("the file is the findings of no corpus check %s lists, so the "+s.cmd+" leaves it out.", reg))
 			}
 		}
-		for _, c := range f.reg.Checks {
+		for _, c := range g.Registry.Checks {
 			if files[c.Name] {
 				continue
 			}
 			s.unread[checkKey{pkg: pkg, name: c.Name}] = true
 			if !irregular[c.Name] {
-				problem(path.Join(dir, c.Name+".txt"), fmt.Sprintf("%s lists the corpus check %s, and the package has no findings file for it, which an update writes for each check it lists. So the "+s.cmd+" shows "+s.noFindings("its")+" here.", f.path, c.Name))
+				problem(path.Join(dir, c.Name+".txt"), fmt.Sprintf("%s lists the corpus check %s, and the package has no findings file for it, which an update writes for each check it lists. So the "+s.cmd+" shows "+s.noFindings("its")+" here.", reg, c.Name))
 			}
 		}
 		for _, name := range slices.Sorted(maps.Keys(files)) {

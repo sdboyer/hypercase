@@ -1,4 +1,4 @@
-package hypercase
+package registry
 
 import (
 	"encoding/json"
@@ -9,12 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/registrytest"
 )
 
-// TestConverterFields: the root-package check compares each key of a
-// converter's registry entry across the registries that hold it, but for
+// TestConverterFields: Declare compares each key of a converter's
+// registry entry across the registries that hold it, but for
 // those that may differ between them: converterFields has an entry for each
 // other key, by its name, and an entry's value moves when any key under its
 // key does, and with no other key. The keys are those encoding/json writes
@@ -24,7 +23,7 @@ func TestConverterFields(t *testing.T) {
 	// uses it, and the corpora that reach it, and the paths from them, are
 	// each package's own.
 	exempt := []string{"name", "owned", "corpora", "paths"}
-	typ := reflect.TypeFor[registry.Converter]()
+	typ := reflect.TypeFor[Converter]()
 	full, ok := registrytest.Full(t, typ).(map[string]any)
 	if !ok {
 		t.Fatalf("encoding/json writes a converter's registry entry as no object")
@@ -33,7 +32,7 @@ func TestConverterFields(t *testing.T) {
 	ls := leaves(t, typ)
 	unleaved(t, typ, ls)
 	for _, l := range ls {
-		base, set := l.base.Interface().(registry.Converter), l.set.Interface().(registry.Converter)
+		base, set := l.base.Interface().(Converter), l.set.Interface().(Converter)
 		for _, e := range converterFields {
 			if moved := e.value(set) != e.value(base); moved != (e.name == l.top) {
 				t.Errorf("converterFields' %s entry moves with %s: %v, want %v", e.name, l.path, moved, e.name == l.top)
@@ -64,8 +63,8 @@ func TestConverterFields(t *testing.T) {
 	}
 }
 
-// TestTypeEntry: the root-package check compares a corpus type's
-// registry entry across the registries that hold it as typeEntry shows
+// TestTypeEntry: Declare compares a corpus type's registry entry across
+// the registries that hold it as typeEntry shows
 // it, which moves with each key under the entry but those that may differ
 // between them. Each key encoding/json writes for an entry with every
 // field set holds a leaf, which moves it.
@@ -74,12 +73,12 @@ func TestTypeEntry(t *testing.T) {
 	// perturbation or doesn't.
 	exempt := []string{"dir", "perturbations[].owned"}
 	var paths []string
-	typ := reflect.TypeFor[registry.Type]()
+	typ := reflect.TypeFor[Type]()
 	ls := leaves(t, typ)
 	unleaved(t, typ, ls)
 	for _, l := range ls {
 		paths = append(paths, l.path)
-		base, set := l.base.Interface().(registry.Type), l.set.Interface().(registry.Type)
+		base, set := l.base.Interface().(Type), l.set.Interface().(Type)
 		if moved, want := typeEntry(set) != typeEntry(base), !slices.Contains(exempt, l.path); moved != want {
 			t.Errorf("typeEntry moves with a corpus type's %s: %v, want %v.\nShow the key in typeEntry, or exempt it here, saying why its entries may differ.", l.path, moved, want)
 		}
@@ -138,7 +137,7 @@ func TestLeaves(t *testing.T) {
 	}
 	ft := &fakeT{}
 	leaves(ft, reflect.TypeFor[hidden]())
-	if want := "the field Hidden, of hypercase.hidden, moves no key of what encoding/json writes, so it is no key of the registry's: give it one, or remove it"; !slices.Contains(ft.errs, want) {
+	if want := "the field Hidden, of registry.hidden, moves no key of what encoding/json writes, so it is no key of the registry's: give it one, or remove it"; !slices.Contains(ft.errs, want) {
 		t.Errorf("leaves of a field encoding/json doesn't write: got %q, want %q", ft.errs, want)
 	}
 }
@@ -154,7 +153,7 @@ func unleaved(t *testing.T, typ reflect.Type, ls []leaf) {
 			return l.path == k || strings.HasPrefix(l.path, k+".") || strings.HasPrefix(l.path, k+"[]")
 		})
 		if !held {
-			t.Errorf("the key %s, of what encoding/json writes for %s, holds no leaf, so no test of its leaves can tell whether the root-package check compares it.\nGive it a scalar to hold, as a string, a bool or a number, under it.", k, typ)
+			t.Errorf("the key %s, of what encoding/json writes for %s, holds no leaf, so no test of its leaves can tell whether Declare compares it.\nGive it a scalar to hold, as a string, a bool or a number, under it.", k, typ)
 		}
 	}
 }

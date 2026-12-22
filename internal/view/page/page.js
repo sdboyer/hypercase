@@ -289,8 +289,8 @@
   // says: a case's, one the test's probe skipped, or a stopped one's that a
   // gap marks or that holds files.
   const opens = m => !!m.opens;
-  // declared reports whether one registry alone declares a test.
-  const declared = test => { const c = decls.get(test); return !!c && !!c.kind && !c.conflict; };
+  // declared reports whether a registry declares a test.
+  const declared = test => { const c = decls.get(test); return !!c && !!c.kind; };
   // inputLabel names an input: by its archive's name, or by its address,
   // which names its corpus too, where its row group has more than one
   // corpus, whose names can repeat, given a base counting those of its
@@ -1106,7 +1106,7 @@
       if (tg.fold || !g || tg.g < 0) { html += `<td class="reach none${tg.fold ? ' fold' : ''}" colspan="${w}"></td>`; return; }
       const rc = g.reach[tg.g];
       let body;
-      if (rc.paths === null) body = rc.byType ? fw('paths not recorded', '', 'two registries claim a test here, so the view shows neither one’s paths') : '';
+      if (rc.paths === null) body = rc.byType ? fw('paths not recorded', '', 'a test here records no path from these corpora') : '';
       else if (!rc.paths.length) body = rc.byType ? fw('no test runs over it') : '';
       else body = fw(plural(rc.paths.length, 'path'), '', `the path axis: the paths from ${shortType(g.type)} to ${shortType(tg.type)}`) + ' ' + rc.paths.map(p => `<span class="path">${pathText(p)}</span>`).join(' ');
       // The head's paths show over its tests alone, and a test only the
@@ -1372,7 +1372,7 @@
   function testPop(name) {
     const c = decls.get(name);
     if (!c) return '';
-    const declared = c.kind && !c.conflict;
+    const declared = !!c.kind;
     const consumers = M.tests.filter(x => (x.paths || []).some(p => p.converters.includes(name))).map(x => x.name);
     let probe = '';
     if (c.kind === 'converter') probe = fw('none', '', 'a converter has none');
@@ -1387,7 +1387,6 @@
     const outs = (os, prefix) => os.length ? `<table><tr><th>${fw('pattern')}</th><th>${fw('description')}</th><th>${fw('inputs')}</th></tr>` + os.map(o =>
       `<tr><td>${nm(prefix + o.pattern)}</td><td>${prose(text(o.description))}</td><td>${fw(STATEMENT[o.inputs] || o.inputs)}</td></tr>`).join('') + '</table>' : `<p>${fw('none')}</p>`;
     return `<h3>${nm(c.name)} ${c.kind === 'converter' ? fw('converter', '', 'makes the input of later tests') : c.kind ? fw('test') : fw('no registry lists it')}</h3>` +
-      (c.conflict ? `<p>${fw('claimed by', '', 'each claims it, so the view shows neither one’s declaration')} ${c.registries.map(nm).join(', ')}</p>` : '') +
       (plain(c.description) ? `<p>${prose(text(c.description))}</p>` : '') +
       dl([
         declared && ['owner', c.owner ? nm(c.owner) : fw('none')],
@@ -1645,7 +1644,7 @@
       case 'product': return fw('file converter');
       case 'converter': {
         const d = decls.get(s.test) || {};
-        return fw(d.conflict ? 'converter' : d.file ? 'file converter’s own' : 'value converter');
+        return fw(d.file ? 'file converter’s own' : 'value converter');
       }
       default: return fw('test');
     }

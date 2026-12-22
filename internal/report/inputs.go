@@ -326,8 +326,8 @@ func excerptLines(data []byte, ranges [2][]revmap.Range, marks bool) []ExcerptLi
 // files, or is "": past a file converter whose case a gap marks while it
 // has committed files, whose product stays as committed while the cases
 // past it run on what the converter makes now; and in the own inputs of a
-// perturbation's variant that no registry owns, which no update writes. c
-// is the case's input.
+// perturbation's variant that no registry lists, so that no package owns
+// it, and no update writes them. c is the case's input.
 func (s *snapshot) note(c inputKey, section string) string {
 	m, err := archive.ParseMember(section)
 	if err != nil {
@@ -341,7 +341,7 @@ func (s *snapshot) note(c inputKey, section string) string {
 		if _, marked := s.gaps[ck]; marked && s.cases[ck] != nil {
 			return fmt.Sprintf("The case of %s that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what %s makes now, and they may not be the lines this case read.", converter, converter)
 		}
-	case m.Top() == archive.In && in.Kind() == archive.Perturbation && !s.owned[c.corpus][in]:
+	case m.Top() == archive.In && in.Kind() == archive.Perturbation && !s.listed(c.corpus, in):
 		return fmt.Sprintf("No %s registry owns the perturbation %s, so no update writes its variant's own inputs, and these may not be the lines the case read.", in.Lang(), in.Name())
 	}
 	return ""

@@ -70,41 +70,57 @@ func Test(t *testing.T) {
 		return
 	}
 	r.checkRegistry(t)
-	// The corpus root's registries, read once. A set that can't be read
-	// fails a normal run. It fails no update, and stops none from writing
-	// what its cases make, so an update can still write a registry the
-	// set refuses.
-	set, setErr := registry.ReadSet(os.DirFS(r.moduleRoot), r.root)
-	if setErr != nil {
-		r.refuseSet(t, setErr)
+	// The corpus root's registries, read once and merged once. Registries
+	// that can't be read, or that disagree, fail a normal run. They fail
+	// no update, and stop none from writing what its cases make, so an
+	// update can still write a registry that ends them.
+	declared, regErr := registry.ReadDeclared(os.DirFS(r.moduleRoot), r.root)
+	if regErr != nil {
+		r.refuseRegistries(t, regErr)
 	}
-	if !r.update && set != nil {
-		r.requireRootCheck(t, set)
+	if !r.update && declared != nil {
+		r.requireRootCheck(t, declared)
 	}
 	if r.rootPackage {
 		if r.update {
 			t.Logf("The root-package check for %s runs in normal runs, so it runs after the update: go test ./...", r.rootName())
-		} else if set != nil {
-			r.rootCheck(t, set)
+		} else if declared != nil {
+			r.rootCheck(t, declared)
 		}
 	}
 	r.runCorpora(t)
 	r.appliesToNoInput(t)
-	r.runChecks(t, set, setErr)
+	r.runChecks(t, declared, regErr)
 }
 
-// refuseSet reports err, why ReadSet refused the corpus root's
-// registries. A normal run fails, for each registry the set can't take,
-// with what the registry is and how to end it. An update fails on none,
-// as it fails on no hypothesis another package's update may yet settle:
-// the module's update runs packages at once, and other packages' updates
-// may yet write some of the registries. It logs each registry and why,
-// and the normal run after it fails on each still refused. An error that
-// is no refusal fails either run.
-func (r *runner) refuseSet(t *testing.T, err error) {
+// refuseRegistries reports err, why ReadDeclared refused the corpus
+// root's registries: the registries a registry.Set can't take, or the
+// disagreements of those it takes. A normal run fails, for each registry
+// the set can't take, with what the registry is and how to end it, and
+// for each disagreement, with what it is and how to end it. An update
+// fails on none, as it fails on no hypothesis another package's update
+// may yet settle: the module's update runs packages at once, and other
+// packages' updates may yet write some of the registries. It logs each,
+// and the normal run after it fails on each still there. An error that is
+// neither fails either run.
+func (r *runner) refuseRegistries(t *testing.T, err error) {
 	t.Helper()
 	var errs registry.SetErrors
-	if !errors.As(err, &errs) {
+	var ds registry.Disagreements
+	switch {
+	case errors.As(err, &ds) && r.update:
+		whys := make([]string, len(ds))
+		for i, d := range ds {
+			whys[i] = "  " + strings.ReplaceAll(d.Fact, "\n", "\n  ")
+		}
+		t.Logf("The update fails on none of the disagreements of the registries of %s:\n%s\nThe module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...", r.rootName(), strings.Join(whys, "\n"))
+		return
+	case errors.As(err, &ds):
+		for _, d := range ds {
+			t.Errorf("the registries of %s disagree: %s\n%s", r.rootName(), d.Fact, d.Fix)
+		}
+		return
+	case !errors.As(err, &errs):
 		t.Errorf("finding the module's registries: %v", err)
 		return
 	}
@@ -451,12 +467,12 @@ func (r *runner) checkTestDescriptions(t *testing.T, kind, name, description str
 	}
 }
 
-// requireRootCheck fails unless a registry of set, the corpus root's,
-// records the root-package check, since nothing else reports what no test
-// owns. Updates write registries, so only a normal run checks.
-func (r *runner) requireRootCheck(t *testing.T, set *registry.Set) {
+// requireRootCheck fails unless a registry of the corpus root's records
+// the root-package check, since nothing else reports what no test owns.
+// Updates write registries, so only a normal run checks.
+func (r *runner) requireRootCheck(t *testing.T, d *registry.Declared) {
 	t.Helper()
-	for _, g := range set.Regs {
+	for _, g := range d.Regs {
 		if g.Registry.RootPackage {
 			return
 		}

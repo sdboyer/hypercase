@@ -249,6 +249,59 @@ func TestUnreadBase(t *testing.T) {
 	}
 }
 
+// TestRegistriesDisagree: registries that disagree, here two packages
+// that each own calc as a suite, fail report at <b>, and view at the
+// revision it shows, a commit or the working tree, saying the disagreement,
+// then how to end it. At <a>, which can't be changed, report reads nothing
+// more: it says the disagreement in every format, with no fix, shows no
+// change, only the corpus at <b>, and exits 0. view --base shows <b> alone,
+// with a problem that says so.
+func TestRegistriesDisagree(t *testing.T) {
+	t.Parallel()
+	arch := map[string]string{
+		"x": "An input.\n-- out/calc/go/outcome --\npassed\n",
+		"y": "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
+	}
+	other := registry.Registry{Lang: lang.Go, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."),
+		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
+	disagreeing := module(arch)
+	disagreeing["pkg/x_test.go"] = "package pkg\n"
+	disagreeing["pkg/testdata/hypercase.json"] = string(other.Marshal())
+	const fact = "the test calc/go is owned by . and ./pkg, each as a suite. Test names are unique per language per corpus root, and one package owns each test."
+	const fix = "Rename one of the suites, or remove one."
+
+	g := gittest.New(t)
+	c := revisions(t, g, module(arch), disagreeing)
+	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: the registries at "+c[1]+" disagree: "+fact+"\n"+fix+"\n")
+	fails(t, g, "", 1, []string{"view", "--rev", c[1]}, "hypercase view: the registries at "+c[1]+" disagree: "+fact+"\n"+fix+"\n")
+	fails(t, g, "", 1, []string{"view"}, "hypercase view: the registries at the working tree disagree: "+fact+"\n"+fix+"\n")
+
+	g = gittest.New(t)
+	c = revisions(t, g, disagreeing, module(arch))
+	says := func(cmd string) string {
+		return "the registries at " + c[0] + " disagree: " + fact + "\nThe " + cmd + " shows no change since " + c[0] + ", only the corpus at " + c[1] + "."
+	}
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), says("report")+"\n"; got != want {
+		t.Errorf("the text report is:\n%s\nwant:\n%s", got, want)
+	}
+	md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
+	// Markdown prose escapes every ASCII punctuation character, and is
+	// one line.
+	escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(strings.ReplaceAll(says("report"), "\n", " "), `\$0`)
+	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc/go`: `failed`\n")
+	page := ok(t, g, "", "report", c[0], c[1])
+	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="case s-failed fails">`)
+	lacks(t, "the page", page, fix)
+	m := model(t, g, "", "--base", c[0], "--rev", c[1])
+	if m.Changes != nil {
+		t.Errorf("the view has changes since a base it can't read: %+v", m.Changes)
+	}
+	if want := (view.Problem{Msg: says("view")}); len(m.Problems) == 0 || m.Problems[0] != want {
+		t.Errorf("the view's problems are %+v, want first %+v", m.Problems, want)
+	}
+	ok(t, g, "", "view", "--base", c[0], "--rev", c[1])
+}
+
 // TestCorpusEntryRefused: an entry of a corpus's directory that is no
 // input, notes.md beside the archives, fails report at <b>, and view at the
 // revision it shows, a commit or the working tree. At <a>, which can't be
@@ -497,6 +550,7 @@ func TestDeclinedSection(t *testing.T) {
 	reg.Types = []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []registry.Perturbation{
 		{Name: "looped", Description: "Makes the first cell refer to itself.", Gives: []string{"circular"}, Probe: true, Owned: true},
 	}}}
+	reg = consuming(reg, "example.com/m.Sheet")
 	at := func(archives map[string]string) map[string]string {
 		files := module(archives)
 		files["testdata/hypercase.json"] = string(reg.Marshal())

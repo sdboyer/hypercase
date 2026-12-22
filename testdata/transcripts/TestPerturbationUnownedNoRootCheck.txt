@@ -45,6 +45,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-unowned-noroot
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+          the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
@@ -67,8 +71,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-unowned-noroot
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ go test  # tr-unowned-noroot
-    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
-        Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
+    the registries of the module-root corpus disagree: the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+        Give it to hypercase.Own in one package that registers its corpus type.
+    the registries of the module-root corpus disagree: the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+        Give it to hypercase.Own in one package that registers its corpus type.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
@@ -93,8 +99,10 @@ FAIL
 [exit 1]
 $ edit testdata/script/twice.txtar  # edit upper's input by hand
 $ go test ./b  # tr-b
-    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
-        Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
+    the registries of the module-root corpus disagree: the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+        Give it to hypercase.Own in one package that registers its corpus type.
+    the registries of the module-root corpus disagree: the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+        Give it to hypercase.Own in one package that registers its corpus type.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
@@ -130,6 +138,10 @@ $ go test ./b  # tr-b
 FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-unowned-noroot
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+          the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
@@ -152,6 +164,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-unowned-noroot
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+          the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
     script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
@@ -174,6 +190,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # tr-b
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/copy
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-unowned
+    The update fails on none of the disagreements of the registries of the module-root corpus:
+          the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+          the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+        The module's update runs packages at once, and other packages' updates may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: go test ./...
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
@@ -197,9 +217,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-unowned
                 --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ go test  # tr-unowned
-    the perturbation looped, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+    the registries of the module-root corpus disagree: the perturbation looped/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
         Give it to hypercase.Own in one package that registers its corpus type.
-    the perturbation upper, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
+    the registries of the module-root corpus disagree: the perturbation upper/go, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.
         Give it to hypercase.Own in one package that registers its corpus type.
     script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
     script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps

@@ -491,7 +491,8 @@ func TestHypothesisUnsettled(t *testing.T) {
 	}
 	notWritten("shown", "shown-parsed", "rowed")
 	// ./b's registry from before show ran through parse, and before count
-	// ran over testdata/rows/ rather than testdata/cells/.
+	// ran over testdata/rows/ rather than consuming the corpus type of
+	// testdata/cells/.
 	stale := reg
 	for _, edit := range []struct {
 		old, new string
@@ -499,6 +500,7 @@ func TestHypothesisUnsettled(t *testing.T) {
 	}{
 		{"\"converters\": [\n            \"parse\"\n          ]", "\"converters\": []", 1}, // show's path
 		{"\"rows\"", "\"cells\"", 2}, // count's corpus, and its path's
+		{"\"consumes\": \"" + registry.RawInput + "\"", "\"consumes\": \"github.com/sdboyer/hypercase_test.Cells\"", 1}, // count's input
 	} {
 		if n := bytes.Count(stale, []byte(edit.old)); n != edit.n {
 			t.Fatalf("./b's registry holds %d of %s, not %d:\n%s", n, edit.old, edit.n, reg)

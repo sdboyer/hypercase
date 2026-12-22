@@ -348,31 +348,33 @@ const (
 var viaGaps = fmt.Sprintf("%s%s %s", viaGap, archive.PerturbationID("louder", lang.Go), viaGap)
 
 // TestStripRootCheckViaFileDisagree: ./b's registry records parse as a file
-// converter (viaDisputed). The root-package check fails on the converter's
-// entries, which differ, and says to run the update. Strip, run then,
-// leaves via/parse/…, so the message for it names no strip: it says to
-// settle the registries first. The update does, and then the message says
-// to strip, and no gap keeps strip from the section, since parse is no file
-// converter. Strip removes it and leaves parse's known gap and its entry in
-// gaps, and the update then leaves the check passing.
+// converter (viaDisputed), and the root package's records it as none. The
+// registries disagree, which fails the normal run, and the run says to run
+// the update; it says nothing of via/parse/…, since no check can tell yet
+// whether the gap that marks parse's case keeps strip from it. Strip, run
+// then, refuses the registries too, and removes nothing. The update ends
+// the disagreement, and then the message for via/parse/… says to strip,
+// and no gap keeps strip from the section, since parse is no file
+// converter. Strip removes it and leaves parse's known gap and its entry
+// in gaps, and the update then leaves the check passing.
 func TestStripRootCheckViaFileDisagree(t *testing.T) {
 	t.Parallel()
 	s := viaDisputed(t, "b/testdata/hypercase.json", false)
 	const claims = "testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, "
+	const disagree = "the registries of the module-root corpus disagree: the registries that own or use the converter parse/go differ in file:\n  file:\n    .: false\n    ./b: true\n"
 	r := s.normal("strip-a")
-	s.fails(r, "the registries that own or use the converter parse differ in file:\n  file:\n    .: false\n    ./b: true\n",
-		claims+"first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps, which marks a case of theirs, keeps strip from removing them.")
-	s.lacks(r, "remove the gap")
+	s.fails(r, disagree)
+	s.lacks(r, "no registry claims", "remove the gap")
+	before := s.snapshot()
 	r = s.strip("--test", archive.NewTestID("parse", lang.Go).String())
-	s.passes(r)
-	s.contains(r, viaLeft)
-	s.hasSections(prices, map[string]string{"via/parse/go/quote/A1": "3\n"})
+	s.fails(r, "hypercase strip: "+disagree, "Nothing was removed. End each disagreement as it says, then run hypercase strip --test parse/go again.")
+	s.unchanged(before)
 
-	s.note("run the update, as the converter's failure says")
+	s.note("run the update, as the disagreement says")
 	s.settle(stripModule...)
 	r = s.normal("strip-a")
 	s.fails(r, claims+"run hypercase strip --root . --test parse/go at the module root.")
-	s.lacks(r, "differ in file", "first settle", "remove the gap")
+	s.lacks(r, "differ in file", "remove the gap")
 	r = s.strip(s.printedStrip(r, "--test", archive.NewTestID("parse", lang.Go).String())...)
 	s.passes(r)
 	s.contains(r, viaLeft)
@@ -415,7 +417,7 @@ func TestStripRootCheckViaUntested(t *testing.T) {
 	s.remove("c/testdata/hypercase.json", "delete c's registry, as its failure says")
 	r = s.normal("strip-a")
 	s.fails(r, claims+"run hypercase strip --root . --test parse/go at the module root.")
-	s.lacks(r, "first settle", "remove the gap")
+	s.lacks(r, "remove the gap")
 	r = s.strip(s.printedStrip(r, "--test", archive.NewTestID("parse", lang.Go).String())...)
 	s.passes(r)
 	s.contains(r, viaLeft, variantLeft)

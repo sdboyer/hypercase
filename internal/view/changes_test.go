@@ -632,7 +632,7 @@ func TestCompareGapBesideDecline(t *testing.T) {
 	}
 }
 
-// TestCompareMarkUndeclared: under a test no registry alone declares, a
+// TestCompareMarkUndeclared: under a test no registry lists, a
 // change is marked by its case's verdict, as under any other: the
 // outcome is the test's own, whoever declares it.
 func TestCompareMarkUndeclared(t *testing.T) {
