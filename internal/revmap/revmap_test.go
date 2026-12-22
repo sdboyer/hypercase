@@ -24,7 +24,7 @@ func TestFormat(t *testing.T) {
 	}{
 		{"no files", nil, ""},
 		{"a file with no ranges", []File{{Path: "error.txt"}}, "error.txt\n"},
-		{"files by path", []File{{Path: "values.txt"}, {Path: "error.txt"}, {Path: "via/import/sheet/A1"}}, "error.txt\nvalues.txt\nvia/import/sheet/A1\n"},
+		{"files by path", []File{{Path: "values.txt"}, {Path: "error.txt"}, {Path: "via/import/go/sheet/A1"}}, "error.txt\nvalues.txt\nvia/import/go/sheet/A1\n"},
 		{"bytewise", []File{{Path: "b"}, {Path: "B"}, {Path: "a"}}, "B\na\nb\n"},
 		{"all inputs", []File{{Path: "stdout.txt", All: true}}, "stdout.txt\n  all inputs\n"},
 		{"all inputs absorbs ranges", []File{{Path: "stdout.txt", All: true, Ranges: []Range{{Section: "in/x"}}}}, "stdout.txt\n  all inputs\n"},
@@ -134,7 +134,7 @@ func TestPermutations(t *testing.T) {
 		{Section: "in/x", Start: 5, End: 7},
 		{Section: "in/y"},
 		{Section: "in/y", Start: 2, End: 2},
-		{Section: "via/l/y", Start: 6, End: 9},
+		{Section: "via/l/go/y", Start: 6, End: 9},
 	}
 	want := string(Format([]File{{Path: "v", Ranges: ranges}}))
 	n := 0
@@ -151,7 +151,7 @@ func TestPermutations(t *testing.T) {
 	if n != 720 {
 		t.Errorf("%d permutations of %d ranges, want 720", n, len(ranges))
 	}
-	files := []File{{Path: "error.txt"}, {Path: "values.txt", Ranges: ranges[:2]}, {Path: "stdout.txt", All: true}, {Path: "via/l/a"}}
+	files := []File{{Path: "error.txt"}, {Path: "values.txt", Ranges: ranges[:2]}, {Path: "stdout.txt", All: true}, {Path: "via/l/go/a"}}
 	want = string(Format(files))
 	permute(len(files), func(order []int) {
 		fs := make([]File, len(order))
@@ -260,13 +260,13 @@ func TestRoundTrip(t *testing.T) {
 // holdable reports whether an archive holds a section of the name, as an
 // output's or an input's.
 func holdable(n string) bool {
-	return archive.HoldsName("out/c/"+n) == nil && archive.HoldsName(n) == nil
+	return archive.HoldsName("out/c/go/"+n) == nil && archive.HoldsName(n) == nil
 }
 
 // TestPlainNames: the walkthrough's names, and the framework's sections,
 // are written as they are.
 func TestPlainNames(t *testing.T) {
-	for _, n := range []string{"values.txt", "error.txt", "stdout.txt", "in/sheet/A1", "variant/cycle/in/sheet/B1", "perturbation/looped/in/sheet/A1", "via/import/sheet/A1", "in/csv/prices.csv", "tables/a b.csv"} {
+	for _, n := range []string{"values.txt", "error.txt", "stdout.txt", "in/sheet/A1", "variant/cycle/in/sheet/B1", "perturbation/looped/go/in/sheet/A1", "via/import/go/sheet/A1", "in/csv/prices.csv", "tables/a b.csv"} {
 		if !plain(n) {
 			t.Errorf("%q isn't plain", n)
 		}

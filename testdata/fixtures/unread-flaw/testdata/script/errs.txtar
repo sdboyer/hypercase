@@ -3,9 +3,9 @@ D1 holds a word, and the input states malformed, which echo's test doesn't read.
 D1: not a number
 -- flaws --
 malformed
--- out/echo/error.txt --
+-- out/echo/go/error.txt --
 D1: not a number
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed

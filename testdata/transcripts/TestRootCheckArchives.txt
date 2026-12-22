@@ -21,7 +21,7 @@ $ go test  # pkg-a
         Declare a decl.Type with that Dir, or move or delete the archives.
     testdata/script/loopy.txtar: flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.
         Declare the flaw, or correct the line.
-    testdata/script/loopy.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.
+    testdata/script/loopy.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
     testdata/script/nameless.txtar: the archive has no description: its comment, the text before the first section, is empty
         Write the input's description, in prose, as the archive's comment, the text before its first section.

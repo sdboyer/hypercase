@@ -18,7 +18,9 @@ import (
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/report"
 	"github.com/sdboyer/hypercase/internal/view"
 	"golang.org/x/tools/txtar"
@@ -157,7 +159,7 @@ func pointAt(t *testing.T, ctx context.Context, sel string) {
 // for a test.
 func entry(archive, test string) string {
 	pop, _ := json.Marshal([]string{"input", archive})
-	return `#matrix tr:has(th.rh button[data-pop='` + string(pop) + `']) td[title*=" × ` + test + ` "]`
+	return `#matrix tr:has(th.rh button[data-pop='` + string(pop) + `']) td[title*=" × ` + goTest(test) + ` "]`
 }
 
 // opener is a selector for a button that opens a case, by its
@@ -198,11 +200,45 @@ func rowOf(t *testing.T, m *view.Model, input string) view.Row {
 	return view.Row{}
 }
 
-// caseOf is the model's case of an input's row for a test.
+// goTest is the test named name, in Go, as the model and the page write
+// it.
+func goTest(name string) string { return archive.NewTestID(name, lang.Go).String() }
+
+// goTests are the tests named names, in Go.
+func goTests(names ...string) []string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = goTest(n)
+	}
+	return out
+}
+
+// address is the address of an input's case of the test named test, in Go.
+func address(input, test string) string { return fmt.Sprintf("%s#%s", input, goTest(test)) }
+
+// viaStage and outStage are the IDs of the stages of a file converter's
+// product and of a test's own files, each named, in Go.
+func viaStage(converter string) string {
+	return strings.TrimSuffix(archive.InputID{}.ViaDir(archive.NewTestID(converter, lang.Go)), "/")
+}
+
+func outStage(test string) string {
+	return strings.TrimSuffix(archive.InputID{}.OutDir(archive.NewTestID(test, lang.Go)), "/")
+}
+
+// The sections of the toy's archives that tests edit: calc's stdout.txt
+// and import's product's sheet/A1, each in Go.
+var (
+	calcStdout = archive.InputID{}.Out(archive.NewTestID("calc", lang.Go), "stdout.txt").String()
+	importA1   = archive.InputID{}.Via(archive.NewTestID("import", lang.Go), "sheet/A1").String()
+)
+
+// caseOf is the model's case of an input's row for the test named test, in
+// Go.
 func caseOf(t *testing.T, r view.Row, test string) view.Case {
 	t.Helper()
 	for _, c := range r.Cases {
-		if c.Test == test {
+		if c.Test == goTest(test) {
 			return c
 		}
 	}
@@ -245,7 +281,7 @@ func TestOpenFromMatrix(t *testing.T) {
 	if !got.Open || got.Address != c.Address {
 		t.Fatalf("after a click on the entry, the modal shows %+v, want it open on %s", got, c.Address)
 	}
-	if !strings.Contains(got.Selected, " × evaluate ") {
+	if !strings.Contains(got.Selected, fmt.Sprintf(" × %s ", goTest("evaluate"))) {
 		t.Errorf("the matrix outlines the entry %q, want the one clicked", got.Selected)
 	}
 	stages := stagesOf(t, c)
@@ -290,7 +326,7 @@ func TestOpenFromLink(t *testing.T) {
 		t.Errorf("the panes show %q, want %q", got.Panes, want)
 	}
 
-	act, _ := json.Marshal(map[string]any{"act": map[string]any{"hypercase": []string{r.Archive, "evaluate"}}})
+	act, _ := json.Marshal(map[string]any{"act": map[string]any{"hypercase": []string{r.Archive, goTest("evaluate")}}})
 	do(t, ctx, load(page+"#m="+url.QueryEscape(string(act))))
 	if got := shown(t, ctx); !got.Open || got.Address != c.Address {
 		t.Errorf("a link asking for a click on %s's hypercase of evaluate opens %+v, want %s", r.Archive, got, c.Address)
@@ -378,11 +414,11 @@ func TestNeighboursChanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const was = "-- out/calc/stdout.txt --\n4,6,10\n"
+	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
 	if !strings.Contains(string(data), was) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
 	}
-	g.Write(map[string]string{archive: strings.Replace(string(data), was, "-- out/calc/stdout.txt --\n4,6,11\n", 1)})
+	g.Write(map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
 	page, m := serve(t, g, "HEAD")
 	changed := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
 	type compass struct {
@@ -744,11 +780,11 @@ func TestDiffSinceBefore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const was = "-- out/calc/stdout.txt --\n4,6,10\n"
+	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
 	if !strings.Contains(string(data), was) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
 	}
-	g.Write(map[string]string{archive: strings.Replace(string(data), was, "-- out/calc/stdout.txt --\n4,6,11\nsum\n", 1)})
+	g.Write(map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\nsum\n", calcStdout), 1)})
 	page, m := serve(t, g, "HEAD")
 	r := rowOf(t, m, "csv/prices")
 	c := caseOf(t, r, "calc")
@@ -924,10 +960,10 @@ func TestGoneCase(t *testing.T) {
 	g.Write(map[string]string{archive: string(txtar.Format(a))})
 	page, _ := serve(t, g, "HEAD")
 	ctx := tab(t)
-	const address = "sheet/twice/variant/cycle#parse"
-	do(t, ctx, load(link(page, address, "", "")))
-	if got := shown(t, ctx); !got.Open || got.Address != address || len(got.Panes) != 0 || got.At != [2]int{-1, -1} {
-		t.Errorf("the case only the base has opens %+v, want the modal open on %s, with no rail and no panes", got, address)
+	cycle := address("sheet/twice/variant/cycle", "parse")
+	do(t, ctx, load(link(page, cycle, "", "")))
+	if got := shown(t, ctx); !got.Open || got.Address != cycle || len(got.Panes) != 0 || got.At != [2]int{-1, -1} {
+		t.Errorf("the case only the base has opens %+v, want the modal open on %s, with no rail and no panes", got, cycle)
 	}
 	type gone struct {
 		Outcome string `json:"outcome"`
@@ -957,7 +993,7 @@ func TestClosedGap(t *testing.T) {
 	if slices.ContainsFunc(a.Files, func(f txtar.File) bool { return f.Name == "gaps" }) {
 		t.Fatalf("%s has a gaps section, and the test adds one", archive)
 	}
-	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\n")})
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte(fmt.Sprintf("%s calc should fail here\n", goTest("calc")))})
 	g.Write(map[string]string{archive: string(txtar.Format(a))})
 	page, m := serve(t, g, "")
 	r := rowOf(t, m, "csv/prices")
@@ -1016,10 +1052,10 @@ func TestTodoOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := txtar.Parse(data)
-	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\n")})
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte(fmt.Sprintf("%s calc should fail here\n", goTest("calc")))})
 	g.Write(map[string]string{archive: string(txtar.Format(a))})
 	page, m := serve(t, g, "")
-	c := todoCase(t, m, view.TodoClosed, "csv/prices#calc")
+	c := todoCase(t, m, view.TodoClosed, address("csv/prices", "calc"))
 	ctx := tab(t)
 	do(t, ctx, load(page))
 	type panes struct {
@@ -1070,16 +1106,16 @@ func TestTodoApproveHandles(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := txtar.Parse(data)
-	i := slices.IndexFunc(a.Files, func(f txtar.File) bool { return f.Name == "via/import/sheet/A1" })
+	i := slices.IndexFunc(a.Files, func(f txtar.File) bool { return f.Name == importA1 })
 	if i < 0 {
-		t.Fatalf("%s has no via/import/sheet/A1, which the test changes", archive)
+		t.Fatalf("%s has no %s, which the test changes", archive, importA1)
 	}
 	a.Files[i].Data = append(a.Files[i].Data, "2\n"...)
 	g.Write(map[string]string{archive: string(txtar.Format(a))})
 	page, m := serve(t, g, "HEAD")
-	c := todoCase(t, m, view.TodoApprove, "csv/prices#import")
+	c := todoCase(t, m, view.TodoApprove, address("csv/prices", "import"))
 	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
-	if c.L != stages[0] || c.R != "via/import" || stages[len(stages)-1] == c.R {
+	if c.L != stages[0] || c.R != viaStage("import") || stages[len(stages)-1] == c.R {
 		t.Fatalf("the model opens csv/prices × import at %s and %s, of %v; the test needs its input and its product, before its last stage", c.L, c.R, stages)
 	}
 	ctx := tab(t)
@@ -1145,7 +1181,7 @@ func TestTodoUnplaced(t *testing.T) {
 	if len(m.Changes.Hypercases) != 0 {
 		t.Fatalf("the toy changed in %d hypercases since HEAD, and the test needs none", len(m.Changes.Hypercases))
 	}
-	m.Changes.Unplaced = []view.CaseChange{{Input: "sheet/ghost", Test: "calc", Rank: view.KindBytes, Files: []view.FileChange{{Path: "stdout.txt", How: "changed"}}}}
+	m.Changes.Unplaced = []view.CaseChange{{Input: "sheet/ghost", Test: goTest("calc"), Rank: view.KindBytes, Files: []view.FileChange{{Path: "stdout.txt", How: "changed"}}}}
 	m.AddTodo()
 	ctx := tab(t)
 	do(t, ctx, load(todo(servePage(t, m))))
@@ -1154,7 +1190,7 @@ func TestTodoUnplaced(t *testing.T) {
 		None  bool     `json:"none"`
 	}
 	got := eval[list](t, ctx, `({ lines: [...document.querySelectorAll('#tl-unplaced .it')].map(e => [...e.children].map(c => c.textContent.trim()).filter(x => x).join(' | ')), none: !!document.querySelector('#todo .tnone') })`)
-	if want := []string{"sheet/ghost | calc | bytes changed stdout.txt"}; got.None || !slices.Equal(got.Lines, want) {
+	if want := []string{fmt.Sprintf("sheet/ghost | %s | bytes changed stdout.txt", goTest("calc"))}; got.None || !slices.Equal(got.Lines, want) {
 		t.Errorf("the to-do view says nothing to do: %v, and lists the changes in no hypercase as %q; want %q", got.None, got.Lines, want)
 	}
 }
@@ -1165,7 +1201,7 @@ func TestTodoUnplaced(t *testing.T) {
 func TestTodoMatrixState(t *testing.T) {
 	t.Parallel()
 	page, m := serve(t, toy(t), "")
-	state, _ := json.Marshal(map[string]any{"pop": []string{"drill", rowOf(t, m, "csv/prices").Archive, "calc"}})
+	state, _ := json.Marshal(map[string]any{"pop": []string{"drill", rowOf(t, m, "csv/prices").Archive, goTest("calc")}})
 	ctx := tab(t)
 	do(t, ctx, load(todo(page)+"&m="+url.QueryEscape(string(state))))
 	if !eval[bool](t, ctx, `document.getElementById('todo-pane').offsetParent !== null`) {
@@ -1265,7 +1301,7 @@ func TestTodoGoneCase(t *testing.T) {
 	a.Files = slices.DeleteFunc(a.Files, func(f txtar.File) bool { return strings.HasPrefix(f.Name, "variant/cycle/") })
 	g.Write(map[string]string{archive: string(txtar.Format(a))})
 	page, m := serve(t, g, "HEAD")
-	c := todoCase(t, m, view.TodoApprove, "sheet/twice/variant/cycle#parse")
+	c := todoCase(t, m, view.TodoApprove, address("sheet/twice/variant/cycle", "parse"))
 	if c.Next == "" {
 		t.Fatalf("%s has no case after it in the lists, and the test needs one", c.Address)
 	}
@@ -1304,10 +1340,10 @@ func TestTodoLinkHandles(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := txtar.Parse(data)
-	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("import import should fail here\n")})
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte(fmt.Sprintf("%s import should fail here\n", goTest("import")))})
 	g.Write(map[string]string{archive: string(txtar.Format(a))})
 	page, m := serve(t, g, "")
-	c := todoCase(t, m, view.TodoClosed, "csv/prices#import")
+	c := todoCase(t, m, view.TodoClosed, address("csv/prices", "import"))
 	stages := stagesOf(t, caseOf(t, rowOf(t, m, "csv/prices"), "import"))
 	at := [2]int{slices.Index(stages, c.L), slices.Index(stages, c.R)}
 	if at == [2]int{len(stages) - 2, len(stages) - 1} {
@@ -1421,7 +1457,7 @@ func TestClosedGapSince(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := txtar.Parse(data)
-	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\n")})
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte(fmt.Sprintf("%s calc should fail here\n", goTest("calc")))})
 	g.Write(map[string]string{archive: string(txtar.Format(a))})
 	page, m := serve(t, g, "HEAD")
 	c := caseOf(t, rowOf(t, m, "csv/prices"), "calc")
@@ -1461,7 +1497,7 @@ func TestChangeMarkWords(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := txtar.Parse(data)
-	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte("calc calc should fail here\nformat format should fail here\n")})
+	a.Files = append(a.Files, txtar.File{Name: "gaps", Data: []byte(fmt.Sprintf("%s calc should fail here\n%s format should fail here\n", goTest("calc"), goTest("format")))})
 	g.Write(map[string]string{archive: string(txtar.Format(a))})
 	g.Commit("the toy, with two closed gaps")
 	g.Write(map[string]string{archive: string(data)})
@@ -1517,7 +1553,7 @@ func TestSharedGapSince(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const line = "variant/* calc A negative number is valid, and evaluates to itself. Waits on sheets#3.\n"
+	line := fmt.Sprintf("variant/* %s A negative number is valid, and evaluates to itself. Waits on sheets#3.\n", goTest("calc"))
 	if !strings.Contains(string(data), line) {
 		t.Fatalf("%s lacks the line %q, which the test removes", archive, line)
 	}
@@ -1558,7 +1594,7 @@ func TestLegendWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const was = "-- out/calc/stdout.txt --\n4,6,10\n"
+	was := fmt.Sprintf("-- %s --\n4,6,10\n", calcStdout)
 	if !strings.Contains(string(data), was) {
 		t.Fatalf("%s has no %q, which the test changes", archive, was)
 	}
@@ -1580,7 +1616,7 @@ func TestLegendWords(t *testing.T) {
 	}
 	untitledDots(t, ctx, "one revision")
 
-	g.Write(map[string]string{archive: strings.Replace(string(data), was, "-- out/calc/stdout.txt --\n4,6,11\n", 1)})
+	g.Write(map[string]string{archive: strings.Replace(string(data), was, fmt.Sprintf("-- %s --\n4,6,11\n", calcStdout), 1)})
 	page, m := serve(t, g, "HEAD")
 	if m.Changes == nil {
 		t.Fatal("the view of the change has no changes")
@@ -1736,7 +1772,7 @@ func TestEntryOpensRow(t *testing.T) {
 	}
 	click := func(test string) {
 		t.Helper()
-		eval[bool](t, ctx, `(`+under+`(`+row+`, `+strconv.Itoa(slices.Index(m.Matrix.Tests, test))+`).click(), true)`)
+		eval[bool](t, ctx, `(`+under+`(`+row+`, `+strconv.Itoa(slices.Index(m.Matrix.Tests, goTest(test)))+`).click(), true)`)
 	}
 	handle := func() {
 		t.Helper()
@@ -1950,19 +1986,21 @@ func TestCrossCheckGroups(t *testing.T) {
 		divide = "step11/testdata/sheet/divide.txtar"
 		prices = "step11/testdata/sheet/prices.txtar"
 	)
+	imp, calc, parse, format, resolve, evaluate := goTest("import"), goTest("calc"), goTest("parse"), goTest("format"), goTest("resolve"), goTest("evaluate")
+	th := func(test string) string { return fmt.Sprintf("test %s", test) }
 	tests := slices.Clone(m.Matrix.Tests)
-	if want := []string{"import", "calc", "parse", "format", "resolve", "evaluate"}; !slices.Equal(tests, want) {
+	if want := []string{imp, calc, parse, format, resolve, evaluate}; !slices.Equal(tests, want) {
 		t.Fatalf("the matrix's tests are %q, want %q", tests, want)
 	}
 	m.CrossChecks = []view.CrossCheck{{
 		Name: "twins", Description: view.Text{{Text: "Each test commits its twin's files."}}, Package: "step11",
 		Tests: []string{"*-twin", "*"}, Files: []string{},
 		Groups: []view.CrossCheckGroup{
-			{Tests: []string{"calc", "parse"}, Inputs: []view.CrossCheckInput{
+			{Tests: []string{calc, parse}, Inputs: []view.CrossCheckInput{
 				{Input: "sheet/divide", Standing: "differs", Detail: []string{"values.txt"}},
 				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
 			}},
-			{Tests: []string{"format", "resolve"}, Inputs: []view.CrossCheckInput{
+			{Tests: []string{format, resolve}, Inputs: []view.CrossCheckInput{
 				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
 			}},
 		},
@@ -1972,7 +2010,7 @@ func TestCrossCheckGroups(t *testing.T) {
 
 	lines := eval[map[string][]string](t, ctx, `Object.fromEntries([...document.querySelectorAll('#matrix th.test')].map(th => [th.querySelector('button.name').textContent, [...th.querySelectorAll('.crosscheck')].map(x => x.textContent)]))`)
 	const first, second = "cross-check twins = 1 ≠ 1", "cross-check twins = 1"
-	for test, want := range map[string][]string{"import": {}, "calc": {first}, "parse": {first}, "format": {second}, "resolve": {second}, "evaluate": {}} {
+	for test, want := range map[string][]string{imp: {}, calc: {first}, parse: {first}, format: {second}, resolve: {second}, evaluate: {}} {
 		if got := lines[test]; !slices.Equal(got, want) {
 			t.Errorf("under %s's name, the cross-checks are %q, want %q", test, got, want)
 		}
@@ -1994,7 +2032,10 @@ func TestCrossCheckGroups(t *testing.T) {
 			}).join(' ');
 		})()`)
 	}
-	for archive, want := range map[string]string{prices: "calc:= parse:= format:= resolve:= evaluate:", divide: "calc:≠ parse:≠ format: resolve: evaluate:"} {
+	for archive, want := range map[string]string{
+		prices: fmt.Sprintf("%s:= %s:= %s:= %s:= %s:", calc, parse, format, resolve, evaluate),
+		divide: fmt.Sprintf("%s:≠ %s:≠ %s: %s: %s:", calc, parse, format, resolve, evaluate),
+	} {
 		if got := signs(archive); got != want {
 			t.Errorf("in %s's row, the signs are %q, want %q", archive, got, want)
 		}
@@ -2006,16 +2047,16 @@ func TestCrossCheckGroups(t *testing.T) {
 			return [...document.querySelectorAll('#matrix .lk-on')].map(x => x.tagName === 'TH' ? 'test ' + x.querySelector('button.name').textContent : names[Number(x.dataset.rc.split(',')[1])]);
 		})()`)
 	}
-	if got, want := outlined(entry(prices, "calc")), []string{"test calc", "test parse", "calc", "parse"}; !slices.Equal(got, want) {
+	if got, want := outlined(entry(prices, calc)), []string{th(calc), th(parse), calc, parse}; !slices.Equal(got, want) {
 		t.Errorf("with the pointer over calc's entry of prices, the page outlines %q, want calc's group alone, %q", got, want)
 	}
-	if got, want := outlined(entry(prices, "resolve")), []string{"test format", "test resolve", "format", "resolve"}; !slices.Equal(got, want) {
+	if got, want := outlined(entry(prices, resolve)), []string{th(format), th(resolve), format, resolve}; !slices.Equal(got, want) {
 		t.Errorf("with the pointer over resolve's entry of prices, the page outlines %q, want resolve's group alone, %q", got, want)
 	}
-	for _, test := range []string{"calc", "format"} {
+	for _, test := range []string{calc, format} {
 		do(t, ctx, chromedp.Click(`#matrix th.test:has(button.name[data-pop='["test","`+test+`"]']) .crosscheck button.name`))
 		got := eval[map[string]string](t, ctx, `Object.fromEntries([...document.querySelectorAll('#pop dt')].map(dt => [dt.textContent, dt.nextElementSibling.textContent]))`)
-		want := map[string]string{"patterns": "*-twin, *", "tests": map[string]string{"calc": "calc, parse", "format": "format, resolve"}[test]}
+		want := map[string]string{"patterns": "*-twin, *", "tests": map[string]string{calc: fmt.Sprintf("%s, %s", calc, parse), format: fmt.Sprintf("%s, %s", format, resolve)}[test]}
 		if got["patterns"] != want["patterns"] || got["tests"] != want["tests"] {
 			t.Errorf("the popover of the cross-check under %s's name says %q, want the patterns %q and the tests %q", test, got, want["patterns"], want["tests"])
 		}
@@ -2072,25 +2113,28 @@ func TestCrossCheckSigns(t *testing.T) {
 
 	// same is over two tests of different test groups, with three tests
 	// between them. also is over three tests, one of which same names.
+	imp, calc, parse, format, resolve, evaluate := goTest("import"), goTest("calc"), goTest("parse"), goTest("format"), goTest("resolve"), goTest("evaluate")
+	th := func(test string) string { return fmt.Sprintf("test %s", test) }
 	tests := slices.Clone(m.Matrix.Tests)
-	if want := []string{"import", "calc", "parse", "format", "resolve", "evaluate"}; !slices.Equal(tests, want) {
+	if want := []string{imp, calc, parse, format, resolve, evaluate}; !slices.Equal(tests, want) {
 		t.Fatalf("the matrix's tests are %q, want %q", tests, want)
 	}
+	looped := fmt.Sprintf("sheet/divide/%s", archive.PerturbationID("looped", lang.Go))
 	m.CrossChecks = []view.CrossCheck{
 		{
 			Name: "same", Description: view.Text{{Text: "calc and evaluate commit the same files."}}, Package: "step11",
 			Tests: []string{"evaluate", "calc"}, Files: []string{},
-			Groups: []view.CrossCheckGroup{{Tests: []string{"evaluate", "calc"}, Inputs: []view.CrossCheckInput{
+			Groups: []view.CrossCheckGroup{{Tests: []string{evaluate, calc}, Inputs: []view.CrossCheckInput{
 				{Input: "sheet/blank", Standing: "agrees", Detail: []string{}},
 				{Input: "sheet/divide", Standing: "agrees", Detail: []string{}},
-				{Input: "sheet/divide/perturbation/looped", Standing: "differs", Detail: []string{"values.txt"}},
-				{Input: "sheet/loop", Standing: "unpaired", Detail: []string{"evaluate"}},
+				{Input: looped, Standing: "differs", Detail: []string{"values.txt"}},
+				{Input: "sheet/loop", Standing: "unpaired", Detail: []string{evaluate}},
 			}}},
 		},
 		{
 			Name: "also", Description: view.Text{{Text: "calc, format and resolve print the same values."}}, Package: "step11",
 			Tests: []string{"calc", "format", "resolve"}, Files: []string{"values.txt"},
-			Groups: []view.CrossCheckGroup{{Tests: []string{"calc", "format", "resolve"}, Inputs: []view.CrossCheckInput{
+			Groups: []view.CrossCheckGroup{{Tests: []string{calc, format, resolve}, Inputs: []view.CrossCheckInput{
 				{Input: "sheet/divide", Standing: "differs", Detail: []string{"values.txt"}},
 				{Input: "sheet/prices", Standing: "agrees", Detail: []string{}},
 			}}},
@@ -2105,7 +2149,7 @@ func TestCrossCheckSigns(t *testing.T) {
 	// Each test's header has its cross-checks, and no other's.
 	lines := eval[map[string][]string](t, ctx, `Object.fromEntries([...document.querySelectorAll('#matrix th.test')].map(th => [th.querySelector('button.name').textContent, [...th.querySelectorAll('.crosscheck')].map(x => x.textContent)]))`)
 	const same, also = "cross-check same = 2 ≠ 1 ? 1", "cross-check also = 1 ≠ 1"
-	for test, want := range map[string][]string{"import": {}, "calc": {same, also}, "parse": {}, "format": {also}, "resolve": {also}, "evaluate": {same}} {
+	for test, want := range map[string][]string{imp: {}, calc: {same, also}, parse: {}, format: {also}, resolve: {also}, evaluate: {same}} {
 		if got := lines[test]; !slices.Equal(got, want) {
 			t.Errorf("under %s's name, the cross-checks are %q, want %q", test, got, want)
 		}
@@ -2151,11 +2195,11 @@ func TestCrossCheckSigns(t *testing.T) {
 		row           int
 		want          string
 	}{
-		{"an input with a variant that differs under one cross-check, and that differs under the other", divide, 0, "calc:≠≠ parse: format:≠ resolve:≠ evaluate:≠"},
-		{"an input that is unpaired", loop, 0, "calc:? parse: format: resolve: evaluate:?"},
-		{"an input that one cross-check covers", prices, 0, "calc:= parse: format:= resolve:= evaluate:"},
-		{"an input whose entries under three tests show as one", blank, 0, "calc:= parse: format+resolve+evaluate:="},
-		{"an input no cross-check covers", stray, 0, "calc: parse: format+resolve+evaluate:"},
+		{"an input with a variant that differs under one cross-check, and that differs under the other", divide, 0, fmt.Sprintf("%s:≠≠ %s: %s:≠ %s:≠ %s:≠", calc, parse, format, resolve, evaluate)},
+		{"an input that is unpaired", loop, 0, fmt.Sprintf("%s:? %s: %s: %s: %s:?", calc, parse, format, resolve, evaluate)},
+		{"an input that one cross-check covers", prices, 0, fmt.Sprintf("%s:= %s: %s:= %s:= %s:", calc, parse, format, resolve, evaluate)},
+		{"an input whose entries under three tests show as one", blank, 0, fmt.Sprintf("%s:= %s: %s+%s+%s:=", calc, parse, format, resolve, evaluate)},
+		{"an input no cross-check covers", stray, 0, fmt.Sprintf("%s: %s: %s+%s+%s:", calc, parse, format, resolve, evaluate)},
 	} {
 		if got := signs(tt.archive, tt.row); got != tt.want {
 			t.Errorf("%s: the signs are %q, want %q", tt.what, got, tt.want)
@@ -2167,10 +2211,10 @@ func TestCrossCheckSigns(t *testing.T) {
 		row  int
 		want string
 	}{
-		{"the input's row, over its variants", 0, "calc:≠≠ parse: format:≠ resolve:≠ evaluate:≠"},
-		{"the base, which agrees under one cross-check and differs under the other", 1, "calc:=≠ parse: format:≠ resolve:≠ evaluate:="},
-		{"the variant that differs", 2, "calc:≠ parse: format: resolve: evaluate:≠"},
-		{"a variant no cross-check covers", 3, "calc: parse: format: resolve: evaluate:"},
+		{"the input's row, over its variants", 0, fmt.Sprintf("%s:≠≠ %s: %s:≠ %s:≠ %s:≠", calc, parse, format, resolve, evaluate)},
+		{"the base, which agrees under one cross-check and differs under the other", 1, fmt.Sprintf("%s:=≠ %s: %s:≠ %s:≠ %s:=", calc, parse, format, resolve, evaluate)},
+		{"the variant that differs", 2, fmt.Sprintf("%s:≠ %s: %s: %s: %s:≠", calc, parse, format, resolve, evaluate)},
+		{"a variant no cross-check covers", 3, fmt.Sprintf("%s: %s: %s: %s: %s:", calc, parse, format, resolve, evaluate)},
 	} {
 		if got := signs(divide, tt.row); got != tt.want {
 			t.Errorf("%s: the signs are %q, want %q", tt.what, got, tt.want)
@@ -2190,6 +2234,7 @@ func TestCrossCheckSigns(t *testing.T) {
 				: row(x.parentElement) + ' × ' + names[Number(x.dataset.rc.split(',')[1])] + ' ' + standing(x) + line(x));
 		})()`)
 	}
+	cell := func(row, test, how string) string { return fmt.Sprintf("%s × %s %s", row, test, how) }
 	point := func(what, js string, want []string) {
 		t.Helper()
 		eval[bool](t, ctx, `(`+js+`).dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))`)
@@ -2200,30 +2245,30 @@ func TestCrossCheckSigns(t *testing.T) {
 	entry := func(archive string, n int, test string) string {
 		return under + `(` + rowJS(archive, n) + `, ` + at(test) + `)`
 	}
-	point("calc's entry of loop, which one cross-check covers", entry(loop, 0, "calc"),
-		[]string{"test calc", "test evaluate", "loop × calc unpaired", "loop × evaluate unpaired"})
+	point("calc's entry of loop, which one cross-check covers", entry(loop, 0, calc),
+		[]string{th(calc), th(evaluate), cell("loop", calc, "unpaired"), cell("loop", evaluate, "unpaired")})
 	point("the corner, which is of no cross-check", `document.querySelector('#matrix th.corner')`, []string{})
-	point("calc's entry of divide, which both cross-checks cover", entry(divide, 0, "calc"),
-		[]string{"test calc", "test format dashed", "test resolve dashed", "test evaluate", "divide × calc differs", "divide × format differs dashed", "divide × resolve differs dashed", "divide × evaluate differs"})
-	point("the second sign of calc's entry of divide", entry(divide, 0, "calc")+`.querySelectorAll('.lk')[1]`,
-		[]string{"test calc dashed", "test format dashed", "test resolve dashed", "divide × calc differs dashed", "divide × format differs dashed", "divide × resolve differs dashed"})
-	point("calc's entry of divide's base, which agrees under one cross-check and differs under the other", entry(divide, 1, "calc"),
-		[]string{"test calc", "test format dashed", "test resolve dashed", "test evaluate", "base × calc agrees", "base × format differs dashed", "base × resolve differs dashed", "base × evaluate agrees"})
+	point("calc's entry of divide, which both cross-checks cover", entry(divide, 0, calc),
+		[]string{th(calc), th(format) + " dashed", th(resolve) + " dashed", th(evaluate), cell("divide", calc, "differs"), cell("divide", format, "differs dashed"), cell("divide", resolve, "differs dashed"), cell("divide", evaluate, "differs")})
+	point("the second sign of calc's entry of divide", entry(divide, 0, calc)+`.querySelectorAll('.lk')[1]`,
+		[]string{th(calc) + " dashed", th(format) + " dashed", th(resolve) + " dashed", cell("divide", calc, "differs dashed"), cell("divide", format, "differs dashed"), cell("divide", resolve, "differs dashed")})
+	point("calc's entry of divide's base, which agrees under one cross-check and differs under the other", entry(divide, 1, calc),
+		[]string{th(calc), th(format) + " dashed", th(resolve) + " dashed", th(evaluate), cell("base", calc, "agrees"), cell("base", format, "differs dashed"), cell("base", resolve, "differs dashed"), cell("base", evaluate, "agrees")})
 	// The outline is drawn as its classes say: in the color of the
 	// entry's sign, and dashed for the second cross-check.
 	if got, want := eval[[]bool](t, ctx, `(() => {
 		const css = (x, p) => getComputedStyle(x)[p];
-		const calc = `+entry(divide, 1, "calc")+`, format = `+entry(divide, 1, "format")+`;
+		const calc = `+entry(divide, 1, calc)+`, format = `+entry(divide, 1, format)+`;
 		return [css(calc, 'outlineColor') === css(calc.querySelector('.lk-agrees'), 'color'), css(calc, 'outlineStyle') === 'solid',
 			css(format, 'outlineColor') === css(format.querySelector('.lk-differs'), 'color'), css(format, 'outlineStyle') === 'dashed'];
 	})()`), []bool{true, true, true, true}; !slices.Equal(got, want) {
 		t.Errorf("calc's entry of the base is outlined in its sign's color with a solid line, and format's in its sign's color with a dashed line: %v, want %v", got, want)
 	}
-	point("the entry of blank under three tests", entry(blank, 0, "evaluate"),
-		[]string{"test calc", "test evaluate", "blank × calc agrees", "blank × format agrees"})
+	point("the entry of blank under three tests", entry(blank, 0, evaluate),
+		[]string{th(calc), th(evaluate), cell("blank", calc, "agrees"), cell("blank", format, "agrees")})
 	point("the corner", `document.querySelector('#matrix th.corner')`, []string{})
-	eval[bool](t, ctx, `(`+entry(loop, 0, "evaluate")+`.focus(), true)`)
-	if got, want := outlined(), []string{"test calc", "test evaluate", "loop × calc unpaired", "loop × evaluate unpaired"}; !slices.Equal(got, want) {
+	eval[bool](t, ctx, `(`+entry(loop, 0, evaluate)+`.focus(), true)`)
+	if got, want := outlined(), []string{th(calc), th(evaluate), cell("loop", calc, "unpaired"), cell("loop", evaluate, "unpaired")}; !slices.Equal(got, want) {
 		t.Errorf("with the keyboard's focus on evaluate's entry of loop, the page outlines %q, want %q", got, want)
 	}
 	eval[bool](t, ctx, `document.querySelector('#matrix th.test[data-lk="0"] .crosscheck').dispatchEvent(new MouseEvent('mouseover', {bubbles: true}))`)
@@ -2234,7 +2279,7 @@ func TestCrossCheckSigns(t *testing.T) {
 	// The cross-check's name opens its popover.
 	do(t, ctx, chromedp.Click(`#matrix th.test[data-lk="0"] .crosscheck button.name`))
 	got := eval[[]string](t, ctx, `[...document.querySelectorAll('#pop h3, #pop ul.drill li')].map(x => x.textContent)`)
-	want := []string{"same cross-check", "≠ sheet/divide/perturbation/looped in values.txtevaluate calc", "? sheet/loop no case under evaluate"}
+	want := []string{"same cross-check", fmt.Sprintf("≠ %s in values.txt%s %s", looped, evaluate, calc), fmt.Sprintf("? sheet/loop no case under %s", evaluate)}
 	if !slices.Equal(got, want) {
 		t.Errorf("the cross-check's popover lists %q, want %q", got, want)
 	}
@@ -2246,12 +2291,12 @@ func TestCrossCheckSigns(t *testing.T) {
 	crossCheckLines := func() []string {
 		return eval[[]string](t, ctx, `[...document.querySelectorAll('#case .chead .dim')].filter(x => /^cross-checks?$/.test(x.querySelector('.lab').textContent)).flatMap(x => ['section ' + x.querySelector('.lab').textContent, ...[...x.querySelectorAll('.val .cl')].map(c => c.textContent)])`)
 	}
-	eval[bool](t, ctx, `(`+entry(divide, 1, "calc")+`.click(), true)`)
-	if got, want := crossCheckLines(), []string{"section cross-checks", "= same the same files as evaluate", "≠ also values.txt differs among this test and format, resolve"}; !slices.Equal(got, want) {
+	eval[bool](t, ctx, `(`+entry(divide, 1, calc)+`.click(), true)`)
+	if got, want := crossCheckLines(), []string{"section cross-checks", fmt.Sprintf("= same the same files as %s", evaluate), fmt.Sprintf("≠ also values.txt differs among this test and %s, %s", format, resolve)}; !slices.Equal(got, want) {
 		t.Errorf("the panel of calc's case of the base has the cross-check lines %q, want %q", got, want)
 	}
 	do(t, ctx, chromedp.Click(`#case .chead .dim .val button.link[data-open]`))
-	if got, want := crossCheckLines(), []string{"section cross-checks", "= same the same files as calc"}; !slices.Equal(got, want) {
+	if got, want := crossCheckLines(), []string{"section cross-checks", fmt.Sprintf("= same the same files as %s", calc)}; !slices.Equal(got, want) {
 		t.Errorf("after a click on evaluate in the cross-check's line, the panel has the cross-check lines %q, want those of evaluate's case, %q", got, want)
 	}
 }
@@ -2335,8 +2380,8 @@ func TestStageWords(t *testing.T) {
 		input, test string
 		want        [][2]string
 	}{
-		{"csv/prices", "evaluate", [][2]string{{"in", "input"}, {"via/import", "file converter"}, {"out/parse", "value converter"}, {"out/resolve", "value converter"}, {"out/evaluate", "test"}}},
-		{"csv/prices", "import", [][2]string{{"in", "input"}, {"via/import", "file converter"}, {"out/import", "file converter’s own"}}},
+		{"csv/prices", "evaluate", [][2]string{{"in", "input"}, {viaStage("import"), "file converter"}, {outStage("parse"), "value converter"}, {outStage("resolve"), "value converter"}, {outStage("evaluate"), "test"}}},
+		{"csv/prices", "import", [][2]string{{"in", "input"}, {viaStage("import"), "file converter"}, {outStage("import"), "file converter’s own"}}},
 	} {
 		open(ctx, page, m, tt.input, tt.test)
 		if got := eval[[][2]string](t, ctx, rail); !slices.Equal(got, tt.want) {
@@ -2378,17 +2423,17 @@ func TestStageWords(t *testing.T) {
 		t.Fatal(err)
 	}
 	const wrapped = "step11/testdata/csv/wrapped.txtar"
-	marked := strings.Replace(string(read(wrapped)), "-- flaws --\n", "-- gaps --\nevaluate Stopped at parse. Waits on sheets#1.\n-- flaws --\n", 1)
+	marked := strings.Replace(string(read(wrapped)), "-- flaws --\n", "-- gaps --\nevaluate/go Stopped at parse. Waits on sheets#1.\n-- flaws --\n", 1)
 	if marked == string(read(wrapped)) {
 		t.Fatalf("%s has no flaws section to put the gap before", wrapped)
 	}
 	g.Write(map[string]string{"step11/cli/testdata/hypercase.json": string(data) + "\n", wrapped: marked})
 	page, m = serve(t, g, "")
-	if i := slices.IndexFunc(m.Tests, func(x view.Test) bool { return x.Name == "import" }); i < 0 || !m.Tests[i].Conflict {
+	if i := slices.IndexFunc(m.Tests, func(x view.Test) bool { return x.Name == goTest("import") }); i < 0 || !m.Tests[i].Conflict {
 		t.Fatalf("with two packages owning import, the model doesn't record a conflict over it")
 	}
 	open(ctx, page, m, "csv/prices", "import")
-	if got, want := eval[[][2]string](t, ctx, rail), [][2]string{{"in", "input"}, {"out/import", "converter"}}; !slices.Equal(got, want) {
+	if got, want := eval[[][2]string](t, ctx, rail), [][2]string{{"in", "input"}, {outStage("import"), "converter"}}; !slices.Equal(got, want) {
 		t.Errorf("with import claimed twice, csv/prices#import's rail names its stages %q, want %q", got, want)
 	}
 

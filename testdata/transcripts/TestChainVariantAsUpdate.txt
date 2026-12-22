@@ -1,9 +1,9 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
@@ -50,21 +50,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/perturbation/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder/go
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/perturbation/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder/go
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/perturbation/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder/go
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -83,12 +83,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -98,65 +98,65 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
 PASS
 $ edit testdata/export/prices.txtar  # louder's committed inputs have an import/error louder doesn't make, and import's error is committed
 $ go test  # chain
-    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
-    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/go/error.txt, records the error.
+    export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         louder's variant of the base differs from its committed inputs:
-        perturbation/louder/in/import/error is no longer made
+        perturbation/louder/go/in/import/error is no longer made
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        perturbation/louder/out/evaluate/outcome differs (-golden +got):
+        perturbation/louder/go/out/evaluate/go/outcome differs (-golden +got):
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
-        perturbation/louder/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-        perturbation/louder/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           an error, and the input states none of unterminated: import: line 1: unclosed quote
         The variant states what louder gives, and each flaw it keeps that the base states. Here, that is nothing.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
-        perturbation/louder/via/import/evaluate/out/values.txt is recorded, and import has no product for the input in this run.
+        perturbation/louder/go/via/import/go/evaluate/out/values.txt is recorded, and import has no product for the input in this run.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still make the file: delete nothing by hand before it has run.
-        perturbation/louder/via/import/quote/A1 is recorded, and import has no product for the input in this run.
+        perturbation/louder/go/via/import/go/quote/A1 is recorded, and import has no product for the input in this run.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still make the file: delete nothing by hand before it has run.
-        perturbation/louder/via/import/quote/B1 is recorded, and import has no product for the input in this run.
+        perturbation/louder/go/via/import/go/quote/B1 is recorded, and import has no product for the input in this run.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still make the file: delete nothing by hand before it has run.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        perturbation/louder/out/list/outcome differs (-golden +got):
+        perturbation/louder/go/out/list/go/outcome differs (-golden +got):
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
-        perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-        perturbation/louder/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        perturbation/louder/out/parse/outcome differs (-golden +got):
+        perturbation/louder/go/out/parse/go/outcome differs (-golden +got):
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
-        perturbation/louder/out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        perturbation/louder/out/resolve/outcome differs (-golden +got):
+        perturbation/louder/go/out/resolve/go/outcome differs (-golden +got):
         - passed
         + stopped import
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. What it writes for the case, if anything, is its run's.
-        perturbation/louder/out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs resolve: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive. Delete nothing by hand before it has run.
     what ran, in order:
         parse ran on empty
@@ -200,21 +200,21 @@ $ go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/perturbation/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder/go
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/perturbation/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder/go
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/perturbation/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder/go
         --- FAIL: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -233,12 +233,12 @@ $ go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- FAIL: TestCorpus/export/prices/perturbation/louder
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/import
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/list
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/parse
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/resolve
+            --- FAIL: TestCorpus/export/prices/perturbation/louder/go
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/import
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/list
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -250,10 +250,10 @@ FAIL
 $ edit testdata/export/prices.txtar  # import's error deleted by hand
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/unclosed: converting stopped at import, on parse's path, where the converter returned an error, so it has no product for the input.
@@ -300,21 +300,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/perturbation/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder/go
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/perturbation/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder/go
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/perturbation/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder/go
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -333,12 +333,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -349,29 +349,29 @@ PASS
 $ edit testdata/export/prices.txtar  # import now errs on the base, which says so, and so louder's variant
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         list: Lists the files of the script's input view, with their bytes.
-        out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         parse: Parses the script, as its parse/ tree says.
-        out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
+        out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
+        out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
@@ -379,43 +379,43 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        variant/doubled/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        variant/doubled/out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        variant/doubled/out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         list: Lists the files of the script's input view, with their bytes.
-        variant/doubled/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        variant/doubled/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        variant/doubled/out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         parse: Parses the script, as its parse/ tree says.
-        variant/doubled/out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
+        variant/doubled/out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        variant/doubled/out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
+        variant/doubled/out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        perturbation/louder/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        perturbation/louder/go/out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/louder/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        perturbation/louder/go/out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        perturbation/louder/go/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/louder/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        perturbation/louder/go/out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        perturbation/louder/out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
+        perturbation/louder/go/out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        perturbation/louder/out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
+        perturbation/louder/go/out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         import ran
@@ -447,21 +447,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/perturbation/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder/go
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/perturbation/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder/go
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/perturbation/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder/go
         --- FAIL: TestCorpus/export/prices
             --- FAIL: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -480,12 +480,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
                 --- FAIL: TestCorpus/export/prices/variant/doubled/list
                 --- FAIL: TestCorpus/export/prices/variant/doubled/parse
                 --- FAIL: TestCorpus/export/prices/variant/doubled/resolve
-            --- FAIL: TestCorpus/export/prices/perturbation/louder
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/list
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/parse
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/resolve
+            --- FAIL: TestCorpus/export/prices/perturbation/louder/go
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/list
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -496,85 +496,85 @@ FAIL
 [exit 1]
 $ edit testdata/export/prices.txtar  # a stale delete hides the import/error louder makes
 $ go test  # chain
-    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
-    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/error.txt, records the error.
-    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
+    export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/export/looped.txtar, out/resolve/go/error.txt, records the error.
+    export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/error.txt, which a normal run reads.
+        out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/error.txt, which a normal run reads.
+        out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         list: Lists the files of the script's input view, with their bytes.
-        out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, out/import/error.txt, which a normal run reads.
+        out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has a committed error, out/import/error.txt, which a normal run reads.
+        out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has a committed error, out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         parse: Parses the script, as its parse/ tree says.
-        out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has a committed error, out/import/error.txt, which a normal run reads.
+        out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has a committed error, out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has a committed error, out/import/error.txt, which a normal run reads.
+        out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has a committed error, out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
-    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on list's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on parse's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
+    export/prices/variant/unclosed: converting stopped at import, on resolve's path, where testdata/export/prices.txtar, variant/unclosed/out/import/go/error.txt, records the converter's error.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        variant/doubled/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/doubled/out/import/error.txt, which a normal run reads.
+        variant/doubled/out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/doubled/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/doubled/out/import/error.txt, which a normal run reads.
+        variant/doubled/out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/doubled/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         list: Lists the files of the script's input view, with their bytes.
-        variant/doubled/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, variant/doubled/out/import/error.txt, which a normal run reads.
+        variant/doubled/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, variant/doubled/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has a committed error, variant/doubled/out/import/error.txt, which a normal run reads.
+        variant/doubled/out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has a committed error, variant/doubled/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         parse: Parses the script, as its parse/ tree says.
-        variant/doubled/out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has a committed error, variant/doubled/out/import/error.txt, which a normal run reads.
+        variant/doubled/out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has a committed error, variant/doubled/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        variant/doubled/out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has a committed error, variant/doubled/out/import/error.txt, which a normal run reads.
+        variant/doubled/out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has a committed error, variant/doubled/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         louder's variant of the base differs from its committed inputs:
-        perturbation/louder/delete is no longer made
+        perturbation/louder/go/delete is no longer made
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        perturbation/louder/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/louder/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         import: Imports the export as a script, as its import/ tree says.
         import failed:
           no error, and the input states one of unterminated
         The variant states what louder gives, and each flaw it keeps that the base states. Here, that is unterminated.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Run it, fix what it reports, and read the diff before committing.
-        perturbation/louder/out/import/error.txt records an error, but the run has none.
+        perturbation/louder/go/out/import/go/error.txt records an error, but the run has none.
         FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/louder/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        perturbation/louder/out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        perturbation/louder/out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.
+        perturbation/louder/go/out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         parse ran on empty
@@ -607,21 +607,21 @@ $ go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/perturbation/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder/go
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/perturbation/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder/go
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/perturbation/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder/go
         --- FAIL: TestCorpus/export/prices
             --- FAIL: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -640,12 +640,12 @@ $ go test  # chain
                 --- FAIL: TestCorpus/export/prices/variant/doubled/list
                 --- FAIL: TestCorpus/export/prices/variant/doubled/parse
                 --- FAIL: TestCorpus/export/prices/variant/doubled/resolve
-            --- FAIL: TestCorpus/export/prices/perturbation/louder
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/import
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/list
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/parse
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/resolve
+            --- FAIL: TestCorpus/export/prices/perturbation/louder/go
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/import
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/list
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -656,29 +656,29 @@ FAIL
 [exit 1]
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    export/empty/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/empty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/looped: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input.
-    export/looped/perturbation/louder: louder declines the base: the base states circular, which louder neither gives nor keeps
-    export/names/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/looped/perturbation/louder/go: louder declines the base: the base states circular, which louder neither gives nor keeps
+    export/names/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         list: Lists the files of the script's input view, with their bytes.
-        out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         parse: Parses the script, as its parse/ tree says.
-        out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
+        out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
+        out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/unclosed: converting stopped at import, on evaluate's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/unclosed: converting stopped at import, on list's path, where the converter returned an error, so it has no product for the input.
@@ -686,43 +686,43 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
     export/prices/variant/unclosed: converting stopped at import, on resolve's path, where the converter returned an error, so it has no product for the input.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        variant/doubled/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        variant/doubled/out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        variant/doubled/out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         list: Lists the files of the script's input view, with their bytes.
-        variant/doubled/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        variant/doubled/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        variant/doubled/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        variant/doubled/out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         parse: Parses the script, as its parse/ tree says.
-        variant/doubled/out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
+        variant/doubled/out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        variant/doubled/out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
+        variant/doubled/out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
         If the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
-        perturbation/louder/out/evaluate/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        perturbation/louder/go/out/evaluate/go/inputs is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/louder/out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
+        perturbation/louder/go/out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         list: Lists the files of the script's input view, with their bytes.
-        perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        perturbation/louder/go/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-        perturbation/louder/out/list/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
+        perturbation/louder/go/out/list/go/inputs is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         parse: Parses the script, as its parse/ tree says.
-        perturbation/louder/out/parse/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
+        perturbation/louder/go/out/parse/go/inputs is recorded, and converting stopped at import, on parse's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
-    export/prices/perturbation/louder: Uppercases every file under import/out/evaluate/out/.
+    export/prices/perturbation/louder/go: Uppercases every file under import/out/evaluate/out/.
         resolve: Resolves the parsed script, as its resolve/ tree says.
-        perturbation/louder/out/resolve/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
+        perturbation/louder/go/out/resolve/go/inputs is recorded, and converting stopped at import, on resolve's path, where the converter has no product for the input.
         If the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.
     what ran, in order:
         import ran
@@ -754,21 +754,21 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
             --- PASS: TestCorpus/export/empty/list
             --- PASS: TestCorpus/export/empty/parse
             --- PASS: TestCorpus/export/empty/resolve
-            --- SKIP: TestCorpus/export/empty/perturbation/louder
+            --- SKIP: TestCorpus/export/empty/perturbation/louder/go
         --- PASS: TestCorpus/export/looped
             --- SKIP: TestCorpus/export/looped/evaluate
             --- PASS: TestCorpus/export/looped/import
             --- PASS: TestCorpus/export/looped/list
             --- PASS: TestCorpus/export/looped/parse
             --- PASS: TestCorpus/export/looped/resolve
-            --- SKIP: TestCorpus/export/looped/perturbation/louder
+            --- SKIP: TestCorpus/export/looped/perturbation/louder/go
         --- PASS: TestCorpus/export/names
             --- PASS: TestCorpus/export/names/evaluate
             --- PASS: TestCorpus/export/names/import
             --- PASS: TestCorpus/export/names/list
             --- PASS: TestCorpus/export/names/parse
             --- PASS: TestCorpus/export/names/resolve
-            --- SKIP: TestCorpus/export/names/perturbation/louder
+            --- SKIP: TestCorpus/export/names/perturbation/louder/go
         --- FAIL: TestCorpus/export/prices
             --- FAIL: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/import
@@ -787,12 +787,12 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain
                 --- FAIL: TestCorpus/export/prices/variant/doubled/list
                 --- FAIL: TestCorpus/export/prices/variant/doubled/parse
                 --- FAIL: TestCorpus/export/prices/variant/doubled/resolve
-            --- FAIL: TestCorpus/export/prices/perturbation/louder
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/list
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/parse
-                --- FAIL: TestCorpus/export/prices/perturbation/louder/resolve
+            --- FAIL: TestCorpus/export/prices/perturbation/louder/go
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/list
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- FAIL: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate

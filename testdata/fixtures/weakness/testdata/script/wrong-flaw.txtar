@@ -3,10 +3,10 @@ A1 and B1 refer to each other, and the input states the wrong one of the two fla
 A1 -> B1 -> A1: cycle
 -- flaws --
 dangling
--- out/echo/error.txt --
+-- out/echo/go/error.txt --
 A1 -> B1 -> A1: cycle
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
 reads dangling

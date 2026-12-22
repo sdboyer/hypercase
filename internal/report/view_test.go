@@ -14,6 +14,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/view"
@@ -35,13 +36,13 @@ func endStateTests() []view.Test {
 		conflict bool
 	}{{view.Suite, false}, {view.Converter, false}, {view.Suite, true}, {"", false}} {
 		for _, outputs := range [][]view.Output{nil, {{Pattern: "error.txt"}}, {{Pattern: "*.txt"}}, {{Pattern: "values.txt"}}} {
-			for _, paths := range [][]view.Path{nil, {{Corpus: "a", Converters: []string{}}}, {{Corpus: "a", Converters: []string{"r", "q", "p"}}, {Corpus: "b", Converters: []string{"p"}}}} {
+			for _, paths := range [][]view.Path{nil, {{Corpus: "a", Converters: []string{}}}, {{Corpus: "a", Converters: []string{"r/go", "q/go", "p/go"}}, {Corpus: "b", Converters: []string{"p/go"}}}} {
 				probes := []*bool{nil}
 				if kind.kind == view.Suite && !kind.conflict {
 					probes = []*bool{new(true), new(false)}
 				}
 				for _, probe := range probes {
-					tests = append(tests, view.Test{Name: "c", Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths, Probe: probe})
+					tests = append(tests, view.Test{Name: "c/go", ID: archive.NewTestID("c", lang.Go), Kind: kind.kind, Conflict: kind.conflict, Outputs: outputs, Paths: paths, Probe: probe})
 				}
 			}
 		}
@@ -49,22 +50,28 @@ func endStateTests() []view.Test {
 	return tests
 }
 
-// endStateCases are one case of each outcome a test's cases take: each
-// state, passed and failed with no code, one and two, stopped at a
-// converter on a path and by one on none, and passed with no code and with
-// one twice over.
-var endStateCases = []view.Case{
-	{State: archive.Passed},
-	{State: archive.Passed},
-	{State: archive.Passed, Codes: []string{"S1"}},
-	{State: archive.Passed, Codes: []string{"S1"}},
-	{State: archive.Failed, Codes: []string{"S1", "S2"}},
-	{State: archive.Failed, Codes: []string{}},
-	{State: archive.Stopped, Codes: []string{}, Detail: "p"},
-	{State: archive.Stopped, Codes: []string{}, Detail: "z"},
-	{State: archive.Skipped, Codes: []string{}, Detail: "no formulas"},
-	{State: archive.Panicked, Codes: []string{}},
-}
+// endStateCases are one case of each outcome a test's cases take, each of
+// endStateTests' test: each state, passed and failed with no code, one and
+// two, stopped at a converter on a path and by one on none, and passed with
+// no code and with one twice over.
+var endStateCases = func() []view.Case {
+	cases := []view.Case{
+		{State: archive.Passed},
+		{State: archive.Passed},
+		{State: archive.Passed, Codes: []string{"S1"}},
+		{State: archive.Passed, Codes: []string{"S1"}},
+		{State: archive.Failed, Codes: []string{"S1", "S2"}},
+		{State: archive.Failed, Codes: []string{}},
+		{State: archive.Stopped, Codes: []string{}, Detail: "p"},
+		{State: archive.Stopped, Codes: []string{}, Detail: "z"},
+		{State: archive.Skipped, Codes: []string{}, Detail: "no formulas"},
+		{State: archive.Panicked, Codes: []string{}},
+	}
+	for i := range cases {
+		cases[i].Test, cases[i].TestID = "c/go", archive.NewTestID("c", lang.Go)
+	}
+	return cases
+}()
 
 // TestEndStatesGenerated: over each test of endStateTests, whether its
 // project supplies codes or not, and each subset of endStateCases, every
@@ -83,7 +90,7 @@ func TestEndStatesGenerated(t *testing.T) {
 	reaches := func(es view.EndState, kase view.Case) bool {
 		return es.State == kase.State &&
 			strings.Join(es.Codes, " ") == strings.Join(kase.Codes, " ") &&
-			(kase.State != archive.Stopped || es.Converter == kase.Detail)
+			(kase.State != archive.Stopped || es.Converter == archive.NewTestID(kase.Detail, lang.Go).String())
 	}
 	for _, c := range endStateTests() {
 		declared := c.Kind != "" && !c.Conflict
@@ -191,12 +198,14 @@ func TestConflictKind(t *testing.T) {
 	}
 	a := &registry.Registry{
 		Format:     registry.Format,
+		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
 		Converters: []registry.Converter{converter("mixed", false), converter("converted", true)},
 		Suites:     []registry.Suite{suite("mixed")},
 	}
 	b := &registry.Registry{
 		Format:     registry.Format,
+		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
 		Converters: []registry.Converter{converter("mixed", true)},
 		Suites:     []registry.Suite{suite("converted")},
@@ -209,7 +218,7 @@ func TestConflictKind(t *testing.T) {
 	}
 	tests, _ := viewTests(s, regs, func(string) view.Text { return nil })
 	for name, want := range map[string]string{"mixed": view.Suite, "converted": view.Converter} {
-		if c := tests[name]; !c.Conflict || c.Kind != want {
+		if c := tests[archive.NewTestID(name, lang.Go)]; !c.Conflict || c.Kind != want {
 			t.Errorf("%s: conflict %v, kind %s; want in conflict, a %s", name, c.Conflict, c.Kind, want)
 		}
 	}
@@ -228,30 +237,31 @@ func TestViewMisplacedGaps(t *testing.T) {
 	}
 	reg := &registry.Registry{
 		Format:     registry.Format,
+		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 		Suites:     []registry.Suite{suite("calc", "parse"), suite("format", "parse"), suite("evaluate", "parse")},
 	}
 	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
-		"-- gaps --\ncalc calc should take a sheet with no formulas\nformat format should run where parse fails\nevaluate evaluate is wrong\n" +
-		"-- out/calc/outcome --\nskipped no formulas\n" +
-		"-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n" +
-		"-- out/format/outcome --\nstopped parse\n"
+		"-- gaps --\ncalc/go calc should take a sheet with no formulas\nformat/go format should run where parse fails\nevaluate/go evaluate is wrong\n" +
+		"-- out/calc/go/outcome --\nskipped no formulas\n" +
+		"-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n" +
+		"-- out/format/go/outcome --\nstopped parse\n"
 	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := newModel(s, regs, s.linker())
-	want := map[string][2]bool{"calc": {true, false}, "format": {true, false}, "evaluate": {false, true}} // misplaced, known gap
+	want := map[string][2]bool{"calc/go": {true, false}, "format/go": {true, false}, "evaluate/go": {false, true}} // misplaced, known gap
 	for _, c := range m.Corpora[0].Rows[0].Cases {
 		if w := want[c.Test]; c.Misplaced != w[0] || c.KnownGap != w[1] {
 			t.Errorf("%s: misplaced %v, known gap %v; want %v, %v", c.Test, c.Misplaced, c.KnownGap, w[0], w[1])
 		}
 	}
 	for _, p := range []view.Problem{
-		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#calc"},
-		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format, and converting stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#format"},
+		{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line marks sheet/x under calc/go, and the test's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#calc/go"},
+		{Where: "testdata/sheet/x.txtar, gaps, line 2", Msg: "the line marks sheet/x under format/go, and converting stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.", Case: "sheet/x#format/go"},
 	} {
 		if !slices.Contains(m.Problems, p) {
 			t.Errorf("no problem %+v among %+v", p, m.Problems)
@@ -272,19 +282,20 @@ func TestMisplacedSharedGapsOrder(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := &registry.Registry{
 		Format:     registry.Format,
+		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 		Suites:     []registry.Suite{{Name: "format", Description: "Formats.", Consumes: "a.Parsed", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(true)}},
 	}
 	x := "A sheet.\n-- in/sheet/A1 --\n1\n" +
-		"-- gaps --\nformat format should take a sheet of one cell\nvariant/* format format should take a sheet of one cell\n" +
-		"-- out/format/failure --\nwrong\n-- out/format/inputs --\n-- out/format/outcome --\nfailed\n"
+		"-- gaps --\nformat/go format should take a sheet of one cell\nvariant/* format/go format should take a sheet of one cell\n" +
+		"-- out/format/go/failure --\nwrong\n-- out/format/go/inputs --\n-- out/format/go/outcome --\nfailed\n"
 	var want []string
 	for i := 20; i >= 1; i-- {
 		v := fmt.Sprintf("v%02d", i)
 		x += "-- variant/" + v + "/about --\nA1 is another number.\n-- variant/" + v + "/in/sheet/A1 --\n2\n" +
-			"-- variant/" + v + "/out/format/failure --\nwrong\n-- variant/" + v + "/out/format/outcome --\nstopped parse\n"
-		want = append(want, "sheet/x/variant/"+v+"#format")
+			"-- variant/" + v + "/out/format/go/failure --\nwrong\n-- variant/" + v + "/out/format/go/outcome --\nstopped parse\n"
+		want = append(want, "sheet/x/variant/"+v+"#format/go")
 	}
 	slices.Sort(want)
 	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
@@ -312,6 +323,7 @@ func TestMisplacedGapsLineOrder(t *testing.T) {
 	sheet := []string{"sheet"}
 	reg := &registry.Registry{
 		Format:     registry.Format,
+		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Converters: []registry.Converter{{Name: "parse", Description: "Parses.", Input: "a.Sheet", Product: "a.Parsed", Owned: true, Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet"}}}},
 	}
@@ -320,8 +332,8 @@ func TestMisplacedGapsLineOrder(t *testing.T) {
 	for i := 1; i <= 10; i++ {
 		name := fmt.Sprintf("format%d", i)
 		reg.Suites = append(reg.Suites, registry.Suite{Name: name, Description: "Formats.", Consumes: "a.Parsed", Corpora: sheet, Paths: []registry.Path{{Corpus: "sheet", Converters: []string{"parse"}}}, Probe: new(true)})
-		gaps += name + " " + name + " should run where parse fails\n"
-		outs += "-- out/" + name + "/outcome --\nstopped parse\n"
+		gaps += fmt.Sprintf("%s %s should run where parse fails\n", archive.NewTestID(name, lang.Go), name)
+		outs += fmt.Sprintf("-- %s --\nstopped parse\n", archive.InputID{}.Out(archive.NewTestID(name, lang.Go), archive.OutcomeFile))
 	}
 	x += "-- gaps --\n" + gaps + outs
 	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
@@ -359,6 +371,7 @@ func TestViewCrossChecks(t *testing.T) {
 	}
 	reg := &registry.Registry{
 		Format: registry.Format,
+		Lang:   lang.Go,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Suites: []registry.Suite{suite("evaluate"), suite("evaluate-iterative"), suite("format"), suite("format-iterative")},
 		Checks: []registry.Check{
@@ -370,7 +383,9 @@ func TestViewCrossChecks(t *testing.T) {
 	}
 	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
 	kase := func(prefix, test, outcome, values string) string {
-		return "-- " + prefix + "out/" + test + "/outcome --\n" + outcome + "\n-- " + prefix + "out/" + test + "/values.txt --\n" + values + "\n"
+		in, _ := archive.SplitInput(prefix)
+		id := archive.NewTestID(test, lang.Go)
+		return fmt.Sprintf("-- %s --\n%s\n-- %s --\n%s\n", in.Out(id, archive.OutcomeFile), outcome, in.Out(id, "values.txt"), values)
 	}
 	files := fstest.MapFS{
 		// The base's cases commit the same files. The variant's differ in
@@ -397,23 +412,23 @@ func TestViewCrossChecks(t *testing.T) {
 		{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
 		{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
 		{Input: "sheet/b", Standing: "differs", Detail: []string{"outcome"}},
-		{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative"}},
+		{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}},
 	}
 	want := []view.CrossCheck{
 		{Name: "same-files", Description: view.Text{{Text: "The evaluators commit the same files."}}, Package: ".", Tests: []string{"evaluate-iterative", "evaluate"}, Files: []string{}, Groups: []view.CrossCheckGroup{
-			{Tests: []string{"evaluate-iterative", "evaluate"}, Inputs: evaluators},
+			{Tests: []string{"evaluate-iterative/go", "evaluate/go"}, Inputs: evaluators},
 		}},
 		{Name: "same-values", Description: view.Text{{Text: "The evaluators print the same values."}}, Package: ".", Tests: []string{"evaluate", "evaluate-iterative"}, Files: []string{"values.txt"}, Groups: []view.CrossCheckGroup{
-			{Tests: []string{"evaluate", "evaluate-iterative"}, Inputs: []view.CrossCheckInput{
+			{Tests: []string{"evaluate/go", "evaluate-iterative/go"}, Inputs: []view.CrossCheckInput{
 				{Input: "sheet/a", Standing: "agrees", Detail: []string{}},
 				{Input: "sheet/a/variant/two", Standing: "differs", Detail: []string{"values.txt"}},
 				{Input: "sheet/b", Standing: "agrees", Detail: []string{}},
-				{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative"}},
+				{Input: "sheet/c", Standing: "unpaired", Detail: []string{"evaluate-iterative/go"}},
 			}},
 		}},
 		{Name: "twins", Description: view.Text{{Text: "Each iterative test commits its twin's files."}}, Package: ".", Tests: []string{"*-iterative", "*"}, Files: []string{}, Groups: []view.CrossCheckGroup{
-			{Tests: []string{"evaluate-iterative", "evaluate"}, Inputs: evaluators},
-			{Tests: []string{"format-iterative", "format"}, Inputs: []view.CrossCheckInput{
+			{Tests: []string{"evaluate-iterative/go", "evaluate/go"}, Inputs: evaluators},
+			{Tests: []string{"format-iterative/go", "format/go"}, Inputs: []view.CrossCheckInput{
 				{Input: "sheet/d", Standing: "agrees", Detail: []string{}},
 			}},
 		}},
@@ -436,7 +451,7 @@ func TestViewCrossChecks(t *testing.T) {
 	// A cross-check moves no test of the matrix: its tests stand where they
 	// would with no cross-check, by their names here, which is not the order
 	// the first cross-check names them in.
-	if got, want := m.Matrix.Tests, []string{"evaluate", "evaluate-iterative", "format", "format-iterative"}; !slices.Equal(got, want) {
+	if got, want := m.Matrix.Tests, []string{"evaluate/go", "evaluate-iterative/go", "format/go", "format-iterative/go"}; !slices.Equal(got, want) {
 		t.Errorf("the matrix's tests are %q, want %q", got, want)
 	}
 }
@@ -448,20 +463,20 @@ func TestViewCrossChecks(t *testing.T) {
 // it.
 func TestSnapshotNoProbe(t *testing.T) {
 	s := &snapshot{
-		tests: map[string]*aTest{
-			"converter": {noProbe: true, registries: []string{"a"}},
-			"probed":    {registries: []string{"a"}},
-			"conflict":  {noProbe: true, conflict: true, registries: []string{"a", "b"}},
+		tests: map[archive.TestID]*aTest{
+			archive.NewTestID("converter", lang.Go): {noProbe: true, registries: []string{"a"}},
+			archive.NewTestID("probed", lang.Go):    {registries: []string{"a"}},
+			archive.NewTestID("conflict", lang.Go):  {noProbe: true, conflict: true, registries: []string{"a", "b"}},
 		},
-		usedConverters: map[string]bool{"used": true},
+		usedConverters: map[archive.TestID]bool{archive.NewTestID("used", lang.Go): true},
 	}
 	for name, want := range map[string]bool{"converter": true, "probed": false, "conflict": false, "used": true, "nobody": false} {
-		if got := s.noProbe(name); got != want {
+		if got := s.noProbe(archive.NewTestID(name, lang.Go)); got != want {
 			t.Errorf("noProbe(%q) = %v, want %v", name, got, want)
 		}
 	}
 	skipped := &caseAt{known: true, outcome: archive.Outcome{State: archive.Skipped}}
-	if !s.runs(caseKey{test: "converter"}, skipped) || s.runs(caseKey{test: "probed"}, skipped) {
+	if !s.runs(caseKey{test: archive.NewTestID("converter", lang.Go)}, skipped) || s.runs(caseKey{test: archive.NewTestID("probed", lang.Go)}, skipped) {
 		t.Error("a skipped case runs in a test that skips nothing alone")
 	}
 }
@@ -484,18 +499,20 @@ func TestNoProbeAgrees(t *testing.T) {
 	}
 	a := &registry.Registry{
 		Format:     registry.Format,
+		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
 		Converters: []registry.Converter{converter("owned", true), converter("used", false), converter("both", true), converter("twice", true), converter("ownedused", true), converter("usedtwice", false)},
 		Suites:     []registry.Suite{suite("probed", new(true)), suite("unprobed", new(false)), suite("claimed", new(false)), suite("suiteused", new(true)), suite("suiteusedopen", new(false))},
 	}
 	b := &registry.Registry{
 		Format:     registry.Format,
+		Lang:       lang.Go,
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
 		Converters: []registry.Converter{converter("twice", true), converter("ownedused", false), converter("usedtwice", false), converter("suiteused", false), converter("suiteusedopen", false)},
 		Suites:     []registry.Suite{suite("both", new(false)), suite("claimed", new(false))},
 	}
 	regs := []found{{path: "a/testdata/hypercase.json", pkg: "a", findings: "a/testdata/checks", reg: a}, {path: "b/testdata/hypercase.json", pkg: "b", findings: "b/testdata/checks", reg: b}}
-	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n")}}
+	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/go/outcome --\nskipped no formulas\n")}}
 	s, err := load(command, true, Rev{Name: "a"}, tree, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
@@ -507,11 +524,14 @@ func TestNoProbeAgrees(t *testing.T) {
 		"suiteused": false, "suiteusedopen": true, "stray": false,
 	}
 	if len(tests) != len(want) {
-		t.Fatalf("the tests are %v, want %v", slices.Sorted(maps.Keys(tests)), slices.Sorted(maps.Keys(want)))
+		t.Fatalf("the tests are %v, want %v", slices.SortedFunc(maps.Keys(tests), archive.TestID.Compare), slices.Sorted(maps.Keys(want)))
 	}
-	for name, c := range tests {
-		if c.NoProbe() != s.noProbe(name) || c.NoProbe() != want[name] {
-			t.Errorf("%s: the model's NoProbe is %v and the loader's %v, want %v", name, c.NoProbe(), s.noProbe(name), want[name])
+	for id, c := range tests {
+		if id.Lang() != lang.Go {
+			t.Errorf("%s: the test's language is %q, not that of the registries, %q", id, id.Lang(), lang.Go)
+		}
+		if c.NoProbe() != s.noProbe(id) || c.NoProbe() != want[id.Name()] {
+			t.Errorf("%s: the model's NoProbe is %v and the loader's %v, want %v", id, c.NoProbe(), s.noProbe(id), want[id.Name()])
 		}
 	}
 }
@@ -532,22 +552,23 @@ func TestViewClosedGap(t *testing.T) {
 	lint.Probe = new(false)
 	reg := &registry.Registry{
 		Format: registry.Format,
+		Lang:   lang.Go,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Suites: []registry.Suite{suite("calc"), suite("evaluate"), lint},
 	}
 	regs := []found{{path: "testdata/hypercase.json", pkg: ".", findings: "testdata/checks", reg: reg}}
 	const x = "A sheet.\n-- in/sheet/A1 --\n1\n" +
-		"-- gaps --\ncalc calc should fail here\nevaluate evaluate is wrong\nlint lint has no probe\n" +
-		"-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n" +
-		"-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n" +
-		"-- out/lint/outcome --\nskipped nothing to check\n"
+		"-- gaps --\ncalc/go calc should fail here\nevaluate/go evaluate is wrong\nlint/go lint has no probe\n" +
+		"-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n" +
+		"-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n" +
+		"-- out/lint/go/outcome --\nskipped nothing to check\n"
 	s, err := load(viewCommand, false, Rev{Name: "a"}, fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte(x)}}, atModuleRoot, regs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	links := s.linker()
 	m := newModel(s, regs, links)
-	want := map[string][3]bool{"calc": {true, false, true}, "evaluate": {false, true, false}, "lint": {true, false, false}} // fails, known gap, closed
+	want := map[string][3]bool{"calc/go": {true, false, true}, "evaluate/go": {false, true, false}, "lint/go": {true, false, false}} // fails, known gap, closed
 	for _, c := range m.Corpora[0].Rows[0].Cases {
 		if w := want[c.Test]; c.Fails != w[0] || c.KnownGap != w[1] || c.Closed != w[2] {
 			t.Errorf("%s: fails %v, known gap %v, closed %v; want %v, %v, %v", c.Test, c.Fails, c.KnownGap, c.Closed, w[0], w[1], w[2])
@@ -566,7 +587,7 @@ func TestViewClosedGap(t *testing.T) {
 			}
 		}
 	}
-	if want := map[string]string{"calc": view.MarkFailed, "evaluate": view.MarkGap, "lint": view.MarkFailed}; !maps.Equal(marks, want) {
+	if want := map[string]string{"calc/go": view.MarkFailed, "evaluate/go": view.MarkGap, "lint/go": view.MarkFailed}; !maps.Equal(marks, want) {
 		t.Errorf("the hypercases' marks are %v, want %v", marks, want)
 	}
 }
@@ -580,6 +601,7 @@ func TestViewClosedGap(t *testing.T) {
 func TestViewBaseLinks(t *testing.T) {
 	rev := func(links []registry.IssueLink, gap string, checks ...registry.Check) map[string]string {
 		reg := registry.Registry{
+			Lang:      lang.Go,
 			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true, IssueLinks: links, Checks: checks,
 			Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		}
@@ -587,8 +609,8 @@ func TestViewBaseLinks(t *testing.T) {
 			"go.mod":                  "module example.com/m\n\ngo 1.27\n",
 			"m_test.go":               "package m\n",
 			"testdata/hypercase.json": string(reg.Marshal()),
-			"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc " + gap + "\n" +
-				"-- out/calc/failure --\nwrong\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n",
+			"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go " + gap + "\n" +
+				"-- out/calc/go/failure --\nwrong\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n",
 		}
 		for _, c := range checks {
 			files["testdata/checks/"+c.Name+".txt"] = "x\n"
@@ -608,7 +630,7 @@ func TestViewBaseLinks(t *testing.T) {
 	var mc *view.MemberChange
 	for _, h := range m.Changes.Hypercases {
 		for i := range h.Members {
-			if h.Test == "calc" {
+			if h.Test == "calc/go" {
 				mc = &h.Members[i]
 			}
 		}
@@ -664,10 +686,11 @@ func TestUnreadableAdvice(t *testing.T) {
 // is a link has no archive.
 func TestViewWorkTreeLinks(t *testing.T) {
 	reg := registry.Registry{
+		Lang:      lang.Go,
 		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true,
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 	}
-	const x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n"
+	const x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n"
 	const mod = "module example.com/m\n\ngo 1.27\n"
 	for _, c := range []struct {
 		name  string
@@ -712,7 +735,7 @@ func TestViewWorkTreeLinks(t *testing.T) {
 // included, so one it can't read fails the view, where a commit's tree
 // has none (#123).
 func TestViewUnreadableDir(t *testing.T) {
-	reg := registry.Registry{UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true}
+	reg := registry.Registry{Lang: lang.Go, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true}
 	g := gittest.New(t)
 	g.Write(map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "testdata/hypercase.json": string(reg.Marshal())})
 	g.Commit("a module")

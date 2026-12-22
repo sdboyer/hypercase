@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -23,8 +24,8 @@ func TestObjectStore(t *testing.T) {
 	g, a, b := sheets(t)
 	want := ok(t, g, "step09", "report", "--format", "text", a, b)
 	g.Write(map[string]string{
-		sheetDir + "loop.txtar":              "Rewritten.\n-- out/calc/outcome --\npanicked\n",
-		sheetDir + "new.txtar":               "Uncommitted.\n-- out/calc/outcome --\npassed\n",
+		sheetDir + "loop.txtar":              "Rewritten.\n-- out/calc/go/outcome --\npanicked\n",
+		sheetDir + "new.txtar":               "Uncommitted.\n-- out/calc/go/outcome --\npassed\n",
 		"step09/testdata/hypercase.json":     `{"format": 99}`,
 		"step09/cli/testdata/hypercase.json": "not json",
 	})
@@ -78,7 +79,7 @@ func TestRoot(t *testing.T) {
 func TestNestedModule(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	arch := map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"}
+	arch := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"}
 	nest := func(files map[string]string) map[string]string {
 		out := map[string]string{"go.mod": "module example.com/top\n\ngo 1.27\n"}
 		for p, data := range files {
@@ -87,7 +88,7 @@ func TestNestedModule(t *testing.T) {
 		return out
 	}
 	c := revisions(t, g, nest(module(nil)), nest(module(arch)))
-	want := "appeared\n  sheet/x calc: passed\n"
+	want := "appeared\n  sheet/x calc/go: passed\n"
 	for _, tt := range []struct{ dir, root string }{{"tools", ""}, {"", "tools"}, {"tools/testdata", ".."}} {
 		args := []string{"report", "--format", "text"}
 		if tt.root != "" {
@@ -112,7 +113,7 @@ func TestSkippedDirectory(t *testing.T) {
 	g := gittest.New(t)
 	stray := moduleRegistry()
 	stray.CorpusRoot = mustRoot("elsewhere")
-	files := module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
 	files["_x/testdata/hypercase.json"] = string(stray.Marshal())
 	files["testdata/p/testdata/hypercase.json"] = string(stray.Marshal())
 	c := revisions(t, g, module(nil), files)
@@ -129,11 +130,11 @@ func TestSkippedDirectory(t *testing.T) {
 	// as one, is like any other with no registry: the report shows the
 	// module-root corpus.
 	g = gittest.New(t)
-	files = module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	files = module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
 	files["_x/x.txt"] = "not a package\n"
 	files["testdata/p/testdata/hypercase.json/x"] = "not a registry\n"
 	c = revisions(t, g, module(nil), files)
-	want := "appeared\n  sheet/x calc: passed\n"
+	want := "appeared\n  sheet/x calc/go: passed\n"
 	for _, dir := range []string{"_x", "testdata/p"} {
 		if got := ok(t, g, dir, "report", "--format", "text", c[0], c[1]); got != want {
 			t.Errorf("in %q, the report is:\n%s\nwant:\n%s", dir, got, want)
@@ -157,7 +158,7 @@ func TestNestedCorpusRoot(t *testing.T) {
 		"a/x_test.go":                     "package a\n",
 		"a/testdata/hypercase.json":       string(reg.Marshal()),
 		"sub/go.mod":                      "module example.com/sub\n\ngo 1.27\n",
-		"sub/corp/testdata/sheet/x.txtar": mapped("An input.\n-- out/calc/outcome --\npassed\n"),
+		"sub/corp/testdata/sheet/x.txtar": mapped("An input.\n-- out/calc/go/outcome --\npassed\n"),
 	}
 	c := revisions(t, g, files, files)
 	const refused = "a/testdata/hypercase.json at %s records the corpus root sub/corp, which lies inside the module at sub, and not in the module at ., the package's, and the %s reads a corpus root's registries in the module it lies in.\nMove the corpus root out of the module at sub, or name it with --root, relative to the current directory, to show it as a corpus root of that module.\n"
@@ -172,7 +173,7 @@ func TestNestedCorpusRoot(t *testing.T) {
 func TestBadCorpusRoot(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	files := module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
 	files["testdata/hypercase.json"] = strings.Replace(files["testdata/hypercase.json"], `"corpusRoot": "."`, `"corpusRoot": "sheets/"`, 1)
 	c := revisions(t, g, files, files)
 	const refused = "testdata/hypercase.json at %s can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05"
@@ -195,10 +196,10 @@ func TestUnreadBase(t *testing.T) {
 	}
 	// An archive the base has that no hypercase reads, which a report that
 	// read the base would fail on.
-	broken := map[string]string{"x": "An input.\n-- out/calc/outcome --\nfine\n"}
+	broken := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\nfine\n"}
 	arch := map[string]string{
-		"x": "An input about sheets#4.\n-- out/calc/outcome --\npassed\n",
-		"y": "Another input.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
+		"x": "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n",
+		"y": "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
 	}
 	for _, base := range []struct {
 		name, registry string
@@ -230,7 +231,7 @@ func TestUnreadBase(t *testing.T) {
 			// Markdown prose escapes every ASCII punctuation character.
 			escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(says("report", c[1]), `\$0`)
 			holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown · 1 problem\n\n"+escaped+"\n\n",
-				"- `sheet/y` `calc`: `failed`\n")
+				"- `sheet/y` `calc/go`: `failed`\n")
 			page := ok(t, g, "", "report", c[0], c[1])
 			holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report", c[1]))+`</p>`, `<td class="case s-failed fails">`)
 			if strings.Contains(page, "No case changed.") {
@@ -257,8 +258,8 @@ func TestUnreadBase(t *testing.T) {
 func TestCorpusEntryRefused(t *testing.T) {
 	t.Parallel()
 	arch := map[string]string{
-		"x": "An input.\n-- out/calc/outcome --\npassed\n",
-		"y": "Another input.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
+		"x": "An input.\n-- out/calc/go/outcome --\npassed\n",
+		"y": "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
 	}
 	refused := module(arch)
 	refused["testdata/sheet/notes.md"] = "Notes on the sheets.\n"
@@ -284,7 +285,7 @@ func TestCorpusEntryRefused(t *testing.T) {
 	md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
 	// Markdown prose escapes every ASCII punctuation character.
 	escaped := regexp.MustCompile("[[:punct:]]").ReplaceAllString(says("report"), `\$0`)
-	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc`: `failed`\n")
+	holds(t, "the Markdown report", md, "### hypercase report\n\n**1 case fails** · no change shown\n\n"+escaped+"\n\n", "- `sheet/y` `calc/go`: `failed`\n")
 	page := ok(t, g, "", "report", c[0], c[1])
 	holds(t, "the page", page, `<p class="unread">`+html.EscapeString(says("report"))+`</p>`, `<td class="case s-failed fails">`)
 	m := model(t, g, "", "--base", c[0], "--rev", c[1])
@@ -304,7 +305,7 @@ func TestCorpusEntryRefused(t *testing.T) {
 func TestCorpusDirLink(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	files := module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
 	g.Write(files)
 	base := g.Commit("the module")
 	if err := os.Rename(filepath.Join(g.Dir, "testdata", "sheet"), filepath.Join(g.Dir, "shared")); err != nil {
@@ -329,7 +330,7 @@ func TestUntestedRegistry(t *testing.T) {
 	t.Parallel()
 	z := moduleRegistry()
 	z.RootPackage, z.Suites = false, nil
-	files := module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"})
+	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
 	files["z/testdata/hypercase.json"] = string(z.Marshal())
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
@@ -362,7 +363,7 @@ func TestUnreadBaseRefused(t *testing.T) {
 		t.Fatalf("z's registry gives no format %d to replace:\n%s", registry.Format, zToday)
 	}
 	const zTest = "package z\n"
-	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/outcome --\npassed\n"}
+	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n"}
 	at := func(registries map[string]string) map[string]string {
 		files := module(arch)
 		maps.Copy(files, registries)
@@ -374,7 +375,7 @@ func TestUnreadBaseRefused(t *testing.T) {
 		base map[string]string
 		want string // %[1]s is <a>
 	}{
-		{"one of several", map[string]string{"z/z_test.go": zTest, "z/testdata/hypercase.json": zOlder, "testdata/sheet/x.txtar": "An input about sheets#4.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n"}, "z/testdata/hypercase.json at %[1]s " + older1 + ". The"},
+		{"one of several", map[string]string{"z/z_test.go": zTest, "z/testdata/hypercase.json": zOlder, "testdata/sheet/x.txtar": "An input about sheets#4.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n"}, "z/testdata/hypercase.json at %[1]s " + older1 + ". The"},
 		{"older, of no corpus root", map[string]string{"testdata/hypercase.json": fmt.Sprintf(`{"format": %d, "suites": []}`+"\n", registry.Format-1)}, "testdata/hypercase.json at %[1]s can't be read: it is not a registry: it names no corpus root. The"},
 		{"no registry", map[string]string{"testdata/hypercase.json": "not json\n"}, "testdata/hypercase.json at %[1]s can't be read: it is not a registry: invalid character 'o' in literal null (expecting 'u'). The"},
 		{"no registry after", map[string]string{"testdata/hypercase.json": older, "z/z_test.go": zTest, "z/testdata/hypercase.json": "not json\n"}, "testdata/hypercase.json at %[1]s " + older1 + "; z/testdata/hypercase.json at %[1]s can't be read: it is not a registry"},
@@ -411,7 +412,7 @@ func TestUnreadBaseRefused(t *testing.T) {
 // name.
 func TestFormats(t *testing.T) {
 	t.Parallel()
-	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/outcome --\npassed\n"}
+	arch := map[string]string{"x": "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n"}
 	v1 := `{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true,` +
 		` "suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet", "outputs": [], "rejects": []}]}` + "\n"
 	withRegistry := func(files map[string]string, data string) map[string]string {
@@ -435,12 +436,12 @@ func TestFormats(t *testing.T) {
 	c := revisions(t, g,
 		sibling(module(nil), strings.Replace(v1, `"corpusRoot": "."`, `"corpusRoot": "sib"`, 1)),
 		sibling(module(arch), fmt.Sprintf(`{"format": %d, "corpusRoot": "sib", "a field of a later hypercase": {}}`+"\n", later)))
-	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "appeared\n  sheet/x calc: passed\n"; got != want {
+	if got, want := ok(t, g, "", "report", "--format", "text", c[0], c[1]), "appeared\n  sheet/x calc/go: passed\n"; got != want {
 		t.Errorf("beside another corpus root's registries, the report is:\n%s\nwant:\n%s", got, want)
 	}
 
 	// An archive the report can't read, which it never reaches.
-	broken := map[string]string{"x": "An input.\n-- out/calc/outcome --\nfine\n"}
+	broken := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\nfine\n"}
 	for _, other := range []struct {
 		format int
 		data   string
@@ -476,7 +477,7 @@ func TestFormats(t *testing.T) {
 
 	// A registry that names no corpus root is refused, not read as the
 	// report's corpus root's, wherever it is.
-	rootless := strings.Replace(string(registry.Registry{UpdateVar: "S_UPDATE_GOLDEN"}.Marshal()), `"corpusRoot": "",`, "", 1)
+	rootless := strings.Replace(string(registry.Registry{Lang: lang.Go, UpdateVar: "S_UPDATE_GOLDEN"}.Marshal()), `"corpusRoot": "",`, "", 1)
 	if strings.Contains(rootless, "corpusRoot") {
 		t.Fatalf("the registry still names a corpus root:\n%s", rootless)
 	}
@@ -501,17 +502,17 @@ func TestDeclinedSection(t *testing.T) {
 		files["testdata/hypercase.json"] = string(reg.Marshal())
 		return files
 	}
-	arch := map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n-- perturbation/looped/declined --\nthe base's first cell already refers to itself\n"}
-	gone := map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n-- perturbation/gone/declined --\nthe base is too small\n"}
+	arch := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n-- perturbation/looped/go/declined --\nthe base's first cell already refers to itself\n"}
+	gone := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n-- perturbation/gone/go/declined --\nthe base is too small\n"}
 	g := gittest.New(t)
 	c := revisions(t, g, at(arch), at(gone))
 	if got := ok(t, g, "", "report", "--format", "text", c[0], c[0]); got != "" {
 		t.Errorf("with a declined section, the report is:\n%s\nwant nothing", got)
 	}
 	page := ok(t, g, "", "report", c[0], c[0])
-	lacks(t, "the matrix", section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>"), "perturbation/looped")
+	lacks(t, "the matrix", section(t, page, `<section class="matrix" id="corpus-sheet">`, "</section>"), "perturbation/looped/go")
 	want := "problems\n  at " + c[1] + "\n" +
-		"    testdata/sheet/x.txtar, perturbation/gone/: no corpus type of testdata/sheet/ lists the perturbation gone, and the archive records that it declines the base.\n"
+		"    testdata/sheet/x.txtar, perturbation/gone/go/: no corpus type of testdata/sheet/ in a go registry lists the perturbation gone, and the archive records that it declines the base.\n"
 	if got := ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 		t.Errorf("with a declined section of a perturbation no corpus type lists, the report is:\n%s\nwant:\n%s", got, want)
 	}

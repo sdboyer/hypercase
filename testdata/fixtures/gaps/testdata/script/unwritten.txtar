@@ -4,4 +4,4 @@ A1 is 0.3333, and should round to 0.33.
 -- in/do/out/values.txt --
 A1 0.3333
 -- gaps --
-echo A1 rounds to 0.33. Waits on sheets#6.
+echo/go A1 rounds to 0.33. Waits on sheets#6.

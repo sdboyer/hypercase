@@ -3,5 +3,5 @@ The run returns a file no declaration matches.
 A1 6
 -- in/do/out/notes.txt --
 A1 is a number.
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 6

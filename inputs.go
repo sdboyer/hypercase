@@ -157,7 +157,7 @@ type origin struct {
 	view fs.FS
 	// files is the input whose sections commit the view's files but a
 	// variant's own: the base, under its in/, or, past a file converter,
-	// the input whose via/<converter>/ commits the product, converter
+	// the input whose via/<converter>/<lang>/ commits the product, converter
 	// naming the converter.
 	files     archive.InputID
 	converter string
@@ -173,7 +173,7 @@ func (o *origin) section(p string) string {
 	case o.own[p]:
 		return o.over.In(p).String()
 	case o.converter != "":
-		return o.files.Via(o.converter, p).String()
+		return o.files.Via(testID(o.converter), p).String()
 	}
 	return o.files.In(p).String()
 }
@@ -319,7 +319,7 @@ func lineCount(data []byte) int {
 }
 
 // A mapped is one file a case's inputs file maps: rel, its path under
-// out/<test>/, or a file converter's product file's under via/<converter>/;
+// out/<test>/<lang>/, or a file converter's product file's under via/<converter>/<lang>/;
 // section, the section that commits it; and the declaration it matches,
 // in a test's Outputs, or in the converter's Product.
 type mapped struct {
@@ -374,7 +374,7 @@ func (r *runner) mapInputs(ns *notes, c *anInput, test *aTest, from *origin, fil
 	for _, f := range each {
 		m := revmap.File{Path: f.rel}
 		if f.product {
-			m.Path = archive.InputID{}.Via(test.converter.name, f.rel).String()
+			m.Path = archive.InputID{}.Via(testID(test.converter.name), f.rel).String()
 		}
 		var ranges []decl.Range
 		// says names the declaration whose Inputs gave the ranges, and fix

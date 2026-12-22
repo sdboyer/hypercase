@@ -11,6 +11,7 @@ import (
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 	"github.com/sdboyer/hypercase/internal/root"
@@ -64,7 +65,7 @@ func module(archives map[string]string) map[string]string {
 // mapped returns an archive with an inputs file for each case that ran and
 // has none, as the update writes one for a case whose output declarations
 // give no ranges: each of the case's files, its product's named
-// via/<converter>/<path>, by its path line alone. So a fixture written
+// via/<converter>/<lang>/<path>, by its path line alone. So a fixture written
 // without inputs files is what an update would commit, and the report finds
 // no case that ran without one. Each inputs file is added after the
 // archive's last section, and an archive that doesn't end with a newline is
@@ -80,9 +81,10 @@ func mapped(data string) string {
 		ran, has bool
 		files    []revmap.File
 	}
-	cases := map[string]*kase{} // by the case's directory, <prefix>out/<test>/
+	cases := map[string]*kase{} // by the case's directory, <prefix>out/<test>/<lang>/
 	var order []string
-	caseOf := func(dir string) *kase {
+	caseOf := func(m archive.Member) *kase {
+		dir := m.Input().OutDir(m.Test())
 		if cases[dir] == nil {
 			cases[dir] = &kase{}
 			order = append(order, dir)
@@ -90,31 +92,25 @@ func mapped(data string) string {
 		return cases[dir]
 	}
 	for _, s := range archive.Parse([]byte(data)).Sections {
-		id, rest := archive.SplitInput(s.Name)
-		if !id.IsBase() && id.Name() == "" {
-			continue // a section no input has
+		m, err := archive.ParseMember(s.Name)
+		if err != nil || m.Path() == "" {
+			continue // a section no case has
 		}
-		prefix := id.Prefix()
-		top, below, _ := strings.Cut(rest, "/")
-		test, file, _ := strings.Cut(below, "/")
-		if test == "" || file == "" {
-			continue
-		}
-		switch top {
+		switch m.Top() {
 		case archive.Out:
-			c := caseOf(prefix + archive.Out + "/" + test + "/")
-			switch file {
+			c := caseOf(m)
+			switch m.Path() {
 			case archive.OutcomeFile:
 				o, err := archive.ParseOutcome(s.Data)
 				c.ran = err == nil && o.State != archive.Skipped && o.State != archive.Stopped
 			case revmap.Name:
 				c.has = true
 			default:
-				c.files = append(c.files, revmap.File{Path: file})
+				c.files = append(c.files, revmap.File{Path: m.Path()})
 			}
 		case archive.Via:
-			c := caseOf(prefix + archive.Out + "/" + test + "/")
-			c.files = append(c.files, revmap.File{Path: rest})
+			c := caseOf(m)
+			c.files = append(c.files, revmap.File{Path: archive.InputID{}.Via(m.Test(), m.Path()).String()})
 		}
 	}
 	for _, dir := range order {
@@ -127,6 +123,7 @@ func mapped(data string) string {
 
 func moduleRegistry() registry.Registry {
 	return registry.Registry{
+		Lang:      lang.Go,
 		UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), RootPackage: true,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: sheetsLink}},
 		Flaws:      []registry.Flaw{{Name: "circular", Description: "A loop."}},
@@ -261,8 +258,8 @@ func TestMarkdownCut(t *testing.T) {
 func TestMarkdownNoChange(t *testing.T) {
 	t.Parallel()
 	same := module(map[string]string{
-		"x": "An input.\n-- out/evaluate/outcome --\npassed\n",
-		"y": "Another input.\n-- out/evaluate/error.txt --\nboom\n-- out/evaluate/outcome --\nfailed\n",
+		"x": "An input.\n-- out/evaluate/go/outcome --\npassed\n",
+		"y": "Another input.\n-- out/evaluate/go/error.txt --\nboom\n-- out/evaluate/go/outcome --\nfailed\n",
 	})
 	g := gittest.New(t)
 	c := revisions(t, g, same, same)
@@ -278,7 +275,7 @@ func TestMarkdownSameName(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	same := module(map[string]string{
-		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go Waits on sheets#1.\n-- out/calc/go/outcome --\nskipped no formulas\n",
 	})
 	c := revisions(t, g, same, same)
 	md := ok(t, g, "", "report", "--format", "markdown", c[1], c[1])
@@ -294,12 +291,12 @@ func TestMarkdownMisplacedGap(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), module(map[string]string{
-		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+		"x": "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go Waits on sheets#1.\n-- out/calc/go/outcome --\nskipped no formulas\n",
 	}))
 	md := ok(t, g, "", "report", "--format", "markdown", c[0], c[1])
 	holds(t, "the report", md, "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
-		"- `sheet/x` `calc`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
-		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.`+"\n")
+		"- `sheet/x` `calc/go`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
+		"- `testdata/sheet/x.txtar, gaps, line 1`: "+`the line marks sheet\/x under calc\/go\, and the test\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.`+"\n")
 }
 
 // mustRoot is the corpus root s, which the test states.

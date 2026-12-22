@@ -27,7 +27,7 @@ panic: hypercase: the cross-check same-values gives the test echo twice. Give ea
 [stack]
 [exit 2]
 $ go test  # cross-check-empty-file
-panic: hypercase: the cross-check same-values lists a file with no name. Give each file it compares by its path under out/<test>/.
+panic: hypercase: the cross-check same-values lists a file with no name. Give each file it compares by its path under out/<test>/<lang>/.
 [stack]
 [exit 2]
 $ go test  # cross-check-file-twice

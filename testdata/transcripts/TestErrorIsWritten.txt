@@ -1,9 +1,9 @@
 $ go test  # echo
     script/negative: A1 is a negative number, on which the code errs.
         echo: Does what the input's do/ tree says.
-        out/echo/error.txt has no golden.
+        out/echo/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/values.txt differs (-golden +got):
+        out/echo/go/values.txt differs (-golden +got):
         - A1 3
         + A1 -3
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
@@ -26,15 +26,15 @@ A1 is a negative number, on which the code errs.
 A1: unexpected "-"
 -- in/do/out/values.txt --
 A1 -3
--- out/echo/error.txt --
+-- out/echo/go/error.txt --
 A1: unexpected "-"
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 -3
 $ go test  # echo
 --- PASS: TestCorpus

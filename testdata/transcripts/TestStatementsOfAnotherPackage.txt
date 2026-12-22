@@ -3,9 +3,9 @@ $ edit testdata/script/gapped.txtar  # a gap naming b's test, whose case now dif
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-circular
     script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's case.
         shout: Does what the input's shout/ tree says.
-        gaps, line 1, marks the case: "shout A1 is SIX. Waits on sheets#15."
+        gaps, line 1, marks the case: "shout/go A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/shout/values.txt differs (-committed +got):
+        out/shout/go/values.txt differs (-committed +got):
         - A1 SIX
         + A1 SEVEN
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -28,19 +28,19 @@ A1 is not SIX.
 -- in/shout/out/values.txt --
 A1 SEVEN
 -- gaps --
-shout A1 is SIX. Waits on sheets#15.
--- out/echo/inputs --
+shout/go A1 is SIX. Waits on sheets#15.
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 6
--- out/shout/failure --
+-- out/shout/go/failure --
 A1 is not SIX.
--- out/shout/outcome --
+-- out/shout/go/outcome --
 failed
--- out/shout/values.txt --
+-- out/shout/go/values.txt --
 A1 SIX
 $ go test  # pkg-a
 --- PASS: TestCorpus
@@ -55,9 +55,9 @@ PASS
 $ go test ./b  # pkg-b-circular
     script/gapped: shout prints A1 wrongly, which its test finds, a known gap in b's case.
         shout: Does what the input's shout/ tree says.
-        gaps, line 1, marks the case: "shout A1 is SIX. Waits on sheets#15."
+        gaps, line 1, marks the case: "shout/go A1 is SIX. Waits on sheets#15."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/shout/values.txt differs (-committed +got):
+        out/shout/go/values.txt differs (-committed +got):
         - A1 SIX
         + A1 SEVEN
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.

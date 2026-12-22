@@ -10,12 +10,13 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
 // Step 10: chaining, over the fixtures of fixtures_chain_test.go. The file
 // converter import makes a Script of each export, committed under
-// via/import/.
+// via/import/go/.
 
 const (
 	prices = "testdata/export/prices.txtar"
@@ -45,9 +46,9 @@ func move(name, before string) func(a *archive.Archive) {
 }
 
 // TestChain: a file converter's product is committed under
-// via/<converter>/, which has nothing else, at every level of an input, and
+// via/<converter>/<lang>/, which has nothing else, at every level of an input, and
 // the converter's own files stay under out/<converter>/. An input on which
-// it errs has no via/<converter>/. A product may use any names, a case's
+// it errs has no via/<converter>/<lang>/. A product may use any names, a case's
 // own files' included, and an empty one is committed as no section. The
 // tests past the converter run on the exports, suites over Script and
 // *Graph alike, and those over Script and *Graph run on the scripts too.
@@ -69,45 +70,45 @@ func TestChain(t *testing.T) {
 	s.cat("testdata/export/empty.txtar")
 	s.cat("testdata/hypercase.json")
 
-	if got, want := s.under(prices, "via/"), []string{"via/import/evaluate/out/values.txt", "via/import/quote/A1", "via/import/quote/B1"}; !slices.Equal(got, want) {
+	if got, want := s.under(prices, "via/"), []string{"via/import/go/evaluate/out/values.txt", "via/import/go/quote/A1", "via/import/go/quote/B1"}; !slices.Equal(got, want) {
 		t.Errorf("the base's via/ sections are %q, want %q", got, want)
 	}
 	s.hasSections(prices, map[string]string{
-		"via/import/evaluate/out/values.txt":    "a1 3\nb1 6\n",
-		"via/import/quote/B1":                   "=A1*2\n",
-		"out/import/outcome":                    "passed\n",
-		"out/import/inputs":                     "via/import/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/quote/A1\n  in/import/out/quote/A1\nvia/import/quote/B1\n  in/import/out/quote/B1\n",
-		"out/evaluate/values.txt":               "a1 3\nb1 6\n",
-		"variant/unclosed/out/import/error.txt": "import: line 1: unclosed quote\n",
-		"variant/unclosed/out/import/outcome":   "passed\nreads unterminated\n",
-		"variant/unclosed/out/evaluate/outcome": "stopped import\n",
-		"variant/unclosed/out/list/outcome":     "stopped import\n",
-	}, "variant/unclosed/via/", "out/import/", "via/import/outcome", "via/import/error.txt")
+		"via/import/go/evaluate/out/values.txt":    "a1 3\nb1 6\n",
+		"via/import/go/quote/B1":                   "=A1*2\n",
+		"out/import/go/outcome":                    "passed\n",
+		"out/import/go/inputs":                     "via/import/go/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/go/quote/A1\n  in/import/out/quote/A1\nvia/import/go/quote/B1\n  in/import/out/quote/B1\n",
+		"out/evaluate/go/values.txt":               "a1 3\nb1 6\n",
+		"variant/unclosed/out/import/go/error.txt": "import: line 1: unclosed quote\n",
+		"variant/unclosed/out/import/go/outcome":   "passed\nreads unterminated\n",
+		"variant/unclosed/out/evaluate/go/outcome": "stopped import\n",
+		"variant/unclosed/out/list/go/outcome":     "stopped import\n",
+	}, "variant/unclosed/via/", "out/import/go/", "via/import/go/outcome", "via/import/go/error.txt")
 	// A hand-written variant's product is whole: the files equal to the
 	// base's are there too, and its cases read it.
-	if got, want := s.under(prices, "variant/doubled/via/"), []string{"variant/doubled/via/import/evaluate/out/values.txt", "variant/doubled/via/import/quote/A1", "variant/doubled/via/import/quote/B1"}; !slices.Equal(got, want) {
+	if got, want := s.under(prices, "variant/doubled/via/"), []string{"variant/doubled/via/import/go/evaluate/out/values.txt", "variant/doubled/via/import/go/quote/A1", "variant/doubled/via/import/go/quote/B1"}; !slices.Equal(got, want) {
 		t.Errorf("doubled's via/ sections are %q, want %q", got, want)
 	}
 	s.hasSections(prices, map[string]string{
-		"variant/doubled/via/import/evaluate/out/values.txt":     "a1 6\nb1 12\n",
-		"variant/doubled/via/import/quote/A1":                    "3\n",
-		"variant/doubled/out/evaluate/values.txt":                "a1 6\nb1 12\n",
-		"perturbation/louder/via/import/evaluate/out/values.txt": "A1 3\nB1 6\n",
-		"perturbation/louder/via/import/quote/A1":                "3\n",
-		"perturbation/louder/out/evaluate/values.txt":            "A1 3\nB1 6\n",
+		"variant/doubled/via/import/go/evaluate/out/values.txt":        "a1 6\nb1 12\n",
+		"variant/doubled/via/import/go/quote/A1":                       "3\n",
+		"variant/doubled/out/evaluate/go/values.txt":                   "a1 6\nb1 12\n",
+		"perturbation/louder/go/via/import/go/evaluate/out/values.txt": "A1 3\nB1 6\n",
+		"perturbation/louder/go/via/import/go/quote/A1":                "3\n",
+		"perturbation/louder/go/out/evaluate/go/values.txt":            "A1 3\nB1 6\n",
 	})
 	s.hasSections(names, map[string]string{
-		"via/import/inputs/x":        "a tree named inputs\n",
-		"via/import/names/error.txt": "not an error\n",
-		"via/import/names/outcome":   "not an outcome\n",
-		"out/list/files.txt":         "3 files\ninputs/x \"a tree named inputs\\n\"\nnames/error.txt \"not an error\\n\"\nnames/outcome \"not an outcome\\n\"\n",
+		"via/import/go/inputs/x":        "a tree named inputs\n",
+		"via/import/go/names/error.txt": "not an error\n",
+		"via/import/go/names/outcome":   "not an outcome\n",
+		"out/list/go/files.txt":         "3 files\ninputs/x \"a tree named inputs\\n\"\nnames/error.txt \"not an error\\n\"\nnames/outcome \"not an outcome\\n\"\n",
 		// A product tree named inputs is no case's inputs file, which maps it.
-		"out/import/inputs": "via/import/inputs/x\n  in/import/out/inputs/x\nvia/import/names/error.txt\n  in/import/out/names/error.txt\nvia/import/names/outcome\n  in/import/out/names/outcome\n",
-		"out/list/inputs":   "files.txt\n  via/import/inputs/x\n  via/import/names/error.txt\n  via/import/names/outcome\n",
+		"out/import/go/inputs": "via/import/go/inputs/x\n  in/import/out/inputs/x\nvia/import/go/names/error.txt\n  in/import/out/names/error.txt\nvia/import/go/names/outcome\n  in/import/out/names/outcome\n",
+		"out/list/go/inputs":   "files.txt\n  via/import/go/inputs/x\n  via/import/go/names/error.txt\n  via/import/go/names/outcome\n",
 	})
 	s.hasSections("testdata/export/empty.txtar", map[string]string{
-		"out/import/outcome": "passed\n",
-		"out/list/files.txt": "0 files\n",
+		"out/import/go/outcome": "passed\n",
+		"out/list/go/files.txt": "0 files\n",
 	}, "via/")
 	s.hasSections("testdata/hypercase.json", map[string]string{})
 	reg := string(s.read("testdata/hypercase.json"))
@@ -128,7 +129,7 @@ func TestChain(t *testing.T) {
 // TestFileConverterWriteFile: a file converter writes files with WriteFile
 // as a value converter does, under out/<converter>/, as its Outputs declare
 // them. They are its case's own files, never part of its product:
-// via/<converter>/ has only what its Run returns, and the tests past it
+// via/<converter>/<lang>/ has only what its Run returns, and the tests past it
 // read only that.
 func TestFileConverterWriteFile(t *testing.T) {
 	t.Parallel()
@@ -137,13 +138,13 @@ func TestFileConverterWriteFile(t *testing.T) {
 	s.edit(prices, "import writes a rendering", insert("in/import/write/render/trail", "imported\n", "via/"))
 	s.passes(s.update("chain-writes"))
 	s.hasSections(prices, map[string]string{
-		"out/import/render/trail": "imported\n",
-		"out/list/files.txt":      "3 files\nevaluate/out/values.txt \"a1 3\\nb1 6\\n\"\nquote/A1 \"3\\n\"\nquote/B1 \"=A1*2\\n\"\n",
+		"out/import/go/render/trail": "imported\n",
+		"out/list/go/files.txt":      "3 files\nevaluate/out/values.txt \"a1 3\\nb1 6\\n\"\nquote/A1 \"3\\n\"\nquote/B1 \"=A1*2\\n\"\n",
 	})
-	if got, want := s.under(prices, "via/"), []string{"via/import/evaluate/out/values.txt", "via/import/quote/A1", "via/import/quote/B1"}; !slices.Equal(got, want) {
+	if got, want := s.under(prices, "via/"), []string{"via/import/go/evaluate/out/values.txt", "via/import/go/quote/A1", "via/import/go/quote/B1"}; !slices.Equal(got, want) {
 		t.Errorf("the base's via/ sections are %q, want %q", got, want)
 	}
-	if data, _ := archive.Parse(s.read(prices)).Section("out/import/inputs"); !strings.Contains(string(data), "render/trail\n  in/import/write/render/trail\n") {
+	if data, _ := archive.Parse(s.read(prices)).Section("out/import/go/inputs"); !strings.Contains(string(data), "render/trail\n  in/import/write/render/trail\n") {
 		t.Errorf("import's inputs file doesn't map render/trail to in/import/write/render/trail:\n%s", data)
 	}
 	s.passes(s.normal("chain-writes"))
@@ -166,7 +167,7 @@ func TestChainExpectedErrors(t *testing.T) {
 	s.fails(s.normal("chain"), "export/prices/variant/unclosed: An unclosed quote, on which the importer errs.\nimport: Imports the export as a script, as its import/ tree says.\nimport failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nFix the code or the test. An update writes nothing for this case.")
 	// chain-unjudged's import reads no flaw, and fails on no error.
 	s.passes(s.update("chain-unjudged"))
-	if got, _ := archive.Parse(s.read(prices)).Section("variant/unclosed/out/import/outcome"); string(got) != "passed\n" {
+	if got, _ := archive.Parse(s.read(prices)).Section("variant/unclosed/out/import/go/outcome"); string(got) != "passed\n" {
 		t.Errorf("chain-unjudged's update writes unclosed's import outcome %q, want %q", got, "passed\n")
 	}
 	s.write(prices, clean, "restore it")
@@ -182,14 +183,14 @@ func TestChainExpectedErrors(t *testing.T) {
 	n := s.normal("chain")
 	s.passes(n)
 	s.contains(n, "--- PASS: TestCorpus/export/looped/import", "--- PASS: TestCorpus/export/looped/resolve")
-	s.hasSections("testdata/export/looped.txtar", map[string]string{"out/resolve/error.txt": "A1 -> A1: cycle\n", "out/import/outcome": "passed\n"})
+	s.hasSections("testdata/export/looped.txtar", map[string]string{"out/resolve/go/error.txt": "A1 -> A1: cycle\n", "out/import/go/outcome": "passed\n"})
 	s.edit("testdata/export/looped.txtar", "looped states nothing", drop("flaws"))
 	s.fails(s.normal("chain"), "export/looped: import makes a script with a cycle, on which resolve errs, and the export states.\nresolve: Resolves the parsed script, as its resolve/ tree says.\nresolve failed:\n  an error, and the input states none of circular, dangling: A1 -> A1: cycle")
 
 	// Converting stops before unclosed's evaluate, so its case runs
 	// nothing: a gap that marks it marks a case with no verdict.
-	s.edit(prices, "a gap marks unclosed's evaluate", insert("variant/unclosed/gaps", "evaluate The importer reads a quote to the line's end. Waits on sheets#9.\n", "variant/unclosed/in/"))
-	s.fails(s.normal("chain"), "variant/unclosed/gaps, line 1, marks the case, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the converter or the input.")
+	s.edit(prices, "a gap marks unclosed's evaluate", insert("variant/unclosed/gaps", "evaluate/go The importer reads a quote to the line's end. Waits on sheets#9.\n", "variant/unclosed/in/"))
+	s.fails(s.normal("chain"), "variant/unclosed/gaps, line 1, marks the case, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/unclosed/out/import/go/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the converter or the input.")
 	s.done()
 }
 
@@ -209,7 +210,7 @@ func TestChainReadsCommitted(t *testing.T) {
 	r := s.normal("chain")
 	s.fails(r,
 		"--- FAIL: TestCorpus/export/prices/import",
-		"via/import/evaluate/out/values.txt differs (-golden +got):\n- a1 3\n- b1 6\n+ a1 4\n+ b1 8\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
+		"via/import/go/evaluate/out/values.txt differs (-golden +got):\n- a1 3\n- b1 6\n+ a1 4\n+ b1 8\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
 	s.contains(r, "--- PASS: TestCorpus/export/prices/evaluate", "--- PASS: TestCorpus/export/prices/list")
 	s.write(prices, clean, "restore it")
 
@@ -219,25 +220,25 @@ func TestChainReadsCommitted(t *testing.T) {
 	// past it, and their committed files are no orphans: the advice keeps
 	// them.
 	keep := updateRuns("evaluate", "import")
-	s.edit(prices, "import's case has an error committed", insert("out/import/error.txt", "a stale error\n", "out/import/inputs"))
+	s.edit(prices, "import's case has an error committed", insert("out/import/go/error.txt", "a stale error\n", "out/import/go/inputs"))
 	s.fails(s.normal("chain"),
-		"out/import/error.txt records an error, but the run has none.",
-		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-		"out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/error.txt, which a normal run reads."+keep)
+		"out/import/go/error.txt records an error, but the run has none.",
+		"out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped import",
+		"out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/go/error.txt, which a normal run reads."+keep)
 	s.write(prices, clean, "restore it")
 	for _, outcome := range []string{"panicked", "skipped by hand"} {
-		s.edit(prices, "import's committed outcome is "+outcome, set("out/import/outcome", outcome+"\n"))
+		s.edit(prices, "import's committed outcome is "+outcome, set("out/import/go/outcome", outcome+"\n"))
 		s.fails(s.normal("chain"),
-			"out/import/outcome differs (-golden +got):\n- "+outcome+"\n+ passed\nIf the change is intended",
-			"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-			"out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome \""+outcome+"\", in out/import/outcome."+keep)
+			"out/import/go/outcome differs (-golden +got):\n- "+outcome+"\n+ passed\nIf the change is intended",
+			"out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped import",
+			"out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome \""+outcome+"\", in out/import/go/outcome."+keep)
 		s.write(prices, clean, "restore it")
 	}
-	s.edit(prices, "import's case has no committed outcome", drop("out/import/outcome"))
+	s.edit(prices, "import's case has no committed outcome", drop("out/import/go/outcome"))
 	s.fails(s.normal("chain"),
-		"out/import/outcome has no golden.",
-		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-		"out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads."+keep)
+		"out/import/go/outcome has no golden.",
+		"out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped import",
+		"out/evaluate/go/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/go/outcome, which a normal run reads."+keep)
 	s.passes(s.update("chain"))
 	s.same(prices, clean)
 
@@ -245,11 +246,11 @@ func TestChainReadsCommitted(t *testing.T) {
 	// and the update runs evaluate on what import makes now: the committed
 	// files of evaluate's case, where converting stops at parse, are no
 	// orphans either.
-	s.edit(prices, "the committed product has parse err", insert("via/import/parse/error", "a stale error\n", "via/import/quote/"))
+	s.edit(prices, "the committed product has parse err", insert("via/import/go/parse/error", "a stale error\n", "via/import/go/quote/"))
 	s.fails(s.normal("chain"),
-		"via/import/parse/error is a file of import's committed product, which this run of import doesn't make.",
+		"via/import/go/parse/error is a file of import's committed product, which this run of import doesn't make.",
 		"parse failed:\n  an error, and the input states none of malformed: a stale error\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs parse on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Run it, fix what it reports, and read the diff before committing.",
-		"out/evaluate/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input."+keep)
+		"out/evaluate/go/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input."+keep)
 	s.passes(s.update("chain"))
 	s.same(prices, clean)
 	s.done()
@@ -264,20 +265,20 @@ func TestChainPastAFailingConverter(t *testing.T) {
 	s.passes(s.update("chain-past"))
 	s.cat("testdata/export/stuck.txtar")
 	s.hasSections("testdata/export/stuck.txtar", map[string]string{
-		"out/unpack/error.txt": "line 1: unclosed quote\n",
-		"out/unpack/outcome":   "passed\nreads unterminated\n",
-		"out/repack/outcome":   "stopped unpack\n",
-		"out/parse/outcome":    "stopped unpack\n",
-		"out/resolve/outcome":  "stopped unpack\n",
-		"out/evaluate/outcome": "stopped unpack\n",
-		"out/list/outcome":     "stopped unpack\n",
-	}, "via/", "out/repack/", "out/list/")
-	s.hasSections("testdata/export/packed.txtar", map[string]string{"via/repack/evaluate/out/values.txt": "a1 3\n", "out/evaluate/values.txt": "a1 3\n"})
+		"out/unpack/go/error.txt": "line 1: unclosed quote\n",
+		"out/unpack/go/outcome":   "passed\nreads unterminated\n",
+		"out/repack/go/outcome":   "stopped unpack\n",
+		"out/parse/go/outcome":    "stopped unpack\n",
+		"out/resolve/go/outcome":  "stopped unpack\n",
+		"out/evaluate/go/outcome": "stopped unpack\n",
+		"out/list/go/outcome":     "stopped unpack\n",
+	}, "via/", "out/repack/go/", "out/list/go/")
+	s.hasSections("testdata/export/packed.txtar", map[string]string{"via/repack/go/evaluate/out/values.txt": "a1 3\n", "out/evaluate/go/values.txt": "a1 3\n"})
 	n := s.normal("chain-past")
 	s.passes(n)
 	s.contains(n,
-		"export/stuck: converting stopped at unpack, on repack's path, where the converter returned an error, so it has no product for the input, and testdata/export/stuck.txtar, out/unpack/error.txt, records the error.",
-		"export/stuck: the converter repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/outcome, which records that converting stopped at unpack.")
+		"export/stuck: converting stopped at unpack, on repack's path, where the converter returned an error, so it has no product for the input, and testdata/export/stuck.txtar, out/unpack/go/error.txt, records the error.",
+		"export/stuck: the converter repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/go/outcome, which records that converting stopped at unpack.")
 
 	// A file converter before which converting newly stops has no product:
 	// its committed one fails its test, and the update removes it.
@@ -286,10 +287,10 @@ func TestChainPastAFailingConverter(t *testing.T) {
 		insert("flaws", "unterminated\n", "in/")(a)
 		insert("in/unpack/error", "line 1: unclosed quote\n", "via/")(a)
 	})
-	stopped := "via/repack/evaluate/out/values.txt is recorded, and converting stopped at unpack, on repack's path, where the converter has no product for the input, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing."
+	stopped := "via/repack/go/evaluate/out/values.txt is recorded, and converting stopped at unpack, on repack's path, where the converter has no product for the input, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing."
 	s.fails(s.normal("chain-past"), stopped)
-	s.fails(s.update("chain-past"), "out/evaluate/values.txt is recorded, and converting stopped at unpack, on evaluate's path, where the converter has no product for the input.")
-	s.hasSections(packed, map[string]string{"out/repack/outcome": "stopped unpack\n", "out/evaluate/values.txt": "a1 3\n"}, "via/")
+	s.fails(s.update("chain-past"), "out/evaluate/go/values.txt is recorded, and converting stopped at unpack, on evaluate's path, where the converter has no product for the input.")
+	s.hasSections(packed, map[string]string{"out/repack/go/outcome": "stopped unpack\n", "out/evaluate/go/values.txt": "a1 3\n"}, "via/")
 	s.done()
 }
 
@@ -303,8 +304,8 @@ func TestChainUpdate(t *testing.T) {
 	s.edit(prices, "import makes other values", set("in/import/out/evaluate/out/values.txt", "a1 4\nb1 8\n"))
 	s.passes(s.update("chain"))
 	s.hasSections(prices, map[string]string{
-		"via/import/evaluate/out/values.txt": "a1 4\nb1 8\n",
-		"out/evaluate/values.txt":            "a1 4\nb1 8\n",
+		"via/import/go/evaluate/out/values.txt": "a1 4\nb1 8\n",
+		"out/evaluate/go/values.txt":            "a1 4\nb1 8\n",
 	})
 	s.passes(s.normal("chain"))
 	before := s.snapshot()
@@ -329,19 +330,19 @@ func TestChainTwice(t *testing.T) {
 	s.passes(s.update("chain-twice"))
 	s.cat(sheet)
 	s.hasSections(sheet, map[string]string{
-		"via/export/import/out/quote/A1": "3\n",
-		"via/import/quote/A1":            "3\n",
-		"out/export/outcome":             "passed\n",
-		"out/import/outcome":             "passed\n",
+		"via/export/go/import/out/quote/A1": "3\n",
+		"via/import/go/quote/A1":            "3\n",
+		"out/export/go/outcome":             "passed\n",
+		"out/import/go/outcome":             "passed\n",
 	})
 	s.passes(s.normal("chain-twice"))
 	clean := s.read(sheet)
 
-	s.edit(sheet, "export's case has no committed outcome", drop("out/export/outcome"))
+	s.edit(sheet, "export's case has no committed outcome", drop("out/export/go/outcome"))
 	s.fails(s.normal("chain-twice"),
-		"out/export/outcome has no golden.",
-		"out/import/outcome differs (-golden +got):\n- passed\n+ stopped export",
-		"via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has no committed outcome, out/export/outcome, which a normal run reads, so import has no product in this run."+updateRuns("import", "export"))
+		"out/export/go/outcome has no golden.",
+		"out/import/go/outcome differs (-golden +got):\n- passed\n+ stopped export",
+		"via/import/go/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has no committed outcome, out/export/go/outcome, which a normal run reads, so import has no product in this run."+updateRuns("import", "export"))
 	s.passes(s.update("chain-twice"))
 	s.same(sheet, clean)
 
@@ -349,10 +350,10 @@ func TestChainTwice(t *testing.T) {
 		insert("flaws", "unterminated\n", "in/")(a)
 		insert("in/export/error", "line 1: unclosed quote\n", "in/export/out/")(a)
 	})
-	s.fails(s.update("chain-twice"), "out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.")
-	s.hasSections(sheet, map[string]string{"out/export/error.txt": "export: line 1: unclosed quote\n", "out/export/outcome": "passed\n", "out/import/outcome": "stopped export\n", "out/list/files.txt": "1 files\nquote/A1 \"3\\n\"\n"}, "via/")
-	s.edit(sheet, "import's product back by hand", insert("via/import/quote/A1", "3\n", "out/"))
-	stopsImport := "via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has a committed error, out/export/error.txt, which a normal run reads, so import has no product in this run."
+	s.fails(s.update("chain-twice"), "out/list/go/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.")
+	s.hasSections(sheet, map[string]string{"out/export/go/error.txt": "export: line 1: unclosed quote\n", "out/export/go/outcome": "passed\n", "out/import/go/outcome": "stopped export\n", "out/list/go/files.txt": "1 files\nquote/A1 \"3\\n\"\n"}, "via/")
+	s.edit(sheet, "import's product back by hand", insert("via/import/go/quote/A1", "3\n", "out/"))
+	stopsImport := "via/import/go/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has a committed error, out/export/go/error.txt, which a normal run reads, so import has no product in this run."
 	s.fails(s.normal("chain-twice"), stopsImport+"\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
 
 	// export makes a product of the grid again. Converting stops before
@@ -364,10 +365,10 @@ func TestChainTwice(t *testing.T) {
 		drop("in/export/error")(a)
 	})
 	s.fails(s.normal("chain-twice"),
-		"out/export/error.txt records an error, but the run has none.",
+		"out/export/go/error.txt records an error, but the run has none.",
 		stopsImport+updateRuns("import", "export"),
-		"out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that converting stopped at export."+updateRuns("list", "import"))
-	s.edit(sheet, "export's error deleted by hand, as its message says", drop("out/export/error.txt"))
+		"out/list/go/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/go/outcome, which records that converting stopped at export."+updateRuns("list", "import"))
+	s.edit(sheet, "export's error deleted by hand, as its message says", drop("out/export/go/error.txt"))
 	s.passes(s.update("chain-twice"))
 	s.same(sheet, clean)
 
@@ -376,11 +377,11 @@ func TestChainTwice(t *testing.T) {
 	// outcome the run reads, and list's outcome and messages name foo, as
 	// that outcome records: nothing checks the converter it names against
 	// the path (#100). The update reruns import.
-	s.edit(sheet, "import's committed outcome names no converter, by hand", set("out/import/outcome", "stopped foo\n"))
+	s.edit(sheet, "import's committed outcome names no converter, by hand", set("out/import/go/outcome", "stopped foo\n"))
 	s.fails(s.normal("chain-twice"),
-		"out/import/outcome differs (-golden +got):\n- stopped foo\n+ passed\nIf the change is intended",
-		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped foo",
-		"out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped foo\", in out/import/outcome, which records that converting stopped at foo."+updateRuns("list", "import"))
+		"out/import/go/outcome differs (-golden +got):\n- stopped foo\n+ passed\nIf the change is intended",
+		"out/list/go/outcome differs (-golden +got):\n- passed\n+ stopped foo",
+		"out/list/go/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped foo\", in out/import/go/outcome, which records that converting stopped at foo."+updateRuns("list", "import"))
 	s.passes(s.update("chain-twice"))
 	s.same(sheet, clean)
 
@@ -388,11 +389,11 @@ func TestChainTwice(t *testing.T) {
 	// It doesn't parse, so converting stops before list at import itself,
 	// as list's outcome says, and the message quotes the committed outcome.
 	// The update reruns import.
-	s.edit(sheet, "import's committed outcome says blocked, by hand", set("out/import/outcome", "blocked export\n"))
+	s.edit(sheet, "import's committed outcome says blocked, by hand", set("out/import/go/outcome", "blocked export\n"))
 	s.fails(s.normal("chain-twice"),
-		"out/import/outcome differs (-golden +got):\n- blocked export\n+ passed\nIf the change is intended",
-		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped import",
-		"out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"blocked export\", in out/import/outcome."+updateRuns("list", "import"))
+		"out/import/go/outcome differs (-golden +got):\n- blocked export\n+ passed\nIf the change is intended",
+		"out/list/go/outcome differs (-golden +got):\n- passed\n+ stopped import",
+		"out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"blocked export\", in out/import/go/outcome."+updateRuns("list", "import"))
 	s.passes(s.update("chain-twice"))
 	s.same(sheet, clean)
 	s.done()
@@ -430,17 +431,17 @@ func TestChainTwiceShared(t *testing.T) {
 		insert("in/export/error", "line 1: unclosed quote\n", "in/export/out/")(a)
 	})
 	s.passes(s.update("chain-twice-a"))
-	s.fails(s.run("b", "chain-twice-b", true), "out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
-	s.hasSections(sheet, map[string]string{"out/export/error.txt": "export: line 1: unclosed quote\n", "out/export/outcome": "passed\n", "out/import/outcome": "stopped export\n", "out/list/files.txt": "1 files\nquote/A1 \"3\\n\"\n"}, "via/")
+	s.fails(s.run("b", "chain-twice-b", true), "out/list/go/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
+	s.hasSections(sheet, map[string]string{"out/export/go/error.txt": "export: line 1: unclosed quote\n", "out/export/go/outcome": "passed\n", "out/import/go/outcome": "stopped export\n", "out/list/go/files.txt": "1 files\nquote/A1 \"3\\n\"\n"}, "via/")
 
 	s.edit(sheet, "export makes a product of the grid again", func(a *archive.Archive) {
 		drop("flaws")(a)
 		drop("in/export/error")(a)
 	})
 	b := s.run("b", "chain-twice-b", false)
-	s.fails(b, "out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that converting stopped at export.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads export's outcome and product from the archive. Delete nothing by hand before it has run.")
+	s.fails(b, "out/list/go/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/go/outcome, which records that converting stopped at export.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads export's outcome and product from the archive. Delete nothing by hand before it has run.")
 	s.lacks(b, "export ran")
-	s.edit(sheet, "export's error deleted by hand", drop("out/export/error.txt"))
+	s.edit(sheet, "export's error deleted by hand", drop("out/export/go/error.txt"))
 	update()
 	s.same(sheet, clean)
 	s.done()
@@ -468,21 +469,21 @@ func TestChainTwiceStaleProduct(t *testing.T) {
 	const reruns = "it reruns export, whose outcome and product a normal run reads from the archive"
 	another := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: " + reruns + "."
 
-	s.edit(sheet, "export's committed product lacks the import/out/quote/A1 export makes", drop("via/export/import/out/quote/A1"))
+	s.edit(sheet, "export's committed product lacks the import/out/quote/A1 export makes", drop("via/export/go/import/out/quote/A1"))
 	r := s.normal("chain-twice")
 	s.fails(r,
-		"via/export/import/out/quote/A1 has no golden.",
-		"via/import/quote/A1 is a file of import's committed product, which this run of import doesn't make.\n"+another+" Its run may still make the file: delete nothing by hand before it has run.")
+		"via/export/go/import/out/quote/A1 has no golden.",
+		"via/import/go/quote/A1 is a file of import's committed product, which this run of import doesn't make.\n"+another+" Its run may still make the file: delete nothing by hand before it has run.")
 	s.lacks(r, "fix import's jenny")
 	s.passes(s.update("chain-twice"))
 	s.same(sheet, clean)
 
-	s.edit(sheet, "export's committed product has an import/error export doesn't make", insert("via/export/import/error", "stale\n", "via/export/import/out/"))
+	s.edit(sheet, "export's committed product has an import/error export doesn't make", insert("via/export/go/import/error", "stale\n", "via/export/go/import/out/"))
 	r = s.normal("chain-twice")
 	s.fails(r,
-		"via/export/import/error is a file of export's committed product, which this run of export doesn't make.\nIf it should, fix export's jenny.",
+		"via/export/go/import/error is a file of export's committed product, which this run of export doesn't make.\nIf it should, fix export's jenny.",
 		"import failed:\n  an error, and the input states none of unterminated: import: stale\n"+another+" Run it, fix what it reports, and read the diff before committing.",
-		"via/import/quote/A1 is recorded, and import has no product for the input in this run.\n"+another+" Its run may still make the file: delete nothing by hand before it has run.")
+		"via/import/go/quote/A1 is recorded, and import has no product for the input in this run.\n"+another+" Its run may still make the file: delete nothing by hand before it has run.")
 	s.lacks(r, "Fix the code or the test", "fix import or the input", "If the change is intended")
 	s.passes(s.update("chain-twice"))
 	s.same(sheet, clean)
@@ -490,24 +491,24 @@ func TestChainTwiceStaleProduct(t *testing.T) {
 	s.edit(sheet, "export now errs on the grid, which says so, and import's committed product has a quote/Z9", func(a *archive.Archive) {
 		insert("flaws", "unterminated\n", "in/")(a)
 		insert("in/export/error", "line 1: unclosed quote\n", "in/export/out/")(a)
-		insert("via/import/quote/Z9", "9\n", "out/")(a)
+		insert("via/import/go/quote/Z9", "9\n", "out/")(a)
 	})
 	r = s.normal("chain-twice")
 	s.fails(r,
 		"import failed:\n  no error, and the input states one of unterminated\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run import: "+reruns+", and converting stopped at export, on import's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing.",
-		"via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run import: "+reruns+", and converting stopped at export, on import's path, where the converter has no product for the input. It removes the file: read the diff before committing.",
-		"out/list/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run list: "+reruns+", and converting stopped at export, on list's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing.")
+		"via/import/go/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run import: "+reruns+", and converting stopped at export, on import's path, where the converter has no product for the input. It removes the file: read the diff before committing.",
+		"out/list/go/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run list: "+reruns+", and converting stopped at export, on list's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing.")
 	s.lacks(r, "Fix the code or the test")
-	s.fails(s.update("chain-twice"), "out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.")
-	s.hasSections(sheet, map[string]string{"out/import/outcome": "stopped export\n"}, "via/")
+	s.fails(s.update("chain-twice"), "out/list/go/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.")
+	s.hasSections(sheet, map[string]string{"out/import/go/outcome": "stopped export\n"}, "via/")
 	s.write(sheet, clean, "restore it")
 
 	s.edit(sheet, "export's test now fails on the grid, and import's committed product has a quote/Z9", func(a *archive.Archive) {
 		insert("in/export/fail", "the generator's error\n", "in/export/out/")(a)
-		insert("via/import/quote/Z9", "9\n", "out/")(a)
+		insert("via/import/go/quote/Z9", "9\n", "out/")(a)
 	})
 	r = s.normal("chain-twice")
-	s.fails(r, "via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for import: "+reruns+", and it writes nothing for the case of the converter export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.")
+	s.fails(r, "via/import/go/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for import: "+reruns+", and it writes nothing for the case of the converter export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.")
 	s.lacks(r, "which removes it")
 	before := s.snapshot()
 	s.fails(s.update("chain-twice"), "The case of the converter export, on import's path")
@@ -532,20 +533,20 @@ func TestChainVariantAsUpdate(t *testing.T) {
 	clean := s.read(prices)
 
 	s.edit(prices, "louder's committed inputs have an import/error louder doesn't make, and import's error is committed", func(a *archive.Archive) {
-		insert("perturbation/louder/in/import/error", "line 1: unclosed quote\n", "perturbation/louder/in/import/out/")(a)
-		insert("perturbation/louder/out/import/error.txt", "import: line 1: unclosed quote\n", "perturbation/louder/out/import/inputs")(a)
+		insert("perturbation/louder/go/in/import/error", "line 1: unclosed quote\n", "perturbation/louder/go/in/import/out/")(a)
+		insert("perturbation/louder/go/out/import/go/error.txt", "import: line 1: unclosed quote\n", "perturbation/louder/go/out/import/go/inputs")(a)
 	})
 	runs := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs list: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds, and it reruns import, whose outcome and product a normal run reads from the archive."
 	// import runs on the committed inputs, and errs on them, where the
 	// update runs it on what louder makes.
 	runsImport := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs import on another value than this run: it runs the variant on what louder makes now, where a normal run reads the inputs the archive holds."
 	s.fails(s.normal("chain"),
-		"louder's variant of the base differs from its committed inputs:\nperturbation/louder/in/import/error is no longer made",
+		"louder's variant of the base differs from its committed inputs:\nperturbation/louder/go/in/import/error is no longer made",
 		"import failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is nothing.\n"+runsImport+" Run it, fix what it reports, and read the diff before committing.",
-		"perturbation/louder/via/import/quote/A1 is recorded, and import has no product for the input in this run.\n"+runsImport+" Its run may still make the file: delete nothing by hand before it has run.",
-		"perturbation/louder/out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+runs+" What it writes for the case, if anything, is its run's.",
-		"perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.\n"+runs+" Delete nothing by hand before it has run.")
-	s.edit(prices, "import's error deleted by hand", drop("perturbation/louder/out/import/error.txt"))
+		"perturbation/louder/go/via/import/go/quote/A1 is recorded, and import has no product for the input in this run.\n"+runsImport+" Its run may still make the file: delete nothing by hand before it has run.",
+		"perturbation/louder/go/out/list/go/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+runs+" What it writes for the case, if anything, is its run's.",
+		"perturbation/louder/go/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads.\n"+runs+" Delete nothing by hand before it has run.")
+	s.edit(prices, "import's error deleted by hand", drop("perturbation/louder/go/out/import/go/error.txt"))
 	s.passes(s.update("chain"))
 	s.same(prices, clean)
 
@@ -554,24 +555,24 @@ func TestChainVariantAsUpdate(t *testing.T) {
 		insert("in/import/error", "line 2: unclosed quote\n", "in/import/out/")(a)
 		insert("variant/doubled/flaws", "unterminated\n", "variant/doubled/in/")(a)
 	})
-	orphan := "perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter "
+	orphan := "perturbation/louder/go/out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter "
 	deleteByHand := "\nIf the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
 	s.fails(s.update("chain"), orphan+"has no product for the input."+deleteByHand)
 	s.hasSections(prices, map[string]string{
-		"perturbation/louder/out/import/error.txt": "import: line 2: unclosed quote\n",
-		"perturbation/louder/out/import/outcome":   "passed\n",
-		"perturbation/louder/out/list/outcome":     "stopped import\n",
-	}, "perturbation/louder/delete", "perturbation/louder/in/import/error")
-	s.edit(prices, "a stale delete hides the import/error louder makes", insert("perturbation/louder/delete", "import/error\n", "perturbation/louder/out/"))
+		"perturbation/louder/go/out/import/go/error.txt": "import: line 2: unclosed quote\n",
+		"perturbation/louder/go/out/import/go/outcome":   "passed\n",
+		"perturbation/louder/go/out/list/go/outcome":     "stopped import\n",
+	}, "perturbation/louder/go/delete", "perturbation/louder/go/in/import/error")
+	s.edit(prices, "a stale delete hides the import/error louder makes", insert("perturbation/louder/go/delete", "import/error\n", "perturbation/louder/go/out/"))
 	r := s.normal("chain")
 	s.fails(r,
-		"louder's variant of the base differs from its committed inputs:\nperturbation/louder/delete is no longer made",
-		orphan+"has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads."+deleteByHand,
+		"louder's variant of the base differs from its committed inputs:\nperturbation/louder/go/delete is no longer made",
+		orphan+"has a committed error, perturbation/louder/go/out/import/go/error.txt, which a normal run reads."+deleteByHand,
 		"import failed:\n  no error, and the input states one of unterminated\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is unterminated.\n"+runsImport,
-		"perturbation/louder/out/import/error.txt records an error, but the run has none.\n"+runsImport+" Its run may still write the file: delete nothing by hand before it has run.")
+		"perturbation/louder/go/out/import/go/error.txt records an error, but the run has none.\n"+runsImport+" Its run may still write the file: delete nothing by hand before it has run.")
 	s.lacks(r, "runs list")
 	s.fails(s.update("chain"), orphan+"has no product for the input."+deleteByHand)
-	s.hasSections(prices, map[string]string{"perturbation/louder/out/import/error.txt": "import: line 2: unclosed quote\n"}, "perturbation/louder/delete")
+	s.hasSections(prices, map[string]string{"perturbation/louder/go/out/import/go/error.txt": "import: line 2: unclosed quote\n"}, "perturbation/louder/go/delete")
 	s.done()
 }
 
@@ -596,33 +597,33 @@ func TestChainProbeAsUpdate(t *testing.T) {
 	const reruns = "it reruns import, whose outcome and product a normal run reads from the archive"
 
 	s.edit(prices, "import's committed outcome is stale, and import now makes evaluate/probe", func(a *archive.Archive) {
-		set("out/import/outcome", "panicked\n")(a)
+		set("out/import/go/outcome", "panicked\n")(a)
 		insert("in/import/out/evaluate/probe", "the script says evaluate is not for it\n", "in/import/out/quote/")(a)
 	})
-	const stopped = "converting stopped at import, on evaluate's path, where the converter has the committed outcome \"panicked\", in out/import/outcome."
+	const stopped = "converting stopped at import, on evaluate's path, where the converter has the committed outcome \"panicked\", in out/import/go/outcome."
 	skips := "FIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: " + reruns + ", and evaluate's probe says the input isn't for it: the script says evaluate is not for it"
 	r := s.normal("chain")
 	s.fails(r,
-		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+skips+"\nIt writes the outcome \"skipped the script says evaluate is not for it\", not this one.",
-		"out/evaluate/values.txt is recorded, and "+stopped+"\n"+skips+"\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
-		"out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/outcome."+updateRuns("list", "import"))
+		"out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+skips+"\nIt writes the outcome \"skipped the script says evaluate is not for it\", not this one.",
+		"out/evaluate/go/values.txt is recorded, and "+stopped+"\n"+skips+"\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.",
+		"out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/go/outcome."+updateRuns("list", "import"))
 	s.lacks(r, "runs evaluate")
-	s.fails(s.update("chain"), "out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
-	s.hasSections(prices, map[string]string{"out/evaluate/outcome": "skipped the script says evaluate is not for it\n", "out/evaluate/values.txt": "a1 3\nb1 6\n"})
+	s.fails(s.update("chain"), "out/evaluate/go/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
+	s.hasSections(prices, map[string]string{"out/evaluate/go/outcome": "skipped the script says evaluate is not for it\n", "out/evaluate/go/values.txt": "a1 3\nb1 6\n"})
 	s.write(prices, clean, "restore it")
 
 	s.edit(prices, "import's committed outcome is stale, and import now makes evaluate/probe-panic", func(a *archive.Archive) {
-		set("out/import/outcome", "panicked\n")(a)
+		set("out/import/go/outcome", "panicked\n")(a)
 		insert("in/import/out/evaluate/probe-panic", "the probe gives up\n", "in/import/out/quote/")(a)
 	})
 	fails := "FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: " + reruns + ", and evaluate's probe panics: the probe gives up. Fix the probe."
 	r = s.normal("chain")
 	s.fails(r,
-		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+fails+" It writes nothing for the case.",
-		"out/evaluate/values.txt is recorded, and "+stopped+"\n"+fails)
+		"out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+fails+" It writes nothing for the case.",
+		"out/evaluate/go/values.txt is recorded, and "+stopped+"\n"+fails)
 	s.lacks(r, "runs evaluate")
 	s.fails(s.update("chain"), "evaluate's probe panicked: the probe gives up\nFix the probe.")
-	s.hasSections(prices, map[string]string{"out/evaluate/outcome": "passed\n", "out/evaluate/values.txt": "a1 3\nb1 6\n"}, "out/evaluate/error.txt")
+	s.hasSections(prices, map[string]string{"out/evaluate/go/outcome": "passed\n", "out/evaluate/go/values.txt": "a1 3\nb1 6\n"}, "out/evaluate/go/error.txt")
 	s.write(prices, clean, "restore it")
 
 	// A probe that says no with no reason, or with one an outcome can't
@@ -632,34 +633,34 @@ func TestChainProbeAsUpdate(t *testing.T) {
 		{"a reason an outcome can't hold", "one\ntwo\n", "evaluate's probe says the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end"},
 	} {
 		s.edit(prices, "import's committed outcome is stale, and import now makes an evaluate/probe that gives "+tt.what, func(a *archive.Archive) {
-			set("out/import/outcome", "panicked\n")(a)
+			set("out/import/go/outcome", "panicked\n")(a)
 			insert("in/import/out/evaluate/probe", tt.probe, "in/import/out/quote/")(a)
 		})
 		fails := "FIXTURE_UPDATE_GOLDEN=1 go test ./... fails evaluate: " + reruns + ", and " + tt.fault + ". Fix the probe."
 		r = s.normal("chain")
 		s.fails(r,
-			"out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+fails+" It writes nothing for the case.",
-			"out/evaluate/values.txt is recorded, and "+stopped+"\n"+fails)
+			"out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+fails+" It writes nothing for the case.",
+			"out/evaluate/go/values.txt is recorded, and "+stopped+"\n"+fails)
 		s.lacks(r, "runs evaluate")
 		s.fails(s.update("chain"), "evaluate's probe said the input isn't for it")
-		s.hasSections(prices, map[string]string{"out/evaluate/outcome": "passed\n", "out/evaluate/values.txt": "a1 3\nb1 6\n"}, "out/evaluate/error.txt")
+		s.hasSections(prices, map[string]string{"out/evaluate/go/outcome": "passed\n", "out/evaluate/go/values.txt": "a1 3\nb1 6\n"}, "out/evaluate/go/error.txt")
 		s.write(prices, clean, "restore it")
 	}
 
 	// A stale evaluate/probe in the committed product fails evaluate's
 	// probe in the normal run, and the update runs evaluate.
 	const badReason = "evaluate's probe said the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end."
-	s.edit(prices, "import's committed product holds an evaluate/probe, which import doesn't make, with a reason an outcome can't hold", insert("via/import/evaluate/probe", "one\ntwo\n", "via/import/quote/"))
+	s.edit(prices, "import's committed product holds an evaluate/probe, which import doesn't make, with a reason an outcome can't hold", insert("via/import/go/evaluate/probe", "one\ntwo\n", "via/import/go/quote/"))
 	r = s.normal("chain")
 	s.fails(r,
 		badReason+"\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+reruns+". What it writes for the case, if anything, is its run's.",
-		"out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+reruns+". Delete nothing by hand before it has run.")
+		"out/evaluate/go/values.txt is recorded, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+reruns+". Delete nothing by hand before it has run.")
 	s.lacks(r, "An update writes nothing for this case")
 	s.passes(s.update("chain"))
 	s.same(prices, clean)
 	s.edit(prices, "import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt", func(a *archive.Archive) {
-		insert("via/import/evaluate/probe", "\n", "via/import/quote/")(a)
-		drop("out/evaluate/values.txt")(a)
+		insert("via/import/go/evaluate/probe", "\n", "via/import/go/quote/")(a)
+		drop("out/evaluate/go/values.txt")(a)
 	})
 	r = s.normal("chain")
 	s.fails(r, "evaluate's probe said the input isn't for it, and gave no reason.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+reruns+". What it writes for the case, if anything, is its run's.")
@@ -669,37 +670,37 @@ func TestChainProbeAsUpdate(t *testing.T) {
 	// the case, as the normal run says.
 	s.edit(prices, "import makes the evaluate/probe its committed product holds, with a reason an outcome can't hold", func(a *archive.Archive) {
 		insert("in/import/out/evaluate/probe", "one\ntwo\n", "in/import/out/quote/")(a)
-		insert("via/import/evaluate/probe", "one\ntwo\n", "via/import/quote/")(a)
+		insert("via/import/go/evaluate/probe", "one\ntwo\n", "via/import/go/quote/")(a)
 	})
 	r = s.normal("chain")
 	s.fails(r, badReason+"\nFix the probe. An update writes nothing for this case.")
 	s.lacks(r, "runs evaluate")
 	s.write(prices, clean, "restore it")
 
-	s.edit(prices, "import's committed product holds an evaluate/probe import doesn't make", insert("via/import/evaluate/probe", "a stale reason\n", "via/import/quote/"))
+	s.edit(prices, "import's committed product holds an evaluate/probe import doesn't make", insert("via/import/go/evaluate/probe", "a stale reason\n", "via/import/go/quote/"))
 	runs := "FIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: " + reruns + "."
 	r = s.normal("chain")
 	s.fails(r,
-		"via/import/evaluate/probe is a file of import's committed product, which this run of import doesn't make.",
-		"out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n"+runs+" What it writes for the case, if anything, is its run's.",
-		"out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n"+runs+" Delete nothing by hand before it has run.")
+		"via/import/go/evaluate/probe is a file of import's committed product, which this run of import doesn't make.",
+		"out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n"+runs+" What it writes for the case, if anything, is its run's.",
+		"out/evaluate/go/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n"+runs+" Delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("chain"))
 	s.same(prices, clean)
 
 	s.edit(prices, "import now makes evaluate/probe, and evaluate's cases have no values.txt or inputs", func(a *archive.Archive) {
 		insert("in/import/out/evaluate/probe", "the new reason\n", "in/import/out/quote/")(a)
-		for _, tree := range []string{"", "variant/doubled/", "perturbation/louder/"} {
-			drop(tree + "out/evaluate/values.txt")(a)
-			drop(tree + "out/evaluate/inputs")(a)
+		for _, tree := range []string{"", "variant/doubled/", "perturbation/louder/go/"} {
+			drop(tree + "out/evaluate/go/values.txt")(a)
+			drop(tree + "out/evaluate/go/inputs")(a)
 		}
 	})
 	s.passes(s.update("chain"))
-	s.hasSections(prices, map[string]string{"out/evaluate/outcome": "skipped the new reason\n", "via/import/evaluate/probe": "the new reason\n"})
+	s.hasSections(prices, map[string]string{"out/evaluate/go/outcome": "skipped the new reason\n", "via/import/go/evaluate/probe": "the new reason\n"})
 	probed := s.read(prices)
-	s.edit(prices, "import's committed product gives evaluate/probe another reason", set("via/import/evaluate/probe", "a stale reason\n"))
+	s.edit(prices, "import's committed product gives evaluate/probe another reason", set("via/import/go/evaluate/probe", "a stale reason\n"))
 	r = s.normal("chain")
-	s.fails(r, "out/evaluate/outcome differs (-golden +got):\n- skipped the new reason\n+ skipped a stale reason\nFIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: "+reruns+", and evaluate's probe says the input isn't for it: the new reason\nIt writes the outcome \"skipped the new reason\", not this one.")
+	s.fails(r, "out/evaluate/go/outcome differs (-golden +got):\n- skipped the new reason\n+ skipped a stale reason\nFIXTURE_UPDATE_GOLDEN=1 go test ./... skips evaluate: "+reruns+", and evaluate's probe says the input isn't for it: the new reason\nIt writes the outcome \"skipped the new reason\", not this one.")
 	s.lacks(r, "+ skipped a stale reason\nIf the change is intended")
 	s.passes(s.update("chain"))
 	s.same(prices, probed)
@@ -724,27 +725,27 @@ func TestChainOutcomeAsUpdate(t *testing.T) {
 	clean := s.read(names)
 
 	s.edit(names, "import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped case won't have, is deleted", func(a *archive.Archive) {
-		set("out/import/outcome", "panicked\n")(a)
-		drop("out/evaluate/inputs")(a)
+		set("out/import/go/outcome", "panicked\n")(a)
+		drop("out/evaluate/go/inputs")(a)
 		insert("flaws", "circular\n", "in/")(a)
 		insert("in/import/out/resolve/error", "A1 -> A1: cycle\n", "out/")(a)
 	})
 	r := s.normal("chain")
-	s.fails(r, "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run evaluate: "+reruns+", and converting stopped at resolve, on evaluate's path, where the converter has no product for the input. It writes the outcome \"stopped resolve\", not this one.")
+	s.fails(r, "out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 go test ./... doesn't run evaluate: "+reruns+", and converting stopped at resolve, on evaluate's path, where the converter has no product for the input. It writes the outcome \"stopped resolve\", not this one.")
 	s.lacks(r, "runs evaluate")
 	s.passes(s.update("chain"))
-	s.hasSections(names, map[string]string{"out/evaluate/outcome": "stopped resolve\n", "out/resolve/outcome": "passed\n"})
+	s.hasSections(names, map[string]string{"out/evaluate/go/outcome": "stopped resolve\n", "out/resolve/go/outcome": "passed\n"})
 	s.write(names, clean, "restore it")
 
 	s.edit(names, "import's committed outcome is stale, and import's test now fails on names", func(a *archive.Archive) {
-		set("out/import/outcome", "panicked\n")(a)
+		set("out/import/go/outcome", "panicked\n")(a)
 		insert("in/import/fail", "the generator's error\n", "via/")(a)
 	})
 	nothing := "FIXTURE_UPDATE_GOLDEN=1 go test ./... writes nothing for list: " + reruns + ", and it writes nothing for the case of the converter import, on list's path."
 	r = s.normal("chain")
 	s.fails(r,
-		"out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+nothing+" Fix what import's case reports.",
-		"out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/outcome.\n"+nothing+" Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.")
+		"out/list/go/outcome differs (-golden +got):\n- passed\n+ stopped import\n"+nothing+" Fix what import's case reports.",
+		"out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/go/outcome.\n"+nothing+" Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 go test ./... has run.")
 	s.lacks(r, "runs list")
 	before := s.snapshot()
 	s.fails(s.update("chain"), listHeldBack)
@@ -752,12 +753,12 @@ func TestChainOutcomeAsUpdate(t *testing.T) {
 	s.write(names, clean, "restore it")
 
 	s.edit(prices, "import's committed outcome is stale, and import now makes a script on which evaluate's test fails", func(a *archive.Archive) {
-		set("out/import/outcome", "panicked\n")(a)
+		set("out/import/go/outcome", "panicked\n")(a)
 		insert("in/import/out/evaluate/fatal", "evaluate gives up\n", "in/import/out/quote/")(a)
 	})
-	s.fails(s.normal("chain"), "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+reruns+". What it writes for the case, if anything, is its run's.")
+	s.fails(s.normal("chain"), "out/evaluate/go/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate: "+reruns+". What it writes for the case, if anything, is its run's.")
 	s.fails(s.update("chain"), "evaluate failed:\n  evaluate gives up\nFix the code or the test. An update writes nothing for this case.")
-	s.hasSections(prices, map[string]string{"out/import/outcome": "passed\n", "out/evaluate/outcome": "passed\n", "out/evaluate/values.txt": "a1 3\nb1 6\n"})
+	s.hasSections(prices, map[string]string{"out/import/go/outcome": "passed\n", "out/evaluate/go/outcome": "passed\n", "out/evaluate/go/values.txt": "a1 3\nb1 6\n"})
 	s.done()
 }
 
@@ -773,22 +774,22 @@ func TestChainOrphanAsUpdate(t *testing.T) {
 	s.passes(s.update("chain"))
 	clean := s.read(prices)
 
-	s.edit(prices, "import's committed product lacks evaluate/out/values.txt, which import makes", drop("via/import/evaluate/out/values.txt"))
+	s.edit(prices, "import's committed product lacks evaluate/out/values.txt, which import makes", drop("via/import/go/evaluate/out/values.txt"))
 	r := s.normal("chain")
 	s.fails(r,
-		"via/import/evaluate/out/values.txt has no golden.",
-		"out/evaluate/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Its run may still write the file: delete nothing by hand before it has run.")
+		"via/import/go/evaluate/out/values.txt has no golden.",
+		"out/evaluate/go/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 go test ./... runs evaluate on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Its run may still write the file: delete nothing by hand before it has run.")
 	s.lacks(r, "delete the section by hand")
 	s.passes(s.update("chain"))
 	s.same(prices, clean)
 
-	s.edit(prices, "evaluate's case commits a file evaluate doesn't make", insert("out/evaluate/stray.txt", "a stray\n", "out/evaluate/values.txt"))
-	orphan := "out/evaluate/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
+	s.edit(prices, "evaluate's case commits a file evaluate doesn't make", insert("out/evaluate/go/stray.txt", "a stray\n", "out/evaluate/go/values.txt"))
+	orphan := "out/evaluate/go/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place."
 	r = s.normal("chain")
 	s.fails(r, orphan)
 	s.lacks(r, "runs evaluate on another value")
 	s.fails(s.update("chain"), orphan)
-	s.hasSections(prices, map[string]string{"out/evaluate/stray.txt": "a stray\n"})
+	s.hasSections(prices, map[string]string{"out/evaluate/go/stray.txt": "a stray\n"})
 	s.done()
 }
 
@@ -804,22 +805,22 @@ func TestChainConverterNowErrs(t *testing.T) {
 		insert("flaws", "unterminated\n", "in/")(a)
 		insert("in/import/error", "line 2: unclosed quote\n", "in/import/out/")(a)
 	})
-	orphan := "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter "
+	orphan := "out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter "
 	u := s.update("chain")
 	s.fails(u, orphan+"has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
 	s.cat(names)
 	s.hasSections(names, map[string]string{
-		"out/import/error.txt": "import: line 2: unclosed quote\n",
-		"out/list/outcome":     "stopped import\n",
-		"out/list/files.txt":   "3 files\n",
+		"out/import/go/error.txt": "import: line 2: unclosed quote\n",
+		"out/list/go/outcome":     "stopped import\n",
+		"out/list/go/files.txt":   "3 files\n",
 	}, "via/")
 	// The committed error is what import does now, so the files of the
 	// cases past it are orphans, in a normal run as in the update.
-	s.fails(s.normal("chain"), orphan+"has a committed error, out/import/error.txt, which a normal run reads.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
+	s.fails(s.normal("chain"), orphan+"has a committed error, out/import/go/error.txt, which a normal run reads.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 go test ./... leaves it in place.")
 
-	s.edit(names, "a product beside the error", insert("via/import/inputs/x", "a tree named inputs\n", "out/"))
+	s.edit(names, "a product beside the error", insert("via/import/go/inputs/x", "a tree named inputs\n", "out/"))
 	r := s.normal("chain")
-	s.fails(r, "via/import/inputs/x is recorded, and import has no product for the input in this run.\nIf it should make one, fix import or the input. If not, run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.", orphan)
+	s.fails(r, "via/import/go/inputs/x is recorded, and import has no product for the input in this run.\nIf it should make one, fix import or the input. If not, run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.", orphan)
 	s.fails(s.update("chain"), orphan)
 	s.hasSections(names, map[string]string{}, "via/")
 	s.done()
@@ -833,9 +834,9 @@ func TestChainDeclined(t *testing.T) {
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
 	s.edit(prices, "the base makes no output of evaluate, so louder declines it", drop("in/import/out/evaluate/"))
-	s.fails(s.normal("chain"), "perturbation/louder/via/import/quote/A1 is recorded, and louder declines the base: the export makes no output of evaluate\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
-	s.fails(s.update("chain"), "perturbation/louder/out/evaluate/values.txt is recorded, and louder declines the base: the export makes no output of evaluate")
-	s.hasSections(prices, map[string]string{"perturbation/louder/out/evaluate/values.txt": "A1 3\nB1 6\n"}, "perturbation/louder/via/", "perturbation/louder/in/")
+	s.fails(s.normal("chain"), "perturbation/louder/go/via/import/go/quote/A1 is recorded, and louder declines the base: the export makes no output of evaluate\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
+	s.fails(s.update("chain"), "perturbation/louder/go/out/evaluate/go/values.txt is recorded, and louder declines the base: the export makes no output of evaluate")
+	s.hasSections(prices, map[string]string{"perturbation/louder/go/out/evaluate/go/values.txt": "A1 3\nB1 6\n"}, "perturbation/louder/go/via/", "perturbation/louder/go/in/")
 	s.done()
 }
 
@@ -848,29 +849,29 @@ func TestChainDeclined(t *testing.T) {
 func TestChainKnownGap(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
-	const gapText = "import The importer names a file error.txt. Waits on sheets#9."
+	const gapText = "import/go The importer names a file error.txt. Waits on sheets#9."
 	s.edit(names, "a gap marks import's case, whose test fails on names", func(a *archive.Archive) {
 		insert("gaps", gapText+"\n", "in/")(a)
 		insert("in/import/fail-on", "not an error\n", "in/import/out/")(a)
 	})
 	s.passes(s.update("chain"))
-	s.hasSections(names, map[string]string{"out/import/failure": "names/error.txt contains not an error\n", "out/import/outcome": "failed\n"})
+	s.hasSections(names, map[string]string{"out/import/go/failure": "names/error.txt contains not an error\n", "out/import/go/outcome": "failed\n"})
 	s.passes(s.normal("chain"))
 	marked := s.read(names)
 	s.passes(s.update("chain"))
 	s.same(names, marked)
 
 	s.edit(names, "import makes other bytes", set("in/import/out/inputs/x", "another tree named inputs\n"))
-	changed := "gaps, line 1, marks the case: \"" + gapText + "\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
+	changed := "gaps, line 1, marks the case: \"" + gapText + "\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/go/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/go/ and via/import/go/."
 	n := s.normal("chain")
 	s.fails(n, changed)
 	s.contains(n, "--- PASS: TestCorpus/export/names/list")
 	s.fails(s.update("chain"), changed)
 	s.hasSections(names, map[string]string{
-		"via/import/inputs/x": "a tree named inputs\n",
-		"out/list/files.txt":  "3 files\ninputs/x \"another tree named inputs\\n\"\n",
+		"via/import/go/inputs/x": "a tree named inputs\n",
+		"out/list/go/files.txt":  "3 files\ninputs/x \"another tree named inputs\\n\"\n",
 	})
-	s.fails(s.normal("chain"), changed, "--- FAIL: TestCorpus/export/names/list", "out/list/files.txt differs (-golden +got):\n  3 files\n- inputs/x \"another tree named inputs\\n\"\n+ inputs/x \"a tree named inputs\\n\"")
+	s.fails(s.normal("chain"), changed, "--- FAIL: TestCorpus/export/names/list", "out/list/go/files.txt differs (-golden +got):\n  3 files\n- inputs/x \"another tree named inputs\\n\"\n+ inputs/x \"a tree named inputs\\n\"")
 
 	s.edit(names, "the gap is closed", func(a *archive.Archive) {
 		drop("gaps")(a)
@@ -878,10 +879,10 @@ func TestChainKnownGap(t *testing.T) {
 	})
 	s.passes(s.update("chain"))
 	s.hasSections(names, map[string]string{
-		"via/import/inputs/x": "another tree named inputs\n",
-		"out/list/files.txt":  "3 files\ninputs/x \"another tree named inputs\\n\"\n",
-		"out/import/outcome":  "passed\n",
-	}, "out/import/failure")
+		"via/import/go/inputs/x": "another tree named inputs\n",
+		"out/list/go/files.txt":  "3 files\ninputs/x \"another tree named inputs\\n\"\n",
+		"out/import/go/outcome":  "passed\n",
+	}, "out/import/go/failure")
 	s.passes(s.normal("chain"))
 	s.done()
 }
@@ -898,7 +899,7 @@ func TestChainKnownGapOutcome(t *testing.T) {
 	const empty = "testdata/export/empty.txtar"
 	const note = "The cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads."
 	markGap := func(a *archive.Archive) {
-		insert("gaps", "import The importer misreads quoted fields. Waits on sheets#9.\n", "in/")(a)
+		insert("gaps", "import/go The importer misreads quoted fields. Waits on sheets#9.\n", "in/")(a)
 		insert("in/import/errorf", "the importer misreads quoted fields\n", "in/import/note")(a)
 	}
 	errs := func(a *archive.Archive) {
@@ -911,12 +912,12 @@ func TestChainKnownGapOutcome(t *testing.T) {
 		s := newSandbox(t, "chain")
 		s.edit(empty, "a gap marks import's case, whose test fails on empty", markGap)
 		s.passes(s.update("chain"))
-		s.hasSections(empty, map[string]string{"out/import/failure": "the importer misreads quoted fields\n", "out/import/outcome": "failed\n", "out/list/outcome": "passed\n"})
+		s.hasSections(empty, map[string]string{"out/import/go/failure": "the importer misreads quoted fields\n", "out/import/go/outcome": "failed\n", "out/list/go/outcome": "passed\n"})
 		s.passes(s.normal("chain"))
 		s.edit(empty, "import now errs on empty, which says so", errs)
-		s.fails(s.normal("chain"), "out/import/error.txt is new\nout/import/inputs differs (-committed +got):\n+ error.txt", note)
+		s.fails(s.normal("chain"), "out/import/go/error.txt is new\nout/import/go/inputs differs (-committed +got):\n+ error.txt", note)
 		s.fails(s.update("chain"), note)
-		s.hasSections(empty, map[string]string{"out/import/outcome": "failed\n", "out/list/outcome": "stopped import\n"}, "out/import/error.txt")
+		s.hasSections(empty, map[string]string{"out/import/go/outcome": "failed\n", "out/list/go/outcome": "stopped import\n"}, "out/import/go/error.txt")
 		s.fails(s.normal("chain"), note, "--- FAIL: TestCorpus/export/empty/list")
 		s.done()
 	})
@@ -929,7 +930,7 @@ func TestChainKnownGapOutcome(t *testing.T) {
 			errs(a)
 		})
 		s.passes(s.update("chain"))
-		s.hasSections(empty, map[string]string{"out/import/error.txt": "import: line 1: unclosed quote\n", "out/import/outcome": "failed\n", "out/list/outcome": "stopped import\n"})
+		s.hasSections(empty, map[string]string{"out/import/go/error.txt": "import: line 1: unclosed quote\n", "out/import/go/outcome": "failed\n", "out/list/go/outcome": "stopped import\n"})
 		s.passes(s.normal("chain"))
 		s.edit(empty, "import makes an empty product of empty again, which says nothing", func(a *archive.Archive) {
 			drop("flaws")(a)
@@ -937,7 +938,7 @@ func TestChainKnownGapOutcome(t *testing.T) {
 		})
 		s.fails(s.normal("chain"), note)
 		s.fails(s.update("chain"), note)
-		s.hasSections(empty, map[string]string{"out/import/error.txt": "import: line 1: unclosed quote\n", "out/import/outcome": "failed\n", "out/list/outcome": "passed\n"})
+		s.hasSections(empty, map[string]string{"out/import/go/error.txt": "import: line 1: unclosed quote\n", "out/import/go/outcome": "failed\n", "out/list/go/outcome": "passed\n"})
 		s.fails(s.normal("chain"), note, "--- FAIL: TestCorpus/export/empty/list")
 		s.done()
 	})
@@ -952,9 +953,9 @@ func TestChainSectionOrder(t *testing.T) {
 	s.passes(s.update("chain"))
 	placed := s.read(prices)
 	for _, tt := range []struct{ why, section, before string }{
-		{"the base's product after its outputs", "via/import/quote/A1", "variant/"},
-		{"a variant's product before its hand-written sections", "variant/doubled/via/import/quote/A1", "variant/doubled/about"},
-		{"a perturbation's variant's product before its inputs", "perturbation/louder/via/import/quote/A1", "perturbation/louder/in/"},
+		{"the base's product after its outputs", "via/import/go/quote/A1", "variant/"},
+		{"a variant's product before its hand-written sections", "variant/doubled/via/import/go/quote/A1", "variant/doubled/about"},
+		{"a perturbation's variant's product before its inputs", "perturbation/louder/go/via/import/go/quote/A1", "perturbation/louder/go/in/"},
 	} {
 		s.edit(prices, tt.why, move(tt.section, tt.before))
 		s.fails(s.normal("chain"), "testdata/export/prices.txtar has update-written sections out of their place.\nRun FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.")
@@ -972,10 +973,10 @@ func TestChainRenderError(t *testing.T) {
 	s := newSandbox(t, "chain-render")
 	quoted := "testdata/export/quoted.txtar"
 	s.passes(s.update("chain-render"))
-	s.hasSections(quoted, map[string]string{"out/resolve/error.txt": "rendered: A1 -> A1: cycle\n  quote: the product's text\n"})
+	s.hasSections(quoted, map[string]string{"out/resolve/go/error.txt": "rendered: A1 -> A1: cycle\n  quote: the product's text\n"})
 	s.passes(s.normal("chain-render"))
-	s.edit(quoted, "the committed product's text differs", set("via/import/quote/text", "the committed text\n"))
-	s.fails(s.normal("chain-render"), "out/resolve/error.txt differs (-golden +got):\nrendered: A1 -> A1: cycle\n-   quote: the product's text\n+   quote: the committed text")
+	s.edit(quoted, "the committed product's text differs", set("via/import/go/quote/text", "the committed text\n"))
+	s.fails(s.normal("chain-render"), "out/resolve/go/error.txt differs (-golden +got):\nrendered: A1 -> A1: cycle\n-   quote: the product's text\n+   quote: the committed text")
 	s.done()
 }
 
@@ -1015,13 +1016,13 @@ func TestChainKnownGapUnwritable(t *testing.T) {
 	quoted := "testdata/export/quoted.txtar"
 	s.passes(s.update("chain-render"))
 	s.edit(quoted, "a gap marks import's case, import now errs on quoted, and the renderer panics on its error", func(a *archive.Archive) {
-		insert("gaps", "import The importer reads quoted fields. Waits on sheets#9.\n", "in/")(a)
+		insert("gaps", "import/go The importer reads quoted fields. Waits on sheets#9.\n", "in/")(a)
 		insert("in/import/error", "line 1: unclosed quote\n", "in/quote/")(a)
 		insert("in/render/panic", "the renderer panicked\n", "via/")(a)
 	})
 	before := s.snapshot()
 	u := s.update("chain-render")
-	s.fails(u, "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.",
+	s.fails(u, "via/import/go/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.",
 		"The case of the converter import, on parse's path")
 	s.lacks(u, "The cases past import fail in normal runs")
 	s.unchanged(before)
@@ -1051,14 +1052,14 @@ func TestChainProductProblems(t *testing.T) {
 	s.passes(s.update("chain"))
 	clean := s.read(names)
 	for _, tt := range []struct{ why, section, want string }{
-		{"an undeclared file", "in/import/out/stray/x", "via/import/stray/x is not declared.\nDeclare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case."},
-		{"a file in the tree params", "in/import/out/params/x", "via/import/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case."},
-		{"a file outside any tree", "in/import/out/x", "via/import/x: a product's file belongs in a tree, as via/import/<tree>/<file>.\nFix import's jenny"},
-		{"a file below a file", "in/import/nest/quote/x", "via/import/quote/x: the section is also the directory of via/import/quote/x/below.\nFix import's jenny"},
-		{"a file with no final newline", "in/import/nonl/quote/x", "via/import/quote/x can't be held in an archive: it has no final newline, which an archive adds.\nFix import's jenny so the file can be held. An update writes nothing for this case."},
-		{"a line shaped like a section marker", "in/import/marker/quote/x", "via/import/quote/x can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.\nFix import's jenny so the file can be held. An update writes nothing for this case."},
-		{"a name with a space after it", "in/import/space/quote/x", "\"via/import/quote/x \" can't be held in an archive: its name reads back as \"via/import/quote/x\", since an archive trims the spaces around a section's name.\nFix import's jenny so the file's name can be held. An update writes nothing for this case."},
-		{"a name with a newline", "in/import/newline/quote/x", "\"via/import/quote/x\\nx\" can't be held in an archive: its name holds a newline, which ends a section's marker line.\nFix import's jenny so the file's name can be held. An update writes nothing for this case."},
+		{"an undeclared file", "in/import/out/stray/x", "via/import/go/stray/x is not declared.\nDeclare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case."},
+		{"a file in the tree params", "in/import/out/params/x", "via/import/go/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case."},
+		{"a file outside any tree", "in/import/out/x", "via/import/go/x: a product's file belongs in a tree, as via/import/go/<tree>/<file>.\nFix import's jenny"},
+		{"a file below a file", "in/import/nest/quote/x", "via/import/go/quote/x: the section is also the directory of via/import/go/quote/x/below.\nFix import's jenny"},
+		{"a file with no final newline", "in/import/nonl/quote/x", "via/import/go/quote/x can't be held in an archive: it has no final newline, which an archive adds.\nFix import's jenny so the file can be held. An update writes nothing for this case."},
+		{"a line shaped like a section marker", "in/import/marker/quote/x", "via/import/go/quote/x can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.\nFix import's jenny so the file can be held. An update writes nothing for this case."},
+		{"a name with a space after it", "in/import/space/quote/x", "\"via/import/go/quote/x \" can't be held in an archive: its name reads back as \"via/import/go/quote/x\", since an archive trims the spaces around a section's name.\nFix import's jenny so the file's name can be held. An update writes nothing for this case."},
+		{"a name with a newline", "in/import/newline/quote/x", "\"via/import/go/quote/x\\nx\" can't be held in an archive: its name holds a newline, which ends a section's marker line.\nFix import's jenny so the file's name can be held. An update writes nothing for this case."},
 	} {
 		s.edit(names, "import makes "+tt.why, insert(tt.section, "x\n", "via/"))
 		n := s.normal("chain")
@@ -1121,8 +1122,8 @@ func TestChainJennyFaults(t *testing.T) {
 		insert("in/import/error", "line 2: unclosed quote\n", "via/")(a)
 		insert("in/import/fail", "the generator's error\n", "via/")(a)
 	})
-	s.fails(s.update("chain"), "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
-	s.hasSections(names, map[string]string{"out/import/error.txt": "import: line 2: unclosed quote\nthe generator's error\n", "out/import/outcome": "passed\n"}, "via/")
+	s.fails(s.update("chain"), "out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
+	s.hasSections(names, map[string]string{"out/import/go/error.txt": "import: line 2: unclosed quote\nthe generator's error\n", "out/import/go/outcome": "passed\n"}, "via/")
 	s.done()
 }
 
@@ -1137,8 +1138,8 @@ func TestChainCodesThroughJenny(t *testing.T) {
 	s.passes(s.update("chain-codes"))
 	s.cat(coded)
 	s.hasSections(coded, map[string]string{
-		"out/import/outcome":   "passed\ncodes C101\n",
-		"out/import/error.txt": "import: an error with the code C101\n",
+		"out/import/go/outcome":   "passed\ncodes C101\n",
+		"out/import/go/error.txt": "import: an error with the code C101\n",
 	}, "via/")
 	s.passes(s.normal("chain-codes"))
 
@@ -1148,8 +1149,8 @@ func TestChainCodesThroughJenny(t *testing.T) {
 	s.write(joined, []byte("import errs on the export with two errors, joined, one with a code.\n-- flaws --\nunterminated\n-- in/import/coded --\nC101\n-- in/import/error --\nline 1: unclosed quote\n"), "an export import errs on with two errors, joined")
 	s.passes(s.update("chain-codes"))
 	s.hasSections(joined, map[string]string{
-		"out/import/outcome":   "passed\ncodes C101\n",
-		"out/import/error.txt": "import: line 1: unclosed quote\nan error with the code C101\n",
+		"out/import/go/outcome":   "passed\ncodes C101\n",
+		"out/import/go/error.txt": "import: line 1: unclosed quote\nan error with the code C101\n",
 	}, "via/")
 	s.passes(s.normal("chain-codes"))
 	s.done()
@@ -1165,16 +1166,16 @@ func TestChainCheck(t *testing.T) {
 	s.cat(findings)
 	committed := s.read(findings)
 	for _, want := range []string{
-		"export/prices import evaluate/out/values.txt \"a1 3\\nb1 6\\n\"\n",
-		"export/prices/variant/doubled import evaluate/out/values.txt \"a1 6\\nb1 12\\n\"\n",
-		"export/prices/perturbation/louder import quote/B1 \"=A1*2\\n\"\n",
-		"export/names import names/outcome \"not an outcome\\n\"\n",
+		fmt.Sprintf("export/prices %s evaluate/out/values.txt \"a1 3\\nb1 6\\n\"\n", goTest("import")),
+		fmt.Sprintf("export/prices/variant/doubled %s evaluate/out/values.txt \"a1 6\\nb1 12\\n\"\n", goTest("import")),
+		fmt.Sprintf("export/prices/%s %s quote/B1 \"=A1*2\\n\"\n", archive.PerturbationID("louder", lang.Go), goTest("import")),
+		fmt.Sprintf("export/names %s names/outcome \"not an outcome\\n\"\n", goTest("import")),
 	} {
 		if !strings.Contains(string(committed), want) {
 			t.Errorf("the findings lack %q:\n%s", want, committed)
 		}
 	}
-	if strings.Contains(string(committed), " list ") || strings.Contains(string(committed), " parse ") {
+	if strings.Contains(string(committed), fmt.Sprintf(" %s ", goTest("list"))) || strings.Contains(string(committed), fmt.Sprintf(" %s ", goTest("parse"))) {
 		t.Errorf("a test that isn't a file converter has a product:\n%s", committed)
 	}
 	s.edit(prices, "import makes other values", set("in/import/out/evaluate/out/values.txt", "a1 4\nb1 8\n"))
@@ -1200,15 +1201,15 @@ func TestChainCheckPaths(t *testing.T) {
 	}{
 		{
 			"through import", "chain", "chain-paths",
-			"export evaluate: through resolve, parse, import\n" +
-				"export import: through no converter\n" +
-				"export list: through import\n" +
-				"export parse: through import\n" +
-				"export resolve: through parse, import\n" +
-				"script evaluate: through resolve, parse\n" +
-				"script list: through no converter\n" +
-				"script parse: through no converter\n" +
-				"script resolve: through parse\n",
+			"export evaluate/go: through resolve/go, parse/go, import/go\n" +
+				"export import/go: through no converter\n" +
+				"export list/go: through import/go\n" +
+				"export parse/go: through import/go\n" +
+				"export resolve/go: through parse/go, import/go\n" +
+				"script evaluate/go: through resolve/go, parse/go\n" +
+				"script list/go: through no converter\n" +
+				"script parse/go: through no converter\n" +
+				"script resolve/go: through parse/go\n",
 			map[string][]registry.Path{
 				"suite evaluate":    {{Corpus: "export", Converters: []string{"resolve", "parse", "import"}}, {Corpus: "script", Converters: []string{"resolve", "parse"}}},
 				"suite list":        {{Corpus: "export", Converters: []string{"import"}}, {Corpus: "script", Converters: []string{}}},
@@ -1218,9 +1219,9 @@ func TestChainCheckPaths(t *testing.T) {
 		},
 		{
 			"through export and import", "chain-twice", "chain-twice-paths",
-			"grid export: through no converter\n" +
-				"grid import: through export\n" +
-				"grid list: through import, export\n",
+			"grid export/go: through no converter\n" +
+				"grid import/go: through export/go\n" +
+				"grid list/go: through import/go, export/go\n",
 			map[string][]registry.Path{
 				"suite list":       {{Corpus: "export", Converters: []string{"import"}}, {Corpus: "grid", Converters: []string{"import", "export"}}, {Corpus: "script", Converters: []string{}}},
 				"converter import": {{Corpus: "export", Converters: []string{}}, {Corpus: "grid", Converters: []string{"export"}}},
@@ -1267,11 +1268,11 @@ func TestChainSharedCheckPaths(t *testing.T) {
 	s.passes(s.run("b", "chain-b", false))
 	const findings, reg = "testdata/checks/paths.txt", "b/testdata/hypercase.json"
 	s.cat(findings)
-	const want = "export evaluate: through resolve, parse, import\n" +
-		"export import: through no converter\n" +
-		"export list: through import\n" +
-		"export parse: through import\n" +
-		"export resolve: through parse, import\n"
+	const want = "export evaluate/go: through resolve/go, parse/go, import/go\n" +
+		"export import/go: through no converter\n" +
+		"export list/go: through import/go\n" +
+		"export parse/go: through import/go\n" +
+		"export resolve/go: through parse/go, import/go\n"
 	if got := string(s.read(findings)); got != want {
 		t.Errorf("the cases' paths are\n%s\nwant\n%s", got, want)
 	}
@@ -1480,8 +1481,8 @@ func TestUpdateUnreadableUntested(t *testing.T) {
 	}
 	s.remove("b/testdata/hypercase.json", "delete b's registry, which no update writes")
 	s.passes(s.update("ladder-a-paths"))
-	s.fails(s.normal("ladder-a-paths"), "testdata/script/x.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome and out/evaluate/values.txt: no test named evaluate runs over the corpus script.")
-	s.edit("testdata/script/x.txtar", "delete ./b's cases, which no package writes", drop("out/evaluate/"))
+	s.fails(s.normal("ladder-a-paths"), "testdata/script/x.txtar: no registry claims out/evaluate/go/inputs, out/evaluate/go/outcome and out/evaluate/go/values.txt: no go test named evaluate runs over the corpus script.")
+	s.edit("testdata/script/x.txtar", "delete ./b's cases, which no package writes", drop("out/evaluate/go/"))
 	s.passes(s.normal("ladder-a-paths"))
 	s.passes(s.update("ladder-a-paths"))
 	s.done()
@@ -1534,7 +1535,7 @@ func TestUpdateMalformedPaths(t *testing.T) {
 	s.done()
 }
 
-// TestChainRootCheck: the root-package check claims via/<converter>/ for
+// TestChainRootCheck: the root-package check claims via/<converter>/<lang>/ for
 // each file converter over the corpus, and reports any other via/ section,
 // naming the archive and the section.
 func TestChainRootCheck(t *testing.T) {
@@ -1542,14 +1543,14 @@ func TestChainRootCheck(t *testing.T) {
 	s := newSandbox(t, "chain")
 	s.passes(s.update("chain"))
 	s.edit(prices, "products no file converter makes", func(a *archive.Archive) {
-		insert("via/nobody/quote/A1", "3\n", "out/")(a)
-		insert("via/parse/quote/A1", "3\n", "out/")(a)
-		insert("variant/doubled/via/nobody/quote/A1", "3\n", "variant/doubled/out/")(a)
+		insert("via/nobody/go/quote/A1", "3\n", "out/")(a)
+		insert("via/parse/go/quote/A1", "3\n", "out/")(a)
+		insert("variant/doubled/via/nobody/go/quote/A1", "3\n", "variant/doubled/out/")(a)
 	})
 	r := s.normal("chain")
 	s.fails(r,
-		"testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody at the module root.",
-		"testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.")
+		"testdata/export/prices.txtar: no registry claims via/nobody/go/quote/A1 and variant/doubled/via/nobody/go/quote/A1: no go file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody/go at the module root.",
+		"testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.")
 	s.contains(r, "--- PASS: TestCorpus/export/prices/import")
 	s.done()
 }
@@ -1568,11 +1569,11 @@ func TestSameViewUnownedPerturbation(t *testing.T) {
 	s.passes(s.update("chain-a"))
 	s.passes(s.run("b", "chain-b", true))
 	s.edit(prices, "louder's committed inputs delete a path the base lacks, and parse's case of louder's variant commits a stale outcome", func(a *archive.Archive) {
-		insert("perturbation/louder/delete", "nothing/here\n", "perturbation/louder/via/")(a)
-		set("perturbation/louder/out/parse/outcome", "panicked\n")(a)
+		insert("perturbation/louder/go/delete", "nothing/here\n", "perturbation/louder/go/via/")(a)
+		set("perturbation/louder/go/out/parse/go/outcome", "panicked\n")(a)
 	})
 	r := s.normal("chain-a")
-	s.fails(r, "perturbation/louder/out/parse/outcome differs (-golden +got):\n- panicked\n+ passed\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
+	s.fails(r, "perturbation/louder/go/out/parse/go/outcome differs (-golden +got):\n- panicked\n+ passed\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.")
 	s.lacks(r, "A case of the variant failed, and the archive's inputs", "on another value")
 	s.done()
 }
@@ -1589,15 +1590,15 @@ func TestChainShared(t *testing.T) {
 	prices := "testdata/export/prices.txtar"
 	s.passes(s.update("chain-a"))
 	s.hasSections(prices, map[string]string{
-		"via/import/quote/B1": "=A1*2\n",
-		"perturbation/louder/via/import/evaluate/out/values.txt": "A1 3\n",
-	}, "perturbation/louder/in/", "out/evaluate/", "out/list/", "perturbation/louder/out/list/")
+		"via/import/go/quote/B1": "=A1*2\n",
+		"perturbation/louder/go/via/import/go/evaluate/out/values.txt": "A1 3\n",
+	}, "perturbation/louder/go/in/", "out/evaluate/go/", "out/list/go/", "perturbation/louder/go/out/list/go/")
 	b := s.run("b", "chain-b", true)
 	s.passes(b)
 	s.contains(b, "import ran")
 	s.hasSections(prices, map[string]string{
-		"perturbation/louder/in/import/out/evaluate/out/values.txt": "A1 3\n",
-		"out/list/files.txt": "3 files\nevaluate/out/values.txt \"a1 3\\n\"\nquote/A1 \"3\\n\"\nquote/B1 \"=A1*2\\n\"\n",
+		"perturbation/louder/go/in/import/out/evaluate/out/values.txt": "A1 3\n",
+		"out/list/go/files.txt": "3 files\nevaluate/out/values.txt \"a1 3\\n\"\nquote/A1 \"3\\n\"\nquote/B1 \"=A1*2\\n\"\n",
 	})
 	s.cat(prices)
 	s.passes(s.normal("chain-a"))
@@ -1608,33 +1609,33 @@ func TestChainShared(t *testing.T) {
 
 	// Committed bytes that differ from what import makes fail its owner's
 	// test, and b's cases read them.
-	s.edit(prices, "the committed product differs", set("via/import/quote/B1", "=A1*3\n"))
-	s.fails(s.normal("chain-a"), "via/import/quote/B1 differs (-golden +got):\n- =A1*3\n+ =A1*2")
+	s.edit(prices, "the committed product differs", set("via/import/go/quote/B1", "=A1*3\n"))
+	s.fails(s.normal("chain-a"), "via/import/go/quote/B1 differs (-golden +got):\n- =A1*3\n+ =A1*2")
 	b = s.run("b", "chain-b", false)
-	s.fails(b, "out/list/files.txt differs (-golden +got):", "- quote/B1 \"=A1*2\\n\"\n+ quote/B1 \"=A1*3\\n\"")
+	s.fails(b, "out/list/go/files.txt differs (-golden +got):", "- quote/B1 \"=A1*2\\n\"\n+ quote/B1 \"=A1*3\\n\"")
 	s.lacks(b, "import ran")
 	s.write(prices, clean, "restore it")
 
 	// b doesn't run import in a normal run, so it can't tell whether import
 	// makes a product of prices now, and its advice keeps the files of its
 	// cases before which converting stops at import's missing outcome.
-	s.edit(prices, "import's case has no committed outcome", drop("out/import/outcome"))
+	s.edit(prices, "import's case has no committed outcome", drop("out/import/go/outcome"))
 	b = s.run("b", "chain-b", false)
-	s.fails(b, "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.\nOnly the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.")
+	s.fails(b, "out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/go/outcome, which a normal run reads.\nOnly the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 go test ./... does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run.")
 	s.lacks(b, "import ran")
 	s.write(prices, clean, "restore it")
 
 	// import stops making quote/B1. Its owner's test fails, naming the
 	// file, and the module's update removes it.
 	s.edit(prices, "import no longer makes quote/B1", drop("in/import/out/quote/B1"))
-	s.fails(s.normal("chain-a"), "via/import/quote/B1 is a file of import's committed product, which this run of import doesn't make.\nIf it should, fix import's jenny. If not, run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
+	s.fails(s.normal("chain-a"), "via/import/go/quote/B1 is a file of import's committed product, which this run of import doesn't make.\nIf it should, fix import's jenny. If not, run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which removes it, and read the diff before committing.")
 	before := s.read(prices)
 	for _, r := range s.parallel(childRun{"", "chain-a", true}, childRun{"b", "chain-b", true}) {
 		s.passes(r)
 	}
 	after := s.read(prices)
 	s.note("the update's diff:\n%s", diff.Lines(before, after))
-	s.hasSections(prices, map[string]string{}, "via/import/quote/B1", "perturbation/louder/via/import/quote/B1")
+	s.hasSections(prices, map[string]string{}, "via/import/go/quote/B1", "perturbation/louder/go/via/import/go/quote/B1")
 	s.passes(s.normal("chain-a"))
 	s.passes(s.run("b", "chain-b", false))
 	s.done()
@@ -1677,10 +1678,10 @@ func TestChainSharedProjects(t *testing.T) {
 			s.passes(r)
 		}
 		s.hasSections(quoted, map[string]string{
-			"out/import/outcome":   "passed\n",
-			"out/import/error.txt": "import: line 1: unclosed quote\n",
-			"out/evaluate/outcome": "stopped import\n",
-			"out/list/outcome":     "stopped import\n",
+			"out/import/go/outcome":   "passed\n",
+			"out/import/go/error.txt": "import: line 1: unclosed quote\n",
+			"out/evaluate/go/outcome": "stopped import\n",
+			"out/list/go/outcome":     "stopped import\n",
 		})
 		s.passes(s.normal("chain-a"))
 		s.passes(s.run("b", "chain-b-render", false))
@@ -1706,20 +1707,20 @@ func TestChainSharedProjects(t *testing.T) {
 		s.fails(s.update("chain-a-render"),
 			"The project's RenderError panicked on import's error: the renderer panicked\nFix RenderError. An update writes nothing for this case.",
 			"The case of the converter import, on parse's path")
-		s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
+		s.fails(s.run("b", "chain-b", true), "out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
 		s.hasSections(prices, map[string]string{
-			"out/import/outcome":   "passed\n",
-			"out/evaluate/outcome": "stopped import\n",
-			"out/list/outcome":     "stopped import\n",
+			"out/import/go/outcome":   "passed\n",
+			"out/evaluate/go/outcome": "stopped import\n",
+			"out/list/go/outcome":     "stopped import\n",
 		})
-		s.fails(s.run("b", "chain-b", false), "out/list/outcome differs (-golden +got):\n- stopped import\n+ passed")
+		s.fails(s.run("b", "chain-b", false), "out/list/go/outcome differs (-golden +got):\n- stopped import\n+ passed")
 
 		// Once the owner's update writes import's case, b's normal run reads
 		// its error, and passes.
 		s.edit(prices, "projectRender no longer panics, and the cases' orphans are deleted by hand", func(a *archive.Archive) {
 			drop("in/render/panic")(a)
-			for _, tree := range []string{"", "perturbation/louder/"} {
-				for _, f := range []string{"parse/inputs", "resolve/inputs", "evaluate/values.txt", "evaluate/inputs", "list/files.txt", "list/inputs"} {
+			for _, tree := range []string{"", "perturbation/louder/go/"} {
+				for _, f := range []string{"parse/go/inputs", "resolve/go/inputs", "evaluate/go/values.txt", "evaluate/go/inputs", "list/go/files.txt", "list/go/inputs"} {
 					drop(tree + "out/" + f)(a)
 				}
 			}
@@ -1727,7 +1728,7 @@ func TestChainSharedProjects(t *testing.T) {
 		for _, r := range s.parallel(childRun{"", "chain-a-render", true}, childRun{"b", "chain-b", true}) {
 			s.passes(r)
 		}
-		s.hasSections(prices, map[string]string{"out/import/error.txt": "rendered: import: line 1: unclosed quote\n", "out/import/outcome": "passed\n", "out/list/outcome": "stopped import\n"}, "via/import/")
+		s.hasSections(prices, map[string]string{"out/import/go/error.txt": "rendered: import: line 1: unclosed quote\n", "out/import/go/outcome": "passed\n", "out/list/go/outcome": "stopped import\n"}, "via/import/go/")
 		s.passes(s.normal("chain-a-render"))
 		s.passes(s.run("b", "chain-b", false))
 		s.done()
@@ -1745,7 +1746,7 @@ func TestChainSharedProjects(t *testing.T) {
 		}
 		// louder declines both exports, which make no output of evaluate,
 		// and each archive records it as louder's owner's update writes it.
-		const declined = "-- perturbation/louder/declined --\nthe export makes no output of evaluate\n"
+		const declined = "-- perturbation/louder/go/declined --\nthe export makes no output of evaluate\n"
 		s.write("testdata/export/faulty.txtar", []byte("import errs on the export, which states nothing, so its test fails.\n-- in/import/fail --\nthe generator's error\n"+declined), "an export on which import's test fails")
 		s.write("testdata/export/stray.txtar", []byte("import makes a file its Product doesn't declare.\n-- in/import/out/stray/x --\nx\n"+declined), "an export of which import makes an undeclared file")
 		before := s.snapshot()
@@ -1760,7 +1761,7 @@ func TestChainSharedProjects(t *testing.T) {
 		s.fails(s.run("b", "chain-b", true), heldBack("faulty", faultyAbout, "list", listDesc), heldBack("stray", strayAbout, "list", listDesc))
 		s.fails(s.update("chain-a"),
 			"import failed:\n  an error, and the input states none of unterminated: import: the generator's error",
-			"via/import/stray/x is not declared.",
+			"via/import/go/stray/x is not declared.",
 			"The case of the converter import, on parse's path")
 		s.unchanged(before)
 		s.done()
@@ -1791,7 +1792,7 @@ func TestChainConverterEntries(t *testing.T) {
 		rs := s.parallel(childRun{"", "chain-a", true}, childRun{"b", "chain-b-nooutputs", true})
 		s.passes(rs[0])
 		s.fails(rs[1], "The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it.")
-		s.hasSections(quoted, map[string]string{"out/import/outcome": "passed\n"}, "out/list/", "out/evaluate/")
+		s.hasSections(quoted, map[string]string{"out/import/go/outcome": "passed\n"}, "out/list/go/", "out/evaluate/go/")
 		s.fails(s.normal("chain-a"), breakage+"outputs:\n  outputs:\n    .: error.txt \"Why the importer errs on the export.\" (inputs: positions)\n    ./b: none"+fix)
 		s.done()
 	})
@@ -1911,7 +1912,7 @@ func TestFileConverterUncalled(t *testing.T) {
 	importCase := func() map[string]string {
 		m := map[string]string{}
 		for _, sec := range archive.Parse(s.read(prices)).Sections {
-			if strings.HasPrefix(sec.Name, "out/import/") || strings.HasPrefix(sec.Name, "via/import/") {
+			if strings.HasPrefix(sec.Name, "out/import/go/") || strings.HasPrefix(sec.Name, "via/import/go/") {
 				m[sec.Name] = string(sec.Data)
 			}
 		}

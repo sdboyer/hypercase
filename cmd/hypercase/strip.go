@@ -68,15 +68,15 @@ type stripCommand struct {
 
 func (sc *stripCommand) setup(parent *cobra.Command) {
 	cmd := &cobra.Command{
-		Use:   "strip [--root dir] [--test name] [--perturbation name] [--gaps]",
+		Use:   "strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]",
 		Short: "Remove update-written sections from a corpus root's archives",
 		Args:  sc.args,
 		RunE:  sc.run,
 	}
 	parent.AddCommand(cmd)
 	cmd.Flags().Var(&sc.root, "root", "the corpus root, at `dir` relative to the current directory, or absolute")
-	cmd.Flags().Var(&sc.test, "test", "strip only the sections of test `name`, at every level")
-	cmd.Flags().Var(&sc.perturbation, "perturbation", "strip only the sections under the variant of perturbation `name`")
+	cmd.Flags().Var(&sc.test, "test", "strip only the sections of the test `name/lang`, by its name and the language of the hypercase that ran it, at every level")
+	cmd.Flags().Var(&sc.perturbation, "perturbation", "strip only the sections under the variant of the perturbation `name/lang`, by its name and the language of the hypercase that made it")
 	cmd.Flags().VarPF(&sc.gaps, "gaps", "", "strip the sections of cases a gap marks too").NoOptDefVal = "true"
 }
 
@@ -92,14 +92,25 @@ func (sc *stripCommand) run(cmd *cobra.Command, _ []string) error {
 		name, what string
 		o          once
 	}{{"root", "the corpus root", sc.root}, {"test", "a test", sc.test}, {"perturbation", "a perturbation", sc.perturbation}} {
-		switch {
-		case f.o.set && f.o.value == "":
+		if f.o.set && f.o.value == "" {
 			return usagef(cmd, "--%s names %s, and was given an empty name.", f.name, f.what)
-		case f.name != "root" && f.o.value != "" && !archive.ValidName(f.o.value):
-			return usagef(cmd, "--%s %s is no %s's name, which is %s.", f.name, f.o.value, f.name, archive.NameRule)
 		}
 	}
-	sel := strip.Selection{Test: sc.test.value, Perturbation: sc.perturbation.value, Gaps: sc.gaps.on()}
+	sel := strip.Selection{Gaps: sc.gaps.on()}
+	if v := sc.test.value; v != "" {
+		test, err := archive.ParseTestID(v)
+		if err != nil {
+			return usagef(cmd, "--test %v.", err)
+		}
+		sel.Test = test
+	}
+	if v := sc.perturbation.value; v != "" {
+		in, err := archive.ParsePerturbationID(v)
+		if err != nil {
+			return usagef(cmd, "--perturbation %v.", err)
+		}
+		sel.Perturbation = in
+	}
 	if stripRoot(sc.dir, sc.root.value, sel, cmd.OutOrStdout(), cmd.ErrOrStderr()) != 0 {
 		return silent{}
 	}
@@ -281,7 +292,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 	slices.SortFunc(paths, func(a, b string) int {
 		return slices.Compare(strings.Split(a, string(filepath.Separator)), strings.Split(b, string(filepath.Separator)))
 	})
-	if sel.Test != "" || sel.Perturbation != "" {
+	if !sel.Test.IsZero() || !sel.Perturbation.IsBase() {
 		if ok, left := matches(corpusRoot, paths, sel); !ok && len(left) == 0 {
 			return fail("%s matches no section under %s: no archive holds %s.\nName a test or perturbation whose sections an archive holds.", flags(sel), rootName, what(sel))
 		} else if !ok {
@@ -322,17 +333,17 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 			// under its perturbation for a perturbation's variant's case.
 			// No flag limits strip to one archive or to a hand-written
 			// variant, so it strips the test's other marked cases too.
-			name := g.Input.Prefix() + g.Test
+			name := g.Input.Prefix() + g.Test.String()
 			gapSel := strip.Selection{Test: g.Test, Gaps: true}
-			reach := g.Test + "'s other marked cases"
+			reach := g.Test.String() + "'s other marked cases"
 			if g.Input.Kind() == archive.Perturbation {
-				gapSel.Perturbation = g.Input.Name()
+				gapSel.Perturbation = g.Input
 				reach += " under " + g.Input.Prefix()
 			}
 			add(p, fmt.Sprintf("left the case %s, which the gap on line %d of %s marks; %s strips it, and %s", name, g.Line, g.Gaps, rerun(dir, corpusRoot, named, gapSel), reach), false)
 		}
 	}
-	if sel.Test == "" && sel.Perturbation == "" {
+	if sel.Test.IsZero() && sel.Perturbation.IsBase() {
 		// A registry goes only once its package's findings files have, so
 		// that a strip run again finds those left, and only once no
 		// *.txtar file is left as it was, so that a strip run again, once
@@ -497,23 +508,22 @@ func matches(corpusRoot string, paths []string, sel strip.Selection) (bool, []st
 // flags gives a selection as the flags that limit it.
 func flags(sel strip.Selection) string {
 	var given []string
-	if sel.Test != "" {
-		given = append(given, "--test "+sel.Test)
+	if !sel.Test.IsZero() {
+		given = append(given, "--test "+sel.Test.String())
 	}
-	if sel.Perturbation != "" {
-		given = append(given, "--perturbation "+sel.Perturbation)
+	if in := sel.Perturbation; !in.IsBase() {
+		given = append(given, "--perturbation "+in.NameAndLang())
 	}
 	return strings.Join(given, " ")
 }
 
 // what says which sections a limited selection selects.
 func what(sel strip.Selection) string {
-	in := archive.PerturbationID(sel.Perturbation)
+	in := sel.Perturbation
 	switch {
-	case sel.Perturbation == "":
-		in = archive.InputID{}
+	case in.IsBase():
 		return fmt.Sprintf("%s… or %s…, at any level", in.OutDir(sel.Test), in.ViaDir(sel.Test))
-	case sel.Test == "":
+	case sel.Test.IsZero():
 		return in.Prefix() + "…"
 	}
 	return fmt.Sprintf("%s… or %s…", in.OutDir(sel.Test), in.ViaDir(sel.Test))

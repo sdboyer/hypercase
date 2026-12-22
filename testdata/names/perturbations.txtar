@@ -1,74 +1,94 @@
-The names of a perturbation's variant's sections: its in/, delete and
-declined, which an update writes, and its cases' out/ and via/; and names
-the grammar refuses, each for one of its rules, the hand-written sections
-a perturbation has none of among them.
+The names of a perturbation's variant's sections, under its name and the
+language of the hypercase that made it: its in/, delete and declined, which
+an update writes, and its cases' out/ and via/; and names the grammar
+refuses, each for one of its rules, the hand-written sections a
+perturbation has none of among them.
 -- in/names/sections --
-"perturbation/looped/in/sheet/A1"
-"perturbation/looped/delete"
-"perturbation/looped/declined"
-"perturbation/looped/out/calc/stdout.txt"
-"perturbation/looped/via/parse/sheet/A1"
+"perturbation/looped/go/in/sheet/A1"
+"perturbation/looped/go/delete"
+"perturbation/looped/go/declined"
+"perturbation/looped/go/out/calc/go/stdout.txt"
+"perturbation/looped/go/via/parse/go/sheet/A1"
+"perturbation/looped/rust/delete"
 "perturbation"
 "perturbation/looped"
-"perturbation/Looped/delete"
-"perturbation/looped/about"
-"perturbation/looped/flaws"
-"perturbation/looped/properties"
-"perturbation/looped/gaps"
-"perturbation/looped/declined/x"
-"perturbation/looped/in/A1"
-"perturbation/looped/out/calc"
-"perturbation/looped/via/parse/A1"
--- out/names/inputs --
+"perturbation/looped/go"
+"perturbation/looped/delete"
+"perturbation/looped/in/sheet/A1"
+"perturbation/looped/Go/delete"
+"perturbation/Looped/go/delete"
+"perturbation/looped/go/about"
+"perturbation/looped/go/flaws"
+"perturbation/looped/go/properties"
+"perturbation/looped/go/gaps"
+"perturbation/looped/go/declined/x"
+"perturbation/looped/go/in/A1"
+"perturbation/looped/go/out/calc/go"
+"perturbation/looped/go/via/parse/go/A1"
+-- out/names/go/inputs --
 sections.txt
   all inputs
--- out/names/outcome --
+-- out/names/go/outcome --
 passed
--- out/names/sections.txt --
-"perturbation/looped/in/sheet/A1"
-  input: the perturbation looped
+-- out/names/go/sections.txt --
+"perturbation/looped/go/in/sheet/A1"
+  input: the perturbation looped, made by the go hypercase
   top: in
   path: sheet/A1
   update-written
-"perturbation/looped/delete"
-  input: the perturbation looped
+"perturbation/looped/go/delete"
+  input: the perturbation looped, made by the go hypercase
   top: delete
   update-written
-"perturbation/looped/declined"
-  input: the perturbation looped
+"perturbation/looped/go/declined"
+  input: the perturbation looped, made by the go hypercase
   top: declined
   update-written
-"perturbation/looped/out/calc/stdout.txt"
-  input: the perturbation looped
+"perturbation/looped/go/out/calc/go/stdout.txt"
+  input: the perturbation looped, made by the go hypercase
   top: out
   test: calc
+  lang: go
   path: stdout.txt
   update-written
-"perturbation/looped/via/parse/sheet/A1"
-  input: the perturbation looped
+"perturbation/looped/go/via/parse/go/sheet/A1"
+  input: the perturbation looped, made by the go hypercase
   top: via
   test: parse
+  lang: go
   path: sheet/A1
+  update-written
+"perturbation/looped/rust/delete"
+  input: the perturbation looped, made by the rust hypercase
+  top: delete
   update-written
 "perturbation"
   refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "perturbation/looped"
-  refused: a variant's section belongs under its name, as perturbation/<name>/<section>
-"perturbation/Looped/delete"
+  refused: a perturbation's variant's section belongs under its name and the language of the hypercase that made it, as perturbation/<name>/<lang>/<section>, and the language, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/looped/go"
+  refused: a perturbation's variant's section belongs under its name and the language of the hypercase that made it, as perturbation/<name>/<lang>/<section>
+"perturbation/looped/delete"
+  refused: a perturbation's variant's section belongs under its name and the language of the hypercase that made it, as perturbation/<name>/<lang>/<section>
+"perturbation/looped/in/sheet/A1"
+  refused: sheet is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
+"perturbation/looped/Go/delete"
+  refused: a perturbation's variant's section belongs under its name and the language of the hypercase that made it, as perturbation/<name>/<lang>/<section>, and the language, "Go", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/Looped/go/delete"
   refused: the variant's name, "Looped", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
-"perturbation/looped/about"
+"perturbation/looped/go/about"
   refused: about is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
-"perturbation/looped/flaws"
+"perturbation/looped/go/flaws"
   refused: flaws is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
-"perturbation/looped/properties"
+"perturbation/looped/go/properties"
   refused: properties is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
-"perturbation/looped/gaps"
+"perturbation/looped/go/gaps"
   refused: gaps is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written
-"perturbation/looped/declined/x"
+"perturbation/looped/go/declined/x"
   refused: declined is one section, with nothing below it
-"perturbation/looped/in/A1"
-  refused: an input belongs in a tree, as perturbation/looped/in/<tree>/<file>
-"perturbation/looped/out/calc"
-  refused: an output belongs under its test, as perturbation/looped/out/<test>/<file>
-"perturbation/looped/via/parse/A1"
-  refused: a product's file belongs in a tree, as perturbation/looped/via/parse/<tree>/<file>
+"perturbation/looped/go/in/A1"
+  refused: an input belongs in a tree, as perturbation/looped/go/in/<tree>/<file>
+"perturbation/looped/go/out/calc/go"
+  refused: an output belongs under its test and the language of the hypercase that ran it, as perturbation/looped/go/out/<test>/<lang>/<file>
+"perturbation/looped/go/via/parse/go/A1"
+  refused: a product's file belongs in a tree, as perturbation/looped/go/via/parse/go/<tree>/<file>

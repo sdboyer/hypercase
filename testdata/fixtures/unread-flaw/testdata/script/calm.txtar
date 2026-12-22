@@ -3,10 +3,10 @@ D1 holds a word, and the input states malformed, which echo's test doesn't read.
 D1 total
 -- flaws --
 malformed
--- out/echo/inputs --
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 D1 total

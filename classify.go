@@ -34,7 +34,7 @@ type Result struct {
 	Failed bool
 }
 
-// File returns a copy of the case's file at a path under out/<test>/,
+// File returns a copy of the case's file at a path under out/<test>/<lang>/,
 // such as values.txt or stdout.txt, or nil when the run produced none
 // there.
 func (r Result) File(path string) []byte {

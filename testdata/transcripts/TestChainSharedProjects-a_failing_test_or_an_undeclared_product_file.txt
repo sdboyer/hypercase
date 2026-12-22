@@ -13,10 +13,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
 PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
@@ -36,9 +36,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
 PASS
 $ edit testdata/export/faulty.txtar  # an export on which import's test fails
@@ -52,7 +52,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
         list: Lists the files of the script's input view, with their bytes.
         The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on list's path, nor for this case.
-    export/faulty/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/faulty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/stray: import makes a file its Product doesn't declare.
         evaluate: Does what the input's evaluate/ tree says, from the stage it consumes.
         The case of the converter import, on evaluate's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
@@ -61,7 +61,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
         list: Lists the files of the script's input view, with their bytes.
         The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on list's path, nor for this case.
-    export/stray/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/stray/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         import ran
         import ran
@@ -80,17 +80,17 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # chain-b
         --- FAIL: TestCorpus/export/faulty
             --- FAIL: TestCorpus/export/faulty/evaluate
             --- FAIL: TestCorpus/export/faulty/list
-            --- SKIP: TestCorpus/export/faulty/perturbation/louder
+            --- SKIP: TestCorpus/export/faulty/perturbation/louder/go
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/evaluate
             --- PASS: TestCorpus/export/prices/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
         --- FAIL: TestCorpus/export/stray
             --- FAIL: TestCorpus/export/stray/evaluate
             --- FAIL: TestCorpus/export/stray/list
-            --- SKIP: TestCorpus/export/stray/perturbation/louder
+            --- SKIP: TestCorpus/export/stray/perturbation/louder/go
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]
@@ -109,10 +109,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
         resolve: Resolves the parsed script, as its resolve/ tree says.
         The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
-    export/faulty/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/faulty/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     export/stray: import makes a file its Product doesn't declare.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/stray/x is not declared.
+        via/import/go/stray/x is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     export/stray: import makes a file its Product doesn't declare.
         parse: Parses the script, as its parse/ tree says.
@@ -122,7 +122,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
         resolve: Resolves the parsed script, as its resolve/ tree says.
         The case of the converter import, on resolve's path, has a problem, which that case reports, in the package that owns it. A normal run reads the product and the outcome the archive commits for import, so this case runs nothing.
         Fix what import's case reports. An update writes nothing for the case of the converter import, on resolve's path, nor for this case.
-    export/stray/perturbation/louder: louder declines the base: the export makes no output of evaluate
+    export/stray/perturbation/louder/go: louder declines the base: the export makes no output of evaluate
     what ran, in order:
         import ran
         import ran
@@ -138,20 +138,20 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # chain-a
             --- FAIL: TestCorpus/export/faulty/import
             --- FAIL: TestCorpus/export/faulty/parse
             --- FAIL: TestCorpus/export/faulty/resolve
-            --- SKIP: TestCorpus/export/faulty/perturbation/louder
+            --- SKIP: TestCorpus/export/faulty/perturbation/louder/go
         --- PASS: TestCorpus/export/prices
             --- PASS: TestCorpus/export/prices/import
             --- PASS: TestCorpus/export/prices/parse
             --- PASS: TestCorpus/export/prices/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
         --- FAIL: TestCorpus/export/stray
             --- FAIL: TestCorpus/export/stray/import
             --- FAIL: TestCorpus/export/stray/parse
             --- FAIL: TestCorpus/export/stray/resolve
-            --- SKIP: TestCorpus/export/stray/perturbation/louder
+            --- SKIP: TestCorpus/export/stray/perturbation/louder/go
     --- PASS: TestCorpus/script
 FAIL
 [exit 1]

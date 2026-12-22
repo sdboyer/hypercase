@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/lang"
 )
 
 // tricky is an archive built to trick a strip that reads names loosely: a
@@ -23,21 +24,21 @@ const tricky = `A1 is twice B1, with names that read like an update's.
 3
 -- flaws --
 circular
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 accepted
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 -- variant/out/about --
 A variant named out, whose A1 is three times B1.
 -- variant/out/in/out/A1 --
 =B1*3
--- variant/out/out/evaluate/outcome --
+-- variant/out/out/evaluate/go/outcome --
 accepted
 -- variant/perturbation/about --
 A variant named perturbation, with no A1.
 -- variant/perturbation/delete --
 out/A1
--- variant/perturbation/out/evaluate/outcome --
+-- variant/perturbation/out/evaluate/go/outcome --
 accepted
 -- variant/via/about --
 A variant named via, whose B1 is four.
@@ -45,33 +46,33 @@ A variant named via, whose B1 is four.
 circular
 -- variant/via/in/sheet/via/B1 --
 4
--- variant/via/via/import/sheet/A1 --
+-- variant/via/via/import/go/sheet/A1 --
 4
--- variant/via/out/import/outcome --
+-- variant/via/out/import/go/outcome --
 accepted
--- perturbation/in/in/sheet/A1 --
+-- perturbation/in/go/in/sheet/A1 --
 =A1
--- perturbation/in/delete --
+-- perturbation/in/go/delete --
 out/A1
--- perturbation/in/via/import/sheet/A1 --
+-- perturbation/in/go/via/import/go/sheet/A1 --
 =A1
--- perturbation/in/out/evaluate/outcome --
+-- perturbation/in/go/out/evaluate/go/outcome --
 stopped resolve
 `
 
 // trickyUpdateWritten are tricky's update-written sections, listed by
 // hand, so the test doesn't read them as strip does.
 var trickyUpdateWritten = []string{
-	"out/evaluate/outcome",
-	"out/evaluate/values.txt",
-	"variant/out/out/evaluate/outcome",
-	"variant/perturbation/out/evaluate/outcome",
-	"variant/via/via/import/sheet/A1",
-	"variant/via/out/import/outcome",
-	"perturbation/in/in/sheet/A1",
-	"perturbation/in/delete",
-	"perturbation/in/via/import/sheet/A1",
-	"perturbation/in/out/evaluate/outcome",
+	"out/evaluate/go/outcome",
+	"out/evaluate/go/values.txt",
+	"variant/out/out/evaluate/go/outcome",
+	"variant/perturbation/out/evaluate/go/outcome",
+	"variant/via/via/import/go/sheet/A1",
+	"variant/via/out/import/go/outcome",
+	"perturbation/in/go/in/sheet/A1",
+	"perturbation/in/go/delete",
+	"perturbation/in/go/via/import/go/sheet/A1",
+	"perturbation/in/go/out/evaluate/go/outcome",
 }
 
 // stripped reports how after differs from before less exactly the named
@@ -175,20 +176,20 @@ func TestDeclined(t *testing.T) {
 	const data = `A1 refers to B1048576, on the sheet's last row.
 -- in/sheet/A1 --
 =B1048576
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- perturbation/looped/declined --
+-- perturbation/looped/go/declined --
 the base states dangling, which looped neither gives nor keeps
--- perturbation/renamed/declined --
+-- perturbation/renamed/go/declined --
 A1: B1048576 is on the last row, so it can't move down
 `
 	for _, tt := range []struct {
 		sel  Selection
 		want []string
 	}{
-		{Selection{}, []string{"out/evaluate/outcome", "perturbation/looped/declined", "perturbation/renamed/declined"}},
-		{Selection{Perturbation: "looped"}, []string{"perturbation/looped/declined"}},
-		{Selection{Test: "evaluate"}, []string{"out/evaluate/outcome"}},
+		{Selection{}, []string{"out/evaluate/go/outcome", "perturbation/looped/go/declined", "perturbation/renamed/go/declined"}},
+		{Selection{Perturbation: archive.PerturbationID("looped", lang.Go)}, []string{"perturbation/looped/go/declined"}},
+		{Selection{Test: goTest("evaluate")}, []string{"out/evaluate/go/outcome"}},
 	} {
 		root := corpusRoot(t, map[string]string{"sheet/last-row-ref.txtar": data})
 		p := filepath.Join(root, "testdata", "sheet", "last-row-ref.txtar")
@@ -211,7 +212,7 @@ A1: B1048576 is on the last row, so it can't move down
 // txtar's form, which has the newline, as an update writes it.
 func TestFinalNewline(t *testing.T) {
 	t.Parallel()
-	const unended = "A1 is 3.\n-- out/evaluate/outcome --\naccepted\n-- in/sheet/A1 --\n3"
+	const unended = "A1 is 3.\n-- out/evaluate/go/outcome --\naccepted\n-- in/sheet/A1 --\n3"
 	root := corpusRoot(t, map[string]string{"sheet/unended.txtar": unended})
 	p := filepath.Join(root, "testdata", "sheet", "unended.txtar")
 	if data, _ := archive.Parse([]byte(unended)).Section("in/sheet/A1"); string(data) != "3\n" {
@@ -252,19 +253,19 @@ func TestPlanShared(t *testing.T) {
 -- in/sheet/A1 --
 -3
 -- gaps --
-parse A negative number is valid. Waits on sheets#3.
-variant/* parse A negative number is valid. Waits on sheets#3.
--- out/parse/failure --
+parse/go A negative number is valid. Waits on sheets#3.
+variant/* parse/go A negative number is valid. Waits on sheets#3.
+-- out/parse/go/failure --
 A1: unexpected "-"
--- out/parse/outcome --
+-- out/parse/go/outcome --
 failed
 -- variant/doubled/about --
 B1 doubles A1.
 -- variant/doubled/in/sheet/B1 --
 =A1*2
--- variant/doubled/out/parse/failure --
+-- variant/doubled/out/parse/go/failure --
 A1: unexpected "-"
--- variant/doubled/out/parse/outcome --
+-- variant/doubled/out/parse/go/outcome --
 failed
 -- variant/moved/about --
 The number is in B1.
@@ -272,9 +273,9 @@ The number is in B1.
 sheet/A1
 -- variant/moved/in/sheet/B1 --
 -3
--- variant/moved/out/parse/failure --
+-- variant/moved/out/parse/go/failure --
 B1: unexpected "-"
--- variant/moved/out/parse/outcome --
+-- variant/moved/out/parse/go/outcome --
 failed
 `))
 	if ps := a.Check(); len(ps) > 0 {
@@ -282,13 +283,13 @@ failed
 	}
 	r := Plan(a, Selection{})
 	want := []Gap{
-		{Input: archive.InputID{}, Test: "parse", Gaps: "gaps", Line: 1, Sections: []string{"out/parse/failure", "out/parse/outcome"}},
-		{Input: archive.VariantID("doubled"), Test: "parse", Gaps: "gaps", Line: 2, Sections: []string{"variant/doubled/out/parse/failure", "variant/doubled/out/parse/outcome"}},
+		{Input: archive.InputID{}, Test: goTest("parse"), Gaps: "gaps", Line: 1, Sections: []string{"out/parse/go/failure", "out/parse/go/outcome"}},
+		{Input: archive.VariantID("doubled"), Test: goTest("parse"), Gaps: "gaps", Line: 2, Sections: []string{"variant/doubled/out/parse/go/failure", "variant/doubled/out/parse/go/outcome"}},
 	}
 	if fmt.Sprint(r.Gaps) != fmt.Sprint(want) {
 		t.Errorf("Plan leaves %+v, want %+v", r.Gaps, want)
 	}
-	if want := []string{"variant/moved/out/parse/failure", "variant/moved/out/parse/outcome"}; !slices.Equal(r.Removed, want) {
+	if want := []string{"variant/moved/out/parse/go/failure", "variant/moved/out/parse/go/outcome"}; !slices.Equal(r.Removed, want) {
 		t.Errorf("Plan removes %q, want %q", r.Removed, want)
 	}
 }
@@ -300,7 +301,7 @@ func TestRemove(t *testing.T) {
 	t.Parallel()
 	root := corpusRoot(t, map[string]string{"sheet/tricky.txtar": tricky})
 	p := filepath.Join(root, "testdata", "sheet", "tricky.txtar")
-	names := []string{"variant/out/out/evaluate/outcome", "perturbation/in/in/sheet/A1"}
+	names := []string{"variant/out/out/evaluate/go/outcome", "perturbation/in/go/in/sheet/A1"}
 	if err := Remove(root, p, names); err != nil {
 		t.Fatal(err)
 	}
@@ -309,8 +310,8 @@ func TestRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := strings.NewReplacer(
-		"-- variant/out/out/evaluate/outcome --\naccepted\n", "",
-		"-- perturbation/in/in/sheet/A1 --\n=A1\n", "",
+		"-- variant/out/out/evaluate/go/outcome --\naccepted\n", "",
+		"-- perturbation/in/go/in/sheet/A1 --\n=A1\n", "",
 	).Replace(tricky)
 	if string(data) != want {
 		t.Errorf("Remove left:\n%s\nwant:\n%s", data, want)
@@ -322,9 +323,9 @@ func TestRemove(t *testing.T) {
 	}{
 		{[]string{"variant/out/in/out/A1"}, "variant/out/in/out/A1 is hand-written, and only update-written sections are removed"},
 		{[]string{"in/sheet/via/B1", "flaws"}, "in/sheet/via/B1 is hand-written, and only update-written sections are removed; flaws is hand-written"},
-		{[]string{"out/evaluate/stdout.txt"}, "the archive has no section out/evaluate/stdout.txt"},
-		{[]string{"out/evaluate/outcome", "out/evaluate/outcome"}, "out/evaluate/outcome is named twice"},
-		{[]string{"out/evaluate/outcome", "variant/out/about", "perturbation/in/out/gone"}, "variant/out/about is hand-written, and only update-written sections are removed; the archive has no section perturbation/in/out/gone. Nothing was removed"},
+		{[]string{"out/evaluate/go/stdout.txt"}, "the archive has no section out/evaluate/go/stdout.txt"},
+		{[]string{"out/evaluate/go/outcome", "out/evaluate/go/outcome"}, "out/evaluate/go/outcome is named twice"},
+		{[]string{"out/evaluate/go/outcome", "variant/out/about", "perturbation/in/go/out/gone/go"}, "variant/out/about is hand-written, and only update-written sections are removed; the archive has no section perturbation/in/go/out/gone/go. Nothing was removed"},
 	} {
 		err := Remove(root, p, tt.names)
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
@@ -342,8 +343,8 @@ func TestRemove(t *testing.T) {
 // naming rule is refused too.
 func TestRefusals(t *testing.T) {
 	t.Parallel()
-	const notes = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/outcome --\naccepted\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n"
-	const twice = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/outcome --\naccepted\n-- out/evaluate/outcome --\naccepted\n"
+	const notes = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/go/outcome --\naccepted\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n"
+	const twice = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/go/outcome --\naccepted\n-- out/evaluate/go/outcome --\naccepted\n"
 	archives := map[string]string{
 		"sheet/notes.txtar":  notes,
 		"sheet/twice.txtar":  twice,
@@ -357,7 +358,7 @@ func TestRefusals(t *testing.T) {
 	root := corpusRoot(t, archives)
 	for _, tt := range []struct{ path, want string }{
 		{"sheet/notes.txtar", "the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out. Fix the archive by hand"},
-		{"sheet/twice.txtar", "the archive has problems of form, so no update writes it: out/evaluate/outcome: the section appears twice."},
+		{"sheet/twice.txtar", "the archive has problems of form, so no update writes it: out/evaluate/go/outcome: the section appears twice."},
 		{"x.txtar", "an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/. Move it into one, or delete it"},
 		{"sheet/old/y.txtar", "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input."},
 		{"checks/z.txtar", "testdata/checks/ holds corpus checks' findings, so no corpus has the directory."},
@@ -369,7 +370,7 @@ func TestRefusals(t *testing.T) {
 		if _, err := Archive(root, p, Selection{}); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("Archive(%s) = %v, want it refused with %q", tt.path, err, tt.want)
 		}
-		if err := Remove(root, p, []string{"out/evaluate/outcome"}); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if err := Remove(root, p, []string{"out/evaluate/go/outcome"}); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("Remove(%s) = %v, want it refused with %q", tt.path, err, tt.want)
 		}
 		if got, _ := os.ReadFile(p); string(got) != archives[tt.path] {
@@ -385,8 +386,12 @@ func TestRefusals(t *testing.T) {
 		sel  Selection
 		want string
 	}{
-		{Selection{Test: "out/evaluate"}, `the test "out/evaluate" is no test's name, which is lowercase ASCII letters`},
-		{Selection{Perturbation: "Looped"}, `the perturbation "Looped" is no perturbation's name, which is lowercase ASCII letters`},
+		{Selection{Test: archive.NewTestID("out/evaluate", lang.Go)}, `the test "out/evaluate/go" is no test, which is a test's name and the language`},
+		{Selection{Test: archive.NewTestID("variant", lang.Go)}, `the test "variant/go" is no test, which is a test's name and the language`},
+		{Selection{Test: archive.NewTestID("evaluate", "Go")}, `the test "evaluate/Go" is no test, which is a test's name and the language`},
+		{Selection{Perturbation: archive.PerturbationID("Looped", lang.Go)}, `the input "perturbation/Looped/go" is no perturbation's variant, which is the perturbation's name and the language`},
+		{Selection{Perturbation: archive.PerturbationID("looped", "")}, `the input "perturbation/looped/" is no perturbation's variant`},
+		{Selection{Perturbation: archive.VariantID("cycle")}, `the input "variant/cycle" is no perturbation's variant`},
 	} {
 		if _, err := Archive(root, p, tt.sel); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("Archive with %+v = %v, want it refused with %q", tt.sel, err, tt.want)
@@ -394,55 +399,55 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-// TestGapVia: a via/<test>/… section is part of a marked case when
+// TestGapVia: a via/<test>/<lang>/… section is part of a marked case when
 // FileConverters says the test is a file converter, or doesn't know the
 // test, and of no case when FileConverters says it is no file converter:
-// then the section is removed, and the case's out/<test>/… is left.
+// then the section is removed, and the case's out/<test>/<lang>/… is left.
 func TestGapVia(t *testing.T) {
 	t.Parallel()
 	a := archive.Parse([]byte(`A CSV that import makes a sheet of, with a via/ for resolve too.
 -- in/csv/prices.csv --
 A1,3
 -- gaps --
-import Keeps the price's currency. Waits on sheets#7.
-resolve Names the cycle's cells. Waits on sheets#5.
--- via/import/sheet/A1 --
+import/go Keeps the price's currency. Waits on sheets#7.
+resolve/go Names the cycle's cells. Waits on sheets#5.
+-- via/import/go/sheet/A1 --
 3
--- via/resolve/sheet/A1 --
+-- via/resolve/go/sheet/A1 --
 3
--- out/import/outcome --
+-- out/import/go/outcome --
 accepted
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 accepted
 `))
 	if ps := a.Check(); len(ps) > 0 {
 		t.Fatalf("the archive has problems of form: %v", ps)
 	}
-	importCase := []string{"via/import/sheet/A1", "out/import/outcome"}
+	importCase := []string{"via/import/go/sheet/A1", "out/import/go/outcome"}
 	for _, tt := range []struct {
 		name       string
-		converters map[string]bool
+		converters map[archive.TestID]bool
 		removed    []string
 		resolve    []string // the sections of resolve's marked case
 	}{
-		{"known", map[string]bool{"import": true, "resolve": false}, []string{"via/resolve/sheet/A1"}, []string{"out/resolve/outcome"}},
-		{"unknown", nil, nil, []string{"via/resolve/sheet/A1", "out/resolve/outcome"}},
-		{"import alone", map[string]bool{"import": true}, nil, []string{"via/resolve/sheet/A1", "out/resolve/outcome"}},
+		{"known", map[archive.TestID]bool{goTest("import"): true, goTest("resolve"): false}, []string{"via/resolve/go/sheet/A1"}, []string{"out/resolve/go/outcome"}},
+		{"unknown", nil, nil, []string{"via/resolve/go/sheet/A1", "out/resolve/go/outcome"}},
+		{"import alone", map[archive.TestID]bool{goTest("import"): true}, nil, []string{"via/resolve/go/sheet/A1", "out/resolve/go/outcome"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			for _, sel := range []Selection{{FileConverters: tt.converters}, {Test: "resolve", FileConverters: tt.converters}} {
+			for _, sel := range []Selection{{FileConverters: tt.converters}, {Test: goTest("resolve"), FileConverters: tt.converters}} {
 				r := Plan(a, sel)
 				if !slices.Equal(r.Removed, tt.removed) {
 					t.Errorf("Plan(%+v) removes %q, not %q", sel, r.Removed, tt.removed)
 				}
 				gaps := map[string][]string{}
 				for _, g := range r.Gaps {
-					gaps[g.Test] = g.Sections
+					gaps[g.Test.Name()] = g.Sections
 				}
 				if !slices.Equal(gaps["resolve"], tt.resolve) {
 					t.Errorf("Plan(%+v) leaves resolve's marked case %q, not %q", sel, gaps["resolve"], tt.resolve)
 				}
-				if want := importCase; sel.Test != "" {
+				if want := importCase; !sel.Test.IsZero() {
 					if _, ok := gaps["import"]; ok {
 						t.Errorf("Plan(%+v) leaves import's case, which the selection doesn't select", sel)
 					}
@@ -464,35 +469,35 @@ func TestGapInputs(t *testing.T) {
 -- in/sheet/A1 --
 3
 -- gaps --
-evaluate Prints A1 wrongly. Waits on sheets#3.
--- out/evaluate/inputs --
+evaluate/go Prints A1 wrongly. Waits on sheets#3.
+-- out/evaluate/go/inputs --
 values.txt
   in/sheet/A1
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 accepted
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 3
--- out/list/files.txt --
+-- out/list/go/files.txt --
 1 file
--- out/list/inputs --
+-- out/list/go/inputs --
 files.txt
   all inputs
--- out/list/outcome --
+-- out/list/go/outcome --
 accepted
 `))
 	if ps := a.Check(); len(ps) > 0 {
 		t.Fatalf("the archive has problems of form: %v", ps)
 	}
-	evaluate := []string{"out/evaluate/inputs", "out/evaluate/outcome", "out/evaluate/values.txt"}
-	list := []string{"out/list/files.txt", "out/list/inputs", "out/list/outcome"}
+	evaluate := []string{"out/evaluate/go/inputs", "out/evaluate/go/outcome", "out/evaluate/go/values.txt"}
+	list := []string{"out/list/go/files.txt", "out/list/go/inputs", "out/list/go/outcome"}
 	for _, tt := range []struct {
 		sel     Selection
 		removed []string
 		gaps    []string
 	}{
 		{Selection{}, list, evaluate},
-		{Selection{Test: "evaluate"}, nil, evaluate},
-		{Selection{Test: "evaluate", Gaps: true}, evaluate, nil},
+		{Selection{Test: goTest("evaluate")}, nil, evaluate},
+		{Selection{Test: goTest("evaluate"), Gaps: true}, evaluate, nil},
 		{Selection{Gaps: true}, slices.Concat(evaluate, list), nil},
 	} {
 		r := Plan(a, tt.sel)
@@ -508,3 +513,6 @@ accepted
 		}
 	}
 }
+
+// goTest is the test named name that Go's hypercase runs.
+func goTest(name string) archive.TestID { return archive.NewTestID(name, lang.Go) }

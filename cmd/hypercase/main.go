@@ -143,7 +143,7 @@
 // registries as this run did.
 // --test limits it to a test's sections, at every level, and
 // --perturbation to those under a perturbation's variant,
-// perturbation/<name>/; given together, they limit it to the test's
+// perturbation/<name>/<lang>/; given together, they limit it to the test's
 // sections under that variant. Either leaves the registries and findings
 // files as they are. It leaves the sections of a case a gap marks in
 // place, and lists the case; --gaps strips them too. It prints a line for

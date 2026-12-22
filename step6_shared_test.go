@@ -2,8 +2,13 @@ package hypercase_test
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/lang"
+	"github.com/sdboyer/hypercase/internal/revmap"
 )
 
 // Step 6: converters across packages, over the fixture shared-ladder. The
@@ -27,14 +32,14 @@ func TestUse(t *testing.T) {
 	b := s.run("b", "ladder-b", true)
 	s.passes(b)
 	s.contains(b, "script/bad: converting stopped at parse, on outline's path, where the converter returned an error, so it has no product for the input.")
-	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/outline/outcome": "stopped parse\n"}, "out/")
+	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/outline/go/outcome": "stopped parse\n"}, "out/")
 	s.passes(s.run("b", "ladder-b", false))
 	failed := "parse failed:\n  an error, and the input states none of malformed: A1: not a number"
 	s.fails(s.normal("ladder-a"), failed)
 	// The owner's update fails on the case too, and writes nothing for it,
 	// only the outcomes of the cases past it.
 	s.fails(s.update("ladder-a"), failed)
-	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/evaluate/outcome": "stopped parse\n", "out/resolve/outcome": "stopped parse\n"}, "out/parse/")
+	s.hasSections("testdata/script/bad.txtar", map[string]string{"out/evaluate/go/outcome": "stopped parse\n", "out/resolve/go/outcome": "stopped parse\n"}, "out/parse/go/")
 	if bytes.Contains(s.read("testdata/script/bad.txtar"), []byte("-- out/parse/")) {
 		t.Error("the owner's update wrote parse's case, whose test fails")
 	}
@@ -77,10 +82,10 @@ func TestRootCheckConverters(t *testing.T) {
 func TestRootCheckUsedPath(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
-		name, a, b, drop string
+		name, a, b, test string
 	}{
-		{"b gives up parse2", "ladder-a-paths", "ladder-b-shared-producer", "out/parse2/"},
-		{"a gives up parse", "ladder-a-uses-producer", "ladder-b-producer", "out/parse/"},
+		{"b gives up parse2", "ladder-a-paths", "ladder-b-shared-producer", "parse2"},
+		{"a gives up parse", "ladder-a-uses-producer", "ladder-b-producer", "parse"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -90,7 +95,7 @@ func TestRootCheckUsedPath(t *testing.T) {
 			s.cat("testdata/checks/paths.txt")
 			// A check that reads the cases sees the break, whatever the
 			// root-package check says.
-			const built = "script evaluate: resolve's case of script/x is built through parse, and the case through parse2 past it\n"
+			const built = "script evaluate/go: resolve/go's case of script/x is built through parse/go, and the case through parse2/go past it\n"
 			if !strings.Contains(string(s.read("testdata/checks/paths.txt")), built) {
 				t.Errorf("the paths check finds no case built otherwise than the case past it")
 			}
@@ -103,9 +108,9 @@ func TestRootCheckUsedPath(t *testing.T) {
 
 			s.passes(s.run("b", tt.b, true))
 			s.passes(s.update(tt.a))
-			test := strings.TrimSuffix(strings.TrimPrefix(tt.drop, "out/"), "/")
-			s.fails(s.normal(tt.a), "testdata/script/x.txtar: no registry claims "+tt.drop+"inputs and "+tt.drop+"outcome: no test named "+test+" runs over the corpus script.")
-			s.edit("testdata/script/x.txtar", "delete the cases no package writes now", drop(tt.drop))
+			id := goTest(tt.test)
+			s.fails(s.normal(tt.a), fmt.Sprintf("testdata/script/x.txtar: no registry claims %s and %s: no %s test named %s runs over the corpus script.", archive.InputID{}.Out(id, revmap.Name), archive.InputID{}.Out(id, archive.OutcomeFile), lang.Go, tt.test))
+			s.edit("testdata/script/x.txtar", "delete the cases no package writes now", drop(archive.InputID{}.OutDir(id)))
 			s.passes(s.update(tt.a))
 			s.cat("testdata/checks/paths.txt")
 			s.passes(s.normal(tt.a))
@@ -210,7 +215,7 @@ func TestRootCheckConverterSuiteName(t *testing.T) {
 
 	// The root package owns parse, and its update fails on what b's suite
 	// wrote under the same name.
-	s.fails(s.update("ladder-a"), "out/parse/values.txt is an output the run no longer produces.")
+	s.fails(s.update("ladder-a"), "out/parse/go/values.txt is an output the run no longer produces.")
 	r = s.normal("ladder-a")
 	s.fails(r, "the test parse is owned by ./b as a suite, and by . as a converter. Converters share the suites' test names, which are unique per corpus root, and one package owns each test.\nRename the suite or the converter, or remove one.")
 	s.lacks(r, "hypercase.Use", "the converter parse is used by")
@@ -255,7 +260,7 @@ func TestRootCheckConverterSuiteNameMany(t *testing.T) {
 
 	// ./b owns a suite named parse, and . and ./c own the converter.
 	s.passes(s.run("b", "ladder-b-suite", true))
-	s.fails(s.run("c", "ladder-b-owns", true), "out/parse/values.txt is an output the run no longer produces.")
+	s.fails(s.run("c", "ladder-b-owns", true), "out/parse/go/values.txt is an output the run no longer produces.")
 	s.fails(s.normal("ladder-a"), "the test parse is owned by ./b as a suite, and by . and ./c, each as a converter. Converters share the suites' test names, which are unique per corpus root, and one package owns each test.\nRename or remove all but one of the tests. Of . and ./c, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.")
 
 	// ./b and ./c own suites named parse, and . owns the converter.
@@ -276,8 +281,8 @@ func TestRootCheckConverterSuiteNameMany(t *testing.T) {
 
 	// ./b and ./c own suites named parse, and . and ./d own the converter.
 	s.write("d/corpus_test.go", []byte(packageTestFile), "a package d over the corpus")
-	s.fails(s.run("d", "ladder-b-owns", true), "out/parse/values.txt is an output the run no longer produces.")
-	s.fails(s.update("ladder-a"), "out/parse/values.txt is an output the run no longer produces.")
+	s.fails(s.run("d", "ladder-b-owns", true), "out/parse/go/values.txt is an output the run no longer produces.")
+	s.fails(s.update("ladder-a"), "out/parse/go/values.txt is an output the run no longer produces.")
 	s.fails(s.normal("ladder-a"), "the test parse is owned by ./b and ./c, each as a suite, and by . and ./d, each as a converter. Converters share the suites' test names, which are unique per corpus root, and one package owns each test.\nRename or remove all but one of the tests. Of . and ./d, which own the converter, one that only reads its product stops owning it by giving the converter to hypercase.Use in place of hypercase.Own.")
 	s.done()
 }

@@ -41,7 +41,7 @@ var evaluate = hypercase.Suite[fs.FS]{
 			if !t.Has(circular) {
 				t.Errorf("can't evaluate the sheet: %v", err)
 			}
-			// Records the error message in out/evaluate/error.txt.
+			// Records the error message in out/evaluate/go/error.txt.
 			t.WriteError(err)
 			return
 		}

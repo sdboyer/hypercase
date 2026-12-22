@@ -147,17 +147,17 @@ func ParsePropertiesIn(section string, data []byte) ([]Statement, []Problem) {
 // of the base's that starts variant/*, the cases of one test that the
 // base's hand-written variants share the base's gap in.
 type Gap struct {
-	// Perturbation names the perturbation whose variant is the input of the
-	// case the line marks, for a line of the base's gaps that starts
-	// perturbation/<name>. It is "" for a line that marks a case of the
-	// section's own input.
-	Perturbation string
+	// Perturbation names the perturbation's variant that is the input of
+	// the case the line marks, for a line of the base's gaps that starts
+	// perturbation/<name>/<lang>. It is the base, the zero InputID, for a
+	// line that marks a case of the section's own input.
+	Perturbation InputID
 	// Variants records a line of the base's gaps that starts variant/*: it
 	// marks each hand-written variant's case of its test whose failure
 	// file is the base's case's, byte for byte, where the variant's own
 	// gaps don't mark the case.
 	Variants bool
-	Test     string // the test whose case the line marks
+	Test     TestID // the test whose case the line marks
 	Text     string // what is right, and the issue it waits on
 	Line     int    // the line's number in the section
 	Raw      string // the line as written
@@ -165,31 +165,32 @@ type Gap struct {
 
 // VariantsMark starts a line of the base's gaps that marks the case of
 // its test in each hand-written variant that shares the base's gap, after
-// which one space, the test's name, one space and the text follow.
+// which one space, the test, one space and the text follow.
 const VariantsMark = Variant + "/*"
 
 // Case names the case the line marks, in a message: the test, after
-// perturbation/<name> for a case of a perturbation's variant, or after
-// variant/* for the cases of the hand-written variants that share the
-// base's gap.
+// perturbation/<name>/<lang> for a case of a perturbation's variant, or
+// after variant/* for the cases of the hand-written variants that share
+// the base's gap.
 func (g Gap) Case() string {
 	switch {
-	case g.Perturbation != "":
-		return PerturbationID(g.Perturbation).String() + " " + g.Test
+	case !g.Perturbation.IsBase():
+		return g.Perturbation.String() + " " + g.Test.String()
 	case g.Variants:
-		return VariantsMark + " " + g.Test
+		return VariantsMark + " " + g.Test.String()
 	}
-	return g.Test
+	return g.Test.String()
 }
 
-// ParseGaps parses the base's gaps section. Each line is a test's name,
-// one space, then the text, to the end of the line; a line that marks a
-// case of a perturbation's variant starts with perturbation/<name> and one
-// space, and one that marks the cases of the hand-written variants that
-// share the base's gap starts with variant/* and one space. Text that is
-// empty or starts with a space, a blank line, two lines for one case, a
-// variant/* line for a test whose base's case no line marks, and an empty
-// section are each a problem of form.
+// ParseGaps parses the base's gaps section. Each line is a test, written
+// <name>/<lang> as [ParseTestID] takes it, one space, then the text, to
+// the end of the line; a line that marks a case of a perturbation's
+// variant starts with perturbation/<name>/<lang> and one space, and one
+// that marks the cases of the hand-written variants that share the base's
+// gap starts with variant/* and one space. Text that is empty or starts
+// with a space, a blank line, two lines for one case, a variant/* line for
+// a test whose base's case no line marks, and an empty section are each a
+// problem of form.
 func ParseGaps(data []byte) ([]Gap, []Problem) {
 	return ParseGapsIn(Gaps, data)
 }
@@ -204,7 +205,7 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 	var gaps []Gap
 	var ps []Problem
 	seen := map[string]int{}
-	named := map[string]bool{} // the tests the base's own lines name
+	named := map[TestID]bool{} // the tests the base's own lines name
 	ls := lines(data)
 	if len(ls) == 0 {
 		return nil, []Problem{{Section: section, Msg: "the section is empty; an input with no known gaps has no gaps section"}}
@@ -214,8 +215,7 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		head, text, _ := strings.Cut(l, " ")
 		// A head under perturbation/ names a perturbation's variant by its
 		// input's name, and one under variant/ is variant/*; any other is
-		// the test's name, the bare words variant and perturbation among
-		// them.
+		// the test, the bare words variant and perturbation among them.
 		id, _ := SplitInput(head)
 		// A perturbation's variant is named as InputID.String writes it,
 		// which ParseInput alone takes.
@@ -223,15 +223,16 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		isPerturbation := id.Kind() == Perturbation && head != Perturbation
 		underVariant := id.Kind() == Variant && head != Variant
 		isVariants := head == VariantsMark
-		test, tr := head, ""
+		written := head
 		if isPerturbation || isVariants {
-			test, text, _ = strings.Cut(text, " ")
+			written, text, _ = strings.Cut(text, " ")
 		}
+		test, notTest := ParseTestID(written)
+		g := Gap{Variants: isVariants, Test: test, Text: text, Line: n, Raw: l}
 		if isPerturbation {
-			tr = id.Name()
+			g.Perturbation = id
 		}
-		g := Gap{Perturbation: tr, Variants: isVariants, Test: test, Text: text, Line: n, Raw: l}
-		if base && !isPerturbation && !underVariant && ValidName(test) {
+		if base && !isPerturbation && !underVariant && notTest == nil {
 			named[test] = true
 		}
 		switch {
@@ -242,15 +243,15 @@ func ParseGapsIn(section string, data []byte) ([]Gap, []Problem) {
 		case isVariants && !base:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %s, and a hand-written variant's gaps mark its own cases. A gap the base's hand-written variants share is a line of the base's gaps", head)})
 		case isPerturbation && notInput != nil:
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not perturbation/<name> for a perturbation's name", head)})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not perturbation/<name>/<lang> for a perturbation's name and the language of the hypercase that made its variant", head)})
 		case base && underVariant && !isVariants:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line starts with %q, which is not %s: a hand-written variant's own gaps mark its cases", head, VariantsMark)})
-		case !ValidName(test):
-			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a test's name", gapLead(isPerturbation || isVariants, head), test)})
+		case notTest != nil:
+			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line %s %q, which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/go", gapLead(isPerturbation || isVariants, head), written)})
 		case text == "":
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("the line names %s and has no text: say what is right, and the issue it waits on", g.Case())})
 		case text[0] == ' ':
-			ps = append(ps, Problem{Section: section, Line: n, Msg: "the test's name is followed by more than one space"})
+			ps = append(ps, Problem{Section: section, Line: n, Msg: "the test is followed by more than one space"})
 		case seen[g.Case()] > 0 && isVariants:
 			ps = append(ps, Problem{Section: section, Line: n, Msg: fmt.Sprintf("lines %d and %d are both %s", seen[g.Case()], n, g.Case())})
 		case seen[g.Case()] > 0:

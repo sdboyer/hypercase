@@ -5,16 +5,16 @@ parse: boom
 D1: not a number
 -- flaws --
 malformed
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 D1: not a number
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 reads malformed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped parse
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse

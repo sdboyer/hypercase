@@ -1,17 +1,17 @@
 $ go test  # judged
-    testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.
+    testdata/script/other-test.txtar: gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
     testdata/script/out-of-place.txtar has update-written sections out of their place.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to put them in place.
     script/unwritten: A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
         echo: Does what the input's do/ tree says.
-        out/echo/failure has no golden.
+        out/echo/go/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/inputs has no golden.
+        out/echo/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/outcome has no golden.
+        out/echo/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/echo/values.txt has no golden.
+        out/echo/go/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -55,19 +55,19 @@ b.txt says b, and should say a.
 -- in/do/out/a.txt --
 a
 -- gaps --
-echo b.txt should say a. Waits on sheets#7.
--- out/echo/a.txt --
+echo/go b.txt should say a. Waits on sheets#7.
+-- out/echo/go/a.txt --
 a
--- out/echo/b.txt --
+-- out/echo/go/b.txt --
 b
--- out/echo/failure --
+-- out/echo/go/failure --
 b.txt says b, and should say a.
--- out/echo/inputs --
+-- out/echo/go/inputs --
 a.txt
   in/do/out/a.txt
 b.txt
   in/do/out/b.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 failed
 $ cat testdata/script/unwritten.txtar
 A1 rounds wrongly, which its test finds, and nothing has run the update since the gap was stated.
@@ -76,13 +76,13 @@ A1 is 0.3333, and should round to 0.33.
 -- in/do/out/values.txt --
 A1 0.3333
 -- gaps --
-echo A1 rounds to 0.33. Waits on sheets#6.
--- out/echo/failure --
+echo/go A1 rounds to 0.33. Waits on sheets#6.
+-- out/echo/go/failure --
 A1 is 0.3333, and should round to 0.33.
--- out/echo/inputs --
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 failed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 0.3333

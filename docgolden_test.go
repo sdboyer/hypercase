@@ -14,6 +14,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/docmark"
+	"github.com/sdboyer/hypercase/internal/lang"
 )
 
 // The doc golden checks that each marked block of a doc shows what its
@@ -286,7 +287,7 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 				continue
 			}
 			for i, test := range tests {
-				data, ok := a.Section(prefix + archive.Out + "/" + test + "/" + archive.OutcomeFile)
+				data, ok := a.Section(v.ID.Out(archive.NewTestID(test, lang.Go), archive.OutcomeFile).String())
 				if !ok {
 					row = append(row, "-")
 					continue
@@ -337,15 +338,15 @@ func docMatrix(src fs.FS, dir string, tests []string) ([]byte, error) {
 // v of the archive: a line of a hand-written variant's own gaps, or of the
 // base's, which also marks its perturbations' variants.
 func docMarked(a *archive.Archive, v archive.VariantInput, test string) bool {
-	gaps, perturbation := a.Gaps(), ""
+	gaps, perturbation := a.Gaps(), archive.InputID{}
 	switch v.ID.Kind() {
 	case archive.Variant:
 		gaps = v.Gaps
 	case archive.Perturbation:
-		perturbation = v.ID.Name()
+		perturbation = v.ID
 	}
 	for _, g := range gaps {
-		if g.Perturbation == perturbation && g.Test == test {
+		if g.Perturbation == perturbation && g.Test == archive.NewTestID(test, lang.Go) {
 			return true
 		}
 	}

@@ -14,15 +14,15 @@ a.txtar's metadata.
 someone@host.1234:1700000000
 -- in/dir/_drafts/c.txtar --
 A draft.
--- out/listing/inputs --
+-- out/listing/go/inputs --
 listing.txt
   all inputs
--- out/listing/listing.txt --
+-- out/listing/go/listing.txt --
 outside an update:
   a, at dir/a.txtar
   b-2, at dir/b-2.txtar
 during an update:
   a, at dir/a.txtar
   b-2, at dir/b-2.txtar
--- out/listing/outcome --
+-- out/listing/go/outcome --
 passed

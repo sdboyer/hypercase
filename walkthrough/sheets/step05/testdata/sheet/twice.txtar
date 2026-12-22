@@ -3,26 +3,26 @@ A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/calc/inputs --
+-- out/calc/go/inputs --
 stdout.txt
   all inputs
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/go/stdout.txt --
 6,3
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 values.txt
   in/sheet/A1
   in/sheet/B1
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1 * 2
--- out/format/inputs --
+-- out/format/go/inputs --
 formulas.txt
   in/sheet/A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed

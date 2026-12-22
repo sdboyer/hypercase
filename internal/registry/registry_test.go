@@ -18,6 +18,7 @@ import (
 	"testing/fstest"
 
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registrytest"
 	"github.com/sdboyer/hypercase/internal/root"
 )
@@ -178,7 +179,7 @@ func TestParse(t *testing.T) {
 // of each kind Parse checks.
 func parseNow() Registry {
 	return Registry{
-		UpdateVar: "X", CorpusRoot: root.ModuleRoot(), Positions: true,
+		Lang: lang.Go, UpdateVar: "X", CorpusRoot: root.ModuleRoot(), Positions: true,
 		IssueLinks: []IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/$1"}},
 		Types: []Type{{Dir: "sheet", Description: "A sheet.", GoType: "example.com/m.Sheet", Perturbations: []Perturbation{
 			{Name: "renamed", Description: "Moves.", Gives: []string{}, Keeps: []string{"dangling", "circular"}, Probe: true},
@@ -224,6 +225,8 @@ var byHand = []struct {
 	edit func(r *Registry)
 	want string
 }{
+	{func(r *Registry) { r.Lang = "Go" }, `the registry records the language "Go", where the language of the hypercase that wrote it follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter`},
+	{func(r *Registry) { r.Lang = "" }, `the registry records the language "", where the language of the hypercase that wrote it follows the naming rule,`},
 	{func(r *Registry) { r.Types[0].Dir = "Sheet" }, `the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings`},
 	{func(r *Registry) { r.Types[0].Dir = "checks" }, `the corpus type example.com/m.Sheet declares the directory "checks", where a corpus's directory has a name that follows the naming rule,`},
 	{func(r *Registry) {
@@ -303,7 +306,7 @@ const keysVar = "HYPERCASE_UPDATE_GOLDEN"
 // it, by hand: once a commit of main holds today's format, a change to its
 // keys is a new format, which only the person changing them knows, so no
 // update rewrites the sum.
-const keysSum = "2cab0b66139de7935b49b4f8142acc38c00843f89b3ff2c8fbf50d544eb5923f"
+const keysSum = "2a7390c0973e991d2caa7be7550efaf59f96049d6c9be51b91aedf5f89d42999"
 
 // TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
 // of today's format, N, as encoding/json writes them, recorded by its sum

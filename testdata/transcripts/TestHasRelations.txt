@@ -36,7 +36,7 @@ $ go test  # has-unregistered
         echo failed too:
           an error, and the input states none of circular: cycle: A1 -> A1
         Fix the code or the test. An update writes nothing for this case.
-        out/echo/error.txt differs (-golden +got):
+        out/echo/go/error.txt differs (-golden +got):
         - A1 -> A1: cycle
         + cycle: A1 -> A1
         Fix the problems above first. An update writes nothing for this case.
@@ -106,7 +106,7 @@ $ go test  # has-other-description
         echo failed too:
           an error, and the input states none of circular: cycle: A1 -> A1
         Fix the code or the test. An update writes nothing for this case.
-        out/echo/error.txt differs (-golden +got):
+        out/echo/go/error.txt differs (-golden +got):
         - A1 -> A1: cycle
         + cycle: A1 -> A1
         Fix the problems above first. An update writes nothing for this case.
@@ -144,7 +144,7 @@ $ go test  # has-registered-later
         Declare the flaw, or correct the line.
     script/reworded: A1 refers to itself, and the error is now worded differently.
         echo: Does what the input's do/ tree says.
-        out/echo/error.txt differs (-golden +got):
+        out/echo/go/error.txt differs (-golden +got):
         - A1 -> A1: cycle
         + cycle: A1 -> A1
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.

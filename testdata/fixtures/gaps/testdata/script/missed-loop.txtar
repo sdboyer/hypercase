@@ -5,15 +5,15 @@ B1 0
 -- flaws --
 circular
 -- gaps --
-echo A cycle is an error. Waits on sheets#4.
--- out/echo/failure --
+echo/go A cycle is an error. Waits on sheets#4.
+-- out/echo/go/failure --
 no error, and the input states one of circular, dangling
--- out/echo/inputs --
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 failed
 reads circular
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 0
 B1 0

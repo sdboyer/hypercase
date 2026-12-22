@@ -15,13 +15,13 @@ $ edit testdata/script/twice.txtar  # mark more's case, and change what it print
 $ go test  # variants
     script/twice/variant/more: The do/ tree gains a second output.
         echo: Does what the input's do/ tree says.
-        variant/more/gaps, line 1, marks the case: "echo b1 is three, in digits. Waits on sheets#3."
+        variant/more/gaps, line 1, marks the case: "echo/go b1 is three, in digits. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/more/out/echo/b.txt differs (-committed +got):
+        variant/more/out/echo/go/b.txt differs (-committed +got):
         - b1 three
         + b1 3
-        variant/more/out/echo/failure is new
-        variant/more/out/echo/outcome differs (-committed +got):
+        variant/more/out/echo/go/failure is new
+        variant/more/out/echo/go/outcome differs (-committed +got):
         - passed
         + failed
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.
@@ -41,13 +41,13 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # variants
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
     script/twice/variant/more: The do/ tree gains a second output.
         echo: Does what the input's do/ tree says.
-        variant/more/gaps, line 1, marks the case: "echo b1 is three, in digits. Waits on sheets#3."
+        variant/more/gaps, line 1, marks the case: "echo/go b1 is three, in digits. Waits on sheets#3."
         Its committed files record today's behavior, and the run now produces different ones:
-        variant/more/out/echo/b.txt differs (-committed +got):
+        variant/more/out/echo/go/b.txt differs (-committed +got):
         - b1 three
         + b1 3
-        variant/more/out/echo/failure is new
-        variant/more/out/echo/outcome differs (-committed +got):
+        variant/more/out/echo/go/failure is new
+        variant/more/out/echo/go/outcome differs (-committed +got):
         - passed
         + failed
         If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.

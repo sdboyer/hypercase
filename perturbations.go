@@ -14,6 +14,7 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/erase"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/jenny"
 )
@@ -177,7 +178,9 @@ func (r *runner) planVariants(p *plan, a *archive.Archive, base archive.Base) []
 	committed := map[string]archive.VariantInput{}
 	for _, v := range a.Variants() {
 		if v.ID.Kind() == archive.Perturbation {
-			committed[v.ID.Name()] = v
+			if v.ID.Lang() == lang.Go {
+				committed[v.ID.Name()] = v
+			}
 			continue
 		}
 		vs = append(vs, &plannedVariant{
@@ -185,24 +188,24 @@ func (r *runner) planVariants(p *plan, a *archive.Archive, base archive.Base) []
 			about:     v.About,
 			gapsAt:    v.ID.Section(archive.Gaps).String(),
 			flaws:     v.Flaws,
-			gaps:      v.Gaps,
+			gaps:      ownGaps(v.Gaps),
 			committed: v,
 		})
 	}
 	trs := slices.Clone(p.root.perturbations)
 	slices.SortFunc(trs, func(a, b *perturbation) int { return strings.Compare(a.name, b.name) })
-	stated, gaps := a.Flaws(), a.Gaps()
+	stated, gaps := a.Flaws(), ownGaps(a.Gaps())
 	var view fs.FS
 	for _, tr := range trs {
 		v := &plannedVariant{
-			id:        archive.PerturbationID(tr.name),
+			id:        archive.PerturbationID(tr.name, lang.Go),
 			about:     []byte(tr.description),
 			gapsAt:    archive.Gaps,
 			committed: committed[tr.name],
 			tr:        tr,
 		}
 		for _, g := range gaps {
-			if g.Perturbation == tr.name {
+			if g.Perturbation == v.id {
 				v.gaps = append(v.gaps, g)
 			}
 		}
@@ -281,7 +284,7 @@ func (r *runner) makeVariant(v *plannedVariant, base archive.Base, view fs.FS) {
 		v.problem, v.fix = fmt.Sprintf("%s made an input view no file tree holds: it holds %s.", tr.name, strings.Join(ns, "; ")), "Fix its jenny."
 		return
 	}
-	sections := base.VariantSections(archive.PerturbationID(tr.name), files)
+	sections := base.VariantSections(archive.PerturbationID(tr.name, lang.Go), files)
 	if len(sections) == 0 {
 		v.problem, v.fix = fmt.Sprintf("%s made an input view equal to the base's. A variant changes the base.", tr.name), "Make its probe decline such a base."
 		return
@@ -297,7 +300,7 @@ func (r *runner) makeVariant(v *plannedVariant, base archive.Base, view fs.FS) {
 }
 
 // declinedSection is the section that records why a perturbation declines
-// the base: perturbation/<name>/declined.
+// the base: perturbation/<name>/<lang>/declined.
 func (v *plannedVariant) declinedSection() string {
 	return v.id.Section(archive.Declined).String()
 }
@@ -331,7 +334,7 @@ func (r *runner) runVariant(t *testing.T, p *plan, pc plannedArchive, v *planned
 	if v.tr == nil {
 		c.base, c.shared = base, map[string]archive.Gap{}
 		for _, g := range shared {
-			c.shared[g.Test] = g
+			c.shared[g.Test.Name()] = g
 		}
 	}
 	owner := v.tr != nil && r.owned[v.tr]
@@ -461,7 +464,7 @@ func holdsExactly(view fs.FS, files map[string][]byte) bool {
 func (r *runner) judgeInputs(t *testing.T, c *anInput, pc plannedArchive, v *plannedVariant, w *archiveWrites) {
 	t.Helper()
 	if r.update {
-		w.replaceInputs(v.id.Name(), v.sections)
+		w.replaceInputs(v.id, v.sections)
 		return
 	}
 	var ns notes
@@ -482,7 +485,7 @@ func (r *runner) judgeInputs(t *testing.T, c *anInput, pc plannedArchive, v *pla
 // no case runs. Its owner's update replaces the variant's inputs with its
 // declined section, which says why, and its owner's normal run compares
 // the section as it does an outcome. What is left under
-// perturbation/<name>/out/ is each test's orphan. A file converter has no
+// perturbation/<name>/<lang>/out/ is each test's orphan. A file converter has no
 // product on the variant, so its owner's update removes the committed one,
 // which other cases read, unless a gap marks its case.
 func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, v *plannedVariant, owner bool, w *archiveWrites) {
@@ -490,7 +493,7 @@ func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, 
 	var ns notes
 	switch {
 	case owner && r.update:
-		w.replaceInputs(v.id.Name(), []archive.Section{{Name: v.declinedSection(), Data: v.declinedData()}})
+		w.replaceInputs(v.id, []archive.Section{{Name: v.declinedSection(), Data: v.declinedData()}})
 	case owner:
 		if ins := v.inputs(pc.a); len(ins) > 0 {
 			var names []string
@@ -518,7 +521,7 @@ func (r *runner) declined(t *testing.T, c *anInput, p *plan, pc plannedArchive, 
 			continue
 		}
 		if r.update {
-			w.replaceProduct(c.id, test.converter.name, nil)
+			w.replaceProduct(c.id, testID(test.converter.name), nil)
 			continue
 		}
 		for _, f := range slices.Sorted(maps.Keys(c.product(test.converter))) {

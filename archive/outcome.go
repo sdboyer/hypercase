@@ -9,7 +9,7 @@ import (
 )
 
 // OutcomeFile is the name of a case's outcome, in its test's directory:
-// out/<test>/outcome, and the same under a variant's prefix.
+// out/<test>/<lang>/outcome, and the same under a variant's prefix.
 const OutcomeFile = "outcome"
 
 // FailureFile is the name of a known gap's failure messages, beside its

@@ -7,15 +7,15 @@ Notes.
 An archive in a directory.
 -- in/dir/c.txtar --
 An archive.
--- out/listing/inputs --
+-- out/listing/go/inputs --
 listing.txt
   all inputs
--- out/listing/listing.txt --
+-- out/listing/go/listing.txt --
 outside an update:
   refused: dir/a-notes.md is no archive a run reads: an archive's file name ends in .txtar, and a-notes.md doesn't.
   If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
 during an update:
   refused: dir/a-notes.md is no archive a run reads: an archive's file name ends in .txtar, and a-notes.md doesn't.
   If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
--- out/listing/outcome --
+-- out/listing/go/outcome --
 passed

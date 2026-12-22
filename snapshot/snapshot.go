@@ -519,6 +519,9 @@ func inVariant(section, variant string) bool {
 // name, or why it has none.
 func handWritten(path string, a *archive.Archive, variant string) (archive.VariantInput, error) {
 	var names []string
+	// made is the first variant of a perturbation of that name, in the
+	// order of their languages.
+	var made archive.InputID
 	perturbation, inputs := false, false
 	for _, v := range a.Variants() {
 		switch {
@@ -526,11 +529,11 @@ func handWritten(path string, a *archive.Archive, variant string) (archive.Varia
 			return v, nil
 		case v.ID.Kind() == archive.Variant:
 			names = append(names, v.ID.Name())
-		case v.ID.Name() == variant:
-			perturbation, inputs = true, v.Inputs
+		case v.ID.Name() == variant && !perturbation:
+			made, perturbation, inputs = v.ID, true, v.Inputs
 		}
 	}
-	hand, made := archive.VariantID(variant), archive.PerturbationID(variant)
+	hand := archive.VariantID(variant)
 	declinedAt := made.Section(archive.Declined).String()
 	if _, declined := a.Section(declinedAt); perturbation && declined && !inputs {
 		return archive.VariantInput{}, fmt.Errorf("%s has no %s, and %s records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.", path, hand.Prefix(), declinedAt)

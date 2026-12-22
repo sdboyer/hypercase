@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/registry"
@@ -21,15 +22,15 @@ type Described struct {
 // Its Name is its directory, and its Description its corpus type's.
 type Corpus struct {
 	Described
-	Tests         []TestDescribed         // by name
-	Perturbations []PerturbationDescribed // its corpus type's, by name
+	Tests         []TestDescribed         // by name, then language
+	Perturbations []PerturbationDescribed // its corpus type's, by name, then language
 	// Inputs are the archives and hand-written variants only at A, by input,
 	// which no row of the matrix at B describes.
 	Inputs []Described
 }
 
-// A TestDescribed is a test, with its output declarations and its
-// classifier.
+// A TestDescribed is a test, named <name>/<lang>, with its output
+// declarations and its classifier.
 type TestDescribed struct {
 	Described
 	Outputs    []OutputDescribed // by pattern, those of one pattern as their registry lists them
@@ -47,7 +48,8 @@ type OutputDescribed struct {
 	Positions bool
 }
 
-// A PerturbationDescribed is a perturbation, with the flaws it gives and
+// A PerturbationDescribed is a perturbation, as the registries of one
+// language list it, named <name>/<lang>, with the flaws it gives and
 // keeps.
 type PerturbationDescribed struct {
 	Described
@@ -67,21 +69,21 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 	}
 	var corpora []Corpus
 	inB := b.corpora()
-	for _, dir := range union(a.corpora(), inB) {
+	for _, dir := range union(a.corpora(), inB, strings.Compare) {
 		desc, ok := b.types[dir]
 		if !ok {
 			desc = a.types[dir]
 		}
 		c := Corpus{Described: Described{Name: dir, Description: links.text(desc), OnlyAtA: !inB[dir]}}
 
-		for _, name := range union(a.testsOver(dir), b.testsOver(dir)) {
-			testB, atB := b.test(dir, name)
-			testA, atA := a.test(dir, name)
+		for _, id := range union(a.testsOver(dir), b.testsOver(dir), archive.TestID.Compare) {
+			testB, atB := b.test(dir, id)
+			testA, atA := a.test(dir, id)
 			test, onlyA := testB, false
 			if !atB {
 				test, onlyA = testA, true
 			}
-			cd := TestDescribed{Described: Described{Name: name, Description: links.text(test.description), OnlyAtA: onlyA}}
+			cd := TestDescribed{Described: Described{Name: id.String(), Description: links.text(test.description), OnlyAtA: onlyA}}
 			output := func(o registry.Output, test *aTest, onlyA bool) OutputDescribed {
 				return OutputDescribed{Described: Described{Name: o.Pattern, Description: links.text(o.Description), OnlyAtA: onlyA}, Inputs: o.Inputs, Positions: test.positions}
 			}
@@ -109,12 +111,12 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 			c.Tests = append(c.Tests, cd)
 		}
 
-		for _, name := range union(a.perturbations[dir], b.perturbations[dir]) {
-			_, atB := b.perturbations[dir][name]
+		for _, id := range union(a.perturbations[dir], b.perturbations[dir], archive.InputID.Compare) {
+			_, atB := b.perturbations[dir][id]
 			s, onlyA := pick(atB)
-			tr := s.perturbations[dir][name]
+			tr := s.perturbations[dir][id]
 			c.Perturbations = append(c.Perturbations, PerturbationDescribed{
-				Described: Described{Name: name, Description: links.text(tr.Description), OnlyAtA: onlyA},
+				Described: Described{Name: id.NameAndLang(), Description: links.text(tr.Description), OnlyAtA: onlyA},
 				Gives:     tr.Gives, Keeps: tr.Keeps,
 			})
 		}
@@ -133,7 +135,7 @@ func describe(a, b *snapshot, links *linker) ([]Corpus, []Described) {
 	}
 
 	var flaws []Described
-	for _, name := range union(a.flaws, b.flaws) {
+	for _, name := range union(a.flaws, b.flaws, strings.Compare) {
 		_, atB := b.flaws[name]
 		s, onlyA := pick(atB)
 		flaws = append(flaws, Described{Name: name, Description: links.text(s.flaws[name]), OnlyAtA: onlyA})
@@ -157,24 +159,24 @@ func (s *snapshot) corpora() map[string]bool {
 }
 
 // testsOver returns the tests the registries claim over a corpus.
-func (s *snapshot) testsOver(corpus string) map[string]bool {
-	out := map[string]bool{}
-	for name, c := range s.tests {
+func (s *snapshot) testsOver(corpus string) map[archive.TestID]bool {
+	out := map[archive.TestID]bool{}
+	for id, c := range s.tests {
 		if c.corpora[corpus] {
-			out[name] = true
+			out[id] = true
 		}
 	}
 	return out
 }
 
-// union returns the keys of two maps, sorted.
-func union[V1, V2 any](x map[string]V1, y map[string]V2) []string {
-	keys := map[string]bool{}
+// union returns the keys of two maps, sorted by compare.
+func union[K comparable, V1, V2 any](x map[K]V1, y map[K]V2, compare func(K, K) int) []K {
+	keys := map[K]bool{}
 	for k := range x {
 		keys[k] = true
 	}
 	for k := range y {
 		keys[k] = true
 	}
-	return slices.Sorted(maps.Keys(keys))
+	return slices.SortedFunc(maps.Keys(keys), compare)
 }

@@ -4,41 +4,41 @@ A price and a formula the export wrapped onto a second line, in a quoted field.
 2"
 -- flaws --
 malformed
--- via/import/sheet/A1 --
+-- via/import/go/sheet/A1 --
 4
--- via/import/sheet/B1 --
+-- via/import/go/sheet/B1 --
 =A1*
 2
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 B1: more than one line
   sheet/B1:2: 2
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
-  via/import/sheet/B1:2-2
--- out/calc/outcome --
+  via/import/go/sheet/B1:2-2
+-- out/calc/go/outcome --
 passed
 codes S101
 reads malformed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped parse
--- out/import/inputs --
-via/import/sheet/A1
+-- out/import/go/inputs --
+via/import/go/sheet/A1
   in/csv/wrapped.csv:1-1
-via/import/sheet/B1
+via/import/go/sheet/B1
   in/csv/wrapped.csv:1-2
--- out/import/outcome --
+-- out/import/go/outcome --
 passed
--- out/parse/error.txt --
+-- out/parse/go/error.txt --
 B1: more than one line
   sheet/B1:2: 2
--- out/parse/inputs --
+-- out/parse/go/inputs --
 error.txt
-  via/import/sheet/B1:2-2
--- out/parse/outcome --
+  via/import/go/sheet/B1:2-2
+-- out/parse/go/outcome --
 passed
 codes S101
 reads malformed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse

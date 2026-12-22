@@ -73,298 +73,298 @@ $ go test  # hyp-no-descriptions
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     cells/interest: A1 adds B1's interest to C1, and B1 is a share of A1, so the sheet has a cycle through a product.
         evaluate: Prints each cell of a resolved sheet.
-        out/evaluate/outcome has no golden.
+        out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/interest: A1 adds B1's interest to C1, and B1 is a share of A1, so the sheet has a cycle through a product.
         format: Prints each formula of the sheet.
-        out/format/formulas.txt has no golden.
+        out/format/go/formulas.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/format/inputs has no golden.
+        out/format/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/format/outcome has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/interest: A1 adds B1's interest to C1, and B1 is a share of A1, so the sheet has a cycle through a product.
-        parse: Reads each cell of the sheet, and the cells each formula refers to.
-        out/parse/inputs has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/outcome has no golden.
+        out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/interest: A1 adds B1's interest to C1, and B1 is a share of A1, so the sheet has a cycle through a product.
+        parse: Reads each cell of the sheet, and the cells each formula refers to.
+        out/parse/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/parse/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    cells/interest: A1 adds B1's interest to C1, and B1 is a share of A1, so the sheet has a cycle through a product.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        out/resolve/error.txt has no golden.
+        out/resolve/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/resolve/inputs has no golden.
+        out/resolve/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/resolve/outcome has no golden.
+        out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/interest/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/interest/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         looped's variant of the base isn't written: the archive holds none of its inputs.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
-    cells/interest/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/interest/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         evaluate: Prints each cell of a resolved sheet.
-        perturbation/looped/out/evaluate/outcome has no golden.
+        perturbation/looped/go/out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/interest/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/interest/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
-        perturbation/looped/out/format/formulas.txt has no golden.
+        perturbation/looped/go/out/format/go/formulas.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/format/inputs has no golden.
+        perturbation/looped/go/out/format/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/format/outcome has no golden.
+        perturbation/looped/go/out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/interest/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/interest/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         parse: Reads each cell of the sheet, and the cells each formula refers to.
-        perturbation/looped/out/parse/inputs has no golden.
+        perturbation/looped/go/out/parse/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/parse/outcome has no golden.
+        perturbation/looped/go/out/parse/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/interest/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/interest/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        perturbation/looped/out/resolve/error.txt has no golden.
+        perturbation/looped/go/out/resolve/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/resolve/inputs has no golden.
+        perturbation/looped/go/out/resolve/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/resolve/outcome has no golden.
+        perturbation/looped/go/out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/loop: A1 and B1 refer to each other, so the sheet has a cycle.
         evaluate: Prints each cell of a resolved sheet.
-        out/evaluate/outcome has no golden.
+        out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/loop: A1 and B1 refer to each other, so the sheet has a cycle.
         format: Prints each formula of the sheet.
-        out/format/formulas.txt has no golden.
+        out/format/go/formulas.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/format/inputs has no golden.
+        out/format/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/format/outcome has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/loop: A1 and B1 refer to each other, so the sheet has a cycle.
-        parse: Reads each cell of the sheet, and the cells each formula refers to.
-        out/parse/inputs has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/outcome has no golden.
+        out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/loop: A1 and B1 refer to each other, so the sheet has a cycle.
+        parse: Reads each cell of the sheet, and the cells each formula refers to.
+        out/parse/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/parse/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    cells/loop: A1 and B1 refer to each other, so the sheet has a cycle.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        out/resolve/error.txt has no golden.
+        out/resolve/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/resolve/inputs has no golden.
+        out/resolve/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/resolve/outcome has no golden.
+        out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/loop/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/loop/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         looped's variant of the base isn't written: the archive holds none of its inputs.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
-    cells/loop/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/loop/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         evaluate: Prints each cell of a resolved sheet.
-        perturbation/looped/out/evaluate/outcome has no golden.
+        perturbation/looped/go/out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/loop/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/loop/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
-        perturbation/looped/out/format/formulas.txt has no golden.
+        perturbation/looped/go/out/format/go/formulas.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/format/inputs has no golden.
+        perturbation/looped/go/out/format/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/format/outcome has no golden.
+        perturbation/looped/go/out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/loop/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/loop/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         parse: Reads each cell of the sheet, and the cells each formula refers to.
-        perturbation/looped/out/parse/inputs has no golden.
+        perturbation/looped/go/out/parse/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/parse/outcome has no golden.
+        perturbation/looped/go/out/parse/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/loop/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/loop/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        perturbation/looped/out/resolve/error.txt has no golden.
+        perturbation/looped/go/out/resolve/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/resolve/inputs has no golden.
+        perturbation/looped/go/out/resolve/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/resolve/outcome has no golden.
+        perturbation/looped/go/out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/missing: B1 refers to C1, which the sheet lacks.
         evaluate: Prints each cell of a resolved sheet.
-        out/evaluate/outcome has no golden.
+        out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/missing: B1 refers to C1, which the sheet lacks.
         format: Prints each formula of the sheet.
-        out/format/formulas.txt has no golden.
+        out/format/go/formulas.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/format/inputs has no golden.
+        out/format/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/format/outcome has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/missing: B1 refers to C1, which the sheet lacks.
-        parse: Reads each cell of the sheet, and the cells each formula refers to.
-        out/parse/inputs has no golden.
-        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/outcome has no golden.
+        out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/missing: B1 refers to C1, which the sheet lacks.
+        parse: Reads each cell of the sheet, and the cells each formula refers to.
+        out/parse/go/inputs has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+        out/parse/go/outcome has no golden.
+        Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
+    cells/missing: B1 refers to C1, which the sheet lacks.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        out/resolve/error.txt has no golden.
+        out/resolve/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/resolve/inputs has no golden.
+        out/resolve/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/resolve/outcome has no golden.
+        out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/missing/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/missing/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         looped's variant of the base isn't written: the archive holds none of its inputs.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
-    cells/missing/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/missing/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         evaluate: Prints each cell of a resolved sheet.
-        perturbation/looped/out/evaluate/outcome has no golden.
+        perturbation/looped/go/out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/missing/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/missing/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
-        perturbation/looped/out/format/formulas.txt has no golden.
+        perturbation/looped/go/out/format/go/formulas.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/format/inputs has no golden.
+        perturbation/looped/go/out/format/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/format/outcome has no golden.
+        perturbation/looped/go/out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/missing/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/missing/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         parse: Reads each cell of the sheet, and the cells each formula refers to.
-        perturbation/looped/out/parse/inputs has no golden.
+        perturbation/looped/go/out/parse/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/parse/outcome has no golden.
+        perturbation/looped/go/out/parse/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/missing/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/missing/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        perturbation/looped/out/resolve/error.txt has no golden.
+        perturbation/looped/go/out/resolve/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/resolve/inputs has no golden.
+        perturbation/looped/go/out/resolve/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/resolve/outcome has no golden.
+        perturbation/looped/go/out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/negative: A1 is a negative number, on which parse wrongly errs, and B1 adds one to it.
         evaluate: Prints each cell of a resolved sheet.
-        out/evaluate/outcome has no golden.
+        out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/negative: A1 is a negative number, on which parse wrongly errs, and B1 adds one to it.
         format: Prints each formula of the sheet.
-        out/format/outcome has no golden.
+        out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/negative: A1 is a negative number, on which parse wrongly errs, and B1 adds one to it.
         parse: Reads each cell of the sheet, and the cells each formula refers to.
-        out/parse/error.txt has no golden.
+        out/parse/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/failure has no golden.
+        out/parse/go/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/inputs has no golden.
+        out/parse/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/outcome has no golden.
+        out/parse/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/negative: A1 is a negative number, on which parse wrongly errs, and B1 adds one to it.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        out/resolve/outcome has no golden.
+        out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/negative/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/negative/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         looped's variant of the base isn't written: the archive holds none of its inputs.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
-    cells/negative/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/negative/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         evaluate: Prints each cell of a resolved sheet.
-        perturbation/looped/out/evaluate/outcome has no golden.
+        perturbation/looped/go/out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/negative/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/negative/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
-        perturbation/looped/out/format/outcome has no golden.
+        perturbation/looped/go/out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/negative/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/negative/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         parse: Reads each cell of the sheet, and the cells each formula refers to.
-        perturbation/looped/out/parse/error.txt has no golden.
+        perturbation/looped/go/out/parse/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/parse/failure has no golden.
+        perturbation/looped/go/out/parse/go/failure has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/parse/inputs has no golden.
+        perturbation/looped/go/out/parse/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/parse/outcome has no golden.
+        perturbation/looped/go/out/parse/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/negative/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/negative/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        perturbation/looped/out/resolve/outcome has no golden.
+        perturbation/looped/go/out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/twice: B1 doubles A1, a number. Its variant cycle has A1 refer to B1, which closes a cycle.
         evaluate: Prints each cell of a resolved sheet.
-        out/evaluate/inputs has no golden.
+        out/evaluate/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/evaluate/outcome has no golden.
+        out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/evaluate/values.txt has no golden.
+        out/evaluate/go/values.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/twice: B1 doubles A1, a number. Its variant cycle has A1 refer to B1, which closes a cycle.
         format: Prints each formula of the sheet.
-        out/format/formulas.txt has no golden.
+        out/format/go/formulas.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/format/inputs has no golden.
+        out/format/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/format/outcome has no golden.
+        out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/twice: B1 doubles A1, a number. Its variant cycle has A1 refer to B1, which closes a cycle.
         parse: Reads each cell of the sheet, and the cells each formula refers to.
-        out/parse/inputs has no golden.
+        out/parse/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/parse/outcome has no golden.
+        out/parse/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/twice: B1 doubles A1, a number. Its variant cycle has A1 refer to B1, which closes a cycle.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        out/resolve/inputs has no golden.
+        out/resolve/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/resolve/outcome has no golden.
+        out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/twice/variant/cycle: A1 refers to B1, which refers back to A1.
         evaluate: Prints each cell of a resolved sheet.
-        variant/cycle/out/evaluate/outcome has no golden.
+        variant/cycle/out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/twice/variant/cycle: A1 refers to B1, which refers back to A1.
         format: Prints each formula of the sheet.
-        variant/cycle/out/format/formulas.txt has no golden.
+        variant/cycle/out/format/go/formulas.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        variant/cycle/out/format/inputs has no golden.
+        variant/cycle/out/format/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        variant/cycle/out/format/outcome has no golden.
+        variant/cycle/out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/twice/variant/cycle: A1 refers to B1, which refers back to A1.
         parse: Reads each cell of the sheet, and the cells each formula refers to.
-        variant/cycle/out/parse/inputs has no golden.
+        variant/cycle/out/parse/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        variant/cycle/out/parse/outcome has no golden.
+        variant/cycle/out/parse/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     cells/twice/variant/cycle: A1 refers to B1, which refers back to A1.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        variant/cycle/out/resolve/error.txt has no golden.
+        variant/cycle/out/resolve/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        variant/cycle/out/resolve/inputs has no golden.
+        variant/cycle/out/resolve/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        variant/cycle/out/resolve/outcome has no golden.
+        variant/cycle/out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/twice/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/twice/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         looped's variant of the base isn't written: the archive holds none of its inputs.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write them, and read them before committing.
-    cells/twice/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/twice/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         evaluate: Prints each cell of a resolved sheet.
-        perturbation/looped/out/evaluate/outcome has no golden.
+        perturbation/looped/go/out/evaluate/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/twice/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/twice/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         format: Prints each formula of the sheet.
-        perturbation/looped/out/format/formulas.txt has no golden.
+        perturbation/looped/go/out/format/go/formulas.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/format/inputs has no golden.
+        perturbation/looped/go/out/format/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/format/outcome has no golden.
+        perturbation/looped/go/out/format/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/twice/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/twice/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         parse: Reads each cell of the sheet, and the cells each formula refers to.
-        perturbation/looped/out/parse/inputs has no golden.
+        perturbation/looped/go/out/parse/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/parse/outcome has no golden.
+        perturbation/looped/go/out/parse/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-    cells/twice/perturbation/looped: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
+    cells/twice/perturbation/looped/go: The first formula, in cell order, replaced by a reference to its own cell, so the sheet has a cycle.
         resolve: Refuses a sheet with a cycle, or with a reference to a missing cell.
-        perturbation/looped/out/resolve/error.txt has no golden.
+        perturbation/looped/go/out/resolve/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/resolve/inputs has no golden.
+        perturbation/looped/go/out/resolve/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        perturbation/looped/out/resolve/outcome has no golden.
+        perturbation/looped/go/out/resolve/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     testdata/checks/circular.txt, the hypothesis circular's findings, has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
@@ -375,41 +375,41 @@ $ go test  # hyp-no-descriptions
             --- FAIL: TestCorpus/cells/interest/format
             --- FAIL: TestCorpus/cells/interest/parse
             --- FAIL: TestCorpus/cells/interest/resolve
-            --- FAIL: TestCorpus/cells/interest/perturbation/looped
-                --- FAIL: TestCorpus/cells/interest/perturbation/looped/evaluate
-                --- FAIL: TestCorpus/cells/interest/perturbation/looped/format
-                --- FAIL: TestCorpus/cells/interest/perturbation/looped/parse
-                --- FAIL: TestCorpus/cells/interest/perturbation/looped/resolve
+            --- FAIL: TestCorpus/cells/interest/perturbation/looped/go
+                --- FAIL: TestCorpus/cells/interest/perturbation/looped/go/evaluate
+                --- FAIL: TestCorpus/cells/interest/perturbation/looped/go/format
+                --- FAIL: TestCorpus/cells/interest/perturbation/looped/go/parse
+                --- FAIL: TestCorpus/cells/interest/perturbation/looped/go/resolve
         --- FAIL: TestCorpus/cells/loop
             --- FAIL: TestCorpus/cells/loop/evaluate
             --- FAIL: TestCorpus/cells/loop/format
             --- FAIL: TestCorpus/cells/loop/parse
             --- FAIL: TestCorpus/cells/loop/resolve
-            --- FAIL: TestCorpus/cells/loop/perturbation/looped
-                --- FAIL: TestCorpus/cells/loop/perturbation/looped/evaluate
-                --- FAIL: TestCorpus/cells/loop/perturbation/looped/format
-                --- FAIL: TestCorpus/cells/loop/perturbation/looped/parse
-                --- FAIL: TestCorpus/cells/loop/perturbation/looped/resolve
+            --- FAIL: TestCorpus/cells/loop/perturbation/looped/go
+                --- FAIL: TestCorpus/cells/loop/perturbation/looped/go/evaluate
+                --- FAIL: TestCorpus/cells/loop/perturbation/looped/go/format
+                --- FAIL: TestCorpus/cells/loop/perturbation/looped/go/parse
+                --- FAIL: TestCorpus/cells/loop/perturbation/looped/go/resolve
         --- FAIL: TestCorpus/cells/missing
             --- FAIL: TestCorpus/cells/missing/evaluate
             --- FAIL: TestCorpus/cells/missing/format
             --- FAIL: TestCorpus/cells/missing/parse
             --- FAIL: TestCorpus/cells/missing/resolve
-            --- FAIL: TestCorpus/cells/missing/perturbation/looped
-                --- FAIL: TestCorpus/cells/missing/perturbation/looped/evaluate
-                --- FAIL: TestCorpus/cells/missing/perturbation/looped/format
-                --- FAIL: TestCorpus/cells/missing/perturbation/looped/parse
-                --- FAIL: TestCorpus/cells/missing/perturbation/looped/resolve
+            --- FAIL: TestCorpus/cells/missing/perturbation/looped/go
+                --- FAIL: TestCorpus/cells/missing/perturbation/looped/go/evaluate
+                --- FAIL: TestCorpus/cells/missing/perturbation/looped/go/format
+                --- FAIL: TestCorpus/cells/missing/perturbation/looped/go/parse
+                --- FAIL: TestCorpus/cells/missing/perturbation/looped/go/resolve
         --- FAIL: TestCorpus/cells/negative
             --- FAIL: TestCorpus/cells/negative/evaluate
             --- FAIL: TestCorpus/cells/negative/format
             --- FAIL: TestCorpus/cells/negative/parse
             --- FAIL: TestCorpus/cells/negative/resolve
-            --- FAIL: TestCorpus/cells/negative/perturbation/looped
-                --- FAIL: TestCorpus/cells/negative/perturbation/looped/evaluate
-                --- FAIL: TestCorpus/cells/negative/perturbation/looped/format
-                --- FAIL: TestCorpus/cells/negative/perturbation/looped/parse
-                --- FAIL: TestCorpus/cells/negative/perturbation/looped/resolve
+            --- FAIL: TestCorpus/cells/negative/perturbation/looped/go
+                --- FAIL: TestCorpus/cells/negative/perturbation/looped/go/evaluate
+                --- FAIL: TestCorpus/cells/negative/perturbation/looped/go/format
+                --- FAIL: TestCorpus/cells/negative/perturbation/looped/go/parse
+                --- FAIL: TestCorpus/cells/negative/perturbation/looped/go/resolve
         --- FAIL: TestCorpus/cells/twice
             --- FAIL: TestCorpus/cells/twice/evaluate
             --- FAIL: TestCorpus/cells/twice/format
@@ -420,11 +420,11 @@ $ go test  # hyp-no-descriptions
                 --- FAIL: TestCorpus/cells/twice/variant/cycle/format
                 --- FAIL: TestCorpus/cells/twice/variant/cycle/parse
                 --- FAIL: TestCorpus/cells/twice/variant/cycle/resolve
-            --- FAIL: TestCorpus/cells/twice/perturbation/looped
-                --- FAIL: TestCorpus/cells/twice/perturbation/looped/evaluate
-                --- FAIL: TestCorpus/cells/twice/perturbation/looped/format
-                --- FAIL: TestCorpus/cells/twice/perturbation/looped/parse
-                --- FAIL: TestCorpus/cells/twice/perturbation/looped/resolve
+            --- FAIL: TestCorpus/cells/twice/perturbation/looped/go
+                --- FAIL: TestCorpus/cells/twice/perturbation/looped/go/evaluate
+                --- FAIL: TestCorpus/cells/twice/perturbation/looped/go/format
+                --- FAIL: TestCorpus/cells/twice/perturbation/looped/go/parse
+                --- FAIL: TestCorpus/cells/twice/perturbation/looped/go/resolve
     --- FAIL: TestCorpus/checks
         --- FAIL: TestCorpus/checks/circular
 FAIL

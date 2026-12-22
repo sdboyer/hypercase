@@ -3,14 +3,14 @@ The goldens are out of name order.
 a
 -- in/do/out/b.txt --
 b
--- out/echo/b.txt --
+-- out/echo/go/b.txt --
 b
--- out/echo/a.txt --
+-- out/echo/go/a.txt --
 a
--- out/echo/inputs --
+-- out/echo/go/inputs --
 a.txt
   in/do/out/a.txt
 b.txt
   in/do/out/b.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed

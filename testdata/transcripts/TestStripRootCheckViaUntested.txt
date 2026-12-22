@@ -26,10 +26,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -73,9 +73,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -117,10 +117,10 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -132,14 +132,14 @@ $ go test  # strip-a
         --- FAIL: TestCorpus/checks/cases
 FAIL
 [exit 1]
-$ hypercase strip --test parse
+$ hypercase strip --test parse/go
 hypercase strip: c/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers. Nothing was removed.
-Fix each registry, by the update that writes it, or delete it, then run hypercase strip --test parse again.
+Fix each registry, by the update that writes it, or delete it, then run hypercase strip --test parse/go again.
 [exit 1]
 $ rm c/testdata/hypercase.json  # delete c's registry, as its failure says
 $ go test  # strip-a
-    testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file converter named parse runs over the corpus export.
-        If a file converter should write them, register it. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims via/parse/go/quote/A1 and variant/doubled/via/parse/go/quote/A1: no go file converter named parse runs over the corpus export.
+        If a file converter should write them, register it. If not, run hypercase strip --root . --test parse/go at the module root. It removes parse/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     what ran, in order:
         import ran
         parse ran on prices
@@ -164,10 +164,10 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -179,11 +179,11 @@ $ go test  # strip-a
         --- PASS: TestCorpus/checks/cases
 FAIL
 [exit 1]
-$ hypercase strip --root . --test parse
+$ hypercase strip --root . --test parse/go
 testdata/export/prices.txtar: removed 2 sections
-testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
-testdata/export/prices.txtar: left the case variant/doubled/parse, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases
-testdata/export/prices.txtar: left the case perturbation/louder/parse, which the gap on line 2 of gaps marks; hypercase strip --test parse --perturbation louder --gaps strips it, and parse's other marked cases under perturbation/louder/
+testdata/export/prices.txtar: left the case parse/go, which the gap on line 1 of gaps marks; hypercase strip --test parse/go --gaps strips it, and parse/go's other marked cases
+testdata/export/prices.txtar: left the case variant/doubled/parse/go, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse/go --gaps strips it, and parse/go's other marked cases
+testdata/export/prices.txtar: left the case perturbation/louder/go/parse/go, which the gap on line 2 of gaps marks; hypercase strip --test parse/go --perturbation louder/go --gaps strips it, and parse/go's other marked cases under perturbation/louder/go/
 testdata/script/plain.txtar: removed 4 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:
@@ -213,10 +213,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -260,9 +260,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -298,10 +298,10 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -342,9 +342,9 @@ $ go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate

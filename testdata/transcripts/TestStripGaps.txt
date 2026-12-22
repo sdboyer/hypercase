@@ -26,10 +26,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -73,9 +73,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -90,9 +90,9 @@ $ edit testdata/export/prices.txtar  # the committed files of list's known gap r
 $ go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        gaps, line 1, marks the case: "list Lists one file too few. Waits on sheets#1."
+        gaps, line 1, marks the case: "list/go Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/list/files.txt differs (-committed +got):
+        out/list/go/files.txt differs (-committed +got):
         - 2 files
         + 4 files
         + evaluate/out/values.txt "a1 3\n"
@@ -129,9 +129,9 @@ $ go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -145,7 +145,7 @@ FAIL
 [exit 1]
 $ hypercase strip
 testdata/export/prices.txtar: removed 45 sections
-testdata/export/prices.txtar: left the case list, which the gap on line 1 of gaps marks; hypercase strip --test list --gaps strips it, and list's other marked cases
+testdata/export/prices.txtar: left the case list/go, which the gap on line 1 of gaps marks; hypercase strip --test list/go --gaps strips it, and list/go's other marked cases
 testdata/script/plain.txtar: removed 20 sections
 Next, run FIXTURE_UPDATE_GOLDEN=1 go test ./... at the module root, and again until it changes nothing.
 # the update, run until a pass changes nothing; that pass:
@@ -175,10 +175,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -192,9 +192,9 @@ PASS
 $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        gaps, line 1, marks the case: "list Lists one file too few. Waits on sheets#1."
+        gaps, line 1, marks the case: "list/go Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/list/files.txt differs (-committed +got):
+        out/list/go/files.txt differs (-committed +got):
         - 2 files
         + 4 files
         + evaluate/out/values.txt "a1 3\n"
@@ -234,9 +234,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -251,9 +251,9 @@ FAIL
 $ go test ./b  # strip-b
     export/prices: One export of prices: import makes a script whose quote/ tree list shows.
         list: Lists the files of the script's input view, with their bytes.
-        gaps, line 1, marks the case: "list Lists one file too few. Waits on sheets#1."
+        gaps, line 1, marks the case: "list/go Lists one file too few. Waits on sheets#1."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/list/files.txt differs (-committed +got):
+        out/list/go/files.txt differs (-committed +got):
         - 2 files
         + 4 files
         + evaluate/out/values.txt "a1 3\n"
@@ -290,9 +290,9 @@ $ go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -335,10 +335,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -382,9 +382,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate
@@ -420,10 +420,10 @@ $ go test  # strip-a
                 --- PASS: TestCorpus/export/prices/variant/doubled/import
                 --- PASS: TestCorpus/export/prices/variant/doubled/parse
                 --- PASS: TestCorpus/export/prices/variant/doubled/resolve
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/import
-                --- PASS: TestCorpus/export/prices/perturbation/louder/parse
-                --- PASS: TestCorpus/export/prices/perturbation/louder/resolve
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/import
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/parse
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/resolve
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/parse
@@ -464,9 +464,9 @@ $ go test ./b  # strip-b
             --- PASS: TestCorpus/export/prices/variant/doubled
                 --- PASS: TestCorpus/export/prices/variant/doubled/evaluate
                 --- PASS: TestCorpus/export/prices/variant/doubled/list
-            --- PASS: TestCorpus/export/prices/perturbation/louder
-                --- PASS: TestCorpus/export/prices/perturbation/louder/evaluate
-                --- PASS: TestCorpus/export/prices/perturbation/louder/list
+            --- PASS: TestCorpus/export/prices/perturbation/louder/go
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/evaluate
+                --- PASS: TestCorpus/export/prices/perturbation/louder/go/list
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/plain
             --- PASS: TestCorpus/script/plain/evaluate

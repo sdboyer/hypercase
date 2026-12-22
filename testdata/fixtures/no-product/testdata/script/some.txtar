@@ -3,26 +3,26 @@ pick picks the script.
 A1 6
 -- in/walk/out/values.txt --
 A1 6
--- out/format/inputs --
+-- out/format/go/inputs --
 trail.txt
 values.txt
   in/format/out/values.txt
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/format/trail.txt --
+-- out/format/go/trail.txt --
 unpick
--- out/format/values.txt --
+-- out/format/go/values.txt --
 A1 6
--- out/pick/inputs --
--- out/pick/outcome --
+-- out/pick/go/inputs --
+-- out/pick/go/outcome --
 passed
--- out/unpick/inputs --
--- out/unpick/outcome --
+-- out/unpick/go/inputs --
+-- out/unpick/go/outcome --
 passed
--- out/walk/inputs --
+-- out/walk/go/inputs --
 values.txt
   in/walk/out/values.txt
--- out/walk/outcome --
+-- out/walk/go/outcome --
 passed
--- out/walk/values.txt --
+-- out/walk/go/values.txt --
 A1 6

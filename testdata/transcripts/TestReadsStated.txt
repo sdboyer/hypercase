@@ -15,7 +15,7 @@ PASS
 $ go test  # judged
     script/both: A1 refers to itself, and B1 to C1, which the sheet doesn't have.
         echo: Does what the input's do/ tree says.
-        out/echo/outcome differs (-golden +got):
+        out/echo/go/outcome differs (-golden +got):
           passed
         - reads circular
         + reads circular dangling

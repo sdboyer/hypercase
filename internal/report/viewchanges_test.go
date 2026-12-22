@@ -9,6 +9,7 @@ import (
 
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/view"
 )
@@ -45,6 +46,7 @@ func TestViewKinds(t *testing.T) {
 func TestViewChanges(t *testing.T) {
 	reg := &registry.Registry{
 		Format:     registry.Format,
+		Lang:       lang.Go,
 		IssueLinks: []registry.IssueLink{{Pattern: `sheets#(\d+)`, URL: "https://example.com/sheets/issues/$1"}},
 		Types:      []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: "a.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
@@ -58,7 +60,7 @@ func TestViewChanges(t *testing.T) {
 			"testdata/checks/names.txt":     {Data: []byte(findings)},
 		}
 		if name == "a" {
-			tree["testdata/sheet/stray.txtar"] = &fstest.MapFile{Data: []byte("A stray.\n-- in/sheet/A1 --\n1\n-- out/parse/stdout.txt --\n1\n")}
+			tree["testdata/sheet/stray.txtar"] = &fstest.MapFile{Data: []byte("A stray.\n-- in/sheet/A1 --\n1\n-- out/parse/go/stdout.txt --\n1\n")}
 		}
 		s, err := load(viewCommand, true, Rev{Name: name}, tree, atModuleRoot, regs)
 		if err != nil {
@@ -66,8 +68,8 @@ func TestViewChanges(t *testing.T) {
 		}
 		return s
 	}
-	a := at("a", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse A negative number is valid. Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/failure --\nparse refused a negative number\n-- out/parse/inputs --\nerror.txt\n  in/sheet/A1\n-- out/parse/outcome --\nfailed\ncodes S101\n", "sheet/negative is negative\n")
-	b := at("b", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n", "")
+	a := at("a", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse/go A negative number is valid. Waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/failure --\nparse refused a negative number\n-- out/parse/go/inputs --\nerror.txt\n  in/sheet/A1\n-- out/parse/go/outcome --\nfailed\ncodes S101\n", "sheet/negative is negative\n")
+	b := at("b", "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n", "")
 	links := b.linker()
 	ch := viewChanges(a, b, newModel(a, regs, links), newModel(b, regs, links), links)
 	// stray, which only the base has, is a hypercase too, after negative's.
@@ -80,20 +82,20 @@ func TestViewChanges(t *testing.T) {
 		t.Errorf("negative under parse: %+v, want outcome changed, its known gap closed, with its link, marked gap", m)
 	}
 	want := []view.FileChange{{
-		Path: "error.txt", Section: "out/parse/error.txt", How: "removed",
+		Path: "error.txt", Section: "out/parse/go/error.txt", How: "removed",
 		Diff: []view.Line{{Kind: view.LineDel, Text: `- A1: unexpected "-"`}}, Removed: 1, Ranges: []view.Line{},
 		Inputs: &view.Inputs{
 			Maps:     [2]*view.InputsMap{{At: "a", Ranges: true}},
 			Excerpts: []view.Excerpt{{Section: "in/sheet/A1", At: []string{"a"}, Lines: []view.Line{{Kind: view.LineCtx, Text: "   1  -3"}}, Diff: []view.Line{}}},
 		},
 	}, {
-		Path: "failure", Section: "out/parse/failure", How: "removed",
+		Path: "failure", Section: "out/parse/go/failure", How: "removed",
 		Diff: []view.Line{{Kind: view.LineDel, Text: "- parse refused a negative number"}}, Removed: 1, Ranges: []view.Line{},
 	}}
 	if !reflect.DeepEqual(m.Files, want) {
 		t.Errorf("negative under parse's files\n got %+v\nwant %+v", m.Files, want)
 	}
-	if len(ch.Problems) != 1 || ch.Problems[0].Where != "testdata/sheet/stray.txtar, out/parse/" {
+	if len(ch.Problems) != 1 || ch.Problems[0].Where != "testdata/sheet/stray.txtar, out/parse/go/" {
 		t.Errorf("the base's problems %+v, want stray's case with no outcome file", ch.Problems)
 	}
 	if want := []view.FindingsChange{{Package: ".", Check: "names", Description: view.Text{{Text: "Checks the names."}}, Disappeared: []string{"sheet/negative is negative"}, Appeared: []string{}}}; !reflect.DeepEqual(ch.Findings, want) {
@@ -111,14 +113,14 @@ func TestViewFile(t *testing.T) {
 		in            archive.InputID
 		test, section string
 	}{
-		{"error.txt", false, archive.InputID{}, "parse", "out/parse/error.txt"},
-		{"tables/a.csv", false, archive.VariantID("two"), "calc", "variant/two/out/calc/tables/a.csv"},
-		{"via/import/sheet/A1", true, archive.PerturbationID("t"), "import", "perturbation/t/via/import/sheet/A1"},
-		{"via.txt", false, archive.InputID{}, "calc", "out/calc/via.txt"},
-		{"via/notes.txt", false, archive.InputID{}, "calc", "out/calc/via/notes.txt"},
-		{"via/calc/x", false, archive.InputID{}, "calc", "out/calc/via/calc/x"},
+		{"error.txt", false, archive.InputID{}, "parse", "out/parse/go/error.txt"},
+		{"tables/a.csv", false, archive.VariantID("two"), "calc", "variant/two/out/calc/go/tables/a.csv"},
+		{"via/import/go/sheet/A1", true, archive.PerturbationID("t", lang.Go), "import", "perturbation/t/go/via/import/go/sheet/A1"},
+		{"via.txt", false, archive.InputID{}, "calc", "out/calc/go/via.txt"},
+		{"via/notes.txt", false, archive.InputID{}, "calc", "out/calc/go/via/notes.txt"},
+		{"via/calc/x", false, archive.InputID{}, "calc", "out/calc/go/via/calc/x"},
 	} {
-		if got := viewFile(FileChange{Path: tc.path, Product: tc.product}, tc.in, tc.test).Section; got != tc.section {
+		if got := viewFile(FileChange{Path: tc.path, Product: tc.product}, tc.in, archive.NewTestID(tc.test, lang.Go)).Section; got != tc.section {
 			t.Errorf("%s of %q under %s: section %s, want %s", tc.path, tc.in, tc.test, got, tc.section)
 		}
 	}
@@ -139,11 +141,12 @@ func plainText(t view.Text) string {
 func TestViewCompares(t *testing.T) {
 	reg := &registry.Registry{
 		Format: registry.Format,
+		Lang:   lang.Go,
 		Types:  []registry.Type{{Dir: "sheet", Description: "A sheet.", GoType: "a.Sheet"}},
 		Suites: []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Consumes: "a.Sheet", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}},
 		Checks: []registry.Check{{Name: "names", Description: "Checks the names."}},
 	}
-	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/sheet/A1 --\n1\n")}}
+	tree := fstest.MapFS{"testdata/sheet/x.txtar": {Data: []byte("A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/go/sheet/A1 --\n1\n")}}
 	for _, tc := range []struct {
 		compares bool
 		want     []string

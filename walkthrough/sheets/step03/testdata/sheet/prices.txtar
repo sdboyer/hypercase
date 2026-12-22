@@ -5,14 +5,14 @@ Two prices and their total.
 6
 -- in/sheet/C1 --
 =A1+B1
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 values.txt
   in/sheet/A1
   in/sheet/B1
   in/sheet/C1
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 4
 B1 6
 C1 10

@@ -68,7 +68,7 @@ panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the pa
 [exit 2]
 $ go test  # converter-txt
     testdata/hypercase.json differs from what the package registers (-committed +registered):
-            "format": 16,
+            "lang": "go",
             "updateVar": "FIXTURE_UPDATE_GOLDEN",
             "corpusRoot": ".",
         -   "rootPackage": true,
@@ -274,7 +274,7 @@ $ go test  # converter-txt
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/both: The script is malformed and circular. parse errs on it, so converting stops before resolve's case, and resolve's test never runs on it.
         parse: Parses the script, as its parse/ tree says.
-        out/parse/error.txt matches two of parse's output declarations, error.txt and *.txt.
+        out/parse/go/error.txt matches two of parse's output declarations, error.txt and *.txt.
         Change the patterns so that one declaration matches each file. An update writes nothing for this case.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
         Register the flaw, or fix the test. An update writes nothing for this case.
@@ -283,7 +283,7 @@ $ go test  # converter-txt
         Fix the code or the test. An update writes nothing for this case.
     script/fine: A script every test reads, on which no converter errs.
         parse: Parses the script, as its parse/ tree says.
-        out/parse/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
+        out/parse/go/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
         Change the patterns so that one declaration matches each file. An update writes nothing for this case.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
         Register the flaw, or fix the test. An update writes nothing for this case.
@@ -293,13 +293,13 @@ $ go test  # converter-txt
         Register the flaw, or fix the test. An update writes nothing for this case.
     script/noisy: parse warns on stderr, and goes on.
         parse: Parses the script, as its parse/ tree says.
-        out/parse/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
+        out/parse/go/stderr.txt matches two of parse's output declarations, stderr.txt and *.txt.
         Change the patterns so that one declaration matches each file. An update writes nothing for this case.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
         Register the flaw, or fix the test. An update writes nothing for this case.
     script/stray: parse errs on the script, which states malformed. calc reads the raw trees, and errs on it too.
         parse: Parses the script, as its parse/ tree says.
-        out/parse/error.txt matches two of parse's output declarations, error.txt and *.txt.
+        out/parse/go/error.txt matches two of parse's output declarations, error.txt and *.txt.
         Change the patterns so that one declaration matches each file. An update writes nothing for this case.
         The test called Has with the flaw malformed, and the package registers no flaw of that name.
         Register the flaw, or fix the test. An update writes nothing for this case.

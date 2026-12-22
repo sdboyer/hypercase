@@ -2,13 +2,13 @@ A1 is a negative number.
 -- in/sheet/A1 --
 -3
 -- gaps --
-evaluate A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/evaluate/error.txt --
+evaluate/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+-- out/evaluate/go/error.txt --
 A1: unexpected "-"
--- out/evaluate/failure --
+-- out/evaluate/go/failure --
 can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 failed

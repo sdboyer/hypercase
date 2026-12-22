@@ -98,8 +98,8 @@ func sheetsTodo() *Model {
 	empty.Cases[2].State, empty.Cases[2].Outcome, empty.Cases[2].KnownGap = "failed", "failed", true
 	empty.Cases[2].Gap = link("calc should sum nothing to 0.", "#3")
 	m.Problems = []Problem{
-		{Where: "testdata/sheet/divide.txtar, gaps, line 1", Msg: "the line marks a case that ran nothing", Case: "sheet/divide/variant/broken#resolve"},
-		{Where: "testdata/sheet/loop.txtar, out/calc/inputs", Msg: "a range names a section the archive doesn't hold"},
+		{Where: "testdata/sheet/divide.txtar, gaps, line 1", Msg: "the line marks a case that ran nothing", Case: "sheet/divide/variant/broken#resolve/go"},
+		{Where: "testdata/sheet/loop.txtar, out/calc/go/inputs", Msg: "a range names a section the archive doesn't hold"},
 	}
 	return m
 }
@@ -119,40 +119,40 @@ func TestTodoLists(t *testing.T) {
 	want := []string{
 		"failed 2",
 		"  failed",
-		"    sheet/loop#calc",
+		"    sheet/loop#calc/go",
 		"  panicked",
-		"    sheet/loop#format",
+		"    sheet/loop#format/go",
 		"closed 1",
 		"  ",
-		"    csv/prices#calc",
+		"    csv/prices#calc/go",
 		"misplaced 1",
 		"  ",
-		"    sheet/divide/variant/broken#resolve",
+		"    sheet/divide/variant/broken#resolve/go",
 		"nooutcome 5",
 		"  nooutcome",
-		"    grid/wide#evaluate (no address)",
+		"    grid/wide#evaluate/go (no address)",
 		"  missing",
-		"    sheet/divide/perturbation/spill (no address)",
-		"    sheet/loop/perturbation/renamed (no address)",
-		"    sheet/loop/perturbation/spill (no address)",
-		"    sheet/empty/perturbation/spill (no address)",
+		"    sheet/divide/perturbation/spill/go (no address)",
+		"    sheet/loop/perturbation/renamed/go (no address)",
+		"    sheet/loop/perturbation/spill/go (no address)",
+		"    sheet/empty/perturbation/spill/go (no address)",
 		"problems 1",
-		"  testdata/sheet/loop.txtar, out/calc/inputs",
+		"  testdata/sheet/loop.txtar, out/calc/go/inputs",
 		"gaps 3",
 		"  #3",
-		"    sheet/empty#calc",
+		"    sheet/empty#calc/go",
 		"  #12",
-		"    sheet/divide#evaluate",
+		"    sheet/divide#evaluate/go",
 		"  ",
-		"    sheet/divide/perturbation/looped#resolve",
+		"    sheet/divide/perturbation/looped/go#resolve/go",
 	}
 	if got := outline(td); !reflect.DeepEqual(got, want) {
 		t.Errorf("the to-do lists\n got %q\nwant %q", got, want)
 	}
-	if c := todoCase(t, td, "sheet/divide/variant/broken#resolve"); c.Where != "testdata/sheet/divide.txtar, gaps, line 1" || c.Issue == nil || c.Issue.Text != "#5" || c.Standing != StandStopped {
+	if c := todoCase(t, td, "sheet/divide/variant/broken#resolve/go"); c.Where != "testdata/sheet/divide.txtar, gaps, line 1" || c.Issue == nil || c.Issue.Text != "#5" || c.Standing != StandStopped {
 		t.Errorf("the misplaced gap's case %+v, want its gap's place, its issue #5 and its standing stopped", c)
 	}
-	if c := todoCase(t, td, "csv/prices#calc"); c.Issue == nil || c.Issue.URL != "https://example.com/2" || c.Name != "csv/prices" || c.Kind != Base {
+	if c := todoCase(t, td, "csv/prices#calc/go"); c.Issue == nil || c.Issue.URL != "https://example.com/2" || c.Name != "csv/prices" || c.Kind != Base {
 		t.Errorf("the closed gap's case %+v, want its issue #2, its input csv/prices and its base", c)
 	}
 }
@@ -166,7 +166,7 @@ func TestTodoNothing(t *testing.T) {
 		r := &m.Corpora[0].Rows[i]
 		r.Cases = nil
 		for _, test := range []string{"a", "b", "c"} {
-			r.Cases = append(r.Cases, Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
+			r.Cases = append(r.Cases, goCase(Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}))
 		}
 	}
 	if got := todoOf(m); len(got.Lists) != 0 {
@@ -193,13 +193,13 @@ func TestTodoNav(t *testing.T) {
 		}
 	}
 	want := [][3]string{
-		{"", "sheet/loop#calc", "sheet/loop#format"},
-		{"sheet/loop#calc", "sheet/loop#format", "csv/prices#calc"},
-		{"sheet/loop#format", "csv/prices#calc", "sheet/divide/variant/broken#resolve"},
-		{"csv/prices#calc", "sheet/divide/variant/broken#resolve", "sheet/empty#calc"},
-		{"sheet/divide/variant/broken#resolve", "sheet/empty#calc", "sheet/divide#evaluate"},
-		{"sheet/empty#calc", "sheet/divide#evaluate", "sheet/divide/perturbation/looped#resolve"},
-		{"sheet/divide#evaluate", "sheet/divide/perturbation/looped#resolve", ""},
+		{"", "sheet/loop#calc/go", "sheet/loop#format/go"},
+		{"sheet/loop#calc/go", "sheet/loop#format/go", "csv/prices#calc/go"},
+		{"sheet/loop#format/go", "csv/prices#calc/go", "sheet/divide/variant/broken#resolve/go"},
+		{"csv/prices#calc/go", "sheet/divide/variant/broken#resolve/go", "sheet/empty#calc/go"},
+		{"sheet/divide/variant/broken#resolve/go", "sheet/empty#calc/go", "sheet/divide#evaluate/go"},
+		{"sheet/empty#calc/go", "sheet/divide#evaluate/go", "sheet/divide/perturbation/looped/go#resolve/go"},
+		{"sheet/divide#evaluate/go", "sheet/divide/perturbation/looped/go#resolve/go", ""},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the cases before and after each\n got %q\nwant %q", got, want)
@@ -218,24 +218,24 @@ func TestTodoHandles(t *testing.T) {
 	m := layouts()
 	m.Matrix = NewMatrix(m)
 	m.AddStages()
-	tt := &todoer{m: m, rows: rowsByInput(m)}
+	tt := &todoer{m: m, tests: testIDs(m), rows: rowsByInput(m)}
 	for _, tc := range []struct {
 		input, test string
 		files       []FileChange
 		l, r        string
 	}{
-		{"sheet/divide", "render", nil, "via/layout", "out/render"},
-		{"sheet/divide", "parse", nil, "in", "out/parse"},
-		{"sheet/divide/variant/wide", "parse", nil, "variant/wide", "out/parse"},
-		{"sheet/divide/variant/wide", "format", nil, "out/parse", "out/format"},
-		{"sheet/divide", "layout", nil, "out/parse", "out/layout"},
-		{"sheet/divide", "layout", []FileChange{{Path: "error.txt"}}, "out/parse", "out/layout"},
-		{"sheet/divide", "layout", []FileChange{{Path: "via/layout/grid.txt"}}, "out/parse", "via/layout"},
+		{"sheet/divide", "render", nil, "via/layout/go", "out/render/go"},
+		{"sheet/divide", "parse", nil, "in", "out/parse/go"},
+		{"sheet/divide/variant/wide", "parse", nil, "variant/wide", "out/parse/go"},
+		{"sheet/divide/variant/wide", "format", nil, "out/parse/go", "out/format/go"},
+		{"sheet/divide", "layout", nil, "out/parse/go", "out/layout/go"},
+		{"sheet/divide", "layout", []FileChange{{Path: "error.txt"}}, "out/parse/go", "out/layout/go"},
+		{"sheet/divide", "layout", []FileChange{{Path: "via/layout/go/grid.txt"}}, "out/parse/go", "via/layout/go"},
 		// The report gives a case's own files before its product's.
-		{"sheet/divide", "layout", []FileChange{{Path: "error.txt"}, {Path: "via/layout/grid.txt"}}, "out/parse", "out/layout"},
+		{"sheet/divide", "layout", []FileChange{{Path: "error.txt"}, {Path: "via/layout/go/grid.txt"}}, "out/parse/go", "out/layout/go"},
 		{"sheet/divide/variant/wide", "render", nil, "", ""}, // no such case
 	} {
-		l, r := tt.judge(TodoCase{Input: tc.input, Test: tc.test}, tc.files)
+		l, r := tt.judge(TodoCase{Input: tc.input, Test: goName(tc.test)}, tc.files)
 		if l != tc.l || r != tc.r {
 			t.Errorf("%s × %s with %v opens at %q, %q; want %q, %q", tc.input, tc.test, tc.files, l, r, tc.l, tc.r)
 		}
@@ -255,10 +255,10 @@ func TestTodoApprove(t *testing.T) {
 	head.Archives[0].Sections[6].Data = "the base's last row is full\n"
 	// Each case keeps its outcome; the report ranks some changed.
 	changes := slices.Concat(
-		[]CaseChange{{Input: "csv/prices", Test: "calc", Rank: KindBytes, Files: []FileChange{{Path: "stdout.txt", How: "changed"}}}},
+		[]CaseChange{{Input: "csv/prices", Test: goName("calc"), Rank: KindBytes, Files: []FileChange{{Path: "stdout.txt", How: "changed"}}}},
 		ranked(KindOutcome, "sheet/loop", "calc"), // which the run fails
 		ranked(KindAppeared, "sheet/divide", "parse"),
-		ranked(KindRanges, "sheet/divide/perturbation/looped", "format"),
+		ranked(KindRanges, "sheet/divide/perturbation/looped/go", "format"),
 	)
 	head.Changes = Compare(base, head, changes)
 	head.Changes.Findings = []FindingsChange{{Package: "sheets", Check: "codes", Appeared: []string{"S9"}, Disappeared: []string{}}}
@@ -267,25 +267,25 @@ func TestTodoApprove(t *testing.T) {
 	want := []string{
 		"approve 4",
 		"  appeared",
-		"    sheet/divide#parse",
+		"    sheet/divide#parse/go",
 		"  bytes changed",
-		"    csv/prices#calc",
+		"    csv/prices#calc/go",
 		"  ranges changed",
-		"    sheet/divide/perturbation/looped#format",
+		"    sheet/divide/perturbation/looped/go#format/go",
 		"  declined changed",
-		"    sheet/divide/perturbation/renamed (no address) under format,parse,calc,resolve,evaluate",
+		"    sheet/divide/perturbation/renamed/go (no address) under format/go,parse/go,calc/go,resolve/go,evaluate/go",
 		"findings 1",
 		"  sheets codes",
 		"failed 2",
 		"  failed",
-		"    sheet/loop#calc",
+		"    sheet/loop#calc/go",
 		"  panicked",
-		"    sheet/loop#format",
+		"    sheet/loop#format/go",
 	}
 	if len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
 		t.Errorf("the to-do lists given a base\n got %q\nwant them to start %q", got, want)
 	}
-	if c := todoCase(t, td, "csv/prices#calc"); c.L != "out/import" || c.R != "out/calc" {
+	if c := todoCase(t, td, "csv/prices#calc/go"); c.L != "out/import/go" || c.R != "out/calc/go" {
 		t.Errorf("csv/prices × calc opens at %q, %q; want out/import, out/calc", c.L, c.R)
 	}
 }
@@ -303,15 +303,15 @@ func TestTodoApproveTaken(t *testing.T) {
 		if l.Kind == TodoApprove {
 			for _, g := range l.Groups {
 				for _, c := range g.Cases {
-					if c.Address == "csv/prices#calc" || c.Address == "sheet/divide/variant/broken#resolve" {
-						t.Errorf("%s is to approve, and %s takes it", c.Address, map[string]string{"csv/prices#calc": TodoClosed, "sheet/divide/variant/broken#resolve": TodoMisplaced}[c.Address])
+					if c.Address == "csv/prices#calc/go" || c.Address == "sheet/divide/variant/broken#resolve/go" {
+						t.Errorf("%s is to approve, and %s takes it", c.Address, map[string]string{"csv/prices#calc/go": TodoClosed, "sheet/divide/variant/broken#resolve/go": TodoMisplaced}[c.Address])
 					}
 				}
 			}
 		}
 	}
-	todoCase(t, td, "csv/prices#calc")
-	todoCase(t, td, "sheet/divide/variant/broken#resolve")
+	todoCase(t, td, "csv/prices#calc/go")
+	todoCase(t, td, "sheet/divide/variant/broken#resolve/go")
 }
 
 // TestTodoUnplaced: given a base, the report's changes of cases in no
@@ -323,7 +323,7 @@ func TestTodoUnplaced(t *testing.T) {
 	head.Changes = Compare(base, head, ranked(KindBytes, "sheet/ghost", "calc"))
 	want := []string{
 		"unplaced 1",
-		"  sheet/ghost#calc " + KindBytes,
+		"  sheet/ghost#calc/go " + KindBytes,
 	}
 	if got := outline(todoOf(head)); len(got) < len(want) || !reflect.DeepEqual(got[:len(want)], want) {
 		t.Errorf("the to-do lists given a change in no hypercase\n got %q\nwant them to start %q", got, want)
@@ -336,7 +336,7 @@ func TestTodoUnplaced(t *testing.T) {
 func TestTodoProblemsKept(t *testing.T) {
 	t.Parallel()
 	m := sheetsTodo()
-	ghost := Problem{Where: "testdata/sheet/ghost.txtar, gaps, line 1", Msg: "the line marks a case that ran nothing", Case: "sheet/ghost#calc"}
+	ghost := Problem{Where: "testdata/sheet/ghost.txtar, gaps, line 1", Msg: "the line marks a case that ran nothing", Case: "sheet/ghost#calc/go"}
 	m.Problems = append(m.Problems, ghost)
 	for _, l := range todoOf(m).Lists {
 		if l.Kind != TodoProblems {
@@ -346,7 +346,7 @@ func TestTodoProblemsKept(t *testing.T) {
 		for _, p := range l.Problems {
 			got = append(got, p.Where)
 		}
-		if want := []string{"testdata/sheet/loop.txtar, out/calc/inputs", ghost.Where}; !slices.Equal(got, want) {
+		if want := []string{"testdata/sheet/loop.txtar, out/calc/go/inputs", ghost.Where}; !slices.Equal(got, want) {
 			t.Errorf("the problems %q, want %q", got, want)
 		}
 		return
@@ -365,7 +365,7 @@ func TestTodoKeys(t *testing.T) {
 	// renamed's change under evaluate is of another kind.
 	for i, hc := range head.Changes.Hypercases {
 		for j, mc := range hc.Members {
-			if hc.Test == "evaluate" && mc.Input == "sheet/divide/perturbation/renamed" {
+			if hc.Test == "evaluate/go" && mc.Input == "sheet/divide/perturbation/renamed/go" {
 				head.Changes.Hypercases[i].Members[j].Kinds = []string{KindStanding}
 			}
 		}
@@ -381,7 +381,7 @@ func TestTodoKeys(t *testing.T) {
 						t.Errorf("%s#%s in %s has the key %q, want one of its own, its address %q where it has one", c.Input, c.Test, l.Kind, c.Key, c.Address)
 					}
 					keys[c.Key] = true
-					if c.Input == "sheet/divide/perturbation/renamed" && l.Kind == TodoApprove {
+					if c.Input == "sheet/divide/perturbation/renamed/go" && l.Kind == TodoApprove {
 						renamed++
 					}
 				}
@@ -398,7 +398,7 @@ func TestTodoKeys(t *testing.T) {
 // no case, is keyed by its list, its group and the variant's address.
 func TestTodoMissingTakes(t *testing.T) {
 	t.Parallel()
-	const spill = "sheet/divide/perturbation/spill"
+	const spill = "sheet/divide/perturbation/spill/go"
 	base, head := sheets(), sheetsTodo()
 	head.Changes = Compare(base, head, ranked(KindDisappeared, spill, "calc", "parse"))
 	td := todoOf(head)
@@ -423,15 +423,15 @@ func TestTodoUnreached(t *testing.T) {
 	t.Parallel()
 	m := sheetsTodo()
 	wide := &m.Corpora[1].Rows[0]
-	if wide.Input != "grid/wide" || slices.Contains(m.Corpora[1].Tests, "calc") {
+	if wide.Input != "grid/wide" || slices.Contains(m.Corpora[1].Tests, "calc/go") {
 		t.Fatalf("the test needs grid/wide, of a corpus that doesn't reach calc; the fixture has %s", wide.Input)
 	}
-	wide.Cases = append(wide.Cases, Case{Test: "calc", Present: true, Outcome: "failed", State: "failed", Fails: true, Address: "grid/wide#calc", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
+	wide.Cases = append(wide.Cases, goCase(Case{Test: "calc", Present: true, Outcome: "failed", State: "failed", Fails: true, Address: "grid/wide#calc/go", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}))
 	td := todoOf(m)
 	for _, l := range td.Lists {
 		for _, g := range l.Groups {
 			for _, c := range g.Cases {
-				if c.Input == "grid/wide" && c.Test == "calc" {
+				if c.Input == "grid/wide" && c.Test == "calc/go" {
 					t.Errorf("grid/wide × calc, unreached, is in %s", l.Kind)
 				}
 			}

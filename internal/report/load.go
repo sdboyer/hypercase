@@ -34,28 +34,29 @@ type snapshot struct {
 	linkRegs map[string][]string
 	// types holds the description of each corpus type, by its directory.
 	types map[string]string
-	// tests holds each test the registries claim, by name, which is
-	// unique per corpus root.
-	tests map[string]*aTest
+	// tests holds each test the registries claim, by name and language,
+	// which is unique per corpus root.
+	tests map[archive.TestID]*aTest
 	flaws map[string]string // flaw → description
 	// properties holds the names of the properties the registries list.
 	properties map[string]bool
-	// perturbations holds each corpus's perturbations, by name.
-	perturbations map[string]map[string]registry.Perturbation // corpus → perturbation → its declaration
-	// owned holds the perturbations over each corpus that some registry owns,
-	// whose package writes their variants' own inputs.
-	owned map[string]map[string]bool
+	// perturbations holds each corpus's perturbations, by the variant
+	// each makes in the language of the registries that list it.
+	perturbations map[string]map[archive.InputID]registry.Perturbation // corpus → variant → its perturbation's declaration
+	// owned holds the variants over each corpus whose perturbation some
+	// registry of their language owns, whose package writes their own
+	// inputs.
+	owned map[string]map[archive.InputID]bool
 	// fileConverters is what the registries say of the tests over each
 	// corpus, as registry.FileConverters reads them, as hypercase strip and
 	// the root-package check read them: whether each is a file converter,
-	// whose case commits a product under via/<converter>/.
-	fileConverters map[string]map[string]bool
+	// whose case commits a product under via/<converter>/<lang>/.
+	fileConverters map[string]map[archive.TestID]bool
 	inputs         map[inputKey]*inputAt
 	cases          map[caseKey]*caseAt
-	// usedConverters holds the names of the converters some registry
-	// declares that no registry owns, which skip nothing, as every
-	// converter.
-	usedConverters map[string]bool
+	// usedConverters holds the converters some registry declares that no
+	// registry owns, which skip nothing, as every converter.
+	usedConverters map[archive.TestID]bool
 	gaps           map[caseKey]string // the text of the gap that marks a case
 	gapAt          map[caseKey]string // where that gap is, as a problem names it
 	// shared holds the hand-written variants' cases that a variant/* line
@@ -71,8 +72,8 @@ type snapshot struct {
 	dropped  map[archiveKey]map[string]bool
 	problems []Problem
 	// leftOut holds the cases whose product the report leaves out: those
-	// with a via/<converter>/ section whose converter no registry declares
-	// as a file converter over the corpus.
+	// with a via/<converter>/<lang>/ section whose converter no registry
+	// declares as a file converter over the corpus.
 	leftOut map[caseKey]bool
 	// checks holds the description of each corpus check a registry lists,
 	// findings each check's findings, as its findings file holds them, and
@@ -94,7 +95,7 @@ type archiveKey struct {
 type aTest struct {
 	description string
 	// outputs are its output declarations, and a file converter's product
-	// declarations, each as via/<converter>/<pattern>.
+	// declarations, each as via/<converter>/<lang>/<pattern>.
 	outputs    []registry.Output
 	classifier *registry.Classifier
 	corpora    map[string]bool
@@ -112,10 +113,10 @@ type aTest struct {
 	noProbe bool
 }
 
-// test returns the test of the name that the registries claim over
-// the corpus, if they do.
-func (s *snapshot) test(corpus, name string) (*aTest, bool) {
-	c, ok := s.tests[name]
+// test returns the test that the registries claim over the corpus, if
+// they do.
+func (s *snapshot) test(corpus string, id archive.TestID) (*aTest, bool) {
+	c, ok := s.tests[id]
 	if !ok || !c.corpora[corpus] {
 		return nil, false
 	}
@@ -130,7 +131,9 @@ type inputKey struct {
 }
 
 // id is the input's address.
-func (k inputKey) id() archive.CaseID { return archive.NewCaseID(k.corpus, k.archive, k.in, "") }
+func (k inputKey) id() archive.CaseID {
+	return archive.NewCaseID(k.corpus, k.archive, k.in, archive.TestID{})
+}
 
 // String is the input's address, as a case's name has it.
 func (k inputKey) String() string { return k.id().String() }
@@ -148,11 +151,11 @@ func (k inputKey) compare(o inputKey) int {
 
 type caseKey struct {
 	c    inputKey
-	test string
+	test archive.TestID
 }
 
 func (k caseKey) compare(o caseKey) int {
-	return cmp.Or(k.c.compare(o.c), cmp.Compare(k.test, o.test))
+	return cmp.Or(k.c.compare(o.c), k.test.Compare(o.test))
 }
 
 // id is the case's address.
@@ -179,23 +182,24 @@ const (
 )
 
 // A caseAt is a case's committed files: its outcome, its inputs file, the
-// rest of its files under out/<test>/, and, for a file converter's case,
-// its product under via/<test>/. A case exists at a revision when its
-// outcome file does.
+// rest of its files under out/<test>/<lang>/, and, for a file converter's
+// case, its product under via/<test>/<lang>/. A case exists at a revision
+// when its outcome file does.
 type caseAt struct {
 	// known records that the case's outcome file is read. addArchive
 	// leaves no case without one in the snapshot.
 	known   bool
 	outcome archive.Outcome
 	line    string            // the outcome file, less its newline
-	files   map[string][]byte // by path under out/<test>/, less outcome and inputs
-	product map[string][]byte // by path under via/<test>/
+	files   map[string][]byte // by path under out/<test>/<lang>/, less outcome and inputs
+	product map[string][]byte // by path under via/<test>/<lang>/
 	// inputs is the case's inputs file, or nil where it has none.
 	inputs *inputsFile
 }
 
 // An inputsFile is a case's inputs file: its bytes, and the reverse maps it
-// holds, by the file each maps, a product's file as via/<test>/<path>.
+// holds, by the file each maps, a product's file as
+// via/<test>/<lang>/<path>.
 // maps is nil where the report shows none of them: where the file doesn't
 // parse, or the case didn't run.
 type inputsFile struct {
@@ -228,11 +232,11 @@ func (c *caseAt) ran() bool {
 // noProbe reports whether a test skips nothing, as view.Test.NoProbe
 // does: one registry alone claims it, as a converter or as a suite whose
 // registry records no probe, or it is a converter that no registry owns.
-func (s *snapshot) noProbe(name string) bool {
-	if c, ok := s.tests[name]; ok {
+func (s *snapshot) noProbe(id archive.TestID) bool {
+	if c, ok := s.tests[id]; ok {
 		return !c.conflict && c.noProbe
 	}
-	return s.usedConverters[name]
+	return s.usedConverters[id]
 }
 
 // runs reports whether a run runs a case: one that ran, or one whose
@@ -292,7 +296,8 @@ func (s *snapshot) judge(ck caseKey) verdict {
 }
 
 // mapOf returns the reverse map of one of the case's files, by its path
-// under out/<test>/, or as via/<test>/<path> for its product's, or nil
+// under out/<test>/<lang>/, or as via/<test>/<lang>/<path> for its
+// product's, or nil
 // where the case's inputs file gives none: where the case has none, the
 // report shows none of its maps, or it doesn't map the file. The case may
 // be nil.
@@ -437,12 +442,12 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 		loc:            loc,
 		linkRegs:       map[string][]string{},
 		types:          map[string]string{},
-		tests:          map[string]*aTest{},
+		tests:          map[archive.TestID]*aTest{},
 		flaws:          map[string]string{},
 		properties:     map[string]bool{},
-		perturbations:  map[string]map[string]registry.Perturbation{},
-		owned:          map[string]map[string]bool{},
-		usedConverters: map[string]bool{},
+		perturbations:  map[string]map[archive.InputID]registry.Perturbation{},
+		owned:          map[string]map[archive.InputID]bool{},
+		usedConverters: map[archive.TestID]bool{},
 		leftOut:        map[caseKey]bool{},
 		inputs:         map[inputKey]*inputAt{},
 		cases:          map[caseKey]*caseAt{},
@@ -484,21 +489,23 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 				s.types[ty.Dir] = ty.Description
 			}
 			if s.perturbations[ty.Dir] == nil {
-				s.perturbations[ty.Dir] = map[string]registry.Perturbation{}
-				s.owned[ty.Dir] = map[string]bool{}
+				s.perturbations[ty.Dir] = map[archive.InputID]registry.Perturbation{}
+				s.owned[ty.Dir] = map[archive.InputID]bool{}
 			}
 			for _, tr := range ty.Perturbations {
-				if _, ok := s.perturbations[ty.Dir][tr.Name]; !ok {
-					s.perturbations[ty.Dir][tr.Name] = tr
+				id := archive.PerturbationID(tr.Name, g.Lang)
+				if _, ok := s.perturbations[ty.Dir][id]; !ok {
+					s.perturbations[ty.Dir][id] = tr
 				}
-				s.owned[ty.Dir][tr.Name] = s.owned[ty.Dir][tr.Name] || tr.Owned
+				s.owned[ty.Dir][id] = s.owned[ty.Dir][id] || tr.Owned
 			}
 		}
 		claim := func(name, description string, outputs []registry.Output, classifier *registry.Classifier, corpora []string, noProbe bool) {
-			c := s.tests[name]
+			id := archive.NewTestID(name, g.Lang)
+			c := s.tests[id]
 			if c == nil {
 				c = &aTest{description: description, outputs: outputs, classifier: classifier, corpora: map[string]bool{}, positions: g.Positions, noProbe: noProbe}
-				s.tests[name] = c
+				s.tests[id] = c
 			}
 			if !slices.Contains(c.registries, f.path) {
 				c.registries = append(c.registries, f.path)
@@ -514,21 +521,22 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 		for _, l := range g.Converters {
 			if l.Owned {
 				// A file converter's product declarations are described
-				// with its outputs, each named via/<converter>/<pattern>,
-				// as its product's files are shown, and its map names them.
+				// with its outputs, each named
+				// via/<converter>/<lang>/<pattern>, as its product's files
+				// are shown, and its map names them.
 				outputs := slices.Clone(l.Outputs)
 				for _, o := range l.ProductFiles {
-					outputs = append(outputs, registry.Output{Pattern: archive.InputID{}.Via(l.Name, o.Pattern).String(), Description: o.Description, Inputs: o.Inputs})
+					outputs = append(outputs, registry.Output{Pattern: archive.InputID{}.Via(archive.NewTestID(l.Name, g.Lang), o.Pattern).String(), Description: o.Description, Inputs: o.Inputs})
 				}
 				claim(l.Name, l.Description, outputs, nil, l.Corpora, true)
 			} else {
-				s.usedConverters[l.Name] = true
+				s.usedConverters[archive.NewTestID(l.Name, g.Lang)] = true
 			}
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(s.tests)) {
-		if c := s.tests[name]; len(c.registries) > 1 {
-			s.problem("", fmt.Sprintf("%s each claim the test %s, and a test's name is unique per corpus root, so the "+s.cmd+" shows neither one's description of it.", andList(c.registries), name))
+	for _, id := range slices.SortedFunc(maps.Keys(s.tests), archive.TestID.Compare) {
+		if c := s.tests[id]; len(c.registries) > 1 {
+			s.problem("", fmt.Sprintf("%s each claim the test %s, and a test is unique per language per corpus root, so the "+s.cmd+" shows neither one's description of it.", andList(c.registries), id))
 			c.description, c.outputs, c.classifier, c.conflict = "", nil, nil, true
 		}
 	}
@@ -562,8 +570,8 @@ func load(cmd string, compares bool, rev Rev, tree fs.FS, loc located, regs []fo
 // addArchive reads the inputs and cases of the archive at p. It places each
 // section by its name: an input's in/ sections and its other hand-written
 // sections, and a perturbation's in/ and delete, belong to the input, its
-// out/<test>/ sections to its cases, and its via/<converter>/ sections, a
-// file converter's product, to the converter's case. A perturbation's
+// out/<test>/<lang>/ sections to its cases, and its via/<converter>/<lang>/
+// sections, a file converter's product, to the converter's case. A perturbation's
 // declined section says why the perturbation declines the base, and it
 // places it in no input: the report doesn't show it, and the section is a
 // problem only where no corpus type lists the perturbation and the archive
@@ -657,7 +665,7 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 			// name over the corpus may be one, as cases.Part has it.
 			converter := m.Test()
 			if !cases.Part(m, s.fileConverters[corpus]) {
-				drop(sec.Name, fmt.Sprintf("the section is a product of %s, and no registry declares a file converter of that name over testdata/%s/, so the "+s.cmd+" leaves it out"+s.also(", and doesn't compare its case's product")+".", converter, corpus))
+				drop(sec.Name, fmt.Sprintf("the section is a product of %s, and no %s registry declares a file converter named %s over testdata/%s/, so the "+s.cmd+" leaves it out"+s.also(", and doesn't compare its case's product")+".", converter, converter.Lang(), converter.Name(), corpus))
 				s.leftOut[caseKey{c: k, test: converter}] = true
 				continue
 			}
@@ -709,18 +717,18 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 				}
 				where := fmt.Sprintf("%s, %s, line %d", p, sec.Name, g.Line)
 				ck := caseKey{c: k, test: g.Test}
-				if g.Perturbation != "" {
+				if !g.Perturbation.IsBase() {
 					// The line is the base's, and marks a case of the
 					// perturbation's variant, which is shown even where the
 					// variant has no sections.
-					ck.c = inputKey{corpus: corpus, archive: name, in: archive.PerturbationID(g.Perturbation)}
+					ck.c = inputKey{corpus: corpus, archive: name, in: g.Perturbation}
 					inputOf(ck.c)
 					if _, ok := s.perturbations[corpus][g.Perturbation]; !ok {
-						s.problem(where, fmt.Sprintf("the line names %s, and no corpus type of testdata/%s/ lists a perturbation of that name.", ck.c.in, corpus))
+						s.problem(where, fmt.Sprintf("the line names %s, and no corpus type of testdata/%s/ in a %s registry lists a perturbation named %s.", ck.c.in, corpus, g.Perturbation.Lang(), g.Perturbation.Name()))
 					}
 				}
 				if _, ok := s.test(corpus, g.Test); !ok {
-					s.problem(where, fmt.Sprintf("the line names the test %s, and no registry claims a test of that name over testdata/%s/.", g.Test, corpus))
+					s.problem(where, fmt.Sprintf("the line names the test %s, and no %s registry claims a test named %s over testdata/%s/.", g.Test, g.Test.Lang(), g.Test.Name(), corpus))
 				}
 				s.gaps[ck] = g.Text
 				s.gapAt[ck] = where
@@ -732,8 +740,8 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		if c.known {
 			continue
 		}
-		// The case's files are under out/<test>/, and a file converter's
-		// product under via/<test>/.
+		// The case's files are under out/<test>/<lang>/, and a file
+		// converter's product under via/<test>/<lang>/.
 		var dirs []string
 		has := "files"
 		if len(c.files) > 0 || c.inputs != nil {
@@ -769,15 +777,15 @@ func (s *snapshot) addArchive(corpus, name, p string, data []byte) error {
 		baseStates = append(baseStates, st.name)
 	}
 	for _, k := range declined {
-		if _, listed := s.perturbations[corpus][k.in.Name()]; !listed && !withSections[k] {
-			s.problem(p+", "+k.in.Prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the perturbation %s, and the archive records that it declines the base.", corpus, k.in.Name()))
+		if _, listed := s.perturbations[corpus][k.in]; !listed && !withSections[k] {
+			s.problem(p+", "+k.in.Prefix(), fmt.Sprintf("no corpus type of testdata/%s/ in a %s registry lists the perturbation %s, and the archive records that it declines the base.", corpus, k.in.Lang(), k.in.Name()))
 		}
 	}
 	for _, k := range perturbations {
-		tr, ok := s.perturbations[corpus][k.in.Name()]
+		tr, ok := s.perturbations[corpus][k.in]
 		if !ok {
 			if withSections[k] {
-				s.problem(p+", "+k.in.Prefix(), fmt.Sprintf("no corpus type of testdata/%s/ lists the perturbation %s, so the "+s.cmd+" can't say what its variant states.", corpus, k.in.Name()))
+				s.problem(p+", "+k.in.Prefix(), fmt.Sprintf("no corpus type of testdata/%s/ in a %s registry lists the perturbation %s, so the "+s.cmd+" can't say what its variant states.", corpus, k.in.Lang(), k.in.Name()))
 			}
 			continue
 		}
@@ -842,7 +850,7 @@ func (s *snapshot) sharedGaps(corpus, name, p string, a *archive.Archive) {
 // each of the case's files it doesn't map but its failure file, which no
 // inputs file maps, and each range that names a section the archive
 // doesn't hold, or lines past its last. A product's files are mapped as
-// via/<test>/<path>, except where the report leaves the product out,
+// via/<test>/<lang>/<path>, except where the report leaves the product out,
 // whose files it doesn't compare. p is the archive's path.
 func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 	dir := p + ", " + ck.c.in.OutDir(ck.test)
@@ -896,21 +904,25 @@ func (s *snapshot) checkInputs(p string, ck caseKey, c *caseAt) {
 // unclaimedTests records a problem for each test that has committed
 // cases over a corpus, and that no registry claims over it.
 func (s *snapshot) unclaimedTests() {
-	count := map[[2]string]int{} // corpus, test → cases
+	type key struct {
+		corpus string
+		test   archive.TestID
+	}
+	count := map[key]int{} // → cases
 	for k := range s.cases {
 		if _, ok := s.test(k.c.corpus, k.test); !ok {
-			count[[2]string{k.c.corpus, k.test}]++
+			count[key{k.c.corpus, k.test}]++
 		}
 	}
-	keys := slices.SortedFunc(maps.Keys(count), func(a, b [2]string) int {
-		return cmp.Or(cmp.Compare(a[0], b[0]), cmp.Compare(a[1], b[1]))
+	keys := slices.SortedFunc(maps.Keys(count), func(a, b key) int {
+		return cmp.Or(cmp.Compare(a.corpus, b.corpus), a.test.Compare(b.test))
 	})
 	for _, k := range keys {
 		cases := "1 case"
 		if n := count[k]; n > 1 {
 			cases = fmt.Sprintf("%d cases", n)
 		}
-		s.problem(s.loc.at(s.loc.root.Corpus(k[0]))+"/", fmt.Sprintf("the directory holds %s of the test %s, and no registry claims a test of that name over it.", cases, k[1]))
+		s.problem(s.loc.at(s.loc.root.Corpus(k.corpus))+"/", fmt.Sprintf("the directory holds %s of the test %s, and no %s registry claims a test named %s over it.", cases, k.test, k.test.Lang(), k.test.Name()))
 	}
 }
 

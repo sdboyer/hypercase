@@ -24,6 +24,7 @@ import (
 	"golang.org/x/tools/txtar"
 
 	"github.com/sdboyer/hypercase/archive"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/view"
 )
 
@@ -61,9 +62,9 @@ func TestHighlight(t *testing.T) {
 		name, data string
 		token      string // a token's span, which only a lexer for the file's language gives
 	}{
-		{"out/format/sheet.go", "package sheet\n", `<span class="kn">package</span>`},
+		{"out/format/go/sheet.go", "package sheet\n", `<span class="kn">package</span>`},
 		{"in/sheet/schema.cue", "package sheet\n\nA1: 1\n", `<span class="k">package</span>`},
-		{"out/calc/values.json", "{\"A1\": 1}\n", `<span class="nt">&#34;A1&#34;</span>`},
+		{"out/calc/go/values.json", "{\"A1\": 1}\n", `<span class="nt">&#34;A1&#34;</span>`},
 		{"in/sheet/style.yaml", "A1: bold\n", `<span class="nt">A1</span>`},
 	} {
 		got, err := highlighted(tt.name, tt.data)
@@ -77,7 +78,7 @@ func TestHighlight(t *testing.T) {
 			t.Errorf("%s's lines aren't numbered:\n%s", tt.name, got)
 		}
 	}
-	for _, name := range []string{"in/sheet/A1", "out/calc/stdout.zzz", "out/calc/error.txt"} {
+	for _, name := range []string{"in/sheet/A1", "out/calc/go/stdout.zzz", "out/calc/go/error.txt"} {
 		got, err := highlighted(name, "package <x> & y: 1\n")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -101,12 +102,12 @@ func TestHighlight(t *testing.T) {
 // mark.
 func TestLines(t *testing.T) {
 	for _, tt := range []struct{ name, data string }{
-		{"out/format/sheet.go", "package sheet\n\n/* a\nb */\nvar s = `x\ny`\n"},
+		{"out/format/go/sheet.go", "package sheet\n\n/* a\nb */\nvar s = `x\ny`\n"},
 		{"in/sheet/schema.cue", "package sheet\n\nA1: 1\n"},
-		{"out/calc/values.json", "{\"A1\": 1}"},
+		{"out/calc/go/values.json", "{\"A1\": 1}"},
 		{"in/sheet/style.yaml", "A1: bold\r\nB1: <i>\r\n"},
 		{"in/csv/sheet.csv", "4,6,=A1+B1\n\"tea, green\",2\n"},
-		{"out/format/nul.go", "package x\x00\n// a\rb\n"},
+		{"out/format/go/nul.go", "package x\x00\n// a\rb\n"},
 		{"in/sheet/A1", "a <b> & c\n\n"},
 		{"in/sheet/B1", "\n"},
 	} {
@@ -147,7 +148,7 @@ func TestLines(t *testing.T) {
 			}
 		}
 	}
-	if lines, plain, err := linesOf("out/format/empty.go", "", 0); lines != nil || plain != "" || err != nil {
+	if lines, plain, err := linesOf("out/format/go/empty.go", "", 0); lines != nil || plain != "" || err != nil {
 		t.Errorf("an empty file: %q, %q, %v, want no lines", lines, plain, err)
 	}
 }
@@ -160,11 +161,11 @@ func TestHighlightCR(t *testing.T) {
 	for name, data := range map[string]string{
 		// A file of its lexer's own language, and two whose lexers hand
 		// part of the file to another's: a code fence, a script block.
-		"in/sheet/x.csv":       "a,b\r\nc\rd\n",
-		"out/calc/values.json": "{\"A1\": 1,\r\n \"B1\": 2}\r\n",
-		"in/doc/README.md":     "# T\n\n```go\npackage x\rvar y = 1\r\n```\nafter\n",
-		"in/ui/App.svelte":     "<script lang=\"ts\">\r\nlet a = 1;\r</script>\n",
-		"out/format/sheet.go":  "package sheet\r\n\r\n",
+		"in/sheet/x.csv":          "a,b\r\nc\rd\n",
+		"out/calc/go/values.json": "{\"A1\": 1,\r\n \"B1\": 2}\r\n",
+		"in/doc/README.md":        "# T\n\n```go\npackage x\rvar y = 1\r\n```\nafter\n",
+		"in/ui/App.svelte":        "<script lang=\"ts\">\r\nlet a = 1;\r</script>\n",
+		"out/format/go/sheet.go":  "package sheet\r\n\r\n",
 	} {
 		got, err := highlighted(name, data)
 		if err != nil {
@@ -311,8 +312,8 @@ func TestHighlightGlyphs(t *testing.T) {
 // take it for an error.
 func TestHighlightNUL(t *testing.T) {
 	for name, data := range map[string]string{
-		"in/csv/loop.csv":      "=B1\x00,=A1\n",
-		"out/calc/values.json": "{\"A1\": 1}\x00\n",
+		"in/csv/loop.csv":         "=B1\x00,=A1\n",
+		"out/calc/go/values.json": "{\"A1\": 1}\x00\n",
 	} {
 		got, err := highlighted(name, data)
 		if err != nil {
@@ -448,7 +449,7 @@ func plainText(h, text string) bool {
 // Lines, Files and the page's files say why, naming the lexer.
 func TestHighlightFails(t *testing.T) {
 	for _, ext := range []string{"hcpanic", "hcerror", "hcdrop", "hcadd", "hcswap"} {
-		name := "out/calc/x." + ext
+		name := "out/calc/go/x." + ext
 		if f, err := Highlight(name, "a\n"); err != nil || !plainText(f.HTML, "a\n") || !strings.Contains(f.Plain, "chroma's bad"+ext+" lexer") {
 			t.Errorf("%s: %+v, %v, want plain text and why, naming its lexer", name, f, err)
 		}
@@ -530,7 +531,7 @@ func TestHighlightStops(t *testing.T) {
 // bound applies to it and it is never marked as plain for a lexer's
 // failing.
 func TestHighlightPlainUnbounded(t *testing.T) {
-	for _, name := range []string{"in/sheet/A1", "in/a.hcnolexer", "out/calc/stdout.txt"} {
+	for _, name := range []string{"in/sheet/A1", "in/a.hcnolexer", "out/calc/go/stdout.txt"} {
 		if f, err := highlight(name, "a\rb\n", 0); err != nil || f.Plain != "" || !plainText(f.HTML, "a␍b\n") {
 			t.Errorf("%s: %+v, %v, want plain text, and no reason", name, f, err)
 		}
@@ -761,31 +762,37 @@ func TestFiles(t *testing.T) {
 		{Name: "in/sheet/A1", Data: "1\n"},
 		{Name: "gaps", Data: "calc A gap (#1)\n"},
 		{Name: "flaws", Data: "malformed\n"},
-		{Name: "out/calc/outcome", Data: "passed\n"},
-		{Name: "out/calc/inputs", Data: "stdout.txt\n  all inputs\n"},
-		{Name: "out/calc/stdout.txt", Data: "1\n"},
-		{Name: "out/calc/sub/outcome", Data: "a file named outcome\n"},
-		{Name: "via/import/sheet/A1", Data: "1\n"},
+		{Name: "out/calc/go/outcome", Data: "passed\n"},
+		{Name: "out/calc/go/inputs", Data: "stdout.txt\n  all inputs\n"},
+		{Name: "out/calc/go/stdout.txt", Data: "1\n"},
+		{Name: "out/calc/go/sub/outcome", Data: "a file named outcome\n"},
+		{Name: "via/import/go/sheet/A1", Data: "1\n"},
 		{Name: "variant/cycle/about", Data: "A cycle.\n"},
 		{Name: "variant/cycle/in/sheet/B1", Data: "=A1\n"},
 		{Name: "variant/cycle/delete", Data: "sheet/C1\n"},
-		{Name: "variant/cycle/out/calc/error.txt", Data: "cycle\n"},
-		{Name: "variant/cycle/out/calc/outcome", Data: "failed\n"},
-		{Name: "variant/cycle/out/calc/failure", Data: "calc missed the cycle\n"},
-		{Name: "perturbation/looped/declined", Data: "no cell\n"},
-		{Name: "perturbation/renamed/in/sheet/A2", Data: "1\n"},
-		{Name: "perturbation/renamed/via/import/sheet/A2", Data: "1\n"},
-		{Name: "perturbation/renamed/out/calc/inputs", Data: "stdout.txt\n  all inputs\n", Dropped: true},
-		{Name: "perturbation/renamed/out/calc/outcome", Data: "skipped no formulas\n"},
-		{Name: "perturbation/renamed/out/import/inputs", Data: "stdout.txt\n  all inputs\n", Dropped: true},
-		{Name: "out/calc/data.bin", Data: "AAEC", Base64: true},
-		{Name: "out/calc/dropped.txt", Data: "x\n", Dropped: true},
+		{Name: "variant/cycle/out/calc/go/error.txt", Data: "cycle\n"},
+		{Name: "variant/cycle/out/calc/go/outcome", Data: "failed\n"},
+		{Name: "variant/cycle/out/calc/go/failure", Data: "calc missed the cycle\n"},
+		{Name: "perturbation/looped/go/declined", Data: "no cell\n"},
+		{Name: "perturbation/renamed/go/in/sheet/A2", Data: "1\n"},
+		{Name: "perturbation/renamed/go/via/import/go/sheet/A2", Data: "1\n"},
+		{Name: "perturbation/renamed/go/out/calc/go/inputs", Data: "stdout.txt\n  all inputs\n", Dropped: true},
+		{Name: "perturbation/renamed/go/out/calc/go/outcome", Data: "skipped no formulas\n"},
+		{Name: "perturbation/renamed/go/out/import/go/inputs", Data: "stdout.txt\n  all inputs\n", Dropped: true},
+		{Name: "out/calc/go/data.bin", Data: "AAEC", Base64: true},
+		{Name: "out/calc/go/dropped.txt", Data: "x\n", Dropped: true},
+	}
+	// kase is a case of a test of the Go registries, as the loader builds
+	// it.
+	kase := func(test string, files ...string) view.Case {
+		id := archive.NewTestID(test, lang.Go)
+		return view.Case{Test: id.String(), TestID: id, Files: files}
 	}
 	// The skipped calc case of perturbation/renamed lists its inputs file;
 	// no case lists import's, nor the base's calc's, which ran.
 	rows := []view.Row{
-		{Input: "sheet/a", ID: archive.NewCaseID("sheet", "a", archive.InputID{}, ""), Archive: "testdata/sheet/a.txtar", Cases: []view.Case{{Test: "calc", Files: []string{"stdout.txt"}}}},
-		{Input: "sheet/a/perturbation/renamed", ID: archive.NewCaseID("sheet", "a", archive.PerturbationID("renamed"), ""), Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/", Cases: []view.Case{{Test: "calc", Files: []string{"inputs"}}, {Test: "import"}}},
+		{Input: "sheet/a", ID: archive.NewCaseID("sheet", "a", archive.InputID{}, archive.TestID{}), Archive: "testdata/sheet/a.txtar", Cases: []view.Case{kase("calc", "stdout.txt")}},
+		{Input: "sheet/a/perturbation/renamed/go", ID: archive.NewCaseID("sheet", "a", archive.PerturbationID("renamed", lang.Go), archive.TestID{}), Archive: "testdata/sheet/a.txtar", Prefix: "perturbation/renamed/go/", Cases: []view.Case{kase("calc", "inputs"), kase("import")}},
 	}
 	files, err := Files(&view.Model{Corpora: []view.Corpus{{Rows: rows}}, Archives: []view.Archive{{Path: "testdata/sheet/a.txtar", Sections: sections}}})
 	if err != nil {
@@ -797,8 +804,8 @@ func TestFiles(t *testing.T) {
 			got = append(got, s.Name)
 		}
 	}
-	want := []string{"in/sheet/A1", "out/calc/stdout.txt", "out/calc/sub/outcome", "via/import/sheet/A1", "variant/cycle/in/sheet/B1",
-		"variant/cycle/out/calc/error.txt", "variant/cycle/out/calc/failure", "perturbation/renamed/in/sheet/A2", "perturbation/renamed/via/import/sheet/A2", "perturbation/renamed/out/calc/inputs"}
+	want := []string{"in/sheet/A1", "out/calc/go/stdout.txt", "out/calc/go/sub/outcome", "via/import/go/sheet/A1", "variant/cycle/in/sheet/B1",
+		"variant/cycle/out/calc/go/error.txt", "variant/cycle/out/calc/go/failure", "perturbation/renamed/go/in/sheet/A2", "perturbation/renamed/go/via/import/go/sheet/A2", "perturbation/renamed/go/out/calc/go/inputs"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the page's files are\n %q\nwant\n %q", got, want)
 	}

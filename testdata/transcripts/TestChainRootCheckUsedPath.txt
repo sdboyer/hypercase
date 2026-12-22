@@ -20,10 +20,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # used-fewer-a
         --- PASS: TestCorpus/checks/paths
 PASS
 $ cat testdata/checks/paths.txt
-export evaluate: parse has no case of export/prices
-export evaluate: resolve has no case of export/prices
-export evaluate: through resolve, parse, import
-export import: through no converter
+export evaluate/go: parse/go has no case of export/prices
+export evaluate/go: resolve/go has no case of export/prices
+export evaluate/go: through resolve/go, parse/go, import/go
+export import/go: through no converter
 $ go test  # used-fewer-a
     the converter parse is used by ./b on the path testdata/export/ → import → parse, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
         A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
@@ -65,10 +65,10 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # used-fewer-a-fixed
         --- PASS: TestCorpus/checks/paths
 PASS
 $ cat testdata/checks/paths.txt
-export evaluate: through resolve, parse, import
-export import: through no converter
-export parse: through import
-export resolve: through parse, import
+export evaluate/go: through resolve/go, parse/go, import/go
+export import/go: through no converter
+export parse/go: through import/go
+export resolve/go: through parse/go, import/go
 $ go test  # used-fewer-a-fixed
     what ran, in order:
         parse ran on prices
@@ -139,17 +139,17 @@ $ go test  # used-fewer-a-fixed
         A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs parse over testdata/export/ by that path, or ./b doesn't reach parse from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
     the converter resolve is used by ./b on the path testdata/export/ → import → parse → resolve, and ., which owns it, doesn't run it over testdata/export/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.
         A package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs resolve over testdata/export/ by that path, or ./b doesn't reach resolve from testdata/export/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.
-    testdata/export/prices.txtar: no registry claims out/parse/inputs and out/parse/outcome: no test named parse runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test parse at the module root. It removes parse's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/export/prices.txtar: no registry claims out/resolve/inputs and out/resolve/outcome: no test named resolve runs over the corpus export.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test resolve at the module root. It removes resolve's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims out/parse/go/inputs and out/parse/go/outcome: no go test named parse runs over the corpus export.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test parse/go at the module root. It removes parse/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/export/prices.txtar: no registry claims out/resolve/go/inputs and out/resolve/go/outcome: no go test named resolve runs over the corpus export.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test resolve/go at the module root. It removes resolve/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
     testdata/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):
-        + export evaluate: parse has no case of export/prices
-        + export evaluate: resolve has no case of export/prices
-          export evaluate: through resolve, parse, import
-          export import: through no converter
-        - export parse: through import
-        - export resolve: through parse, import
+        + export evaluate/go: parse/go has no case of export/prices
+        + export evaluate/go: resolve/go has no case of export/prices
+          export evaluate/go: through resolve/go, parse/go, import/go
+          export import/go: through no converter
+        - export parse/go: through import/go
+        - export resolve/go: through parse/go, import/go
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     what ran, in order:
         parse ran on prices

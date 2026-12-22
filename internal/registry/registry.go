@@ -25,7 +25,7 @@ import (
 
 // Format is the version of what a registry holds. It changes on any change
 // to that.
-const Format = 16
+const Format = 17
 
 // Name is a registry's file name, in its package's testdata/ directory.
 const Name = "hypercase.json"
@@ -60,6 +60,10 @@ func isFile(fsys fs.FS, p string) (bool, error) {
 // A Registry is what one package registers.
 type Registry struct {
 	Format int `json:"format"`
+	// Lang is the language of the hypercase that ran the package's tests,
+	// which wrote the registry: the language of each test it lists, as
+	// out/<test>/<lang>/ names it in an archive.
+	Lang string `json:"lang"`
 	// UpdateVar names the project's update variable, so a tool can print
 	// the update command.
 	UpdateVar string `json:"updateVar"`
@@ -244,7 +248,7 @@ type CrossCheck struct {
 	// crosscheck.Pairs reads them.
 	Tests []string `json:"tests"`
 	// Files lists the files the cross-check compares, by path under
-	// out/<test>/, sorted. When it is empty, the cross-check compares every
+	// out/<test>/<lang>/, sorted. When it is empty, the cross-check compares every
 	// file.
 	Files []string `json:"files"`
 }
@@ -315,10 +319,11 @@ const (
 )
 
 // FileConverters returns what the registries say of the tests over each
-// corpus, by corpus and then test: whether the test is a file converter,
-// whose via/<test>/… is part of its case. A test is one when any of their
-// entries for a converter of its name over the corpus, owned or used,
-// records a file converter. Every other test they record over the corpus, a
+// corpus, by corpus and then test, in the language of the registry that
+// records it: whether the test is a file converter, whose
+// via/<test>/<lang>/… is part of its case. A test is one when any of their
+// entries for a converter of its name and language over the corpus, owned
+// or used, records a file converter. Every other test they record over the corpus, a
 // suite or a converter, is none. So registries that disagree on a converter
 // make it a file converter, and a known gap keeps its via/. The
 // root-package check fails on each registry that makes them disagree: on
@@ -329,22 +334,22 @@ const (
 // check's advice on a known gap's via/ is what strip does, and while they
 // disagree on a converter, the check's advice on a known gap's via/ of the
 // converter waits on them.
-func FileConverters(regs []*Registry) map[string]map[string]bool {
-	converters := map[string]map[string]bool{}
-	test := func(name string, file bool, corpora []string) {
+func FileConverters(regs []*Registry) map[string]map[archive.TestID]bool {
+	converters := map[string]map[archive.TestID]bool{}
+	test := func(id archive.TestID, file bool, corpora []string) {
 		for _, c := range corpora {
 			if converters[c] == nil {
-				converters[c] = map[string]bool{}
+				converters[c] = map[archive.TestID]bool{}
 			}
-			converters[c][name] = converters[c][name] || file
+			converters[c][id] = converters[c][id] || file
 		}
 	}
 	for _, r := range regs {
 		for _, s := range r.Suites {
-			test(s.Name, false, s.Corpora)
+			test(archive.NewTestID(s.Name, r.Lang), false, s.Corpora)
 		}
 		for _, l := range r.Converters {
-			test(l.Name, l.File, l.Corpora)
+			test(archive.NewTestID(l.Name, r.Lang), l.File, l.Corpora)
 		}
 	}
 	return converters
@@ -485,6 +490,7 @@ func Parse(data []byte) (*Registry, error) {
 // Parse applies them: the update couldn't have written a registry that one
 // of them refuses.
 var parseChecks = []func(*Registry) error{
+	(*Registry).checkLang,
 	(*Registry).checkNames,
 	(*Registry).checkCorpusDirs,
 	(*Registry).checkCorpora,
@@ -566,6 +572,15 @@ func (r *Registry) checkInputs() error {
 		if err := check("converter", l.Name, "product file", l.ProductFiles); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// checkLang reports a language the naming rule refuses: a tool takes the
+// language as part of each test's name in an archive.
+func (r *Registry) checkLang() error {
+	if !archive.ValidName(r.Lang) {
+		return fmt.Errorf("the registry records the language %q, where the language of the hypercase that wrote it follows the naming rule, %s", r.Lang, archive.NameRule)
 	}
 	return nil
 }

@@ -7,13 +7,13 @@ $ go test  # echo
           in//x: the name is not a valid slash path
         Fix the archive by hand.
     testdata/script/products.txtar has problems of form, so none of its cases run, and no update writes it:
-          via/A1: a product belongs under its converter, as via/<converter>/<tree>/<file>
-          via/import/A1: a product's file belongs in a tree, as via/import/<tree>/<file>
-          via/import/params/x: the tree name params is reserved in every input view, a product's included
+          via/A1: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>
+          via/import/go/A1: a product's file belongs in a tree, as via/import/go/<tree>/<file>
+          via/import/go/params/x: the tree name params is reserved in every input view, a product's included
         Fix the archive by hand.
     testdata/script/shape.txtar has problems of form, so none of its cases run, and no update writes it:
           in/A1: an input belongs in a tree, as in/<tree>/<file>
-          out/values.txt: an output belongs under its test, as out/<test>/<file>
+          out/values.txt: an output belongs under its test and the language of the hypercase that ran it, as out/<test>/<lang>/<file>
           in/do/out/values.txt: the section is also the directory of in/do/out/values.txt/x
         Fix the archive by hand.
     testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:

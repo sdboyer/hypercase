@@ -4,33 +4,33 @@ A1 is a cell file with nothing in it.
 2
 -- flaws --
 malformed
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 A1: not a number or a formula: ""
   sheet/A1
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
   in/sheet/A1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 codes S101
 reads malformed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped parse
--- out/parse/error.txt --
+-- out/parse/go/error.txt --
 A1: not a number or a formula: ""
   sheet/A1
--- out/parse/inputs --
+-- out/parse/go/inputs --
 error.txt
   in/sheet/A1
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
 codes S101
 reads malformed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse
--- perturbation/looped/declined --
+-- perturbation/looped/go/declined --
 the base states malformed, which looped neither gives nor keeps
--- perturbation/renamed/declined --
+-- perturbation/renamed/go/declined --
 the base states malformed, which renamed neither gives nor keeps

@@ -15,16 +15,16 @@ $ edit testdata/script/twice.txtar  # a variant with no about, states and lines 
 $ go test  # variants
     testdata/script/twice.txtar: variant/blank/about: the variant has no description: its about section is missing or empty
         Write each variant's description, in prose, in its about section.
-    testdata/script/twice.txtar: gaps, line 1, names perturbation/nope, and no corpus type of testdata/script/ lists a perturbation of that name.
+    testdata/script/twice.txtar: gaps, line 1, names perturbation/nope/go, and no corpus type of testdata/script/ in a go registry lists a perturbation named nope.
         List the perturbation, or remove the line.
     testdata/script/twice.txtar: variant/more/flaws states loopy, and no registry under the module-root corpus lists a flaw of that name.
         Declare the flaw, or correct the line.
-    testdata/script/twice.txtar: variant/more/gaps, line 1, names format, and no registry has a test of that name over the corpus script.
+    testdata/script/twice.txtar: variant/more/gaps, line 1, names format/go, and no go registry has a test named format over the corpus script.
         Register the test, or remove the line.
-    testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.
-        If a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope at the module root. It removes the sections under perturbation/nope/ from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
-    testdata/script/twice.txtar: no registry claims variant/more/out/shout/values.txt: no test named shout runs over the corpus script.
-        If a test should write them, register the test. If not, run hypercase strip --root . --test shout at the module root. It removes shout's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/twice.txtar: no registry claims perturbation/nope/go/in/do/out/values.txt and perturbation/nope/go/out/echo/go/values.txt: no corpus type of testdata/script/ in a go registry lists a perturbation named nope.
+        If a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope/go at the module root. It removes the sections under perturbation/nope/go/ from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+    testdata/script/twice.txtar: no registry claims variant/more/out/shout/go/values.txt: no go test named shout runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout/go at the module root. It removes shout/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/twice

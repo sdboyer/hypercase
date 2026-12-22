@@ -1,6 +1,6 @@
 A script, which parse makes a *Parsed of.
 -- in/format/out/values.txt --
 format a
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed

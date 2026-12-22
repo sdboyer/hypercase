@@ -4,13 +4,13 @@ A1 is 0, and should be #DIV/0!.
 -- in/do/out/values.txt --
 A1 0
 -- gaps --
-echo A division by zero evaluates to #DIV/0!. Waits on sheets#5.
--- out/echo/failure --
+echo/go A division by zero evaluates to #DIV/0!. Waits on sheets#5.
+-- out/echo/go/failure --
 A1 is 0, and should be #DIV/0!.
--- out/echo/inputs --
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 failed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 0

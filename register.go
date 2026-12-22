@@ -344,7 +344,7 @@ func (r *registrations) checkTestName(kind, name, what string) {
 	// The name follows the naming rule, as the caller checked, so a name
 	// archive.ValidTestName refuses is one of those.
 	if !archive.ValidTestName(name) {
-		refuse(fmt.Sprintf("the %s name %s is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the %s.", kind, name, kind))
+		refuse(fmt.Sprintf("the %s name %s is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the %s.", kind, name, kind))
 	}
 	for _, c := range r.tests {
 		if c.name == name {

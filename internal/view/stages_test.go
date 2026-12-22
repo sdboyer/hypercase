@@ -19,7 +19,7 @@ const layoutA = "testdata/sheet/divide.txtar"
 // hand-written variant, wide, which replaces B1 and adds D1.
 func layouts() *Model {
 	kase := func(test string, files []string, product []string, maps ...Map) Case {
-		return Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: files, Product: product, Inputs: maps}
+		return goCase(Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: files, Product: product, Inputs: maps})
 	}
 	in := func(section string, start, end int) Range { return Range{Section: section, Start: start, End: end} }
 	path := func(converters ...string) []Path {
@@ -30,20 +30,20 @@ func layouts() *Model {
 		Packages: []Package{{Dir: "sheets", Format: 12}},
 		Types:    []Type{{ID: "Sheet", Corpus: "sheet"}, {ID: "Parsed", Depth: 1}, {ID: "Grid", Depth: 2}},
 		Tests: []Test{
-			{Name: "format", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: path("parse")},
-			{Name: "layout", Kind: Converter, From: "Parsed", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: path("parse")},
-			{Name: "parse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"sheet"}, Paths: path()},
-			{Name: "render", Kind: Suite, Consumes: "Grid", Corpora: []string{"sheet"}, Paths: path("layout", "parse")},
+			goTest(Test{Name: "format", Kind: Suite, Consumes: "Parsed", Corpora: []string{"sheet"}, Paths: path("parse")}),
+			goTest(Test{Name: "layout", Kind: Converter, From: "Parsed", To: "Grid", File: true, Corpora: []string{"sheet"}, Paths: path("parse")}),
+			goTest(Test{Name: "parse", Kind: Converter, From: "Sheet", To: "Parsed", Corpora: []string{"sheet"}, Paths: path()}),
+			goTest(Test{Name: "render", Kind: Suite, Consumes: "Grid", Corpora: []string{"sheet"}, Paths: path("layout", "parse")}),
 		},
 		Corpora: []Corpus{{
 			Name: "sheet", Type: "Sheet", Perturbations: []Perturbation{},
-			Tests: []string{"parse", "layout", "format", "render"},
+			Tests: goNames("parse", "layout", "format", "render"),
 			Rows: []Row{
 				{Input: "sheet/divide", ID: address("sheet/divide"), Archive: layoutA, Kind: Base, Flaws: []Stated{}, Cases: []Case{
 					kase("parse", []string{"parsed.txt"}, []string{}, Map{Path: "parsed.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 1, 1), in("in/sheet/C1", 1, 1)}}),
-					kase("layout", []string{}, []string{"grid.txt"}, Map{Path: "via/layout/grid.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 0, 0)}}),
+					kase("layout", []string{}, []string{"grid.txt"}, Map{Path: "via/layout/go/grid.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), in("in/sheet/B1", 0, 0)}}),
 					kase("format", []string{"formulas.txt"}, []string{}, Map{Path: "formulas.txt", Ranges: []Range{in("in/sheet/A1", 1, 1), {Section: "in/sheet/A1", Start: 4, End: 4, Bad: "the section has 1 line"}}}),
-					kase("render", []string{"page.txt"}, []string{}, Map{Path: "page.txt", Ranges: []Range{in("via/layout/grid.txt", 2, 2)}}),
+					kase("render", []string{"page.txt"}, []string{}, Map{Path: "page.txt", Ranges: []Range{in("via/layout/go/grid.txt", 2, 2)}}),
 				}},
 				{Input: "sheet/divide/variant/wide", ID: address("sheet/divide/variant/wide"), Archive: layoutA, Prefix: "variant/wide/", Kind: HandVariant, Name: "wide", Flaws: []Stated{}, Cases: []Case{
 					kase("parse", []string{"error.txt"}, []string{}, Map{Path: "error.txt", All: true}),
@@ -55,14 +55,14 @@ func layouts() *Model {
 			{Name: "in/sheet/A1", Data: "=B1/C1\n"},
 			{Name: "in/sheet/B1", Data: "4\n"},
 			{Name: "in/sheet/C1", Data: "2\n"},
-			{Name: "out/parse/parsed.txt", Data: "A1 = B1 / C1\nB1 = 4\nC1 = 2\n"},
-			{Name: "via/layout/grid.txt", Data: "A1\nB1\n"},
-			{Name: "out/format/formulas.txt", Data: "A1 =B1 / C1\n"},
-			{Name: "out/render/page.txt", Data: "page\n"},
+			{Name: "out/parse/go/parsed.txt", Data: "A1 = B1 / C1\nB1 = 4\nC1 = 2\n"},
+			{Name: "via/layout/go/grid.txt", Data: "A1\nB1\n"},
+			{Name: "out/format/go/formulas.txt", Data: "A1 =B1 / C1\n"},
+			{Name: "out/render/go/page.txt", Data: "page\n"},
 			{Name: "variant/wide/in/sheet/B1", Data: "5\n"},
 			{Name: "variant/wide/in/sheet/D1", Data: "7\n"},
-			{Name: "variant/wide/out/parse/error.txt", Data: "D1: no formula\n"},
-			{Name: "variant/wide/out/format/formulas.txt", Data: "A1 =B1 / C1\n"},
+			{Name: "variant/wide/out/parse/go/error.txt", Data: "D1: no formula\n"},
+			{Name: "variant/wide/out/format/go/formulas.txt", Data: "A1 =B1 / C1\n"},
 		}}},
 	}
 }
@@ -108,12 +108,12 @@ func TestStagePaths(t *testing.T) {
 		}
 	}
 	want := map[string][][]string{
-		"sheet/divide#parse":               {{"in", "out/parse"}},
-		"sheet/divide#layout":              {{"in", "out/parse", "via/layout", "out/layout"}},
-		"sheet/divide#format":              {{"in", "out/parse", "out/format"}},
-		"sheet/divide#render":              {{"in", "out/parse", "via/layout", "out/render"}},
-		"sheet/divide/variant/wide#parse":  {{"in", "variant/wide", "out/parse"}},
-		"sheet/divide/variant/wide#format": {{"in", "variant/wide", "out/parse", "out/format"}},
+		"sheet/divide#parse/go":               {{"in", "out/parse/go"}},
+		"sheet/divide#layout/go":              {{"in", "out/parse/go", "via/layout/go", "out/layout/go"}},
+		"sheet/divide#format/go":              {{"in", "out/parse/go", "out/format/go"}},
+		"sheet/divide#render/go":              {{"in", "out/parse/go", "via/layout/go", "out/render/go"}},
+		"sheet/divide/variant/wide#parse/go":  {{"in", "variant/wide", "out/parse/go"}},
+		"sheet/divide/variant/wide#format/go": {{"in", "variant/wide", "out/parse/go", "out/format/go"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the cases' paths\n got %v\nwant %v", got, want)
@@ -122,7 +122,7 @@ func TestStagePaths(t *testing.T) {
 	for _, s := range rows[0].Stages {
 		kinds = append(kinds, s.ID+" "+s.Kind)
 	}
-	if want := []string{"in input", "out/parse converter", "via/layout product", "out/layout converter", "out/format test", "out/render test"}; !slices.Equal(kinds, want) {
+	if want := []string{"in input", "out/parse/go converter", "via/layout/go product", "out/layout/go converter", "out/format/go test", "out/render/go test"}; !slices.Equal(kinds, want) {
 		t.Errorf("divide's stages %v, want %v", kinds, want)
 	}
 	// A value converter's stage whose case wrote nothing of its own is
@@ -135,10 +135,10 @@ func TestStagePaths(t *testing.T) {
 		opaque       bool
 		error, files string
 	}{
-		{rows[0], "out/parse", false, "", "[parsed.txt]"},
-		{rows[0], "out/layout", false, "", "[]"},
-		{rows[0], "via/layout", false, "", "[grid.txt]"},
-		{rows[1], "out/parse", true, "variant/wide/out/parse/error.txt", "[error.txt]"},
+		{rows[0], "out/parse/go", false, "", "[parsed.txt]"},
+		{rows[0], "out/layout/go", false, "", "[]"},
+		{rows[0], "via/layout/go", false, "", "[grid.txt]"},
+		{rows[1], "out/parse/go", true, "variant/wide/out/parse/go/error.txt", "[error.txt]"},
 		{rows[1], "variant/wide", false, "", "[sheet/A1 sheet/B1 sheet/C1 sheet/D1]"},
 	} {
 		s := stageOf(t, tt.row, tt.id)
@@ -171,32 +171,32 @@ func TestStageSources(t *testing.T) {
 		want  map[string][]Source
 	}{
 		// in's files: sheet/A1, sheet/B1, sheet/C1.
-		{base, "out/parse", "parsed.txt", map[string][]Source{"in": {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1, Lines: [][2]int{{1, 1}}}, {File: 2, Lines: [][2]int{{1, 1}}}}}},
-		{base, "via/layout", "grid.txt", map[string][]Source{
-			"in":        {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1}},
-			"out/parse": {{File: 0, At: "in"}},
+		{base, "out/parse/go", "parsed.txt", map[string][]Source{"in": {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1, Lines: [][2]int{{1, 1}}}, {File: 2, Lines: [][2]int{{1, 1}}}}}},
+		{base, "via/layout/go", "grid.txt", map[string][]Source{
+			"in":           {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1}},
+			"out/parse/go": {{File: 0, At: "in"}},
 		}},
-		{base, "out/render", "page.txt", map[string][]Source{
-			"in":         {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1}},
-			"out/parse":  {{File: 0, At: "in"}},
-			"via/layout": {{File: 0, Lines: [][2]int{{2, 2}}}},
+		{base, "out/render/go", "page.txt", map[string][]Source{
+			"in":            {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1}},
+			"out/parse/go":  {{File: 0, At: "in"}},
+			"via/layout/go": {{File: 0, Lines: [][2]int{{2, 2}}}},
 		}},
-		{base, "out/format", "formulas.txt", map[string][]Source{
-			"in":        {{File: 0, Lines: [][2]int{{1, 1}}}},
-			"out/parse": {{File: 0, At: "in"}},
+		{base, "out/format/go", "formulas.txt", map[string][]Source{
+			"in":           {{File: 0, Lines: [][2]int{{1, 1}}}},
+			"out/parse/go": {{File: 0, At: "in"}},
 		}},
 		// wide's files: sheet/A1, sheet/B1 its own, sheet/C1, sheet/D1 its
 		// own, which the input lacks.
 		{wide, "variant/wide", "sheet/B1", map[string][]Source{"in": {{File: 1}}}},
 		{wide, "variant/wide", "sheet/D1", map[string][]Source{}},
-		{wide, "out/parse", "error.txt", map[string][]Source{
+		{wide, "out/parse/go", "error.txt", map[string][]Source{
 			"in":           {{File: 0}, {File: 1}, {File: 2}},
 			"variant/wide": {{File: 0}, {File: 1}, {File: 2}, {File: 3}},
 		}},
-		{wide, "out/format", "formulas.txt", map[string][]Source{
+		{wide, "out/format/go", "formulas.txt", map[string][]Source{
 			"in":           {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1}},
 			"variant/wide": {{File: 0, Lines: [][2]int{{1, 1}}}, {File: 1, Lines: [][2]int{{1, 1}}}},
-			"out/parse":    {{File: 0, At: "variant/wide"}},
+			"out/parse/go": {{File: 0, At: "variant/wide"}},
 		}},
 	} {
 		if got := fromOf(t, stageOf(t, tt.row, tt.stage), tt.file); !reflect.DeepEqual(got, tt.want) {
@@ -247,9 +247,9 @@ func TestStageLayouts(t *testing.T) {
 	m := layouts()
 	parse := &m.Corpora[0].Rows[0].Cases[0]
 	parse.Files, parse.Inputs = []string{"input"}, []Map{{Path: "input", All: true}}
-	m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "out/parse/input", Data: "A1\n"})
+	m.Archives[0].Sections = append(m.Archives[0].Sections, Section{Name: "out/parse/go/input", Data: "A1\n"})
 	m.AddStages()
-	s := stageOf(t, m.Corpora[0].Rows[0], "out/parse")
+	s := stageOf(t, m.Corpora[0].Rows[0], "out/parse/go")
 	if s.Layout == stageOf(t, m.Corpora[0].Rows[0], "in").Layout || len(s.Same) != 0 {
 		t.Errorf("parse's stage, whose only file is input, has the layout %q and the diffs %+v, want no input view's layout and none", s.Layout, s.Same)
 	}
@@ -261,10 +261,10 @@ func TestStageLayouts(t *testing.T) {
 	parse.Files, parse.Inputs = []string{}, nil
 	m.AddStages()
 	r := m.Corpora[0].Rows[0]
-	if n := len(stageOf(t, r, "out/parse").Files) + len(stageOf(t, r, "out/layout").Files); n != 0 {
+	if n := len(stageOf(t, r, "out/parse/go").Files) + len(stageOf(t, r, "out/layout/go").Files); n != 0 {
 		t.Fatalf("parse's stage and layout's have %d files, and the test needs none", n)
 	}
-	if same := stageOf(t, r, "out/layout").Same; len(same) != 0 {
+	if same := stageOf(t, r, "out/layout/go").Same; len(same) != 0 {
 		t.Errorf("layout's stage, with no files, has the diffs %+v, want none", same)
 	}
 
@@ -327,7 +327,7 @@ func TestStagesWithoutCases(t *testing.T) {
 	if want := []string{"in", "variant/wide"}; !slices.Equal(ids, want) {
 		t.Errorf("wide's stages %v, want %v", ids, want)
 	}
-	if s := stageOf(t, m.Corpora[0].Rows[0], "out/parse"); !s.Opaque || len(s.Files) != 1 {
+	if s := stageOf(t, m.Corpora[0].Rows[0], "out/parse/go"); !s.Opaque || len(s.Files) != 1 {
 		t.Errorf("divide's out/parse: opaque %v, files %v; want opaque, with its inputs file", s.Opaque, s.Files)
 	}
 }
@@ -350,21 +350,21 @@ func TestStageSince(t *testing.T) {
 	secs := []Section{}
 	for _, sec := range head.Archives[0].Sections {
 		switch sec.Name {
-		case "out/parse/parsed.txt":
+		case "out/parse/go/parsed.txt":
 			sec.Data = "A1 = B1 / C1\nB1 = 4\nC1 = 3\n"
-		case "out/format/formulas.txt", "variant/wide/in/sheet/B1":
+		case "out/format/go/formulas.txt", "variant/wide/in/sheet/B1":
 			continue
-		case "out/render/page.txt":
+		case "out/render/go/page.txt":
 			sec.Data, sec.Base64 = "AAE=", true
 		}
 		secs = append(secs, sec)
 	}
 	head.Archives[0].Sections = append(secs,
-		Section{Name: "out/render/extra.txt", Data: "x\n"},
+		Section{Name: "out/render/go/extra.txt", Data: "x\n"},
 		Section{Name: "variant/wide/in/sheet/C1", Data: "2\n"},
 		Section{Name: "variant/wide/delete", Data: "sheet/A1\n"})
 	for i := range base.Archives[0].Sections {
-		if sec := &base.Archives[0].Sections[i]; sec.Name == "out/render/page.txt" {
+		if sec := &base.Archives[0].Sections[i]; sec.Name == "out/render/go/page.txt" {
 			sec.Data, sec.Base64 = "AAI=", true
 		}
 	}
@@ -379,9 +379,9 @@ func TestStageSince(t *testing.T) {
 		gone  []FileDiff
 	}{
 		{0, "in", nil, nil},
-		{0, "out/parse", map[string]FileDiff{"parsed.txt": {Path: "parsed.txt", How: "changed", Diff: LineDiff{Added: [][2]int{{3, 3}}, Removed: []Removed{{At: 3, From: 3, Lines: []string{"C1 = 2"}}}}}}, nil},
-		{0, "out/format", nil, []FileDiff{{Path: "formulas.txt", How: "removed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"A1 =B1 / C1"}}}}}}},
-		{0, "out/render", map[string]FileDiff{
+		{0, "out/parse/go", map[string]FileDiff{"parsed.txt": {Path: "parsed.txt", How: "changed", Diff: LineDiff{Added: [][2]int{{3, 3}}, Removed: []Removed{{At: 3, From: 3, Lines: []string{"C1 = 2"}}}}}}, nil},
+		{0, "out/format/go", nil, []FileDiff{{Path: "formulas.txt", How: "removed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"A1 =B1 / C1"}}}}}}},
+		{0, "out/render/go", map[string]FileDiff{
 			"extra.txt": {Path: "extra.txt", How: "added", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{}}},
 			"page.txt":  {Path: "page.txt", How: "changed", Diff: none},
 		}, nil},
@@ -389,7 +389,7 @@ func TestStageSince(t *testing.T) {
 		{1, "variant/wide", map[string]FileDiff{
 			"sheet/B1": {Path: "sheet/B1", How: "changed", Diff: LineDiff{Added: [][2]int{{1, 1}}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"5"}}}}},
 		}, []FileDiff{{Path: "sheet/A1", How: "removed", Diff: LineDiff{Added: [][2]int{}, Removed: []Removed{{At: 1, From: 1, Lines: []string{"=B1/C1"}}}}}}},
-		{1, "out/format", nil, nil},
+		{1, "out/format/go", nil, nil},
 	} {
 		s := stageOf(t, head.Corpora[0].Rows[tt.row], tt.id)
 		got := map[string]FileDiff{}
@@ -443,17 +443,17 @@ func TestLineDiff(t *testing.T) {
 // base in b and c.
 func grid() *Model {
 	kase := func(test string) Case {
-		return Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}}
+		return goCase(Case{Test: test, Present: true, Outcome: "passed", State: "passed", Codes: []string{}, Reads: []string{}, Files: []string{}, Product: []string{}})
 	}
 	suite := func(name string) Test {
-		return Test{Name: name, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{}}}}
+		return goTest(Test{Name: name, Kind: Suite, Consumes: "Sheet", Corpora: []string{"sheet"}, Paths: []Path{{Corpus: "sheet", Converters: []string{}}}})
 	}
 	return &Model{
 		Format: 12, Packages: []Package{{Dir: "sheets", Format: 12}},
 		Types: []Type{{ID: "Sheet", Corpus: "sheet"}},
 		Tests: []Test{suite("a"), suite("b"), suite("c")},
 		Corpora: []Corpus{{
-			Name: "sheet", Type: "Sheet", Perturbations: []Perturbation{}, Tests: []string{"a", "b", "c"},
+			Name: "sheet", Type: "Sheet", Perturbations: []Perturbation{}, Tests: goNames("a", "b", "c"),
 			Rows: []Row{
 				{Input: "sheet/x", ID: address("sheet/x"), Archive: "testdata/sheet/x.txtar", Kind: Base, Flaws: []Stated{}, Cases: []Case{kase("a"), kase("c")}},
 				{Input: "sheet/x/variant/v", ID: address("sheet/x/variant/v"), Archive: "testdata/sheet/x.txtar", Prefix: "variant/v/", Kind: HandVariant, Name: "v", Flaws: []Stated{}, Cases: []Case{kase("a"), kase("b")}},
@@ -485,12 +485,12 @@ func TestNavigate(t *testing.T) {
 		return got
 	}
 	want := map[string][]string{
-		"sheet/x#a":           {"", "sheet/x/variant/v#a", "", "sheet/x#c"},
-		"sheet/x#c":           {"", "sheet/y#c", "sheet/x#a", ""},
-		"sheet/x/variant/v#a": {"sheet/x#a", "", "", "sheet/x/variant/v#b"},
-		"sheet/x/variant/v#b": {"", "sheet/y#b", "sheet/x/variant/v#a", ""},
-		"sheet/y#b":           {"sheet/x/variant/v#b", "", "", "sheet/y#c"},
-		"sheet/y#c":           {"sheet/x#c", "", "sheet/y#b", ""},
+		"sheet/x#a/go":           {"", "sheet/x/variant/v#a/go", "", "sheet/x#c/go"},
+		"sheet/x#c/go":           {"", "sheet/y#c/go", "sheet/x#a/go", ""},
+		"sheet/x/variant/v#a/go": {"sheet/x#a/go", "", "", "sheet/x/variant/v#b/go"},
+		"sheet/x/variant/v#b/go": {"", "sheet/y#b/go", "sheet/x/variant/v#a/go", ""},
+		"sheet/y#b/go":           {"sheet/x/variant/v#b/go", "", "", "sheet/y#c/go"},
+		"sheet/y#c/go":           {"sheet/x#c/go", "", "sheet/y#b/go", ""},
 	}
 	if got := neighbours(grid()); !reflect.DeepEqual(got, want) {
 		t.Errorf("the neighbours\n got %v\nwant %v", got, want)
@@ -502,31 +502,31 @@ func TestNavigate(t *testing.T) {
 	m := grid()
 	m.Changes = &Changes{
 		Hypercases: []HypercaseChange{
-			{Archive: "testdata/sheet/y.txtar", Test: "c", Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
-			{Archive: "testdata/sheet/y.txtar", Test: "b", Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
-			{Archive: "testdata/sheet/x.txtar", Test: "b", Members: []MemberChange{{Input: "sheet/x/variant/v", Kinds: []string{KindBytes}}}},
+			{Archive: "testdata/sheet/y.txtar", Test: goName("c"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
+			{Archive: "testdata/sheet/y.txtar", Test: goName("b"), Members: []MemberChange{{Input: "sheet/y", Kinds: []string{KindBytes}}}},
+			{Archive: "testdata/sheet/x.txtar", Test: goName("b"), Members: []MemberChange{{Input: "sheet/x/variant/v", Kinds: []string{KindBytes}}}},
 		},
 		Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{
 			{Archive: "testdata/sheet/y.txtar"},
 			{Archive: "testdata/sheet/x.txtar", Variants: []string{"sheet/x/variant/v"}},
 			{Archive: "testdata/sheet/gone.txtar", Gone: true},
 		}}},
-		TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{{Name: "c"}, {Name: "a"}, {Name: "gone", Gone: true}, {Name: "b"}}}},
+		TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{{Name: goName("c")}, {Name: goName("a")}, {Name: goName("gone"), Gone: true}, {Name: goName("b")}}}},
 	}
 	want = map[string][]string{
-		"sheet/y#c":           {"", "", "", "sheet/y#b"},
-		"sheet/y#b":           {"", "sheet/x/variant/v#b", "sheet/y#c", ""},
-		"sheet/x/variant/v#a": {"", "", "", "sheet/x/variant/v#b"},
-		"sheet/x/variant/v#b": {"sheet/y#b", "", "", ""},
-		"sheet/x#c":           {"sheet/y#c", "", "", ""},
-		"sheet/x#a":           {"", "", "", ""},
+		"sheet/y#c/go":           {"", "", "", "sheet/y#b/go"},
+		"sheet/y#b/go":           {"", "sheet/x/variant/v#b/go", "sheet/y#c/go", ""},
+		"sheet/x/variant/v#a/go": {"", "", "", "sheet/x/variant/v#b/go"},
+		"sheet/x/variant/v#b/go": {"sheet/y#b/go", "", "", ""},
+		"sheet/x#c/go":           {"sheet/y#c/go", "", "", ""},
+		"sheet/x#a/go":           {"", "", "", ""},
 	}
 	if got := neighbours(m); !reflect.DeepEqual(got, want) {
 		t.Errorf("the neighbours given changes\n got %v\nwant %v", got, want)
 	}
 	// Given changes where no hypercase changed, no case has a neighbour.
 	m = grid()
-	m.Changes = &Changes{Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{{Archive: "testdata/sheet/x.txtar"}, {Archive: "testdata/sheet/y.txtar"}}}}, TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{{Name: "a"}, {Name: "b"}, {Name: "c"}}}}}
+	m.Changes = &Changes{Rows: []RowOrder{{Group: 0, Inputs: []InputOrder{{Archive: "testdata/sheet/x.txtar"}, {Archive: "testdata/sheet/y.txtar"}}}}, TestGroups: []TestGroupOrder{{Group: 0, Tests: []TestOrder{{Name: goName("a")}, {Name: goName("b")}, {Name: goName("c")}}}}}
 	for address, n := range neighbours(m) {
 		if !slices.Equal(n, []string{"", "", "", ""}) {
 			t.Errorf("given changes where nothing changed, %s has the neighbours %q, want none", address, n)
@@ -545,7 +545,7 @@ func TestNavigateChanged(t *testing.T) {
 		ranked(KindBytes, "csv/prices", "calc"),
 		ranked(KindOutcome, "sheet/loop", "calc"),
 		ranked(KindAppeared, "sheet/divide", "parse"),
-		ranked(KindRanges, "sheet/divide/perturbation/looped", "format"),
+		ranked(KindRanges, "sheet/divide/perturbation/looped/go", "format"),
 	))
 	head.Matrix = NewMatrix(head)
 	head.AddStages()
@@ -591,15 +591,15 @@ func TestStageDescriptions(t *testing.T) {
 	m := layouts()
 	text := func(s string) Text { return Text{{Text: s}} }
 	for i := range m.Tests {
-		switch c := &m.Tests[i]; c.Name {
-		case "parse":
+		switch c := &m.Tests[i]; c.ID {
+		case goID("parse"):
 			c.Outputs = []Output{{Pattern: "parsed.txt", Description: text("Each formula, parsed.")}, {Pattern: "error.txt", Description: text("What doesn't parse.")}}
-		case "layout":
+		case goID("layout"):
 			// A product declaration describes a product's file, and an
 			// output declaration of the same pattern none of it.
 			c.Outputs = []Output{{Pattern: "grid.txt", Description: text("Not the product's.")}}
 			c.ProductFiles = []Output{{Pattern: "grid.txt", Description: text("The grid, a name a line.")}}
-		case "format":
+		case goID("format"):
 			// Two patterns match formulas.txt, so no declaration decides it.
 			c.Outputs = []Output{{Pattern: "formulas.txt", Description: text("The formulas.")}, {Pattern: "*.txt", Description: text("Any text.")}}
 		}
@@ -614,22 +614,22 @@ func TestStageDescriptions(t *testing.T) {
 		}
 	}
 	want := map[string]string{
-		"sheet/divide in sheet/A1":                          "",
-		"sheet/divide in sheet/B1":                          "",
-		"sheet/divide in sheet/C1":                          "",
-		"sheet/divide out/parse parsed.txt":                 "Each formula, parsed.",
-		"sheet/divide via/layout grid.txt":                  "The grid, a name a line.",
-		"sheet/divide out/format formulas.txt":              "",
-		"sheet/divide out/render page.txt":                  "",
-		"sheet/divide/variant/wide in sheet/A1":             "",
-		"sheet/divide/variant/wide in sheet/B1":             "",
-		"sheet/divide/variant/wide in sheet/C1":             "",
-		"sheet/divide/variant/wide variant/wide sheet/A1":   "",
-		"sheet/divide/variant/wide variant/wide sheet/B1":   "",
-		"sheet/divide/variant/wide variant/wide sheet/C1":   "",
-		"sheet/divide/variant/wide variant/wide sheet/D1":   "",
-		"sheet/divide/variant/wide out/parse error.txt":     "What doesn't parse.",
-		"sheet/divide/variant/wide out/format formulas.txt": "",
+		"sheet/divide in sheet/A1":                             "",
+		"sheet/divide in sheet/B1":                             "",
+		"sheet/divide in sheet/C1":                             "",
+		"sheet/divide out/parse/go parsed.txt":                 "Each formula, parsed.",
+		"sheet/divide via/layout/go grid.txt":                  "The grid, a name a line.",
+		"sheet/divide out/format/go formulas.txt":              "",
+		"sheet/divide out/render/go page.txt":                  "",
+		"sheet/divide/variant/wide in sheet/A1":                "",
+		"sheet/divide/variant/wide in sheet/B1":                "",
+		"sheet/divide/variant/wide in sheet/C1":                "",
+		"sheet/divide/variant/wide variant/wide sheet/A1":      "",
+		"sheet/divide/variant/wide variant/wide sheet/B1":      "",
+		"sheet/divide/variant/wide variant/wide sheet/C1":      "",
+		"sheet/divide/variant/wide variant/wide sheet/D1":      "",
+		"sheet/divide/variant/wide out/parse/go error.txt":     "What doesn't parse.",
+		"sheet/divide/variant/wide out/format/go formulas.txt": "",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the stages' files' descriptions\n got %v\nwant %v", got, want)

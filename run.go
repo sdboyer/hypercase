@@ -610,7 +610,7 @@ func (r *runner) planCorpus(t *testing.T, p *plan) []plannedArchive {
 
 // anInput is one input: an archive's base, or one of its variants.
 type anInput struct {
-	name    string // <corpus>/<archive>, then /variant/<name> or /perturbation/<name> for a variant
+	name    string // <corpus>/<archive>, then /variant/<name> or /perturbation/<name>/<lang> for a variant
 	archive string // the archive's name
 	path    string // the archive's file
 	id      archive.InputID
@@ -651,7 +651,7 @@ func (c *anInput) inputsAt() string {
 // newInput makes an input of an archive, with no input view yet.
 func (r *runner) newInput(p *plan, pc plannedArchive, id archive.InputID, about []byte, gapsAt string, flaws []string, gaps []archive.Gap) *anInput {
 	return &anInput{
-		name:     archive.NewCaseID(p.root.dir, pc.name, id, "").String(),
+		name:     archive.NewCaseID(p.root.dir, pc.name, id, archive.TestID{}).String(),
 		archive:  pc.name,
 		path:     pc.path,
 		id:       id,
@@ -691,7 +691,7 @@ func (c *anInput) setView(r *runner, p *plan, from *origin, tb testing.TB) {
 // base's that names the perturbation.
 func (c *anInput) gap(test string) (archive.Gap, bool) {
 	for _, g := range c.gaps {
-		if g.Test == test {
+		if g.Test == testID(test) {
 			return g, true
 		}
 	}
@@ -718,7 +718,7 @@ func (c *anInput) mark(test string, out *called) (archive.Gap, bool) {
 	if out == nil || out.t == nil {
 		c.byPanic[test] = false
 		want, ok := c.a.Section(c.base.out(test, failureFile))
-		return g, ok && casemarks.CommitsFailure(c.a, c.id, test, want)
+		return g, ok && casemarks.CommitsFailure(c.a, c.id, testID(test), want)
 	}
 	want, ok := c.base.failure(test)
 	shares := ok && out.t.failed && bytes.Equal(out.t.failure(), want)
@@ -763,17 +763,17 @@ var baseGaps = archive.InputID{}.Section(archive.Gaps).String()
 
 // outDir is the prefix of a test's files in the input, which a message
 // names them under.
-func (c *anInput) outDir(test string) string { return c.id.OutDir(test) }
+func (c *anInput) outDir(test string) string { return c.id.OutDir(testID(test)) }
 
 // out names one of a test's files in the input.
-func (c *anInput) out(test, p string) string { return c.id.Out(test, p).String() }
+func (c *anInput) out(test, p string) string { return c.id.Out(testID(test), p).String() }
 
 // via names one of a file converter's product's files in the input.
-func (c *anInput) via(l *converter, p string) string { return c.id.Via(l.name, p).String() }
+func (c *anInput) via(l *converter, p string) string { return c.id.Via(testID(l.name), p).String() }
 
 // goldens returns a test's committed files, by path under its directory.
 func (c *anInput) goldens(test string) map[string][]byte {
-	return committedUnder(c.a, c.id.OutDir(test))
+	return committedUnder(c.a, c.id.OutDir(testID(test)))
 }
 
 func (c *anInput) header() string {
@@ -790,11 +790,11 @@ var reverseCases bool
 // to the archive, at once.
 func (r *runner) runArchive(t *testing.T, p *plan, pc plannedArchive) {
 	var gaps, shared []archive.Gap
-	for _, g := range pc.a.Gaps() {
+	for _, g := range ownGaps(pc.a.Gaps()) {
 		switch {
 		case g.Variants:
 			shared = append(shared, g)
-		case g.Perturbation == "":
+		case g.Perturbation.IsBase():
 			gaps = append(gaps, g)
 		}
 	}
@@ -839,28 +839,29 @@ func (r *runner) markedNone(t *testing.T, p *plan, pc plannedArchive, base *anIn
 	}
 	var ns notes
 	for _, g := range shared {
-		if !slices.ContainsFunc(p.tests, func(test *aTest) bool { return test.name == g.Test }) || len(hand) < n {
+		name := g.Test.Name()
+		if !slices.ContainsFunc(p.tests, func(test *aTest) bool { return test.name == name }) || len(hand) < n {
 			continue
 		}
 		judged, marked := true, false
 		for _, c := range hand {
-			judged = judged && c.judged[g.Test]
-			marked = marked || c.byShared[g.Test]
+			judged = judged && c.judged[name]
+			marked = marked || c.byShared[name]
 		}
 		if !judged || marked {
 			continue
 		}
 		why, advice := fmt.Sprintf("no hand-written variant's case of %s that the variant's own gaps don't mark fails with the base's failure", g.Test), "If no variant shares the base's gap, remove the line."
-		_, failed := base.failure(g.Test)
+		_, failed := base.failure(name)
 		switch {
-		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { return c.byPanic[g.Test] }):
+		case failed && slices.ContainsFunc(hand, func(c *anInput) bool { return c.byPanic[name] }):
 			why, advice = fmt.Sprintf("each hand-written variant's case of %s that fails with the base's failure panicked too, and the line marks no case that panicked", g.Test), "Fix what panics, or give each such variant a gap of its own, and remove this one."
 		case failed:
-		case !base.judged[g.Test]:
+		case !base.judged[name]:
 			why, advice = fmt.Sprintf("the base's case of %s commits no failure, and this run left it out", g.Test), "Run the base's case too, to learn why."
-		case !base.ran[g.Test]:
+		case !base.ran[name]:
 			why, advice = fmt.Sprintf("the base's case of %s ran nothing, and commits no failure", g.Test), "Fix what keeps the base's case from running, or remove the line."
-		case base.panics[g.Test]:
+		case base.panics[name]:
 			why, advice = fmt.Sprintf("the base's case of %s panicked without failing, and the line matches only a failure", g.Test), "Give each variant that panics as the base does a gap of its own, and remove this one."
 		default:
 			why, advice = fmt.Sprintf("the base's case of %s has no failure", g.Test), "If the gap is closed, remove the line."
@@ -904,7 +905,7 @@ func (r *runner) runCases(t *testing.T, c *anInput, tests []*aTest, w *archiveWr
 				w.verdicts = append(w.verdicts, c.out(test.name, failureFile))
 			}
 			if res.via {
-				w.replaceProduct(c.id, test.converter.name, res.product)
+				w.replaceProduct(c.id, testID(test.converter.name), res.product)
 			}
 		}
 	}
@@ -917,34 +918,35 @@ func (r *runner) runCases(t *testing.T, c *anInput, tests []*aTest, w *archiveWr
 // cases it writes with none, which it removes.
 type archiveWrites struct {
 	set      map[string][]byte
-	replace  []string  // perturbations' names
-	products []product // the products it replaces
-	verdicts []string  // failure files' sections
+	replace  []archive.InputID // perturbations' variants
+	products []product         // the products it replaces
+	verdicts []string          // failure files' sections
 }
 
 // A product is a file converter's product in one input: the sections of
-// the input's via/<converter>/.
+// the input's via/<converter>/<lang>/.
 type product struct {
 	in        archive.InputID
-	converter string
+	converter archive.TestID
 }
 
-// replaceInputs replaces a perturbation's inputs, its in/ and delete, and its
-// declined section, with the given sections: a file it no longer makes is
-// removed, and so is the declined section of a perturbation that makes its
-// variant, or the inputs of one that declines the base.
-func (w *archiveWrites) replaceInputs(name string, sections []archive.Section) {
-	w.replace = append(w.replace, name)
+// replaceInputs replaces the inputs of a perturbation's variant, its in/
+// and delete, and its declined section, with the given sections: a file it
+// no longer makes is removed, and so is the declined section of a
+// perturbation that makes its variant, or the inputs of one that declines
+// the base.
+func (w *archiveWrites) replaceInputs(variant archive.InputID, sections []archive.Section) {
+	w.replace = append(w.replace, variant)
 	for _, s := range sections {
 		w.set[s.Name] = s.Data
 	}
 }
 
 // replaceProduct replaces a file converter's product in one input, the
-// sections of its via/<converter>/, with the given files, by their paths in
-// the product: a file it no longer makes is removed, and so is every file,
-// for a converter with no product.
-func (w *archiveWrites) replaceProduct(in archive.InputID, converter string, files map[string][]byte) {
+// sections of its via/<converter>/<lang>/, with the given files, by their
+// paths in the product: a file it no longer makes is removed, and so is
+// every file, for a converter with no product.
+func (w *archiveWrites) replaceProduct(in archive.InputID, converter archive.TestID, files map[string][]byte) {
 	w.products = append(w.products, product{in, converter})
 	for p, data := range files {
 		w.set[in.Via(converter, p).String()] = data
@@ -965,7 +967,7 @@ func (w *archiveWrites) replaced(section string) bool {
 		return true
 	}
 	in := m.Input()
-	if in.Kind() != archive.Perturbation || !slices.Contains(w.replace, in.Name()) {
+	if in.Kind() != archive.Perturbation || !slices.Contains(w.replace, in) {
 		return false
 	}
 	return m.Top() == archive.In || m.Top() == archive.Delete || m.Top() == archive.Declined
@@ -1032,7 +1034,7 @@ type caseResult struct {
 	fate     updateFate
 	ran      bool
 	writable bool              // whether an update writes the case's files
-	files    map[string][]byte // the case's outputs, by path under out/<test>/
+	files    map[string][]byte // the case's outputs, by path under out/<test>/<lang>/
 	// upgrade records that files are only the framework's files a known
 	// gap lacks, which an update adds, changing nothing the case has.
 	upgrade bool
@@ -1043,7 +1045,7 @@ type caseResult struct {
 	onValue bool
 	origin  *origin
 	// via records that an update that writes the case replaces its file
-	// converter's product, under via/<test>/, with product: the files of
+	// converter's product, under via/<test>/<lang>/, with product: the files of
 	// the product, by path in it, or none, for a converter with no product.
 	via     bool
 	product map[string][]byte
@@ -1356,7 +1358,7 @@ func (r *runner) runCase(t *testing.T, c *anInput, test *aTest, res *caseResult)
 			var cl closing
 			cl.advice = "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
 			if fileConverter {
-				cl.advice = fmt.Sprintf("If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under %s and %s.", c.outDir(test.name), c.id.ViaDir(test.converter.name))
+				cl.advice = fmt.Sprintf("If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under %s and %s.", c.outDir(test.name), c.id.ViaDir(testID(test.converter.name)))
 			}
 			if !couldWrite {
 				cl = closing{"Fix the problems above.", claims{Nothing: true, MarkedWithFiles: true}}
@@ -1494,8 +1496,8 @@ func (r *runner) bare() *runner {
 }
 
 // caseFiles is what an input commits for a test's case: its files, by path
-// under out/<test>/, and a file converter's product, by path under
-// via/<test>/, which is nil for any other test.
+// under out/<test>/<lang>/, and a file converter's product, by path under
+// via/<test>/<lang>/, which is nil for any other test.
 type caseFiles struct{ goldens, product map[string][]byte }
 
 // committed reads what the input commits for a test's case.
@@ -1516,12 +1518,12 @@ func (cf caseFiles) markedWithFiles(marked bool) bool {
 // product returns a file converter's committed product in the input, by
 // path in it.
 func (c *anInput) product(l *converter) map[string][]byte {
-	return committedUnder(c.a, c.id.ViaDir(l.name))
+	return committedUnder(c.a, c.id.ViaDir(testID(l.name)))
 }
 
 // committedUnder returns the sections an archive the check passes commits
-// under dir, one test's out/<test>/ or one file converter's
-// via/<converter>/ in an input, as [archive.InputID.OutDir] and
+// under dir, one test's out/<test>/<lang>/ or one file converter's
+// via/<converter>/<lang>/ in an input, as [archive.InputID.OutDir] and
 // [archive.InputID.ViaDir] write it, by their paths below it. It runs for
 // each case, often more than once, over every section of the archive, so
 // it matches each name by the directory, and takes none apart.
@@ -1636,7 +1638,7 @@ func lacks(sections []string) string {
 
 // gapDiffs says how the files a known gap's run made, got, differ from its
 // committed ones, each named by its path under dir: its files under
-// out/<test>/, or a file converter's product under via/<converter>/. A path
+// out/<test>/<lang>/, or a file converter's product under via/<converter>/<lang>/. A path
 // that unjudged holds is left out, and so is a framework file every case
 // that ran has, which the upgrade adds when the case lacks it. No product
 // file is one: each is in a tree.
@@ -2145,7 +2147,7 @@ func (r *runner) compareFile(ns *notes, kind noteKind, name string, golden []byt
 }
 
 // compareProduct compares a file converter's product with the one the input
-// commits, under via/<converter>/, in a normal run, as compare does a
+// commits, under via/<converter>/<lang>/, in a normal run, as compare does a
 // case's files with its goldens. An update that writes the converter's case
 // replaces the committed product whole, so a committed file the converter
 // doesn't make is no orphan: the update removes it.

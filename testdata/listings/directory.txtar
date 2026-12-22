@@ -4,15 +4,15 @@ with an archive in it.
 An archive.
 -- in/dir/old/b.txtar --
 An old archive.
--- out/listing/inputs --
+-- out/listing/go/inputs --
 listing.txt
   all inputs
--- out/listing/listing.txt --
+-- out/listing/go/listing.txt --
 outside an update:
   refused: dir/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
   Move it out of the corpus's directory, or delete it.
 during an update:
   refused: dir/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
   Move it out of the corpus's directory, or delete it.
--- out/listing/outcome --
+-- out/listing/go/outcome --
 passed

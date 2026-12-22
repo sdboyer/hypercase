@@ -42,19 +42,19 @@ FAIL
 $ cat testdata/script/cycle.txtar
 -- in/resolve/error --
 A1 -> B1 -> A1: cycle
--- out/calc/inputs --
--- out/calc/outcome --
+-- out/calc/go/inputs --
+-- out/calc/go/outcome --
 passed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/format/inputs --
+-- out/format/go/inputs --
 trail.txt
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/format/trail.txt --
+-- out/format/go/trail.txt --
 parse
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
 $ edit testdata/script/cycle.txtar  # a person describes the input
 $ go test  # ladder
@@ -100,7 +100,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
             --- PASS: TestCorpus/script/cycle/resolve
 PASS
 $ go test  # ladder
-    script/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/cycle.txtar, out/resolve/error.txt, records the error.
+    script/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/cycle.txtar, out/resolve/go/error.txt, records the error.
     what ran, in order:
         calc ran on cycle
         parse ran on cycle

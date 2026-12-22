@@ -1,10 +1,10 @@
 A script every test reads.
 -- in/calc/out/values.txt --
 calc 1
--- out/calc/inputs --
+-- out/calc/go/inputs --
 values.txt
   in/calc/out/values.txt
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/values.txt --
+-- out/calc/go/values.txt --
 calc 1

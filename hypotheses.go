@@ -318,7 +318,7 @@ type hypothesisInput struct {
 	stated  Polarity
 	pred    *classification // nil where no predicate reaches the input
 	path    []string        // the predicate's converters, nearest it first
-	cases   map[string]Case
+	cases   map[archive.TestID]Case
 	pol     Polarity
 	sources string // where pol came from, as a finding says
 }
@@ -339,14 +339,14 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	var inputs []*hypothesisInput
 	byName := map[string]*hypothesisInput{}
 	var ended []string // the inputs whose subtests ran and ended before the predicate
-	tests := map[string][]Case{}
+	tests := map[archive.TestID][]Case{}
 	for _, c := range cases {
 		name := c.inputName()
 		in := byName[name]
 		if in == nil {
-			in = &hypothesisInput{name: name, typ: c.Type, cases: map[string]Case{}}
+			in = &hypothesisInput{name: name, typ: c.Type, cases: map[archive.TestID]Case{}}
 			if !c.Input.IsBase() {
-				in.base = archive.NewCaseID(c.Type, c.Archive, archive.InputID{}, "").String()
+				in.base = archive.NewCaseID(c.Type, c.Archive, archive.InputID{}, archive.TestID{}).String()
 			}
 			for _, st := range c.stated {
 				if st.Property == h.property.Name {
@@ -419,14 +419,14 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	ownUnknown := false
 	for _, p := range h.predictions {
 		own := r.registers(p.test)
-		cs, ok := tests[p.test]
+		cs, ok := tests[testID(p.test)]
 		if !ok {
 			unknown = append(unknown, p.test)
 			ownUnknown = ownUnknown || own
 			continue
 		}
 		for _, o := range []*archive.Outcome{p.p, p.antiP} {
-			if o == nil || o.State != archive.Stopped || slices.ContainsFunc(cs, func(c Case) bool { return slices.Contains(c.Path, o.Detail) }) {
+			if o == nil || o.State != archive.Stopped || slices.ContainsFunc(cs, func(c Case) bool { return slices.Contains(c.Path, archive.NewTestID(o.Detail, c.Test.Lang())) }) {
 				continue
 			}
 			f := hypothesisFault{fmt.Sprintf("it predicts %q of %s, and %s is on none of %s's paths", predicted(*o), p.test, o.Detail, p.test), !own}
@@ -520,7 +520,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 	}
 	for _, p := range h.predictions {
 		for _, in := range inputs {
-			c, ok := in.cases[p.test]
+			c, ok := in.cases[testID(p.test)]
 			if !ok {
 				continue
 			}
@@ -538,7 +538,7 @@ func (r *runner) evaluateHypothesis(h *hypothesis, cases []Case, uncovered func(
 			if base == nil || !opposite(base.pol, in.pol) {
 				continue
 			}
-			bc, ok := base.cases[p.test]
+			bc, ok := base.cases[testID(p.test)]
 			if !ok || (bc.Outcome.State != "" && c.Outcome.State != "" && sameOutcome(bc.Outcome, c.Outcome)) {
 				continue
 			}
@@ -557,7 +557,7 @@ func polarityText(in *hypothesisInput) string {
 	}
 	if in.pred != nil && in.pred.stopped != "" {
 		s += "; converting stopped at " + in.pred.stopped + " before the predicate"
-		if c, ok := in.cases[in.pred.stopped]; ok && c.Gap != "" {
+		if c, ok := in.cases[testID(in.pred.stopped)]; ok && c.Gap != "" {
 			s += " (known gap: " + in.name + " " + in.pred.stopped + ")"
 		}
 	}
@@ -609,10 +609,10 @@ func committed(c Case) string {
 func gapNote(in *hypothesisInput, c Case) string {
 	switch {
 	case c.Gap != "":
-		return " (known gap: " + in.name + " " + c.Test + ")"
+		return " (known gap: " + in.name + " " + c.Test.Name() + ")"
 	case c.Outcome.State == archive.Stopped:
-		if l, ok := in.cases[c.Outcome.Detail]; ok && l.Gap != "" {
-			return " (known gap: " + in.name + " " + l.Test + ")"
+		if l, ok := in.cases[archive.NewTestID(c.Outcome.Detail, c.Test.Lang())]; ok && l.Gap != "" {
+			return " (known gap: " + in.name + " " + l.Test.Name() + ")"
 		}
 	}
 	return ""

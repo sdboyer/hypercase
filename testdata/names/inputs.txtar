@@ -1,49 +1,66 @@
 The names of an archive's inputs, as a case's name and the report write
 them after the archive's: the base's, which is empty, a hand-written
-variant's and a perturbation's; and names that name no input.
+variant's, and a perturbation's variant's, which Go's hypercase made or
+Rust's; and names that name no input.
 -- in/names/inputs --
 ""
 "variant/cycle"
-"perturbation/looped"
+"perturbation/looped/go"
+"perturbation/looped/rust"
 "variant"
 "variant/"
 "variant/cycle/"
 "variant/cycle/about"
 "variant/Cycle"
+"variant/cycle/go"
 "perturbation/"
-"perturbation/looped/in/sheet/A1"
+"perturbation/looped"
+"perturbation/looped/"
+"perturbation/looped/Go"
+"perturbation/looped/go/in/sheet/A1"
 "in/sheet/A1"
 "base"
--- out/names/inputs --
+-- out/names/go/inputs --
 inputs.txt
   all inputs
--- out/names/inputs.txt --
+-- out/names/go/inputs.txt --
 ""
   input: the base
   prefix: ""
 "variant/cycle"
   input: the variant cycle
   prefix: "variant/cycle/"
-"perturbation/looped"
-  input: the perturbation looped
-  prefix: "perturbation/looped/"
+"perturbation/looped/go"
+  input: the perturbation looped, made by the go hypercase
+  prefix: "perturbation/looped/go/"
+"perturbation/looped/rust"
+  input: the perturbation looped, made by the rust hypercase
+  prefix: "perturbation/looped/rust/"
 "variant"
-  refused: "variant" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+  refused: "variant" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
 "variant/"
   refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
 "variant/cycle/"
-  refused: "variant/cycle/" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+  refused: "variant/cycle/" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
 "variant/cycle/about"
-  refused: "variant/cycle/about" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+  refused: "variant/cycle/about" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
 "variant/Cycle"
   refused: the variant's name, "Cycle", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"variant/cycle/go"
+  refused: "variant/cycle/go" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
 "perturbation/"
-  refused: the variant's name, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
-"perturbation/looped/in/sheet/A1"
-  refused: "perturbation/looped/in/sheet/A1" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+  refused: "perturbation/" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
+"perturbation/looped"
+  refused: "perturbation/looped" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
+"perturbation/looped/"
+  refused: the variant's language, "", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/looped/Go"
+  refused: the variant's language, "Go", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter
+"perturbation/looped/go/in/sheet/A1"
+  refused: "perturbation/looped/go/in/sheet/A1" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
 "in/sheet/A1"
-  refused: "in/sheet/A1" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
+  refused: "in/sheet/A1" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
 "base"
-  refused: "base" names no input: an input is the base, named "", or a variant, named variant/<name> or perturbation/<name>
--- out/names/outcome --
+  refused: "base" names no input: an input is the base, named "", a hand-written variant, named variant/<name>, or a perturbation's variant, named perturbation/<name>/<lang>
+-- out/names/go/outcome --
 passed

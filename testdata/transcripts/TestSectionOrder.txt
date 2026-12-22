@@ -26,16 +26,16 @@ The goldens are out of name order.
 a
 -- in/do/out/b.txt --
 b
--- out/echo/a.txt --
+-- out/echo/go/a.txt --
 a
--- out/echo/b.txt --
+-- out/echo/go/b.txt --
 b
--- out/echo/inputs --
+-- out/echo/go/inputs --
 a.txt
   in/do/out/a.txt
 b.txt
   in/do/out/b.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
 $ cat testdata/script/between.txtar
 A golden sits between two inputs.
@@ -43,16 +43,16 @@ A golden sits between two inputs.
 a
 -- in/do/out/b.txt --
 b
--- out/echo/a.txt --
+-- out/echo/go/a.txt --
 a
--- out/echo/b.txt --
+-- out/echo/go/b.txt --
 b
--- out/echo/inputs --
+-- out/echo/go/inputs --
 a.txt
   in/do/out/a.txt
 b.txt
   in/do/out/b.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # echo
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...

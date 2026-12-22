@@ -2,67 +2,67 @@ A1 is a negative number.
 -- in/sheet/A1 --
 -3
 -- gaps --
-parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
-calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
-variant/* parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
-variant/* calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
-perturbation/renamed parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
-perturbation/renamed calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/calc/error.txt --
+parse/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+calc/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+variant/* parse/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+variant/* calc/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+perturbation/renamed/go parse/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+perturbation/renamed/go calc/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+-- out/calc/go/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
--- out/calc/failure --
+-- out/calc/go/failure --
 calc failed: A1: unexpected "-"
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 failed
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/go/outcome --
 stopped parse
--- out/parse/error.txt --
+-- out/parse/go/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
--- out/parse/failure --
+-- out/parse/go/failure --
 can't parse the sheet: A1: unexpected "-"
--- out/parse/inputs --
+-- out/parse/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/parse/outcome --
+-- out/parse/go/outcome --
 failed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse
 -- variant/doubled/about --
 B1 is twice A1, so a formula refers to the negative number.
 -- variant/doubled/in/sheet/B1 --
 =A1*2
--- variant/doubled/out/calc/error.txt --
+-- variant/doubled/out/calc/go/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
--- variant/doubled/out/calc/failure --
+-- variant/doubled/out/calc/go/failure --
 calc failed: A1: unexpected "-"
--- variant/doubled/out/calc/inputs --
+-- variant/doubled/out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- variant/doubled/out/calc/outcome --
+-- variant/doubled/out/calc/go/outcome --
 failed
--- variant/doubled/out/evaluate/outcome --
+-- variant/doubled/out/evaluate/go/outcome --
 stopped parse
--- variant/doubled/out/format/outcome --
+-- variant/doubled/out/format/go/outcome --
 stopped parse
--- variant/doubled/out/parse/error.txt --
+-- variant/doubled/out/parse/go/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
--- variant/doubled/out/parse/failure --
+-- variant/doubled/out/parse/go/failure --
 can't parse the sheet: A1: unexpected "-"
--- variant/doubled/out/parse/inputs --
+-- variant/doubled/out/parse/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- variant/doubled/out/parse/outcome --
+-- variant/doubled/out/parse/go/outcome --
 failed
--- variant/doubled/out/resolve/outcome --
+-- variant/doubled/out/resolve/go/outcome --
 stopped parse
 -- variant/summed/about --
 C1 adds A1 to B1, which is 4.
@@ -70,91 +70,91 @@ C1 adds A1 to B1, which is 4.
 4
 -- variant/summed/in/sheet/C1 --
 =A1+B1
--- variant/summed/out/calc/error.txt --
+-- variant/summed/out/calc/go/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
--- variant/summed/out/calc/failure --
+-- variant/summed/out/calc/go/failure --
 calc failed: A1: unexpected "-"
--- variant/summed/out/calc/inputs --
+-- variant/summed/out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- variant/summed/out/calc/outcome --
+-- variant/summed/out/calc/go/outcome --
 failed
--- variant/summed/out/evaluate/outcome --
+-- variant/summed/out/evaluate/go/outcome --
 stopped parse
--- variant/summed/out/format/outcome --
+-- variant/summed/out/format/go/outcome --
 stopped parse
--- variant/summed/out/parse/error.txt --
+-- variant/summed/out/parse/go/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
--- variant/summed/out/parse/failure --
+-- variant/summed/out/parse/go/failure --
 can't parse the sheet: A1: unexpected "-"
--- variant/summed/out/parse/inputs --
+-- variant/summed/out/parse/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- variant/summed/out/parse/outcome --
+-- variant/summed/out/parse/go/outcome --
 failed
--- variant/summed/out/resolve/outcome --
+-- variant/summed/out/resolve/go/outcome --
 stopped parse
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/out/calc/error.txt --
+-- perturbation/looped/go/out/calc/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/calc/inputs --
+-- perturbation/looped/go/out/calc/go/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/calc/outcome --
+  perturbation/looped/go/in/sheet/A1:1-1
+-- perturbation/looped/go/out/calc/go/outcome --
 passed
 reads circular
--- perturbation/looped/out/evaluate/outcome --
+-- perturbation/looped/go/out/evaluate/go/outcome --
 stopped resolve
--- perturbation/looped/out/format/formulas.txt --
+-- perturbation/looped/go/out/format/go/formulas.txt --
 A1 =A1
--- perturbation/looped/out/format/inputs --
+-- perturbation/looped/go/out/format/go/inputs --
 formulas.txt
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/out/format/outcome --
+  perturbation/looped/go/in/sheet/A1
+-- perturbation/looped/go/out/format/go/outcome --
 passed
--- perturbation/looped/out/parse/inputs --
--- perturbation/looped/out/parse/outcome --
+-- perturbation/looped/go/out/parse/go/inputs --
+-- perturbation/looped/go/out/parse/go/outcome --
 passed
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/resolve/inputs --
+-- perturbation/looped/go/out/resolve/go/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/resolve/outcome --
+  perturbation/looped/go/in/sheet/A1:1-1
+-- perturbation/looped/go/out/resolve/go/outcome --
 passed
 reads circular
--- perturbation/renamed/in/sheet/A2 --
+-- perturbation/renamed/go/in/sheet/A2 --
 -3
--- perturbation/renamed/delete --
+-- perturbation/renamed/go/delete --
 sheet/A1
--- perturbation/renamed/out/calc/error.txt --
+-- perturbation/renamed/go/out/calc/go/error.txt --
 A2: unexpected "-"
   sheet/A2:1: -3
--- perturbation/renamed/out/calc/failure --
+-- perturbation/renamed/go/out/calc/go/failure --
 calc failed: A2: unexpected "-"
--- perturbation/renamed/out/calc/inputs --
+-- perturbation/renamed/go/out/calc/go/inputs --
 error.txt
-  perturbation/renamed/in/sheet/A2:1-1
--- perturbation/renamed/out/calc/outcome --
+  perturbation/renamed/go/in/sheet/A2:1-1
+-- perturbation/renamed/go/out/calc/go/outcome --
 failed
--- perturbation/renamed/out/evaluate/outcome --
+-- perturbation/renamed/go/out/evaluate/go/outcome --
 stopped parse
--- perturbation/renamed/out/format/outcome --
+-- perturbation/renamed/go/out/format/go/outcome --
 stopped parse
--- perturbation/renamed/out/parse/error.txt --
+-- perturbation/renamed/go/out/parse/go/error.txt --
 A2: unexpected "-"
   sheet/A2:1: -3
--- perturbation/renamed/out/parse/failure --
+-- perturbation/renamed/go/out/parse/go/failure --
 can't parse the sheet: A2: unexpected "-"
--- perturbation/renamed/out/parse/inputs --
+-- perturbation/renamed/go/out/parse/go/inputs --
 error.txt
-  perturbation/renamed/in/sheet/A2:1-1
--- perturbation/renamed/out/parse/outcome --
+  perturbation/renamed/go/in/sheet/A2:1-1
+-- perturbation/renamed/go/out/parse/go/outcome --
 failed
--- perturbation/renamed/out/resolve/outcome --
+-- perturbation/renamed/go/out/resolve/go/outcome --
 stopped parse

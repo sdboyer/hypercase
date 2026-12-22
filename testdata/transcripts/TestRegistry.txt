@@ -6,7 +6,8 @@ $ go test  # echo
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 16,
+  "format": 17,
+  "lang": "go",
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -145,9 +146,9 @@ $ go test  # echo-shout
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     script/twice: A1 is twice B1.
         shout: Does what the input's shout/ tree says.
-        out/shout/inputs has no golden.
+        out/shout/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/shout/outcome has no golden.
+        out/shout/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
 --- FAIL: TestCorpus
     --- FAIL: TestCorpus/script
@@ -275,7 +276,8 @@ $ go test  # echo-shout-checks
 PASS
 $ cat testdata/hypercase.json
 {
-  "format": 16,
+  "format": 17,
+  "lang": "go",
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,

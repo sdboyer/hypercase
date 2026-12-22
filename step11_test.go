@@ -67,9 +67,9 @@ func TestInputsRequired(t *testing.T) {
 			"the suite echo declares the output error.txt with no Inputs.\nState where its files come from: decl.FromPositions, which takes its ranges from where the error points, through the project's Positions, or decl.AllInputs.",
 			"the suite echo declares the output e* with no Inputs, and the pattern matches error.txt.\nState decl.AllInputs, or change the pattern so it doesn't match error.txt and declare error.txt on its own, with decl.FromPositions or decl.AllInputs, and the rest with a decl.InputsFunc or decl.AllInputs.",
 		}
-		s.edit("testdata/script/twice.txtar", "echo's outputs, for the update to write", drop("out/echo/"))
+		s.edit("testdata/script/twice.txtar", "echo's outputs, for the update to write", drop("out/echo/go/"))
 		s.fails(s.update("inputs-none-suite"), want...)
-		s.hasSections("testdata/script/twice.txtar", map[string]string{"out/echo/outcome": "passed\n", "out/echo/values.txt": "A1 6\nB1 3\n"}, "out/echo/inputs")
+		s.hasSections("testdata/script/twice.txtar", map[string]string{"out/echo/go/outcome": "passed\n", "out/echo/go/values.txt": "A1 6\nB1 3\n"}, "out/echo/go/inputs")
 		s.fails(s.normal("inputs-none-suite"), want...)
 		s.done()
 	})
@@ -79,11 +79,11 @@ func TestInputsRequired(t *testing.T) {
 		want := "the suite echo declares the output values.txt with no Inputs."
 		const twice = "testdata/script/twice.txtar"
 		s.edit(twice, "echo's values.txt, for the update to write, beside the inputs file of an older map", func(a *archive.Archive) {
-			drop("out/echo/values.txt")(a)
-			set("out/echo/inputs", "values.txt\n  in/do/out/values.txt:1-1\n")(a)
+			drop("out/echo/go/values.txt")(a)
+			set("out/echo/go/inputs", "values.txt\n  in/do/out/values.txt:1-1\n")(a)
 		})
 		s.fails(s.update("inputs-none-suite"), want)
-		s.hasSections(twice, map[string]string{"out/echo/values.txt": "A1 6\nB1 3\n", "out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n"})
+		s.hasSections(twice, map[string]string{"out/echo/go/values.txt": "A1 6\nB1 3\n", "out/echo/go/inputs": "values.txt\n  in/do/out/values.txt:1-1\n"})
 		s.fails(s.normal("inputs-none-suite"), want)
 		s.done()
 	})
@@ -97,10 +97,10 @@ func TestInputsRequired(t *testing.T) {
 		const x, noisy = "testdata/script/x.txtar", "testdata/script/noisy.txtar"
 		s.write(noisy, []byte("parse writes to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- in/evaluate/out/values.txt --\nevaluate 2\n-- in/outline/out/values.txt --\noutline 2\n"), "an input whose parse case has a file of a declaration that states nothing")
 		s.fails(s.update("inputs-none-converter-a"), want...)
-		s.hasSections(noisy, map[string]string{"out/parse/stderr.txt": "parse: a warning\n", "out/evaluate/values.txt": "evaluate 2\n", "out/evaluate/inputs": "values.txt\n"}, "out/parse/inputs")
-		s.hasSections(x, map[string]string{"out/parse/inputs": "", "out/evaluate/values.txt": "evaluate 1\n", "out/evaluate/inputs": "values.txt\n"})
+		s.hasSections(noisy, map[string]string{"out/parse/go/stderr.txt": "parse: a warning\n", "out/evaluate/go/values.txt": "evaluate 2\n", "out/evaluate/go/inputs": "values.txt\n"}, "out/parse/go/inputs")
+		s.hasSections(x, map[string]string{"out/parse/go/inputs": "", "out/evaluate/go/values.txt": "evaluate 1\n", "out/evaluate/go/inputs": "values.txt\n"})
 		s.fails(s.run("b", "inputs-none-converter-b", true), want...)
-		s.hasSections(x, map[string]string{"out/outline/values.txt": "outline 1\n", "out/outline/inputs": "values.txt\n"})
+		s.hasSections(x, map[string]string{"out/outline/go/values.txt": "outline 1\n", "out/outline/go/inputs": "values.txt\n"})
 		s.fails(s.normal("inputs-none-converter-a"), want...)
 		s.fails(s.run("b", "inputs-none-converter-b", false), want...)
 		s.done()
@@ -113,9 +113,9 @@ func TestInputsRequired(t *testing.T) {
 		}
 		const prices = "testdata/export/prices.txtar"
 		s.fails(s.update("inputs-none-product-a"), want...)
-		s.hasSections(prices, map[string]string{"via/import/quote/A1": "3\n", "out/parse/inputs": ""}, "out/import/inputs")
+		s.hasSections(prices, map[string]string{"via/import/go/quote/A1": "3\n", "out/parse/go/inputs": ""}, "out/import/go/inputs")
 		s.fails(s.run("b", "inputs-none-product-b", true), want...)
-		s.hasSections(prices, map[string]string{"out/list/files.txt": "3 files\n", "out/list/inputs": "files.txt\n  via/import/evaluate/out/values.txt\n  via/import/quote/A1\n"})
+		s.hasSections(prices, map[string]string{"out/list/go/files.txt": "3 files\n", "out/list/go/inputs": "files.txt\n  via/import/go/evaluate/out/values.txt\n  via/import/go/quote/A1\n"})
 		s.fails(s.normal("inputs-none-product-a"), want...)
 		s.fails(s.run("b", "inputs-none-product-b", false), want...)
 		s.done()
@@ -126,8 +126,8 @@ func TestInputsRequired(t *testing.T) {
 		want := "the project has no Positions, and the suite calc's error.txt, the suite evaluate's error.txt, the suite format's error.txt, the converter parse's error.txt and the converter resolve's error.txt state decl.FromPositions, which takes error.txt's ranges from it.\nGive the decl.Project its Positions, which finds where an error points, or state decl.AllInputs in place of decl.FromPositions."
 		const fine, both = "testdata/script/fine.txtar", "testdata/script/both.txtar"
 		s.fails(s.update("inputs-no-positions"), want)
-		s.hasSections(fine, map[string]string{"out/calc/values.txt": "calc 1\n", "out/calc/inputs": "values.txt\n"})
-		s.hasSections(both, map[string]string{"out/parse/error.txt": "D1: not a number\n"}, "out/parse/inputs")
+		s.hasSections(fine, map[string]string{"out/calc/go/values.txt": "calc 1\n", "out/calc/go/inputs": "values.txt\n"})
+		s.hasSections(both, map[string]string{"out/parse/go/error.txt": "D1: not a number\n"}, "out/parse/go/inputs")
 		s.fails(s.normal("inputs-no-positions"), want)
 		s.done()
 	})
@@ -145,18 +145,18 @@ func TestInputsFaults(t *testing.T) {
 		t.Parallel()
 		s := newSandbox(t, "basic")
 		const twice = "testdata/script/twice.txtar"
-		s.edit(twice, "echo's outputs, for the update to write", drop("out/echo/"))
+		s.edit(twice, "echo's outputs, for the update to write", drop("out/echo/go/"))
 		faults := []struct{ name, archive, want string }{
 			{"range", "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
-				"The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case."},
+				"The Inputs of echo's output values.txt gave out/echo/go/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case."},
 			{"failing", "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
-				"The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case."},
+				"The Inputs of echo's output values.txt failed on out/echo/go/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case."},
 			{"panicking", "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
-				"The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case."},
+				"The Inputs of echo's output ?.txt panicked on out/echo/go/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case."},
 			{"finder", "A Positions that panics.\n-- in/do/error --\nA1 -> A1: cycle\nat panic the finder panicked\n-- flaws --\ncircular\n",
 				"The project's Positions panicked on echo's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."},
 			{"pointing", "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- flaws --\ncircular\n",
-				"The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case."},
+				"The project's Positions, on echo's error, gave out/echo/go/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case."},
 		}
 		var want []string
 		for _, f := range faults {
@@ -167,7 +167,7 @@ func TestInputsFaults(t *testing.T) {
 		for _, f := range faults {
 			s.same("testdata/script/"+f.name+".txtar", []byte(f.archive))
 		}
-		s.hasSections(twice, map[string]string{"out/echo/outcome": "passed\n", "out/echo/inputs": "values.txt\n  in/do/out/values.txt\n"})
+		s.hasSections(twice, map[string]string{"out/echo/go/outcome": "passed\n", "out/echo/go/inputs": "values.txt\n  in/do/out/values.txt\n"})
 		s.fails(s.normal("judged"), want...)
 		s.done()
 	})
@@ -179,7 +179,7 @@ func TestInputsFaults(t *testing.T) {
 		s.write(finder, data, "an input whose parse case's Positions panics")
 		want := "The project's Positions panicked on parse's error: the finder panicked\n    Fix Positions. An update writes nothing for this case."
 		s.fails(s.update("ladder"), want)
-		s.hasSections(finder, map[string]string{"out/calc/outcome": "passed\nreads malformed\n", "out/resolve/outcome": "stopped parse\n"})
+		s.hasSections(finder, map[string]string{"out/calc/go/outcome": "passed\nreads malformed\n", "out/resolve/go/outcome": "stopped parse\n"})
 		if strings.Contains(string(s.read(finder)), "-- out/parse/") {
 			t.Errorf("the update wrote parse's case, whose Positions panicked")
 		}
@@ -193,7 +193,7 @@ func TestInputsFaults(t *testing.T) {
 		const prices = "testdata/export/prices.txtar"
 		s.edit(prices, "import's map of quote/A1 gives a range past its last line", insert("in/import/ranges/quote/A1", "1 5 import/out/quote/A1\n", "in/import/out/quote/"))
 		before := s.read(prices)
-		want := "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case."
+		want := "The Inputs of import's product file quote/* gave via/import/go/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case."
 		s.fails(s.update("chain"), want)
 		s.same(prices, before)
 		s.fails(s.normal("chain"), want)
@@ -214,31 +214,31 @@ func TestKnownGapInputs(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "gaps")
 	const loop = "testdata/script/missed-loop.txtar"
-	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo A cycle is an error. Waits on sheets#4.\"\n    "
+	const head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo/go A cycle is an error. Waits on sheets#4.\"\n    "
 	before := s.read(loop)
 
-	s.edit(loop, "drop the known gap's inputs, as before inputs files were written", drop("out/echo/inputs"))
-	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
+	s.edit(loop, "drop the known gap's inputs, as before inputs files were written", drop("out/echo/go/inputs"))
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/go/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add it. The update adds the inputs file and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
 	s.edit(loop, "drop the known gap's outcome and inputs, as before outcomes were written", func(a *archive.Archive) {
-		drop("out/echo/inputs")(a)
-		drop("out/echo/outcome")(a)
+		drop("out/echo/go/inputs")(a)
+		drop("out/echo/go/outcome")(a)
 	})
-	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
+	s.fails(s.normal("judged"), head+"Its committed files match the run, and it has no out/echo/go/outcome or out/echo/go/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to add them. The update adds the outcome and the inputs file and changes nothing else.")
 	s.passes(s.update("judged"))
 	s.same(loop, before)
 
 	s.edit(loop, "the code now maps values.txt to its first line alone", insert("in/do/ranges/values.txt", "1 1 do/out/values.txt\n", "flaws"))
 	edited := s.read(loop)
-	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
+	want := head + "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/go/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
 	s.fails(s.normal("judged"), want)
 	s.fails(s.update("judged"), want)
 	s.same(loop, edited)
-	s.edit(loop, "delete the known gap's files", drop("out/echo/"))
+	s.edit(loop, "delete the known gap's files", drop("out/echo/go/"))
 	s.passes(s.update("judged"))
-	s.hasSections(loop, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/outcome": "failed\nreads circular\n"})
+	s.hasSections(loop, map[string]string{"out/echo/go/inputs": "values.txt\n  in/do/out/values.txt:1-1\n", "out/echo/go/outcome": "failed\nreads circular\n"})
 	s.done()
 }
 
@@ -251,17 +251,17 @@ func TestInputsTwoPackages(t *testing.T) {
 	const twice = "testdata/script/twice.txtar"
 	before := s.read(twice)
 	s.edit(twice, "drop both cases' inputs", func(a *archive.Archive) {
-		drop("out/echo/inputs")(a)
-		drop("out/shout/inputs")(a)
+		drop("out/echo/go/inputs")(a)
+		drop("out/shout/go/inputs")(a)
 	})
 	r := s.normal("pkg-a")
-	s.fails(r, "out/echo/inputs has no golden.")
-	s.lacks(r, "out/shout/inputs")
+	s.fails(r, "out/echo/go/inputs has no golden.")
+	s.lacks(r, "out/shout/go/inputs")
 	r = s.run("b", "pkg-b", false)
-	s.fails(r, "out/shout/inputs has no golden.")
-	s.lacks(r, "out/echo/inputs")
+	s.fails(r, "out/shout/go/inputs has no golden.")
+	s.lacks(r, "out/echo/go/inputs")
 	s.passes(s.update("pkg-a"))
-	s.hasSections(twice, map[string]string{"out/echo/inputs": "values.txt\n  in/do/out/values.txt\n"}, "out/shout/inputs")
+	s.hasSections(twice, map[string]string{"out/echo/go/inputs": "values.txt\n  in/do/out/values.txt\n"}, "out/shout/go/inputs")
 	s.passes(s.run("b", "pkg-b", true))
 	s.same(twice, before)
 	s.passes(s.normal("pkg-a"))
@@ -282,10 +282,10 @@ func TestInputsShared(t *testing.T) {
 	s.write(shared, []byte("parse and chatty each write parse/stderr to stderr.\n-- in/parse/stderr --\nparse: a warning\n-- variant/quiet/about --\nAnother warning.\n-- variant/quiet/in/parse/stderr --\nparse: another warning\n"), "an input whose parse/ tree writes to stderr, and a variant with another warning")
 	s.passes(s.update("inputs-shared"))
 	s.hasSections(shared, map[string]string{
-		"out/parse/inputs":                "stderr.txt\n  in/parse/stderr\n",
-		"out/chatty/inputs":               "stderr.txt\n  in/parse/stderr\n",
-		"variant/quiet/out/parse/inputs":  "stderr.txt\n  variant/quiet/in/parse/stderr\n",
-		"variant/quiet/out/chatty/inputs": "stderr.txt\n  variant/quiet/in/parse/stderr\n",
+		"out/parse/go/inputs":                "stderr.txt\n  in/parse/stderr\n",
+		"out/chatty/go/inputs":               "stderr.txt\n  in/parse/stderr\n",
+		"variant/quiet/out/parse/go/inputs":  "stderr.txt\n  variant/quiet/in/parse/stderr\n",
+		"variant/quiet/out/chatty/go/inputs": "stderr.txt\n  variant/quiet/in/parse/stderr\n",
 	})
 	s.passes(s.normal("inputs-shared"))
 	s.done()
@@ -310,11 +310,11 @@ func TestInputsPositionsOfAnotherPackage(t *testing.T) {
 		insert("in/import/error", "line 1: unclosed quote\nat panic the finder panicked\n", "in/import/out/")(a)
 	})
 	s.fails(s.update("chain-a"), "The project's Positions panicked on import's error: the finder panicked\n    Fix Positions. An update writes nothing for this case.")
-	s.fails(s.run("b", "chain-b", true), "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
+	s.fails(s.run("b", "chain-b", true), "out/list/go/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input.")
 	s.hasSections(prices, map[string]string{
-		"out/import/outcome":   "passed\n",
-		"out/evaluate/outcome": "stopped import\n",
-		"out/list/outcome":     "stopped import\n",
+		"out/import/go/outcome":   "passed\n",
+		"out/evaluate/go/outcome": "stopped import\n",
+		"out/list/go/outcome":     "stopped import\n",
 	})
 	s.done()
 }
@@ -331,8 +331,8 @@ func TestInputsPositionsReadTheView(t *testing.T) {
 	s.write(rooted, []byte("The error names its file by an absolute path, under the root the view names.\n-- in/do/error --\nA1 -> A1: cycle\nat 2 2 /sheets@v1/do/error\n-- in/loader/root --\n/sheets@v1\n-- flaws --\ncircular\n-- variant/moved/about --\nThe root moves, and the error names its file under the new one.\n-- variant/moved/flaws --\ncircular\n-- variant/moved/in/do/error --\nA1 -> A1: cycle\nat 1 2 /sheets@v2/do/error\n-- variant/moved/in/loader/root --\n/sheets@v2\n"), "a case whose error names its file under the root its view names")
 	s.passes(s.update("judged"))
 	s.hasSections(rooted, map[string]string{
-		"out/echo/inputs":               "error.txt\n  in/do/error:2-2\n",
-		"variant/moved/out/echo/inputs": "error.txt\n  variant/moved/in/do/error:1-2\n",
+		"out/echo/go/inputs":               "error.txt\n  in/do/error:2-2\n",
+		"variant/moved/out/echo/go/inputs": "error.txt\n  variant/moved/in/do/error:1-2\n",
 	})
 	s.passes(s.normal("judged"))
 	s.done()
@@ -569,7 +569,7 @@ func TestInputsClash(t *testing.T) {
 	s := newSandbox(t, "file-dir")
 	const clash = "testdata/script/clash.txtar"
 	s.write(clash, []byte("echo writes a file under inputs/.\n-- in/do/out/inputs/x --\nx\n"), "a case whose output is inputs/x")
-	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be held in an archive: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case.")
+	s.fails(s.update("nested"), "script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/go/inputs can't be held in an archive: the section is also the directory of out/echo/go/inputs/x.\n    Fix the code. An update writes nothing for this case.")
 	s.hasSections(clash, nil, "out/")
 	s.done()
 }

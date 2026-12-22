@@ -56,7 +56,7 @@ type CrossCheck struct {
 	// once: all by name, or all by pattern.
 	Tests []string
 	// Files lists the files the cross-check compares, by their paths under
-	// out/<test>/, such as values.txt, each once. When it is empty, the
+	// out/<test>/<lang>/, such as values.txt, each once. When it is empty, the
 	// cross-check compares every file the cases commit, the outcome among
 	// them.
 	Files []string
@@ -93,7 +93,7 @@ func (r *registrations) addCrossCheck(c CrossCheck) {
 	for i, f := range c.Files {
 		switch {
 		case f == "":
-			refuse(fmt.Sprintf("the cross-check %s lists a file with no name. Give each file it compares by its path under out/<test>/.", c.Name))
+			refuse(fmt.Sprintf("the cross-check %s lists a file with no name. Give each file it compares by its path under out/<test>/<lang>/.", c.Name))
 		case slices.Contains(c.Files[:i], f):
 			refuse(fmt.Sprintf("the cross-check %s lists the file %s twice. List each file it compares once.", c.Name, f))
 		}
@@ -124,13 +124,13 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, e
 		if len(c.Files) == 0 {
 			continue
 		}
-		in := archive.NewCaseID(c.Type, c.Archive, c.Input, "")
+		in := archive.NewCaseID(c.Type, c.Archive, c.Input, archive.TestID{})
 		if files[in] == nil {
 			files[in] = map[string]map[string][]byte{}
 			inputs = append(inputs, in)
 		}
-		files[in][c.Test] = c.Files
-		known[c.Test] = true
+		files[in][c.Test.Name()] = c.Files
+		known[c.Test.Name()] = true
 	}
 	foreign := func(t string) bool { return !slices.Contains(own, t) }
 	groups := crosscheck.Pairs(cl.tests, slices.Sorted(maps.Keys(known)))
@@ -172,7 +172,7 @@ func evaluateCrossCheck(cl *crossCheck, cases []Case, own []string) ([]string, e
 			switch standing {
 			case crosscheck.Agrees:
 				agree++
-				findings = append(findings, archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), g[0]).String())
+				findings = append(findings, archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), testID(g[0])).String())
 			case crosscheck.Unpaired:
 				var have []string
 				for _, t := range g {

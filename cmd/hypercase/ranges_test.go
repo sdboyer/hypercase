@@ -6,7 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 )
 
 // rangesModule returns a module as module does, with the archives as they
@@ -36,21 +38,21 @@ func rangesModule(archives map[string]string) map[string]string {
 func TestRangesRank(t *testing.T) {
 	t.Parallel()
 	const head = "An input.\n-- in/sheet/A1 --\n1\n"
-	inputs := func(data string) string { return "-- out/calc/inputs --\n" + data }
+	inputs := func(data string) string { return "-- out/calc/go/inputs --\n" + data }
 	passed := func(stdout string) string {
-		return "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n" + stdout + "\n"
+		return "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n" + stdout + "\n"
 	}
 	// A known gap's files, whose failure file no inputs file maps.
-	const failed = "-- out/calc/failure --\nthe sum is wrong\n-- out/calc/outcome --\nfailed\n-- out/calc/stdout.txt --\n1\n"
-	const x = "testdata/sheet/x.txtar, out/calc/"
+	const failed = "-- out/calc/go/failure --\nthe sum is wrong\n-- out/calc/go/outcome --\nfailed\n-- out/calc/go/stdout.txt --\n1\n"
+	const x = "testdata/sheet/x.txtar, out/calc/go/"
 	noInputs := func(state string) string {
 		return x + ": the case is " + state + ", and has no inputs file, which every case that ran has. So the report shows no ranges for its files."
 	}
 	// A product of calc, which no registry declares a file converter.
-	const product = "-- via/calc/sheet/A1 --\n4\n"
-	const leftOut = "testdata/sheet/x.txtar, via/calc/sheet/A1: the section is a product of calc, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product."
+	const product = "-- via/calc/go/sheet/A1 --\n4\n"
+	const leftOut = "testdata/sheet/x.txtar, via/calc/go/sheet/A1: the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product."
 	productMap := func(stdout, via string) string {
-		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/sheet/A1\n  " + via + "\n")
+		return inputs("stdout.txt\n  " + stdout + "\nvia/calc/go/sheet/A1\n  " + via + "\n")
 	}
 	for _, tt := range []struct {
 		name string
@@ -63,31 +65,31 @@ func TestRangesRank(t *testing.T) {
 			name: "ranges alone",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + passed("1"),
-			want: "ranges changed\n  sheet/x calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+			want: "ranges changed\n  sheet/x calc/go: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
 			name: "ranges and another file, ranked bytes changed",
-			a:    head + inputs("stderr.txt\nstdout.txt\n  in/sheet/A1\n") + "-- out/calc/stderr.txt --\nw\n" + passed("1"),
-			b:    head + inputs("stderr.txt\nstdout.txt\n  in/sheet/A1:1-1\n") + "-- out/calc/stderr.txt --\nw2\n" + passed("1"),
-			want: "bytes changed\n  sheet/x calc: passed\n    stderr.txt changed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+			a:    head + inputs("stderr.txt\nstdout.txt\n  in/sheet/A1\n") + "-- out/calc/go/stderr.txt --\nw\n" + passed("1"),
+			b:    head + inputs("stderr.txt\nstdout.txt\n  in/sheet/A1:1-1\n") + "-- out/calc/go/stderr.txt --\nw2\n" + passed("1"),
+			want: "bytes changed\n  sheet/x calc/go: passed\n    stderr.txt changed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
 			name: "a changed file's ranges, less the lines both maps hold",
 			a:    head + "-- in/sheet/B1 --\n2\n-- in/sheet/C1 --\n3\n" + inputs("stdout.txt\n  in/sheet/A1:1-1\n  in/sheet/B1\n") + passed("1"),
 			b:    head + "-- in/sheet/B1 --\n2\n-- in/sheet/C1 --\n3\n" + inputs("stdout.txt\n  in/sheet/A1:1-1\n  in/sheet/C1\n") + passed("2"),
-			want: "bytes changed\n  sheet/x calc: passed\n    stdout.txt changed\n      - in/sheet/B1\n      + in/sheet/C1\n",
+			want: "bytes changed\n  sheet/x calc/go: passed\n    stdout.txt changed\n      - in/sheet/B1\n      + in/sheet/C1\n",
 		},
 		{
 			name: "all inputs",
 			a:    head + inputs("stdout.txt\n  all inputs\n") + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
-			want: "ranges changed\n  sheet/x calc: passed\n    stdout.txt ranges changed\n      - all inputs\n      + in/sheet/A1\n",
+			want: "ranges changed\n  sheet/x calc/go: passed\n    stdout.txt ranges changed\n      - all inputs\n      + in/sheet/A1\n",
 		},
 		{
 			name: "ranges under a changed outcome",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
-			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + "-- out/calc/outcome --\nfailed\n-- out/calc/stdout.txt --\n1\n",
-			want: "outcome changed\n  sheet/x calc: passed -> failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + "-- out/calc/go/outcome --\nfailed\n-- out/calc/go/stdout.txt --\n1\n",
+			want: "outcome changed\n  sheet/x calc/go: passed -> failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
 			name: "a left-out product's map alone",
@@ -100,61 +102,61 @@ func TestRangesRank(t *testing.T) {
 			name: "a left-out product's map and a file's",
 			a:    head + productMap("in/sheet/A1", "in/sheet/A1") + passed("1") + product,
 			b:    head + productMap("in/sheet/A1:1-1", "in/sheet/A1:1-1") + passed("1") + product,
-			want: "ranges changed\n  sheet/x calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+			want: "ranges changed\n  sheet/x calc/go: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 			text: [2]string{leftOut, leftOut},
 		},
 		{
 			name: "an added and a removed file list no ranges",
-			a:    head + inputs("stderr.txt\n  in/sheet/A1\n") + "-- out/calc/outcome --\npassed\n-- out/calc/stderr.txt --\nw\n",
+			a:    head + inputs("stderr.txt\n  in/sheet/A1\n") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stderr.txt --\nw\n",
 			b:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
-			want: "bytes changed\n  sheet/x calc: passed\n    stderr.txt removed\n    stdout.txt added\n",
+			want: "bytes changed\n  sheet/x calc/go: passed\n    stderr.txt removed\n    stdout.txt added\n",
 		},
 		{
 			name: "an inputs file at b only",
 			a:    head + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
-			want: "ranges changed\n  sheet/x calc: passed\n",
+			want: "ranges changed\n  sheet/x calc/go: passed\n",
 			text: [2]string{noInputs("passed"), ""},
 		},
 		{
 			name: "an empty inputs file added",
-			a:    head + "-- out/calc/outcome --\npassed\n",
-			b:    head + inputs("") + "-- out/calc/outcome --\npassed\n",
-			want: "ranges changed\n  sheet/x calc: passed\n",
+			a:    head + "-- out/calc/go/outcome --\npassed\n",
+			b:    head + inputs("") + "-- out/calc/go/outcome --\npassed\n",
+			want: "ranges changed\n  sheet/x calc/go: passed\n",
 			text: [2]string{noInputs("passed"), ""},
 		},
 		{
 			name: "an inputs file that doesn't parse",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/B1\n  in/sheet/A1\n") + passed("1"),
-			want: "ranges changed\n  sheet/x calc: passed\n",
+			want: "ranges changed\n  sheet/x calc/go: passed\n",
 			text: [2]string{"", x + "inputs: the inputs file can't be read: it isn't as Format writes it: its files, or a file's ranges, are out of order, or two of a file's ranges are one. So the report shows no ranges for the case's files."},
 		},
 		{
 			name: "a file the map names and the case lacks",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("stdout.txt\n  in/sheet/A1\nvalues.txt\n") + passed("1"),
-			want: "ranges changed\n  sheet/x calc: passed\n",
+			want: "ranges changed\n  sheet/x calc/go: passed\n",
 			text: [2]string{"", x + "inputs: the inputs file maps values.txt, and the case has no such file."},
 		},
 		{
 			name: "a file of the case the map doesn't name",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + passed("1"),
 			b:    head + inputs("") + passed("2"),
-			want: "bytes changed\n  sheet/x calc: passed\n    stdout.txt changed\n",
+			want: "bytes changed\n  sheet/x calc/go: passed\n    stdout.txt changed\n",
 			text: [2]string{"", x + "inputs: the inputs file doesn't map stdout.txt, a file of the case, so the report shows no ranges for it."},
 		},
 		{
 			name: "a failure file, which the map doesn't name",
 			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + failed,
 			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + failed,
-			want: "ranges changed\n  sheet/x calc: failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+			want: "ranges changed\n  sheet/x calc/go: failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
 			name: "an inputs file beside a case that didn't run",
-			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n1\n",
-			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n1\n",
-			want: "ranges changed\n  sheet/x calc: skipped no formulas\n",
+			a:    head + inputs("stdout.txt\n  in/sheet/A1\n") + "-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/stdout.txt --\n1\n",
+			b:    head + inputs("stdout.txt\n  in/sheet/A1:1-1\n") + "-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/stdout.txt --\n1\n",
+			want: "ranges changed\n  sheet/x calc/go: skipped no formulas\n",
 			text: [2]string{
 				x + "inputs: the case is skipped, and a case that didn't run has no inputs file, so the report shows no ranges from it.",
 				x + "inputs: the case is skipped, and a case that didn't run has no inputs file, so the report shows no ranges from it.",
@@ -195,11 +197,11 @@ func TestRangesNoProbeSkipped(t *testing.T) {
 	const head = "A case.\n-- in/sheet/A1 --\n1\n"
 	skipped := func(inputs, stdout string) string {
 		if inputs != "" {
-			inputs = "-- out/evaluate/inputs --\nstdout.txt\n  " + inputs + "\n"
+			inputs = "-- out/evaluate/go/inputs --\nstdout.txt\n  " + inputs + "\n"
 		}
-		return head + inputs + "-- out/evaluate/outcome --\nskipped no formulas\n-- out/evaluate/stdout.txt --\n" + stdout + "\n"
+		return head + inputs + "-- out/evaluate/go/outcome --\nskipped no formulas\n-- out/evaluate/go/stdout.txt --\n" + stdout + "\n"
 	}
-	const none = "testdata/sheet/x.txtar, out/evaluate/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files."
+	const none = "testdata/sheet/x.txtar, out/evaluate/go/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files."
 	for _, tt := range []struct {
 		name string
 		a, b string
@@ -210,13 +212,13 @@ func TestRangesNoProbeSkipped(t *testing.T) {
 			name: "its inputs file, read",
 			a:    skipped("in/sheet/A1", "1"),
 			b:    skipped("in/sheet/A1:1-1", "1"),
-			want: "ranges changed\n  sheet/x evaluate: skipped no formulas\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+			want: "ranges changed\n  sheet/x evaluate/go: skipped no formulas\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
 		},
 		{
 			name: "no inputs file",
 			a:    skipped("", "1"),
 			b:    skipped("", "2"),
-			want: "bytes changed\n  sheet/x evaluate: skipped no formulas\n    stdout.txt changed\n",
+			want: "bytes changed\n  sheet/x evaluate/go: skipped no formulas\n    stdout.txt changed\n",
 			text: [2]string{none, none},
 		},
 	} {
@@ -239,7 +241,7 @@ func TestRangesPage(t *testing.T) {
 	t.Parallel()
 	const head = "An input.\n-- in/sheet/A1 --\n1\n"
 	kase := func(lines, stdout string) string {
-		return head + "-- out/calc/inputs --\nstdout.txt\n" + lines + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n" + stdout + "\n"
+		return head + "-- out/calc/go/inputs --\nstdout.txt\n" + lines + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n" + stdout + "\n"
 	}
 	g := gittest.New(t)
 	c := revisions(t, g,
@@ -272,6 +274,7 @@ func TestRangesGenerated(t *testing.T) {
 		outcome, stdout string
 		ranges          []string // the map's lines, as the inputs file writes them
 	}
+	calc := archive.NewTestID("calc", lang.Go)
 	var states []state
 	for _, o := range []string{"passed", "failed"} {
 		for _, out := range []string{"1", "2"} {
@@ -281,11 +284,11 @@ func TestRangesGenerated(t *testing.T) {
 		}
 	}
 	archive := func(s state) string {
-		a := "An input.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- out/calc/inputs --\nstdout.txt\n"
+		a := "An input.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- out/calc/go/inputs --\nstdout.txt\n"
 		for _, r := range s.ranges {
 			a += "  " + r + "\n"
 		}
-		return a + "-- out/calc/outcome --\n" + s.outcome + "\n-- out/calc/stdout.txt --\n" + s.stdout + "\n"
+		return a + "-- out/calc/go/outcome --\n" + s.outcome + "\n-- out/calc/go/stdout.txt --\n" + s.stdout + "\n"
 	}
 	// want is the text of the changes from x to y, each a revision's
 	// states by archive, in name order.
@@ -314,7 +317,7 @@ func TestRangesGenerated(t *testing.T) {
 			if sx.stdout != sy.stdout || differ {
 				lines = append([]string{file}, lines...)
 			}
-			head := "  sheet/" + n + " calc: "
+			head := fmt.Sprintf("  sheet/%s %s: ", n, calc)
 			switch {
 			case sx.outcome != sy.outcome:
 				ranks[0] = append(ranks[0], head+sx.outcome+" -> "+sy.outcome)

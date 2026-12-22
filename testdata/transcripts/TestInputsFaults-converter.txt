@@ -82,9 +82,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # ladder
 FAIL
 [exit 1]
 $ go test  # ladder
-    script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
-    script/both: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/error.txt, records the error.
+    script/both: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.
+    script/both: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.
+    script/both: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/both.txtar, out/parse/go/error.txt, records the error.
     script/finder: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input.
     script/finder: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input.
     script/finder: A Positions that panics on parse's error.
@@ -92,10 +92,10 @@ $ go test  # ladder
         The project's Positions panicked on parse's error: the finder panicked
         Fix Positions. An update writes nothing for this case.
     script/finder: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input.
-    script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.
-    script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
-    script/stray: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.
+    script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/go/error.txt, records the error.
+    script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.
+    script/stray: converting stopped at parse, on format's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.
+    script/stray: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/go/error.txt, records the error.
     what ran, in order:
         calc ran on both
         parse ran on both

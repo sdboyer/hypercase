@@ -1,21 +1,26 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	"github.com/sdboyer/hypercase/internal/revmap"
 )
 
-// caseOf returns a case's sections, under the input prefix given: its
-// inputs file, holding the maps given, its outcome, and its files.
+// caseOf returns the sections of a case of the Go test named test, under
+// the input prefix given: its inputs file, holding the maps given, its
+// outcome, and its files.
 func caseOf(prefix, test, outcome string, files [][2]string, maps ...revmap.File) string {
-	dir := "-- " + prefix + "out/" + test + "/"
-	s := dir + revmap.Name + " --\n" + string(revmap.Format(maps)) + dir + "outcome --\n" + outcome + "\n"
+	in, _ := archive.SplitInput(prefix)
+	id := archive.NewTestID(test, lang.Go)
+	s := fmt.Sprintf("-- %s --\n%s-- %s --\n%s\n", in.Out(id, revmap.Name), revmap.Format(maps), in.Out(id, archive.OutcomeFile), outcome)
 	for _, f := range files {
-		s += dir + f[0] + " --\n" + f[1]
+		s += fmt.Sprintf("-- %s --\n%s", in.Out(id, f[0]), f[1])
 	}
 	return s
 }
@@ -88,11 +93,11 @@ func TestInputLines(t *testing.T) {
 			"-- variant/v/about --\nA variant.\n-- variant/v/in/sheet/A1 --\n2\n" +
 			caseOf("variant/v/", "calc", "passed", out("V\n"), std(lines("variant/v/in/sheet/A1", 0, 0)))),
 		"owned": both("An input.\n-- in/sheet/A1 --\n1\n" + caseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
-			"-- perturbation/t/in/sheet/A1 --\n=A1\n" +
-			caseOf("perturbation/t/", "calc", "passed", out("V\n"), std(lines("perturbation/t/in/sheet/A1", 0, 0)))),
+			"-- perturbation/t/go/in/sheet/A1 --\n=A1\n" +
+			caseOf("perturbation/t/go/", "calc", "passed", out("V\n"), std(lines("perturbation/t/go/in/sheet/A1", 0, 0)))),
 		"unowned": both("An input.\n-- in/sheet/A1 --\n1\n" + caseOf("", "calc", "passed", out("1\n"), std(a1(0, 0))) +
-			"-- perturbation/u/in/sheet/A1 --\n=A1\n" +
-			caseOf("perturbation/u/", "calc", "passed", out("V\n"), std(lines("perturbation/u/in/sheet/A1", 0, 0)))),
+			"-- perturbation/u/go/in/sheet/A1 --\n=A1\n" +
+			caseOf("perturbation/u/go/", "calc", "passed", out("V\n"), std(lines("perturbation/u/go/in/sheet/A1", 0, 0)))),
 		"bad": {
 			"An input.\n" + w4 + caseOf("", "calc", "passed", out("1\n"), std(a1(1, 1))),
 			"An input.\n" + w4 + caseOf("", "calc", "passed", out("2\n"), std(a1(1, 1), a1(3, 9), lines("in/sheet/Z9", 0, 0))),
@@ -100,27 +105,27 @@ func TestInputLines(t *testing.T) {
 	}
 	// A CSV's case past its import reads the product import makes.
 	csv := func(prefix, gap string) string {
-		via := prefix + "via/import/sheet/A1"
+		via := prefix + "via/import/go/sheet/A1"
 		return "-- " + prefix + "in/csv/data --\na\n" + gap +
-			caseOf(prefix, "import", "passed", nil, revmap.File{Path: "via/import/sheet/A1"}) + "-- " + via + " --\n4\n" +
+			caseOf(prefix, "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) + "-- " + via + " --\n4\n" +
 			caseOf(prefix, "calc", "passed", out("V\n"), std(lines(via, 0, 0)))
 	}
 	const variant = "-- variant/v/about --\nA variant.\n"
 	csvs := map[string][2]string{
 		"via":      both("A CSV.\n" + csv("", "")),
-		"gapped":   both("A CSV.\n" + csv("", "-- gaps --\nimport Waits on sheets#4.\n")),
-		"vgapped":  both("A CSV.\n" + csv("", "") + variant + csv("variant/v/", "-- variant/v/gaps --\nimport Waits on sheets#4.\n")),
+		"gapped":   both("A CSV.\n" + csv("", "-- gaps --\nimport/go Waits on sheets#4.\n")),
+		"vgapped":  both("A CSV.\n" + csv("", "") + variant + csv("variant/v/", "-- variant/v/gaps --\nimport/go Waits on sheets#4.\n")),
 		"vproduct": both("A CSV.\n" + csv("", "") + variant + csv("variant/v/", "")),
 		// A gap of the base marks import in perturbation t's variant.
-		"tgapped": both("A CSV.\n" + csv("", "-- gaps --\nperturbation/t import Waits on sheets#4.\n") + csv("perturbation/t/", "")),
+		"tgapped": both("A CSV.\n" + csv("", "-- gaps --\nperturbation/t/go import/go Waits on sheets#4.\n") + csv("perturbation/t/go/", "")),
 		// A gap marks import's case, and the archive holds its
 		// product but no outcome, so no such case.
-		"unborn": both("A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport Waits on sheets#4.\n-- via/import/sheet/A1 --\n4\n" +
-			caseOf("", "calc", "passed", out("V\n"), std(lines("via/import/sheet/A1", 0, 0)))),
+		"unborn": both("A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\n-- via/import/go/sheet/A1 --\n4\n" +
+			caseOf("", "calc", "passed", out("V\n"), std(lines("via/import/go/sheet/A1", 0, 0)))),
 		// A gap marks import at B alone, and calc's map changes.
 		"newgap": {
 			both("A CSV.\n" + csv("", ""))[0],
-			strings.Replace(both("A CSV.\n" + csv("", "-- gaps --\nimport Waits on sheets#4.\n"))[1], "  via/import/sheet/A1\n", "  via/import/sheet/A1:1-1\n", 1),
+			strings.Replace(both("A CSV.\n" + csv("", "-- gaps --\nimport/go Waits on sheets#4.\n"))[1], "  via/import/go/sheet/A1\n", "  via/import/go/sheet/A1:1-1\n", 1),
 		},
 	}
 	var revs [2]map[string]string
@@ -174,43 +179,43 @@ func TestInputLines(t *testing.T) {
 	holds(t, "none calc's change", change(t, page, "sheet/none", "calc"), fold+"\n"+`<p class="map">At `+at(1)+`: no ranges.</p>`+"\n</details>")
 
 	holds(t, "overlay calc's change", change(t, page, "sheet/overlay/variant/v", "calc"), excerpt("variant/v/in/sheet/A1", 1)+`<span class="ctx">   1  2</span></pre></div>`)
-	owned := change(t, page, "sheet/owned/perturbation/t", "calc")
-	holds(t, "owned calc's change", owned, excerpt("perturbation/t/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre></div>`)
+	owned := change(t, page, "sheet/owned/perturbation/t/go", "calc")
+	holds(t, "owned calc's change", owned, excerpt("perturbation/t/go/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre></div>`)
 	lacks(t, "owned calc's change", owned, `<p class="note">`)
-	holds(t, "unowned calc's change", change(t, page, "sheet/unowned/perturbation/u", "calc"),
-		excerpt("perturbation/u/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre>`+"\n"+
-			`<p class="note">No registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the case read.</p></div>`)
+	holds(t, "unowned calc's change", change(t, page, "sheet/unowned/perturbation/u/go", "calc"),
+		excerpt("perturbation/u/go/in/sheet/A1", 1)+`<span class="ctx">   1  =A1</span></pre>`+"\n"+
+			fmt.Sprintf(`<p class="note">No %s registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the case read.</p></div>`, lang.Go))
 
 	gapNote := func(converter string) string {
 		return `<p class="note">The case of ` + converter + ` that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what ` + converter + ` makes now, and they may not be the lines this case read.</p></div>`
 	}
 	via := change(t, page, "csv/via", "calc")
-	holds(t, "via calc's change", via, excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
+	holds(t, "via calc's change", via, excerpt("via/import/go/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
 	lacks(t, "via calc's change", via, `<p class="note">`)
 	holds(t, "gapped calc's change", change(t, page, "csv/gapped", "calc"),
-		excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote("import"))
+		excerpt("via/import/go/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote(goTest("import")))
 	vproduct := change(t, page, "csv/vproduct/variant/v", "calc")
-	holds(t, "vproduct's variant's calc's change", vproduct, excerpt("variant/v/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
+	holds(t, "vproduct's variant's calc's change", vproduct, excerpt("variant/v/via/import/go/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
 	lacks(t, "vproduct's variant's calc's change", vproduct, `<p class="note">`)
 	holds(t, "vgapped's variant's calc's change", change(t, page, "csv/vgapped/variant/v", "calc"),
-		excerpt("variant/v/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote("import"))
+		excerpt("variant/v/via/import/go/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote(goTest("import")))
 	lacks(t, "vgapped calc's change", change(t, page, "csv/vgapped", "calc"), `<p class="note">`)
-	holds(t, "tgapped's perturbation's calc's change", change(t, page, "csv/tgapped/perturbation/t", "calc"),
-		excerpt("perturbation/t/via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote("import"))
+	holds(t, "tgapped's perturbation's calc's change", change(t, page, "csv/tgapped/perturbation/t/go", "calc"),
+		excerpt("perturbation/t/go/via/import/go/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote(goTest("import")))
 	lacks(t, "tgapped calc's change", change(t, page, "csv/tgapped", "calc"), `<p class="note">`)
 	unborn := change(t, page, "csv/unborn", "calc")
-	holds(t, "unborn calc's change", unborn, excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
+	holds(t, "unborn calc's change", unborn, excerpt("via/import/go/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre></div>`)
 	lacks(t, "unborn calc's change", unborn, `<p class="note">`)
 	holds(t, "newgap calc's change", change(t, page, "csv/newgap", "calc"),
-		excerpt("via/import/sheet/A1", 0)+`<span class="ctx">   1  4</span></pre></div>`+"\n"+
-			excerpt("via/import/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote("import"))
+		excerpt("via/import/go/sheet/A1", 0)+`<span class="ctx">   1  4</span></pre></div>`+"\n"+
+			excerpt("via/import/go/sheet/A1", 1)+`<span class="ctx">   1  4</span></pre>`+"\n"+gapNote(goTest("import")))
 
 	bad := change(t, page, "sheet/bad", "calc")
 	holds(t, "bad calc's change", bad, excerpt("in/sheet/A1", 0, 1)+`<span class="ctx">     1  w</span></pre></div>`)
 	lacks(t, "bad calc's change", bad, "<code>in/sheet/Z9</code>", `  3  y`)
 	text := ok(t, g, "", "report", "--format", "text", c[0], c[1])
-	const x = "testdata/sheet/bad.txtar, out/calc/inputs: the inputs file maps stdout.txt to "
-	const unbornCase = "    testdata/csv/unborn.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n"
+	const x = "testdata/sheet/bad.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to "
+	const unbornCase = "    testdata/csv/unborn.txtar, via/import/go/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n"
 	if want := "problems\n  at " + c[1] + "\n" + unbornCase +
 		"    " + x + "in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n" +
 		"    " + x + "in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n" +

@@ -24,12 +24,12 @@ $ cat testdata/script/passed.txtar
 echo prints a value.
 -- in/do/out/values.txt --
 A1 6
--- out/echo/inputs --
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 A1 6
 $ cat testdata/script/codes.txtar
 echo errs with two codes, one of them twice.
@@ -37,11 +37,11 @@ echo errs with two codes, one of them twice.
 codes S2,S1,S2
 -- flaws --
 circular
--- out/echo/error.txt --
+-- out/echo/go/error.txt --
 codes S2,S1,S2
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
 codes S1 S2
 reads circular
@@ -49,7 +49,7 @@ $ cat testdata/script/skipped.txtar
 echo's probe says the input isn't for it.
 -- in/do/probe --
 the case is for no one
--- out/echo/outcome --
+-- out/echo/go/outcome --
 skipped the case is for no one
 $ cat testdata/script/error-detail.txtar
 The classifier reads the error of a case with a code.
@@ -58,17 +58,18 @@ The classifier reads the error of a case with a code.
 codes S1
 -- flaws --
 circular
--- out/echo/error.txt --
+-- out/echo/go/error.txt --
 codes S1
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed saw-error
 codes S1
 reads circular
 $ cat testdata/hypercase.json
 {
-  "format": 16,
+  "format": 17,
+  "lang": "go",
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -176,7 +177,7 @@ $ edit testdata/script/codes.txtar  # record another code
 $ go test  # outcomes
     script/codes: echo errs with two codes, one of them twice.
         echo: Does what the input's do/ tree says.
-        out/echo/outcome differs (-golden +got):
+        out/echo/go/outcome differs (-golden +got):
           passed
         - codes S1
         + codes S1 S2
@@ -207,7 +208,7 @@ $ edit testdata/script/skipped.txtar  # record another reason
 $ go test  # outcomes
     script/codes: echo errs with two codes, one of them twice.
         echo: Does what the input's do/ tree says.
-        out/echo/outcome differs (-golden +got):
+        out/echo/go/outcome differs (-golden +got):
           passed
         - codes S1
         + codes S1 S2
@@ -215,7 +216,7 @@ $ go test  # outcomes
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
     script/skipped: echo's probe says the input isn't for it.
         echo: Does what the input's do/ tree says.
-        out/echo/outcome differs (-golden +got):
+        out/echo/go/outcome differs (-golden +got):
         - skipped no reason
         + skipped the case is for no one
         If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.

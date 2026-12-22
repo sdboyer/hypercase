@@ -81,7 +81,7 @@ func TestRewriteRefuses(t *testing.T) {
 		{corp, "cycle", section("variant/cycle/in/sheet/B1", "1\n"), "the section variant/cycle/in/sheet/B1 isn't under in/"},
 		{corp, "", append(section("in/sheet/B1", "4\n"), section("in/sheet/B1", "5\n")...), "the section in/sheet/B1 is passed twice"},
 		{corp, "gone", section("in/sheet/B1", "1\n"), path + " has no variant/gone/"},
-		{corp, "looped", section("in/sheet/A1", "=B1\n"), path + " has no variant/looped/, only perturbation/looped/"},
+		{corp, "looped", section("in/sheet/A1", "=B1\n"), path + " has no variant/looped/, only perturbation/looped/go/"},
 		{corp, "", section("in/sheet/B1", "3\n-- in/sheet/C1 --\n4\n"), "the section in/sheet/B1 can't be held in an archive: its line 2 is shaped like a section marker"},
 		{corp, "", section("in/sheet/B1", "3"), "the section in/sheet/B1 can't be held in an archive: it has no final newline"},
 		{corp, "", nil, "there are no sections to rewrite in " + path},
@@ -93,9 +93,9 @@ func TestRewriteRefuses(t *testing.T) {
 	// A perturbation's variant whose decline the archive records holds no
 	// inputs to rewrite, and the refusal says so.
 	declined := filepath.Join(filepath.Dir(path), "last-row.txtar")
-	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/declined --\nA1048576 is on the last row, so it can't move down\n"))
+	writeFile(t, declined, []byte("A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n"))
 	declinedBefore := readFile(t, declined)
-	fails(t, RewriteInputs(corp, project, declined, "renamed", section("in/sheet/A1048576", "2\n")), declined+" has no variant/renamed/, and perturbation/renamed/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
+	fails(t, RewriteInputs(corp, project, declined, "renamed", section("in/sheet/A1048576", "2\n")), declined+" has no variant/renamed/, and perturbation/renamed/go/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.")
 	same(t, declined, declinedBefore)
 	// The path and the variant swapped: no variant's name is an archive's
 	// path.
@@ -217,7 +217,7 @@ func TestRewriteRereads(t *testing.T) {
 func missingZ9(dir, path string) error {
 	return archive.Modify(filepath.Join(dir, "testdata", archive.LockFile), path, func(a *archive.Archive, _ []byte) (*archive.Archive, error) {
 		for i, s := range a.Sections {
-			if s.Name == "out/resolve/error.txt" {
+			if s.Name == "out/resolve/go/error.txt" {
 				a.Sections[i].Data = []byte("D1: Z9 is missing\n")
 			}
 		}
@@ -230,7 +230,7 @@ func missingZ9(dir, path string) error {
 func rewrittenAndUpdated(t *testing.T) []byte {
 	t.Helper()
 	want := replaced(t, "in/sheet/B1", "3\n", "4\n")
-	return bytes.Replace(want, []byte("-- out/resolve/error.txt --\nD1: Z9 doesn't exist\n"), []byte("-- out/resolve/error.txt --\nD1: Z9 is missing\n"), 1)
+	return bytes.Replace(want, []byte("-- out/resolve/go/error.txt --\nD1: Z9 doesn't exist\n"), []byte("-- out/resolve/go/error.txt --\nD1: Z9 is missing\n"), 1)
 }
 
 // TestRewriteRereadsUnderTheLock: an update that writes the archive once

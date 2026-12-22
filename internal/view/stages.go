@@ -19,7 +19,7 @@ const (
 	// StageVariant is a variant's input view: the base's with the
 	// variant's own in/ sections laid over it, less what it deletes.
 	StageVariant = "variant"
-	// StageProduct is a file converter's product, under via/<converter>/.
+	// StageProduct is a file converter's product, under via/<converter>/<lang>/.
 	StageProduct = "product"
 	// StageConverter is a converter's own files, under out/<converter>/:
 	// what its case wrote, a value converter's rendering of its product
@@ -36,8 +36,8 @@ const (
 // reaches it: a converter's stage is the same on every path through it.
 type Stage struct {
 	// ID names the stage among its row's: in for the input, the variant's
-	// prefix less its slash (variant/<name> or perturbation/<name>),
-	// via/<converter> for a file converter's product, and out/<test> for a
+	// prefix less its slash (variant/<name> or perturbation/<name>/<lang>),
+	// via/<converter>/<lang> for a file converter's product, and out/<test>/<lang> for a
 	// test's own files.
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
@@ -202,7 +202,7 @@ func (m *Model) AddStages() {
 			}
 			for k := range r.Cases {
 				kase := &r.Cases[k]
-				kase.Address = archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), kase.Test).String()
+				kase.Address = archive.NewCaseID(in.Corpus(), in.Archive(), in.Input(), kase.TestID).String()
 				kase.Paths = [][]string{}
 				for _, converters := range pathsOf(decls[kase.Test], c.Name) {
 					p := b.path(converters, kase.Test)
@@ -366,26 +366,29 @@ func (b *stager) variant() string {
 }
 
 // The IDs of an input's stage, a file converter's product's and a test's
-// own files': in, via/<converter> and out/<test>. A variant's stage's is its
-// input's name in the archive.
+// own files': in, via/<converter>/<lang> and out/<test>/<lang>. A
+// variant's stage's is its input's name in the archive.
 const inputStage = archive.In
 
-func productStage(converter string) string {
+func productStage(converter archive.TestID) string {
 	return strings.TrimSuffix(archive.InputID{}.ViaDir(converter), "/")
 }
 
-func ownStage(test string) string { return strings.TrimSuffix(archive.InputID{}.OutDir(test), "/") }
+func ownStage(test archive.TestID) string {
+	return strings.TrimSuffix(archive.InputID{}.OutDir(test), "/")
+}
 
 // product is a file converter's product's stage.
 func (b *stager) product(converter string) string {
-	return b.add(productStage(converter), func() Stage {
+	id := b.decls[converter].ID
+	return b.add(productStage(id), func() Stage {
 		s := Stage{Kind: StageProduct, Name: converter, Test: converter}
 		kase, _ := caseAt(*b.row, converter)
 		for _, p := range kase.Product {
-			s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Via(converter, p).String(), Description: describe(b.decls[converter].ProductFiles, p)})
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Via(id, p).String(), Description: describe(b.decls[converter].ProductFiles, p)})
 		}
 		if slices.Contains(kase.Files, "error.txt") {
-			s.Error = b.in.Out(converter, "error.txt").String()
+			s.Error = b.in.Out(id, "error.txt").String()
 		}
 		return s
 	})
@@ -393,20 +396,21 @@ func (b *stager) product(converter string) string {
 
 // own is a test's own files' stage: a converter's or a suite's.
 func (b *stager) own(test string) string {
-	return b.add(ownStage(test), func() Stage {
+	id := b.decls[test].ID
+	return b.add(ownStage(id), func() Stage {
 		s := Stage{Kind: StageTest, Name: test, Test: test}
 		if b.decls[test].Kind == Converter {
 			s.Kind, s.Opaque = StageConverter, !b.decls[test].File
 		}
 		kase, _ := caseAt(*b.row, test)
 		for _, p := range kase.Files {
-			s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Out(test, p).String(), Description: describe(b.decls[test].Outputs, p)})
+			s.Files = append(s.Files, StageFile{Path: p, Section: b.in.Out(id, p).String(), Description: describe(b.decls[test].Outputs, p)})
 			if !framework[p] {
 				s.Opaque = false
 			}
 		}
 		if slices.Contains(kase.Files, "error.txt") {
-			s.Error = b.in.Out(test, "error.txt").String()
+			s.Error = b.in.Out(id, "error.txt").String()
 		}
 		return s
 	})
@@ -506,7 +510,7 @@ func (b *stager) mapOf(s *Stage, f *StageFile) ([]Range, bool) {
 	key := f.Path
 	if s.Kind == StageProduct {
 		// An inputs file maps a product's files by the base's via/ names.
-		key = archive.InputID{}.Via(s.Test, f.Path).String()
+		key = archive.InputID{}.Via(b.decls[s.Test].ID, f.Path).String()
 	}
 	for _, m := range kase.Inputs {
 		if m.Path == key {

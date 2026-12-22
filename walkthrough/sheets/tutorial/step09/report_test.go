@@ -28,11 +28,11 @@ var step = reporttest.Step{
 		},
 		{
 			Path: "tutorial/step09/testdata/sheet/negative.txtar",
-			Old:  "-- gaps --\nparse A negative number is valid, and parses as a number. Waits on sheets#3.\n",
+			Old:  "-- gaps --\nparse/go A negative number is valid, and parses as a number. Waits on sheets#3.\n",
 		},
 		{
 			Path: "tutorial/step09/testdata/sheet/negative.txtar",
-			Old:  "-- out/parse/error.txt --\nparse: A1: unexpected \"-\"\n-- out/parse/failure --\ncan't parse the sheet: parse: A1: unexpected \"-\"\n",
+			Old:  "-- out/parse/go/error.txt --\nparse: A1: unexpected \"-\"\n-- out/parse/go/failure --\ncan't parse the sheet: parse: A1: unexpected \"-\"\n",
 		},
 	},
 }

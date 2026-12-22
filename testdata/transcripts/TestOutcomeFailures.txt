@@ -103,7 +103,7 @@ $ go test  # outcomes
         echo: Does what the input's do/ tree says.
         echo's classifier steered panicked: classifier boom
         Fix the classifier. An update writes nothing for this case.
-        out/echo/values.txt differs (-golden +got):
+        out/echo/go/values.txt differs (-golden +got):
         - A1 7
         + A1 6
         Fix the problems above first. An update writes nothing for this case.
@@ -423,9 +423,9 @@ $ go test  # outcomes
         echo: Does what the input's do/ tree says.
         echo's classifier steered failed: no detail today
         Fix the classifier. An update writes nothing for this case.
-        gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
+        gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/values.txt differs (-committed +got):
+        out/echo/go/values.txt differs (-committed +got):
         - A1 7
         + A1 6
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
@@ -473,9 +473,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
         echo: Does what the input's do/ tree says.
         echo's classifier steered failed: no detail today
         Fix the classifier. An update writes nothing for this case.
-        gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
+        gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/values.txt differs (-committed +got):
+        out/echo/go/values.txt differs (-committed +got):
         - A1 7
         + A1 6
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
@@ -523,9 +523,9 @@ $ go test  # outcomes
         echo: Does what the input's do/ tree says.
         echo's classifier steered failed: no detail today
         Fix the classifier. An update writes nothing for this case.
-        gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
+        gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/values.txt is new
+        out/echo/go/values.txt is new
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
@@ -571,9 +571,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
         echo: Does what the input's do/ tree says.
         echo's classifier steered failed: no detail today
         Fix the classifier. An update writes nothing for this case.
-        gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
+        gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/values.txt is new
+        out/echo/go/values.txt is new
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
@@ -619,9 +619,9 @@ $ go test  # outcomes
         echo: Does what the input's do/ tree says.
         echo's classifier steered failed: no detail today
         Fix the classifier. An update writes nothing for this case.
-        gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
+        gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/g.txt is no longer produced
+        out/echo/go/g.txt is no longer produced
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.
@@ -667,9 +667,9 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # outcomes
         echo: Does what the input's do/ tree says.
         echo's classifier steered failed: no detail today
         Fix the classifier. An update writes nothing for this case.
-        gaps, line 1, marks the case: "echo The classifier gives a detail. Waits on sheets#10."
+        gaps, line 1, marks the case: "echo/go The classifier gives a detail. Waits on sheets#10."
         Its committed files record today's behavior, and the run now produces different ones:
-        out/echo/g.txt is no longer produced
+        out/echo/go/g.txt is no longer produced
         Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.
     script/cl-panic: The classifier panics.
         echo: Does what the input's do/ tree says.

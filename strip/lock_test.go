@@ -39,9 +39,9 @@ const twice = `A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 accepted
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
 `
@@ -96,7 +96,7 @@ func TestLockAroundEachArchive(t *testing.T) {
 	if f := <-held; f != nil {
 		f.Close()
 	}
-	if want := []string{"out/evaluate/outcome", "out/evaluate/values.txt"}; !slices.Equal(r.Removed, want) {
+	if want := []string{"out/evaluate/go/outcome", "out/evaluate/go/values.txt"}; !slices.Equal(r.Removed, want) {
 		t.Errorf("Archive removed %q, not %q: it didn't read the archive as it was once the lock was held", r.Removed, want)
 	}
 	want := []string{"strip lock", "strip locked", "strip read", "strip renamed", "strip unlock", "B locked, and reads the stripped archive: true"}

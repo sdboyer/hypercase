@@ -131,7 +131,8 @@ type CrossCheck struct {
 	// Tests are its tests as it gives them, by name or by pattern, in the
 	// order it declares them.
 	Tests []string `json:"tests"`
-	// Files are the files it compares, by path under out/<test>/, sorted.
+	// Files are the files it compares, by path under out/<test>/<lang>/,
+	// sorted.
 	// It compares every file of a case where it lists none.
 	Files []string `json:"files"`
 	// Groups are the groups of tests it pairs, as crosscheck.Pairs gives
@@ -204,9 +205,15 @@ const (
 )
 
 // A Test is a suite or a converter, as the registries declare it, with what
-// its cases reach.
+// its cases reach. Wherever the model names a test, a converter among them,
+// it writes the test's Name.
 type Test struct {
-	Name string `json:"name"`
+	// Name is the test as an archive and an address write it: its name,
+	// then / and the language of the hypercase that runs it, as
+	// evaluate/go. ID is the test as the loader built it, which the view
+	// builds sections' names and addresses from.
+	Name string         `json:"name"`
+	ID   archive.TestID `json:"-"`
 	// Kind is Converter or Suite, or "" for a test no registry lists, which
 	// a case or a gap names.
 	Kind        string `json:"kind"`
@@ -233,7 +240,7 @@ type Test struct {
 	// product as input -> product.
 	GoType string `json:"goType"`
 	// File records a file converter, whose product is committed under
-	// ProductDir, via/<converter>/.
+	// ProductDir, via/<converter>/<lang>/.
 	File       bool   `json:"file"`
 	ProductDir string `json:"productDir,omitempty"`
 	// Corpora are the corpus directories the test runs over, or, for a
@@ -249,13 +256,25 @@ type Test struct {
 	// registry declares alone.
 	Probe *bool `json:"probe"`
 	// Outputs are the test's output declarations, and ProductFiles a
-	// file converter's product's, each by its path under via/<converter>/.
+	// file converter's product's, each by its path under
+	// via/<converter>/<lang>/.
 	Outputs      []Output    `json:"outputs"`
 	ProductFiles []Output    `json:"productFiles"`
 	Classifier   *Classifier `json:"classifier"`
 	// EndStates are every outcome the test's cases could reach, and
 	// every one they do reach, each with how many cases reach it.
 	EndStates []EndState `json:"endStates"`
+}
+
+// testIDs returns the tests of the models, by Name.
+func testIDs(models ...*Model) map[string]archive.TestID {
+	ids := map[string]archive.TestID{}
+	for _, m := range models {
+		for _, c := range m.Tests {
+			ids[c.Name] = c.ID
+		}
+	}
+	return ids
 }
 
 // NoProbe reports whether a registry declares the test alone and says
@@ -327,19 +346,24 @@ type Corpus struct {
 	// Type is its type node's ID.
 	Type          string         `json:"type"`
 	Description   Text           `json:"description"`
-	Perturbations []Perturbation `json:"perturbations"` // its corpus type's, by name
+	Perturbations []Perturbation `json:"perturbations"` // its corpus type's, by name, then language
 	// Tests are its matrix's tests: its converters, then its suites, each
 	// by the depth of the type it consumes, then by name; then the tests
 	// no registry lists, by name.
 	Tests []string `json:"tests"`
 	// Rows are its inputs: by archive, then the base, then its hand-written
-	// variants by name, then its perturbations' variants by perturbation name.
+	// variants by name, then its perturbations' variants by perturbation
+	// name, then language.
 	Rows []Row `json:"rows"`
 }
 
-// A Perturbation is one of a corpus type's perturbations.
+// A Perturbation is one of a corpus type's perturbations, as the
+// registries of one language list it. Lang is that language, the
+// hypercase's that makes its variants, perturbation/<name>/<lang>/. The
+// page finds a perturbation by its Name alone, so the model writes no Lang.
 type Perturbation struct {
 	Name        string   `json:"name"`
+	Lang        string   `json:"-"`
 	Description Text     `json:"description"`
 	Gives       []string `json:"gives"`
 	Keeps       []string `json:"keeps"`
@@ -363,7 +387,8 @@ type Row struct {
 	Input string         `json:"input"`
 	ID    archive.CaseID `json:"-"`
 	// Archive is its archive's path, and Prefix the prefix of its sections
-	// there: "" for the base, variant/<name>/ or perturbation/<name>/.
+	// there: "" for the base, variant/<name>/ or
+	// perturbation/<name>/<lang>/.
 	Archive string `json:"archive"`
 	Prefix  string `json:"prefix"`
 	// Kind is Base, HandVariant or PerturbationVariant, and Name a variant's
@@ -386,7 +411,10 @@ type Stated struct {
 
 // A Case is one that exists, or that a gap marks.
 type Case struct {
-	Test string `json:"test"`
+	// Test is its test's Name, and TestID the test as the loader built
+	// it.
+	Test   string         `json:"test"`
+	TestID archive.TestID `json:"-"`
 	// Present says the case exists: its outcome file does.
 	Present bool `json:"present"`
 	// Outcome is its outcome file on one line, its lines joined by "; ";
@@ -422,9 +450,10 @@ type Case struct {
 	// it; or a gap marks it and it says passed, a gap that is
 	// closed, until the gap is removed.
 	Fails bool `json:"fails"`
-	// Files are its files under out/<test>/, less outcome and, for a
-	// case that ran, inputs, which a case that didn't run has none of, and
-	// Product a file converter's product's under via/<test>/, each by path.
+	// Files are its files under out/<test>/<lang>/, less outcome and, for
+	// a case that ran, inputs, which a case that didn't run has none of,
+	// and Product a file converter's product's under via/<test>/<lang>/,
+	// each by path.
 	// A known gap's failure file, its test's failure text, is among
 	// Files.
 	Files   []string `json:"files"`
@@ -433,7 +462,7 @@ type Case struct {
 	// reverse map of each of its files, by path.
 	Inputs []Map `json:"inputs"`
 	// Address names the case as a page's link does: its row's input, then
-	// #, then its test, as sheet/twice/variant/cycle#resolve.
+	// #, then its test, as sheet/twice/variant/cycle#resolve/go.
 	Address string `json:"address"`
 	// Paths are its paths, each the IDs of its row's stages its input
 	// passes on the way to its test's outputs: the input, the variant,
@@ -449,8 +478,8 @@ type Case struct {
 
 // A Map is one file's reverse map: the input lines it comes from.
 type Map struct {
-	// Path is the file's path under out/<test>/, or a product's file as
-	// via/<test>/<path>.
+	// Path is the file's path under out/<test>/<lang>/, or a product's
+	// file as via/<test>/<lang>/<path>.
 	Path string `json:"path"`
 	// All records that it depends on all of its case's inputs.
 	All    bool    `json:"all"`

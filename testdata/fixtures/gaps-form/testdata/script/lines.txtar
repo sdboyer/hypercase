@@ -2,12 +2,13 @@ A gaps section with each kind of bad line.
 -- in/do/out/values.txt --
 A1 6
 -- gaps --
-echo
-format  Two spaces.
+echo/go
+format/go  Two spaces.
 
-echo Waits on sheets#3.
-echo Waits on sheets#4.
-perturbation/Looped echo Waits on sheets#5.
-perturbation/looped echo
--- out/echo/values.txt --
+echo/go Waits on sheets#3.
+echo/go Waits on sheets#4.
+perturbation/Looped/go echo/go Waits on sheets#5.
+perturbation/looped/go echo/go
+echo Waits on sheets#6.
+-- out/echo/go/values.txt --
 stale

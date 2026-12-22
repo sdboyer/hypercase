@@ -3,69 +3,69 @@ A1 refers to B1, which the sheet lacks.
 =B1+1
 -- flaws --
 dangling
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1+1
--- out/calc/inputs --
+-- out/calc/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 reads dangling
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1 + 1
--- out/format/inputs --
+-- out/format/go/inputs --
 formulas.txt
   in/sheet/A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/error.txt --
+-- out/resolve/go/error.txt --
 A1: B1 doesn't exist
   sheet/A1:1: =B1+1
--- out/resolve/inputs --
+-- out/resolve/go/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 reads dangling
--- perturbation/looped/declined --
+-- perturbation/looped/go/declined --
 the base states dangling, which looped neither gives nor keeps
--- perturbation/renamed/in/sheet/A2 --
+-- perturbation/renamed/go/in/sheet/A2 --
 =B2+1
--- perturbation/renamed/delete --
+-- perturbation/renamed/go/delete --
 sheet/A1
--- perturbation/renamed/out/calc/error.txt --
+-- perturbation/renamed/go/out/calc/go/error.txt --
 A2: B2 doesn't exist
   sheet/A2:1: =B2+1
--- perturbation/renamed/out/calc/inputs --
+-- perturbation/renamed/go/out/calc/go/inputs --
 error.txt
-  perturbation/renamed/in/sheet/A2:1-1
--- perturbation/renamed/out/calc/outcome --
+  perturbation/renamed/go/in/sheet/A2:1-1
+-- perturbation/renamed/go/out/calc/go/outcome --
 passed
 reads dangling
--- perturbation/renamed/out/evaluate/outcome --
+-- perturbation/renamed/go/out/evaluate/go/outcome --
 stopped resolve
--- perturbation/renamed/out/format/formulas.txt --
+-- perturbation/renamed/go/out/format/go/formulas.txt --
 A2 =B2 + 1
--- perturbation/renamed/out/format/inputs --
+-- perturbation/renamed/go/out/format/go/inputs --
 formulas.txt
-  perturbation/renamed/in/sheet/A2
--- perturbation/renamed/out/format/outcome --
+  perturbation/renamed/go/in/sheet/A2
+-- perturbation/renamed/go/out/format/go/outcome --
 passed
--- perturbation/renamed/out/parse/inputs --
--- perturbation/renamed/out/parse/outcome --
+-- perturbation/renamed/go/out/parse/go/inputs --
+-- perturbation/renamed/go/out/parse/go/outcome --
 passed
--- perturbation/renamed/out/resolve/error.txt --
+-- perturbation/renamed/go/out/resolve/go/error.txt --
 A2: B2 doesn't exist
   sheet/A2:1: =B2+1
--- perturbation/renamed/out/resolve/inputs --
+-- perturbation/renamed/go/out/resolve/go/inputs --
 error.txt
-  perturbation/renamed/in/sheet/A2:1-1
--- perturbation/renamed/out/resolve/outcome --
+  perturbation/renamed/go/in/sheet/A2:1-1
+-- perturbation/renamed/go/out/resolve/go/outcome --
 passed
 reads dangling

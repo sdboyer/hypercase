@@ -35,18 +35,18 @@ panic: hypercase: the perturbation upper keeps dangling twice. List each flaw on
 [stack]
 [exit 2]
 $ go test  # suite-variant
-panic: hypercase: the suite name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite.
+panic: hypercase: the suite name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the suite.
 [stack]
 [exit 2]
 $ go test  # suite-perturbation
-panic: hypercase: the suite name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite.
+panic: hypercase: the suite name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the suite.
 [stack]
 [exit 2]
 $ go test  # converter-variant
-panic: hypercase: the converter name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the converter.
+panic: hypercase: the converter name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the converter.
 [stack]
 [exit 2]
 $ go test  # converter-perturbation
-panic: hypercase: the converter name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the converter.
+panic: hypercase: the converter name perturbation is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the converter.
 [stack]
 [exit 2]

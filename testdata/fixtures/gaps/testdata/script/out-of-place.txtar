@@ -1,22 +1,22 @@
 A known gap whose committed sections sit out of their place.
 -- in/do/out/b.txt --
 b
--- out/echo/b.txt --
+-- out/echo/go/b.txt --
 b
 -- in/do/errorf --
 b.txt says b, and should say a.
 -- in/do/out/a.txt --
 a
 -- gaps --
-echo b.txt should say a. Waits on sheets#7.
--- out/echo/a.txt --
+echo/go b.txt should say a. Waits on sheets#7.
+-- out/echo/go/a.txt --
 a
--- out/echo/failure --
+-- out/echo/go/failure --
 b.txt says b, and should say a.
--- out/echo/inputs --
+-- out/echo/go/inputs --
 a.txt
   in/do/out/a.txt
 b.txt
   in/do/out/b.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 failed

@@ -1,60 +1,60 @@
 $ FIXTURE_UPDATE_GOLDEN=1 go test  # perturbations
     The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
-    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
-    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
-    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/errs
             --- PASS: TestCorpus/script/errs/echo
-            --- SKIP: TestCorpus/script/errs/perturbation/looped
-            --- PASS: TestCorpus/script/errs/perturbation/upper
-                --- PASS: TestCorpus/script/errs/perturbation/upper/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
         --- PASS: TestCorpus/script/garbled
             --- PASS: TestCorpus/script/garbled/echo
-            --- SKIP: TestCorpus/script/garbled/perturbation/looped
-            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
-            --- PASS: TestCorpus/script/twice/perturbation/looped
-                --- PASS: TestCorpus/script/twice/perturbation/looped/echo
-            --- PASS: TestCorpus/script/twice/perturbation/upper
-                --- PASS: TestCorpus/script/twice/perturbation/upper/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS
 $ cat testdata/script/twice.txtar
 echo prints a1 six.
 -- in/do/out/values.txt --
 a1 six
--- out/echo/inputs --
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 a1 six
--- perturbation/looped/in/do/error --
+-- perturbation/looped/go/in/do/error --
 A1 -> A1: cycle
--- perturbation/looped/in/resolve/error --
+-- perturbation/looped/go/in/resolve/error --
 A1 -> A1: cycle
--- perturbation/looped/out/echo/error.txt --
+-- perturbation/looped/go/out/echo/go/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/echo/inputs --
+-- perturbation/looped/go/out/echo/go/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
--- perturbation/looped/out/echo/outcome --
+-- perturbation/looped/go/out/echo/go/outcome --
 passed
 reads circular
--- perturbation/looped/out/echo/values.txt --
+-- perturbation/looped/go/out/echo/go/values.txt --
 a1 six
--- perturbation/upper/in/do/out/values.txt --
+-- perturbation/upper/go/in/do/out/values.txt --
 A1 SIX
--- perturbation/upper/out/echo/inputs --
+-- perturbation/upper/go/out/echo/go/inputs --
 values.txt
-  perturbation/upper/in/do/out/values.txt
--- perturbation/upper/out/echo/outcome --
+  perturbation/upper/go/in/do/out/values.txt
+-- perturbation/upper/go/out/echo/go/outcome --
 passed
--- perturbation/upper/out/echo/values.txt --
+-- perturbation/upper/go/out/echo/go/values.txt --
 A1 SIX
 $ cat testdata/script/errs.txtar
 echo errs on a cycle, and prints part of its values.
@@ -64,31 +64,31 @@ A1 -> A1: cycle
 partial
 -- flaws --
 circular
--- out/echo/error.txt --
+-- out/echo/go/error.txt --
 A1 -> A1: cycle
--- out/echo/inputs --
+-- out/echo/go/inputs --
 error.txt
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
 reads circular
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 partial
--- perturbation/looped/declined --
+-- perturbation/looped/go/declined --
 the base's do/ tree already errs
--- perturbation/upper/in/do/out/values.txt --
+-- perturbation/upper/go/in/do/out/values.txt --
 PARTIAL
--- perturbation/upper/out/echo/error.txt --
+-- perturbation/upper/go/out/echo/go/error.txt --
 A1 -> A1: cycle
--- perturbation/upper/out/echo/inputs --
+-- perturbation/upper/go/out/echo/go/inputs --
 error.txt
 values.txt
-  perturbation/upper/in/do/out/values.txt
--- perturbation/upper/out/echo/outcome --
+  perturbation/upper/go/in/do/out/values.txt
+-- perturbation/upper/go/out/echo/go/outcome --
 passed
 reads circular
--- perturbation/upper/out/echo/values.txt --
+-- perturbation/upper/go/out/echo/go/values.txt --
 PARTIAL
 $ cat testdata/script/garbled.txtar
 An input that states malformed, which no perturbation gives or keeps.
@@ -96,20 +96,21 @@ An input that states malformed, which no perturbation gives or keeps.
 x
 -- flaws --
 malformed
--- out/echo/inputs --
+-- out/echo/go/inputs --
 values.txt
   in/do/out/values.txt
--- out/echo/outcome --
+-- out/echo/go/outcome --
 passed
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 x
--- perturbation/looped/declined --
+-- perturbation/looped/go/declined --
 the base states malformed, which looped neither gives nor keeps
--- perturbation/upper/declined --
+-- perturbation/upper/go/declined --
 the base states malformed, which upper neither gives nor keeps
 $ cat testdata/hypercase.json
 {
-  "format": 16,
+  "format": 17,
+  "lang": "go",
   "updateVar": "FIXTURE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -220,24 +221,24 @@ $ cat testdata/hypercase.json
   "checks": []
 }
 $ go test  # perturbations
-    script/errs/perturbation/looped: looped declines the base: the base's do/ tree already errs
-    script/garbled/perturbation/looped: looped declines the base: the base states malformed, which looped neither gives nor keeps
-    script/garbled/perturbation/upper: upper declines the base: the base states malformed, which upper neither gives nor keeps
+    script/errs/perturbation/looped/go: looped declines the base: the base's do/ tree already errs
+    script/garbled/perturbation/looped/go: looped declines the base: the base states malformed, which looped neither gives nor keeps
+    script/garbled/perturbation/upper/go: upper declines the base: the base states malformed, which upper neither gives nor keeps
 --- PASS: TestCorpus
     --- PASS: TestCorpus/script
         --- PASS: TestCorpus/script/errs
             --- PASS: TestCorpus/script/errs/echo
-            --- SKIP: TestCorpus/script/errs/perturbation/looped
-            --- PASS: TestCorpus/script/errs/perturbation/upper
-                --- PASS: TestCorpus/script/errs/perturbation/upper/echo
+            --- SKIP: TestCorpus/script/errs/perturbation/looped/go
+            --- PASS: TestCorpus/script/errs/perturbation/upper/go
+                --- PASS: TestCorpus/script/errs/perturbation/upper/go/echo
         --- PASS: TestCorpus/script/garbled
             --- PASS: TestCorpus/script/garbled/echo
-            --- SKIP: TestCorpus/script/garbled/perturbation/looped
-            --- SKIP: TestCorpus/script/garbled/perturbation/upper
+            --- SKIP: TestCorpus/script/garbled/perturbation/looped/go
+            --- SKIP: TestCorpus/script/garbled/perturbation/upper/go
         --- PASS: TestCorpus/script/twice
             --- PASS: TestCorpus/script/twice/echo
-            --- PASS: TestCorpus/script/twice/perturbation/looped
-                --- PASS: TestCorpus/script/twice/perturbation/looped/echo
-            --- PASS: TestCorpus/script/twice/perturbation/upper
-                --- PASS: TestCorpus/script/twice/perturbation/upper/echo
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/echo
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/echo
 PASS

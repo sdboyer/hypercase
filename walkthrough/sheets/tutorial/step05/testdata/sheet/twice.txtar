@@ -4,12 +4,12 @@ A1 is twice B1.
 --+---------+---------+
 1 | =B1*2   | 3       |
 2 |         |         |
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 table.txt
   all inputs
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/table.txt --
+-- out/evaluate/go/table.txt --
   |    A    |    B    |
 --+---------+---------+
 1 | 6       | 3       |

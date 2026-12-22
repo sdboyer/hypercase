@@ -239,45 +239,45 @@ $ go test  # file-product-nodesc
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     export/empty: import makes no file of this export, so its product is empty, and list reads an empty view.
         import: Imports the export as a script, as its import/ tree says.
-        out/import/inputs has no golden.
+        out/import/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        out/import/outcome has no golden.
+        out/import/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     export/looped: import makes a script with a cycle, on which resolve errs, and the export states.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/resolve/error is not declared.
+        via/import/go/resolve/error is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     export/names: import makes files named as a case's own files are, which list reads.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/inputs/x is not declared.
+        via/import/go/inputs/x is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
-        via/import/names/error.txt is not declared.
+        via/import/go/names/error.txt is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
-        via/import/names/outcome is not declared.
+        via/import/go/names/outcome is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     export/prices: One export of prices: import makes a script whose evaluate prints a1 and b1.
         import: Imports the export as a script, as its import/ tree says.
-        via/import/evaluate/out/values.txt is not declared.
+        via/import/go/evaluate/out/values.txt is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
-        via/import/quote/A1 is not declared.
+        via/import/go/quote/A1 is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
-        via/import/quote/B1 is not declared.
+        via/import/go/quote/B1 is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     export/prices/variant/unclosed: An unclosed quote, on which the importer errs.
         import: Imports the export as a script, as its import/ tree says.
-        variant/unclosed/out/import/error.txt has no golden.
+        variant/unclosed/out/import/go/error.txt has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        variant/unclosed/out/import/inputs has no golden.
+        variant/unclosed/out/import/go/inputs has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
-        variant/unclosed/out/import/outcome has no golden.
+        variant/unclosed/out/import/go/outcome has no golden.
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read it before committing.
     export/prices/variant/doubled: The prices doubled. The rest of the export is the base's.
         import: Imports the export as a script, as its import/ tree says.
-        variant/doubled/via/import/evaluate/out/values.txt is not declared.
+        variant/doubled/via/import/go/evaluate/out/values.txt is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
-        variant/doubled/via/import/quote/A1 is not declared.
+        variant/doubled/via/import/go/quote/A1 is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
-        variant/doubled/via/import/quote/B1 is not declared.
+        variant/doubled/via/import/go/quote/B1 is not declared.
         Declare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.
     what ran, in order:
         import ran

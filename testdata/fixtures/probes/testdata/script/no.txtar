@@ -3,5 +3,5 @@ The probe says no, and the case is skipped, though the input states a flaw echo'
 already serves 4
 -- flaws --
 circular
--- out/echo/outcome --
+-- out/echo/go/outcome --
 skipped already serves 4

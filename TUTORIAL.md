@@ -202,7 +202,8 @@ The files under `testdata/sheet/` form the **corpus** `sheet`.
 The table loop becomes a hypercase **test** (`hypercase.Suite`), which runs on
 every input in its corpus. Running one input through one test is a **case**.
 The test receives the input as an `fs.FS` and a `*hypercase.T`, which wraps
-`testing.TB` and writes output files under `out/evaluate/`. See
+`testing.TB` and writes output files under `out/evaluate/go/`, after the
+test's name the language of the hypercase that runs it. See
 `evaluate_test.go`:
 
 <!-- source: walkthrough/sheets/tutorial/step03/evaluate_test.go -->
@@ -266,12 +267,12 @@ A1 is twice B1.
 --+---------+---------+
 1 | =B1*2   | 3       |
 2 |         |         |
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 table.txt
   all inputs
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/table.txt --
+-- out/evaluate/go/table.txt --
   |    A    |    B    |
 --+---------+---------+
 1 | 6       | 3       |
@@ -302,12 +303,12 @@ A1 and B1 refer to each other.
 2 |         |         |
 -- flaws --
 circular
--- out/evaluate/error.txt --
+-- out/evaluate/go/error.txt --
 A1 -> B1 -> A1: cycle
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 error.txt
   all inputs
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
 reads circular
 ```
@@ -361,7 +362,7 @@ var evaluate = hypercase.Suite[fs.FS]{
 			if !t.Has(circular) {
 				t.Errorf("can't evaluate the sheet: %v", err)
 			}
-			// Records the error message in out/evaluate/error.txt.
+			// Records the error message in out/evaluate/go/error.txt.
 			t.WriteError(err)
 			return
 		}
@@ -383,9 +384,10 @@ the test checked. A sheet that states none has no `reads` line.
 Sometimes you find a bug in the system under test and want to commit a
 reproducing input before fixing it, without breaking CI or hiding the bug
 behind a skip. A **gap** lets you commit that failing case by adding a `gaps`
-section naming the test, what the right behavior is, and the tracking issue.
+section naming the test with its language, as `evaluate/go`, what the right
+behavior is, and the tracking issue.
 hypercase records the test's current outputs along with its failure message in
-`out/<test>/failure`.
+`out/<test>/<lang>/failure`.
 
 `sheet.EvalTableFS` currently rejects negative numbers like `-3`. This step
 changes no Go code—it adds `negative.txtar` with a gap for `evaluate`.
@@ -399,15 +401,15 @@ A1 is a negative number.
 1 | -3      |         |
 2 |         |         |
 -- gaps --
-evaluate A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/evaluate/error.txt --
+evaluate/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+-- out/evaluate/go/error.txt --
 A1: unexpected "-"
--- out/evaluate/failure --
+-- out/evaluate/go/failure --
 can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/inputs --
+-- out/evaluate/go/inputs --
 error.txt
   all inputs
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 failed
 ```
 
@@ -434,7 +436,7 @@ inspect the intermediate output.
 
 To split parsing out of `evaluate`, we add `parse_test.go`. It defines typed
 inputs `Sheet` and `Cells` and adds a `parse` converter that turns a `Sheet`
-into one file per cell under `via/parse/cells/`.
+into one file per cell under `via/parse/go/cells/`.
 
 <!-- source: walkthrough/sheets/tutorial/step06/parse_test.go -->
 ```go
@@ -552,15 +554,15 @@ func TestCorpus(t *testing.T) { hypercase.Test(t) }
 ```
 
 On a valid input like `twice.txtar`, `parse` writes one file per cell under
-`via/parse/cells/`, and `evaluate` runs on those files.
+`via/parse/go/cells/`, and `evaluate` runs on those files.
 
-<!-- sections: walkthrough/sheets/tutorial/step06/testdata/sheet/twice.txtar via/parse/ out/evaluate/table.txt -->
+<!-- sections: walkthrough/sheets/tutorial/step06/testdata/sheet/twice.txtar via/parse/go/ out/evaluate/go/table.txt -->
 ```
--- via/parse/cells/A1 --
+-- via/parse/go/cells/A1 --
 =B1*2
--- via/parse/cells/B1 --
+-- via/parse/go/cells/B1 --
 3
--- out/evaluate/table.txt --
+-- out/evaluate/go/table.txt --
   |    A    |    B    |
 --+---------+---------+
 1 | 6       | 3       |
@@ -581,17 +583,17 @@ A1 is a negative number.
 1 | -3      |         |
 2 |         |         |
 -- gaps --
-parse A negative number is valid, and parses as a number. Waits on sheets#3.
--- out/evaluate/outcome --
+parse/go A negative number is valid, and parses as a number. Waits on sheets#3.
+-- out/evaluate/go/outcome --
 stopped parse
--- out/parse/error.txt --
+-- out/parse/go/error.txt --
 parse: A1: unexpected "-"
--- out/parse/failure --
+-- out/parse/go/failure --
 can't parse the sheet: parse: A1: unexpected "-"
--- out/parse/inputs --
+-- out/parse/go/inputs --
 error.txt
   all inputs
--- out/parse/outcome --
+-- out/parse/go/outcome --
 failed
 ```
 
@@ -696,14 +698,14 @@ hypercase generates a `looped` variant for every `sheet` input, such as
 `twice.txtar`, and runs `parse` and `evaluate` on it just like a hand-written
 variant.
 
-<!-- sections: walkthrough/sheets/tutorial/step08/testdata/sheet/twice.txtar perturbation/looped/in/ perturbation/looped/out/evaluate/error.txt -->
+<!-- sections: walkthrough/sheets/tutorial/step08/testdata/sheet/twice.txtar perturbation/looped/go/in/ perturbation/looped/go/out/evaluate/go/error.txt -->
 ```
--- perturbation/looped/in/sheet/table.txt --
+-- perturbation/looped/go/in/sheet/table.txt --
   |    A    |    B    |
 --+---------+---------+
 1 | =A1     | 3       |
 2 |         |         |
--- perturbation/looped/out/evaluate/error.txt --
+-- perturbation/looped/go/out/evaluate/go/error.txt --
 A1 -> A1: cycle
 ```
 
@@ -742,12 +744,12 @@ that unblocked.
 <!-- source: walkthrough/sheets/tutorial/step09/testdata/report.txt -->
 ```
 outcome changed
-  sheet/negative evaluate: stopped parse -> passed
+  sheet/negative evaluate/go: stopped parse -> passed
     table.txt added
-  sheet/negative parse: failed -> passed
+  sheet/negative parse/go: failed -> passed
     error.txt removed
     failure removed
-    via/parse/cells/A1 added
+    via/parse/go/cells/A1 added
 ```
 
 Pass `--format markdown` for a pull-request comment, or open the HTML
@@ -805,15 +807,15 @@ compares the files that the paired tests committed. It records each case of
 
 <!-- source: walkthrough/sheets/tutorial/step10/testdata/checks/evaluators-agree.txt -->
 ```
-sheet/loop#evaluate-iterative
-sheet/loop/perturbation/looped#evaluate-iterative
-sheet/negative#evaluate-iterative
-sheet/negative/perturbation/looped#evaluate-iterative
-sheet/prices#evaluate-iterative
-sheet/prices/perturbation/looped#evaluate-iterative
-sheet/twice#evaluate-iterative
-sheet/twice/perturbation/looped#evaluate-iterative
-sheet/twice/variant/cycle#evaluate-iterative
+sheet/loop#evaluate-iterative/go
+sheet/loop/perturbation/looped/go#evaluate-iterative/go
+sheet/negative#evaluate-iterative/go
+sheet/negative/perturbation/looped/go#evaluate-iterative/go
+sheet/prices#evaluate-iterative/go
+sheet/prices/perturbation/looped/go#evaluate-iterative/go
+sheet/twice#evaluate-iterative/go
+sheet/twice/perturbation/looped/go#evaluate-iterative/go
+sheet/twice/variant/cycle#evaluate-iterative/go
 ```
 
 In the matrix, `evaluate` and `evaluate-iterative` each show the cross-check's
@@ -832,15 +834,15 @@ error each one gets no longer matches its committed `error.txt`.
 
 <!-- source: walkthrough/sheets/tutorial/step11/testdata/differs-run.txt -->
 ```
-sheet/loop/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
+sheet/loop/perturbation/looped/go: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
     evaluate-iterative: Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.
-    perturbation/looped/out/evaluate-iterative/error.txt differs (-golden +got):
+    perturbation/looped/go/out/evaluate-iterative/go/error.txt differs (-golden +got):
     - A1 -> A1: cycle
     + A1 -> B1 -> A1: cycle
     If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
-sheet/prices/perturbation/looped: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
+sheet/prices/perturbation/looped/go: The first cell, in cell order, replaced by a reference to itself, so the sheet has a cycle.
     evaluate-iterative: Evaluates every cell of the sheet with the second evaluator, which goes over the cells repeatedly.
-    perturbation/looped/out/evaluate-iterative/error.txt differs (-golden +got):
+    perturbation/looped/go/out/evaluate-iterative/go/error.txt differs (-golden +got):
     - A1 -> A1: cycle
     + A1 -> A2 -> A1: cycle
     If the change is intended, run SHEETS_UPDATE_GOLDEN=1 go test ./... and read the diff before committing.
@@ -855,10 +857,10 @@ during every update.)
 ```
 The root-package check for the corpus root tutorial/step11 runs in normal runs, so it runs after the update: go test ./...
 the cross-check evaluators-agree fails: evaluate-iterative and evaluate don't give the same files for 2 of the 9 inputs they have cases of.
-    sheet/loop/perturbation/looped: error.txt differs (-evaluate-iterative +evaluate):
+    sheet/loop/perturbation/looped/go: error.txt differs (-evaluate-iterative +evaluate):
     - A1 -> B1 -> A1: cycle
     + A1 -> A1: cycle
-    sheet/prices/perturbation/looped: error.txt differs (-evaluate-iterative +evaluate):
+    sheet/prices/perturbation/looped/go: error.txt differs (-evaluate-iterative +evaluate):
     - A1 -> A2 -> A1: cycle
     + A1 -> A1: cycle
     Fix the code so that the tests agree, or change the cross-check.

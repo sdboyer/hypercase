@@ -37,27 +37,27 @@ PASS
 $ cat testdata/script/six.txtar
 -- in/calc/out/values.txt --
 6
--- out/calc/inputs --
+-- out/calc/go/inputs --
 values.txt
   in/calc/out/values.txt
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/values.txt --
+-- out/calc/go/values.txt --
 6
--- out/evaluate/inputs --
--- out/evaluate/outcome --
+-- out/evaluate/go/inputs --
+-- out/evaluate/go/outcome --
 passed
--- out/format/inputs --
+-- out/format/go/inputs --
 trail.txt
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/format/trail.txt --
+-- out/format/go/trail.txt --
 parse
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/go/inputs --
+-- out/parse/go/outcome --
 passed
--- out/resolve/inputs --
--- out/resolve/outcome --
+-- out/resolve/go/inputs --
+-- out/resolve/go/outcome --
 passed
 $ go test  # ladder
     testdata/script/six.txtar: the archive has no description: its comment, the text before the first section, is empty

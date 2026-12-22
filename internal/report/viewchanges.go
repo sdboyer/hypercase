@@ -29,7 +29,7 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 	for _, c := range changes(bs, hs, flaws, links) {
 		cc := view.CaseChange{Input: c.Input, Test: c.Test, Rank: c.Rank.String(), Files: []view.FileChange{}, Inputs: c.Inputs}
 		for _, f := range c.Files {
-			cc.Files = append(cc.Files, viewFile(f, ins[c.Input], c.Test))
+			cc.Files = append(cc.Files, viewFile(f, ins[c.Input], c.testID))
 		}
 		cases = append(cases, cc)
 	}
@@ -47,10 +47,10 @@ func viewChanges(bs, hs *snapshot, bm, hm *view.Model, links *linker) *view.Chan
 
 // viewFile returns a changed file of a case of the input in as the model
 // has it, with the archive section that contains it: the input's
-// out/<test>/ member of it, or, for its product's, its via/<test>/ member.
-// A product's file's path is the base's via/ member's name, as the
-// report's maps have it.
-func viewFile(f FileChange, in archive.InputID, test string) view.FileChange {
+// out/<test>/<lang>/ member of it, or, for its product's, its
+// via/<test>/<lang>/ member. A product's file's path is the base's via/
+// member's name, as the report's maps have it.
+func viewFile(f FileChange, in archive.InputID, test archive.TestID) view.FileChange {
 	section := in.Out(test, f.Path).String()
 	if f.Product {
 		section = in.Via(test, strings.TrimPrefix(f.Path, archive.InputID{}.ViaDir(test))).String()

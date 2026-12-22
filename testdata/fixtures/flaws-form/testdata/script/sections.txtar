@@ -6,5 +6,5 @@ A1 6
 circular
 -- gaps/x --
 echo Waits on an issue.
--- out/echo/values.txt --
+-- out/echo/go/values.txt --
 stale

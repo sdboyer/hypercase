@@ -98,7 +98,7 @@ func usageOf(t *testing.T, words []string) string {
 func TestMarkdownUsage(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/evaluate/outcome --\npassed\n"}))
+	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/evaluate/go/outcome --\npassed\n"}))
 	const usage = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>"
 	for _, tt := range []struct {
 		flags []string
@@ -186,7 +186,7 @@ func TestHelp(t *testing.T) {
 func TestRepeatedFlags(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/evaluate/outcome --\npassed\n"}))
+	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/evaluate/go/outcome --\npassed\n"}))
 	if got, want := ok(t, g, "", "report", "--format", "html", "--format", "text", c[0], c[1]), ok(t, g, "", "report", "--format", "text", c[0], c[1]); got != want {
 		t.Errorf("report --format html --format text wrote:\n%s\nwant the plain text:\n%s", got, want)
 	}
@@ -287,7 +287,7 @@ func flagsEndAtArgument(cmd *cobra.Command) bool {
 func TestMissingBlob(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
-	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/calc/outcome --\npassed\n"}))
+	c := revisions(t, g, module(nil), module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"}))
 	hash := strings.TrimSpace(g.Git("rev-parse", c[1]+":testdata/sheet/x.txtar"))
 	if err := os.Remove(filepath.Join(g.Dir, ".git", "objects", hash[:2], hash[2:])); err != nil {
 		t.Fatal(err)
@@ -303,22 +303,22 @@ func TestArchiveForm(t *testing.T) {
 	t.Parallel()
 	const head = "An input.\n-- in/sheet/A1 --\n1\n"
 	for _, tt := range []struct{ name, archive, want string }{
-		{"empty", head + "-- out/calc/outcome --\n-- out/calc/stdout.txt --\n1\n", "out/calc/outcome: an outcome is lines, each ending with a newline, with no carriage return"},
-		{"two states", head + "-- out/calc/outcome --\npassed\npassed\n", `out/calc/outcome: the outcome line "passed" is not one an outcome file holds: the state's line is followed by a line of codes, then a line of reads, each at most once`},
-		{"no state", head + "-- out/calc/outcome --\nfine\n", `out/calc/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "fine"`},
-		{"the word blocked, which no outcome states", head + "-- out/calc/outcome --\nblocked parse\n", `out/calc/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "blocked"`},
-		{"panicked with detail", head + "-- out/calc/outcome --\npanicked boom\n", "out/calc/outcome: panicked has no detail"},
-		{"stopped at nothing", head + "-- out/calc/outcome --\nstopped\n", "out/calc/outcome: stopped is followed by the converter where converting stopped"},
-		{"skipped for no reason", head + "-- out/calc/outcome --\nskipped\n", "out/calc/outcome: skipped is followed by the probe's reason"},
-		{"codes out of order", head + "-- out/calc/outcome --\nfailed\ncodes S2 S1\n", "out/calc/outcome: an outcome's codes are sorted byte by byte, each once, and S1 follows S2"},
-		{"a detail with a space at its end", head + "-- out/calc/outcome --\npassed div-zero \n", `out/calc/outcome: "div-zero " can't be held in an outcome: it is one line, not empty, with no space at either end`},
-		{"a variant's outcome", head + "-- variant/v/out/calc/outcome --\npassed \n", "variant/v/out/calc/outcome: "},
-		{"a section twice", head + "-- out/calc/outcome --\npassed\n-- out/calc/outcome --\npassed\n", "out/calc/outcome: the section appears twice"},
+		{"empty", head + "-- out/calc/go/outcome --\n-- out/calc/go/stdout.txt --\n1\n", "out/calc/go/outcome: an outcome is lines, each ending with a newline, with no carriage return"},
+		{"two states", head + "-- out/calc/go/outcome --\npassed\npassed\n", `out/calc/go/outcome: the outcome line "passed" is not one an outcome file holds: the state's line is followed by a line of codes, then a line of reads, each at most once`},
+		{"no state", head + "-- out/calc/go/outcome --\nfine\n", `out/calc/go/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "fine"`},
+		{"the word blocked, which no outcome states", head + "-- out/calc/go/outcome --\nblocked parse\n", `out/calc/go/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "blocked"`},
+		{"panicked with detail", head + "-- out/calc/go/outcome --\npanicked boom\n", "out/calc/go/outcome: panicked has no detail"},
+		{"stopped at nothing", head + "-- out/calc/go/outcome --\nstopped\n", "out/calc/go/outcome: stopped is followed by the converter where converting stopped"},
+		{"skipped for no reason", head + "-- out/calc/go/outcome --\nskipped\n", "out/calc/go/outcome: skipped is followed by the probe's reason"},
+		{"codes out of order", head + "-- out/calc/go/outcome --\nfailed\ncodes S2 S1\n", "out/calc/go/outcome: an outcome's codes are sorted byte by byte, each once, and S1 follows S2"},
+		{"a detail with a space at its end", head + "-- out/calc/go/outcome --\npassed div-zero \n", `out/calc/go/outcome: "div-zero " can't be held in an outcome: it is one line, not empty, with no space at either end`},
+		{"a variant's outcome", head + "-- variant/v/out/calc/go/outcome --\npassed \n", "variant/v/out/calc/go/outcome: "},
+		{"a section twice", head + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/outcome --\npassed\n", "out/calc/go/outcome: the section appears twice"},
 		{"a blank flaws line", head + "-- flaws --\ncircular\n\n", "flaws, line 2: the line is blank"},
-		{"a gap with no text", head + "-- gaps --\ncalc Waits on sheets#1.\nevaluate\n", "gaps, line 2: the line names evaluate and has no text"},
-		{"two gaps for one case", head + "-- gaps --\ncalc Waits on sheets#1.\ncalc Waits on sheets#2.\n", "gaps, line 2: lines 1 and 2 both mark the case of calc"},
-		{"a perturbation's gap with no test", head + "-- gaps --\nperturbation/t Waits.\n", `gaps, line 1: the line names perturbation/t, then "Waits.", which is not a test's name`},
-		{"a perturbation's line in a variant's gaps", head + "-- variant/v/gaps --\nperturbation/t calc Waits.\n", "variant/v/gaps, line 1: the line starts with perturbation/t, and a hand-written variant's gaps mark its own cases"},
+		{"a gap with no text", head + "-- gaps --\ncalc/go Waits on sheets#1.\nevaluate/go\n", "gaps, line 2: the line names evaluate/go and has no text"},
+		{"two gaps for one case", head + "-- gaps --\ncalc/go Waits on sheets#1.\ncalc/go Waits on sheets#2.\n", "gaps, line 2: lines 1 and 2 both mark the case of calc/go"},
+		{"a perturbation's gap with no test", head + "-- gaps --\nperturbation/t/go Waits.\n", `gaps, line 1: the line names perturbation/t/go, then "Waits.", which is not a test: one is written <name>/<lang>`},
+		{"a perturbation's line in a variant's gaps", head + "-- variant/v/gaps --\nperturbation/t/go calc/go Waits.\n", "variant/v/gaps, line 1: the line starts with perturbation/t/go, and a hand-written variant's gaps mark its own cases"},
 		{"a blank line in a variant's flaws", head + "-- variant/v/flaws --\ncircular\n\n", "variant/v/flaws, line 2: the line is blank"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

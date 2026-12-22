@@ -12,6 +12,7 @@ import (
 	"github.com/sdboyer/hypercase"
 	"github.com/sdboyer/hypercase/archive"
 	"github.com/sdboyer/hypercase/decl"
+	"github.com/sdboyer/hypercase/internal/lang"
 )
 
 // Step 8's declarations: outcomes, Codes, classifiers and corpus checks.
@@ -128,7 +129,7 @@ var (
 		Description: "Changes the cases it reads, and finds nothing.",
 		Run: func(cases []hypercase.Case) ([]string, error) {
 			for i := range cases {
-				cases[i].Test = "changed"
+				cases[i].Test = archive.NewTestID("changed", lang.Go)
 				for p := range cases[i].Files {
 					cases[i].Files[p] = nil
 				}
@@ -152,7 +153,7 @@ var locatedCheck = hypercase.Check{
 			if !c.Input.IsBase() {
 				name += "/" + c.Input.String()
 			}
-			name += " " + c.Test
+			name += " " + c.Test.String()
 			switch {
 			case c.Gap != "":
 				findings = append(findings, name+" is a known gap: "+c.Gap)
@@ -203,21 +204,25 @@ var pathsCheck = hypercase.Check{
 	Name:        "paths",
 	Description: "Lists the converters each test's cases are built through, from each corpus, each converter on a case's path with no case of the input, and each nearest converter whose case is built otherwise.",
 	Run: func(cases []hypercase.Case) ([]string, error) {
-		paths := map[string][]string{} // "<input> <test>" → its case's path
+		paths := map[string][]archive.TestID{} // "<input> <test>" → its case's path
 		for _, c := range cases {
-			paths[inputOf(c)+" "+c.Test] = c.Path
+			paths[inputOf(c)+" "+c.Test.String()] = c.Path
 		}
-		show := func(path []string) string {
+		show := func(path []archive.TestID) string {
 			if len(path) == 0 {
 				return "no converter"
 			}
-			return strings.Join(path, ", ")
+			names := make([]string, len(path))
+			for i, l := range path {
+				names[i] = l.String()
+			}
+			return strings.Join(names, ", ")
 		}
 		var findings []string
 		for _, c := range cases {
 			findings = append(findings, fmt.Sprintf("%s %s: through %s", c.Type, c.Test, show(c.Path)))
 			for i, l := range c.Path {
-				switch p, ok := paths[inputOf(c)+" "+l]; {
+				switch p, ok := paths[inputOf(c)+" "+l.String()]; {
 				case !ok:
 					findings = append(findings, fmt.Sprintf("%s %s: %s has no case of %s", c.Type, c.Test, l, inputOf(c)))
 				case i == 0 && !slices.Equal(p, c.Path[1:]):
@@ -237,7 +242,7 @@ var pathMutatingCheck = hypercase.Check{
 	Run: func(cases []hypercase.Case) ([]string, error) {
 		for i := range cases {
 			for j := range cases[i].Path {
-				cases[i].Path[j] = "changed"
+				cases[i].Path[j] = archive.NewTestID("changed", lang.Go)
 			}
 		}
 		return nil, nil
@@ -256,18 +261,18 @@ var pageCheck = hypercase.Check{
 		gapped := map[string]bool{} // a case, by its input and its test
 		for _, c := range cases {
 			if c.Gap != "" {
-				gapped[inputOf(c)+" "+c.Test] = true
+				gapped[inputOf(c)+" "+c.Test.String()] = true
 			}
 		}
 		var findings []string
 		for _, c := range cases {
-			if ran := c.Outcome.State == archive.Passed || c.Outcome.State == archive.Failed; c.Test != "evaluate" || !ran {
+			if ran := c.Outcome.State == archive.Passed || c.Outcome.State == archive.Failed; c.Test.Name() != "evaluate" || !ran {
 				continue
 			}
 			var through []string
 			for _, l := range c.Path {
-				if gapped[inputOf(c)+" "+l] {
-					through = append(through, l)
+				if gapped[inputOf(c)+" "+l.String()] {
+					through = append(through, l.String())
 				}
 			}
 			switch {

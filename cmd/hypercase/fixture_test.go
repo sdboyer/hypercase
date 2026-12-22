@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 )
 
@@ -66,6 +67,7 @@ func sheetsRegistries(link, codes string) map[string]string {
 		"step09/format/x_test.go": "package format\n",
 		"step09/cli/x_test.go":    "package cli\n",
 		"step09/testdata/hypercase.json": string(registry.Registry{
+			Lang:      lang.Go,
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), RootPackage: true, Codes: true, Positions: true,
 			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
 			Converters: []registry.Converter{parse, resolve},
@@ -74,11 +76,13 @@ func sheetsRegistries(link, codes string) map[string]string {
 		}.Marshal()),
 		"step09/testdata/checks/codes.txt": codes,
 		"step09/format/testdata/hypercase.json": string(registry.Registry{
+			Lang:      lang.Go,
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Converters: []registry.Converter{used},
 			Suites:     []registry.Suite{format},
 		}.Marshal()),
 		"step09/cli/testdata/hypercase.json": string(registry.Registry{
+			Lang:      lang.Go,
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.GoType, path(),
 				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll})},
@@ -127,27 +131,27 @@ const loopA = `A1 and B1 refer to each other.
 =A1
 -- flaws --
 circular
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 codes S201
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/resolve/error.txt --
+-- out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 codes S201
 `
@@ -159,27 +163,27 @@ const loopB = `A1 and B1 refer to each other.
 =A1
 -- flaws --
 circular
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 codes S201
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/resolve/error.txt --
+-- out/resolve/go/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 codes S201
 `
@@ -190,23 +194,23 @@ const twiceHead = `A1 is twice B1.
 -- in/sheet/B1 --
 3
 -- gaps --
-perturbation/looped format Prints the reference to itself as =A1. Waits on sheets#7.
--- out/calc/outcome --
+perturbation/looped/go format/go Prints the reference to itself as =A1. Waits on sheets#7.
+-- out/calc/go/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/go/stdout.txt --
 6,3
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1 * 2
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
@@ -216,57 +220,57 @@ circular
 =A1
 `
 
-const twiceTail = `-- variant/cycle/out/evaluate/outcome --
+const twiceTail = `-- variant/cycle/out/evaluate/go/outcome --
 stopped resolve
--- variant/cycle/out/format/formulas.txt --
+-- variant/cycle/out/format/go/formulas.txt --
 A1 =B1 * 2
 B1 =A1
--- variant/cycle/out/format/outcome --
+-- variant/cycle/out/format/go/outcome --
 passed
--- variant/cycle/out/parse/outcome --
+-- variant/cycle/out/parse/go/outcome --
 passed
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/out/format/formulas.txt --
+-- perturbation/looped/go/out/format/go/formulas.txt --
 A1 = A1
--- perturbation/looped/out/format/outcome --
+-- perturbation/looped/go/out/format/go/outcome --
 passed
--- perturbation/looped/out/resolve/outcome --
+-- perturbation/looped/go/out/resolve/go/outcome --
 passed
 codes S201
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
 `
 
-const twiceA = twiceHead + `-- variant/cycle/out/calc/error.txt --
+const twiceA = twiceHead + `-- variant/cycle/out/calc/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/calc/outcome --
+-- variant/cycle/out/calc/go/outcome --
 passed
 codes S201
-` + twiceTail + `-- variant/cycle/out/resolve/error.txt --
+` + twiceTail + `-- variant/cycle/out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/resolve/outcome --
+-- variant/cycle/out/resolve/go/outcome --
 passed
 codes S201
 `
 
-const twiceB = twiceHead + `-- variant/cycle/out/calc/error.txt --
+const twiceB = twiceHead + `-- variant/cycle/out/calc/go/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/calc/outcome --
+-- variant/cycle/out/calc/go/outcome --
 passed
 codes S201
-` + twiceTail + `-- variant/cycle/out/resolve/error.txt --
+` + twiceTail + `-- variant/cycle/out/resolve/go/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/resolve/outcome --
+-- variant/cycle/out/resolve/go/outcome --
 passed
 codes S201
 `
@@ -277,26 +281,26 @@ const negative = `A1 is a negative number, which sheets#3 is about.
 -- in/sheet/A1 --
 -3
 -- gaps --
-evaluate A negative number is valid, and evaluates to itself. Waits on sheets#3.
-calc A negative number is valid. Waits on sheets#3.
--- out/evaluate/error.txt --
+evaluate/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+calc/go A negative number is valid. Waits on sheets#3.
+-- out/evaluate/go/error.txt --
 A1: unexpected "-"
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 failed
 codes S101
 -- variant/positive/about --
 A1 is 3, which every test reads.
 -- variant/positive/in/sheet/A1 --
 3
--- variant/positive/out/calc/error.txt --
+-- variant/positive/out/calc/go/error.txt --
 runtime error: index out of range [1] with length 1
--- variant/positive/out/calc/outcome --
+-- variant/positive/out/calc/go/outcome --
 panicked
--- variant/positive/out/evaluate/outcome --
+-- variant/positive/out/evaluate/go/outcome --
 passed
--- variant/positive/out/evaluate/values.txt --
+-- variant/positive/out/evaluate/go/values.txt --
 A1 3
--- variant/positive/out/format/outcome --
+-- variant/positive/out/format/go/outcome --
 skipped no formulas
 `
 
@@ -307,13 +311,13 @@ const divA = `C1 divides A1 by B1, which is zero.
 0
 -- in/sheet/C1 --
 =A1/B1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/go/stdout.txt --
 1,0,#DIV/0!
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 1
 B1 0
 C1 #DIV/0!
@@ -326,14 +330,14 @@ const divB = `C1 divides A1 by B1, which is zero.
 0
 -- in/sheet/C1 --
 =A1/B1
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 C1: division by zero
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 codes S202
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed div-zero
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 1
 B1 0
 C1 #DIV/0!
@@ -341,9 +345,9 @@ C1 #DIV/0!
 
 const blank = `A1 is empty.
 -- in/sheet/A1 --
--- out/format/outcome --
+-- out/format/go/outcome --
 skipped no formulas
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
 `
 
@@ -354,22 +358,22 @@ const ratio = `A1 over B1, a ratio <1.
 1
 -- in/sheet/C1 --
 4
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/go/stdout.txt --
 0.25,1,4
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 0.25
 B1 1
 C1 4
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1 / C1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 `

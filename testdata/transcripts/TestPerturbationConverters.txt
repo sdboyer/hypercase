@@ -20,15 +20,15 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # tr-ladder
             --- PASS: TestCorpus/script/twice/variant/bad
                 --- PASS: TestCorpus/script/twice/variant/bad/parse
                 --- SKIP: TestCorpus/script/twice/variant/bad/resolve
-            --- PASS: TestCorpus/script/twice/perturbation/looped
-                --- PASS: TestCorpus/script/twice/perturbation/looped/parse
-                --- PASS: TestCorpus/script/twice/perturbation/looped/resolve
-            --- PASS: TestCorpus/script/twice/perturbation/upper
-                --- PASS: TestCorpus/script/twice/perturbation/upper/parse
-                --- PASS: TestCorpus/script/twice/perturbation/upper/resolve
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/resolve
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/parse
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/resolve
 PASS
 $ go test  # tr-ladder
-    script/twice/variant/bad: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/twice.txtar, variant/bad/out/parse/error.txt, records the error.
+    script/twice/variant/bad: converting stopped at parse, on resolve's path, where the converter returned an error, so it has no product for the input, and testdata/script/twice.txtar, variant/bad/out/parse/go/error.txt, records the error.
     what ran, in order:
         parse ran on twice
         resolve ran on twice
@@ -45,10 +45,10 @@ $ go test  # tr-ladder
             --- PASS: TestCorpus/script/twice/variant/bad
                 --- PASS: TestCorpus/script/twice/variant/bad/parse
                 --- SKIP: TestCorpus/script/twice/variant/bad/resolve
-            --- PASS: TestCorpus/script/twice/perturbation/looped
-                --- PASS: TestCorpus/script/twice/perturbation/looped/parse
-                --- PASS: TestCorpus/script/twice/perturbation/looped/resolve
-            --- PASS: TestCorpus/script/twice/perturbation/upper
-                --- PASS: TestCorpus/script/twice/perturbation/upper/parse
-                --- PASS: TestCorpus/script/twice/perturbation/upper/resolve
+            --- PASS: TestCorpus/script/twice/perturbation/looped/go
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/parse
+                --- PASS: TestCorpus/script/twice/perturbation/looped/go/resolve
+            --- PASS: TestCorpus/script/twice/perturbation/upper/go
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/parse
+                --- PASS: TestCorpus/script/twice/perturbation/upper/go/resolve
 PASS
