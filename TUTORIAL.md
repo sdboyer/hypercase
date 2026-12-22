@@ -203,7 +203,7 @@ The table loop becomes a hypercase **test** (`hypercase.Suite`), which runs on
 every input in its corpus. Running one input through one test is a **case**.
 The test receives the input as an `fs.FS` and a `*hypercase.T`, which wraps
 `testing.TB` and writes output files under `out/evaluate/go/`. The `go` after
-the test's name is the language of the hypercase that runs the test. See
+the test's name is the language the test is written in. See
 `evaluate_test.go`:
 
 <!-- source: walkthrough/sheets/tutorial/step03/evaluate_test.go -->
@@ -284,10 +284,13 @@ and `inputs` records each output's declared inputs. hypercase also writes
 `hypercase.json` with everything the package registered.
 
 hypercase writes these files during an **update**: a run of the tests with the
-project's update variable set to 1. `tutorial.Project` names that variable, so
-here an update is `SHEETS_UPDATE_GOLDEN=1 go test ./...`. A normal run,
-`go test ./...`, writes nothing. It compares what the tests produce, and what
-the package registers, with the committed files, and fails when they differ.
+project's update variable set to 1. `tutorial.Project` is a `decl.Project`,
+and its `UpdateVar` field names that variable, so here an update is
+`SHEETS_UPDATE_GOLDEN=1 go test ./...`. A normal run, `go test ./...`, writes
+nothing. It compares what the tests produce, and what the package registers,
+with the committed files, and fails when they differ. Both kinds of run also
+fail when the committed files have an output that the tests no longer produce.
+An update leaves that output in place, so you remove it by hand.
 
 ## 4. Expected errors
 
@@ -704,7 +707,7 @@ func init() {
 hypercase generates a `looped` variant for every `sheet` input, such as
 `twice.txtar`, and runs `parse` and `evaluate` on it just like a hand-written
 variant. The variant's sections are under `perturbation/looped/go/`, where
-`go` is the language of the hypercase that made the variant.
+`go` is the language the perturbation is written in.
 
 <!-- sections: walkthrough/sheets/tutorial/step08/testdata/sheet/twice.txtar perturbation/looped/go/in/ perturbation/looped/go/out/evaluate/go/error.txt -->
 ```
@@ -737,14 +740,13 @@ A single code change can affect cases across the entire corpus, and raw git
 diffs sort those changes by file path rather than importance.
 `hypercase report` compares two git revisions and ranks what changed: changed
 outcomes first, then cases that disappeared, then changed files, then cases
-that appeared. `hypercase view --base` shows the same changes in the matrix,
-with the most significant first.
+that appeared. `hypercase view --base` shows the changes in the matrix.
 
 Here we fix the bug from step 5 so `sheet.ParseTableFS` accepts negative
 numbers like `-3`. In `negative.txtar`, we remove the gap. We also remove the
-`out/parse/go/error.txt` section by hand, because an update does not remove an
-output that the test stops writing. Then we run an update and commit the result
-on a branch. On the branch:
+`out/parse/go/error.txt` section by hand, because an update leaves in place an
+output that the test no longer writes. Then we run an update and commit the
+result on a branch. On the branch:
 
 ```sh
 hypercase report "$(git merge-base main HEAD)" HEAD > report.html
@@ -768,8 +770,8 @@ outcome changed
 
 Pass `--format markdown` to get a comment for a pull request. The
 `hypercase view` and `hypercase report` tabs on the right show the same change
-as HTML pages. Both pages also show that the change removed the gap that
-marked the case of `parse` on `negative`.
+as HTML pages. The view labels the change to the case of `parse` on `negative`
+"known gap removed", and the report labels it "known gap closed".
 
 # Part 3: More than one implementation
 

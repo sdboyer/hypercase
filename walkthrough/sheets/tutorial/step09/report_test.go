@@ -32,7 +32,7 @@ var step = reporttest.Step{
 		},
 		{
 			Path: "tutorial/step09/testdata/sheet/negative.txtar",
-			Old:  "-- out/parse/go/error.txt --\nparse: A1: unexpected \"-\"\n-- out/parse/go/failure --\ncan't parse the sheet: parse: A1: unexpected \"-\"\n",
+			Old:  "-- out/parse/go/error.txt --\nparse: A1: unexpected \"-\"\n",
 		},
 	},
 }
