@@ -2335,7 +2335,7 @@ fn chain_check_paths(
 
 #[test]
 fn test_chain_check_paths_through_import() {
-    run("TestChainCheckPathsThroughImport", || {
+    run("TestChainCheckPaths/through_import", || {
         chain_check_paths(
             "through_import",
             "chain",

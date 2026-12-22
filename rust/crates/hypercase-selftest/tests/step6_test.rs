@@ -637,7 +637,7 @@ fn test_converter_cleanup() {
 /// runs the base input's converters' cleanups.
 #[test]
 fn test_converter_cleanup_after_variants() {
-    let mut s = sandbox("TestLiftCleanupAfterVariants", "ladder");
+    let mut s = sandbox("TestConverterCleanupAfterVariants", "ladder");
     let fine = "testdata/script/fine.txtar";
     s.edit(
         fine,

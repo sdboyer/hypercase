@@ -4,7 +4,7 @@
 . TestChain C12
 . TestChainCheck C9
 . TestChainCheckPaths/through_export_and_import C9
-. TestChainCheckPathsThroughImport C9
+. TestChainCheckPaths/through_import C9
 . TestChainCodesThroughJenny C9
 . TestChainConverterEntries/a_copy_with_no_outputs C9
 . TestChainConverterEntries/an_untested_package C16
@@ -205,7 +205,7 @@
 . TestRootCheckFlawEntries C9
 . TestRootCheckLinks C12
 . TestRootCheckOtherRoots C9
-. TestRootCheckRegistries C10
+. TestRootCheckRegistries C9
 . TestRootCheckRemovedSuite C10
 . TestRootCheckRemovedSuiteMarked C10
 . TestRootCheckRemovedSuiteRoot C10
@@ -259,7 +259,6 @@
 . TestUnknownFlaw C12
 . TestUnwritableCase C9
 . TestUpdateLinkInnerRoot C9
-. TestUpdateLinkNestedModule C13
 . TestUpdateLinkOtherRoot C13
 . TestUpdateLinks C9
 . TestUpdateMalformedPaths C16

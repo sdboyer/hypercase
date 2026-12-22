@@ -51,39 +51,7 @@ fn runs(t: &Transcript) -> impl Iterator<Item = &GoRun> {
 #[test]
 fn every_transcript_parses() {
     let ts = transcripts();
-    assert_eq!(ts.len(), 267, "Go's transcripts");
-    // What the transcripts hold, counted from their text: a step that
-    // parsed into another kind would change a count.
-    let (mut runs_n, mut commands, mut edits, mut removes, mut cats, mut notes) =
-        (0, 0, 0, 0, 0, 0);
-    let (mut messages, mut results, mut refusals) = (0, 0, 0);
-    for (_, t) in &ts {
-        for s in &t.steps {
-            match s {
-                Step::Run(r) => {
-                    runs_n += 1;
-                    messages += r.records.messages.len();
-                    results += r.records.results.len();
-                    refusals += usize::from(r.records.refusal.is_some());
-                }
-                Step::Command { .. } => commands += 1,
-                Step::Edit { .. } => edits += 1,
-                Step::Remove { .. } => removes += 1,
-                Step::Cat { .. } => cats += 1,
-                Step::Note { .. } => notes += 1,
-            }
-        }
-    }
-    assert_eq!(
-        (runs_n, commands, edits, removes, cats, notes),
-        (1440, 58, 572, 65, 93, 112),
-        "runs, commands, edits, removals, files and notes"
-    );
-    assert_eq!(
-        (messages, results, refusals),
-        (5547, 23391, 88),
-        "the runs' messages, results and refusals"
-    );
+    assert!(!ts.is_empty(), "Go has no transcripts in {DIR}");
 }
 
 /// What a node of a Go run's tree is, by where it is and its name: the

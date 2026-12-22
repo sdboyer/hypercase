@@ -299,6 +299,43 @@ fn the_toys_goldens_that_wait_on_c12_are_gos() {
     compare("C12");
 }
 
+/// Each golden [`WAITING`] lists is one of Go's toy that the toy doesn't
+/// match yet, as the rewrite table rewrites it. Once the toy matches it, or
+/// Go's toy has no such golden, its line fails here, so that it is
+/// removed, as a line of pending.txt is once its test passes.
+#[test]
+fn every_waiting_golden_still_differs() {
+    let toy = workspace().join("crates/hypercase").join(TOY);
+    let gos = go_tree().join(TOY);
+    let mut fired = vec![0; RULES.len()];
+    let mut problems = Vec::new();
+    for (path, part) in WAITING {
+        let rel = format!("{TOY}/{path}");
+        let data = match fs::read(gos.join(path)) {
+            Ok(data) => data,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                problems.push(format!(
+                    "Go's toy has no {path}, which WAITING lists as waiting on {part}: remove its line"
+                ));
+                continue;
+            }
+            Err(e) => panic!("{rel}: {e}"),
+        };
+        let text = std::str::from_utf8(&data).unwrap_or_else(|_| panic!("{rel} is not UTF-8"));
+        let want = apply(RULES, &rel, text, &mut fired);
+        if fs::read(toy.join(path)).is_ok_and(|got| got == want.as_bytes()) {
+            problems.push(format!(
+                "the toy's {path} is Go's, and WAITING lists it as waiting on {part}: remove its line"
+            ));
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "WAITING lists goldens that wait on nothing:\n{}",
+        problems.join("\n")
+    );
+}
+
 /// The steps of the toy at `toy` and of Go's toy at `gos`: the directories
 /// named step* in each of [`STEP_DIRS`], as slash paths under the toy,
 /// sorted, with a problem for each step that only one of the two has.

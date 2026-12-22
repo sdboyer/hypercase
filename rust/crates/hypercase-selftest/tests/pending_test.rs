@@ -83,6 +83,9 @@ fn form_passing_fails() {
     );
 }
 
+/// A test that waits on a part of catching up passes however it fails, so
+/// a change that breaks it in another way goes unseen until the part is
+/// ported (#217).
 #[test]
 fn part_panicking_anywhere_passes() {
     let msg = "called `Option::unwrap()` on a `None` value";

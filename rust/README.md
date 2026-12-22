@@ -101,9 +101,12 @@ Go is ahead of the port, so some tests wait on the part of catching up
 that makes them pass, and some transcripts on the part that ports their
 tests. A line of `pending.txt` or `unreplayed.txt` gives that part as its
 reason, and a test outside the self-tests is ignored with the reason
-`catch-up: <part>`. A golden of Go's sheets toy that the Rust toy doesn't
-match yet is listed in `WAITING`, in the `walkthrough_goldens` test of
-`hypercase-selftest`, with the part it waits on. The parts are:
+`catch-up: <part>`. A test that waits on more than one part gives one of
+them, and once that part is ported, the next. A golden of Go's sheets toy
+that the Rust toy doesn't match yet is listed in `WAITING`, in the
+`walkthrough_goldens` test of `hypercase-selftest`, with the part it waits
+on, and that test fails on a listed golden that the toy matches or that
+Go's toy no longer has, so that its line is removed. The parts are:
 
 - `C8`: the view.
 - `C9`: the language of the hypercase that runs a test, which Go writes

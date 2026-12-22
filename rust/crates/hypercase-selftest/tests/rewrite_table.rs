@@ -38,7 +38,6 @@ fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
 }
 
 #[test]
-#[ignore = "catch-up: C12"]
 fn every_rule_fires_as_it_says() {
     let base = go_tree();
     let mut paths = Vec::new();
