@@ -113,7 +113,6 @@ Go's toy no longer has, so that its line is removed. The parts are:
   in the names of a case's sections, in gaps and addresses, and in its
   registries, format 17; and hypercase's own corpus, whose archives a Rust
   run can share with Go's only once their sections carry the language.
-- `C15`: the Markdown report that `--view-url` cuts to its head.
 - `C16`: a corpus root's registries, read once as a set, and an update
   that a registry the set refuses doesn't fail.
 - `C17`: a corpus root's registries merged once, where two registries

@@ -74,11 +74,11 @@ fn markdown(r: &Report, opts: &MarkdownOptions) -> String {
     String::from_utf8(b).expect("the report is UTF-8")
 }
 
-/// Options with the default cap and the view given, or none.
-fn opts(view_url: &str) -> MarkdownOptions {
+/// Options with the default cap and no view.
+fn opts() -> MarkdownOptions {
     MarkdownOptions {
-        view_url: view_url.to_owned(),
         max_bytes: DEFAULT_MAX_BYTES,
+        ..MarkdownOptions::default()
     }
 }
 
@@ -264,8 +264,8 @@ fn md_report() -> Report {
     }
 }
 
-/// Go: TestWriteMarkdown. The Markdown report opens with the state, the link to
-/// the view and the revisions, a revision named by its hash shown by its commit
+/// Go: TestWriteMarkdown. With no view, the Markdown report opens with the
+/// state and the revisions, a revision named by its hash shown by its commit
 /// alone, and follows with the details' sections, each folded: the cases the
 /// run fails at B, the known gaps closed, the changed findings, the problems at
 /// B, then those at A, which the state names for A, the ranked changes to the
@@ -275,11 +275,10 @@ fn md_report() -> Report {
 /// a known gap.
 #[test]
 fn test_write_markdown() {
-    let got = markdown(&md_report(), &opts("https://example.com/view.html"));
+    let got = markdown(&md_report(), &opts());
     let want = concat!(
         "### hypercase report\n\n",
         "**3 cases fail** · 4 cases changed · 1 case appeared · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n",
-        "[The view of this change](<https://example.com/view.html>)\n\n",
         "From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n",
         "<details><summary>3 cases fail at <code>fedcba987654</code></summary>\n\n",
         "- `sheet/div` `evaluate`: `panicked`\n",
@@ -330,33 +329,95 @@ fn test_write_markdown() {
     );
 }
 
+/// Go: TestWriteMarkdownView. With a view, the Markdown report is its head
+/// alone: the state, the line saying why it shows no change, where it says
+/// so, the link to the view and the revisions. The view shows the details,
+/// so there are none to cut, and the cap is not read: under a cap below the
+/// head's length, or none, the report is the same.
+#[test]
+fn test_write_markdown_view() {
+    const VIEW: &str = "https://example.com/view.html";
+    const LINK: &str = "[The view of this change](<https://example.com/view.html>)\n\n";
+    const REVS: &str =
+        "From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n";
+    // A report that read nothing at A has no changes or changed findings,
+    // and only the problems at B, as build makes it.
+    let mut unread = md_report();
+    unread.changes = Vec::new();
+    unread.findings = Vec::new();
+    unread.problems.truncate(2);
+    unread.unread = "testdata/hypercase.json at main has registry format 1, so the report shows no change since main.".to_owned();
+    let cases = [
+        (
+            md_report(),
+            [
+                "### hypercase report\n\n",
+                "**3 cases fail** · 4 cases changed · 1 case appeared · 1 known gap closed · 1 corpus check's findings changed · 2 problems · 1 problem at `main` (`0123456789ab`)\n\n",
+                LINK,
+                REVS,
+            ]
+            .concat(),
+        ),
+        (
+            unread,
+            [
+                "### hypercase report\n\n",
+                "**3 cases fail** · no change shown · 2 problems\n\n",
+                "testdata\\/hypercase\\.json at main has registry format 1\\, so the report shows no change since main\\.\n\n",
+                LINK,
+                REVS,
+            ]
+            .concat(),
+        ),
+    ];
+    for (r, want) in &cases {
+        for limit in [DEFAULT_MAX_BYTES, 1, 0] {
+            let mut b = Vec::new();
+            r.write_markdown(
+                &mut b,
+                &MarkdownOptions {
+                    view_url: VIEW.to_owned(),
+                    max_bytes: limit,
+                },
+            )
+            .unwrap_or_else(|err| panic!("under a cap of {limit}: {err}"));
+            let got = String::from_utf8(b).expect("the report is UTF-8");
+            assert!(
+                got == *want,
+                "under a cap of {limit}, the report differs (-want +got):\n{}",
+                diff::lines(want.as_bytes(), got.as_bytes())
+            );
+        }
+    }
+}
+
 /// Go: TestWriteMarkdownCut. Under every cap from the least that has room
 /// for the state and the line saying where the details stop, the report is
 /// no longer than the cap; it is the whole report where that fits, and
 /// otherwise the whole report's state, then its details up to an entry,
-/// each section it opens closed, then the line, which points to the view.
-/// Under a smaller cap, it fails and writes nothing.
+/// each section it opens closed, then the line, which names the HTML page
+/// hypercase report writes. Under a smaller cap, it fails and writes
+/// nothing.
 #[test]
 fn test_write_markdown_cut() {
-    const VIEW: &str = "https://example.com/view.html";
     let r = md_report();
     let write = |limit: i64| -> (String, std::io::Result<()>) {
         let mut b = Vec::new();
         let err = r.write_markdown(
             &mut b,
             &MarkdownOptions {
-                view_url: VIEW.to_owned(),
                 max_bytes: limit,
+                ..MarkdownOptions::default()
             },
         );
         (String::from_utf8(b).expect("the report is UTF-8"), err)
     };
     let (full, err) = write(DEFAULT_MAX_BYTES);
     err.unwrap_or_else(|err| panic!("{err}"));
-    let head = String::from_utf8(r.md_head(VIEW)).expect("the state is UTF-8");
+    let head = String::from_utf8(r.md_head("")).expect("the state is UTF-8");
     let note = |limit: i64| {
         format!(
-            "The details stop here, to keep this comment within {limit} bytes. The rest is in [the view of this change](<{VIEW}>).\n"
+            "The details stop here, to keep this comment within {limit} bytes. `hypercase report` writes the whole report as an HTML page.\n"
         )
     };
     let len = |s: &str| i64::try_from(s.len()).expect("a length fits an i64");
@@ -420,24 +481,6 @@ fn test_write_markdown_cut() {
     assert!(cuts > 0, "no cap cut the report");
 }
 
-/// Go: TestWriteMarkdownCutNoView. With no view to point to, the line
-/// saying where the details stop names the page hypercase report writes.
-#[test]
-fn test_write_markdown_cut_no_view() {
-    let got = markdown(
-        &md_report(),
-        &MarkdownOptions {
-            max_bytes: 1000,
-            ..MarkdownOptions::default()
-        },
-    );
-    const WANT: &str = "\n\nThe details stop here, to keep this comment within 1000 bytes. `hypercase report` writes the whole report as an HTML page.\n";
-    assert!(
-        got.ends_with(WANT) && got.len() <= 1000 && !got.contains("[The view"),
-        "the report doesn't end with\n{WANT}\nwithin 1000 bytes, with no link. It is:\n{got}"
-    );
-}
-
 /// Go: TestWriteMarkdownProblemsAtA. A problem found only at A, as where
 /// the change fixes it, is not counted as the state's problems: the state
 /// names it for A.
@@ -450,7 +493,7 @@ fn test_write_markdown_problems_at_a() {
         problems: vec![problem("main", true, "", "two registries claim calc.")],
         ..Report::default()
     };
-    let got = markdown(&r, &opts(""));
+    let got = markdown(&r, &opts());
     let want = concat!(
         "### hypercase report\n\n",
         "0 cases fail · 0 cases changed · 1 problem at `main` (`0123456789ab`)\n\n",
@@ -523,7 +566,7 @@ fn test_write_markdown_escapes() {
         ],
         ..Report::default()
     };
-    let got = markdown(&r, &opts(""));
+    let got = markdown(&r, &opts());
     for want in [
         "<details><summary>1 problem at <code>x&lt;/summary&gt;&lt;b&gt;&amp;amp;</code> (<code>b</code>)</summary>\n",
         "From `a` to `x</summary><b>&amp;` (`b`)",
@@ -571,21 +614,15 @@ fn test_md_code_blank() {
 }
 
 /// Go: TestWriteMarkdownZeroCap. It records a known gap, #130: options
-/// with no cap, as their default has, cap the report at 0 bytes, so
-/// write_markdown fails, writing nothing, though DEFAULT_MAX_BYTES exists.
-/// Only the command sets the options today, and it always sets the cap.
-/// What is right is undecided: a zero cap that means the default, or one
-/// refused as unset.
+/// with no view and no cap, as their default has, cap the report at 0
+/// bytes, so write_markdown fails, writing nothing, though
+/// DEFAULT_MAX_BYTES exists. Only the command sets the options today, and
+/// it always sets the cap. What is right is undecided: a zero cap that
+/// means the default, or one refused as unset.
 #[test]
 fn test_write_markdown_zero_cap() {
     let mut b = Vec::new();
-    let err = md_report().write_markdown(
-        &mut b,
-        &MarkdownOptions {
-            view_url: "https://example.com/view.html".to_owned(),
-            ..MarkdownOptions::default()
-        },
-    );
+    let err = md_report().write_markdown(&mut b, &MarkdownOptions::default());
     assert!(
         err.is_err() && b.is_empty(),
         "with no cap, write_markdown wrote {} bytes and returned {err:?}, where today it fails, writing nothing (#130). If #130 is fixed, make this test require what it decides.",
@@ -651,7 +688,7 @@ fn test_write_markdown_appeared_crowds_nothing_out() {
     });
     // Go: slices.SortStableFunc by rank; sort_by_key is stable.
     r.changes.sort_by_key(|ch| ch.rank);
-    let got = markdown(&r, &opts("https://example.com/view.html"));
+    let got = markdown(&r, &opts());
     let mut wants = vec![
         "0 cases fail · 1 case changed · 400 cases appeared\n".to_owned(),
         "<details><summary>1 case changed: 1 bytes changed</summary>\n\n**bytes changed: 1**\n\n- `sheet/loop` `calc`: `passed; codes S201`\n  - `error.txt` changed, +1 -1\n".to_owned(),
@@ -746,7 +783,7 @@ fn test_write_markdown_no_file_lines() {
             ..Change::default()
         });
     }
-    let got = markdown(&r, &opts(""));
+    let got = markdown(&r, &opts());
     for never in ["a file's", "a map's", "```"] {
         assert!(!got.contains(never), "the report shows {never:?}:\n{got}");
     }
@@ -797,7 +834,7 @@ fn test_write_markdown_appeared_states() {
             ..Change::default()
         });
     }
-    let got = markdown(&r, &opts(""));
+    let got = markdown(&r, &opts());
     const WANT: &str = "- `sheet/empty`: `calc`, `evaluate` (stopped), `format` (skipped), `parse`, `resolve` (failed)\n";
     assert!(
         got.contains(WANT),
