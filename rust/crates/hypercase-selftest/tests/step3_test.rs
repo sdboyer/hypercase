@@ -741,7 +741,7 @@ fn test_t_concurrent() {
             &[
                 ("out/echo/failure", &"raced\n".repeat(1024)),
                 ("out/echo/stderr.txt", &".\n".repeat(1024)),
-                ("out/echo/outcome", "failed\nreads circular dangling\n"),
+                ("out/echo/outcome", "failed\n"),
             ],
             &[],
         );

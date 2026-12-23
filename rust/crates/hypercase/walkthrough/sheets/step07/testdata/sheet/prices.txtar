@@ -10,7 +10,6 @@ stdout.txt
   all inputs
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
 -- out/calc/stdout.txt --
 4,6,10
 -- out/evaluate/inputs --
@@ -34,11 +33,9 @@ passed
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -49,7 +46,7 @@ error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/calc/outcome --
 passed
-reads circular dangling malformed
+reads circular
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -64,7 +61,6 @@ passed
 -- perturbation/looped/out/parse/inputs --
 -- perturbation/looped/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/looped/out/resolve/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
@@ -73,7 +69,7 @@ error.txt
   perturbation/looped/in/sheet/A1:1-1
 -- perturbation/looped/out/resolve/outcome --
 passed
-reads circular dangling
+reads circular
 -- perturbation/renamed/in/sheet/A2 --
 4
 -- perturbation/renamed/in/sheet/B2 --
@@ -89,7 +85,6 @@ stdout.txt
   all inputs
 -- perturbation/renamed/out/calc/outcome --
 passed
-reads circular dangling malformed
 -- perturbation/renamed/out/calc/stdout.txt --
 ,,
 4,6,10
@@ -114,8 +109,6 @@ passed
 -- perturbation/renamed/out/parse/inputs --
 -- perturbation/renamed/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/renamed/out/resolve/inputs --
 -- perturbation/renamed/out/resolve/outcome --
 passed
-reads circular dangling

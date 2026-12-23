@@ -361,7 +361,7 @@ fn test_statements_of_another_package() {
         );
         s.write(
             "testdata/script/gapped.txtar",
-            b"shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n",
+            b"shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\n-- out/shout/values.txt --\nA1 SIX\n",
             "a gap naming b's test, whose case now differs",
         );
         // b's update writes loop's case, and fails on its known gap, as

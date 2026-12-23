@@ -20,10 +20,10 @@ fn text(data: Vec<u8>) -> String {
 
 /// Every case has an outcome, its test's verdict, whatever its state:
 /// passed or failed, with the codes the project's Codes gives the error the
-/// test wrote, sorted and each once, and the flaws the test read;
-/// panicked; and skipped with the probe's reason. A classifier adds a detail
-/// to a case that ran and returned, from what it consumed and what the run
-/// produced.
+/// test wrote, sorted and each once, and the flaws the input states that
+/// the test read; panicked; and skipped with the probe's reason. A
+/// classifier adds a detail to a case that ran and returned, from what it
+/// consumed and what the run produced.
 #[test]
 fn test_outcomes() {
     run("TestOutcomes", || {
@@ -31,13 +31,13 @@ fn test_outcomes() {
         let r = s.update("outcomes", &[]);
         s.passes(&r);
         for (name, outcome) in [
-            ("passed", "passed\nreads circular\n"),
+            ("passed", "passed\n"),
             ("codes", "passed\ncodes S1 S2\nreads circular\n"),
             ("no-codes", "passed\nreads circular\n"),
             ("panicked", "panicked\n"),
             ("skipped", "skipped the case is for no one\n"),
-            ("detail", "passed div-zero\nreads circular\n"),
-            ("file-detail", "passed big\nreads circular\n"),
+            ("detail", "passed div-zero\n"),
+            ("file-detail", "passed big\n"),
             (
                 "error-detail",
                 "passed saw-error\ncodes S1\nreads circular\n",
@@ -117,17 +117,112 @@ fn test_classifier_reads_verdict() {
         );
         let r = s.update("outcomes", &[]);
         s.passes(&r);
-        s.has_sections(
-            failed,
-            &[("out/echo/outcome", "failed saw-failure\nreads circular\n")],
-            &[],
-        );
-        s.has_sections(
-            passed,
-            &[("out/echo/outcome", "passed saw-pass\nreads circular\n")],
-            &[],
-        );
+        s.has_sections(failed, &[("out/echo/outcome", "failed saw-failure\n")], &[]);
+        s.has_sections(passed, &[("out/echo/outcome", "passed saw-pass\n")], &[]);
         let r = s.normal("outcomes", &[]);
+        s.passes(&r);
+        s.done();
+    });
+}
+
+/// A case's outcome lists the flaws its input states that its test read,
+/// and no other. So when echo, which reads circular, starts reading
+/// dangling too, the outcome of the sheet that states dangling changes,
+/// and no other case's file does: not the circular sheet's, nor the one
+/// that states no flaw.
+#[test]
+fn test_reads_stated() {
+    run("TestReadsStated", || {
+        let mut s = sandbox("TestReadsStated", "empty");
+        let (looped, calm, both) = (
+            "testdata/script/loop.txtar",
+            "testdata/script/calm.txtar",
+            "testdata/script/both.txtar",
+        );
+        s.write(
+            looped,
+            b"A1 and B1 refer to each other.\n-- in/do/error --\nA1 -> B1 -> A1: cycle\n-- flaws --\ncircular\n",
+            "a circular sheet",
+        );
+        s.write(
+            calm,
+            b"A1 is a number.\n-- in/do/out/values.txt --\nA1 1\n",
+            "a sheet that states no flaw",
+        );
+        s.write(
+            both,
+            b"A1 refers to itself, and B1 to C1, which the sheet doesn't have.\n-- in/do/error --\nA1 -> A1: cycle\n-- flaws --\ncircular\ndangling\n",
+            "a sheet that states both flaws",
+        );
+        let r = s.update("judged-circular", &[]);
+        s.passes(&r);
+        s.has_sections(
+            looped,
+            &[("out/echo/outcome", "passed\nreads circular\n")],
+            &[],
+        );
+        s.has_sections(calm, &[("out/echo/outcome", "passed\n")], &[]);
+        s.has_sections(
+            both,
+            &[("out/echo/outcome", "passed\nreads circular\n")],
+            &[],
+        );
+        let (before_loop, before_calm) = (s.read(looped), s.read(calm));
+        let r = s.normal("judged", &[]);
+        s.fails(
+            &r,
+            &["out/echo/outcome differs (-golden +got):\n      passed\n    - reads circular\n    + reads circular dangling"],
+        );
+        s.result(&r, "script/both/echo", Status::Fail);
+        s.result(&r, "script/loop/echo", Status::Pass);
+        s.result(&r, "script/calm/echo", Status::Pass);
+        let r = s.update("judged", &[]);
+        s.passes(&r);
+        s.same(looped, &before_loop);
+        s.same(calm, &before_calm);
+        s.has_sections(
+            both,
+            &[("out/echo/outcome", "passed\nreads circular dangling\n")],
+            &[],
+        );
+        let r = s.normal("judged", &[]);
+        s.passes(&r);
+        s.done();
+    });
+}
+
+/// Records what happens to a known gap whose committed outcome lists a
+/// flaw its input doesn't state, as one committed when an outcome listed
+/// every flaw its test read may: its run's outcome differs in its reads
+/// alone, so the case fails, and no update rewrites it. Once a person
+/// deletes the outcome, the next update adds it. #203 asks whether an
+/// update should rewrite such an outcome itself.
+#[test]
+fn test_known_gap_stale_reads() {
+    run("TestKnownGapStaleReads", || {
+        let mut s = sandbox("TestKnownGapStaleReads", "empty");
+        let negative = "testdata/script/negative.txtar";
+        s.write(
+            negative,
+            b"A1 is a negative number, on which the code wrongly errs.\n-- in/do/error --\nA1: unexpected \"-\"\n-- gaps --\necho A negative number is valid, and evaluates to itself. Waits on sheets#3.\n-- out/echo/error.txt --\nA1: unexpected \"-\"\n-- out/echo/failure --\nan error, and the input states none of circular, dangling: A1: unexpected \"-\"\n-- out/echo/inputs --\nerror.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n",
+            "a known gap whose outcome lists flaws its input doesn't state",
+        );
+        let stale = s.read(negative);
+        let want = "out/echo/outcome differs (-committed +got):\n  failed\n- reads circular dangling\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.";
+        let r = s.update("judged", &[]);
+        s.fails(&r, &[want]);
+        s.same(negative, &stale);
+        let r = s.normal("judged", &[]);
+        s.fails(&r, &[want]);
+        s.edit(
+            negative,
+            "delete the known gap's outcome",
+            drop_sections("out/echo/outcome"),
+        );
+        let r = s.update("judged", &[]);
+        s.passes(&r);
+        s.has_sections(negative, &[("out/echo/outcome", "failed\n")], &[]);
+        let r = s.normal("judged", &[]);
         s.passes(&r);
         s.done();
     });
@@ -475,10 +570,7 @@ fn test_known_gap_outcome_codes() {
         );
         let mut files = s.snapshot();
         let mut a = archive::parse(&edited);
-        set(
-            "out/echo/outcome",
-            "failed\ncodes S1\nreads circular dangling\n",
-        )(&mut a);
+        set("out/echo/outcome", "failed\ncodes S1\n")(&mut a);
         files.insert(negative.to_owned(), a.format());
         let r = s.update("judged-codes", &[]);
         s.passes(&r);
@@ -576,10 +668,7 @@ fn test_known_gap_outcome_stale_inputs() {
             TWICE,
             &[
                 ("perturbation/upper/in/do/out/values.txt", doubled),
-                (
-                    "perturbation/upper/out/echo/outcome",
-                    "failed\nreads circular dangling\n",
-                ),
+                ("perturbation/upper/out/echo/outcome", "failed\n"),
                 ("perturbation/upper/out/echo/values.txt", doubled),
             ],
             &[],
@@ -711,19 +800,16 @@ fn test_variant_outcomes() {
         s.has_sections(
             TWICE,
             &[
-                ("out/echo/outcome", "passed\nreads circular dangling\n"),
+                ("out/echo/outcome", "passed\n"),
                 (
                     "perturbation/looped/out/echo/error.txt",
                     "A1 -> A1: cycle\n",
                 ),
                 (
                     "perturbation/looped/out/echo/outcome",
-                    "passed\nreads circular dangling\n",
+                    "passed\nreads circular\n",
                 ),
-                (
-                    "perturbation/upper/out/echo/outcome",
-                    "passed\nreads circular dangling\n",
-                ),
+                ("perturbation/upper/out/echo/outcome", "passed\n"),
             ],
             &[],
         );
@@ -733,7 +819,7 @@ fn test_variant_outcomes() {
                 ("perturbation/upper/out/echo/error.txt", "A1 -> A1: cycle\n"),
                 (
                     "perturbation/upper/out/echo/outcome",
-                    "passed\nreads circular dangling\n",
+                    "passed\nreads circular\n",
                 ),
                 (
                     "perturbation/looped/declined",
@@ -1089,7 +1175,7 @@ fn test_checks() {
         s.edit(
             TWICE,
             "record another outcome by hand",
-            set("out/echo/outcome", "passed\n"),
+            set("out/echo/outcome", "passed\nreads circular\n"),
         );
         let r = s.normal("tr-checks", &[]);
         s.fails(
@@ -1097,8 +1183,8 @@ fn test_checks() {
         &[
             "out/echo/outcome differs (-golden +got):",
             "testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):",
-            "- script/twice echo: passed; reads circular dangling; the suite echo of .",
-            "+ script/twice echo: passed; the suite echo of .",
+            "- script/twice echo: passed; the suite echo of .",
+            "+ script/twice echo: passed; reads circular; the suite echo of .",
         ],
     );
         let r = s.update("tr-checks", &[]);

@@ -2782,8 +2782,8 @@ impl Runner {
 
     /// A case's outcome, from what its run did, which its test's
     /// classifier, if any, refines: panicked, or the test's verdict, passed
-    /// or failed, with the codes of the error it wrote and the flaws it
-    /// read. It reports a misuse of T, a code, a classifier or a detail
+    /// or failed, with the codes of the error it wrote and the flaws its
+    /// input states that it read. It reports a misuse of T, a code, a classifier or a detail
     /// that fails, and a converter whose run ended through fail_now; the
     /// case then has no outcome, and an update writes nothing for it. Each
     /// fails the case whether or not a gap marks it: the gap marks
@@ -2864,7 +2864,7 @@ impl Runner {
                 }
                 return None;
             }
-            reads = st.read();
+            reads = t.read(&st);
             failed = st.failed;
         }
         if out.panicked {

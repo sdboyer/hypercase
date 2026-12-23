@@ -268,12 +268,13 @@ impl T {
     }
 
     /// Whether the input states any of the flaws given, and records that
-    /// the test read each: the case's outcome lists the flaws its test
-    /// read. Each is a flaw the package registers, as it registers it. A
-    /// package that uses a converter another package owns needn't register
-    /// what the converter reads: the owner's run checks it. Registration
-    /// can't see what a test reads, so a call of has is checked as it runs:
-    /// one that no input's run reaches is never checked. Go: Has.
+    /// the test read each: the case's outcome lists those of the flaws its
+    /// test read that the input states. Each is a flaw the package
+    /// registers, as it registers it. A package that uses a converter
+    /// another package owns needn't register what the converter reads: the
+    /// owner's run checks it. Registration can't see what a test reads, so
+    /// a call of has is checked as it runs: one that no input's run reaches
+    /// is never checked. Go: Has.
     pub fn has(&self, flaws: &[Flaw]) -> bool {
         let mut st = self.lock("a call of Has");
         if flaws.is_empty() {
@@ -315,6 +316,19 @@ impl T {
             has = has || self.stated.iter().any(|s| s == p.name.as_str());
         }
         has
+    }
+
+    /// The flaws the input states that the test read, by name, which the
+    /// case's outcome lists, from `st`, this T's state. Has reports absent
+    /// each flaw the input doesn't state, so the outcome leaves out the
+    /// test's reading one, and doesn't change when the test starts or
+    /// stops reading it. Go: read, which sorts them.
+    pub(crate) fn read(&self, st: &TState) -> BTreeSet<Name> {
+        st.reads
+            .iter()
+            .filter(|n| self.stated.iter().any(|s| s == n.as_str()))
+            .cloned()
+            .collect()
     }
 
     /// Records one call a jenny made, as
@@ -484,11 +498,6 @@ impl TState {
             b.push(b'\n');
         }
         b
-    }
-
-    /// The flaws the test read, by name. Go: read, which sorts them.
-    pub(crate) fn read(&self) -> BTreeSet<Name> {
-        self.reads.clone()
     }
 
     /// Whether the test read any flaw.

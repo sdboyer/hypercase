@@ -12,7 +12,6 @@ stdout.txt
   all inputs
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
 -- out/calc/stdout.txt --
 4,6,10
 -- out/evaluate/inputs --
@@ -42,12 +41,9 @@ via/import/sheet/C1
   in/csv/prices.csv
 -- out/import/outcome --
 passed
-reads out-of-range stray-quote unterminated
 -- out/parse/inputs --
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/resolve/inputs --
 -- out/resolve/outcome --
 passed
-reads circular dangling

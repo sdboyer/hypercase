@@ -33,11 +33,11 @@ const READS_KEY: &str = "reads";
 
 /// A case's outcome, as its outcome file holds it: the test's verdict on
 /// the case, with the codes of the error the case wrote and the flaws its
-/// test read. Each state carries exactly the parts its format gives it,
-/// so every Outcome is one an outcome file holds. Go: Outcome, a struct of
-/// State, Detail, Codes and Reads, whose Check reports what makes one no
-/// file holds. A code and a detail are bytes, as Go's strings are, so one
-/// that isn't UTF-8 reads and writes as Go's does.
+/// input states that its test read. Each state carries exactly the parts
+/// its format gives it, so every Outcome is one an outcome file holds. Go:
+/// Outcome, a struct of State, Detail, Codes and Reads, whose Check reports
+/// what makes one no file holds. A code and a detail are bytes, as Go's
+/// strings are, so one that isn't UTF-8 reads and writes as Go's does.
 ///
 /// A state's parts are its fields, so a part its format doesn't give it
 /// can't be written, as a skipped outcome's codes, which Go's Check refuses
@@ -54,7 +54,7 @@ const READS_KEY: &str = "reads";
 pub enum Outcome {
     /// The test passed, with a classifier's detail or none, the codes of
     /// the error it wrote, sorted byte by byte and each once, and the
-    /// flaws it read.
+    /// flaws its input states that it read.
     Passed {
         detail: Option<Detail>,
         codes: BTreeSet<Code>,
@@ -66,7 +66,8 @@ pub enum Outcome {
         codes: BTreeSet<Code>,
         reads: BTreeSet<Name>,
     },
-    /// The test panicked, after it read these flaws.
+    /// The test panicked, after it read these of the flaws its input
+    /// states.
     Panicked { reads: BTreeSet<Name> },
     /// Converting stopped, at the named converter.
     Stopped { converter: Name },
@@ -107,8 +108,9 @@ impl Outcome {
         }
     }
 
-    /// The flaws the case's test read: none for a stopped or a
-    /// skipped case, which ran nothing.
+    /// The flaws the case's input states that its test read: none for a
+    /// stopped or a skipped case, which ran nothing. A flaw the input
+    /// doesn't state is none of them, whether or not the test read it.
     pub fn reads(&self) -> Option<&BTreeSet<Name>> {
         match self {
             Outcome::Passed { reads, .. }

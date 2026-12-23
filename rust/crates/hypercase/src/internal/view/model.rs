@@ -472,7 +472,7 @@ pub struct Case {
     pub state: String,
     /// The codes of the error the case wrote.
     pub codes: Vec<String>,
-    /// The flaws its test read.
+    /// The flaws its input states that its test read.
     pub reads: Vec<String>,
     /// The state's detail.
     pub detail: String,

@@ -749,7 +749,7 @@ fn test_strip_failing_converter() {
             insert("in/import/fail", "the generator's error\n", "variant/"),
         );
         let stale = [
-            ("out/import/outcome", "passed\nreads unterminated\n"),
+            ("out/import/outcome", "passed\n"),
             ("via/import/quote/A1", "3\n"),
         ];
         s.settle(&STRIP_MODULE);
@@ -784,7 +784,7 @@ fn test_strip_failing_converter() {
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["out/parse/outcome differs (-golden +got):\n- passed\n- reads malformed\n+ stopped import\n"],
+            &["out/parse/outcome differs (-golden +got):\n- passed\n+ stopped import\n"],
         );
         let r = s.run("b", "strip-b", false, &[]);
         s.fails(

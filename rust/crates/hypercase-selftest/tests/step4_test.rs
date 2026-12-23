@@ -246,7 +246,7 @@ fn test_known_gaps() {
         s.cat("testdata/script/out-of-place.txtar");
         let got = s.read("testdata/script/out-of-place.txtar");
         if got == out_of_place
-            || !got.ends_with(b"-- out/echo/a.txt --\na\n-- out/echo/b.txt --\nb\n-- out/echo/failure --\nb.txt says b, and should say a.\n-- out/echo/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n")
+            || !got.ends_with(b"-- out/echo/a.txt --\na\n-- out/echo/b.txt --\nb\n-- out/echo/failure --\nb.txt says b, and should say a.\n-- out/echo/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/outcome --\nfailed\n")
         {
             s.error("the update didn't put the known gap's sections in place, as they were");
         }
@@ -378,7 +378,7 @@ fn test_known_gap_changes() {
         s.lacks(&r, &["out/echo/failure"]);
         s.has_sections(
             "testdata/script/negative.txtar",
-            &[("out/echo/outcome", "passed\nreads circular dangling\n")],
+            &[("out/echo/outcome", "passed\n")],
             &["out/echo/failure"],
         );
         s.note("the orphaned error.txt is a person's to remove");
@@ -386,7 +386,7 @@ fn test_known_gap_changes() {
         // The wrong behavior changed shape: with the files deleted and the line
         // kept, the next update writes them, and the input is a known gap again.
         let div_zero = String::from_utf8(edited[1].clone()).expect("a UTF-8 archive").replacen(
-            "-- out/echo/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n-- out/echo/values.txt --\nA1 0\n",
+            "-- out/echo/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\nfailed\n-- out/echo/values.txt --\nA1 0\n",
             "",
             1,
         );
@@ -433,7 +433,7 @@ fn test_undecided_case() {
         s.result(&r, "script/ghost/echo", Status::Pass);
         s.has_sections(
             ghost,
-            &[("out/echo/outcome", "passed\nreads circular dangling\n")],
+            &[("out/echo/outcome", "passed\n")],
             &["out/echo/failure"],
         );
         let passed = String::from_utf8(s.read(ghost)).expect("a UTF-8 archive");
@@ -487,7 +487,7 @@ fn test_undecided_case() {
                     "out/echo/failure",
                     "no error, and the input states one of circular, dangling\n",
                 ),
-                ("out/echo/outcome", "failed\nreads circular dangling\n"),
+                ("out/echo/outcome", "failed\nreads dangling\n"),
             ],
             &[],
         );
@@ -518,7 +518,7 @@ fn test_undecided_case() {
         s.result(&r, "script/ghost/echo", Status::Pass);
         s.has_sections(
             ghost,
-            &[("out/echo/outcome", "passed\nreads circular dangling\n")],
+            &[("out/echo/outcome", "passed\n")],
             &["out/echo/failure"],
         );
         let r = s.normal("judged", only);

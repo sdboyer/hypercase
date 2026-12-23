@@ -848,6 +848,19 @@ pub const REGISTRATIONS: &[(&str, Registered)] = &[
             own![with_judge(echo(), vec![circular(), dangling()])],
         ]
     }),
+    // judged-circular is judged's echo before it reads dangling, with the
+    // same registry.
+    ("judged-circular", || {
+        register![
+            project(),
+            root_package(),
+            circular(),
+            dangling(),
+            malformed(),
+            script_type(),
+            own![with_judge(echo(), vec![circular()])],
+        ]
+    }),
     ("has-unregistered", || {
         register![
             project(),
