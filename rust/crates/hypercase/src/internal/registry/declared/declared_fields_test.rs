@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/rootcheck_fields_test.go (8359db6).
+// Ported from github.com/sdboyer/hypercase/internal/registry/declared_fields_test.go (25081a70).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 // Go reaches each field of a registry type by reflection (goLeaves), and
@@ -23,13 +23,12 @@ use crate::internal::json;
 use crate::internal::registry::{Converter, Output, Path, Perturbation, Type};
 use crate::internal::registrytest::{self, Populated};
 
-/// TestConverterFields: the root-package check compares each key of a
-/// converter's registry entry across the registries that hold it, but for
-/// those that may differ between them: CONVERTER_FIELDS has an entry for
-/// each other key, by its name, and an entry's value moves when any key
-/// under its key does, and with no other key. The keys are those
-/// encoding/json writes for an entry with every field set, and each holds a
-/// leaf, which moves it.
+/// TestConverterFields: declare compares each key of a converter's
+/// registry entry across the registries that hold it, but for those that
+/// may differ between them: CONVERTER_FIELDS has an entry for each other
+/// key, by its name, and an entry's value moves when any key under its key
+/// does, and with no other key. The keys are those encoding/json writes for
+/// an entry with every field set, and each holds a leaf, which moves it.
 #[test]
 fn test_converter_fields() {
     // The entries are grouped by name. A package owns the converter or only
@@ -85,11 +84,11 @@ fn test_converter_fields() {
     assert!(errs.is_empty(), "{}", errs.join("\n"));
 }
 
-/// TestTypeEntry: the root-package check compares a corpus type's registry
-/// entry across the registries that hold it as type_entry shows it, which
-/// moves with each key under the entry but those that may differ between
-/// them. Each key encoding/json writes for an entry with every field set
-/// holds a leaf, which moves it.
+/// TestTypeEntry: declare compares a corpus type's registry entry across
+/// the registries that hold it as type_entry shows it, which moves with
+/// each key under the entry but those that may differ between them. Each
+/// key encoding/json writes for an entry with every field set holds a leaf,
+/// which moves it.
 #[test]
 fn test_type_entry() {
     // The entries are grouped by directory, and a package owns each
@@ -268,7 +267,7 @@ fn unleaved<T: Populated>(ls: &[Leaf<T>]) -> Vec<String> {
         })
         .map(|k| {
             format!(
-                "the key {k}, of what encoding/json writes for {}, holds no leaf, so no test of its leaves can tell whether the root-package check compares it.\nGive it a scalar to hold, as a string, a bool or a number, under it.",
+                "the key {k}, of what encoding/json writes for {}, holds no leaf, so no test of its leaves can tell whether declare compares it.\nGive it a scalar to hold, as a string, a bool or a number, under it.",
                 type_name::<T>()
             )
         })

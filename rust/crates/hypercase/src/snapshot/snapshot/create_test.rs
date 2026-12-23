@@ -434,6 +434,46 @@ fn test_create_stale_registry() {
     }
 }
 
+/// Registries of the corpus root that disagree, here on a flaw's
+/// description, fail create, saying the disagreement and how to end it,
+/// and nothing is written. Go: TestCreateRegistriesDisagree.
+#[test]
+fn test_create_registries_disagree() {
+    let t = Temps::default();
+    let module = new_bare_module(&t);
+    let reg = |description: &str| Registry {
+        lang: LANG.rust.to_owned(),
+        update_var: UPDATE_VAR.to_owned(),
+        corpus_root: must_root("corp"),
+        types: vec![registry::Type {
+            dir: "sheet".to_owned(),
+            ..registry::Type::default()
+        }],
+        flaws: vec![registry::Flaw {
+            name: "circular".to_owned(),
+            description: description.to_owned(),
+        }],
+        ..Registry::default()
+    };
+    write_registry_of(&module, &reg("A loop."), true);
+    write_registry_of(&join(&module, "pkg"), &reg("A cycle."), true);
+    std::fs::create_dir(join(&module, "corp")).expect("make corp");
+    let before = dirs(&module);
+    is(
+        &create(
+            &corpus_in(&module, "corp"),
+            &project(),
+            &sheet_type(),
+            "twice",
+            &cells_sections(),
+        ),
+        &format!(
+            "the registries of the corpus root \"corp\" disagree: the flaw circular has two different entries:\n  .: \"A loop.\"\n  ./pkg: \"A cycle.\"\nDeclare the flaw once, in a package the others import, and register that declaration. If they register one declaration already, a registry is stale: run {UPDATE_VAR}=1 cargo test --workspace, which rewrites the registry of every package with tests.\nCreate writes nothing until each disagreement is ended, as it says. Each path is from the workspace root, {module}."
+        ),
+    );
+    assert_eq!(dirs(&module), before, "what a refused create left");
+}
+
 /// A registry create can't read fails it, naming the registry by its path
 /// from the workspace root, and why, and nothing is written. That is one
 /// that isn't valid JSON, even another corpus root's whose head's fields

@@ -1412,7 +1412,6 @@ fn test_csv_tokens_as_go() {
 /// Go tree, as the page's script and style sheet are, so a change that Go's
 /// page makes with its golden is one the port's page makes too.
 #[test]
-#[ignore = "catch-up: C17"]
 fn test_page_as_go() {
     let dir = rust_dir().join("../cmd/hypercase/testdata");
     let json = std::fs::read(dir.join("sheets-view.json")).unwrap();

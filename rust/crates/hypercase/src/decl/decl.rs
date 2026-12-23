@@ -257,9 +257,9 @@ pub struct Type<T: CorpusType> {
     /// What the type's inputs are. It is required.
     pub description: String,
     /// The type's perturbations. Each makes a variant of every archive's base
-    /// it doesn't decline, so every package that runs the type runs them.
-    /// One package owns each, by giving it to [`own`](crate::own), and
-    /// writes and judges its variants' inputs.
+    /// it doesn't decline, so every package that runs the type runs them. In
+    /// each language, one package owns each, by giving it to
+    /// [`own`](crate::own), and writes and judges its variants' inputs.
     pub perturbations: Vec<Perturbation<T>>,
 }
 

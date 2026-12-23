@@ -401,11 +401,11 @@ impl Snapshot {
     /// files, or empty: past a file converter whose case a gap marks
     /// while it has committed files, whose product stays as committed while
     /// the cases past it run on what the converter makes now; and in the
-    /// own inputs of a perturbation's variant that no registry owns, which
-    /// no update writes. `c` is the case's input. The section is named by
-    /// its bytes, which are read as UTF-8: a section that isn't, or whose
-    /// name breaks the grammar, is no archive's, and its note is shown
-    /// nowhere. Go: snapshot.note.
+    /// own inputs of a perturbation's variant that no registry lists, so
+    /// that no package owns it, and no update writes them. `c` is the
+    /// case's input. The section is named by its bytes, which are read as
+    /// UTF-8: a section that isn't, or whose name breaks the grammar, is no
+    /// archive's, and its note is shown nowhere. Go: snapshot.note.
     pub(super) fn note(&self, c: &InputKey, section: &[u8]) -> String {
         let Some(m) = std::str::from_utf8(section)
             .ok()
@@ -431,12 +431,7 @@ impl Snapshot {
             }
         } else if m.top() == IN
             && input.kind() == Some(InputKind::Perturbation)
-            && !self
-                .owned
-                .get(&c.corpus)
-                .and_then(|o| o.get(input))
-                .copied()
-                .unwrap_or(false)
+            && !self.listed(&c.corpus, input)
         {
             return format!(
                 "No {} registry owns the perturbation {}, so no update writes its variant's own inputs, and these may not be the lines the case read.",

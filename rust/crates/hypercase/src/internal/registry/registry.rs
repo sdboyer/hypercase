@@ -4,12 +4,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error as StdError;
 use std::fmt;
+use std::rc::Rc;
 
 use jenny::fs::Fs;
 use jenny::quote::quote;
 use serde::{Deserialize, Serialize};
 
-use crate::archive::{CHECKS_DIR, NAME_RULE, TestId, valid_corpus_dir, valid_name};
+use crate::archive::{CHECKS_DIR, NAME_RULE, valid_corpus_dir, valid_name};
 use crate::internal::crosscheck;
 use crate::internal::json::{self, Encoder};
 use crate::internal::root::{self, CorpusRoot, Pkg, SkippedError, parse_corpus_root};
@@ -398,42 +399,6 @@ pub fn variant_flaws(
     (flaws, Vec::new())
 }
 
-/// What the registries say of the tests over each corpus, by corpus and
-/// then test, in the language of the registry that records it: whether the
-/// test is a file converter, whose `via/<test>/<lang>/…` is part of its
-/// case. A test is one when any of their entries for a converter of its
-/// name and language over the corpus, owned or used, records a file
-/// converter. Every other test they record over the corpus, a suite or a
-/// converter, is none. So registries that disagree on a converter make it a
-/// file converter, and a known gap keeps its `via/`. The root-package check
-/// fails on each registry that makes them disagree. `hypercase strip` and
-/// the root-package check both read the registries through it, so that the
-/// check's advice on a known gap's `via/` is what strip does.
-pub fn file_converters<'a>(
-    regs: impl IntoIterator<Item = &'a Registry>,
-) -> BTreeMap<String, BTreeMap<TestId, bool>> {
-    let mut converters: BTreeMap<String, BTreeMap<TestId, bool>> = BTreeMap::new();
-    let mut test = |id: TestId, file: bool, corpora: &[String]| {
-        for c in corpora {
-            let b = converters
-                .entry(c.clone())
-                .or_default()
-                .entry(id.clone())
-                .or_default();
-            *b = *b || file;
-        }
-    };
-    for r in regs {
-        for s in &r.suites {
-            test(TestId::new(&s.name, &r.lang), false, &s.corpora);
-        }
-        for l in &r.converters {
-            test(TestId::new(&l.name, &r.lang), l.file, &l.corpora);
-        }
-    }
-    converters
-}
-
 impl Registry {
     /// The registry's bytes: indented JSON, ending with a newline, with
     /// every list sorted, so the bytes depend only on what was registered.
@@ -506,8 +471,7 @@ impl Registry {
     /// The corpus directories the registry declares: the corpora of each
     /// suite over the raw input, in the suites' order, then each corpus
     /// type's dir, in the types' order. It is the one rule of what a
-    /// registry declares, which the root-package check and
-    /// `snapshot::create` share.
+    /// registry declares, which [`declare`](super::declare) merges.
     pub fn declarations(&self) -> Vec<Declaration<'_>> {
         let mut ds = Vec::new();
         for s in &self.suites {
@@ -1361,11 +1325,12 @@ pub struct Set {
     pub others: Vec<CorpusRoot>,
 }
 
-/// A registry of a [`Set`], and its package. Go: Reg.
+/// A registry of a [`Set`], and its package. A Reg is a handle: its clones
+/// share the registry, as Go's Reg has a pointer to it. Go: Reg.
 #[derive(Clone, Debug)]
 pub struct Reg {
     pub package: Pkg,
-    pub registry: Registry,
+    pub registry: Rc<Registry>,
 }
 
 impl Reg {
@@ -1431,7 +1396,7 @@ pub fn read_set(fsys: &dyn Fs, r: &CorpusRoot) -> Result<Set, SetFailure> {
         match parse(&data) {
             Ok(g) => regs.push(Reg {
                 package: p,
-                registry: g,
+                registry: Rc::new(g),
             }),
             Err(err) => errs.push(SetError {
                 package: p,

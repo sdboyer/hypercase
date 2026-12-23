@@ -773,7 +773,14 @@ fn test_chain_twice_shared() {
     run("TestChainTwiceShared", || {
         let mut s = sandbox("TestChainTwiceShared", "chain-twice");
         s.write_package_tests("b", "./b, which owns import and list, and uses export");
-        all_pass(&mut s, &CHAIN_TWICE_SHARED);
+        // Until the root package's update runs, its registry owns import
+        // and list, as ./b's does, so the first update runs it first. Run
+        // at once, ./b's update would log the disagreement or not by which
+        // of them reads or writes the registry first.
+        let r = s.update("chain-twice-a", &[]);
+        s.passes(&r);
+        let r = s.run("b", "chain-twice-b", true, &[]);
+        s.passes(&r);
         let r = s.normal("chain-twice-a", &[]);
         s.passes(&r);
         let r = s.run("b", "chain-twice-b", false, &[]);
@@ -3431,24 +3438,23 @@ fn test_chain_shared_projects_a_failing_test_or_an_undeclared_product_file() {
     );
 }
 
-/// What a registry is stale for, which the root-package check's failures
-/// give. Go: step5_rootcheck_test.go's staleRegistry.
+/// What a disagreement adds to the fix of two registries' entries that
+/// differ. Go: step5_rootcheck_test.go's staleRegistry.
 const STALE_REGISTRY: &str = " If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.";
 
-// TestChainConverterEntries: the root-package check fails when the
-// registries that own or use a converter record it differently, once per
-// converter, naming the packages and each field that differs. A package
+// TestChainConverterEntries: the registries disagree when those that own
+// or use a converter record it differently, which fails the normal run once
+// per converter, naming the packages and each field that differs. A package
 // that only uses a file converter tells by its own declaration whether an
 // update writes the converter's case, and so the cases past it, and one
 // that uses any converter stages the cases past it by its own declaration,
 // so it must declare the converter as the owner does. A registry in a
 // package with no tests/*.rs file isn't compared.
 
-/// How the root-package check starts its failure over import's entries.
-const BREAKAGE: &str = "the registries that own or use the converter import differ in ";
+/// How a normal run starts its failure over import's entries.
+const BREAKAGE: &str = "the registries of the workspace-root corpus disagree: the registries that own or use the converter import/rust differ in ";
 
-/// How the root-package check ends its failure over a file converter's
-/// entries.
+/// How a normal run ends its failure over a file converter's entries.
 fn converter_entries_fix() -> String {
     format!(
         "\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a file converter tells by its own declaration whether an update writes the converter's case, and so the cases past it. Declare the converter once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
@@ -3471,10 +3477,14 @@ fn test_chain_converter_entries_a_copy_with_no_outputs() {
             b"import errs on the export.\n-- flaws --\nunterminated\n-- in/import/error --\nline 1: unclosed quote\n",
             "an export import errs on",
         );
-        let rs = s.parallel(&[child("", "chain-a"), child("b", "chain-b-nooutputs")]);
-        s.passes(&rs[0]);
+        // The owner's update runs first. Run at once, it would log the
+        // disagreement or not by whether ./b's update had rewritten ./b's
+        // registry when it read it.
+        let r = s.update("chain-a", &[]);
+        s.passes(&r);
+        let r = s.run("b", "chain-b-nooutputs", true, &[]);
         s.fails(
-            &rs[1],
+            &r,
             &["The case of the converter import, on list's path, has a problem, which that case reports, in the package that owns it."],
         );
         s.has_sections(
@@ -3521,6 +3531,17 @@ fn edit_converter(
 /// A change to a converter's registry entry.
 type ConverterChange = Box<dyn FnOnce(&mut registry::Converter)>;
 
+/// The workspace's update, one package after the other, ./b's first, so
+/// the owner's reads the registry ./b's rewrites. Run at once, the owner's
+/// update would log the disagreement or not by which of them reads or
+/// writes the registry first. Go: TestChainConverterEntries's update.
+fn update_b_first(s: &mut Sandbox) {
+    let r = s.run("b", "chain-b", true, &[]);
+    s.passes(&r);
+    let r = s.update("chain-a", &[]);
+    s.passes(&r);
+}
+
 /// Each field of b's entry, changed in its registry by hand, outputs and
 /// productFiles each by a declaration's description or presence and by what
 /// one states in Inputs, then two at once, and an ordinary converter's. The
@@ -3530,7 +3551,7 @@ type ConverterChange = Box<dyn FnOnce(&mut registry::Converter)>;
 fn test_chain_converter_entries_each_field() {
     run("TestChainConverterEntries/each_field", || {
         let mut s = sandbox("TestChainConverterEntries/each_field", "chain-shared");
-        all_pass(&mut s, &CHAIN_SHARED);
+        update_b_first(&mut s);
         let r = s.normal("chain-a", &[]);
         s.passes(&r);
         let reg = "b/testdata/hypercase.json";
@@ -3639,12 +3660,12 @@ fn test_chain_converter_entries_each_field() {
         );
         s.fails(
             &r,
-            &[&format!("the registries that own or use the converter parse differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
+            &[&format!("the registries of the workspace-root corpus disagree: the registries that own or use the converter parse/rust differ in description:\n  description:\n    .: \"Parses the script, as its parse/ tree says.\"\n    ./b: \"Parses.\"\nEvery package that owns or uses a converter registers one declaration of it: a package that only uses a converter runs its own declaration of it to stage the cases past it, and the converter's case, which the package that owns it writes, records what the owner's declaration does. Declare the converter once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
         );
 
         // The packages register one declaration of each converter, so the
         // registry is stale, and the workspace's update rewrites it.
-        all_pass(&mut s, &CHAIN_SHARED);
+        update_b_first(&mut s);
         s.same(reg, &clean);
         let r = s.normal("chain-a", &[]);
         s.passes(&r);
@@ -3653,9 +3674,9 @@ fn test_chain_converter_entries_each_field() {
 }
 
 /// ./b has no tests/*.rs file, so no test runs what its registry records:
-/// the run refuses the registry, and the root-package check, which would
-/// compare its entry of import with the owner's, doesn't run. Go:
-/// TestChainConverterEntries, its subtest an untested package.
+/// the run refuses the registry, and doesn't compare its entry of import
+/// with the owner's. Go: TestChainConverterEntries, its subtest an untested
+/// package.
 #[test]
 fn test_chain_converter_entries_an_untested_package() {
     run("TestChainConverterEntries/an_untested_package", || {

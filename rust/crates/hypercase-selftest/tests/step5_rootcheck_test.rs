@@ -231,34 +231,49 @@ fn test_root_check_via_marked() {
 }
 
 /// A suite two packages own is one rename or removal from a unique name,
-/// and one three own is two.
+/// and one three own is two. The registries disagree, which fails the
+/// normal run of every package over the corpus root, not only the root
+/// package's, and no update.
 #[test]
 fn test_root_check_test_twice() {
     run("TestRootCheckTestTwice", || {
         let mut s = sandbox("TestRootCheckTestTwice", "shared");
-        s.run("b", "pkg-b-echo", true, &[]);
-        let r = s.normal("pkg-a", &[]);
-        s.fails(
-            &r,
-            &["the test echo is owned by . and ./b, each as a suite. Test names are unique per corpus root, and one package owns each test.\nRename one of the suites, or remove one."],
+        let r = s.run("b", "pkg-b-echo", true, &[]);
+        s.passes(&r);
+        let twice = disagree(
+            "the test echo/rust is owned by . and ./b, each as a suite. Test names are unique per language per corpus root, and one package owns each test.",
+            "Rename one of the suites, or remove one.",
         );
+        let r = s.normal("pkg-a", &[]);
+        s.fails(&r, &[&twice]);
         s.lacks(&r, &["hypercase.Use"]);
+        let r = s.run("b", "pkg-b-echo", false, &[]);
+        s.fails(&r, &[&twice]);
+        let r = s.update("pkg-a", &[]);
+        s.passes(&r);
+        s.contains(
+            &r,
+            &["The update fails on none of the disagreements of the registries of the workspace-root corpus:\n  the test echo/rust is owned by . and ./b, each as a suite."],
+        );
 
         s.write_package_tests("c", "a package c over the corpus");
         s.run("c", "pkg-b-echo", true, &[]);
         let r = s.normal("pkg-a", &[]);
         s.fails(
             &r,
-            &["the test echo is owned by ., ./b and ./c, each as a suite. Test names are unique per corpus root, and one package owns each test.\nRename or remove all but one of the suites."],
+            &[&disagree(
+                "the test echo/rust is owned by ., ./b and ./c, each as a suite. Test names are unique per language per corpus root, and one package owns each test.",
+                "Rename or remove all but one of the suites.",
+            )],
         );
         s.lacks(&r, &["hypercase.Use"]);
         s.done();
     });
 }
 
-/// What the root-package check adds to the fix of two registries' entries
-/// that differ: they may differ where the packages' code agrees, in a
-/// registry that is stale.
+/// What a disagreement adds to the fix of two registries' entries that
+/// differ: they may differ where the packages' code agrees, in a registry
+/// that is stale.
 const STALE_REGISTRY: &str = " If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.";
 
 #[test]
@@ -277,35 +292,33 @@ fn test_root_check_flaw_entries() {
         let r = s.normal("pkg-a-circular", &[]);
         s.fails(
             &r,
-            &[&format!("the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration.{STALE_REGISTRY}")],
+            &[&disagree(
+                "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"",
+                &format!("Declare the flaw once, in a package the others import, and register that declaration.{STALE_REGISTRY}"),
+            )],
         );
         s.done();
     });
 }
 
-/// Two registries whose entries of a corpus type or a flaw differ fail
-/// the root-package check, though the packages register one declaration,
-/// when one registry is stale, as after a hand edit. The fix says so, and
-/// the workspace's update, which rewrites the registries, ends it.
+/// Two registries whose entries of a corpus type or a flaw differ, or that
+/// record different update variables, disagree, which fails a normal run,
+/// though the packages register one declaration, or one project, when one
+/// registry is stale, as after a hand edit. The fix says so, and the
+/// workspace's update, which rewrites the registries, ends it.
 #[test]
 fn test_root_check_stale_entries() {
     run("TestRootCheckStaleEntries", || {
         let mut s = sandbox("TestRootCheckStaleEntries", "shared");
+        // The workspace's update, one package after the other, ./b's first,
+        // so the root package's reads the registry ./b's rewrites. Run at
+        // once, the root package's update would log the disagreement or not
+        // by which of them reads or writes the registry first.
         let update = |s: &mut Sandbox| {
-            for r in s.parallel(&[
-                ChildRun {
-                    pkg: "",
-                    registration: "pkg-a-circular",
-                    update: true,
-                },
-                ChildRun {
-                    pkg: "b",
-                    registration: "pkg-b-circular",
-                    update: true,
-                },
-            ]) {
-                s.passes(&r);
-            }
+            let r = s.run("b", "pkg-b-circular", true, &[]);
+            s.passes(&r);
+            let r = s.update("pkg-a-circular", &[]);
+            s.passes(&r);
         };
         update(&mut s);
         let r = s.normal("pkg-a-circular", &[]);
@@ -313,19 +326,35 @@ fn test_root_check_stale_entries() {
         let reg = "b/testdata/hypercase.json";
         let clean = s.read(reg);
         type Change = fn(&mut registry::Registry);
-        let cases: [(&str, Change, String); 2] = [
+        let cases: [(&str, Change, String); 3] = [
             (
                 "the corpus type script's description",
                 |g| g.types[0].description = "Scripts.".to_owned(),
-                format!(
-                    "the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: {SCRIPT_TYPE}: \"Scripts.\"\nAn archive's directory gives its type. Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
+                disagree(
+                    &format!(
+                        "the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"\n  ./b: {SCRIPT_TYPE}: \"Scripts.\"\nAn archive's directory gives its type."
+                    ),
+                    &format!(
+                        "Declare the type once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
+                    ),
                 ),
             ),
             (
                 "the flaw circular's description",
                 |g| g.flaws[0].description = "A loop.".to_owned(),
-                format!(
-                    "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"\nDeclare the flaw once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
+                disagree(
+                    "the flaw circular has two different entries:\n  .: \"Some cell's formula refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"",
+                    &format!(
+                        "Declare the flaw once, in a package the others import, and register that declaration.{STALE_REGISTRY}"
+                    ),
+                ),
+            ),
+            (
+                "update variable",
+                |g| g.update_var = "B_UPDATE_GOLDEN".to_owned(),
+                disagree(
+                    "they record different update variables: B_UPDATE_GOLDEN, in b/testdata/hypercase.json; FIXTURE_UPDATE_GOLDEN, in testdata/hypercase.json.",
+                    "One project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.",
                 ),
             ),
         ];

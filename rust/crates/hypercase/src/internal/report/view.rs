@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::links::{Linker, Text};
 use super::load::{
-    CaseKey, Found, InputKey, RefusedEntry, Revision, Snapshot, SubFs, UnreadSet, load,
-    read_registries, unlisted_base, unread_base,
+    CaseKey, InputKey, RefusedEntry, Revision, Snapshot, SubFs, UnreadSet, load, read_registries,
+    registered, unlisted_base, unread_base,
 };
 use super::report::{Located, corpus_root, locate};
 use super::{Problem, Rev, bad_range};
@@ -15,7 +15,8 @@ use crate::archive::{
     TestId,
 };
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
-use crate::internal::registry::{self, Converter, RAW_INPUT, Suite};
+use crate::internal::registry::{self, RAW_INPUT};
+use crate::internal::root::Pkg;
 use crate::internal::{base64, crosscheck, revmap, utf8, view};
 
 #[cfg(test)]
@@ -132,7 +133,8 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     let fss: Vec<&dyn SubFs> = trees.iter().map(RevTree::sub_fs).collect();
     let root = corpus_root(VIEW_COMMAND, &opts.root, repo.prefix(), &revs, &fss)?;
     let mut head = revs.len() - 1;
-    let mut regs: Vec<Vec<Found>> = revs.iter().map(|_| Vec::new()).collect();
+    let mut regs: Vec<registry::Declared> =
+        revs.iter().map(|_| registry::Declared::default()).collect();
     let mut locs: Vec<Located> = revs.iter().map(|_| Located::default()).collect();
     let mut unread: Option<UnreadSet> = None;
     for i in 0..revs.len() {
@@ -141,7 +143,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
             continue;
         }
         match read_registries(VIEW_COMMAND, &revs[i], fss[i], &locs[i]) {
-            Ok(found) => regs[i] = found,
+            Ok(d) => regs[i] = d,
             Err(err) if i < head && err.find::<UnreadSet>().is_some() => {
                 unread = err.find::<UnreadSet>().cloned();
             }
@@ -150,8 +152,8 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     }
     const ADVICE: &str = "Name the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it";
     let shown = String::from_utf8_lossy(&root);
-    if regs[head].is_empty() {
-        if head > 0 && (!regs[0].is_empty() || unread.is_some()) {
+    if !registered(&regs[head]) {
+        if head > 0 && (registered(&regs[0]) || unread.is_some()) {
             return Err(jenny::Error::new(format!(
                 "no registry records the corpus root {shown} at {}, though some do at {}, and the view shows the corpus at {}.\n{ADVICE}",
                 rev.name, revs[0].name, rev.name
@@ -172,14 +174,16 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     }
     let mut snaps = Vec::new();
     let mut refused: Option<RefusedEntry> = None;
+    let mut ds = regs.into_iter();
     for i in 0..revs.len() {
+        let d = ds.next().expect("a revision's registries");
         match load(
             VIEW_COMMAND,
             head > 0,
             &revs[i],
             trees[i].revision(),
             &locs[i],
-            &regs[i],
+            d,
         ) {
             Ok(s) => snaps.push(s),
             Err(err) if i < head && err.find::<RefusedEntry>().is_some() => {
@@ -194,16 +198,16 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
         // unread too, and the revision is read as one compared with none.
         revs.drain(..head);
         trees.drain(..head);
-        regs.drain(..head);
         locs.drain(..head);
         head = 0;
+        let d = ds.next().expect("the head's registries");
         snaps = vec![load(
             VIEW_COMMAND,
             false,
             &revs[0],
             trees[0].revision(),
             &locs[0],
-            &regs[0],
+            d,
         )?];
     }
     // Each revision's subject, which the loader doesn't read.
@@ -216,7 +220,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     }
     let hs = &mut snaps[head];
     let links = hs.linker();
-    let mut m = new_model(hs, &regs[head], &links);
+    let mut m = new_model(hs, &links);
     m.rev.subject = subjects[head].clone();
     if let Some(unread) = &unread {
         m.problems.insert(
@@ -242,7 +246,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
         // and has a problem for each of them that isn't a regular
         // expression, as the head's has for its.
         let base_links = snaps[0].linker();
-        let bm = new_model(&snaps[0], &regs[0], &base_links);
+        let bm = new_model(&snaps[0], &base_links);
         let mut ch = super::viewchanges::view_changes(&snaps[0], &snaps[head], &bm, &mut m, &links);
         ch.base.subject = subjects[0].clone();
         m.changes = Some(ch);
@@ -252,11 +256,11 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     Ok(m)
 }
 
-/// The model of a snapshot, loaded from `regs`. Every list in it is
-/// sorted, so the model depends only on the snapshot. Go: newModel.
-pub(super) fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::Model {
-    let mut regs: Vec<&Found> = regs.iter().collect();
-    regs.sort_by(|a, b| a.path.cmp(&b.path));
+/// The model of a snapshot, from the registries it is loaded from. Every
+/// list in it has one order, so the model depends only on the snapshot.
+/// Go: newModel.
+pub(super) fn new_model(s: &Snapshot, links: &Linker) -> view::Model {
+    let d = &s.declared;
     let text = |b: &[u8]| view_text(links.text(b));
     let mut m = view::Model {
         rev: view::Rev {
@@ -265,7 +269,7 @@ pub(super) fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::M
             ..view::Rev::default()
         },
         root: utf8::to_string(&s.root),
-        format: regs.iter().map(|f| f.reg.format).fold(0, i64::max),
+        format: d.regs.iter().map(|g| g.registry.format).fold(0, i64::max),
         ..view::Model::default()
     };
     for p in &s.problems {
@@ -275,16 +279,16 @@ pub(super) fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::M
             ..view::Problem::default()
         });
     }
-    m.packages = view_packages(s, &regs, &text);
-    m.cross_checks = view_cross_checks(s, &regs, &text);
-    m.flaws = view_flaws(s, &regs, &text);
-    let (tests, codes, raw) = view_tests(s, &regs, &text);
-    let types = view_types(s, &regs, &tests, &raw, &text);
+    m.packages = view_packages(s, d, &text);
+    m.cross_checks = view_cross_checks(s, d, &text);
+    m.flaws = view_flaws(s, d, &text);
+    let (tests, codes, raw) = view_tests(s, d, &text);
+    let types = view_types(s, d, &tests, &raw, &text);
     m.types = types.values().cloned().collect();
     // Go: slices.SortedFunc, by depth, then ID, which is unique.
     m.types
         .sort_by(|a, b| a.depth.cmp(&b.depth).then_with(|| a.id.cmp(&b.id)));
-    m.corpora = view_corpora(s, &regs, &tests, &types, &text);
+    m.corpora = view_corpora(s, d, &tests, &types, &text);
     for p in misplaced_gaps(s) {
         m.problems.push(view::Problem {
             r#where: p.r#where,
@@ -333,25 +337,25 @@ pub(super) fn view_text(t: Text) -> view::Text {
     )
 }
 
-/// The packages whose registries record the corpus root, by directory,
+/// The packages whose registries record the corpus root, in their order,
 /// each with its corpus checks: those its registry lists, and, before
 /// registries listed them, those whose findings files the loader read by
 /// name, whether it could parse them or not. Go: viewPackages.
 fn view_packages(
     s: &Snapshot,
-    regs: &[&Found],
+    d: &registry::Declared,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> Vec<view::Package> {
     let mut out = Vec::new();
-    for f in regs {
-        let pkg = f.pkg.clone();
+    for g in &d.regs {
+        let pkg = s.loc.at(g.package.dir());
         let mut p = view::Package {
             dir: pkg.clone(),
-            registry: f.path.clone(),
-            format: f.reg.format,
-            root_package: f.reg.root_package,
-            codes: f.reg.codes,
-            positions: f.reg.positions,
+            registry: s.loc.at(&g.path()),
+            format: g.registry.format,
+            root_package: g.registry.root_package,
+            codes: g.registry.codes,
+            positions: g.registry.positions,
             checks: Vec::new(),
         };
         let mut names = BTreeSet::new();
@@ -383,21 +387,18 @@ fn view_packages(
         }
         out.push(p);
     }
-    // Go: slices.SortFunc, by directory; a package has one registry, so no
-    // two tie.
-    out.sort_by(|a, b| a.dir.cmp(&b.dir));
     out
 }
 
-/// Each cross-check the registries list, by package, then by name, with
-/// the groups of tests it pairs among the tests that have cases, and the
-/// standing of each input that some test of a group has a case of. A
-/// case's files are those it commits under `out/<test>/<lang>/`, its
-/// outcome and its inputs file among them, as the run compares them. Go:
-/// viewCrossChecks.
+/// Each cross-check the registries list, by package, in the packages'
+/// order, then by name, with the groups of tests it pairs among the tests
+/// that have cases, and the standing of each input that some test of a
+/// group has a case of. A case's files are those it commits under
+/// `out/<test>/<lang>/`, its outcome and its inputs file among them, as the
+/// run compares them. Go: viewCrossChecks.
 fn view_cross_checks(
     s: &Snapshot,
-    regs: &[&Found],
+    d: &registry::Declared,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> Vec<view::CrossCheck> {
     let mut out = Vec::new();
@@ -412,8 +413,8 @@ fn view_cross_checks(
         }
         by_input.entry(&k.c).or_default().insert(&k.test, files);
     }
-    for f in regs {
-        let lang = f.reg.lang.as_str();
+    for g in &d.regs {
+        let lang = g.registry.lang.as_str();
         let tests: Vec<String> = s
             .cases
             .keys()
@@ -442,14 +443,15 @@ fn view_cross_checks(
                 .map(|n| TestId::new(n, lang).to_string())
                 .collect()
         };
-        for c in f.reg.checks.iter().flatten() {
+        let mut checks = Vec::new();
+        for c in g.registry.checks.iter().flatten() {
             let Some(cc) = &c.cross_check else {
                 continue;
             };
             let mut cl = view::CrossCheck {
                 name: c.name.clone(),
                 description: text(c.description.as_bytes()),
-                package: f.pkg.clone(),
+                package: s.loc.at(g.package.dir()),
                 tests: cc.tests.clone(),
                 files: cc.files.clone(),
                 groups: Vec::new(),
@@ -475,11 +477,12 @@ fn view_cross_checks(
                 }
                 cl.groups.push(grp);
             }
-            out.push(cl);
+            checks.push(cl);
         }
+        // Go: slices.SortFunc, by name, which is unique in a registry.
+        checks.sort_by(|a, b| a.name.cmp(&b.name));
+        out.extend(checks);
     }
-    // Go: slices.SortFunc, by package, then name.
-    out.sort_by(|a, b| a.package.cmp(&b.package).then_with(|| a.name.cmp(&b.name)));
     out
 }
 
@@ -487,45 +490,24 @@ fn view_cross_checks(
 /// report gives it, and the packages that register it. Go: viewFlaws.
 fn view_flaws(
     s: &Snapshot,
-    regs: &[&Found],
+    d: &registry::Declared,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> Vec<view::Flaw> {
-    let mut pkgs: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    for f in regs {
-        for p in &f.reg.flaws {
-            let ps = pkgs.entry(&p.name).or_default();
-            let pkg = f.pkg.clone();
-            if !ps.contains(&pkg) {
-                ps.push(pkg);
-            }
-        }
-    }
-    let mut out = Vec::new();
-    for (name, description) in &s.flaws {
-        let mut ps = pkgs.get(name.as_str()).cloned().unwrap_or_default();
-        ps.sort();
-        out.push(view::Flaw {
-            name: name.clone(),
-            description: text(description.as_bytes()),
-            packages: ps,
-        });
-    }
-    out
+    d.flaws
+        .iter()
+        .map(|f| view::Flaw {
+            name: f.entry.name.clone(),
+            description: text(s.flaws.get(&f.entry.name).map_or(b"", |d| d.as_bytes())),
+            packages: s.pkg_dirs(&f.packages),
+        })
+        .collect()
 }
 
-/// One registry's entry for a test: a suite, or a converter its package
-/// owns or uses. Go: testDecl.
-struct TestDecl<'a> {
-    f: &'a Found,
-    suite: Option<&'a Suite>,
-    converter: Option<&'a Converter>,
-}
-
-impl TestDecl<'_> {
-    /// The entry is a suite, or a converter its package owns: one that
-    /// claims the test.
-    fn claims(&self) -> bool {
-        self.suite.is_some() || self.converter.is_some_and(|l| l.owned)
+impl Snapshot {
+    /// The directories of packages, from the top of the repository, in
+    /// their order. Go: snapshot.pkgDirs.
+    fn pkg_dirs(&self, pkgs: &[Pkg]) -> Vec<String> {
+        pkgs.iter().map(|p| self.loc.at(p.dir())).collect()
     }
 }
 
@@ -538,38 +520,18 @@ fn raw_id(corpus: &str) -> String {
 /// them, and every test a case or a gap names that none lists, by name and
 /// language, with whether the project of the registry that declares each
 /// supplies Codes, and each suite that consumes the raw input view of its
-/// one corpus, with that corpus. A test that more than one registry claims
-/// is in conflict, and shows none of its declarations. Go: viewTests, whose
-/// viewTypes tells a raw input view by its ID, `raw:<corpus>`; a Rust type
-/// path can start `raw::`, so the view is carried apart from the ID.
+/// one corpus, with that corpus. Go: viewTests, whose viewTypes tells a raw
+/// input view by its ID, `raw:<corpus>`; a Rust type path can start
+/// `raw::`, so the view is carried apart from the ID.
 fn view_tests(
     s: &Snapshot,
-    regs: &[&Found],
+    d: &registry::Declared,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> (
     BTreeMap<TestId, view::Test>,
     BTreeMap<TestId, bool>,
     BTreeMap<TestId, String>,
 ) {
-    let mut decls: BTreeMap<TestId, Vec<TestDecl>> = BTreeMap::new();
-    for f in regs {
-        for su in &f.reg.suites {
-            let id = TestId::new(&su.name, &f.reg.lang);
-            decls.entry(id).or_default().push(TestDecl {
-                f,
-                suite: Some(su),
-                converter: None,
-            });
-        }
-        for l in &f.reg.converters {
-            let id = TestId::new(&l.name, &f.reg.lang);
-            decls.entry(id).or_default().push(TestDecl {
-                f,
-                suite: None,
-                converter: Some(l),
-            });
-        }
-    }
     // The corpora whose cases or gaps name a test.
     let mut named: BTreeMap<&TestId, BTreeSet<&str>> = BTreeMap::new();
     for k in s.cases.keys().chain(s.gaps.keys()) {
@@ -598,152 +560,79 @@ fn view_tests(
             })
             .collect()
     };
+    let new_test = |id: &TestId| view::Test {
+        name: id.to_string(),
+        id: id.clone(),
+        ..view::Test::default()
+    };
 
-    let ids: BTreeSet<TestId> = decls.keys().chain(named.keys().copied()).cloned().collect();
     let mut tests = BTreeMap::new();
     let mut codes = BTreeMap::new();
     let mut raw = BTreeMap::new();
-    for n in ids {
-        let mut c = view::Test {
-            name: n.to_string(),
-            id: n.clone(),
-            corpora: Some(Vec::new()),
-            ..view::Test::default()
-        };
-        let ds = decls.get(&n).map_or(&[][..], Vec::as_slice);
-        let sc = s.tests.get(&n);
-        let mut owners = Vec::new();
-        for d in ds {
-            let Some(l) = d.converter else {
-                continue;
-            };
-            if l.owned {
-                owners.push(d.f.pkg.clone());
-            } else if !c.users.contains(&d.f.pkg) {
-                c.users.push(d.f.pkg.clone());
+    for t in &d.tests {
+        let mut c = new_test(&t.id);
+        // Each may list no corpus, and the page reads the test's corpora
+        // as a list.
+        c.corpora = t.corpora();
+        c.paths = Some(paths(&t.paths(), t.id.lang()));
+        for u in &t.uses {
+            c.users.push(s.loc.at(u.reg.package.dir()));
+        }
+        match &t.owner {
+            Some(owner) => {
+                c.owner = s.loc.at(owner.package.dir());
+                c.registries = vec![s.loc.at(&owner.path())];
+                codes.insert(t.id.clone(), owner.registry.codes);
+            }
+            None => {
+                // A converter that packages only use: the first user's
+                // entry, with every user's corpora and paths.
+                codes.insert(t.id.clone(), t.uses[0].reg.registry.codes);
             }
         }
-        c.users.sort();
-        let d = match sc {
-            Some(sc) if sc.conflict => {
-                // The report shows none of a test's declarations that two
-                // registries claim, and nor does the model: only the kind
-                // of the first claim, a suite or a converter its registry
-                // owns, and the corpora they claim it over.
-                c.conflict = true;
-                c.registries.extend(sc.registries.iter().cloned());
-                c.registries.sort();
-                c.corpora = sorted_or_none(sc.corpora.iter().cloned());
-                if let Some(d) = ds
-                    .iter()
-                    .find(|x| x.f.path == sc.registries[0] && x.claims())
-                {
-                    c.kind = if d.suite.is_some() {
-                        view::SUITE
-                    } else {
-                        view::CONVERTER
-                    }
-                    .to_owned();
+        match &t.entry {
+            registry::TestEntry::Suite(su) => {
+                c.kind = view::SUITE.to_owned();
+                c.description = text(su.description.as_bytes());
+                c.go_type = su.consumes.clone();
+                c.consumes = su.consumes.clone();
+                if su.consumes == RAW_INPUT && su.corpora.len() == 1 {
+                    c.consumes = raw_id(&su.corpora[0]);
+                    raw.insert(t.id.clone(), su.corpora[0].clone());
                 }
-                tests.insert(n, c);
-                continue;
-            }
-            Some(sc) => ds
-                .iter()
-                .filter(|x| x.f.path == sc.registries[0] && x.claims())
-                .last(),
-            // A converter that packages only use: the first registry's
-            // entry, with every one's corpora and paths.
-            None => ds.first(),
-        };
-        let Some(d) = d else {
-            c.corpora = sorted_or_none(named.get(&n).into_iter().flatten().map(|c| c.to_string()));
-            tests.insert(n, c);
-            continue;
-        };
-        codes.insert(n.clone(), d.f.reg.codes);
-        if let Some(su) = d.suite {
-            c.kind = view::SUITE.to_owned();
-            c.owner = d.f.pkg.clone();
-            c.registries = vec![d.f.path.clone()];
-            c.description = text(su.description.as_bytes());
-            c.go_type = su.consumes.clone();
-            c.consumes = su.consumes.clone();
-            if su.consumes == RAW_INPUT && su.corpora.len() == 1 {
-                c.consumes = raw_id(&su.corpora[0]);
-                raw.insert(n.clone(), su.corpora[0].clone());
-            }
-            c.corpora = Some(su.corpora.clone());
-            c.paths = Some(paths(&su.paths, n.lang()));
-            c.probe = su.probe;
-            c.outputs = outputs(&su.outputs);
-            if let Some(cl) = &su.classifier {
-                c.classifier = Some(view::Classifier {
-                    name: cl.name.clone(),
-                    description: text(cl.description.as_bytes()),
-                });
-            }
-            tests.insert(n, c);
-            continue;
-        }
-        let l = d.converter.expect("an entry is a suite or a converter");
-        c.kind = view::CONVERTER.to_owned();
-        if owners.len() == 1 {
-            c.owner = owners.remove(0);
-            c.registries = vec![d.f.path.clone()];
-        }
-        c.description = text(l.description.as_bytes());
-        c.from = l.input.clone();
-        c.to = l.product.clone();
-        c.go_type = format!("{} -> {}", l.input, l.product);
-        c.file = l.file;
-        c.corpora = Some(l.corpora.clone());
-        c.paths = Some(paths(&l.paths, n.lang()));
-        if sc.is_none() {
-            // No registry owns the converter, and each that uses it lists
-            // the corpora whose types reach its input in its package, each
-            // with its path, so the test runs over all of them.
-            let mut corpora = BTreeSet::new();
-            let mut ps: Vec<view::Path> = Vec::new();
-            for x in ds {
-                let xl = x
-                    .converter
-                    .expect("a converter no registry owns has only converters");
-                corpora.extend(xl.corpora.iter().cloned());
-                for p in paths(&xl.paths, n.lang()) {
-                    if !ps.contains(&p) {
-                        ps.push(p);
-                    }
+                c.probe = su.probe;
+                c.outputs = outputs(&su.outputs);
+                if let Some(cl) = &su.classifier {
+                    c.classifier = Some(view::Classifier {
+                        name: cl.name.clone(),
+                        description: text(cl.description.as_bytes()),
+                    });
                 }
             }
-            // Each may list none, and the page reads the test's corpora as a
-            // list.
-            c.corpora = Some(corpora.into_iter().collect());
-            // Go: slices.SortFunc, by corpus, then converters; no two are
-            // equal.
-            ps.sort_by(|a, b| {
-                a.corpus
-                    .cmp(&b.corpus)
-                    .then_with(|| a.converters.cmp(&b.converters))
-            });
-            c.paths = Some(ps);
+            registry::TestEntry::Converter(l) => {
+                c.kind = view::CONVERTER.to_owned();
+                c.description = text(l.description.as_bytes());
+                c.from = l.input.clone();
+                c.to = l.product.clone();
+                c.go_type = format!("{} -> {}", l.input, l.product);
+                c.file = l.file;
+                c.outputs = outputs(&l.outputs);
+                c.product_files = outputs(&l.product_files);
+                if c.file {
+                    c.product_dir = InputId::BASE.via_dir(&t.id);
+                }
+            }
         }
-        c.outputs = outputs(&l.outputs);
-        c.product_files = outputs(&l.product_files);
-        if c.file {
-            c.product_dir = InputId::BASE.via_dir(&n);
+        tests.insert(t.id.clone(), c);
+    }
+    for (id, corpora) in named {
+        if !tests.contains_key(id) {
+            let mut c = new_test(id);
+            c.corpora = corpora.into_iter().map(str::to_owned).collect();
+            tests.insert(id.clone(), c);
         }
-        tests.insert(n, c);
     }
     (tests, codes, raw)
-}
-
-/// The strings sorted, or `None` for none. Go: slices.Sorted, which gives
-/// nil for an empty sequence.
-fn sorted_or_none(it: impl Iterator<Item = String>) -> Option<Vec<String>> {
-    let mut v: Vec<String> = it.collect();
-    v.sort();
-    (!v.is_empty()).then_some(v)
 }
 
 /// The type graph's nodes, by ID: each corpus type, each raw input view a
@@ -752,7 +641,7 @@ fn sorted_or_none(it: impl Iterator<Item = String>) -> Option<Vec<String>> {
 /// through the converters. Go: viewTypes.
 fn view_types(
     s: &Snapshot,
-    regs: &[&Found],
+    d: &registry::Declared,
     tests: &BTreeMap<TestId, view::Test>,
     raw: &BTreeMap<TestId, String>,
     text: &dyn Fn(&[u8]) -> view::Text,
@@ -773,13 +662,17 @@ fn view_types(
             ..view::Type::default()
         })
     }
-    for f in regs {
-        for ty in &f.reg.types {
-            let t = add(&mut types, &ty.go_type, &ty.go_type, &ty.dir, false);
-            t.description = text(s.types.get(&ty.dir).map_or(b"", |d| d.as_bytes()));
-            let pkg = f.pkg.clone();
-            if !t.packages.contains(&pkg) {
-                t.packages.push(pkg);
+    for c in &d.corpora {
+        let Some(ty) = &c.r#type else {
+            continue;
+        };
+        let t = add(&mut types, &ty.go_type, &ty.go_type, &c.dir, false);
+        if t.corpus == c.dir {
+            t.description = text(s.types.get(&c.dir).map_or(b"", |d| d.as_bytes()));
+        }
+        for p in s.pkg_dirs(&c.packages) {
+            if !t.packages.contains(&p) {
+                t.packages.push(p);
             }
         }
     }
@@ -824,7 +717,6 @@ fn view_types(
     let mut visiting = BTreeSet::new();
     for (id, t) in &mut types {
         t.depth = walk(id, &into, &mut depth, &mut visiting);
-        t.packages.sort();
     }
     types
 }
@@ -833,25 +725,17 @@ fn view_types(
 /// perturbations and its matrix. Go: viewCorpora.
 fn view_corpora(
     s: &Snapshot,
-    regs: &[&Found],
+    d: &registry::Declared,
     tests: &BTreeMap<TestId, view::Test>,
     types: &BTreeMap<String, view::Type>,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> Vec<view::Corpus> {
     // corpus, perturbation's variant → the package that owns its
     // perturbation
-    let mut owners: BTreeMap<(&str, InputId), String> = BTreeMap::new();
-    for f in regs {
-        for ty in &f.reg.types {
-            for tr in &ty.perturbations {
-                let k = (
-                    ty.dir.as_str(),
-                    InputId::perturbation(&tr.name, &f.reg.lang),
-                );
-                if tr.owned && !owners.contains_key(&k) {
-                    owners.insert(k, f.pkg.clone());
-                }
-            }
+    let mut owners: BTreeMap<(&str, &InputId), String> = BTreeMap::new();
+    for c in &d.corpora {
+        for tr in &c.perturbations {
+            owners.insert((&c.dir, &tr.id), s.loc.at(tr.owner.dir()));
         }
     }
     // type_of is each corpus's type node: its corpus type, not the raw input
@@ -875,7 +759,7 @@ fn view_corpora(
         }
     };
     let mut out = Vec::new();
-    for dir in s.corpora() {
+    for dir in s.corpora().iter().cloned() {
         let mut cp = view::Corpus {
             name: dir.clone(),
             r#type: type_of
@@ -894,10 +778,7 @@ fn view_corpora(
                 gives: tr.gives.clone(),
                 keeps: tr.keeps.clone(),
                 probe: tr.probe,
-                owner: owners
-                    .get(&(dir.as_str(), id.clone()))
-                    .cloned()
-                    .unwrap_or_default(),
+                owner: owners.get(&(dir.as_str(), id)).cloned().unwrap_or_default(),
             });
         }
         let mut names = s.tests_over(&dir);
@@ -1124,9 +1005,8 @@ const ERROR_FILE: &str = "error.txt";
 /// where it declares error.txt, since no registry lists the codes; stopped
 /// at each converter on its paths; and, for a suite, skipped where its
 /// registry records a probe. A state a case reaches that the registry says
-/// none can is unpredicted. A test that no registry declares, or that two
-/// claim, predicts nothing, and each state a case of it reaches is reached.
-/// Go: endStates.
+/// none can is unpredicted. A test that no registry declares predicts
+/// nothing, and each state a case of it reaches is reached. Go: endStates.
 fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::EndState> {
     // The converter a stopped case stopped at, which its outcome names, as
     // the model names a test: in the case's language.
@@ -1136,7 +1016,7 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
         taken: vec![false; cases.len()],
         out: Vec::new(),
     };
-    let declared = !c.kind.is_empty() && !c.conflict;
+    let declared = !c.kind.is_empty();
     let declares_error = c
         .outputs
         .iter()

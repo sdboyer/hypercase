@@ -43,13 +43,11 @@ pub struct Matrix {
     /// of a corpus comes just before its corpus type. On a cycle of
     /// converters, which a run refuses but a registry can record, the types
     /// no walk from such a type reaches come last, in the reverse of a
-    /// postorder walk from each in turn, last ID first. A converter that
-    /// two registries claim has no types in the model, so the graph has no
-    /// edge of it.
+    /// postorder walk from each in turn, last ID first.
     pub order: Vec<String>,
     /// The test groups: one for each type some test consumes, in converter
     /// order, then one whose type is empty for the tests whose type the
-    /// model doesn't know: a test no registry lists, or one two claim.
+    /// model doesn't know: a test no registry lists.
     pub test_groups: Vec<TestGroup>,
     /// The groups' tests, in their order: every test some corpus reaches,
     /// each once.
@@ -118,16 +116,13 @@ pub struct RowGroup {
 pub struct Reach {
     /// The row group's type is the test group's, or a chain of converters
     /// goes from the one to the other, or the test group's is the raw input
-    /// view of one of the row group's corpora; or a test two registries
-    /// claim, which may be a converter, runs over one of the corpora, so
-    /// what lies past it isn't known.
+    /// view of one of the row group's corpora.
     pub by_type: bool,
     /// The distinct paths of converters that the test group's tests record
     /// from the row group's corpora, each nearest the tests first, sorted:
     /// none where no test of the group runs over any of the corpora, and
-    /// `None` where one that does records no path from one it runs over, as
-    /// a test two registries claim doesn't, whose paths the model leaves
-    /// out. A path from a test's own type has no converters.
+    /// `None` where one that does records no path from one it runs over. A
+    /// path from a test's own type has no converters.
     pub paths: Option<Vec<Vec<String>>>,
 }
 
@@ -223,12 +218,11 @@ pub struct InputFile {
 /// converters reaches from the corpus's. Go: ByType.
 pub const BY_TYPE: &str = "type";
 /// Why a corpus doesn't reach a test: a test whose type the corpus's
-/// reaches, or may reach past a test two registries claim, or whose type
-/// the model doesn't know, as for a test no registry lists or two claim,
-/// and that doesn't run over the corpus. Under a test that doesn't run over
-/// the corpus, an input whose own archive has a case, or a gap, of
-/// the test is reached, with no outcome where the case doesn't exist, and
-/// the corpus's other inputs aren't. Go: NotRun.
+/// reaches, or whose type the model doesn't know, as for a test no
+/// registry lists, and that doesn't run over the corpus. Under a test that
+/// doesn't run over the corpus, an input whose own archive has a case, or a
+/// gap, of the test is reached, with no outcome where the case doesn't
+/// exist, and the corpus's other inputs aren't. Go: NotRun.
 pub const NOT_RUN: &str = "corpus";
 
 /// The mark of a hypercase with a case the run fails as committed
@@ -289,8 +283,7 @@ pub struct Hypercase {
     /// The converters the test's input passes through from the input's
     /// corpus, as the test's paths give them, nearest the test first: none
     /// where the test doesn't run over the corpus, and `None` where it does
-    /// and records no path from it, as a test no registry alone declares
-    /// doesn't, whose paths the model leaves out.
+    /// and records no path from it.
     pub paths: Option<Vec<Path>>,
     /// Each variant's standing in the hypercase, in the order of the
     /// input's variants, under the test's one variant.
@@ -515,15 +508,11 @@ fn test_rank(c: &Test, at: &BTreeMap<&str, usize>) -> usize {
 struct Graph {
     order: Vec<String>,
     /// Each test's type: a suite's, the type a converter goes from. A test
-    /// no registry lists, or that two claim, has none.
+    /// no registry lists has none.
     consumes: BTreeMap<String, String>,
     /// For each type, the types it reaches through converters, its own
     /// among them.
     reaches: BTreeMap<String, BTreeSet<String>>,
-    /// The corpora a test that two registries claim runs over: it may be a
-    /// converter, of which the model has no edge, so what they reach past
-    /// it isn't known.
-    unknown: BTreeSet<String>,
     /// Each raw input view's type node, by ID, with its corpus.
     raw: BTreeMap<String, String>,
 }
@@ -538,20 +527,16 @@ impl Graph {
     /// Whether a corpus reaches a test's type through converters: its type
     /// is the test's, or reaches it, or the test consumes the corpus's raw
     /// input view, or the raw input view of several corpora, which every
-    /// corpus has. Where a test two registries claim runs over the corpus,
-    /// it is true for every test whose type the model knows: that test may
-    /// be a converter, and what the corpus reaches past it isn't known. Go:
-    /// graph.byType, which tells the corpus's raw input view by its ID,
-    /// `raw:<corpus>`; here the model's raw flag tells it, since a Rust
-    /// type path such as `raw::Sheet` is that ID for a corpus named
-    /// `:Sheet`.
+    /// corpus has. Go: graph.byType, which tells the corpus's raw input
+    /// view by its ID, `raw:<corpus>`; here the model's raw flag tells it,
+    /// since a Rust type path such as `raw::Sheet` is that ID for a corpus
+    /// named `:Sheet`.
     fn by_type(&self, c: &Corpus, test: &str) -> bool {
         let t = self.consumes_of(test);
         !t.is_empty()
             && (self.reaches.get(&c.r#type).is_some_and(|r| r.contains(t))
                 || self.raw.get(t).is_some_and(|corpus| *corpus == c.name)
-                || t == RAW_INPUT
-                || self.unknown.contains(&c.name))
+                || t == RAW_INPUT)
     }
 }
 
@@ -561,7 +546,6 @@ fn new_graph(m: &Model) -> Graph {
         order: Vec::new(),
         consumes: BTreeMap::new(),
         reaches: BTreeMap::new(),
-        unknown: BTreeSet::new(),
         raw: m
             .types
             .iter()
@@ -594,13 +578,6 @@ fn new_graph(m: &Model) -> Graph {
         .iter()
         .map(|c| (c.name.as_str(), c.r#type.as_str()))
         .collect();
-    // The model gives a test two registries claim the kind of the first, so
-    // any of them may be a converter.
-    for c in &m.tests {
-        if c.conflict {
-            g.unknown.extend(c.corpora.iter().flatten().cloned());
-        }
-    }
     // The order walks converters; no converter goes to a raw input view, so
     // each is a root, and moves after to just before its corpus type.
     let mut next: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
@@ -715,14 +692,13 @@ fn reach(
     for t in &cg.tests {
         // A test no registry lists runs over no corpus.
         let decl = decls.get(t.name.as_str()).copied().unwrap_or(none);
-        let decl_corpora = decl.corpora.as_deref().unwrap_or_default();
+        let decl_corpora = &decl.corpora;
         let decl_paths = decl.paths.as_deref().unwrap_or_default();
         if decl.kind.is_empty() || !decl_corpora.iter().any(|c| of(c)) {
             continue;
         }
-        // A test over the corpora that records no path from one of them, as
-        // one two registries claim doesn't, leaves the group's paths from
-        // them unknown.
+        // A test over the corpora that records no path from one of them
+        // leaves the group's paths from them unknown.
         for c in corpora {
             if decl_corpora.contains(&c.name) && !decl_paths.iter().any(|p| p.corpus == c.name) {
                 return r;
@@ -974,7 +950,7 @@ fn new_hypercase(
     // A test runs over the corpora its declaration lists. A test no
     // registry lists runs over none: its corpora are those its cases and
     // gaps name.
-    let over = decl.corpora.iter().flatten().any(|c| *c == corpus.name) && !decl.kind.is_empty();
+    let over = decl.corpora.contains(&corpus.name) && !decl.kind.is_empty();
     if decl.paths.is_some() || !over {
         let paths: Vec<Path> = decl
             .paths

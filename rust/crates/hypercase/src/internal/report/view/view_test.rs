@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jenny::fs::FileMode;
 
 use super::super::load::{
-    CaseAt, CaseKey, ClaimedTest, Found, InputKey, Snapshot, load, unreadable,
+    CaseAt, CaseKey, InputKey, OwnedTest, Snapshot, declare, load, unreadable,
 };
 use super::super::matrix::matrices;
 use super::super::report::{COMMAND, Located, Rev};
@@ -126,20 +126,14 @@ fn strs(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| s.to_string()).collect()
 }
 
-/// The registry `reg` of the package in `pkg`, in a workspace at the top of
-/// the repository. Go: a found literal.
-fn found(pkg: &str, reg: Registry) -> Found {
-    Found {
-        path: jenny::fs::join(&[pkg, "testdata/hypercase.json"]),
-        pkg: pkg.to_owned(),
-        findings: jenny::fs::join(&[pkg, "testdata/checks"]),
-        reg,
-    }
-}
-
-/// Loads a revision, a, for `cmd`, from `regs`, of a tree of the files
-/// given, by path. Go's tree is an fstest.MapFS.
-fn load_at(cmd: &'static str, compares: bool, regs: &[Found], files: &[(&str, &str)]) -> Snapshot {
+/// Loads a revision, a, for `cmd`, from `d`, of a tree of the files given,
+/// by path. Go's tree is an fstest.MapFS.
+fn load_at(
+    cmd: &'static str,
+    compares: bool,
+    d: &registry::Declared,
+    files: &[(&str, &str)],
+) -> Snapshot {
     let tree = View::new(
         files
             .iter()
@@ -156,15 +150,15 @@ fn load_at(cmd: &'static str, compares: bool, regs: &[Found], files: &[(&str, &s
         &rev,
         &tree,
         &Located::at_workspace_root(),
-        regs,
+        d.clone(),
     )
     .unwrap_or_else(|err| panic!("{err}"))
 }
 
 /// Loads a revision, a, whose one archive is `testdata/sheet/x.txtar`.
 fn load_x(reg: Registry, x: &str) -> Snapshot {
-    let regs = [found(".", reg)];
-    load_at(VIEW_COMMAND, false, &regs, &[("testdata/sheet/x.txtar", x)])
+    let d = declare(vec![(".", reg)]);
+    load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/x.txtar", x)])
 }
 
 /// No linked text: Go's `func(string) view.Text { return nil }`.
@@ -175,16 +169,10 @@ fn no_text(_: &[u8]) -> Text {
 /// Go: endStateTests. Tests of each kind a model has: declared, as a suite
 /// or a converter, with or without error.txt among its outputs, with paths
 /// that have converters, paths that have none, or none recorded, and, for a
-/// suite, with a probe or without one; claimed by two registries; and named
-/// only by cases.
+/// suite, with a probe or without one; and named only by cases.
 fn end_state_tests() -> Vec<Test> {
     let mut tests = Vec::new();
-    for (kind, conflict) in [
-        (SUITE, false),
-        (CONVERTER, false),
-        (SUITE, true),
-        ("", false),
-    ] {
+    for kind in [SUITE, CONVERTER, ""] {
         for outputs in [vec![], vec!["error.txt"], vec!["*.txt"], vec!["values.txt"]] {
             let paths = [
                 None,
@@ -204,7 +192,7 @@ fn end_state_tests() -> Vec<Test> {
                 ]),
             ];
             for paths in paths {
-                let probes = if kind == SUITE && !conflict {
+                let probes = if kind == SUITE {
                     vec![Some(true), Some(false)]
                 } else {
                     vec![None]
@@ -214,7 +202,6 @@ fn end_state_tests() -> Vec<Test> {
                         name: "c/go".to_owned(),
                         id: TestId::new("c", LANG.go),
                         kind: kind.to_owned(),
-                        conflict,
                         outputs: outputs
                             .iter()
                             .map(|p| Output {
@@ -267,7 +254,7 @@ fn end_state_cases() -> Vec<Case> {
 /// order archive::STATES gives; every state the test's declaration
 /// predicts is listed, reached or not, on the basis the declaration gives
 /// it; and every state a case reaches that it doesn't is unpredicted, or,
-/// for a test no registry alone declares, reached.
+/// for a test no registry declares, reached.
 #[test]
 fn test_end_states_generated() {
     let place = |state: &str| STATES.iter().position(|s| *s == state);
@@ -281,7 +268,7 @@ fn test_end_states_generated() {
     };
     let all_cases = end_state_cases();
     for c in end_state_tests() {
-        let declared = !c.kind.is_empty() && !c.conflict;
+        let declared = !c.kind.is_empty();
         let declares_error = c
             .outputs
             .iter()
@@ -400,47 +387,6 @@ fn test_end_states_generated() {
     }
 }
 
-/// Go: TestConflictKind. A test two registries claim takes its kind from
-/// the first claim, a suite or a converter its registry owns, not from a
-/// converter that registry only uses.
-#[test]
-fn test_conflict_kind() {
-    let suite = |name: &str| runs(name, RAW_INPUT, &[], Some(true));
-    let a = Registry {
-        lang: LANG.go.to_owned(),
-        format: registry::FORMAT,
-        types: vec![sheet_type()],
-        converters: vec![converter("mixed", false), converter("converted", true)],
-        suites: vec![suite("mixed")],
-        ..Registry::default()
-    };
-    let b = Registry {
-        lang: LANG.go.to_owned(),
-        format: registry::FORMAT,
-        types: vec![sheet_type()],
-        converters: vec![converter("mixed", true)],
-        suites: vec![suite("converted")],
-        ..Registry::default()
-    };
-    let regs = [found("a", a), found("b", b)];
-    let s = load_at(
-        COMMAND,
-        true,
-        &regs,
-        &[("testdata/sheet/x.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
-    );
-    let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
-    for (name, want) in [("mixed", SUITE), ("converted", CONVERTER)] {
-        let c = &tests[&TestId::new(name, LANG.go)];
-        assert!(
-            c.conflict && c.kind == want,
-            "{name}: conflict {}, kind {}; want in conflict, a {want}",
-            c.conflict,
-            c.kind
-        );
-    }
-}
-
 /// Go: TestViewMisplacedGaps. A gap that marks a case that ran nothing, one
 /// the probe skipped or one where converting stopped, is misplaced, not a
 /// known gap: its case is misplaced and no known gap, and the model has a
@@ -451,20 +397,15 @@ fn test_conflict_kind() {
 fn test_view_misplaced_gaps() {
     let suite = |name: &str| runs(name, "a.Parsed", &["parse"], Some(true));
     let reg = sheet_registry(vec![suite("calc"), suite("format"), suite("evaluate")]);
-    let regs = [found(".", reg)];
+    let d = declare(vec![(".", reg)]);
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
         + "-- gaps --\ncalc/go calc should take a sheet with no formulas\nformat/go format should run where parse fails\nevaluate/go evaluate is wrong\n"
         + "-- out/calc/go/outcome --\nskipped no formulas\n"
         + "-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n"
         + "-- out/format/go/outcome --\nstopped parse\n";
-    let mut s = load_at(
-        VIEW_COMMAND,
-        false,
-        &regs,
-        &[("testdata/sheet/x.txtar", &x)],
-    );
+    let mut s = load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/x.txtar", &x)]);
     let links = s.linker();
-    let m = new_model(&s, &regs, &links);
+    let m = new_model(&s, &links);
     // misplaced, known gap
     let want = BTreeMap::from([
         ("calc/go", (true, false)),
@@ -562,7 +503,7 @@ fn test_view_cross_checks() {
         ]),
         ..Registry::default()
     };
-    let regs = [found(".", reg)];
+    let regs = declare(vec![(".", reg)]);
     let kase = |prefix: &str, test: &str, outcome: &str, values: &str| {
         let (input, _) = split_input(prefix);
         let id = TestId::new(test, LANG.go);
@@ -604,7 +545,7 @@ fn test_view_cross_checks() {
         ],
     );
     let links = s.linker();
-    let m = new_model(&s, &regs, &links);
+    let m = new_model(&s, &links);
     let input = |input: &str, standing: &str, detail: &[&str]| CrossCheckInput {
         input: input.to_owned(),
         standing: standing.to_owned(),
@@ -741,9 +682,9 @@ fn test_view_cross_checks_by_language() {
         ]),
         ..Registry::default()
     };
-    let regs = [
-        found(".", reg(LANG.go, &["evaluate", "evaluate-iterative"])),
-        found(
+    let d = declare(vec![
+        (".", reg(LANG.go, &["evaluate", "evaluate-iterative"])),
+        (
             "sheets",
             reg(
                 LANG.rust,
@@ -755,7 +696,7 @@ fn test_view_cross_checks_by_language() {
                 ],
             ),
         ),
-    ];
+    ]);
     let kase = |l: &str, test: &str, values: &str| {
         let id = TestId::new(test, l);
         format!(
@@ -771,14 +712,9 @@ fn test_view_cross_checks_by_language() {
         + &kase(LANG.rust, "evaluate-iterative", "A1 2")
         + &kase(LANG.rust, "format", "A1 1")
         + &kase(LANG.rust, "format-iterative", "A1 1");
-    let mut s = load_at(
-        VIEW_COMMAND,
-        false,
-        &regs,
-        &[("testdata/sheet/a.txtar", &a)],
-    );
+    let mut s = load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/a.txtar", &a)]);
     let links = s.linker();
-    let m = new_model(&s, &regs, &links);
+    let m = new_model(&s, &links);
     let group = |l: &str, standing: &str, detail: &[&str], tests: &[&str]| CrossCheckGroup {
         tests: tests
             .iter()
@@ -872,15 +808,15 @@ fn test_view_perturbations_by_language() {
         }],
         ..Registry::default()
     };
-    let regs = [found(".", reg(LANG.go)), found("sheets", reg(LANG.rust))];
+    let d = declare(vec![(".", reg(LANG.go)), ("sheets", reg(LANG.rust))]);
     let mut s = load_at(
         VIEW_COMMAND,
         false,
-        &regs,
+        &d,
         &[("testdata/sheet/a.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
     );
     let links = s.linker();
-    let m = new_model(&s, &regs, &links);
+    let m = new_model(&s, &links);
     assert_eq!(m.corpora.len(), 1, "the model's corpora");
     let langs: Vec<&str> = m.corpora[0]
         .perturbations
@@ -905,41 +841,34 @@ fn test_view_perturbations_by_language() {
     );
 }
 
-/// A test the registries claim, as the loader records it.
-fn claimed(registries: &[&str], conflict: bool, no_probe: bool) -> ClaimedTest {
-    ClaimedTest {
+/// A test a package owns, as the loader records it.
+fn owned(no_probe: bool) -> OwnedTest {
+    OwnedTest {
         description: String::new(),
         outputs: Vec::new(),
         classifier: None,
         corpora: BTreeSet::new(),
         positions: false,
-        registries: strs(registries),
-        conflict,
         no_probe,
     }
 }
 
-/// Go: TestSnapshotNoProbe. A test skips nothing where one registry alone
-/// claims it with no probe, as a converter or as a suite whose registry
-/// records none, or where it is a converter no registry owns; not where two
-/// registries claim it, the first claim has a probe, or no registry
-/// declares it. Go's test makes the snapshot itself; this one loads an
-/// empty one, and gives it the same tests. Go's skipped outcome has no
-/// reason, which a Rust outcome can't lack; runs reads only its state.
+/// Go: TestSnapshotNoProbe. A test skips nothing where a registry claims it
+/// with no probe, as a converter or as a suite whose registry records none,
+/// or where it is a converter no registry owns; not where the claim has a
+/// probe, or no registry declares it. Go's test makes the snapshot itself;
+/// this one loads an empty one, and gives it the same tests. Go's skipped
+/// outcome has no reason, which a Rust outcome can't lack; runs reads only
+/// its state.
 #[test]
 fn test_snapshot_no_probe() {
-    let mut s = load_at(COMMAND, true, &[], &[]);
+    let mut s = load_at(COMMAND, true, &registry::Declared::default(), &[]);
     let go = |name: &str| TestId::new(name, LANG.go);
-    s.tests = BTreeMap::from([
-        (go("converter"), claimed(&["a"], false, true)),
-        (go("probed"), claimed(&["a"], false, false)),
-        (go("conflict"), claimed(&["a", "b"], true, true)),
-    ]);
+    s.tests = BTreeMap::from([(go("converter"), owned(true)), (go("probed"), owned(false))]);
     s.used_converters = BTreeSet::from([go("used")]);
     for (name, want) in [
         ("converter", true),
         ("probed", false),
-        ("conflict", false),
         ("used", true),
         ("nobody", false),
     ] {
@@ -968,58 +897,47 @@ fn test_snapshot_no_probe() {
 /// which decides the files and inputs maps of a skipped case, and the
 /// model's, Test::no_probe, which decides whether the run fails it as a
 /// case, agree on every test, over registries that declare it as an owned
-/// converter, a converter packages only use, a suite with a probe and one
-/// with none, alone or claimed by two, a suite that another registry uses
-/// as a converter, and over a test only a case names.
+/// converter, one another package uses too, a converter packages only use,
+/// a suite with a probe and one with none, and over a test only a case
+/// names.
 #[test]
 fn test_no_probe_agrees() {
-    let suite = |name: &str, probe: bool| runs(name, RAW_INPUT, &[], Some(probe));
+    let suite = |name: &str, probe: bool| runs(name, "a.In", &[], Some(probe));
+    let ty = Type {
+        go_type: "a.In".to_owned(),
+        ..sheet_type()
+    };
     let a = Registry {
         lang: LANG.go.to_owned(),
         format: registry::FORMAT,
-        types: vec![sheet_type()],
+        types: vec![ty.clone()],
         converters: vec![
             converter("owned", true),
             converter("used", false),
-            converter("both", true),
-            converter("twice", true),
             converter("ownedused", true),
             converter("usedtwice", false),
         ],
-        suites: vec![
-            suite("probed", true),
-            suite("unprobed", false),
-            suite("claimed", false),
-            suite("suiteused", true),
-            suite("suiteusedopen", false),
-        ],
+        suites: vec![suite("probed", true), suite("unprobed", false)],
         ..Registry::default()
     };
     let b = Registry {
         lang: LANG.go.to_owned(),
         format: registry::FORMAT,
-        types: vec![sheet_type()],
-        converters: vec![
-            converter("twice", true),
-            converter("ownedused", false),
-            converter("usedtwice", false),
-            converter("suiteused", false),
-            converter("suiteusedopen", false),
-        ],
-        suites: vec![suite("both", false), suite("claimed", false)],
+        types: vec![ty],
+        converters: vec![converter("ownedused", false), converter("usedtwice", false)],
         ..Registry::default()
     };
-    let regs = [found("a", a), found("b", b)];
+    let d = declare(vec![("a", a), ("b", b)]);
     let s = load_at(
         COMMAND,
         true,
-        &regs,
+        &d,
         &[(
             "testdata/sheet/x.txtar",
             "A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/go/outcome --\nskipped no formulas\n",
         )],
     );
-    let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
+    let (tests, _, _) = view_tests(&s, &d, &no_text);
     let want = BTreeMap::from([
         ("owned", true),
         ("used", true),
@@ -1027,11 +945,6 @@ fn test_no_probe_agrees() {
         ("usedtwice", true),
         ("unprobed", true),
         ("probed", false),
-        ("both", false),
-        ("twice", false),
-        ("claimed", false),
-        ("suiteused", false),
-        ("suiteusedopen", true),
         ("stray", false),
     ]);
     assert_eq!(
@@ -1079,20 +992,15 @@ fn test_view_closed_gap() {
         ],
         ..Registry::default()
     };
-    let regs = [found(".", reg)];
+    let d = declare(vec![(".", reg)]);
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
         + "-- gaps --\ncalc/go calc should fail here\nevaluate/go evaluate is wrong\nlint/go lint has no probe\n"
         + "-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n"
         + "-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n"
         + "-- out/lint/go/outcome --\nskipped nothing to check\n";
-    let mut s = load_at(
-        VIEW_COMMAND,
-        false,
-        &regs,
-        &[("testdata/sheet/x.txtar", &x)],
-    );
+    let mut s = load_at(VIEW_COMMAND, false, &d, &[("testdata/sheet/x.txtar", &x)]);
     let links = s.linker();
-    let m = new_model(&s, &regs, &links);
+    let m = new_model(&s, &links);
     // fails, known gap, closed
     let want = BTreeMap::from([
         ("calc/go", (true, false, true)),
@@ -1655,7 +1563,7 @@ fn test_view_archives() {
         suites: vec![runs("calc", "a.Sheet", &[], Some(false))],
         ..Registry::default()
     };
-    let regs = [found(".", reg)];
+    let d = declare(vec![(".", reg)]);
     let tree = View::new(BTreeMap::from([(
         "testdata/sheet/x.txtar".to_owned(),
         [
@@ -1675,11 +1583,11 @@ fn test_view_archives() {
         &rev,
         &tree,
         &Located::at_workspace_root(),
-        &regs,
+        d,
     )
     .unwrap_or_else(|err| panic!("{err}"));
     let links = s.linker();
-    let m = new_model(&s, &regs, &links);
+    let m = new_model(&s, &links);
     let section = |name: &str, data: &str, base64: bool, dropped: bool| view::Section {
         name: name.to_owned(),
         data: data.to_owned(),
@@ -1778,10 +1686,10 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
         }],
         ..Registry::default()
     };
-    let regs = [found(".", reg)];
-    let mut s = load_at(VIEW_COMMAND, false, &regs, &[]);
+    let d = declare(vec![(".", reg)]);
+    let mut s = load_at(VIEW_COMMAND, false, &d, &[]);
     let links = s.linker();
-    new_model(&s, &regs, &links)
+    new_model(&s, &links)
 }
 
 /// The model's type nodes: each one's ID, type, corpus, and whether it is

@@ -88,7 +88,7 @@ fn sheet_test(name: &str, kind: &str, converters: &[&str]) -> Test {
     go_test(Test {
         name: name.to_owned(),
         kind: kind.to_owned(),
-        corpora: Some(strs(&["sheet"])),
+        corpora: strs(&["sheet"]),
         paths: sheet_path(converters),
         ..Test::default()
     })

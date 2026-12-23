@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use super::super::html::diff_line;
-use super::super::load::{Found, load};
+use super::super::load::{declare, load};
 use super::super::report::{Located, Rev};
 use super::super::view::{VIEW_COMMAND, new_model};
 use super::super::{FileChange, RANGES_ONLY, Rank};
@@ -79,7 +79,12 @@ fn test_view_kinds() {
 
 /// A revision of the TestViewChanges tree, of the archive negative and the
 /// findings given, and, at a, the archive stray. Go: TestViewChanges' at.
-fn at(regs: &[Found], name: &str, negative: &str, findings: &str) -> super::super::load::Snapshot {
+fn at(
+    d: &registry::Declared,
+    name: &str,
+    negative: &str,
+    findings: &str,
+) -> super::super::load::Snapshot {
     let mut files = BTreeMap::from([
         (
             "testdata/sheet/negative.txtar".to_owned(),
@@ -106,7 +111,7 @@ fn at(regs: &[Found], name: &str, negative: &str, findings: &str) -> super::supe
         &rev,
         &View::new(files),
         &Located::at_workspace_root(),
-        regs,
+        d.clone(),
     )
     .unwrap_or_else(|err| panic!("{err}"))
 }
@@ -166,26 +171,21 @@ fn test_view_changes() {
         }]),
         ..Registry::default()
     };
-    let regs = [Found {
-        path: "testdata/hypercase.json".to_owned(),
-        pkg: ".".to_owned(),
-        findings: "testdata/checks".to_owned(),
-        reg,
-    }];
+    let d = declare(vec![(".", reg)]);
     let a = at(
-        &regs,
+        &d,
         "a",
         "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse/go A negative number is valid. Waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/failure --\nparse refused a negative number\n-- out/parse/go/inputs --\nerror.txt\n  in/sheet/A1\n-- out/parse/go/outcome --\nfailed\ncodes S101\n",
         "sheet/negative is negative\n",
     );
     let mut b = at(
-        &regs,
+        &d,
         "b",
         "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n",
         "",
     );
     let links = b.linker();
-    let (am, mut bm) = (new_model(&a, &regs, &links), new_model(&b, &regs, &links));
+    let (am, mut bm) = (new_model(&a, &links), new_model(&b, &links));
     let ch = view_changes(&a, &b, &am, &mut bm, &links);
     // stray, which only the base has, is a hypercase too, after negative's.
     assert!(
@@ -360,12 +360,7 @@ fn test_view_compares() {
         }]),
         ..Registry::default()
     };
-    let regs = [Found {
-        path: "testdata/hypercase.json".to_owned(),
-        pkg: ".".to_owned(),
-        findings: "testdata/checks".to_owned(),
-        reg,
-    }];
+    let d = declare(vec![(".", reg)]);
     let tree = View::new(BTreeMap::from([(
         "testdata/sheet/x.txtar".to_owned(),
         b"A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/go/sheet/A1 --\n1\n".to_vec(),
@@ -396,7 +391,7 @@ fn test_view_compares() {
             &rev,
             &tree,
             &Located::at_workspace_root(),
-            &regs,
+            d.clone(),
         )
         .unwrap_or_else(|err| panic!("{err}"));
         let msgs: Vec<&str> = s.problems.iter().map(|p| p.msg.as_str()).collect();

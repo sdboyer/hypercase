@@ -1307,6 +1307,12 @@ const PASSTHROUGH: &[&str] = &[
     "unwrap_or_default",
 ];
 
+/// The functions that port what Go's standard library does, as fmt writes
+/// bytes into a string, where Go's flows read only a call's arguments: what
+/// a call of one returns is what its arguments give at that call, and not
+/// what every call's give.
+const CONVERSIONS: &[&str] = &["internal::utf8::to_string"];
+
 /// The crates outside hypercase a path may name.
 fn external(first: &str) -> bool {
     !["crate", "self", "super"].contains(&first)
@@ -2059,6 +2065,9 @@ impl<'ast> Visit<'ast> for In<'_, '_, '_> {
             }
             Expr::Call(c) => {
                 for f in self.flow.resolve_call(self.ctx, &c.func) {
+                    if CONVERSIONS.contains(&self.flow.funcs[f].key.as_str()) {
+                        continue;
+                    }
                     let got = self.flow.flows(&Obj::Fn(f), self.seen);
                     self.out.extend(got);
                 }
@@ -2356,11 +2365,6 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. If not, first settle whether {} is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether {keeps} strip from removing them.",
-                "sections no registry claims, of a converter the registries differ on, in the root-package check",
-            ),
-            (
-                "error",
                 "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                 "sections no registry claims, in the root-package check",
             ),
@@ -2651,8 +2655,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
-        "Runner::refuse_set",
+        "Runner::refuse_registries",
         &[
+            (
+                "log",
+                "The update fails on none of the disagreements of the registries of {}: {} The workspace's update runs packages one after another, and a later package's update may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: cargo test --workspace",
+                "the disagreements of the corpus root's registries, in an update, which fails on none of them",
+            ),
+            (
+                "error",
+                "the registries of {} disagree: {} {}",
+                "a disagreement of the corpus root's registries, as registry::declare words it, with how to end it, before any case runs",
+            ),
             (
                 "error",
                 "finding the workspace's registries: {}",
@@ -2698,48 +2712,13 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the test {name} is {holders}. {why} {fix}",
-                "a test two registrations hold, in the root-package check",
-            ),
-            (
-                "error",
-                "the converter {name} is used by {}, and no package owns it, so its error is recorded nowhere. {fix}",
+                "the converter {} is used by {}, and no package owns it, so its error is recorded nowhere. Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.",
                 "a converter packages use and no package owns, in the root-package check",
-            ),
-            (
-                "error",
-                "the corpus directory {dir} has two different corpus types: {} An archive's directory gives its type. {fix}",
-                "a corpus directory with two corpus types, in the root-package check",
-            ),
-            (
-                "error",
-                "the perturbation {name}, of testdata/{dir}/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes. Give it to hypercase.Own in one package that registers its corpus type.",
-                "a perturbation no package owns, in the root-package check",
-            ),
-            (
-                "error",
-                "the perturbation {name}, of testdata/{dir}/, is owned by {}. One package owns each perturbation. Own it in one of them.",
-                "a perturbation two packages own, in the root-package check",
-            ),
-            (
-                "error",
-                "the flaw {name} has two different entries: {} Declare the flaw once, in a package the others import, and register that declaration. {stale}",
-                "a flaw's differing entries, in the root-package check",
-            ),
-            (
-                "error",
-                "the property {name} has two different entries: {} Declare the property once, in a package the others import, and register that declaration. {stale}",
-                "a property's differing entries, in the root-package check",
             ),
             (
                 "error",
                 "{} each classify inputs by a predicate for the property {name}. A corpus root has one predicate per property, so an input's polarity is one fact. Give the predicate to one hypothesis, and let the others classify by statements.",
                 "a property two packages' hypotheses each give a predicate, in the root-package check",
-            ),
-            (
-                "error",
-                "the registries that own or use the converter {name} differ in {}: {} Every package that owns or uses a converter registers one declaration of it: {why}. Declare the converter once, in a package the others import, and register that declaration. {stale}",
-                "a converter's differing registry entries, in the root-package check",
             ),
             (
                 "error",
@@ -2929,12 +2908,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the converter {name} is used by {} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the converter {name} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                 "a converter used from a corpus its owner doesn't run it over, in the root-package check",
             ),
             (
                 "error",
-                "the converter {name} is used by {} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the converter {name} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                 "a converter used by a path other than its owner's, in the root-package check",
             ),
         ],
@@ -2966,6 +2945,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "{} can't read its cases: the run refuses registries of {}, and says why of each. No check runs, and an update writes no findings.",
                 "a corpus check or hypothesis whose corpus root's registry set the run refuses",
+            ),
+            (
+                "skip",
+                "{} can't read its cases yet: the registries of {} disagree, and the run says how. The workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.",
+                "a corpus check or hypothesis whose corpus root's registries disagree, in an update, which skips it",
+            ),
+            (
+                "error",
+                "{} can't read its cases: the registries of {} disagree, and the run says how. No check runs, and an update writes no findings.",
+                "a corpus check or hypothesis whose corpus root's registries disagree",
             ),
             (
                 "error",

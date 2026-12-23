@@ -107,10 +107,6 @@ that the Rust toy doesn't match yet is listed in `WAITING`, in the
 on, and that test fails on a listed golden that the toy matches or that
 Go's toy no longer has, so that its line is removed. The parts are:
 
-- `C17`: a corpus root's registries merged once, where two registries
-  that say different things about one fact fail every reader, and an
-  update logs them and fails on none. The view's model no longer has a
-  test's `conflict`, which the page doesn't read.
 - `C18`: hypercase's own corpus, Go and Rust in one corpus root
   (hypercase#212).
 

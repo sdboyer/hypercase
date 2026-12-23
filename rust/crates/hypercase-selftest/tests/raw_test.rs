@@ -230,7 +230,8 @@ fn test_raw_registry() {
 }
 
 /// A directory is the corpus of a suite over the raw input view, or a
-/// corpus type's, not both.
+/// corpus type's, not both: registries that say both disagree, which fails
+/// the normal run of every package over the corpus root.
 #[test]
 fn test_raw_corpus_of_type() {
     run("TestRawCorpusOfType", || {
@@ -239,14 +240,14 @@ fn test_raw_corpus_of_type() {
         s.passes(&r);
         let r = s.run("b", "pkg-b", true, &[]);
         s.passes(&r);
-        let r = s.normal("raw-pkg-a", &[]);
-        s.fails(
-            &r,
-            &[
-                &format!("the corpus directory script has two different corpus types:\n  .: the raw input view, fs.FS, which a suite's Corpus names\n  ./b: {SCRIPT_TYPE}: "),
-                "An archive's directory gives its type. A suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.",
-            ],
+        let fact = format!(
+            "the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  .: the raw input view, fs.FS, which a suite's Corpus names\n  ./b: {SCRIPT_TYPE}: "
         );
+        const FIX: &str = "\nAn archive's directory gives its type.\nA suite that names the directory as its Corpus runs over its archives' raw input views, with no type. Make the suite consume the corpus type and remove its Corpus, or move one set of archives to another directory. If the code does one of these already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.";
+        let r = s.normal("raw-pkg-a", &[]);
+        s.fails(&r, &[&fact, FIX]);
+        let r = s.run("b", "pkg-b", false, &[]);
+        s.fails(&r, &[&fact, FIX]);
         s.done();
     });
 }

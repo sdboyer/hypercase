@@ -145,7 +145,8 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// [`registry::Set`]: every registry under the workspace root must be valid
 /// JSON, and of another corpus root's it uses only the head's fields, which
 /// name the corpus root; each registry of `c` it parses whole, and its
-/// package has tests. While the set refuses one, create writes nothing.
+/// package has tests. While the set refuses one, or `c`'s registries
+/// disagree, as [`registry::declare`] finds, create writes nothing.
 /// `project` is the project's declaration, as the project registers it: no
 /// update creates an archive, so while the variable its update variable
 /// names is set, create fails, naming it, and writes nothing.
@@ -294,18 +295,19 @@ fn under(c: &Corpus, rel: &str) -> String {
 /// says the paths are from there: the root-package check names a registry
 /// so, and a directory so in its refusal of an undeclared directory.
 ///
-/// It reads the corpus root's registries as a [`registry::Set`], and each
-/// registry the set refuses fails create before it writes anything: one
-/// whose head can't be read, and, of the corpus root's, one
-/// [`registry::parse`] refuses, and one in a package with no tests. So does
-/// a registry, or a directory, that can't be read.
+/// It reads the corpus root's registries as a [`registry::Declared`], and
+/// each registry the set refuses fails create before it writes anything:
+/// one whose head can't be read, and, of the corpus root's, one
+/// [`registry::parse`] refuses, and one in a package with no tests. So do
+/// registries that disagree, and a registry, or a directory, that can't be
+/// read.
 fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error> {
     let workspace = c.workspace();
     // Says the paths a refusal names are from the workspace root.
     let from_module = format!(" Each path is from the {}, {workspace}.", ROOT.rust);
-    let set = match registry::read_set(&osfs::dir_fs(workspace), c.corpus_root()) {
-        Ok(set) => set,
-        Err(registry::SetFailure::Refused(errs)) => {
+    let d = match registry::read_declared(&osfs::dir_fs(workspace), c.corpus_root()) {
+        Ok(d) => d,
+        Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
             let mut lines = Vec::new();
             let (mut unread, mut rootless, mut untested) = (false, false, false);
             for e in &errs {
@@ -351,19 +353,24 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
                 fixes.join(" ")
             )));
         }
-        Err(registry::SetFailure::Reading(err)) => {
+        Err(registry::DeclaredFailure::Disagree(disagree)) => {
+            return Err(jenny::Error::new(format!(
+                "the registries of the corpus root {} disagree: {disagree}\nCreate writes nothing until each disagreement is ended, as it says.{from_module}",
+                quote(c.rel())
+            )));
+        }
+        Err(registry::DeclaredFailure::Set(registry::SetFailure::Reading(err))) => {
             return Err(jenny::Error::new(format!(
                 "finding the registries under the {} {workspace}: {err}.\nFix what stopped it, and create the input again.",
                 ROOT.rust
             )));
         }
     };
-    if set.regs.is_empty() {
-        let have = if set.others.is_empty() {
+    if d.regs.is_empty() {
+        let have = if d.others.is_empty() {
             "no registry is under it".to_owned()
         } else {
-            let roots: BTreeSet<String> =
-                set.others.iter().map(|o| o.as_str().to_owned()).collect();
+            let roots: BTreeSet<String> = d.others.iter().map(|o| o.as_str().to_owned()).collect();
             format!("its registries record {}", quoted_list(&roots))
         };
         return Err(jenny::Error::new(format!(
@@ -374,11 +381,7 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
         )));
     }
     // The directories the root's registries declare.
-    let declared: BTreeSet<String> = set
-        .regs
-        .iter()
-        .flat_map(|g| g.registry.declarations().into_iter().map(|d| d.dir))
-        .collect();
+    let declared: BTreeSet<&str> = d.corpora.iter().map(|cp| cp.dir.as_str()).collect();
     if !declared.contains(dir) {
         // Names a corpus directory as the root-package check's refusal of
         // an undeclared directory does, by its path from the workspace

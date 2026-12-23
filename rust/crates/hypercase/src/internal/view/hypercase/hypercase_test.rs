@@ -134,7 +134,7 @@ fn test(name: &str, kind: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
     go_test(Test {
         name: name.to_owned(),
         kind: kind.to_owned(),
-        corpora: Some(strs(corpora)),
+        corpora: strs(corpora),
         paths: Some(paths),
         ..Test::default()
     })
@@ -874,10 +874,10 @@ fn test_new_matrix_expands() {
     }
 }
 
-/// Go: TestNewMatrixNoPaths. Where no test records paths, as a test no
-/// registry alone declares doesn't, no reach of a test group whose tests
-/// run over the row group's corpora has paths, nor any hypercase; a reach
-/// of a group none of whose tests runs over them has none.
+/// Go: TestNewMatrixNoPaths. Where no test records paths, no reach of a
+/// test group whose tests run over the row group's corpora has paths, nor
+/// any hypercase; a reach of a group none of whose tests runs over them has
+/// none.
 #[test]
 fn test_new_matrix_no_paths() {
     let mut model = sheets();
@@ -889,7 +889,7 @@ fn test_new_matrix_no_paths() {
     // corpus of the type.
     let mut over = BTreeSet::new();
     for c in &model.tests {
-        for corpus in c.corpora.iter().flatten() {
+        for corpus in &c.corpora {
             for cp in &model.corpora {
                 if cp.name == *corpus {
                     for cg in &m.test_groups {
@@ -1696,7 +1696,7 @@ fn test_new_matrix_untyped_test() {
     let mut model = sheets();
     model.tests.push(go_test(Test {
         name: "orphan".to_owned(),
-        corpora: Some(strs(&["sheet"])),
+        corpora: strs(&["sheet"]),
         ..Test::default()
     }));
     model.corpora[2].tests.push(go_name("orphan"));
@@ -2130,59 +2130,6 @@ fn test_new_matrix_empty() {
     );
 }
 
-/// Go: TestNewMatrixConflict. A test that two registries claim, with the
-/// kind of either, may be a converter, of which the model has no types, so
-/// what the corpora it runs over reach past it isn't known: a test such a
-/// corpus doesn't run is not run there, not unreached by type, and its
-/// type's row group may reach every test group of a known type. Its cases
-/// are marked by their verdicts, as any test's are.
-#[test]
-fn test_new_matrix_conflict() {
-    let conflicted = |kind: &str| {
-        let mut model = sheets();
-        *test_of(&mut model, "parse") = go_test(Test {
-            name: "parse".to_owned(),
-            kind: kind.to_owned(),
-            conflict: true,
-            corpora: Some(strs(&["csv", "sheet"])),
-            ..Test::default()
-        });
-        model
-    };
-    for kind in [CONVERTER, SUITE] {
-        let m = new_matrix(&conflicted(kind));
-        assert_eq!(
-            hypercase(&m, PRICES_A, "format/go").unreached,
-            NOT_RUN,
-            "parse a conflicted {kind}: prices × format"
-        );
-        assert_eq!(
-            hypercase(&m, DIVIDE_A, "parse/go").mark,
-            MARK_PASSED,
-            "parse a conflicted {kind}: divide × parse"
-        );
-    }
-    let m = new_matrix(&conflicted(CONVERTER));
-    for g in &m.rows {
-        if g.r#type != "CSV" && g.r#type != "Sheet" {
-            continue;
-        }
-        for (i, r) in g.reach.iter().enumerate() {
-            assert!(
-                m.test_groups[i].r#type.is_empty() || r.by_type,
-                "{} doesn't reach {} by type, though what it reaches past parse isn't known",
-                g.r#type,
-                m.test_groups[i].r#type
-            );
-        }
-    }
-    assert_eq!(
-        hypercase(&m, WIDE_A, "calc/go").unreached,
-        BY_TYPE,
-        "wide × calc: parse doesn't run over grid"
-    );
-}
-
 /// Go: TestCompareDeclinedBytes. A declined reason whose bytes changed is a
 /// member change, though its bytes that aren't UTF-8 read alike as text.
 #[test]
@@ -2357,24 +2304,22 @@ fn test_compare_missing_declined() {
     );
 }
 
-/// Go: TestNoProbe. A test a registry declares alone with no probe is a
+/// Go: TestNoProbe. A test a registry declares with no probe is a
 /// converter, or a suite of a registry that records it has none; one with a
-/// probe, one of a registry that doesn't say, and one two registries claim
+/// probe, one of a registry that doesn't say, and one no registry lists
 /// aren't.
 #[test]
 fn test_no_probe() {
-    let t = |kind: &str, probe: Option<bool>, conflict: bool| Test {
+    let t = |kind: &str, probe: Option<bool>| Test {
         kind: kind.to_owned(),
         probe,
-        conflict,
         ..Test::default()
     };
     for (test, want) in [
-        (t(CONVERTER, None, false), true),
-        (t(SUITE, Some(false), false), true),
-        (t(SUITE, Some(true), false), false),
-        (t(SUITE, None, false), false),
-        (t(CONVERTER, None, true), false),
+        (t(CONVERTER, None), true),
+        (t(SUITE, Some(false)), true),
+        (t(SUITE, Some(true)), false),
+        (t(SUITE, None), false),
         (Test::default(), false),
     ] {
         assert_eq!(test.no_probe(), want, "{test:?}: no_probe");
@@ -2406,15 +2351,14 @@ fn test_new_matrix_no_probe_skipped() {
 }
 
 /// Go: TestNewMatrixMixedPaths. Where one test of a test group records no
-/// paths, as one two registries claim doesn't, and runs over a row group's
-/// corpus, the group's paths from it aren't known, whatever the group's
-/// other tests record; where no test of the group runs over the corpora,
-/// the group has no path from them.
+/// paths, and runs over a row group's corpus, the group's paths from it
+/// aren't known, whatever the group's other tests record; where no test of
+/// the group runs over the corpora, the group has no path from them.
 #[test]
 fn test_new_matrix_mixed_paths() {
     let mut model = sheets();
     let resolve = test_of(&mut model, "resolve");
-    (resolve.corpora, resolve.paths) = (Some(strs(&["csv", "sheet"])), None);
+    (resolve.corpora, resolve.paths) = (strs(&["csv", "sheet"]), None);
     model.corpora[0].tests.push(go_name("resolve"));
     let mx = new_matrix(&model);
     let parsed = mx
@@ -2473,7 +2417,7 @@ fn test_new_matrix_stray_gap() {
     let mut model = sheets();
     model.tests.push(go_test(Test {
         name: "evalute".to_owned(),
-        corpora: Some(strs(&["sheet"])),
+        corpora: strs(&["sheet"]),
         ..Test::default()
     }));
     let sheet = &mut model.corpora[2];
@@ -2608,7 +2552,7 @@ fn test_new_matrix_unrecorded_key() {
 fn test_new_matrix_partial_paths() {
     let mut model = sheets();
     let resolve = test_of(&mut model, "resolve");
-    resolve.corpora = Some(strs(&["csv", "sheet"]));
+    resolve.corpora = strs(&["csv", "sheet"]);
     resolve.paths = Some(vec![path("csv", &["parse", "import"])]);
     model.corpora[0].tests.push(go_name("resolve"));
     let mx = new_matrix(&model);
@@ -2636,87 +2580,6 @@ fn test_new_matrix_partial_paths() {
         Some(1),
         "prices × resolve's paths {paths:?}, want its one"
     );
-}
-
-/// Go: TestNewMatrixConflictTypeless. A test two registries claim over one
-/// corpus with no type leaves what another such corpus reaches known.
-#[test]
-fn test_new_matrix_conflict_typeless() {
-    let m = Model {
-        types: vec![type_node("Sheet", "sheet", false)],
-        tests: vec![
-            go_test(Test {
-                name: "calc".to_owned(),
-                kind: SUITE.to_owned(),
-                consumes: "Sheet".to_owned(),
-                corpora: Some(strs(&["sheet"])),
-                ..Test::default()
-            }),
-            go_test(Test {
-                name: "dup".to_owned(),
-                kind: SUITE.to_owned(),
-                conflict: true,
-                corpora: Some(strs(&["z1"])),
-                ..Test::default()
-            }),
-        ],
-        corpora: vec![
-            corpus(
-                "sheet",
-                "Sheet",
-                &["calc"],
-                vec![row(
-                    "sheet/a",
-                    "testdata/sheet/a.txtar",
-                    "",
-                    BASE,
-                    "",
-                    vec![],
-                    vec![],
-                )],
-            ),
-            corpus(
-                "z1",
-                "",
-                &["dup"],
-                vec![row(
-                    "z1/b",
-                    "testdata/z1/b.txtar",
-                    "",
-                    BASE,
-                    "",
-                    vec![],
-                    vec![],
-                )],
-            ),
-            corpus(
-                "z2",
-                "",
-                &[],
-                vec![row(
-                    "z2/c",
-                    "testdata/z2/c.txtar",
-                    "",
-                    BASE,
-                    "",
-                    vec![],
-                    vec![],
-                )],
-            ),
-        ],
-        ..Model::default()
-    };
-    let mx = new_matrix(&m);
-    for (archive, want) in [
-        ("testdata/z1/b.txtar", NOT_RUN),
-        ("testdata/z2/c.txtar", BY_TYPE),
-    ] {
-        assert_eq!(
-            hypercase(&mx, archive, "calc/go").unreached,
-            want,
-            "{archive} × calc"
-        );
-    }
 }
 
 /// Go: TestCompareGoneTests. The tests only the base has are by name,
@@ -2749,7 +2612,7 @@ fn test_new_matrix_undeclared_mark() {
     let mut model = sheets();
     model.tests.push(go_test(Test {
         name: "ghost".to_owned(),
-        corpora: Some(strs(&["csv"])),
+        corpora: strs(&["csv"]),
         ..Test::default()
     }));
     model.corpora[0].tests.push(go_name("ghost"));

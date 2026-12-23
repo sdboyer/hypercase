@@ -274,14 +274,12 @@ pub struct Test {
     /// does: a converter that packages only use, or a test no registry
     /// lists.
     pub owner: String,
-    /// The packages that only use a converter. A converter they only use
-    /// runs over every user's corpora, with every user's paths, and the
-    /// rest of its declaration is the first user's registry's, by path.
+    /// The packages that only use a converter, in their order. A converter
+    /// they only use runs over every user's corpora, with every user's
+    /// paths, and the rest of its declaration is the first user's
+    /// registry's.
     pub users: Vec<String>,
-    /// More than one package claims the test, whose registries are then
-    /// `registries`; the model then shows none of its declarations, as the
-    /// report doesn't.
-    pub conflict: bool,
+    /// The owner's registry, or none.
     pub registries: Vec<String>,
     /// The type node a suite consumes, a [`Type`]'s ID.
     #[serde(skip_serializing_if = "json::is_empty")]
@@ -302,15 +300,14 @@ pub struct Test {
     pub product_dir: String,
     /// The corpus directories the test runs over, or, for a test no
     /// registry lists, which runs over none, those its cases and gaps
-    /// name. Go: nil for a test that two registries claim over no corpus.
-    pub corpora: Option<Vec<String>>,
+    /// name.
+    pub corpora: Vec<String>,
     /// The converters the test's input passes through from each of its
     /// corpora, nearest the test first, or `None` for a test no registry
-    /// alone declares.
+    /// lists.
     pub paths: Option<Vec<Path>>,
     /// Whether a suite has a probe, or `None` where no registry says: for a
-    /// converter, which has none, and for a test no registry declares
-    /// alone.
+    /// converter, which has none, and for a test no registry lists.
     pub probe: Option<bool>,
     /// The test's output declarations.
     pub outputs: Vec<Output>,
@@ -335,13 +332,12 @@ pub(super) fn test_ids(models: &[&Model]) -> BTreeMap<String, TestId> {
 }
 
 impl Test {
-    /// Whether a registry declares the test alone and says it has no probe:
-    /// a converter, or a suite whose registry records none. No case of such
-    /// a test is skipped, so the run runs it on a case whose outcome says
+    /// Whether a registry declares the test and says it has no probe: a
+    /// converter, or a suite whose registry records none. No case of such a
+    /// test is skipped, so the run runs it on a case whose outcome says
     /// skipped, and fails that outcome. Go: Test.NoProbe.
     pub fn no_probe(&self) -> bool {
-        !self.conflict
-            && (self.kind == CONVERTER || self.kind == SUITE && self.probe == Some(false))
+        self.kind == CONVERTER || self.kind == SUITE && self.probe == Some(false)
     }
 }
 

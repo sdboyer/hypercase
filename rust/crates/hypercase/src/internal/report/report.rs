@@ -10,8 +10,8 @@ use super::findings::{findings_changes, only};
 use super::inputs::{inputs_of, line_diff, once_diffs};
 use super::links::{Linker, new_linker};
 use super::load::{
-    CaseAt, CaseKey, Found, InputKey, InputsFile, RefusedEntry, Snapshot, SubFs, UnreadSet,
-    and_list, load, path_join, read_registries, rel_to, sub, unlisted_base, unread_base,
+    CaseAt, CaseKey, InputKey, InputsFile, RefusedEntry, Snapshot, SubFs, UnreadSet, and_list,
+    load, path_join, read_registries, registered, rel_to, sub, unlisted_base, unread_base,
     unreadable,
 };
 use super::view::misplaced_gaps;
@@ -273,14 +273,14 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
     };
     let trees = [&ta, &tb];
     let root = corpus_root(COMMAND, &opts.root, repo.prefix(), &revs, &[&ta, &tb])?;
-    let mut regs: [Vec<Found>; 2] = Default::default();
+    let mut regs: [registry::Declared; 2] = Default::default();
     let mut locs: [Located; 2] = Default::default();
     let mut unread: Option<UnreadSet> = None;
     for i in 0..2 {
         locs[i] = locate(trees[i], &revs[i], &root)?;
         if locs[i].ok {
             match read_registries(COMMAND, &revs[i], trees[i], &locs[i]) {
-                Ok(found) => regs[i] = found,
+                Ok(d) => regs[i] = d,
                 Err(err) if i == 0 && err.find::<UnreadSet>().is_some() => {
                     unread = err.find::<UnreadSet>().cloned();
                 }
@@ -290,8 +290,8 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
     }
     const ADVICE: &str = "Name the corpus root with --root, relative to the current directory, or run the report from the directory of a package that registers it";
     let shown = String::from_utf8_lossy(&root);
-    if regs[1].is_empty() {
-        if !regs[0].is_empty() || unread.is_some() {
+    if !registered(&regs[1]) {
+        if registered(&regs[0]) || unread.is_some() {
             return Err(jenny::Error::new(format!(
                 "no registry records the corpus root {shown} at {}, though some do at {}, and the report shows the corpus at its second revision.\n{ADVICE}",
                 revs[1].name, revs[0].name
@@ -302,26 +302,27 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
             revs[0].name, revs[1].name
         )));
     }
+    let [ra, rb] = regs;
     let mut refused: Option<RefusedEntry> = None;
-    let a = match load(
-        COMMAND,
-        unread.is_none(),
-        &revs[0],
-        trees[0],
-        &locs[0],
-        &regs[0],
-    ) {
+    let a = match load(COMMAND, unread.is_none(), &revs[0], trees[0], &locs[0], ra) {
         Ok(a) => a,
         Err(err) if err.find::<RefusedEntry>().is_some() => {
             refused = err.find::<RefusedEntry>().cloned();
             // The base is read as one with no registry, which declares no
             // corpus, as it is where its registry is unread.
-            load(COMMAND, false, &revs[0], trees[0], &locs[0], &[])?
+            load(
+                COMMAND,
+                false,
+                &revs[0],
+                trees[0],
+                &locs[0],
+                registry::Declared::default(),
+            )?
         }
         Err(err) => return Err(err),
     };
     let compares = unread.is_none() && refused.is_none();
-    let mut b = load(COMMAND, compares, &revs[1], trees[1], &locs[1], &regs[1])?;
+    let mut b = load(COMMAND, compares, &revs[1], trees[1], &locs[1], rb)?;
     let links = b.linker();
     let mut r = Report {
         a: a.rev.clone(),

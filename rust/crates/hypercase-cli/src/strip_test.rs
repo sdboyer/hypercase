@@ -28,7 +28,7 @@ use regex::Regex;
 
 use crate::fixture_test::strings;
 use crate::main_test::{
-    Output, WORKSPACE_MANIFEST, cases, marshal, must_root, run_in, temp_dir, with_tests,
+    Output, WORKSPACE_MANIFEST, cases, marshal, must_root, run_in, suite, temp_dir, with_tests,
 };
 use crate::usage_test::usage_of;
 use crate::view_test::model;
@@ -1185,11 +1185,10 @@ fn converters_registry() -> String {
 /// test is a converter of no bytes, resolve here, a via/resolve/… is part of no
 /// case, and --test resolve removes it while it leaves the marked case's
 /// out/resolve/…. Where no registry says, it may be a file converter's, and is
-/// left with the case. Where they disagree, which the root-package check fails
-/// on, one saying it is a file converter is enough to leave it. A registry that
-/// can't be read fails strip, and nothing is written: one that isn't a
-/// registry, one of another format, and one whose paths don't follow its
-/// corpora.
+/// left with the case. Registries that disagree on whether it is a file
+/// converter fail strip, as they fail every reader, and nothing is written. So
+/// does a registry that can't be read: one that isn't a registry, one of
+/// another format, and one whose paths don't follow its corpora.
 #[test]
 fn test_strip_gaps_via() {
     let twice = resolve_via_twice();
@@ -1215,17 +1214,9 @@ fn test_strip_gaps_via() {
     let unknown = strip_registry(".", SHEETS_VAR);
     let six = format!("testdata/sheet/twice.txtar: removed 6 sections\n{LEFT}{NEXT_LINE}");
     let five = format!("testdata/sheet/twice.txtar: removed 5 sections\n{LEFT}{NEXT_LINE}");
-    let table: [(&str, &str, &str, &str, &[&str]); 4] = [
+    let table: [(&str, &str, &str, &str, &[&str]); 2] = [
         ("known", &converters, "", &six, &["via/resolve/go/sheet/A1"]),
         ("unknown", &unknown, "", &five, &[]),
-        ("disagreeing", &converters, &bytes_resolve, &five, &[]),
-        (
-            "disagreeing the other way",
-            &bytes_resolve,
-            &converters,
-            &five,
-            &[],
-        ),
     ];
     let twice_ref = &twice;
     cases(table.iter().map(|&(name, reg, format, out, removed)| {
@@ -1276,6 +1267,34 @@ fn test_strip_gaps_via() {
         });
         (name.to_owned(), f)
     }));
+
+    for (registry, format, root, other) in [
+        (&converters, &bytes_resolve, "false", "true"),
+        (&bytes_resolve, &converters, "true", "false"),
+    ] {
+        let files = with(
+            &strip_module(),
+            &[
+                ("testdata/hypercase.json", registry),
+                ("format/testdata/hypercase.json", format),
+                ("testdata/sheet/twice.txtar", &twice),
+            ],
+        );
+        let top = write_tree(&files);
+        strip_fails(
+            &top.path,
+            "",
+            1,
+            &["--test", &go_test("resolve")],
+            &[
+                &format!(
+                    "hypercase strip: the registries of the workspace-root corpus disagree: the registries that own or use the converter resolve/go differ in file:\n  file:\n    .: {root}\n    ./format: {other}\n"
+                ),
+                "Nothing was removed. End each disagreement as it says, then run hypercase strip --test resolve/go again.\n",
+            ],
+        );
+        same_tree(&top.path, &files);
+    }
 
     // The decoder's text is serde_json's, where Go's is encoding/json's
     // (`json: unknown field "nope"`).
@@ -1547,15 +1566,26 @@ fn test_via_of_unnamed_test() {
 }
 
 /// Go: TestStripRegistries. Strip reads every registry under the workspace
-/// before it removes anything. Registries that record different update
-/// variables for the corpus root fail it, and so does each that can't be
-/// read, such as one whose corpus root is no slash path relative to the
-/// workspace root, and each of the corpus root in a package with no tests.
-/// It names each, and nothing is written. Another corpus root's registry it
-/// passes over, though its package has no tests.
+/// before it removes anything. Registries of the corpus root that disagree,
+/// here on its update variable, or on a test two packages own, fail it, and
+/// so does each that can't be read, such as one whose corpus root is no
+/// slash path relative to the workspace root, and each of the corpus root
+/// in a package with no tests. It names each, and nothing is written.
+/// Another corpus root's registry it passes over, though its package has no
+/// tests.
 #[test]
 fn test_strip_registries() {
     let format_var = strip_registry(".", "FORMAT_UPDATE_GOLDEN");
+    let calc = marshal(&Registry {
+        lang: LANG.go.to_owned(),
+        update_var: SHEETS_VAR.to_owned(),
+        corpus_root: must_root("."),
+        suites: vec![registry::Suite {
+            probe: Some(true),
+            ..suite("calc", "Runs calc.", "sheet")
+        }],
+        ..Registry::default()
+    });
     let no_root = bad_root_registry("sheets/");
     // The decoder's text is serde_json's, where Go's is encoding/json's
     // (unexpected end of JSON input).
@@ -1569,13 +1599,22 @@ fn test_strip_registries() {
     );
     // Each case's name, the files it writes, and what strip says.
     type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a [&'a str]);
-    let table: [Case; 4] = [
+    let table: [Case; 5] = [
         (
             "two variables",
             &[("format/testdata/hypercase.json", &format_var)],
             &[
-                "hypercase strip: the registries that record the workspace-root corpus record different update variables: FORMAT_UPDATE_GOLDEN, in format/testdata/hypercase.json; SHEETS_UPDATE_GOLDEN, in testdata/hypercase.json and a/b/c/testdata/hypercase.json. Nothing was removed.\n",
-                "give every package over the corpus root the same decl.Project, run its update, then run hypercase strip again.",
+                "hypercase strip: the registries of the workspace-root corpus disagree: they record different update variables: FORMAT_UPDATE_GOLDEN, in format/testdata/hypercase.json; SHEETS_UPDATE_GOLDEN, in testdata/hypercase.json and a/b/c/testdata/hypercase.json.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, and run its update.\nNothing was removed. End each disagreement as it says, then run hypercase strip again.\n",
+            ],
+        ),
+        (
+            "a test twice",
+            &[
+                ("format/testdata/hypercase.json", &calc),
+                ("a/b/c/testdata/hypercase.json", &calc),
+            ],
+            &[
+                "hypercase strip: the registries of the workspace-root corpus disagree: the test calc/go is owned by ./a/b/c and ./format, each as a suite. Test names are unique per language per corpus root, and one package owns each test.\nRename one of the suites, or remove one.\nNothing was removed. End each disagreement as it says, then run hypercase strip again.\n",
             ],
         ),
         (

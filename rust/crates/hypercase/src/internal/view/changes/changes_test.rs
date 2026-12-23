@@ -829,7 +829,7 @@ fn quiet() -> Model {
             name: "lint".to_owned(),
             kind: SUITE.to_owned(),
             consumes: "Drafts".to_owned(),
-            corpora: Some(strs(&["drafts"])),
+            corpora: strs(&["drafts"]),
             paths: Some(vec![path("drafts", &[])]),
             ..Test::default()
         }),
@@ -951,7 +951,7 @@ fn test_compare_tests_by_name() {
             name: "lint-x".to_owned(),
             kind: SUITE.to_owned(),
             consumes: "Drafts".to_owned(),
-            corpora: Some(strs(&["drafts"])),
+            corpora: strs(&["drafts"]),
             paths: Some(vec![path("drafts", &[])]),
             ..Test::default()
         }),
@@ -1186,7 +1186,7 @@ fn test_compare_no_variant_unreached() {
         .iter_mut()
         .find(|c| c.id == go_id("evaluate"))
         .expect("a test evaluate");
-    ev.corpora = Some(strs(&["grid"]));
+    ev.corpora = strs(&["grid"]);
     ev.paths.as_mut().expect("evaluate's paths").truncate(1);
     let sheet = &mut base.corpora[2];
     sheet.tests.retain(|c| *c != go_name("evaluate"));

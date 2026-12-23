@@ -72,18 +72,17 @@ pub(crate) fn file_map(path: &str, ranges: Vec<Range>) -> File {
 /// Lines that may not be the ones the case read carry a note: past a file
 /// converter whose case a gap marks while it has committed files, in
 /// the base, a variant or a perturbation's variant, and in the own inputs
-/// of a perturbation's variant no registry owns. A gap that marks a
-/// converter's case the revision doesn't have gives no note. A range into a
-/// section the archive doesn't contain, or past its last line, is a problem
-/// at its revision, and the page shows no lines of it. The text list shows
-/// no lines.
+/// of a perturbation's variant no registry lists, which no package owns,
+/// and which is a problem at each revision. A gap that marks a converter's
+/// case the revision doesn't have gives no note. A range into a section the
+/// archive doesn't contain, or past its last line, is a problem at its
+/// revision, and the page shows no lines of it. The text list shows no
+/// lines.
 #[test]
 fn test_input_lines() {
     let mut reg = product_registry();
     reg.types[0].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
-    let mut unowned = perturbation("u", "Owned by no registry.", &[], &[]);
-    unowned.owned = false;
-    reg.types[1].perturbations = vec![perturbation("t", "Owned.", &[], &[]), unowned];
+    reg.types[1].perturbations = vec![perturbation("t", "Owned.", &[], &[])];
     const W4: &str = "-- in/sheet/A1 --\nw\nx\ny\nz\n";
     let out = |data: &'static str| [("stdout.txt", data)];
     let std = |rs: Vec<Range>| file_map("stdout.txt", rs);
@@ -613,8 +612,12 @@ fn test_input_lines() {
     const X: &str =
         "testdata/sheet/bad.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to ";
     const UNBORN_CASE: &str = "    testdata/csv/unborn.txtar, via/import/go/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n";
+    let unlisted = format!(
+        "    testdata/sheet/unowned.txtar, perturbation/u/go/: no corpus type of testdata/sheet/ in a {} registry lists the perturbation u, so the report can't say what its variant states.\n",
+        LANG.go
+    );
     let want = format!(
-        "problems\n  at {}\n{UNBORN_CASE}    {X}in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n    {X}in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n  at {}\n{UNBORN_CASE}",
+        "problems\n  at {}\n{UNBORN_CASE}    {X}in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n    {X}in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n{unlisted}  at {}\n{UNBORN_CASE}{unlisted}",
         c[1], c[0]
     );
     assert!(

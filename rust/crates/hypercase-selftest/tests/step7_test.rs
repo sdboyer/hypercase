@@ -1833,16 +1833,15 @@ fn test_perturbation_stale_inputs() {
 
 /// TestPerturbationUnowned: a package that doesn't own a perturbation can't
 /// know whether another does, so a message that names the update in the
-/// package that owns it adds what happens when none does: the root-package
-/// check says so, and no update rewrites the inputs. Here the root package
-/// gives its perturbations up, its check reports them, and neither
-/// package's update rewrites the inputs. Both halves also hold when the
-/// only owner's package has no tests (TestPerturbationOwnerUntested), and
-/// when the owner dropped the perturbation from Own
-/// (TestPerturbationOwnerDropped), once its update runs; until then that
-/// package's normal run fails on its registry. With no root-package check
-/// registered, nothing says so, and every normal run fails for the missing
-/// check instead, until the check reports the perturbation
+/// package that owns it adds what happens when none does: the registries
+/// disagree, which every normal run says, and no update rewrites the
+/// inputs. Here the root package gives its perturbations up, its normal run
+/// reports them, and neither package's update rewrites the inputs. Both
+/// halves are also true when the only owner's package has no tests
+/// (TestPerturbationOwnerUntested), and when the owner dropped the
+/// perturbation from Own (TestPerturbationOwnerDropped), once its update
+/// runs; until then that package's normal run fails on its registry. With
+/// no root-package check registered, the normal run says so all the same
 /// (TestPerturbationUnownedNoRootCheck).
 #[test]
 fn test_perturbation_unowned() {
@@ -1859,7 +1858,7 @@ fn test_perturbation_unowned() {
         let r = s.normal("tr-unowned", &[]);
         s.fails(
             &r,
-            &["the perturbation upper, of testdata/script/, is owned by no package"],
+            &["the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package"],
         );
         let settled = s.read(TWICE);
 
@@ -1905,12 +1904,12 @@ fn test_perturbation_unowned() {
     });
 }
 
-/// TestPerturbationUnownedNoRootCheck: with no root-package check registered,
-/// nothing reports a perturbation no package owns, and every normal run fails
-/// for the missing check instead, beside the note that says no update
-/// rewrites the variant's inputs if no package owns the perturbation. Once the
-/// check is registered, it reports the perturbation. No update rewrites the
-/// variant's inputs in either state.
+/// TestPerturbationUnownedNoRootCheck: a perturbation no package owns is
+/// registries that disagree, and fails every normal run, with no
+/// root-package check registered as with one, beside the note that says no
+/// update rewrites the variant's inputs if no package owns the
+/// perturbation. While the registries disagree, the run says nothing of the
+/// missing check. No update rewrites the variant's inputs in either state.
 #[test]
 fn test_perturbation_unowned_no_root_check() {
     run("TestPerturbationUnownedNoRootCheck", || {
@@ -1924,10 +1923,10 @@ fn test_perturbation_unowned_no_root_check() {
         let r = s.update("tr-unowned-noroot", &[]);
         s.passes(&r);
         let missing = "no registry records a root-package check for the workspace-root corpus, so nothing reports what no test there owns.";
-        let unowned = "the perturbation upper, of testdata/script/, is owned by no package";
+        let unowned = "the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package";
         let r = s.normal("tr-unowned-noroot", &[]);
-        s.fails(&r, &[missing]);
-        s.lacks(&r, &[unowned]);
+        s.fails(&r, &[unowned]);
+        s.lacks(&r, &[missing]);
 
         s.edit(
             TWICE,
@@ -1938,12 +1937,12 @@ fn test_perturbation_unowned_no_root_check() {
         s.fails(
             &r,
             &[
-                missing,
+                unowned,
                 "perturbation/upper/rust/out/copy/rust/values.txt differs (-golden +got):",
                 "If no package owns upper, no update rewrites the inputs.",
             ],
         );
-        s.lacks(&r, &[unowned]);
+        s.lacks(&r, &[missing]);
         let r = s.update("tr-unowned-noroot", &[]);
         s.passes(&r);
         let r = s.run("b", "tr-b", true, &[]);
@@ -1954,7 +1953,8 @@ fn test_perturbation_unowned_no_root_check() {
             &[],
         );
 
-        // The root package registers the check again, and it reports upper.
+        // The root package registers the check again, and the run reports
+        // upper as before.
         let r = s.update("tr-unowned", &[]);
         s.passes(&r);
         let r = s.normal("tr-unowned", &[]);
@@ -1977,11 +1977,11 @@ fn tests_of(pkg: &str) -> String {
 
 /// TestPerturbationOwnerUntested: a registry in a package with no tests/*.rs
 /// file records what no test runs, so the run refuses it, each such
-/// registry when two packages lose their tests, and the root-package check,
-/// which would report the perturbation the registry owns as owned by no
-/// package, doesn't run. An update fails on such a registry not at all: it
-/// logs it, writes its outputs, and rewrites no variant's inputs of the
-/// perturbation, which the root package doesn't own.
+/// registry when two packages lose their tests, and says nothing of the
+/// perturbation the registry owns, which no other package owns. An update
+/// fails on such a registry not at all: it logs it, writes its outputs, and
+/// rewrites no variant's inputs of the perturbation, which the root package
+/// doesn't own.
 #[test]
 fn test_perturbation_owner_untested() {
     run("TestPerturbationOwnerUntested", || {
@@ -2047,7 +2047,7 @@ fn test_perturbation_listed_untested() {
         s.passes(&r);
         let r = s.run("b", "tr-b", true, &[]);
         s.passes(&r);
-        let unowned = "the perturbation upper, of testdata/script/, is owned by no package";
+        let unowned = "the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package";
         let r = s.normal("root-only", &[]);
         s.fails(&r, &[unowned]);
 
@@ -2067,12 +2067,11 @@ fn test_perturbation_listed_untested() {
 }
 
 /// TestPerturbationOwnerDropped: a package that drops a perturbation from Own,
-/// with no update, leaves its registry recording that it owns it, so the
-/// root-package check, which reads the registries, still counts it as the
-/// owner. The state reports itself: the package's own normal run fails on
-/// its registry, and names the update, after which the root-package check
-/// reports the perturbation owned by no package, and no update rewrites the
-/// variant's inputs.
+/// with no update, leaves its registry recording that it owns it, so every
+/// run, which reads the registries, still counts it as the owner. The state
+/// reports itself: the package's own normal run fails on its registry, and
+/// names the update, after which every normal run reports the perturbation
+/// owned by no package, and no update rewrites the variant's inputs.
 #[test]
 fn test_perturbation_owner_dropped() {
     run("TestPerturbationOwnerDropped", || {
@@ -2102,7 +2101,12 @@ fn test_perturbation_owner_dropped() {
         let r = s.normal("tr-owns-looped", &[]);
         s.fails(
             &r,
-            &["the perturbation upper, of testdata/script/, is owned by no package"],
+            &["the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package"],
+        );
+        let r = s.run("b", "tr-b", false, &[]);
+        s.fails(
+            &r,
+            &["the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package"],
         );
         s.edit(
             TWICE,
@@ -2122,9 +2126,9 @@ fn test_perturbation_owner_dropped() {
     });
 }
 
-/// TestPerturbationOwners: the root-package check fails a perturbation no
-/// package owns, or two own, and a corpus type two packages list
-/// differently.
+/// TestPerturbationOwners: a perturbation no package owns, or two own, and
+/// a corpus type two packages list differently, are registries that
+/// disagree, which fails the normal run.
 #[test]
 fn test_perturbation_owners() {
     run("TestPerturbationOwners", || {
@@ -2138,8 +2142,11 @@ fn test_perturbation_owners() {
         s.fails(
             &r,
             &[
-                "the perturbation looped, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.\nGive it to hypercase.Own in one package that registers its corpus type.",
-                "the perturbation upper, of testdata/script/, is owned by no package",
+                &disagree(
+                    "the perturbation looped/rust, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.",
+                    "Give it to hypercase.Own in one package that registers its corpus type.",
+                ),
+                "the registries of the workspace-root corpus disagree: the perturbation upper/rust, of testdata/script/, is owned by no package",
             ],
         );
         let r = s.update("perturbations", &[]);
@@ -2149,14 +2156,17 @@ fn test_perturbation_owners() {
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &["the perturbation upper, of testdata/script/, is owned by . and ./b. One package owns each perturbation.\nOwn it in one of them."],
+            &[&disagree(
+                "the perturbation upper/rust, of testdata/script/, is owned by . and ./b. One package owns each perturbation.",
+                "Own it in one of them.",
+            )],
         );
         let r = s.run("b", "tr-b-differs", true, &[]);
         s.passes(&r);
         let r = s.normal("perturbations", &[]);
         s.fails(
             &r,
-            &[&format!("the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
+            &[&format!("the registries of the workspace-root corpus disagree: the corpus directory script has two different corpus types:\n  .: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe; the perturbation upper: \"Uppercases every file under do/out/.\", gives [], keeps [circular dangling], with a probe\n  ./b: {SCRIPT_TYPE}: \"Trees of instructions, under in/<tree>/, that the fixtures' tests follow.\"; the perturbation looped: \"Adds do/error and resolve/error, so echo and resolve err as on a cycle.\", gives [circular], keeps [], with a probe\n")],
         );
         s.done();
     });

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::Text;
 use super::links::Linker;
-use super::load::{ClaimedTest, Snapshot};
+use super::load::{OwnedTest, Snapshot};
 use crate::archive::{InputKind, TestId};
 use crate::internal::registry;
 
@@ -82,7 +82,7 @@ pub(super) fn describe(
     let pick = |at_b: bool| if at_b { (b, false) } else { (a, true) };
     let mut corpora = Vec::new();
     let in_b = b.corpora();
-    for dir in union(&a.corpora(), &in_b) {
+    for dir in union(a.corpora(), in_b) {
         let desc = b
             .types
             .get(&dir)
@@ -112,7 +112,7 @@ pub(super) fn describe(
                 },
                 ..TestDescribed::default()
             };
-            let output = |o: &registry::Output, test: &ClaimedTest, only_a: bool| OutputDescribed {
+            let output = |o: &registry::Output, test: &OwnedTest, only_a: bool| OutputDescribed {
                 described: Described {
                     name: o.pattern.clone(),
                     description: links.text(o.description.as_bytes()),
@@ -132,12 +132,8 @@ pub(super) fn describe(
                 });
             }
             // What the test declares at A and not at B, B lacks: an output
-            // declaration of another pattern, or a classifier. A test in
-            // conflict at either revision has no declarations to take from.
-            if let (Some(test_a), Some(test_b)) = (test_a, test_b)
-                && !test_a.conflict
-                && !test_b.conflict
-            {
+            // declaration of another pattern, or a classifier.
+            if let (Some(test_a), Some(test_b)) = (test_a, test_b) {
                 for o in &test_a.outputs {
                     if !test_b.outputs.iter().any(|p| p.pattern == o.pattern) {
                         cd.outputs.push(output(o, test_a, true));
@@ -205,14 +201,10 @@ pub(super) fn describe(
 }
 
 impl Snapshot {
-    /// The directories of the corpora the registries declare: each corpus
-    /// type's, and each a test runs over. Go: snapshot.corpora.
-    pub(super) fn corpora(&self) -> BTreeSet<String> {
-        let mut out: BTreeSet<String> = self.types.keys().cloned().collect();
-        for c in self.tests.values() {
-            out.extend(c.corpora.iter().cloned());
-        }
-        out
+    /// The directories of the corpora the registries declare, as
+    /// [`registry::Declared`] lists them. Go: snapshot.corpora.
+    pub(super) fn corpora(&self) -> &BTreeSet<String> {
+        &self.dirs
     }
 
     /// The tests the registries claim over a corpus. Go:

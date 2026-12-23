@@ -123,6 +123,14 @@ pub fn untested_refusal(reg: &str) -> String {
     format!("{reg} is a registry, and {UNTESTED_WHY}.\nDelete it, or restore the package's tests.")
 }
 
+/// What a normal run says of the workspace-root corpus's registries that
+/// disagree, as registry::declare words it: what they disagree on, `fact`,
+/// and how to end it, `fix`. Go: disagree.
+#[allow(dead_code)]
+pub fn disagree(fact: &str, fix: &str) -> String {
+    format!("the registries of the workspace-root corpus disagree: {fact}\n{fix}")
+}
+
 /// Why the run refuses a registry in a package with no tests. Go:
 /// untestedWhy.
 #[allow(dead_code)]

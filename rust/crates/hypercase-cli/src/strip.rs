@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::io::Write;
 
 use hypercase::archive::{self, InputKind, parse_perturbation_id, parse_test_id, valid_name};
@@ -257,13 +257,13 @@ pub(crate) fn strip_root(
     }
 
     // The registries, read before anything is removed: those that record
-    // the corpus root, and the corpus roots the others record. A registry
-    // the set can't take fails strip, since strip can't tell which corpus
-    // root it records, or which of the tests it registers are file
-    // converters.
-    let set = match registry::read_set(&osfs::dir_fs(&module), &root_rel) {
-        Ok(set) => set,
-        Err(registry::SetFailure::Refused(errs)) => {
+    // the corpus root, merged, and the corpus roots the others record. A
+    // registry the set can't take fails strip, since strip can't tell which
+    // corpus root it records, or which of the tests it registers are file
+    // converters, and so do registries that disagree.
+    let d = match registry::read_declared(&osfs::dir_fs(&module), &root_rel) {
+        Ok(d) => d,
+        Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs))) => {
             let lines: Vec<String> = errs
                 .iter()
                 .map(|e| {
@@ -282,7 +282,15 @@ pub(crate) fn strip_root(
                 ),
             );
         }
-        Err(registry::SetFailure::Reading(err)) => {
+        Err(registry::DeclaredFailure::Disagree(disagree)) => {
+            return fail(
+                stderr,
+                format!(
+                    "the registries of {root_name} disagree: {disagree}\nNothing was removed. End each disagreement as it says, then run {again} again."
+                ),
+            );
+        }
+        Err(registry::DeclaredFailure::Set(registry::SetFailure::Reading(err))) => {
             return fail(
                 stderr,
                 format!(
@@ -293,41 +301,16 @@ pub(crate) fn strip_root(
         }
     };
     let mut own: Vec<OwnRegistry> = Vec::new();
-    let others: BTreeSet<String> = set
+    let others: BTreeSet<String> = d
         .others
         .iter()
         .map(|c| join(&[module.as_str(), c.as_str()]))
         .collect();
-    // update variable → the registries that record it
-    let mut vars: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    // those that record the corpus root
-    let mut regs: Vec<&registry::Registry> = Vec::new();
-    for g in &set.regs {
-        let p = join(&[module.as_str(), &g.path()]);
+    for g in &d.regs {
         own.push(OwnRegistry {
-            path: p.clone(),
+            path: join(&[module.as_str(), &g.path()]),
             findings: join(&[module.as_str(), &g.package.findings()]),
         });
-        if !g.registry.update_var.is_empty() {
-            vars.entry(g.registry.update_var.clone())
-                .or_default()
-                .push(rel(&p));
-        }
-        regs.push(&g.registry);
-    }
-    let converters = registry::file_converters(regs.iter().copied()); // corpus → test → whether it is a file converter
-    if vars.len() > 1 {
-        let each: Vec<String> = vars
-            .iter()
-            .map(|(v, paths)| format!("{v}, in {}", paths.join(" and ")))
-            .collect();
-        return fail(
-            stderr,
-            format!(
-                "the registries that record {root_name} record different update variables: {}. Nothing was removed.\nOne project's registries record its one update variable: give every package over the corpus root the same decl.Project, run its update, then run {again} again.",
-                each.join("; ")
-            ),
-        );
     }
 
     // The archives: the inputs of each corpus the registries declare, as
@@ -336,12 +319,7 @@ pub(crate) fn strip_root(
     // workspaces and other corpus roots, in the walk's order. A symbolic
     // link under testdata/ fails strip, and so does an entry of a corpus's
     // directory that is no input.
-    let mut declared: BTreeSet<String> = BTreeSet::new();
-    for g in &regs {
-        for d in g.declarations() {
-            declared.insert(d.dir);
-        }
-    }
+    let declared: BTreeSet<String> = d.corpora.iter().map(|c| c.dir.clone()).collect();
     let (mut paths, links, err) = walk::archives_outside(&td, &others, &declared);
     if let Some(err) = err {
         return fail(
@@ -430,7 +408,7 @@ pub(crate) fn strip_root(
         let mut each = sel.clone();
         let in_td = root::rel(&td, p);
         let corpus = in_td.split_once('/').map_or(in_td.as_str(), |(c, _)| c);
-        each.file_converters = converters.get(corpus).cloned();
+        each.file_converters = Some(d.file_converters(corpus));
         let r = match strip::archive(&corpus_root, p, &each) {
             Ok(r) => r,
             Err(err) => {
@@ -549,14 +527,12 @@ pub(crate) fn strip_root(
             code = 1;
         }
     }
-    if vars.len() == 1 {
-        for v in vars.keys() {
-            let _ = writeln!(
-                stdout,
-                "Next, run {v}=1 {} at the {}, and again until it changes nothing.",
-                TEST_COMMAND.rust, ROOT.rust
-            );
-        }
+    if !d.update_var.is_empty() {
+        let _ = writeln!(
+            stdout,
+            "Next, run {}=1 {} at the {}, and again until it changes nothing.",
+            d.update_var, TEST_COMMAND.rust, ROOT.rust
+        );
     } else {
         let _ = writeln!(
             stdout,

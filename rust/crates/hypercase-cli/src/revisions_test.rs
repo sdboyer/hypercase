@@ -11,8 +11,8 @@ use regex::Regex;
 
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, fails, hypercase, mapped, marshal, module, module_registry,
-    must_root, ok, revisions, with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, fails, hypercase, mapped, marshal, module,
+    module_registry, must_root, ok, revisions, suite, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 use crate::view_test::model;
@@ -438,6 +438,125 @@ fn test_unread_base() {
         });
         (name.to_owned(), f)
     }));
+}
+
+/// Registries that disagree, here two packages that each own calc as a
+/// suite, fail report at <b>, and view at the revision it shows, a commit
+/// or the working tree, saying the disagreement, then how to end it. At
+/// <a>, which can't be changed, report reads nothing more: it says the
+/// disagreement in every format, with no fix, shows no change, only the
+/// corpus at <b>, and exits 0. view --base shows <b> alone, with a problem
+/// that says so. Go: TestRegistriesDisagree.
+#[test]
+fn test_registries_disagree() {
+    let arch = [
+        ("x", "An input.\n-- out/calc/go/outcome --\npassed\n"),
+        (
+            "y",
+            "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
+        ),
+    ];
+    let other = Registry {
+        lang: LANG.go.to_owned(),
+        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        corpus_root: must_root("."),
+        suites: vec![suite(
+            "calc",
+            "Runs calc, as another package says.",
+            "sheet",
+        )],
+        ..Registry::default()
+    };
+    let mut disagreeing = module(&arch);
+    with_tests(&mut disagreeing, "pkg");
+    disagreeing.insert("pkg/testdata/hypercase.json".to_owned(), marshal(&other));
+    const FACT: &str = "the test calc/go is owned by . and ./pkg, each as a suite. Test names are unique per language per corpus root, and one package owns each test.";
+    const FIX: &str = "Rename one of the suites, or remove one.";
+
+    let g = Repo::new();
+    let c = revisions(&g, &[module(&arch), disagreeing.clone()]);
+    fails(
+        &g,
+        "",
+        1,
+        &["report", &c[0], &c[1]],
+        &[&format!(
+            "hypercase report: the registries at {} disagree: {FACT}\n{FIX}\n",
+            c[1]
+        )],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view", "--rev", &c[1]],
+        &[&format!(
+            "hypercase view: the registries at {} disagree: {FACT}\n{FIX}\n",
+            c[1]
+        )],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view"],
+        &[&format!(
+            "hypercase view: the registries at the working tree disagree: {FACT}\n{FIX}\n"
+        )],
+    );
+
+    let g = Repo::new();
+    let c = revisions(&g, &[disagreeing, module(&arch)]);
+    let says = |cmd: &str| {
+        format!(
+            "the registries at {} disagree: {FACT}\nThe {cmd} shows no change since {}, only the corpus at {}.",
+            c[0], c[0], c[1]
+        )
+    };
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    let want = format!("{}\n", says("report"));
+    assert!(got == want, "the text report is:\n{got}\nwant:\n{want}");
+    let md = ok(&g, "", &["report", "--format", "markdown", &c[0], &c[1]]);
+    // Markdown prose escapes every ASCII punctuation character, and is one
+    // line.
+    let escaped = Regex::new("[[:punct:]]")
+        .expect("a regexp")
+        .replace_all(&says("report").replace('\n', " "), r"\$0")
+        .into_owned();
+    holds(
+        "the Markdown report",
+        &md,
+        &[
+            &format!("### hypercase report\n\n**1 case fails** · no change shown\n\n{escaped}\n\n"),
+            "- `sheet/y` `calc/go`: `failed`\n",
+        ],
+    );
+    let page = ok(&g, "", &["report", &c[0], &c[1]]);
+    holds(
+        "the page",
+        &page,
+        &[
+            &format!(r#"<p class="unread">{}</p>"#, html_escape(&says("report"))),
+            r#"<td class="case s-failed fails">"#,
+        ],
+    );
+    lacks("the page", &page, &[FIX]);
+    let m = model(&g, "", &["--base", &c[0], "--rev", &c[1]]);
+    assert!(
+        m.changes.is_none(),
+        "the view has changes since a base it can't read: {:?}",
+        m.changes
+    );
+    let want = Problem {
+        msg: says("view"),
+        ..Problem::default()
+    };
+    assert!(
+        m.problems.first() == Some(&want),
+        "the view's problems are {:?}, want first {want:?}",
+        m.problems
+    );
+    ok(&g, "", &["view", "--base", &c[0], "--rev", &c[1]]);
 }
 
 /// Go: html.EscapeString, which escapes <, >, &, ' and ".
@@ -976,6 +1095,7 @@ fn test_declined_section() {
         "example.com/m.Sheet",
         vec![looped],
     )];
+    let reg = consuming(reg, "example.com/m.Sheet");
     let at = |archives: &[(&str, &str)]| {
         let mut files = module(archives);
         files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));

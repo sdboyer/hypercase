@@ -37,7 +37,8 @@ use crate::toolchain::LANG;
 /// ```
 pub struct Suite<In: 'static> {
     /// The test's name, and that of its directory, `out/<name>/<lang>/`. Test
-    /// names are unique per corpus root, converters' and suites' together.
+    /// names are unique per language per corpus root, converters' and
+    /// suites' together.
     pub name: Name,
     /// What the suite does. It is required.
     pub description: String,
