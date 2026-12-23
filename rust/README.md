@@ -113,6 +113,9 @@ Go's toy no longer has, so that its line is removed. The parts are:
   test's `conflict`, which the page doesn't read.
 - `C18`: hypercase's own corpus, Go and Rust in one corpus root
   (hypercase#212).
+- `C19`: the command `find`, which lists the known gaps and inputs of a
+  corpus root that match codes, issues, tests or words (hypercase#215).
+  Go's help lists it among the commands.
 
 ## Matching Go's output
 
