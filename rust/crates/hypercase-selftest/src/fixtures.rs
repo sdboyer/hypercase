@@ -1264,6 +1264,7 @@ pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
         "cross-checks-shared",
         &[pkg(".", "cross-checks-a"), pkg("b", "cross-checks-b")],
     ),
+    ("langs", &[pkg(".", "raw-pkg-a")]),
 ];
 
 #[cfg(test)]

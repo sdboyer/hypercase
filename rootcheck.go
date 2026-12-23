@@ -1,6 +1,7 @@
 package hypercase
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -21,28 +22,37 @@ import (
 // merged as d, and every archive in the directories they declare, it
 // reports what no test owns, and the problems of an archive as a whole.
 // It reads only files on disk and runs nothing, so its result doesn't
-// depend on which packages ran, or in what order.
+// depend on which packages ran, or in what order. It reads the registries
+// of every language, and keys what it reports by name and language: each
+// language registers the check in one package, and gives each property
+// one predicate.
 func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 	t.Helper()
 	otherRoots := map[string]bool{}
 	for _, c := range d.Others {
 		otherRoots[r.abs(c.String())] = true
 	}
-	var rootPkgs []string
-	predicates := map[string][]string{} // property → the hypotheses whose predicates classify it, each as "the hypothesis <name> in <package>"
+	// A language's name and a property's.
+	type named struct{ lang, name string }
+	rootPkgs := map[string][]string{}  // language → the packages whose registries of that language register the check
+	predicates := map[named][]string{} // property, by language → the hypotheses whose predicates classify it, each as "the hypothesis <name> in <package>"
 	for _, g := range d.Regs {
 		pkg := r.pkgName(r.abs(g.Package.Dir()))
+		l := g.Registry.Lang
 		if g.Registry.RootPackage {
-			rootPkgs = append(rootPkgs, pkg)
+			rootPkgs[l] = append(rootPkgs[l], pkg)
 		}
 		for _, c := range g.Registry.Checks {
 			if h := c.Hypothesis; h != nil && h.Predicate != nil {
-				predicates[h.Property] = append(predicates[h.Property], fmt.Sprintf("the hypothesis %s in %s", c.Name, pkg))
+				k := named{l, h.Property}
+				predicates[k] = append(predicates[k], fmt.Sprintf("the hypothesis %s in %s", c.Name, pkg))
 			}
 		}
 	}
-	if len(rootPkgs) > 1 {
-		t.Errorf("%s register the root-package check for %s. It runs once per corpus root.\nRegister it in one package.", andList(rootPkgs), r.rootName())
+	for _, l := range slices.Sorted(maps.Keys(rootPkgs)) {
+		if ps := rootPkgs[l]; len(ps) > 1 {
+			t.Errorf("%s, each in a %s registry, register the root-package check for %s. It runs once per corpus root in each language.\nRegister it in one package of the language.", andList(ps), l, r.rootName())
+		}
 	}
 	for _, c := range d.Tests {
 		if c.Owner != nil || len(c.Uses) == 0 {
@@ -52,11 +62,11 @@ func (r *runner) rootCheck(t *testing.T, d *registry.Declared) {
 		for _, u := range c.Uses {
 			users = append(users, r.pkgName(r.abs(u.Package.Dir())))
 		}
-		t.Errorf("the converter %s is used by %s, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use.", c.ID.Name(), andList(users))
+		t.Errorf("the converter %s is used by %s, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use.", c.ID, andList(users))
 	}
-	for _, name := range slices.Sorted(maps.Keys(predicates)) {
-		if hs := predicates[name]; len(hs) > 1 {
-			t.Errorf("%s each classify inputs by a predicate for the property %s. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements.", andList(hs), name)
+	for _, k := range slices.SortedFunc(maps.Keys(predicates), func(a, b named) int { return cmp.Or(strings.Compare(a.name, b.name), strings.Compare(a.lang, b.lang)) }) {
+		if hs := predicates[k]; len(hs) > 1 {
+			t.Errorf("%s, each in a %s registry, classify inputs by a predicate for the property %s. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each.\nGive the predicate to one hypothesis, and let the others classify by statements.", andList(hs), k.lang, k.name)
 		}
 	}
 	r.usedPaths(t, d)
@@ -169,11 +179,11 @@ func (r *runner) usedPaths(t *testing.T, d *registry.Declared) {
 				switch {
 				case !ok:
 					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, doesn't run it over testdata/%s/, so no package writes its cases of that corpus's inputs, which %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s runs %s over testdata/%s/ by that path, or %s doesn't reach %s from testdata/%s/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
-						name, user, route(p.Corpus, mine, name), owner, p.Corpus, user,
+						c.ID, user, route(p.Corpus, mine, name), owner, p.Corpus, user,
 						owner, name, p.Corpus, user, name, p.Corpus, r.updateCmd())
 				case !slices.Equal(mine, theirs):
 					t.Errorf("the converter %s is used by %s on the path %s, and %s, which owns it, runs it on the path %s, so no package writes the cases of %s that %s's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either %s reaches %s from testdata/%s/ by %s's path, or %s by %s's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run %s, which rewrites the registry of every package with tests.",
-						name, user, route(p.Corpus, mine, name), owner, route(p.Corpus, theirs, name), name, user,
+						c.ID, user, route(p.Corpus, mine, name), owner, route(p.Corpus, theirs, name), name, user,
 						user, name, p.Corpus, owner, owner, user, r.updateCmd())
 				}
 			}

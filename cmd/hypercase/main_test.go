@@ -55,7 +55,7 @@ func module(archives map[string]string) map[string]string {
 	files := map[string]string{
 		"go.mod":                  "module example.com/m\n\ngo 1.27\n",
 		"m_test.go":               "package m\n",
-		"testdata/hypercase.json": string(moduleRegistry().Marshal()),
+		"testdata/hypercase.json": regAt(".", moduleRegistry()),
 	}
 	for name, data := range archives {
 		files["testdata/sheet/"+name+".txtar"] = mapped(data)
@@ -120,6 +120,18 @@ func mapped(data string) string {
 		}
 	}
 	return data
+}
+
+// regAt returns g as the registry of the package in dir, a slash path from
+// the module root, records it: with dir as its harness's directory, and
+// Go's test file pattern.
+func regAt(dir string, g registry.Registry) string {
+	p, err := root.ParsePkg(dir)
+	if err != nil {
+		panic(err)
+	}
+	g.Harness, g.TestFiles = p, []string{root.TestFiles}
+	return string(g.Marshal())
 }
 
 func moduleRegistry() registry.Registry {

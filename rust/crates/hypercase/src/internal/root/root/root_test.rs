@@ -5,13 +5,14 @@ use jenny::fs::MapFs;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CorpusRoot, NestedError, SkippedError, archive_file, archive_name, cut_testdata, find,
-    find_workspace, has_workspace_table, ignored, is_testdata, is_workspace_dir, lock_in,
-    package_of, packages, parse_corpus_root, rel, test_paths, testdata_in, workspace,
+    CorpusRoot, NestedError, Pkg, SkippedError, UnwalkedError, archive_file, archive_name,
+    cut_testdata, find, find_workspace, has_workspace_table, ignored, is_testdata,
+    is_workspace_dir, lock_in, package_of, packages, parse_corpus_root, parse_pkg, rel, test_files,
+    test_paths, testdata_in, walked, workspace,
 };
 use crate::internal::osfs;
 use crate::internal::testutil::{TempDir, eval, mkdir_all, write};
-use crate::toolchain::NESTED_WHY;
+use crate::toolchain::{NESTED_WHY, TEST_FILES};
 
 const WORKSPACE: &str = "[workspace]\nmembers = []\n";
 const PACKAGE: &str = "[package]\nname = \"x\"\n";
@@ -232,9 +233,10 @@ impl jenny::fs::Fs for Unreadable {
 
 /// A manifest that exists and can't be read is an error for each reader
 /// that asks whether its directory is a workspace's root, not a directory
-/// that is none: packages, package_of and within fail with it, where taking
-/// it for no workspace would make a package of a nested workspace's
-/// directory and find the corpus root in the outer workspace. Go has no
+/// that is none: package_of and within fail with it, where taking it for no
+/// workspace would make a package of a nested workspace's directory and
+/// find the corpus root in the outer workspace. The readers' walk,
+/// packages, asks no such thing, so it goes past the manifest. Go has no
 /// such error, as IsModule reads no go.mod.
 #[test]
 fn test_unreadable_manifest() {
@@ -253,7 +255,15 @@ fn test_unreadable_manifest() {
             pkgs.iter().map(|p| p.dir().to_owned()).collect::<Vec<_>>(),
             err.map(|e| e.to_string())
         ),
-        (vec![".".to_owned(), "a".to_owned()], Some(want.to_owned())),
+        (
+            vec![
+                ".".to_owned(),
+                "a".to_owned(),
+                "a/n".to_owned(),
+                "a/n/d".to_owned()
+            ],
+            None
+        ),
         "packages"
     );
     assert_eq!(
@@ -269,14 +279,13 @@ fn test_unreadable_manifest() {
     );
 }
 
-/// The package directories are where hypercase reads registries, whether
-/// or not they have manifests, and nowhere else: not below a directory named
-/// testdata or target, nor in a nested workspace. A package's manifest under
-/// the workspace's is no nested workspace. package_of accepts each of them,
-/// and refuses each directory packages leaves out, saying which directory
-/// hypercase skips, and why. Go: TestPackages, whose directories
-/// named vendor are named target here, and whose directories whose names
-/// start with . or _, which Cargo doesn't skip, are packages here.
+/// The walk of every reader of registries goes into every directory but
+/// those named testdata, or whose names start with ., and below them,
+/// whether or not they have manifests: below target, a nested workspace and
+/// a directory whose name starts with _ too, since it knows no toolchain.
+/// walked accepts each of them, and refuses each directory packages leaves
+/// out, saying which directory the walk skips, and why. Go: TestPackages,
+/// whose directories named vendor are named target here.
 #[test]
 fn test_packages() {
     let fsys = map_fs(&[
@@ -288,10 +297,10 @@ fn test_packages() {
         (".hidden/x.rs", ""),
         ("_skip/x.rs", ""),
         ("a/target/x.rs", ""),
+        ("a/.x/p/x.rs", ""),
         ("nested/Cargo.toml", WORKSPACE),
         ("nested/p/x.rs", ""),
         ("member/Cargo.toml", PACKAGE),
-        ("dirmod/Cargo.toml/x", ""), // a directory named Cargo.toml makes no workspace
     ]);
     let (got, err) = packages(&fsys);
     if let Some(err) = err {
@@ -299,8 +308,89 @@ fn test_packages() {
     }
     let dirs: Vec<&str> = got.iter().map(|p| p.dir()).collect();
     let want = [
+        ".", "_skip", "a", "a/b", "a/empty", "a/target", "member", "nested", "nested/p", "target",
+        "target/v",
+    ];
+    assert_eq!(dirs, want, "packages");
+    for d in want {
+        match walked(d) {
+            Ok(p) if p.dir() == d => {}
+            got => panic!(
+                "walked({d}) = {:?}; want it accepted",
+                got.map_err(|e| e.to_string())
+            ),
+        }
+    }
+    let named = "it skips each directory named testdata";
+    let dot = "it skips each directory whose name starts with .";
+    for (dir, skip, why) in [
+        ("testdata", "testdata", named),
+        ("testdata/c", "testdata", named),
+        (".hidden", ".hidden", dot),
+        ("a/.x/p", "a/.x", dot),
+    ] {
+        let err = walked(dir).expect_err("a refusal");
+        let ue = err.find::<UnwalkedError>();
+        assert!(
+            ue.is_some_and(|ue| ue.dir == dir && ue.skip == skip && ue.why == why),
+            "walked({dir}) = {err}; want it refused, as the walk skips {skip}: {why}"
+        );
+    }
+    for bad in ["", "/a", "a/", "../a"] {
+        assert!(
+            walked(bad).is_err(),
+            "walked({bad:?}) accepted no slash path"
+        );
+    }
+}
+
+/// The refusal names the directory the walk skips, and the package's, when
+/// it is below that one. Go: TestUnwalkedError.
+#[test]
+fn test_unwalked_error() {
+    for (e, want) in [
+        (
+            UnwalkedError {
+                dir: ".x".to_owned(),
+                skip: ".x".to_owned(),
+                why: "it skips each directory whose name starts with .".to_owned(),
+            },
+            "hypercase reads no registry in .x: it skips each directory whose name starts with .",
+        ),
+        (
+            UnwalkedError {
+                dir: "testdata/p".to_owned(),
+                skip: "testdata".to_owned(),
+                why: "it skips each directory named testdata".to_owned(),
+            },
+            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
+        ),
+    ] {
+        assert_eq!(e.to_string(), want);
+        assert_eq!(e.testdata(), format!("{}/testdata", e.dir), "testdata");
+    }
+}
+
+/// A Rust run registers only in a package where the readers' walk goes,
+/// whether or not it has a manifest, and nowhere else: not below a
+/// directory named testdata, target or whose name starts with ., nor in a
+/// nested workspace. A package's manifest under the workspace's is no
+/// nested workspace. package_of refuses each of those, saying which
+/// directory hypercase registers no package in, and why. Go: TestPackageOf,
+/// whose directories named vendor are named target here, and whose
+/// directories whose names start with _, which Cargo doesn't skip, are
+/// packages here.
+#[test]
+fn test_package_of() {
+    let fsys = map_fs(&[
+        ("Cargo.toml", WORKSPACE),
+        ("a/b/x.rs", ""),
+        ("nested/Cargo.toml", WORKSPACE),
+        ("member/Cargo.toml", PACKAGE),
+        ("dirmod/Cargo.toml/x", ""), // a directory named Cargo.toml makes no workspace
+    ]);
+    for d in [
         ".",
-        ".hidden",
         "_skip",
         "a",
         "a/b",
@@ -308,9 +398,7 @@ fn test_packages() {
         "dirmod",
         "dirmod/Cargo.toml",
         "member",
-    ];
-    assert_eq!(dirs, want, "packages");
-    for d in want {
+    ] {
         match package_of(&fsys, d) {
             Ok(p) if p.dir() == d => {}
             got => panic!(
@@ -320,11 +408,14 @@ fn test_packages() {
         }
     }
     let named = |n: &str| format!("it skips each directory named {n}");
+    let dot = "it skips each directory whose name starts with .".to_owned();
     for (dir, skip, why) in [
         ("testdata", "testdata", named("testdata")),
         ("testdata/c", "testdata", named("testdata")),
         ("target/v", "target", named("target")),
         ("a/target", "a/target", named("target")),
+        (".hidden", ".hidden", dot.clone()),
+        ("a/.x/p", "a/.x", dot),
         ("nested", "nested", NESTED_WHY.rust.to_owned()),
         ("nested/p", "nested", NESTED_WHY.rust.to_owned()),
     ] {
@@ -345,8 +436,8 @@ fn test_packages() {
     }
 }
 
-/// The refusal names the directory hypercase skips, and the
-/// package's, when it is below that one. Go: TestSkippedError.
+/// The refusal names the directory where hypercase registers no package,
+/// and the package's, when it is below that one. Go: TestSkippedError.
 #[test]
 fn test_skipped_error() {
     for (e, want) in [
@@ -356,7 +447,7 @@ fn test_skipped_error() {
                 skip: "target".to_owned(),
                 why: "it skips each directory named target".to_owned(),
             },
-            "hypercase reads no registry in target: it skips each directory named target",
+            "hypercase registers no package in target: it skips each directory named target",
         ),
         (
             SkippedError {
@@ -364,11 +455,55 @@ fn test_skipped_error() {
                 skip: "testdata".to_owned(),
                 why: "it skips each directory named testdata".to_owned(),
             },
-            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
+            "hypercase registers no package in testdata, or in testdata/p below it: it skips each directory named testdata",
         ),
     ] {
         assert_eq!(e.to_string(), want);
     }
+}
+
+/// A struct with a package directory, as a registry has one, its harness.
+#[derive(Debug, Deserialize, Serialize)]
+struct WithPkg {
+    pkg: Pkg,
+}
+
+/// A package directory is a slash path from the workspace root that
+/// [`valid_path`](jenny::fs::valid_path) accepts, and nothing else is,
+/// whether parsed or decoded. It encodes as its path, and reads back as
+/// itself. Null decodes as none, as Go's decoding leaves a Pkg it reads
+/// null into. Go: TestParsePkg.
+#[test]
+fn test_parse_pkg() {
+    for s in [".", "a", "a/b", "_x/.y/testdata"] {
+        let p = parse_pkg(s).unwrap_or_else(|err| panic!("parse_pkg({s:?}): {err}"));
+        assert_eq!(p.dir(), s, "parse_pkg({s:?})");
+        let data = serde_json::to_string(&WithPkg { pkg: p.clone() })
+            .unwrap_or_else(|err| panic!("{err}"));
+        assert_eq!(data, format!(r#"{{"pkg":"{s}"}}"#), "encoding {s:?}");
+        let back: WithPkg =
+            serde_json::from_str(&data).unwrap_or_else(|err| panic!("decoding {s:?}: {err}"));
+        assert_eq!(back.pkg, p, "the package {s} read back");
+    }
+    for s in ["", "./a", "a/", "/a", "../a", "a//b"] {
+        let want =
+            format!("{s:?} is no slash path from the workspace root, such as internal/registry");
+        match parse_pkg(s) {
+            Err(err) if err.to_string() == want => {}
+            got => panic!(
+                "parse_pkg({s:?}) = {:?}; want it refused: {want}",
+                got.map_err(|e| e.to_string())
+            ),
+        }
+        // serde_json adds where in the JSON it failed, where Go's
+        // encoding/json gives the error alone.
+        match serde_json::from_str::<WithPkg>(&format!(r#"{{"pkg": "{s}"}}"#)) {
+            Err(err) if err.to_string().starts_with(&want) => {}
+            got => panic!("decoding {s:?} = {got:?}; want it refused: {want}"),
+        }
+    }
+    let d: WithPkg = serde_json::from_str(r#"{"pkg": null}"#).unwrap_or_else(|err| panic!("{err}"));
+    assert_eq!(d.pkg, Pkg::default(), "decoding null");
 }
 
 /// A package's testdata/ and findings directory, from the workspace root.
@@ -557,14 +692,16 @@ fn test_within() {
     assert_eq!(eval(&got), eval(dir.path()), "find");
 }
 
-/// hypercase skips no directory by its name's first character when it looks
-/// for packages, as cargo test --workspace runs a member whatever its
-/// directory's name, and hypercase's directory in a package or a corpus
-/// root is testdata/, which a path relative to either is below or not. Go:
-/// TestNames, whose Go ignores a name that starts with . or _.
+/// A Rust run registers no package below a directory whose name starts
+/// with ., where the readers' walk doesn't go, and skips no other directory
+/// by its name's first character, as cargo test --workspace runs a member
+/// whatever its directory's name; and hypercase's directory in a package or
+/// a corpus root is testdata/, which a path relative to either is below or
+/// not. Go: TestNames, whose Go ignores a name that starts with . or _.
 #[test]
 fn test_names() {
-    for name in [".x", "_x", "x", "x_", "x.rs"] {
+    assert!(ignored(".x"), "ignored(.x)");
+    for name in ["_x", "x", "x_", "x.rs"] {
         assert!(!ignored(name), "ignored({name})");
     }
     assert!(
@@ -702,5 +839,70 @@ fn test_test_paths() {
         ("[[test]]\npath = \"a.rs", vec![]),
     ] {
         assert_eq!(test_paths(m.as_bytes()), want, "{m:?}");
+    }
+}
+
+/// A package's test file patterns: Rust's, and the path of each
+/// `[[test]]` table, cleaned and with Go's path.Match meta characters
+/// escaped, sorted, each once. A path that is absolute, or leaves the
+/// package's directory, is left out. Each escaped path matches itself
+/// alone. Go has no counterpart: a Go package's are root.TestFiles alone.
+#[test]
+fn test_test_files() {
+    let rust: Vec<&str> = TEST_FILES.rust.to_vec();
+    let with = |more: &[&str]| {
+        let mut v: Vec<String> = rust.iter().chain(more).map(|p| p.to_string()).collect();
+        v.sort();
+        v
+    };
+    for (m, want) in [
+        ("", with(&[])),
+        ("[[test]]\npath = \"check/it.rs\"", with(&["check/it.rs"])),
+        (
+            "[[test]]\npath = \"./check//it.rs\"",
+            with(&["check/it.rs"]),
+        ),
+        ("[[test]]\npath = \"tests/a.rs\"", with(&["tests/a.rs"])),
+        (
+            "[[test]]\npath = \"b.rs\"\n[[test]]\npath = \"a.rs\"\n[[test]]\npath = \"b.rs\"",
+            with(&["a.rs", "b.rs"]),
+        ),
+        ("[[test]]\npath = \"t/[x]*?.rs\"", with(&[r"t/\[x]\*\?.rs"])),
+        ("[[test]]\npath = 'a\\b.rs'", with(&[r"a\\b.rs"])),
+        ("[[test]]\npath = \"../shared/it.rs\"", with(&[])),
+        ("[[test]]\npath = \"a/../../it.rs\"", with(&[])),
+        ("[[test]]\npath = \"/abs/it.rs\"", with(&[])),
+        ("[[test]]\npath = \".\"", with(&[])),
+    ] {
+        assert_eq!(test_files(m.as_bytes()), want, "{m:?}");
+    }
+    for name in ["t/[x]*?.rs", r"a\b.rs", "check/it.rs"] {
+        let m = format!("[[test]]\npath = '{name}'");
+        let ps = test_files(m.as_bytes());
+        let p = ps
+            .iter()
+            .find(|p| !rust.contains(&p.as_str()))
+            .unwrap_or_else(|| panic!("{m:?} gave no pattern of its own"));
+        let elems: Vec<&str> = p.split('/').collect();
+        let names: Vec<&str> = name.split('/').collect();
+        assert_eq!(elems.len(), names.len(), "the pattern {p} of {name}");
+        for (e, n) in elems.iter().zip(&names) {
+            assert!(
+                jenny::fs::r#match(e, n).unwrap_or(false),
+                "the pattern {p} doesn't match {name}"
+            );
+        }
+        for other in ["t/xab.rs", "t/x.rs", "check/it2.rs", "ab.rs"] {
+            if other == name {
+                continue;
+            }
+            let on: Vec<&str> = other.split('/').collect();
+            let matched = on.len() == elems.len()
+                && elems
+                    .iter()
+                    .zip(&on)
+                    .all(|(e, n)| jenny::fs::r#match(e, n).unwrap_or(false));
+            assert!(!matched, "the pattern {p} of {name} matches {other} too");
+        }
     }
 }

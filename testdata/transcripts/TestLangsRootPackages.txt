@@ -1,0 +1,37 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-pkg-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ edit r/tests/corpus.rs  # the test file of the other language's harness
+$ edit r/testdata/hypercase.json  # the registry the other language's update writes for its harness
+$ go test  # raw-pkg-a
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ edit q/tests/corpus.rs  # the test file of a second harness of the other language
+$ edit q/testdata/hypercase.json  # its registry, with no suite
+$ go test  # raw-pkg-a
+    ./q and ./r, each in a rust registry, register the root-package check for the module-root corpus. It runs once per corpus root in each language.
+        Register it in one package of the language.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]
+$ rm q/testdata/hypercase.json  # remove the second
+$ rm r/testdata/hypercase.json  # remove the first
+$ go test  # raw-pkg-a
+    testdata/script/twice.txtar: no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt: no rust test named shout runs over the corpus script.
+        If a test should write them, register the test. If not, run hypercase strip --root . --test shout/rust at the module root. It removes shout/rust's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+FAIL
+[exit 1]

@@ -1,6 +1,11 @@
 {
-  "format": 17,
+  "format": 18,
   "lang": "rust",
+  "harness": "step12/format",
+  "testFiles": [
+    "tests/[^.]*.rs",
+    "tests/[^.]*/main.rs"
+  ],
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step12",
   "rootPackage": false,

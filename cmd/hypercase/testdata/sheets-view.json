@@ -5,13 +5,13 @@
     "subject": ""
   },
   "root": "step11",
-  "format": 17,
+  "format": 18,
   "problems": [],
   "packages": [
     {
       "dir": "step11",
       "registry": "step11/testdata/hypercase.json",
-      "format": 17,
+      "format": 18,
       "rootPackage": true,
       "codes": true,
       "positions": true,
@@ -38,7 +38,7 @@
     {
       "dir": "step11/cli",
       "registry": "step11/cli/testdata/hypercase.json",
-      "format": 17,
+      "format": 18,
       "rootPackage": false,
       "codes": true,
       "positions": true,
@@ -47,7 +47,7 @@
     {
       "dir": "step11/format",
       "registry": "step11/format/testdata/hypercase.json",
-      "format": 17,
+      "format": 18,
       "rootPackage": false,
       "codes": true,
       "positions": true,

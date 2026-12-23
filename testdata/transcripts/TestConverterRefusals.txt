@@ -68,7 +68,7 @@ panic: hypercase: hypercase.Own was given a decl.Flaw. It takes the tests the pa
 [exit 2]
 $ go test  # converter-txt
     testdata/hypercase.json differs from what the package registers (-committed +registered):
-            "lang": "go",
+            ],
             "updateVar": "FIXTURE_UPDATE_GOLDEN",
             "corpusRoot": ".",
         -   "rootPackage": true,

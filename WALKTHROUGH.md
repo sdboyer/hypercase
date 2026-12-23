@@ -1171,8 +1171,12 @@ inputs by, stays empty until step 12:
 <!-- source: walkthrough/sheets/step05/testdata/hypercase.json -->
 ```json
 {
-  "format": 17,
+  "format": 18,
   "lang": "go",
+  "harness": "step05",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step05",
   "rootPackage": true,

@@ -10,7 +10,7 @@ use hypercase::internal::registry::{
 };
 use hypercase::toolchain::{LANG, MANIFEST};
 
-use crate::main_test::{mapped, must_root, with_tests};
+use crate::main_test::{mapped, must_root, reg_at, with_tests};
 
 // The sheets fixture: a workspace whose corpus root is step09, with three
 // packages over it, as the walkthrough's sheets toy has, and the change of
@@ -159,32 +159,34 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         ),
     );
     format.probe = Some(true);
-    let registry = |r: Registry| String::from_utf8(r.marshal()).expect("a registry is UTF-8");
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), "[workspace]\n".to_owned()),
         (
             "step09/testdata/hypercase.json".to_owned(),
-            registry(Registry {
-                lang: LANG.go.to_owned(),
-                update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
-                corpus_root: must_root("step09"),
-                root_package: true,
-                codes: true,
-                positions: true,
-                issue_links: links.clone(),
-                flaws: flaws.clone(),
-                types: vec![owner],
-                converters: vec![parse, resolve],
-                suites: vec![evaluate],
-                checks: Some(vec![Check {
+            reg_at(
+                "step09",
+                &Registry {
+                    lang: LANG.go.to_owned(),
+                    update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
+                    corpus_root: must_root("step09"),
+                    root_package: true,
+                    codes: true,
+                    positions: true,
+                    issue_links: links.clone(),
+                    flaws: flaws.clone(),
+                    types: vec![owner],
+                    converters: vec![parse, resolve],
+                    suites: vec![evaluate],
+                    checks: Some(vec![Check {
                     name: "codes".to_owned(),
                     description:
                         "Every code the formula evaluator defines is the code of some case's error."
                             .to_owned(),
                     ..Check::default()
                 }]),
-                ..Registry::default()
-            }),
+                    ..Registry::default()
+                },
+            ),
         ),
         (
             "step09/testdata/checks/codes.txt".to_owned(),
@@ -192,44 +194,50 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         ),
         (
             "step09/format/testdata/hypercase.json".to_owned(),
-            registry(Registry {
-                lang: LANG.go.to_owned(),
-                update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
-                corpus_root: must_root("step09"),
-                codes: true,
-                positions: true,
-                issue_links: links.clone(),
-                flaws: flaws.clone(),
-                types: vec![sheet.clone()],
-                converters: vec![used],
-                suites: vec![format],
-                ..Registry::default()
-            }),
+            reg_at(
+                "step09/format",
+                &Registry {
+                    lang: LANG.go.to_owned(),
+                    update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
+                    corpus_root: must_root("step09"),
+                    codes: true,
+                    positions: true,
+                    issue_links: links.clone(),
+                    flaws: flaws.clone(),
+                    types: vec![sheet.clone()],
+                    converters: vec![used],
+                    suites: vec![format],
+                    ..Registry::default()
+                },
+            ),
         ),
         (
             "step09/cli/testdata/hypercase.json".to_owned(),
-            registry(Registry {
-                lang: LANG.go.to_owned(),
-                update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
-                corpus_root: must_root("step09"),
-                codes: true,
-                positions: true,
-                issue_links: links,
-                flaws,
-                types: vec![sheet.clone()],
-                suites: vec![suite(
-                    "calc",
-                    "Runs the calc command on the sheet; see sheets#12.",
-                    &sheet.go_type,
-                    path(&[]),
-                    output(
-                        "stdout.txt",
-                        "What calc prints: each cell's value, as one CSV line.",
-                        INPUTS_ALL,
-                    ),
-                )],
-                ..Registry::default()
-            }),
+            reg_at(
+                "step09/cli",
+                &Registry {
+                    lang: LANG.go.to_owned(),
+                    update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
+                    corpus_root: must_root("step09"),
+                    codes: true,
+                    positions: true,
+                    issue_links: links,
+                    flaws,
+                    types: vec![sheet.clone()],
+                    suites: vec![suite(
+                        "calc",
+                        "Runs the calc command on the sheet; see sheets#12.",
+                        &sheet.go_type,
+                        path(&[]),
+                        output(
+                            "stdout.txt",
+                            "What calc prints: each cell's value, as one CSV line.",
+                            INPUTS_ALL,
+                        ),
+                    )],
+                    ..Registry::default()
+                },
+            ),
         ),
     ]);
     for dir in ["step09", "step09/format", "step09/cli"] {

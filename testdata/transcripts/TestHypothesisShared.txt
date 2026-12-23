@@ -98,7 +98,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # hyp-b-looped-fails
         --- SKIP: TestCorpus/checks/loops
 PASS
 $ go test  # hyp
-    the hypothesis circular in . and the hypothesis loops in ./b each classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact.
+    the hypothesis circular in . and the hypothesis loops in ./b, each in a go registry, classify inputs by a predicate for the property circular. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each.
         Give the predicate to one hypothesis, and let the others classify by statements.
     cells/twice/variant/cycle: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, variant/cycle/out/resolve/go/error.txt, records the error.
     cells/twice/perturbation/looped/go: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/cells/twice.txtar, perturbation/looped/go/out/resolve/go/error.txt, records the error.

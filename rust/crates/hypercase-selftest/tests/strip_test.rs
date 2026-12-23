@@ -17,7 +17,7 @@ mod common;
 use common::*;
 use hypercase::archive::{self, InputId};
 use hypercase::internal::registry;
-use hypercase::internal::root::{CorpusRoot, parse_corpus_root};
+use hypercase::internal::root::{CorpusRoot, parse_corpus_root, parse_pkg};
 use hypercase::toolchain::LANG;
 use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::sandbox::{drop_sections, insert, r#move, set};
@@ -318,10 +318,11 @@ fn test_strip_root_check_via() {
 /// Sets up TestStripRootCheckViaFileDisagree and
 /// TestStripRootCheckViaUntested: a via/parse/… in parse's case, which a
 /// gap marks, as in TestStripRootCheckVia, and a registry at `reg`, a
-/// copy of ./b's, that records parse, which ./b uses, as a file converter,
-/// where the root package, its owner, records none. One registry that says
-/// parse is a file converter is enough for strip to read the via/ as part
-/// of the marked case, and leave it. Go: viaDisputed.
+/// copy of ./b's that records its own package as its harness's directory,
+/// and parse, which ./b uses, as a file converter, where the root package,
+/// its owner, records none. One registry that says parse is a file
+/// converter is enough for strip to read the via/ as part of the marked
+/// case, and leave it. Go: viaDisputed.
 fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     let mut s = sandbox(test, "strip");
     s.edit(
@@ -340,10 +341,12 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
         );
     };
     g.converters[i].file = true;
+    let dir = jenny::fs::dir(&jenny::fs::dir(reg));
+    g.harness = parse_pkg(&dir).unwrap_or_else(|e| panic!("{e}"));
     s.write(
         reg,
         &g.marshal(),
-        "a copy of b's registry, recording parse as a file converter",
+        "a copy of b's registry, recording its own package and parse as a file converter",
     );
     s.edit(
         PRICES,

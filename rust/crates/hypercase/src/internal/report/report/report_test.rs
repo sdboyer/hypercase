@@ -9,7 +9,7 @@ use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
 use crate::archive::{TestId, View};
 use crate::internal::diff;
 use crate::internal::registry::{self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type};
-use crate::internal::root::CorpusRoot;
+use crate::internal::root::{CorpusRoot, parse_pkg};
 use crate::toolchain::LANG;
 
 /// Go: TestChangeClosedGap. A changed case that a gap marks at A, and that
@@ -234,6 +234,8 @@ fn test_describe_outputs_of_one_pattern() {
             &Registry {
                 corpus_root: CorpusRoot::workspace_root(),
                 lang: LANG.go.to_owned(),
+                harness: parse_pkg(".").unwrap_or_else(|err| panic!("{err}")),
+                test_files: vec!["tests/x.rs".to_owned()],
                 types: vec![Type {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),

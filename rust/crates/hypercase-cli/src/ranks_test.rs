@@ -12,7 +12,7 @@ use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::strings;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, mapped, marshal, module, must_root, ok, revisions, with_tests,
+    WORKSPACE_MANIFEST, cases, mapped, module, must_root, ok, reg_at, revisions, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, section};
 
@@ -245,7 +245,7 @@ pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, Stri
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
         (
             "testdata/hypercase.json".to_owned(),
-            marshal(&product_registry()),
+            reg_at(".", &product_registry()),
         ),
     ]);
     with_tests(&mut files, ".");
@@ -522,7 +522,7 @@ fn test_products_left_out() {
                 product_module(&[("x", &X.replace('V', "4"))]),
                 product_module(&[("x", &X.replace('V', "5"))]),
             ];
-            mods[at].insert("testdata/hypercase.json".to_owned(), marshal(&plain));
+            mods[at].insert("testdata/hypercase.json".to_owned(), reg_at(".", &plain));
             let g = Repo::new();
             let c = revisions(&g, &mods);
             let want = format!(

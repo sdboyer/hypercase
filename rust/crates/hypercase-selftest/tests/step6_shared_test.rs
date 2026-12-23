@@ -109,7 +109,7 @@ fn test_root_check_converters() {
         let r = s.normal("ladder-a-useonly", &[]);
         s.fails(
             &r,
-            &["the converter parse is used by . and ./b, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use."],
+            &["the converter parse/rust is used by . and ./b, and no package owns it, so its error is recorded nowhere.\nOwn the converter in one of them: give it to hypercase.Own in place of hypercase.Use."],
         );
 
         // ., ./b and ./c own parse: one rename or removal leaves two owners.
@@ -176,7 +176,7 @@ fn test_root_check_used_path() {
             let r = s.normal("ladder-a-paths", &[]);
             s.fails(
                 &r,
-                &["the converter resolve is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."],
+                &["the converter resolve/rust is used by ./b on the path testdata/script/ → parse2 → resolve, and ., which owns it, runs it on the path testdata/script/ → parse → resolve, so no package writes the cases of resolve that ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either ./b reaches resolve from testdata/script/ by .'s path, or . by ./b's. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests."],
             );
             let n = r.count(" is used by ");
             if n != 1 {
@@ -255,7 +255,7 @@ fn test_root_check_converter_owner_untested() {
         s.fails(&r, &[&refused_b]);
         s.lacks(
             &r,
-            &["the converter parse is used by", "no registry claims"],
+            &["the converter parse/rust is used by", "no registry claims"],
         );
 
         // A second package's registry owns parse too, and loses its tests.
@@ -269,7 +269,7 @@ fn test_root_check_converter_owner_untested() {
             &r,
             &[&refused_b, &untested_refusal("c/testdata/hypercase.json")],
         );
-        s.lacks(&r, &["the converter parse is used by"]);
+        s.lacks(&r, &["the converter parse/rust is used by"]);
         s.done();
     });
 }
@@ -294,7 +294,7 @@ fn test_root_check_converter_used_untested() {
         let r = s.normal("root-only", &[]);
         s.fails(
             &r,
-            &["the converter parse is used by ./b, and no package owns it, so its error is recorded nowhere."],
+            &["the converter parse/rust is used by ./b, and no package owns it, so its error is recorded nowhere."],
         );
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
@@ -336,7 +336,7 @@ fn test_root_check_converter_suite_name() {
         s.lacks(
             &r,
             &[
-                "the converter parse is used by",
+                "the converter parse/rust is used by",
                 "Converters share the suites' test names, which are unique per language per corpus root, and one package owns each test.",
             ],
         );
@@ -353,7 +353,7 @@ fn test_root_check_converter_suite_name() {
                 "Rename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it.",
             )],
         );
-        s.lacks(&r, &["all but one", "the converter parse is used by"]);
+        s.lacks(&r, &["all but one", "the converter parse/rust is used by"]);
 
         // The root package owns parse, and its update fails on what b's suite
         // wrote under the same name.
@@ -370,7 +370,10 @@ fn test_root_check_converter_suite_name() {
                 "Rename the suite or the converter, or remove one.",
             )],
         );
-        s.lacks(&r, &["hypercase.Use", "the converter parse is used by"]);
+        s.lacks(
+            &r,
+            &["hypercase.Use", "the converter parse/rust is used by"],
+        );
         s.done();
     });
 }
@@ -404,7 +407,7 @@ fn test_root_check_converter_suite_name_untested() {
             &r,
             &[
                 "Converters share the suites' test names",
-                "the converter parse is used by",
+                "the converter parse/rust is used by",
             ],
         );
         s.done();
@@ -480,7 +483,7 @@ fn test_root_check_converter_suite_name_many() {
             &[
                 "Test names are unique per language per corpus root, and one package owns each test.",
                 "hypercase.Use in place of hypercase.Own",
-                "the converter parse is used by",
+                "the converter parse/rust is used by",
             ],
         );
 

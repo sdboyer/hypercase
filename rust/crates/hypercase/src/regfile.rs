@@ -19,6 +19,8 @@ impl Runner {
     pub(crate) fn own_registry(&self) -> registry::Registry {
         let mut g = registry::Registry {
             lang: LANG.rust.to_owned(),
+            harness: self.pkg.clone(),
+            test_files: self.test_files.clone(),
             update_var: self.update_var.clone(),
             corpus_root: self.root.clone(),
             root_package: self.root_package,
@@ -156,6 +158,33 @@ fn go_type_name(t: Ty) -> String {
 }
 
 impl Runner {
+    /// Whether the package's registry, testdata/hypercase.json, is another
+    /// language's hypercase's, and fails the run if so: a directory has one
+    /// language's registry, so the run writes nothing. A registry that
+    /// is missing, or that can't be read, is [`check_registry`]'s to
+    /// report. Go: refuseOther.
+    ///
+    /// [`check_registry`]: Runner::check_registry
+    pub(crate) fn refuse_other(&self, t: &mut NodeRun<'_>) -> bool {
+        let p = self.abs(&registry::path_of(&self.pkg));
+        let Ok(data) = osfs::read_file(&p) else {
+            return false;
+        };
+        let Ok(h) = registry::peek(&data) else {
+            return false;
+        };
+        if h.lang.is_empty() || h.lang == LANG.rust {
+            return false;
+        }
+        t.error(format_args!(
+            "{} is a {} registry, and a directory has one language's registry, so the run writes nothing.\nMove the package, or the {} harness, to a directory of its own.",
+            self.rel(&p),
+            h.lang,
+            h.lang
+        ));
+        true
+    }
+
     /// Compares the package's registry, testdata/hypercase.json, with what
     /// it registered, like a golden, and an update writes it. A temp file
     /// beside it, left by a write that was cut short, fails every run. Go:

@@ -10,35 +10,40 @@ mod common;
 
 use common::*;
 
-/// The refusal of a package in a directory hypercase skips, after why it
-/// skips it.
-const SKIPPED: &str = ", so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing.\nMove the package to a directory hypercase reads registries in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.";
+/// The refusal of a package in a directory where hypercase registers none,
+/// after why it skips it.
+const SKIPPED: &str = ". The run writes nothing.\nMove the package to a directory hypercase registers packages in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.";
 
-/// A run refuses a package in a directory hypercase skips,
-/// below testdata/ or target/, since no reader finds a registry there: an
+/// A run refuses a package in a directory where hypercase registers none:
+/// below testdata/ or a directory whose name starts with ., where no
+/// reader finds a registry, or below target/, Cargo's build output. An
 /// update writes no registry, and a normal run fails the same way, saying
-/// which directory hypercase skips, and why. Go:
-/// TestRunSkippedPackage, whose directories whose names start with _ or .,
-/// and vendor/, are target/ here.
+/// which directory hypercase skips, and why. Go: TestRunSkippedPackage,
+/// whose directories whose names start with _, and vendor/, are target/
+/// here.
 #[test]
 fn test_run_skipped_package() {
     run("TestRunSkippedPackage", || {
         for (pkg, why) in [
             (
                 "testdata/p",
-                "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
+                "hypercase registers no package in testdata, or in testdata/p below it: it skips each directory named testdata",
             ),
             (
                 "target",
-                "hypercase reads no registry in target: it skips each directory named target",
+                "hypercase registers no package in target: it skips each directory named target",
             ),
             (
                 "a/target/p",
-                "hypercase reads no registry in a/target, or in a/target/p below it: it skips each directory named target",
+                "hypercase registers no package in a/target, or in a/target/p below it: it skips each directory named target",
+            ),
+            (
+                "a/.x/p",
+                "hypercase registers no package in a/.x, or in a/.x/p below it: it skips each directory whose name starts with .",
             ),
             (
                 "target/v",
-                "hypercase reads no registry in target, or in target/v below it: it skips each directory named target",
+                "hypercase registers no package in target, or in target/v below it: it skips each directory named target",
             ),
         ] {
             let mut s = sandbox(&format!("TestRunSkippedPackage/{pkg}"), "basic");

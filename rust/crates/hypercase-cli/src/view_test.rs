@@ -4,9 +4,8 @@
 // The toy these tests read is Go's: the Go tree's sheets toy, whose model
 // and page the Go tree's goldens, testdata/sheets-view.json and
 // testdata/sheets-view.html, record. Its scratch repository has a workspace
-// manifest at its top in place of the toy's go.mod, and, in each directory
-// where the toy has a _test.go file, what stands for one here, by
-// with_tests, as the fixtures of main_test have them in place of Go's.
+// manifest at its top in place of the toy's go.mod, and each of the toy's
+// Go test files, which the test file patterns its registries record match.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -18,7 +17,7 @@ use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{self, Converter, INPUTS_ALL, Output, Path, Registry, Suite};
 use hypercase::internal::view::{self, Model, Rev, page};
 use hypercase::internal::{base64, revmap};
-use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILE, TEST_SOURCE, WORKSPACE};
+use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
 use jenny::fs::OsError;
 use jenny::quote::quote;
 use regex::Regex;
@@ -26,8 +25,8 @@ use regex::Regex;
 use crate::findings_test::{check, findings_module};
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, consuming, fails, golden, hypercase, mapped, marshal, module,
-    module_registry, ok, revisions, temp_dir, with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, fails, golden, hypercase, mapped, module,
+    module_registry, ok, reg_at, revisions, temp_dir, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks};
 use crate::revisions_test::files;
@@ -58,15 +57,13 @@ fn dir_name(p: &str) -> &str {
 }
 
 /// A scratch repository with what hypercase view reads of the Go tree's
-/// sheets toy at step 11: each registry, archive and findings file under
-/// step11/, as the Go tree's working tree has them, uncommitted, a
-/// workspace manifest at its top, and, by [`with_tests`], tests in each
-/// directory where the toy has a _test.go file. So the view's model moves
-/// when Go's toy does, and never with where this repository is checked
-/// out. Go: toy.
+/// sheets toy at step 11: each registry, archive, findings file and Go test
+/// file under step11/, as the Go tree's working tree has them,
+/// uncommitted, and a workspace manifest at its top. So the view's model
+/// moves when Go's toy does, and never with where this repository is
+/// checked out. Go: toy.
 pub(crate) fn toy() -> Repo {
     let mut found = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
-    let mut tested = BTreeSet::new();
     let mut dirs = vec!["step11".to_owned()];
     while let Some(dir) = dirs.pop() {
         let full = toy_dir().join(&dir);
@@ -84,9 +81,11 @@ pub(crate) fn toy() -> Repo {
                 dirs.push(p);
                 continue;
             }
-            if name.ends_with(TEST_SOURCE.go) {
-                tested.insert(dir.clone());
-            } else if (name == registry::NAME && base_name(&dir) == "testdata")
+            if TEST_FILES
+                .go
+                .iter()
+                .any(|t| jenny::fs::r#match(t, &name).unwrap_or(false))
+                || (name == registry::NAME && base_name(&dir) == "testdata")
                 || (name.ends_with(".txtar") && base_name(dir_name(&dir)) == "testdata")
                 || (name.ends_with(".txt") && base_name(&dir) == "checks")
             {
@@ -94,9 +93,6 @@ pub(crate) fn toy() -> Repo {
                 found.insert(p, data);
             }
         }
-    }
-    for dir in &tested {
-        with_tests(&mut found, dir);
     }
     let g = Repo::new();
     g.write(&found);
@@ -646,7 +642,7 @@ fn test_view_corpus_dir_refused() {
         edit(&mut reg, dir);
         let mut tree = BTreeMap::from([
             (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-            ("testdata/hypercase.json".to_owned(), marshal(&reg)),
+            ("testdata/hypercase.json".to_owned(), reg_at(".", &reg)),
             (
                 format!("testdata/{dir}/x.txtar"),
                 "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n".to_owned(),
@@ -788,7 +784,7 @@ fn odd_module() -> Repo {
             "An input the probe skipped, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/inputs --\n",
         ),
     ]);
-    found.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    found.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     let binary = found
         .remove("testdata/sheet/binary.txtar")
         .expect("module writes binary");
@@ -959,9 +955,9 @@ fn test_view_one_type_two_corpora() {
         "one",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    found.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    found.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     with_tests(&mut found, "b");
-    found.insert("b/testdata/hypercase.json".to_owned(), marshal(&other));
+    found.insert("b/testdata/hypercase.json".to_owned(), reg_at("b", &other));
     found.insert(
         "testdata/sheet2/two.txtar".to_owned(),
         mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/go/outcome --\npassed\n"),
@@ -1458,19 +1454,26 @@ fn test_view_lock_file() {
     );
 }
 
-/// Today's behavior, which hypercase#212 changes, when it has each
-/// language's readers find the other language's registries: the view of a
-/// workspace that is a Go module too, by [`go_module`], refuses Go's
-/// registry, saying its package has no Rust test. Go has no counterpart.
+/// Go has no counterpart. The view of a workspace that is a Go module too,
+/// by [`go_module`], takes Go's registry as any other: Go's test file
+/// matches its patterns, so it is no stale registry, and its corpus root
+/// is the workspace root's. The view shows its package, and no problem.
 #[test]
 fn test_view_go_module() {
     let g = Repo::new();
     g.write(&go_module());
-    let want = format!(
-        "hypercase view: testdata/hypercase.json at the working tree is a registry, and its package holds no {}, so no test compares it with what the package registers.",
-        TEST_FILE.rust
+    let m = model(&g, "", &[]);
+    let got: Vec<(&str, &str)> = m
+        .packages
+        .iter()
+        .map(|p| (p.dir.as_str(), p.registry.as_str()))
+        .collect();
+    let want = [(".", "testdata/hypercase.json")];
+    assert!(
+        got == want && m.problems.is_empty(),
+        "the view shows the packages {got:?}, with the problems {:?}; want {want:?}, and none",
+        m.problems
     );
-    fails(&g, "", 1, &["view", "--json"], &[&want]);
 }
 
 /// The text of linked text, less its links. Go: plainText, and plainGap,
@@ -1537,9 +1540,9 @@ fn test_view_used_converter() {
         "one",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/resolve/go/outcome --\npassed\n",
     )]);
-    found.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    found.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     with_tests(&mut found, "b");
-    found.insert("b/testdata/hypercase.json".to_owned(), marshal(&other));
+    found.insert("b/testdata/hypercase.json".to_owned(), reg_at("b", &other));
     found.insert(
         "testdata/sheet2/two.txtar".to_owned(),
         mapped(

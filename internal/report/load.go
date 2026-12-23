@@ -400,7 +400,7 @@ func refusal(p string, rev Rev, err error) string {
 	switch {
 	case errors.As(err, &fe):
 		return fmt.Sprintf("%s at %s has registry format %d, and this hypercase reads format %d", p, rev.Name, fe.Format, registry.Format)
-	case errors.Is(err, registry.ErrNoTests):
+	case errors.As(err, new(*registry.StaleError)):
 		return fmt.Sprintf("%s at %s is a registry, and %v", p, rev.Name, err)
 	}
 	return fmt.Sprintf("%s at %s can't be read: %v", p, rev.Name, err)
@@ -436,7 +436,7 @@ func unreadable(cmd, p string, rev Rev, err error) error {
 			advice = fmt.Sprintf("Run the %s with the hypercase its module requires, which reads it: run the same command as go run github.com/sdboyer/hypercase/cmd/hypercase, with GOWORK=off.", cmd)
 		}
 		return fmt.Errorf("%s.\n%s", refusal(p, rev, err), advice)
-	case errors.As(err, &fe), errors.Is(err, registry.ErrNoTests):
+	case errors.As(err, &fe), errors.As(err, new(*registry.StaleError)):
 		return fmt.Errorf("%s.", refusal(p, rev, err))
 	}
 	return fmt.Errorf("%s at %s can't be read: %w", p, rev.Name, err)

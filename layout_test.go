@@ -18,9 +18,10 @@ var layoutRegistrations = map[string]func(){
 
 // TestRunSkippedPackage: a run refuses a package in a directory go test
 // ./... skips, below testdata/, below one whose name starts with _ or .,
-// or below vendor/, since no reader finds a registry there: an update
-// writes no registry, and a normal run fails the same way, saying which
-// directory go test ./... skips, and why.
+// or below vendor/, since no run of go test ./... would compare its
+// registry with what it registers: an update writes no registry, and a
+// normal run fails the same way, saying which directory go test ./...
+// skips, and why.
 func TestRunSkippedPackage(t *testing.T) {
 	for _, tt := range []struct{ pkg, why string }{
 		{"testdata/p", "go test ./... skips testdata, and testdata/p below it: it skips each directory named testdata"},
@@ -31,7 +32,7 @@ func TestRunSkippedPackage(t *testing.T) {
 		t.Run(tt.pkg, func(t *testing.T) {
 			s := newSandbox(t, "basic")
 			s.write(tt.pkg+"/corpus_test.go", []byte(packageTestFile), "a package with tests, in a directory go test ./... skips")
-			const refusal = ", and the report, the view, hypercase strip and the root-package check read registries only where go test ./... looks, so none of them would find the package's registry. The run writes nothing.\nMove the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod."
+			const refusal = ", so no run of it would compare the package's registry with what the package registers. The run writes nothing.\nMove the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod."
 			before := s.snapshot()
 			s.fails(s.run(tt.pkg, "layout-echo", true), tt.why+refusal)
 			s.unchanged(before)

@@ -221,7 +221,7 @@ func stripRoot(dir, given string, sel strip.Selection, stdout, stderr io.Writer)
 		var lines []string
 		for _, e := range refused {
 			p := rel(filepath.Join(mod, filepath.FromSlash(e.Path)))
-			if errors.Is(e.Err, registry.ErrNoTests) {
+			if errors.As(e.Err, new(*registry.StaleError)) {
 				lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", p, e.Err))
 				continue
 			}
@@ -399,8 +399,10 @@ func rerun(dir, corpusRoot string, named bool, sel strip.Selection) string {
 // findCorpusRoot returns the corpus root, from dir, an absolute path:
 // given, relative to dir; or else the one that the registry of the package
 // in dir records; or else, when dir is the module root, the module root.
-// A directory go test ./... skips is no package's, and has no registry:
-// strip says so of a registry file there. Anywhere else with no registry,
+// A directory the walk of every registry doesn't go into has no registry
+// a reader reads: strip says so of a registry file there. A registry that
+// records another harness than dir is a nested project's, or a copy, and
+// strip leaves it out, as the walk does. Anywhere else with no registry,
 // strip can't tell the package's corpus root, and asks for --root. A
 // registry's corpus root inside another module, one nested in the
 // package's, is refused, by root.CorpusRoot.In: strip reads a corpus
@@ -423,21 +425,21 @@ func findCorpusRoot(dir, given string) (string, error) {
 	modFS := os.DirFS(mod)
 	p, data := "", []byte(nil)
 	err = fs.ErrNotExist
-	pkg, perr := root.PackageOf(modFS, root.Rel(mod, dir))
-	var skipped *root.SkippedError
+	pkg, perr := root.Walked(root.Rel(mod, dir))
+	var unwalked *root.UnwalkedError
 	switch {
 	case perr == nil:
 		p = filepath.Join(mod, filepath.FromSlash(registry.PathOf(pkg)))
 		data, err = os.ReadFile(p)
-	case !errors.As(perr, &skipped):
+	case !errors.As(perr, &unwalked):
 		return "", perr
 	default:
-		stray, ok, serr := registry.Stray(modFS, skipped)
+		stray, ok, serr := registry.Stray(modFS, unwalked)
 		switch {
 		case serr != nil:
 			return "", fmt.Errorf("reading %s failed: %v, so strip can't tell whether it is a registry.\nFix what failed, or name the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, filepath.Join(mod, filepath.FromSlash(stray))), serr)
 		case ok:
-			return "", fmt.Errorf("%v, so the current directory is no package's, and testdata/%s in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.", skipped, registry.Name)
+			return "", fmt.Errorf("%v, so the current directory is no package's, and testdata/%s in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.", unwalked, registry.Name)
 		}
 	}
 	switch {
@@ -451,6 +453,13 @@ func findCorpusRoot(dir, given string) (string, error) {
 	h, err := registry.Peek(data)
 	if err != nil {
 		return "", fmt.Errorf("%s can't be read as a registry: %v, so strip can't tell which corpus root it records.\nName the corpus root with --root, relative to the current directory or by an absolute path.", root.Rel(dir, p), err)
+	}
+	switch {
+	case h.At(pkg):
+	case dir == mod:
+		return mod, nil
+	default:
+		return "", fmt.Errorf("%s records the harness %s, and not %s, the current directory, so it is a nested project's registry, or a copy, which strip leaves out, and the current directory isn't the module root, %s, where strip finds the module-root corpus.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the module root.", root.Rel(dir, p), h.Harness.Dir(), pkg.Dir(), root.Rel(dir, mod))
 	}
 	var nested *root.NestedError
 	if errors.As(h.CorpusRoot.In(modFS), &nested) {

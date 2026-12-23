@@ -66,27 +66,27 @@ func sheetsRegistries(link, codes string) map[string]string {
 		"step09/x_test.go":        "package step09\n",
 		"step09/format/x_test.go": "package format\n",
 		"step09/cli/x_test.go":    "package cli\n",
-		"step09/testdata/hypercase.json": string(registry.Registry{
+		"step09/testdata/hypercase.json": regAt("step09", registry.Registry{
 			Lang:      lang.Go,
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), RootPackage: true, Codes: true, Positions: true,
 			IssueLinks: links, Flaws: flaws, Types: []registry.Type{owner},
 			Converters: []registry.Converter{parse, resolve},
 			Suites:     []registry.Suite{evaluate},
 			Checks:     []registry.Check{{Name: "codes", Description: "Every code the formula evaluator defines is the code of some case's error."}},
-		}.Marshal()),
+		}),
 		"step09/testdata/checks/codes.txt": codes,
-		"step09/format/testdata/hypercase.json": string(registry.Registry{
+		"step09/format/testdata/hypercase.json": regAt("step09/format", registry.Registry{
 			Lang:      lang.Go,
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Converters: []registry.Converter{used},
 			Suites:     []registry.Suite{format},
-		}.Marshal()),
-		"step09/cli/testdata/hypercase.json": string(registry.Registry{
+		}),
+		"step09/cli/testdata/hypercase.json": regAt("step09/cli", registry.Registry{
 			Lang:      lang.Go,
 			UpdateVar: "SHEETS_UPDATE_GOLDEN", CorpusRoot: mustRoot("step09"), Codes: true, Positions: true, IssueLinks: links, Flaws: flaws, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{suite("calc", "Runs the calc command on the sheet; see sheets#12.", sheet.GoType, path(),
 				registry.Output{Pattern: "stdout.txt", Description: "What calc prints: each cell's value, as one CSV line.", Inputs: registry.InputsAll})},
-		}.Marshal()),
+		}),
 	}
 }
 

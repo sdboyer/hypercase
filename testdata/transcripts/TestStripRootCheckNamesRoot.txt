@@ -91,8 +91,8 @@ $ edit testdata/export/prices.txtar  # a removed test's outcome
 $ edit step09/testdata/export/prices.txtar  # a removed test's outcome
 $ go test  # strip-a
     testdata/hypercase.json differs from what the package registers (-committed +registered):
-            "format": 17,
-            "lang": "go",
+              "[^._]*_test.go"
+            ],
             "updateVar": "FIXTURE_UPDATE_GOLDEN",
         -   "corpusRoot": "step09",
         +   "corpusRoot": ".",
@@ -102,11 +102,11 @@ $ go test  # strip-a
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
     no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
-    the converter import is used by ./b, and no package owns it, so its error is recorded nowhere.
+    the converter import/go is used by ./b, and no package owns it, so its error is recorded nowhere.
         Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.
-    the converter parse is used by ./b, and no package owns it, so its error is recorded nowhere.
+    the converter parse/go is used by ./b, and no package owns it, so its error is recorded nowhere.
         Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.
-    the converter resolve is used by ./b, and no package owns it, so its error is recorded nowhere.
+    the converter resolve/go is used by ./b, and no package owns it, so its error is recorded nowhere.
         Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.
     testdata/export/prices.txtar: no registry claims out/import/go/inputs, out/import/go/outcome, variant/doubled/out/import/go/inputs, variant/doubled/out/import/go/outcome, perturbation/louder/go/out/import/go/inputs and perturbation/louder/go/out/import/go/outcome: no go test named import runs over the corpus export.
         If a test should write them, register the test. If not, run hypercase strip --root . --test import/go at the module root. It removes import/go's sections from every archive under the module-root corpus, but those of cases a gap marks, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 go test ./... until it changes nothing, and read what it reports.

@@ -671,7 +671,7 @@ fn test_two_root_packages() {
         let r = s.normal("corp-a", &[]);
         s.fails(
             &r,
-            &[". and ./b register the root-package check for the corpus root corp. It runs once per corpus root.\nRegister it in one package."],
+            &[". and ./b, each in a rust registry, register the root-package check for the corpus root corp. It runs once per corpus root in each language.\nRegister it in one package of the language."],
         );
         s.done();
     });

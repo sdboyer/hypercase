@@ -84,6 +84,47 @@ macro_rules! between {
     }};
 }
 
+/// The bytes of `parts`, one after another, as an array of their length,
+/// `N`, for [`joined!`].
+const fn join_all<const N: usize>(parts: &[&str]) -> [u8; N] {
+    let mut out = [0; N];
+    let (mut i, mut p) = (0, 0);
+    while p < parts.len() {
+        let bytes = parts[p].as_bytes();
+        let mut j = 0;
+        while j < bytes.len() {
+            out[i] = bytes[j];
+            i += 1;
+            j += 1;
+        }
+        p += 1;
+    }
+    out
+}
+
+/// The length of `parts`, one after another, for [`joined!`].
+const fn joined_len(parts: &[&str]) -> usize {
+    let (mut n, mut p) = (0, 0);
+    while p < parts.len() {
+        n += parts[p].len();
+        p += 1;
+    }
+    n
+}
+
+/// The texts given, one after another, as one string, which the table's
+/// compiling builds: [`between!`] of any number of parts, each a constant.
+macro_rules! joined {
+    ($($part:expr),+ $(,)?) => {{
+        const PARTS: &[&str] = &[$($part),+];
+        const BYTES: [u8; joined_len(PARTS)] = join_all(PARTS);
+        match std::str::from_utf8(&BYTES) {
+            Ok(s) => s,
+            Err(_) => panic!("the parts are text"),
+        }
+    }};
+}
+
 /// [`toolchain::LANG`] between `$before` and `$after`, as a [`Fact`]: Go's
 /// language in Go's text, and Rust's in Rust's.
 macro_rules! lang {
@@ -289,7 +330,7 @@ pub const RULES: &[Rule] = &[
     // TestRootCheckRegistries.
     Rule {
         scope: "testdata/transcripts/TestRootCheckRegistries.txt",
-        from: "$ edit b/_corpus_test.go  # a test file Go ignores, by its leading _\n$ edit b/.corpus_test.go  # a test file Go ignores, by its leading .\n$ go test  # pkg-a\n    b/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.\n        Delete it, or restore the package's tests.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/script\n        --- PASS: TestCorpus/script/twice\n            --- PASS: TestCorpus/script/twice/echo\nFAIL\n[exit 1]\n$ rm b/_corpus_test.go  # remove the file Go ignores\n$ rm b/.corpus_test.go  # remove the file Go ignores\n",
+        from: "$ edit b/_corpus_test.go  # a test file Go ignores, by its leading _\n$ edit b/.corpus_test.go  # a test file Go ignores, by its leading .\n$ go test  # pkg-a\n    b/testdata/hypercase.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers.\n        Delete it, or restore the package's tests.\n--- FAIL: TestCorpus\n    --- PASS: TestCorpus/script\n        --- PASS: TestCorpus/script/twice\n            --- PASS: TestCorpus/script/twice/echo\nFAIL\n[exit 1]\n$ rm b/_corpus_test.go  # remove the file Go ignores\n$ rm b/.corpus_test.go  # remove the file Go ignores\n",
         to: "",
         why: "Cargo ignores no file of a package's tests/ by a leading _ or ., where Go ignores a _test.go file by either",
         fires: 1,
@@ -507,32 +548,61 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1818,
+        1826,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        702,
+        711,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        97,
+        99,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_POSSESSIVE,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        98,
+        99,
     ),
-    Rule::fact(
-        "testdata/transcripts/",
-        toolchain::TEST_FILE,
-        "a package's tests are its test targets' files, in its tests directory or named by its manifest, not its _test.go files",
-        27,
-    ),
+    Rule {
+        scope: "testdata/transcripts/",
+        from: STALE_PATTERNS.go,
+        to: STALE_PATTERNS.rust,
+        why: TEST_FILES_WHY,
+        fires: 27,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: TEST_FILES_JSON.go,
+        to: TEST_FILES_JSON.rust,
+        why: TEST_FILES_WHY,
+        fires: 9,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestStripRootCheckNamesRoot.txt",
+        from: TEST_FILES_DIFF.go,
+        to: TEST_FILES_DIFF.rust,
+        why: TEST_FILES_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: TEST_FILES_JSON.go,
+        to: TEST_FILES_JSON.rust,
+        why: TEST_FILES_WHY,
+        fires: 66,
+    },
+    Rule {
+        scope: "walkthrough/sheets/",
+        from: TEST_FILES_JSON.go,
+        to: TEST_FILES_JSON.rust,
+        why: TEST_FILES_WHY,
+        fires: 35,
+    },
     Rule::fact(
         "testdata/transcripts/",
         toolchain::REGISTRATION_SITE,
@@ -544,7 +614,7 @@ pub const RULES: &[Rule] = &[
         from: "/corpus_test.go  # ",
         to: "/tests/corpus.rs  # ",
         why: PACKAGE_TESTS,
-        fires: 43,
+        fires: 47,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -817,21 +887,21 @@ pub const RULES: &[Rule] = &[
     // before the rule for its abbreviation, which the full hash holds.
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "21654713756fe97d4a8a8366ab3ad26b80be4a02",
+        from: "a782d3048d82820c428fc7f1e93aced0875c2ee7",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "21654713756f",
+        from: "a782d3048d82",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step09/testdata/report.html",
-        from: "128ef089592c",
+        from: "f177d8688896",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -870,21 +940,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 10's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "8aeb41ecec5de037694a1aa589104cd232553b68",
+        from: "afaa009a174896b73643419c79ba3d3530c4e81b",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "8aeb41ecec5d",
+        from: "afaa009a1748",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step10/testdata/report.html",
-        from: "557c2b022b22",
+        from: "db7227d1acd1",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -920,21 +990,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 11's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "c2a3bd7c75b87e9280b8dba750b4915e7783df7b",
+        from: "225560bced9988422feed1590a85a99c51c205fe",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "c2a3bd7c75b8",
+        from: "225560bced99",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step11/testdata/report.html",
-        from: "c015a93c54be",
+        from: "72cf2b3399ac",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -974,21 +1044,21 @@ pub const RULES: &[Rule] = &[
     // The commits step 12's report names, as step 9's rules name them.
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "bf951e15efb03565ef34157bd0401692b17e2d00",
+        from: "81153a642dec93aaaf0da6d67a059f53757ffc18",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 15,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "bf951e15efb0",
+        from: "81153a642dec",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/step12/testdata/report.html",
-        from: "964116ce3f4b",
+        from: "5804726bb2e0",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1119,13 +1189,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::UPDATE_RUNS,
         "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so a package whose update runs later may yet write a registry the run refuses",
-        62,
+        63,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::LATER_UPDATES,
         "cargo test --workspace runs the workspace's test targets one after another, so only a package whose update runs later may yet write a registry the run refuses, where go test ./... runs packages at once and any other package's update may",
-        62,
+        63,
     ),
     // The tutorial's steps. Their registries name the raw
     // input view's type, in steps 3 to 5, whose suites run over the raw
@@ -1213,21 +1283,21 @@ pub const RULES: &[Rule] = &[
     // them.
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "031a39249a3dc60efeb66e24ffccc3d5fdaf7ba8",
+        from: "f8bfeb6d2040bed8f970a864699142041cb190ed",
         to: "[commit 1]",
         why: COMMIT_HASH,
         fires: 3,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "031a39249a3d",
+        from: "f8bfeb6d2040",
         to: "[commit 1, short]",
         why: COMMIT_HASH,
         fires: 1,
     },
     Rule {
         scope: "walkthrough/sheets/tutorial/step09/testdata/report.html",
-        from: "2d2a4b0acde4",
+        from: "25df7dcbd0ae",
         to: "[commit 2, short]",
         why: COMMIT_HASH,
         fires: 1,
@@ -1299,7 +1369,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_SPACE.go,
         to: LANG_SPACE.rust,
         why: LANG_WHY,
-        fires: 330,
+        fires: 346,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1327,7 +1397,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_JSON.go,
         to: LANG_JSON.rust,
         why: LANG_WHY,
-        fires: 11,
+        fires: 9,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1355,14 +1425,14 @@ pub const RULES: &[Rule] = &[
         from: LANG_IN_REGISTRY.go,
         to: LANG_IN_REGISTRY.rust,
         why: LANG_WHY,
-        fires: 13,
+        fires: 16,
     },
     Rule {
         scope: "testdata/fixtures/",
         from: LANG_SLASH.go,
         to: LANG_SLASH.rust,
         why: LANG_WHY,
-        fires: 306,
+        fires: 309,
     },
     Rule {
         scope: "testdata/fixtures/",
@@ -1383,7 +1453,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_JSON.go,
         to: LANG_JSON.rust,
         why: LANG_WHY,
-        fires: 65,
+        fires: 66,
     },
     Rule {
         scope: "walkthrough/sheets/",
@@ -1509,6 +1579,117 @@ pub const RULES: &[Rule] = &[
         why: OTHER_LANGUAGE_WHY,
         fires: 1,
     },
+    // The TestLangs tests: the harness of the other language, which Go's
+    // tests give as Rust's and Rust's as Go's, its test files, its
+    // registry's test file patterns and language, and its sections. Once
+    // the rules above have rewritten Go's own, its text names Rust's for
+    // both, so these come after them, and each matches a context in which
+    // the transcript names only the other language's.
+    Rule {
+        scope: LANGS,
+        from: "/tests/corpus.rs  # the test file of",
+        to: "/corpus_test.go  # the test file of",
+        why: LANGS_WHY,
+        fires: 7,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsTestFiles.txt",
+        from: "$ rm r/tests/corpus.rs  # ",
+        to: "$ rm r/corpus_test.go  # ",
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsTestFiles.txt",
+        from: "r/tests/more/main.rs  # ",
+        to: "r/more_test.go  # ",
+        why: LANGS_WHY,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsTestFiles.txt",
+        from: "r/tests/.more.rs  # ",
+        to: "r/.more_test.go  # ",
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsTestFiles.txt",
+        from: "$ edit more_test.go  # ",
+        to: "$ edit tests/more.rs  # ",
+        why: PACKAGE_TESTS,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsTestFiles.txt",
+        from: OTHER_STALE.rust,
+        to: OTHER_STALE.go,
+        why: LANGS_WHY,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsTestFiles.txt",
+        from: OTHER_STALE_LISTED.rust,
+        to: OTHER_STALE_LISTED.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsWriteRefused.txt",
+        from: LANGS_REFUSED.rust,
+        to: LANGS_REFUSED.go,
+        why: LANGS_WHY,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsWriteRefused.txt",
+        from: LANGS_HARNESS.rust,
+        to: LANGS_HARNESS.go,
+        why: LANGS_WHY,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootPackages.txt",
+        from: LANGS_ROOT_PACKAGES.rust,
+        to: LANGS_ROOT_PACKAGES.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootPackages.txt",
+        from: LANGS_SHOUT_SLASH.rust,
+        to: LANGS_SHOUT_SLASH.go,
+        why: LANGS_WHY,
+        fires: 3,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootPackages.txt",
+        from: LANGS_SHOUT_SPACE.rust,
+        to: LANGS_SHOUT_SPACE.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootPackages.txt",
+        from: LANGS_SHOUT_QUOTE.rust,
+        to: LANGS_SHOUT_QUOTE.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestLangsRootPackages.txt",
+        from: LANG_NO_TEST.rust,
+        to: LANG_NO_TEST.go,
+        why: LANGS_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/fixtures/langs/",
+        from: LANGS_SHOUT_SLASH.rust,
+        to: LANGS_SHOUT_SLASH.go,
+        why: LANGS_WHY,
+        fires: 3,
+    },
     // The blob hashes git gives step 12's findings, in the transcripts'
     // diffs of them between two commits.
     Rule {
@@ -1540,6 +1721,49 @@ pub const RULES: &[Rule] = &[
         fires: 1,
     },
 ];
+
+/// Why a rule names a registry's test file patterns as Rust's run records
+/// them.
+const TEST_FILES_WHY: &str = "a registry records the patterns of its harness's test files, toolchain::TEST_FILES, which Rust's run writes as its package's tests directory's files and main.rs files, where Go's writes its _test.go files";
+
+/// [`toolchain::TEST_FILES`] as the refusal of a stale registry lists them.
+const STALE_PATTERNS: Fact = Fact {
+    go: joined!(
+        "its test file patterns, ",
+        toolchain::TEST_FILES.go[0],
+        ", match"
+    ),
+    rust: joined!(
+        "its test file patterns, ",
+        toolchain::TEST_FILES.rust[0],
+        " and ",
+        toolchain::TEST_FILES.rust[1],
+        ", match"
+    ),
+};
+
+/// [`toolchain::TEST_FILES`] as a registry's JSON lists them.
+const TEST_FILES_JSON: Fact = Fact {
+    go: joined!(
+        "\"testFiles\": [\n    \"",
+        toolchain::TEST_FILES.go[0],
+        "\"\n  ]"
+    ),
+    rust: joined!(
+        "\"testFiles\": [\n    \"",
+        toolchain::TEST_FILES.rust[0],
+        "\",\n    \"",
+        toolchain::TEST_FILES.rust[1],
+        "\"\n  ]"
+    ),
+};
+
+/// The last of [`toolchain::TEST_FILES`], and the end of their list, as
+/// the context lines of a diff of a registry show them.
+const TEST_FILES_DIFF: Fact = Fact {
+    go: joined!("\"", toolchain::TEST_FILES.go[0], "\"\n            ],"),
+    rust: joined!("\"", toolchain::TEST_FILES.rust[1], "\"\n            ],"),
+};
 
 /// Why a rule names the language of the hypercase that runs a test as
 /// Rust's.
@@ -1584,6 +1808,43 @@ const OTHER_LOOPED_OUT: Fact = lang!("looped/", "/out/");
 const OTHER_LOOPED_FLAG: Fact = lang!("looped/", " at");
 const OTHER_LOOPED_DIR: Fact = lang!("looped/", "/ from");
 const OTHER_REGISTRY: Fact = lang!("", " registry");
+
+/// The transcripts of the TestLangs tests, whose corpus root has the
+/// harness of the other language's hypercase.
+const LANGS: &str = "testdata/transcripts/TestLangs";
+
+/// Why a rule names the other language's harness as Go's.
+const LANGS_WHY: &str = "the TestLangs tests give the corpus root a harness of the language other than the one that runs them, Rust's in Go's tests and Go's in Rust's, with its test files, its registry and its sections";
+
+/// The refusal of the other language's stale registry, r's, by its test
+/// file patterns, each as Go's text and as Rust's: Rust's patterns in Go's,
+/// and Go's in Rust's. A rule rewrites each from its Rust text to its Go
+/// text, once the rule of [`STALE_PATTERNS`] has rewritten Go's own.
+const OTHER_STALE: Fact = Fact {
+    go: joined!(
+        "r/testdata/hypercase.json is a registry, and ",
+        STALE_PATTERNS.go
+    ),
+    rust: joined!(
+        "r/testdata/hypercase.json is a registry, and ",
+        STALE_PATTERNS.rust
+    ),
+};
+const OTHER_STALE_LISTED: Fact = Fact {
+    go: joined!("r/testdata/hypercase.json: ", STALE_PATTERNS.go),
+    rust: joined!("r/testdata/hypercase.json: ", STALE_PATTERNS.rust),
+};
+
+/// [`toolchain::LANG`] where the TestLangs transcripts name the other
+/// language's hypercase: in the refusal to write over its registry, in a
+/// second root package of it, and in its test shout. A rule rewrites each
+/// from its Rust text to its Go text.
+const LANGS_REFUSED: Fact = lang!("is a ", " registry, and a directory");
+const LANGS_HARNESS: Fact = lang!("or the ", " harness, to a directory");
+const LANGS_ROOT_PACKAGES: Fact = lang!("./q and ./r, each in a ", " registry");
+const LANGS_SHOUT_SLASH: Fact = lang!("shout/", "/");
+const LANGS_SHOUT_SPACE: Fact = lang!("shout/", " ");
+const LANGS_SHOUT_QUOTE: Fact = lang!("shout/", "'");
 
 /// What std::any::type_name names the tutorial's corpus types from step 6
 /// on, as its registries name them: each step's are declared in the

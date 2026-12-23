@@ -11,7 +11,7 @@ use crate::internal::registry::{
     Check, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, NAME, Output, Path, Perturbation, Property,
     RAW_INPUT, Registry, Suite, Type,
 };
-use crate::internal::root::{CorpusRoot, Pkg, parse_corpus_root};
+use crate::internal::root::{CorpusRoot, Pkg, parse_corpus_root, parse_pkg};
 use crate::toolchain::LANG;
 
 /// A language other than Go, whose registries sit beside Go's in one corpus
@@ -136,20 +136,22 @@ fn new_declared_tree() -> DeclaredTree {
         outputs: stdout.clone(),
         classifier: None,
     };
-    let base = |l: &str| Registry {
+    let base = |l: &str, dir: &str| Registry {
         lang: l.to_owned(),
+        harness: parse_pkg(dir).unwrap_or_else(|err| panic!("{err}")),
+        test_files: vec!["tests/x.rs".to_owned()],
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         corpus_root: CorpusRoot::workspace_root(),
         checks: Some(Vec::<Check>::new()),
         ..Registry::default()
     };
     let mut tr = DeclaredTree {
-        dot: base(LANG.go),
-        a: base(LANG.go),
-        ab: base(LANG.go),
-        r: base(RUST),
-        z: base(LANG.go),
-        other: base(LANG.go),
+        dot: base(LANG.go, "."),
+        a: base(LANG.go, "a"),
+        ab: base(LANG.go, "a-b"),
+        r: base(RUST, "r"),
+        z: base(LANG.go, "z"),
+        other: base(LANG.go, "other"),
     };
     tr.dot.root_package = true;
     tr.dot.flaws = vec![flaw("circular", "A loop.")];

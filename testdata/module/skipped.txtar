@@ -132,7 +132,7 @@ the readers find no registry in the tree
 _x
   in the module at .
   the run refuses it: go test ./... skips _x: it skips each directory whose name starts with . or _
-  the readers find no registry at _x/testdata/hypercase.json
+  the readers find a registry at _x/testdata/hypercase.json
 _x/testdata
   in the module at .
   the run refuses it: go test ./... skips _x, and _x/testdata below it: it skips each directory whose name starts with . or _

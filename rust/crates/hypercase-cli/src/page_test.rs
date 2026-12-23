@@ -12,7 +12,7 @@ use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
 use crate::main_test::{
-    cases, consuming, marshal, module, module_registry, must_root, ok, revisions, with_tests,
+    cases, consuming, module, module_registry, must_root, ok, reg_at, revisions, with_tests,
 };
 
 /// The part of a page from the first occurrence of `start` to the next
@@ -295,7 +295,7 @@ fn test_page_ids() {
                 "An input.\n-- in/sheet/A1 --\n{value}\n-- flaws --\ncircular\n-- out/calc/outcome --\npassed\n"
             ),
         )]);
-        m.insert("testdata/hypercase.json".to_owned(), marshal(&r));
+        m.insert("testdata/hypercase.json".to_owned(), reg_at(".", &r));
         m
     };
     let g = Repo::new();
@@ -415,7 +415,7 @@ fn test_page_perturbation_flaws() {
             )];
             let reg = consuming(reg, "example.com/m.Sheet");
             let mut files = module(&[("x", ARCHIVE)]);
-            files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+            files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
             let g = Repo::new();
             let c = revisions(&g, &[module(&[]), files]);
             let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -467,7 +467,7 @@ fn test_page_perturbation_flaws() {
             "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped/go calc/go Waits on sheets#5.\n-- out/calc/go/outcome --\nfailed\n",
         ),
     ]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -656,7 +656,7 @@ fn test_page_two_trackers() {
             "-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n",
         ),
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -722,9 +722,12 @@ fn test_page_bad_link() {
         "x",
         "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     with_tests(&mut files, "pkg");
-    files.insert("pkg/testdata/hypercase.json".to_owned(), marshal(&other));
+    files.insert(
+        "pkg/testdata/hypercase.json".to_owned(),
+        reg_at("pkg", &other),
+    );
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -763,7 +766,7 @@ fn test_page_bad_link() {
         "x",
         "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);

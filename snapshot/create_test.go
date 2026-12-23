@@ -222,9 +222,9 @@ func TestCreateStaleRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := dirs(t, mod)
-	const stale = " is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.\n"
+	const stale = " is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers.\n"
 	refused := "Create writes nothing until each is fixed. Each path is from the module root, " + mod + ".\n" +
-		"Delete each registry in a package with no _test.go file, or restore the package's tests."
+		"Delete each registry whose test file patterns match no file, or restore its package's tests."
 	_, err := Create(corpusIn(t, mod, "corp"), project, sheetType, "twice", serialize(t, inputTrees))
 	is(t, err, "testdata/hypercase.json"+stale+refused)
 	_, err = Create(corpusIn(t, mod, "."), project, sheetType, "twice", serialize(t, inputTrees))
@@ -279,25 +279,27 @@ func TestCreateRegistriesDisagree(t *testing.T) {
 // sheets/, which is no registry, of this format or an older one. Create
 // can't tell which corpus root a registry whose head it can't read
 // records, so it names no update for one, as it does for one of the
-// corpus root. One of the corpus root in a package with no _test.go file
-// is refused as that, whatever its body. Of another corpus root's
-// registry, only the head's fields are read, so one of the previous
-// format, in a package with or without a _test.go file, leaves Create to
-// write.
+// corpus root. One of the corpus root whose test file patterns match no
+// file is refused as stale, whatever the rest of its body. One of the
+// previous format records no patterns, so it is refused for its format,
+// with or without a _test.go file. Of another corpus root's registry,
+// only the head's fields are read, so one of the previous format, in a
+// package with or without a _test.go file, leaves Create to write.
 func TestCreateUnreadableRegistry(t *testing.T) {
 	old := fmt.Sprintf(`{"format": %d, "corpusRoot": %%q}`, registry.Format-1)
 	oldWhy := fmt.Sprintf(" can't be read: it holds format %d, and this hypercase reads format %d", registry.Format-1, registry.Format)
 	refused := ".\nCreate writes nothing until each is fixed. Each path is from the module root, $MODULE.\n"
 	update := "Run the update, " + updateVar + "=1 go test ./..., to write again each registry of the corpus root that can't be read."
 	rootless := ", so Create can't tell which corpus root it records" + refused + "Fix or delete each registry whose corpus root can't be told."
-	untested := "Delete each registry in a package with no _test.go file, or restore the package's tests."
+	untested := "Delete each registry whose test file patterns match no file, or restore its package's tests."
 	for _, c := range []struct {
 		data   string
 		tested bool
 		want   string // after the registry's path, with $MODULE the module root; none when Create writes
 	}{
 		{fmt.Sprintf(old, "corp"), true, oldWhy + refused + update},
-		{fmt.Sprintf(old, "corp"), false, " is a registry, and its package holds no _test.go file, so no test compares it with what the package registers" + refused + untested},
+		{fmt.Sprintf(old, "corp"), false, oldWhy + refused + update},
+		{fmt.Sprintf(`{"format": %d, "harness": "pkg", "testFiles": ["[^._]*_test.go"], "corpusRoot": "corp", "types": 7}`, registry.Format), false, " is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers" + refused + untested},
 		{"{", false, " can't be read: it is not a registry: unexpected end of JSON input" + rootless},
 		{fmt.Sprintf(`{"format": %d, "corpusRoot": "other", "types": [`, registry.Format-1), true, " can't be read: it is not a registry: unexpected end of JSON input" + rootless},
 		{fmt.Sprintf(`{"format": %d, "corpusRoot": "sheets/"}`, registry.Format), true, " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the module root, such as walkthrough/step05" + rootless},

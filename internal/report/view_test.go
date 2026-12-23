@@ -24,6 +24,17 @@ import (
 // repository, which the tests that load a snapshot load.
 var atModuleRoot = located{path: ".", ok: true, mod: ".", root: introot.ModuleRoot()}
 
+// atRoot returns reg with the harness and the test file pattern the
+// registry of the module root's Go package records.
+func atRoot(reg registry.Registry) registry.Registry {
+	p, err := introot.ParsePkg(".")
+	if err != nil {
+		panic(err)
+	}
+	reg.Harness, reg.TestFiles = p, []string{introot.TestFiles}
+	return reg
+}
+
 // declare merges the registries of packages, each by its directory, as
 // registry.Declare does, the packages in the order of their directories.
 func declare(t testing.TB, regs map[string]*registry.Registry) *registry.Declared {
@@ -692,7 +703,7 @@ func TestViewBaseLinks(t *testing.T) {
 		files := map[string]string{
 			"go.mod":                  "module example.com/m\n\ngo 1.27\n",
 			"m_test.go":               "package m\n",
-			"testdata/hypercase.json": string(reg.Marshal()),
+			"testdata/hypercase.json": string(atRoot(reg).Marshal()),
 			"testdata/sheet/x.txtar": "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go " + gap + "\n" +
 				"-- out/calc/go/failure --\nwrong\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n",
 		}
@@ -781,9 +792,9 @@ func TestViewWorkTreeLinks(t *testing.T) {
 		files map[string]string
 		link  [2]string // the link, and its target
 	}{
-		{"registry", map[string]string{"go.mod": mod, "shared/hypercase.json": string(reg.Marshal()), "testdata/sheet/x.txtar": x},
+		{"registry", map[string]string{"go.mod": mod, "shared/hypercase.json": string(atRoot(reg).Marshal()), "testdata/sheet/x.txtar": x},
 			[2]string{"testdata/hypercase.json", "../shared/hypercase.json"}},
-		{"corpus", map[string]string{"go.mod": mod, "testdata/hypercase.json": string(reg.Marshal()), "shared/x.txtar": x},
+		{"corpus", map[string]string{"go.mod": mod, "testdata/hypercase.json": string(atRoot(reg).Marshal()), "shared/x.txtar": x},
 			[2]string{"testdata/sheet", "../shared"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -821,7 +832,7 @@ func TestViewWorkTreeLinks(t *testing.T) {
 func TestViewUnreadableDir(t *testing.T) {
 	reg := registry.Registry{Lang: lang.Go, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: introot.ModuleRoot(), RootPackage: true}
 	g := gittest.New(t)
-	g.Write(map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "testdata/hypercase.json": string(reg.Marshal())})
+	g.Write(map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "testdata/hypercase.json": string(atRoot(reg).Marshal())})
 	g.Commit("a module")
 	locked := filepath.Join(g.Dir, "scratch")
 	if err := os.Mkdir(locked, 0); err != nil {

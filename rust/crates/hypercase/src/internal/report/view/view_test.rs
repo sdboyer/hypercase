@@ -23,14 +23,14 @@ use crate::internal::registry::{
     self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
     Suite, Type,
 };
-use crate::internal::root::CorpusRoot;
+use crate::internal::root::{CorpusRoot, parse_pkg};
 use crate::internal::view::{
     self, CONVERTER, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff,
     MARK_FAILED, MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
     UNPREDICTED,
 };
 use crate::internal::{json, osfs};
-use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, WORKSPACE};
+use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILES, WORKSPACE};
 
 /// The registry both misplaced-gaps tests load: a corpus type, sheet, and a
 /// converter, parse, that the package owns, from it.
@@ -1073,7 +1073,7 @@ fn base_links_rev(
     let mut files = vec![
         (
             "testdata/hypercase.json".to_owned(),
-            String::from_utf8(reg.marshal()).expect("a registry's JSON is UTF-8"),
+            String::from_utf8(at_root(reg).marshal()).expect("a registry's JSON is UTF-8"),
         ),
         (
             "testdata/sheet/x.txtar".to_owned(),
@@ -1373,7 +1373,16 @@ fn root_registry(suites: Vec<Suite>) -> String {
         suites,
         ..Registry::default()
     };
-    String::from_utf8(reg.marshal()).expect("a registry's JSON is UTF-8")
+    String::from_utf8(at_root(reg).marshal()).expect("a registry's JSON is UTF-8")
+}
+
+/// `reg` with the harness and the test file patterns the registry of the
+/// workspace root's package records, which [`workspace`]'s test file
+/// matches. Go: atRoot.
+fn at_root(mut reg: Registry) -> Registry {
+    reg.harness = parse_pkg(".").unwrap_or_else(|err| panic!("{err}"));
+    reg.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
+    reg
 }
 
 /// Go: TestViewWorkTreeLinks. Without a revision, the view reads the

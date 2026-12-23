@@ -504,11 +504,12 @@ pub const ORDERS_PAST_MAX_CHAIN: [&str; 8] = [
 ];
 
 /// The first line of a failure of the root-package check over a converter a
-/// package uses: the converter, the user, the user's path and its corpus,
-/// the owner, and the corpus the owner doesn't run the converter over, or
-/// the owner's path. Go: usedFailure, whose `\S` and `\w` are ASCII
-/// classes, spelled out here, where the regex crate's are Unicode's.
-const USED_FAILURE: &str = r"the converter ([^\t\n\f\r ]+) is used by ([^\t\n\f\r ]+) on the path (testdata/([0-9A-Za-z_]+)/(?: → [^\t\n\f\r ]+)*), and ([^\t\n\f\r ]+), which owns it, (?:doesn't run it over testdata/([0-9A-Za-z_]+)/|runs it on the path (testdata/[0-9A-Za-z_]+/(?: → [^\t\n\f\r ]+)*)), so ";
+/// package uses: the converter's name, before `/{lang}`, its language, the
+/// user, the user's path and its corpus, the owner, and the corpus the
+/// owner doesn't run the converter over, or the owner's path. Go:
+/// usedFailure, whose `\S` and `\w` are ASCII classes, spelled out here,
+/// where the regex crate's are Unicode's.
+const USED_FAILURE: &str = r"the converter ([^\t\n\f\r ]+)/{lang} is used by ([^\t\n\f\r ]+) on the path (testdata/([0-9A-Za-z_]+)/(?: → [^\t\n\f\r ]+)*), and ([^\t\n\f\r ]+), which owns it, (?:doesn't run it over testdata/([0-9A-Za-z_]+)/|runs it on the path (testdata/[0-9A-Za-z_]+/(?: → [^\t\n\f\r ]+)*)), so ";
 
 /// Reads the root-package check's failures over converters packages use in
 /// a run's messages, `out`, each as a [`UsedRefusal`], sorted, and says
@@ -516,7 +517,8 @@ const USED_FAILURE: &str = r"the converter ([^\t\n\f\r ]+) is used by ([^\t\n\f\
 /// otherwise, or a failure it can't read that speaks of a used converter.
 /// Go: usedFailures.
 pub fn used_failures(out: &str) -> (Vec<UsedRefusal>, Vec<String>) {
-    let re = regex::Regex::new(USED_FAILURE).expect("usedFailure compiles");
+    let re = regex::Regex::new(&USED_FAILURE.replacen("{lang}", &regex::escape(LANG.rust), 1))
+        .expect("usedFailure compiles");
     let mut errors = Vec::new();
     let mut got = Vec::new();
     let ms: Vec<Vec<&str>> = re
@@ -725,7 +727,7 @@ mod tests {
     /// gives of each text.
     #[test]
     fn used_failures_reads_as_gos() {
-        let nbsp = "the converter pa\u{a0}rse is used by ./b on the path testdata/export/ → import → pa\u{a0}rse, and ., which owns it, doesn't run it over testdata/export/, so x";
+        let nbsp = "the converter pa\u{a0}rse/rust is used by ./b on the path testdata/export/ → import → pa\u{a0}rse, and ., which owns it, doesn't run it over testdata/export/, so x";
         assert_eq!(
             used_failures(nbsp),
             (
@@ -740,7 +742,7 @@ mod tests {
                 Vec::new()
             )
         );
-        let vt = "the converter p\u{b}q is used by ./b on the path testdata/grid/ → p\u{b}q, and ., which owns it, runs it on the path testdata/grid/ → l1 → p\u{b}q, so x";
+        let vt = "the converter p\u{b}q/rust is used by ./b on the path testdata/grid/ → p\u{b}q, and ., which owns it, runs it on the path testdata/grid/ → l1 → p\u{b}q, so x";
         assert_eq!(
             used_failures(vt),
             (
@@ -755,7 +757,7 @@ mod tests {
                 Vec::new()
             )
         );
-        let accented = "the converter parse is used by ./b on the path testdata/exporté/ → parse, and ., which owns it, doesn't run it over testdata/exporté/, so x";
+        let accented = "the converter parse/rust is used by ./b on the path testdata/exporté/ → parse, and ., which owns it, doesn't run it over testdata/exporté/, so x";
         assert_eq!(
             used_failures(accented),
             (

@@ -1,6 +1,10 @@
 {
-  "format": 17,
+  "format": 18,
   "lang": "go",
+  "harness": "tutorial/step05",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "tutorial/step05",
   "rootPackage": true,

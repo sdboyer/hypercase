@@ -19,7 +19,7 @@ use super::{Corpus, Described, FindingsChange, Inputs, Matrix, Text, describe, m
 use crate::archive::{InputId, PASSED, TestId};
 use crate::internal::gitfs::{Repo, Tree};
 use crate::internal::root::{
-    self as introot, CorpusRoot, NestedError, SkippedError, parse_corpus_root,
+    self as introot, CorpusRoot, NestedError, UnwalkedError, parse_corpus_root,
 };
 use crate::internal::{bytepath, diff, registry, revmap};
 use crate::toolchain::{MANIFEST, ROOT, WORKSPACE};
@@ -391,11 +391,13 @@ impl Snapshot {
 /// from the top is `prefix`. Without one, it is found as a test finds it,
 /// at the last of `revs` that has a workspace there, each read from its
 /// tree in `trees`: the corpus root that the registry of the package in
-/// that directory records, or else the workspace root. A directory that
-/// hypercase skips is no package's, and has no registry: one with a
-/// registry file in it is refused, as strip refuses it. A corpus root that
-/// lies inside a workspace nested in the package's is refused, by
-/// [`CorpusRoot::within`]. `cmd` names the command, in what it says. The
+/// that directory records, or else the workspace root. A directory the
+/// walk of every reader doesn't go into has no registry a reader reads:
+/// one with a registry file in it is refused, as strip refuses it. A
+/// registry that records another harness than its directory is a nested
+/// project's, or a copy, and is left out, as the walk leaves it out. A
+/// corpus root that lies inside a workspace nested in the package's is
+/// refused, by [`CorpusRoot::within`]. `cmd` names the command, in what it says. The
 /// paths are bytes, as git names directories. Go: corpusRoot, whose root
 /// is the module root.
 pub(super) fn corpus_root(
@@ -428,14 +430,14 @@ pub(super) fn corpus_root(
         let rel = rel_to(module.as_bytes(), prefix);
         let pkg = std::str::from_utf8(&rel)
             .map_err(|_| introot::no_package_path(&rel))
-            .and_then(|rel| introot::package_of(sub.as_fs(), rel));
+            .and_then(introot::walked);
         let pkg = match pkg {
             Ok(pkg) => pkg,
             Err(err) => {
-                let Some(skipped) = err.find::<SkippedError>() else {
+                let Some(unwalked) = err.find::<UnwalkedError>() else {
                     return Err(err);
                 };
-                let (stray, ok) = registry::stray(sub.as_fs(), skipped);
+                let (stray, ok) = registry::stray(sub.as_fs(), unwalked);
                 let stray = path_join(&[&module, &stray]);
                 match ok {
                     Err(err) => {
@@ -446,7 +448,7 @@ pub(super) fn corpus_root(
                     }
                     Ok(true) => {
                         return Err(jenny::Error::new(format!(
-                            "{skipped}, so the current directory is no package's, and {stray} at {} is no registry a run writes or the {cmd} reads.\nName the corpus root with --root, relative to the current directory, or run the {cmd} from the directory of a package that registers it.",
+                            "{unwalked}, so the current directory is no package's, and {stray} at {} is no registry a run writes or the {cmd} reads.\nName the corpus root with --root, relative to the current directory, or run the {cmd} from the directory of a package that registers it.",
                             revs[i].name
                         )));
                     }
@@ -463,6 +465,9 @@ pub(super) fn corpus_root(
         })?;
         let h = registry::peek(&data)
             .map_err(|err| unreadable(cmd, &p, &revs[i], &registry::Refusal::Head(err)))?;
+        if !h.at(&pkg) {
+            return Ok(module.into_bytes());
+        }
         if let Err(err) = h.corpus_root.within(sub.as_fs())
             && let Some(nested) = err.find::<NestedError>()
         {

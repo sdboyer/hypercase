@@ -389,9 +389,9 @@ fn test_create_stale_registry() {
     std::fs::remove_file(join(&module, TEST_FILE)).expect("remove the test file");
     std::fs::create_dir(join(&module, "corp")).expect("make corp");
     let before = dirs(&module);
-    let stale = " is a registry, and its package holds no tests/*.rs file, tests/*/main.rs file or [[test]] path, so no test compares it with what the package registers.\n";
+    let stale = " is a registry, and its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file in its package's directory, so no test compares it with what the package registers.\n";
     let refused = format!(
-        "Create writes nothing until each is fixed. Each path is from the workspace root, {module}.\nDelete each registry in a package with no tests/*.rs file, tests/*/main.rs file or [[test]] path, or restore the package's tests."
+        "Create writes nothing until each is fixed. Each path is from the workspace root, {module}.\nDelete each registry whose test file patterns match no file, or restore its package's tests."
     );
     let ss = cells_sections();
     let corp = corpus_in(&module, "corp");
@@ -482,11 +482,13 @@ fn test_create_registries_disagree() {
 /// to the workspace root, such as sheets/, which is no registry, of this
 /// format or an older one. Create can't tell which corpus root a registry
 /// whose head it can't read records, so it names no update for one, as it
-/// does for one of the corpus root. One of the corpus root in a package
-/// with no tests is refused as that, whatever its body. Of another corpus
-/// root's registry, only the head's fields are read, so one of the
-/// previous format, in a package with or without tests, leaves create to
-/// write. Go: TestCreateUnreadableRegistry.
+/// does for one of the corpus root. One of the corpus root whose test file
+/// patterns match no file is refused as stale, whatever the rest of its
+/// body. One of the previous format records no patterns, so it is refused
+/// for its format, with or without tests. Of another corpus root's
+/// registry, only the head's fields are read, so one of the previous
+/// format, in a package with or without tests, leaves create to write. Go:
+/// TestCreateUnreadableRegistry.
 #[test]
 fn test_create_unreadable_registry() {
     let t = Temps::default();
@@ -508,7 +510,7 @@ fn test_create_unreadable_registry() {
     let rootless = format!(
         ", so Create can't tell which corpus root it records{refused}Fix or delete each registry whose corpus root can't be told."
     );
-    let untested = "Delete each registry in a package with no tests/*.rs file, tests/*/main.rs file or [[test]] path, or restore the package's tests.";
+    let untested = "Delete each registry whose test file patterns match no file, or restore its package's tests.";
     let bad_root = " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05";
     // The decoder's text is serde_json's, where Go's is encoding/json's
     // (unexpected end of JSON input). It ends at the last column.
@@ -520,11 +522,15 @@ fn test_create_unreadable_registry() {
     // none when create writes.
     let cases: Vec<(String, bool, String)> = vec![
         (old("corp"), true, format!("{old_why}{refused}{update}")),
+        (old("corp"), false, format!("{old_why}{refused}{update}")),
         (
-            old("corp"),
+            format!(
+                r#"{{"format": {}, "harness": "pkg", "testFiles": ["tests/[^.]*.rs"], "corpusRoot": "corp", "types": 7}}"#,
+                registry::FORMAT
+            ),
             false,
             format!(
-                " is a registry, and its package holds no tests/*.rs file, tests/*/main.rs file or [[test]] path, so no test compares it with what the package registers{refused}{untested}"
+                " is a registry, and its test file patterns, tests/[^.]*.rs, match no regular file in its package's directory, so no test compares it with what the package registers{refused}{untested}"
             ),
         ),
         (

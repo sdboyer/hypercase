@@ -2655,6 +2655,14 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
+        "Runner::refuse_other",
+        &[(
+            "error",
+            "{} is a {} registry, and a directory has one language's registry, so the run writes nothing. Move the package, or the {} harness, to a directory of its own.",
+            "a registry another language wrote, where the package's would go",
+        )],
+    ),
+    (
         "Runner::refuse_registries",
         &[
             (
@@ -2707,8 +2715,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "{} register the root-package check for {}. It runs once per corpus root. Register it in one package.",
-                "a root-package check registered twice",
+                "{}, each in a {l} registry, register the root-package check for {}. It runs once per corpus root in each language. Register it in one package of the language.",
+                "a root-package check registered twice in one language",
             ),
             (
                 "error",
@@ -2717,8 +2725,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{} each classify inputs by a predicate for the property {name}. A corpus root has one predicate per property, so an input's polarity is one fact. Give the predicate to one hypothesis, and let the others classify by statements.",
-                "a property two packages' hypotheses each give a predicate, in the root-package check",
+                "{}, each in a {l} registry, classify inputs by a predicate for the property {name}. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each. Give the predicate to one hypothesis, and let the others classify by statements.",
+                "a property two packages' hypotheses of one language each give a predicate, in the root-package check",
             ),
             (
                 "error",
@@ -2908,12 +2916,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "the converter {name} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, doesn't run it over testdata/{}/, so no package writes its cases of that corpus's inputs, which {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {owner} runs {name} over testdata/{}/ by that path, or {user} doesn't reach {name} from testdata/{}/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                 "a converter used from a corpus its owner doesn't run it over, in the root-package check",
             ),
             (
                 "error",
-                "the converter {name} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
+                "the converter {} is used by {user} on the path {}, and {owner}, which owns it, runs it on the path {}, so no package writes the cases of {name} that {user}'s cases past it are built through. A package that uses a converter reaches it from each corpus by the path the converter's owner does: either {user} reaches {name} from testdata/{}/ by {owner}'s path, or {owner} by {user}'s. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If they reach it alike already, a registry is stale: run {}, which rewrites the registry of every package with tests.",
                 "a converter used by a path other than its owner's, in the root-package check",
             ),
         ],
@@ -3028,8 +3036,13 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{err}, so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing. Move the package to a directory hypercase reads registries in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.",
-                "a package in a directory hypercase skips",
+                "{err}. The run writes nothing. Move the package to a directory hypercase registers packages in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.",
+                "a package in a directory where hypercase registers none",
+            ),
+            (
+                "error",
+                "reading {}: {}",
+                "the package's manifest, which can't be read for its test files",
             ),
             (
                 "error",

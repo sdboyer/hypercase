@@ -134,7 +134,7 @@ pub fn disagree(fact: &str, fix: &str) -> String {
 /// Why the run refuses a registry in a package with no tests. Go:
 /// untestedWhy.
 #[allow(dead_code)]
-pub const UNTESTED_WHY: &str = "its package holds no tests/*.rs file, tests/*/main.rs file or [[test]] path, so no test compares it with what the package registers";
+pub const UNTESTED_WHY: &str = "its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file in its package's directory, so no test compares it with what the package registers";
 
 /// What an update logs of the registries the run refuses, each given as
 /// its path, a colon and why. Go: updateRefusal.

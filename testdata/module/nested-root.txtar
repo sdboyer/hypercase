@@ -1,11 +1,12 @@
 A module whose package format records the corpus root cli/corpus, which lies
-inside the module at cli, nested in format's module.
+inside the module at cli, nested in format's module. Its registry records
+format as its harness's directory.
 -- in/module/go.mod --
 module example.com/sheets
 -- in/module/format/format_test.go --
 package format_test
 -- in/module/format/testdata/hypercase.json --
-{"corpusRoot": "cli/corpus"}
+{"harness": "format", "corpusRoot": "cli/corpus"}
 -- in/module/cli/go.mod --
 module example.com/sheets/cli
 -- in/module/cli/cli_test.go --
@@ -21,7 +22,7 @@ reads nested-corpus-root
 -- out/corpus-roots/go/registries.txt --
 format/testdata/hypercase.json records the corpus root "cli/corpus"
   the run: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
-  the readers: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
+  the readers of the module at .: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
 -- out/packages/go/dirs.txt --
 .
   in the module at .
@@ -53,7 +54,7 @@ module example.com/sheets/cli
 -- perturbation/nested-module/go/in/module/inner/format/format_test.go --
 package format_test
 -- perturbation/nested-module/go/in/module/inner/format/testdata/hypercase.json --
-{"corpusRoot": "cli/corpus"}
+{"harness": "format", "corpusRoot": "cli/corpus"}
 -- perturbation/nested-module/go/in/module/inner/go.mod --
 module example.com/sheets/inner
 -- perturbation/nested-module/go/delete --
@@ -68,9 +69,10 @@ registries.txt
 passed
 reads nested-corpus-root
 -- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
+inner/format/testdata/hypercase.json records the harness format, and the readers of the module at . find it in inner/format, so they leave it out
 inner/format/testdata/hypercase.json records the corpus root "cli/corpus"
   the run: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
-  the readers: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
+  the readers of the module at inner: refused: the corpus root cli/corpus lies inside the module at cli, nested in the module the corpus root is relative to
 -- perturbation/nested-module/go/out/packages/go/dirs.txt --
 .
   in the module at .

@@ -37,8 +37,8 @@ use crate::stages::{
 use crate::suite::{RegisteredConverter, RegisteredType, Test, own_gaps, test_id};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
-    LATER_UPDATES, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND,
-    UPDATE_RUNS, WORKSPACE,
+    LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE,
+    TEST_COMMAND, UPDATE_RUNS, WORKSPACE,
 };
 use crate::{Registration, RunResult, records};
 
@@ -86,14 +86,19 @@ use crate::{Registration, RunResult, records};
 /// written. An update passes over a temp file too, since another package's
 /// write may be in flight there.
 ///
-/// The package's registry is `testdata/hypercase.json` in its directory,
-/// and the report, the view, hypercase strip and the root-package check
-/// skip some directories when they look for one. So it refuses, and writes
-/// nothing for, a package in a directory they skip: in or below a
-/// directory that [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names,
-/// inside the package's workspace. It refuses a corpus root inside a
-/// workspace nested in the package's too, as [`root`](crate::root())
-/// says.
+/// The package's registry is `testdata/hypercase.json` in its directory.
+/// It records the directory, and the patterns of the package's test files,
+/// so that the report, the view, hypercase strip and the root-package
+/// check, in any language, find it and tell whether it is stale without
+/// knowing Cargo. So it refuses, and writes nothing for, a package in a
+/// directory where it registers none: in or below a directory that
+/// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, or one whose
+/// name starts with one of
+/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES), or a nested
+/// workspace, inside the package's workspace. It refuses a corpus root
+/// inside a workspace nested in the package's too, as
+/// [`root`](crate::root()) says, and to write over the registry of another
+/// language's hypercase, since a directory has one language's registry.
 pub fn main(registration: impl FnOnce() -> Registration) -> ! {
     #[cfg(feature = "testkit")]
     crate::testkit::init();
@@ -223,6 +228,10 @@ pub(crate) struct Runner {
     pub(crate) pkg: Pkg,
     /// The package's directory, on disk.
     pub(crate) pkg_dir: String,
+    /// The patterns of the package's test files, as its registry records
+    /// them, by [`introot::test_files`] of its manifest. Go: the one
+    /// pattern, root.TestFiles.
+    pub(crate) test_files: Vec<String>,
     pub(crate) root: CorpusRoot,
     /// The corpus root's directory, on disk.
     pub(crate) corpus_root: String,
@@ -492,13 +501,25 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         Ok(p) => p,
         Err(err) => {
             t.error(format_args!(
-                "{err}, so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing.\nMove the package to a directory hypercase reads registries in, or make its directory {}.",
+                "{err}. The run writes nothing.\nMove the package to a directory hypercase registers packages in, or make its directory {}.",
                 OWN_ROOT.rust
             ));
             return None;
         }
     };
     r.pkg_dir = r.abs(r.pkg.dir());
+    let manifest = jenny::fs::join(&[&r.pkg_dir, MANIFEST.rust]);
+    r.test_files = match osfs::read_file(&manifest) {
+        Ok(data) => introot::test_files(&data),
+        Err(err) if err.is_not_exist() => introot::test_files(b""),
+        Err(err) => {
+            t.error(format_args!("reading {}: {}", r.rel(&manifest), err));
+            return None;
+        }
+    };
+    if r.refuse_other(t) {
+        return None;
+    }
     if r.root_package && r.root == CorpusRoot::workspace_root() && r.pkg.dir() != "." {
         t.error(format_args!(
             "the package registers the root-package check for the {} corpus, and is not the {} root package, {}.\nRegister hypercase.RootPackage() in the {} root package, or pass this package's corpus root with hypercase.Root.",
@@ -811,7 +832,7 @@ impl Runner {
         for e in errs {
             let reg = e.path();
             match &e.why {
-                registry::Refusal::NoTests => t.error(format_args!(
+                registry::Refusal::Stale(_) => t.error(format_args!(
                     "{reg} is a registry, and {}.\nDelete it, or restore the package's tests.",
                     e.why
                 )),

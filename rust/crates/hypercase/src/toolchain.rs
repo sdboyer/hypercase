@@ -91,34 +91,19 @@ pub const NAMED_WORKSPACE: Fact = Fact {
     rust: "Cargo workspace",
 };
 
-/// What a package has when it has tests, in words, each kind of it: the
-/// registry of a package without one records what no test runs. The rule
-/// is a file of [`TESTS_DIR`] whose name ends in [`TEST_SOURCE`], or a
-/// directory of it with a [`TEST_MAIN`], either with a name that starts
-/// with none of [`SKIPPED_TEST_PREFIXES`], or a file a [`TEST_TABLE`]
-/// names.
-pub const TEST_FILE: Fact = Fact {
-    go: "_test.go file",
-    rust: "tests/*.rs file, tests/*/main.rs file or [[test]] path",
+/// The patterns of a package's test files, relative to its directory, in
+/// the syntax of Go's path.Match, as a run's registry records them, so
+/// that a reader, which knows no toolchain, tells a stale registry, none
+/// of whose patterns matches a regular file. Go's is each file whose name
+/// ends in _test.go, but those the go command ignores. Rust's are each
+/// file of the package's tests directory whose name ends in .rs, and each
+/// main.rs of a directory of it, whose names don't start with a dot, as
+/// Cargo makes a test target of each, beside which a registry records the
+/// path each [`TEST_TABLE`] gives.
+pub const TEST_FILES: ListFact = ListFact {
+    go: &["[^._]*_test.go"],
+    rust: &["tests/[^.]*.rs", "tests/[^.]*/main.rs"],
 };
-
-/// The directory of a package whose files, and the [`TEST_MAIN`] files of
-/// whose directories, are its test targets, beside those its manifest's
-/// [`TEST_TABLE`] names. Go has none: a test file sits beside the
-/// package's other files.
-pub const TESTS_DIR: &str = "tests";
-
-/// The end of the name of a test target's file in [`TESTS_DIR`] here. Go's
-/// test file's name ends so.
-pub const TEST_SOURCE: Fact = Fact {
-    go: "_test.go",
-    rust: ".rs",
-};
-
-/// The file that makes a directory of [`TESTS_DIR`] a test target of its
-/// own, which Cargo builds from that file and the directory's others. Go
-/// has none.
-pub const TEST_MAIN: &str = "main.rs";
 
 /// The array of tables of a [`MANIFEST`] that names its test targets, each
 /// a `[[test]]` table, whose [`TEST_PATH`] key gives the target's file,
@@ -128,37 +113,24 @@ pub const TEST_TABLE: &str = "test";
 /// The key of a [`TEST_TABLE`] that gives its target's file.
 pub const TEST_PATH: &str = "path";
 
-/// The names of the directories that hypercase skips, beside nested
-/// workspaces, when it looks for packages under the root: no package is in
-/// one or below one, so none has a registry there. Go's are the
-/// directories go test ./... skips. cargo test --workspace runs a member
-/// wherever it is, so Rust's are the directories of hypercase's own files
+/// The names of the directories where a run registers no package, in one
+/// or below one, beside nested workspaces: it refuses a package there, and
+/// writes nothing. Go's are the directories go test ./... skips. cargo test
+/// --workspace runs a member wherever it is, so Rust's are the directories
+/// of hypercase's own files, which the readers of registries don't walk,
 /// and of Cargo's build output.
 pub const IGNORED_DIRS: ListFact = ListFact {
     go: &["testdata", "vendor"],
     rust: &["testdata", "target"],
 };
 
-/// The starts of the names of the directories that hypercase skips, beside
-/// [`IGNORED_DIRS`] and nested workspaces, when it looks for packages under
-/// the root. Go's are those go test ./... skips, and a corpus's listing
+/// The starts of the names of the directories where a run registers no
+/// package, in one or below one, beside [`IGNORED_DIRS`] and nested
+/// workspaces. Go's are those go test ./... skips, and a corpus's listing
 /// passes over the same names in both ports. cargo test --workspace runs a
-/// member whatever its directory's name, so Rust's are none.
+/// member whatever its directory's name, so Rust's is the start of those
+/// the readers of registries don't walk.
 pub const IGNORED_PREFIXES: ListFact = ListFact {
-    go: &[".", "_"],
-    rust: &[],
-};
-
-/// The starts of the names that the toolchain skips among a package's test
-/// sources: a file of [`TESTS_DIR`], or a directory of it, whose name
-/// starts with one is no test target, as in Go a `_test.go` file whose
-/// name does is none. Go's are [`IGNORED_PREFIXES`]' Go side, since the go
-/// command skips a name that starts with one of them both among a module's
-/// directories and among a package's files. The two part in Rust: cargo
-/// test --workspace runs a member whatever its directory's name, but Cargo
-/// makes no test target of a name in a package's tests directory that
-/// starts with a dot.
-pub const SKIPPED_TEST_PREFIXES: ListFact = ListFact {
     go: &[".", "_"],
     rust: &["."],
 };
@@ -173,9 +145,9 @@ pub const NESTED_WHY: Fact = Fact {
 };
 
 /// What a directory below the root needs to be the root of its own, so
-/// that a package in it is no longer below a directory that the readers of
-/// registries skip, as a refusal of such a package tells a person. No transcript
-/// of Go's names it.
+/// that a package in it is no longer below a directory where a run
+/// registers no package, as a refusal of such a package tells a person. No
+/// transcript of Go's names it.
 pub const OWN_ROOT: Fact = Fact {
     go: "a module of its own, with a go.mod",
     rust: "a workspace of its own, with a workspace table in its Cargo.toml",

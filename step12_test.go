@@ -635,7 +635,7 @@ func TestHypothesisShared(t *testing.T) {
 	s.passes(r)
 	s.contains(r, "--- SKIP: TestCorpus/checks/loops")
 	s.same("b/testdata/checks/loops.txt", loops)
-	s.fails(s.normal("hyp"), "the hypothesis circular in . and the hypothesis loops in ./b each classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements.")
+	s.fails(s.normal("hyp"), "the hypothesis circular in . and the hypothesis loops in ./b, each in a go registry, classify inputs by a predicate for the property circular. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each.\nGive the predicate to one hypothesis, and let the others classify by statements.")
 	s.passes(s.run("b", "hyp-b-other-description", true))
 	s.fails(s.normal("hyp"), "the property circular has two different entries:\n  .: \"Some cell refers back to itself, directly or through other cells.\"\n  ./b: \"A loop.\"")
 	s.done()

@@ -14,7 +14,7 @@ import (
 // rangesModule returns a module as module does, with the archives as they
 // are given: a case holds the inputs file it is given, or none.
 func rangesModule(archives map[string]string) map[string]string {
-	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "testdata/hypercase.json": string(moduleRegistry().Marshal())}
+	files := map[string]string{"go.mod": "module example.com/m\n\ngo 1.27\n", "m_test.go": "package m\n", "testdata/hypercase.json": regAt(".", moduleRegistry())}
 	for name, data := range archives {
 		files["testdata/sheet/"+name+".txtar"] = data
 	}

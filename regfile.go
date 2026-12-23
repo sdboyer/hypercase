@@ -15,12 +15,15 @@ import (
 	"github.com/sdboyer/hypercase/internal/diff"
 	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
+	introot "github.com/sdboyer/hypercase/internal/root"
 )
 
 // ownRegistry is what the package registered, as its registry records it.
 func (r *runner) ownRegistry() registry.Registry {
 	g := registry.Registry{
 		Lang:        lang.Go,
+		Harness:     r.pkg,
+		TestFiles:   []string{introot.TestFiles},
 		UpdateVar:   r.updateVar,
 		CorpusRoot:  r.root,
 		RootPackage: r.rootPackage,
@@ -136,6 +139,26 @@ func goTypeName(t reflect.Type) string {
 		return "[]" + goTypeName(t.Elem())
 	}
 	return t.String()
+}
+
+// refuseOther reports whether the package's registry, testdata/
+// hypercase.json, is another language's hypercase's, and fails the run if
+// so: a directory has one language's registry, so the run writes
+// nothing. A registry that is missing, or that can't be read, is
+// checkRegistry's to report.
+func (r *runner) refuseOther(t *testing.T) bool {
+	t.Helper()
+	p := r.abs(registry.PathOf(r.pkg))
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return false
+	}
+	h, err := registry.Peek(data)
+	if err != nil || h.Lang == "" || h.Lang == lang.Go {
+		return false
+	}
+	t.Errorf("%s is a %s registry, and a directory has one language's registry, so the run writes nothing.\nMove the package, or the %s harness, to a directory of its own.", r.rel(p), h.Lang, h.Lang)
+	return true
 }
 
 // checkRegistry compares the package's registry, testdata/hypercase.json,

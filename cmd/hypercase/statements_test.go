@@ -76,20 +76,20 @@ func TestPageStatements(t *testing.T) {
 			Types: []registry.Type{csv, sheet}, Converters: []registry.Converter{converter}, Suites: []registry.Suite{suite},
 		}
 		dir := map[bool]string{true: "", false: "unsupplied/"}[supplied]
-		files[dir+"testdata/hypercase.json"] = string(reg.Marshal())
+		files[dir+"testdata/hypercase.json"] = regAt(map[bool]string{true: ".", false: "unsupplied"}[supplied], reg)
 	}
 	// A test whose error.txt only A declares, where only A's registry
 	// records Positions supplied.
 	moved := func(positions bool, outputs ...registry.Output) string {
-		return string(registry.Registry{
+		return regAt("moved", registry.Registry{
 			Lang:      lang.Go,
 			UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: mustRoot("."), Positions: positions, Types: []registry.Type{sheet},
 			Suites: []registry.Suite{{Name: "moved", Description: "Runs a moved suite.", Consumes: sheet.GoType, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false), Outputs: outputs}},
-		}.Marshal())
+		})
 	}
 	stay := registry.Output{Pattern: "stay.txt", Description: "An output.", Inputs: registry.InputsFunc}
 	atA := module(nil)
-	atA["testdata/hypercase.json"] = string(consuming(moduleRegistry(), sheet.GoType).Marshal())
+	atA["testdata/hypercase.json"] = regAt(".", consuming(moduleRegistry(), sheet.GoType))
 	atA["moved/x_test.go"] = files["moved/x_test.go"]
 	atA["moved/testdata/hypercase.json"] = moved(true, registry.Output{Pattern: "error.txt", Description: "An output.", Inputs: registry.InputsPositions}, stay)
 	files["moved/testdata/hypercase.json"] = moved(false, stay)
@@ -157,9 +157,9 @@ func TestInputLinesKept(t *testing.T) {
 			"m_test.go":                 "package m\n",
 			"p/x_test.go":               "package p\n",
 			"q/x_test.go":               "package q\n",
-			"testdata/hypercase.json":   string(consuming(supplied, "example.com/m.Sheet").Marshal()),
-			"p/testdata/hypercase.json": string(consuming(unsupplied, "example.com/m.Sheet").Marshal()),
-			"q/testdata/hypercase.json": string(converter.Marshal()),
+			"testdata/hypercase.json":   regAt(".", consuming(supplied, "example.com/m.Sheet")),
+			"p/testdata/hypercase.json": regAt("p", consuming(unsupplied, "example.com/m.Sheet")),
+			"q/testdata/hypercase.json": regAt("q", converter),
 			"testdata/csv/product.txtar": "A CSV.\n-- in/csv/data --\na\n" + caseOf("", "import", "passed", nil, revmap.File{Path: "via/import/go/sheet/A1"}) +
 				"-- via/import/go/sheet/A1 --\n" + v,
 		}

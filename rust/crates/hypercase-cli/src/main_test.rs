@@ -17,9 +17,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use hypercase::archive::{self, InputId, Member, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite};
-use hypercase::internal::root::{CorpusRoot, parse_corpus_root};
+use hypercase::internal::root::{CorpusRoot, parse_corpus_root, parse_pkg};
 use hypercase::internal::{diff, osfs, revmap};
-use hypercase::toolchain::{LANG, MANIFEST};
+use hypercase::toolchain::{LANG, MANIFEST, TEST_FILES};
 use jenny::fs;
 
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
@@ -99,7 +99,7 @@ pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
         (
             "testdata/hypercase.json".to_owned(),
-            marshal(&module_registry()),
+            reg_at(".", &module_registry()),
         ),
     ]);
     with_tests(&mut files, ".");
@@ -107,6 +107,25 @@ pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
         files.insert(format!("testdata/sheet/{name}.txtar"), mapped(data));
     }
     files
+}
+
+/// The registry `r`, as the update of the package in `dir` writes it: with
+/// its harness, `dir`, and its test file patterns, Rust's, which
+/// [`with_tests`] gives a file of. Go: regAt.
+pub(crate) fn reg_at(dir: &str, r: &Registry) -> String {
+    let mut r = r.clone();
+    r.harness = parse_pkg(dir).unwrap_or_else(|err| panic!("{err}"));
+    r.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
+    marshal(&r)
+}
+
+/// Why a reader refuses a stale registry of Rust's, whose test file
+/// patterns, as [`reg_at`] records them, match no file.
+pub(crate) fn stale_why() -> String {
+    format!(
+        "its test file patterns, {}, match no regular file in its package's directory, so no test compares it with what the package registers",
+        TEST_FILES.rust.join(" and ")
+    )
 }
 
 /// A registry's file, as Go's string(r.Marshal()).
@@ -492,8 +511,8 @@ fn test_markdown_no_change() {
     // normalized says, in short.
     golden(
         "nochange.md",
-        &md.replace(&c[0][..12], "4ad73d0d23ec")
-            .replace(&c[1][..12], "59bb040b59ee"),
+        &md.replace(&c[0][..12], "85389d151b57")
+            .replace(&c[1][..12], "8285ba5201a4"),
     );
 }
 

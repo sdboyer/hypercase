@@ -17,7 +17,7 @@ func findingsModule(checks []registry.Check, findings map[string]string) map[str
 	reg := moduleRegistry()
 	reg.Checks = checks
 	files := module(nil)
-	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["testdata/hypercase.json"] = regAt(".", reg)
 	for name, data := range findings {
 		files["testdata/checks/"+name+".txt"] = data
 	}
@@ -147,7 +147,7 @@ func TestFindingsProblems(t *testing.T) {
 	pkg.Checks = []registry.Check{check("shared")}
 	for i, files := range []map[string]string{a, b} {
 		files["p/x_test.go"] = "package p\n"
-		files["p/testdata/hypercase.json"] = string(pkg.Marshal())
+		files["p/testdata/hypercase.json"] = regAt("p", pkg)
 		files["p/testdata/checks/shared.txt"] = []string{"p\n", "p\np 2\n"}[i]
 	}
 	g := gittest.New(t)

@@ -1105,10 +1105,10 @@ func (tp topology) refusals() []usedRefusal {
 }
 
 // usedFailure is the first line of a failure of the root-package check over
-// a converter a package uses: the converter, the user, the user's path and
-// its corpus, the owner, and the corpus the owner doesn't run the converter
-// over, or the owner's path.
-var usedFailure = regexp.MustCompile(`the converter (\S+) is used by (\S+) on the path (testdata/(\w+)/(?: → \S+)*), and (\S+), which owns it, (?:doesn't run it over testdata/(\w+)/|runs it on the path (testdata/\w+/(?: → \S+)*)), so `)
+// a converter a package uses: the converter's name, before its language,
+// the user, the user's path and its corpus, the owner, and the corpus the
+// owner doesn't run the converter over, or the owner's path.
+var usedFailure = regexp.MustCompile(`the converter (\S+)/go is used by (\S+) on the path (testdata/(\w+)/(?: → \S+)*), and (\S+), which owns it, (?:doesn't run it over testdata/(\w+)/|runs it on the path (testdata/\w+/(?: → \S+)*)), so `)
 
 // usedFailures reads the root-package check's failures over converters
 // packages use in out, each as a usedRefusal, sorted, and fails where one
@@ -1271,7 +1271,7 @@ func TestTopologyUsedPathLeft(t *testing.T) {
 	}
 	s, _ := tp.sandbox(t)
 	r := s.normal(tp.registration('a'))
-	s.fails(r, "the converter l2 is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cases of that corpus's inputs, which ./c's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.")
+	s.fails(r, "the converter l2/go is used by ./c on the path testdata/top0/ → l1 → l2, and ., which owns it, doesn't run it over testdata/top0/, so no package writes its cases of that corpus's inputs, which ./c's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs l2 over testdata/top0/ by that path, or ./c doesn't reach l2 from testdata/top0/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.")
 	if n := strings.Count(r.out, " is used by "); n != 1 {
 		t.Errorf("the root-package check fails %d times on used converters, and should fail once", n)
 	}
@@ -1329,7 +1329,7 @@ func TestUsedPathWayClosesCycle(t *testing.T) {
 	s.passes(s.run("b", "cycle-b", true))
 	s.passes(s.update("cycle-a"))
 	r := s.normal("cycle-a")
-	s.fails(r, "the converter l3 is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.")
+	s.fails(r, "the converter l3/go is used by ./b on the path testdata/top1/ → l2b → l3, and ., which owns it, doesn't run it over testdata/top1/, so no package writes its cases of that corpus's inputs, which ./b's cases past it are built through.\nA package that uses a converter reaches it from each corpus by the path the converter's owner does: either . runs l3 over testdata/top1/ by that path, or ./b doesn't reach l3 from testdata/top1/. Making a way true may need other registrations to change, such as a converter that would then close a cycle or give a type a second path. If one holds already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 go test ./..., which rewrites the registry of every package with tests.")
 	if n := strings.Count(r.out, " is used by "); n != 1 {
 		t.Errorf("the root-package check fails %d times on used converters, and should fail once", n)
 	}

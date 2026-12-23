@@ -390,7 +390,7 @@ func TestViewCorpusDirRefused(t *testing.T) {
 		g.Write(map[string]string{
 			"go.mod":                          "module example.com/m\n\ngo 1.27\n",
 			"m_test.go":                       "package m\n",
-			"testdata/hypercase.json":         string(reg.Marshal()),
+			"testdata/hypercase.json":         regAt(".", reg),
 			"testdata/" + tt.dir + "/x.txtar": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
 		})
 		fails(t, g, "", 1, []string{"view"}, "hypercase view: testdata/hypercase.json at the working tree can't be read: "+tt.want)
@@ -466,7 +466,7 @@ func oddModule(t *testing.T) *gittest.Repo {
 		"no-outcome": "An input whose case has a file and no outcome file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/stdout.txt --\n1\n",
 		"idle":       "An input the probe skipped, with an inputs file.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/inputs --\n",
 	})
-	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["testdata/hypercase.json"] = regAt(".", reg)
 	g := gittest.New(t)
 	g.Write(files)
 	return g
@@ -566,9 +566,9 @@ func TestViewOneTypeTwoCorpora(t *testing.T) {
 	other.Types = []registry.Type{{Dir: "sheet2", Description: "Another sheet.", GoType: oddSheet, Perturbations: []registry.Perturbation{}}}
 	other.Suites = []registry.Suite{{Name: "count", Description: "Counts.", Consumes: oddSheet, Corpora: []string{"sheet2"}, Paths: []registry.Path{{Corpus: "sheet2", Converters: []string{}}}, Probe: new(false), Outputs: []registry.Output{}}}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
-	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["testdata/hypercase.json"] = regAt(".", reg)
 	files["b/x_test.go"] = "package b\n"
-	files["b/testdata/hypercase.json"] = string(other.Marshal())
+	files["b/testdata/hypercase.json"] = regAt("b", other)
 	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\n1\n-- out/count/go/outcome --\npassed\n")
 	g := gittest.New(t)
 	g.Write(files)
@@ -915,9 +915,9 @@ func TestViewUsedConverter(t *testing.T) {
 		used("sheet2", "convert"),
 	}
 	files := module(map[string]string{"one": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/resolve/go/outcome --\npassed\n"})
-	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["testdata/hypercase.json"] = regAt(".", reg)
 	files["b/x_test.go"] = "package b\n"
-	files["b/testdata/hypercase.json"] = string(other.Marshal())
+	files["b/testdata/hypercase.json"] = regAt("b", other)
 	files["testdata/sheet2/two.txtar"] = mapped("Another sheet.\n-- in/sheet2/A1 --\nx\n-- out/convert/go/error.txt --\nno\n-- out/convert/go/outcome --\npassed\n-- out/resolve/go/outcome --\nstopped convert\n")
 	g := gittest.New(t)
 	g.Write(files)

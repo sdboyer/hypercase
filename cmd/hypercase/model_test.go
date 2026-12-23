@@ -25,7 +25,7 @@ func TestPageStates(t *testing.T) {
 	files := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n" +
 		"-- out/calc/go/outcome --\npassed div-zero\n-- out/evaluate/go/outcome --\nstopped resolve\n-- out/format/go/outcome --\nskipped no formulas\n" +
 		"-- out/parse/go/error.txt --\nruntime error: index out of range\n-- out/parse/go/outcome --\npanicked\n-- out/resolve/go/outcome --\nfailed\ncodes S201 S202\n"})
-	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["testdata/hypercase.json"] = regAt(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	_, cases := matrixRow(t, ok(t, g, "", "report", c[0], c[1]), "sheet", "sheet/x")
@@ -75,7 +75,7 @@ func TestPageRows(t *testing.T) {
 			"-- variant/one/about --\nA1 is 1 again.\n-- variant/one/in/sheet/B1 --\n1\n" + out(archive.VariantID("one")),
 		"x-and": "Another input.\n-- in/sheet/A1 --\n1\n" + out(archive.InputID{}),
 	})
-	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["testdata/hypercase.json"] = regAt(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -100,7 +100,7 @@ func TestTwoCorpora(t *testing.T) {
 	reg := moduleRegistry()
 	reg.Suites = append(reg.Suites, registry.Suite{Name: "export", Description: "Exports a CSV.", Consumes: registry.RawInput, Corpora: []string{"csv"}, Paths: []registry.Path{{Corpus: "csv"}}, Probe: new(false)})
 	a := module(map[string]string{"x": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"})
-	a["testdata/hypercase.json"] = string(reg.Marshal())
+	a["testdata/hypercase.json"] = regAt(".", reg)
 	a["testdata/csv/x.txtar"] = mapped("A CSV.\n-- in/csv/x.csv --\n1\n-- out/export/go/outcome --\npassed\n")
 	b := module(map[string]string{"x": "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\nfailed\n"})
 	b["testdata/hypercase.json"] = a["testdata/hypercase.json"]
@@ -130,7 +130,7 @@ func TestTwoRoots(t *testing.T) {
 		reg.Suites = []registry.Suite{{Name: "calc", Description: desc, Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}
 		return map[string]string{
 			dir + "/x_test.go":                 "package " + dir + "\n",
-			dir + "/testdata/hypercase.json":   string(reg.Marshal()),
+			dir + "/testdata/hypercase.json":   regAt(dir, reg),
 			dir + "/testdata/sheet/" + archive: mapped("An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"),
 		}
 	}
@@ -202,7 +202,7 @@ func TestProblems(t *testing.T) {
 			"-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n" +
 			"-- perturbation/t/go/in/sheet/A1 --\n2\n-- perturbation/t/go/out/calc/go/outcome --\npassed\n-- perturbation/t/go/about --\nNo.\n",
 	})
-	files["testdata/hypercase.json"] = string(reg.Marshal())
+	files["testdata/hypercase.json"] = regAt(".", reg)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -398,9 +398,9 @@ func TestPageDescriptions(t *testing.T) {
 		"gone": "An input only a has.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n" +
 			"-- variant/w/about --\nA variant only a has.\n-- variant/w/in/sheet/A1 --\n2\n-- variant/w/out/calc/go/outcome --\npassed\n",
 	})
-	a["testdata/hypercase.json"] = string(ra.Marshal())
+	a["testdata/hypercase.json"] = regAt(".", ra)
 	b := module(map[string]string{"kept": strings.ReplaceAll(kept, "%s", "b")})
-	b["testdata/hypercase.json"] = string(rb.Marshal())
+	b["testdata/hypercase.json"] = regAt(".", rb)
 	g := gittest.New(t)
 	c := revisions(t, g, a, b)
 	page := ok(t, g, "", "report", c[0], c[1])
@@ -442,7 +442,7 @@ func TestPageProducts(t *testing.T) {
 	ra := productRegistry()
 	ra.Converters[0].ProductFiles = append(ra.Converters[0].ProductFiles, registry.Output{Pattern: "notes/*", Description: "A note, only at a.", Inputs: registry.InputsFunc})
 	a := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "4")})
-	a["testdata/hypercase.json"] = string(ra.Marshal())
+	a["testdata/hypercase.json"] = regAt(".", ra)
 	b := productModule(map[string]string{"x": strings.ReplaceAll(x, "V", "5")})
 	b["testdata/sheet/y.txtar"] = mapped("A sheet.\n-- in/sheet/A1 --\n1\n-- via/import/go/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n")
 	g := gittest.New(t)

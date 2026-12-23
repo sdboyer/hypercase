@@ -1,11 +1,12 @@
 // Package root says where hypercase's files are in a Go module: which
-// directory is a module root, which directories go test ./... looks in,
-// what a corpus root is, and the paths of the files under a package's
-// directory and under a corpus root. Each is defined here once, and every
-// reader and writer of those files uses it. A path it gives is a slash
-// path from the module root, which a caller joins to its base: the module
-// root's directory on disk, or its path in a revision's tree. It doesn't
-// import testing, so a command finds them the same way a test does.
+// directory is a module root, which directories the readers of registries
+// walk, which go test ./... looks in, what a corpus root is, and the paths
+// of the files under a package's directory and under a corpus root. Each
+// is defined here once, and every reader and writer of those files uses
+// it. A path it gives is a slash path from the module root, which a caller
+// joins to its base: the module root's directory on disk, or its path in a
+// revision's tree. It doesn't import testing, so a command finds them the
+// same way a test does.
 package root
 
 import (
@@ -83,6 +84,11 @@ func Ignored(name string) bool {
 	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_")
 }
 
+// TestFiles is the pattern of a Go package's test files, relative to its
+// directory, in the syntax of path.Match, as a Go run's registry records
+// it: each file whose name ends in _test.go, but those Go ignores.
+const TestFiles = "[^._]*_test.go"
+
 // skipped says why go test ./..., run at the module root, skips a
 // directory of this name below it, or "" where it doesn't.
 func skipped(name string) string {
@@ -121,11 +127,36 @@ func LockIn(dir string) string { return filepath.Join(dir, filepath.FromSlash(lo
 // lockRel is a corpus root's lock, relative to the corpus root.
 const lockRel = testdata + "/" + archive.LockFile
 
-// A Pkg is a package's directory: one that go test ./..., run at the
-// module root, looks in, whether or not it has Go files. Only
-// [Packages] and [PackageOf] make one.
+// A Pkg is a package's directory: the directory of a registry's
+// testdata/, which the registry records as its harness's path, whether
+// or not it has Go files. Only [Packages], [PackageOf], [Walked],
+// [ParsePkg] and decoding make one. The zero Pkg is none.
 type Pkg struct {
 	dir string // a slash path from the module root, "." for the root package
+}
+
+// ParsePkg returns the package directory s, a slash path from the module
+// root that fs.ValidPath accepts, or why it is none.
+func ParsePkg(s string) (Pkg, error) {
+	if !fs.ValidPath(s) {
+		return Pkg{}, fmt.Errorf("%q is no slash path from the module root, such as internal/registry", s)
+	}
+	return Pkg{dir: s}, nil
+}
+
+// MarshalText returns the package's directory, a slash path from the
+// module root.
+func (p Pkg) MarshalText() ([]byte, error) { return []byte(p.dir), nil }
+
+// UnmarshalText sets p to the package directory text names, by
+// [ParsePkg], and refuses text that names none.
+func (p *Pkg) UnmarshalText(text []byte) error {
+	q, err := ParsePkg(string(text))
+	if err != nil {
+		return err
+	}
+	*p = q
+	return nil
 }
 
 // Dir returns the package's directory, a slash path from the module root:
@@ -140,10 +171,15 @@ func (p Pkg) Testdata() string { return path.Join(p.dir, testdata) }
 // testdata/checks/, a slash path from the module root.
 func (p Pkg) Findings() string { return path.Join(p.dir, testdata, archive.ChecksDir) }
 
-// Packages returns the package directories of the module whose root is
-// fsys's root, in lexical order: every directory under the module root
-// but those named testdata or vendor, those whose names start with . or _,
-// and nested modules. It follows no symbolic link.
+// Packages returns the directories of the module whose root is fsys's
+// root where a registry may sit, in lexical order: every directory under
+// the module root but those named testdata and those whose names start
+// with ., whatever language's toolchain runs tests there. It is the walk
+// of every reader of registries, which knows no language: it goes into
+// the directories a toolchain skips, such as vendor, nested modules and
+// build output, where a registry that records another path than its own
+// is a nested project's or a copy, which the reader leaves out. It
+// follows no symbolic link.
 func Packages(fsys fs.FS) ([]Pkg, error) {
 	var pkgs []Pkg
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
@@ -153,7 +189,7 @@ func Packages(fsys fs.FS) ([]Pkg, error) {
 		if !d.IsDir() {
 			return nil
 		}
-		if p != "." && (skipped(d.Name()) != "" || IsModule(fsys, p)) {
+		if p != "." && unwalked(d.Name()) != "" {
 			return fs.SkipDir
 		}
 		pkgs = append(pkgs, Pkg{dir: p})
@@ -162,17 +198,63 @@ func Packages(fsys fs.FS) ([]Pkg, error) {
 	return pkgs, err
 }
 
-// A SkippedError is a directory that go test ./..., run at the module
-// root, doesn't look in, so [Packages] leaves it out.
-type SkippedError struct {
+// unwalked says why [Packages] doesn't go into a directory of this name
+// below the module root, or "" where it does.
+func unwalked(name string) string {
+	switch {
+	case name == testdata:
+		return "it skips each directory named testdata"
+	case strings.HasPrefix(name, "."):
+		return "it skips each directory whose name starts with ."
+	}
+	return ""
+}
+
+// An UnwalkedError is a directory that [Packages] doesn't go into, so no
+// reader of registries reads one there.
+type UnwalkedError struct {
 	Dir  string // the directory, a slash path from the module root
-	Skip string // the directory go test ./... skips: Dir, or one above it
+	Skip string // the directory the walk skips: Dir, or one above it
 	Why  string // why it skips Skip
 }
 
 // Testdata returns the testdata/ a package in the directory would have, a
 // slash path from the module root.
-func (e *SkippedError) Testdata() string { return path.Join(e.Dir, testdata) }
+func (e *UnwalkedError) Testdata() string { return path.Join(e.Dir, testdata) }
+
+func (e *UnwalkedError) Error() string {
+	if e.Skip == e.Dir {
+		return fmt.Sprintf("hypercase reads no registry in %s: %s", e.Dir, e.Why)
+	}
+	return fmt.Sprintf("hypercase reads no registry in %s, or in %s below it: %s", e.Skip, e.Dir, e.Why)
+}
+
+// Walked returns the package directory dir, a slash path from the module
+// root, as [Packages] walks it, or an [*UnwalkedError] where the walk
+// doesn't go into it.
+func Walked(dir string) (Pkg, error) {
+	if !fs.ValidPath(dir) {
+		return Pkg{}, fmt.Errorf("%q is no slash path from the module root", dir)
+	}
+	if dir == "." {
+		return Pkg{dir: dir}, nil
+	}
+	elems := strings.Split(dir, "/")
+	for i, name := range elems {
+		if why := unwalked(name); why != "" {
+			return Pkg{}, &UnwalkedError{Dir: dir, Skip: strings.Join(elems[:i+1], "/"), Why: why}
+		}
+	}
+	return Pkg{dir: dir}, nil
+}
+
+// A SkippedError is a directory that go test ./..., run at the module
+// root, doesn't look in, so [PackageOf] refuses it as a package's.
+type SkippedError struct {
+	Dir  string // the directory, a slash path from the module root
+	Skip string // the directory go test ./... skips: Dir, or one above it
+	Why  string // why it skips Skip
+}
 
 func (e *SkippedError) Error() string {
 	if e.Skip == e.Dir {
@@ -183,7 +265,11 @@ func (e *SkippedError) Error() string {
 
 // PackageOf returns the package directory dir, a slash path from the root
 // of the module whose root is fsys's root, or a [*SkippedError] where go
-// test ./... doesn't look in it, by the rule [Packages] follows.
+// test ./... doesn't look in it: in or below a directory named testdata
+// or vendor, or one whose name starts with . or _, or a nested module.
+// [Packages] goes into each of those but testdata and those whose names
+// start with ., so it is a Go run's rule of where it registers, which no
+// reader applies.
 func PackageOf(fsys fs.FS, dir string) (Pkg, error) {
 	if !fs.ValidPath(dir) {
 		return Pkg{}, fmt.Errorf("%q is no slash path from the module root", dir)

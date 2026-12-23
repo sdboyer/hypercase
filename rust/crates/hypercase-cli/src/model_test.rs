@@ -11,8 +11,8 @@ use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::sheets;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, consuming, fails, golden, mapped, marshal, module, module_registry,
-    must_root, ok, revisions, suite, with_tests,
+    WORKSPACE_MANIFEST, consuming, fails, golden, mapped, module, module_registry, must_root, ok,
+    reg_at, revisions, suite, with_tests,
 };
 use crate::page_test::{
     change, corpus_type, flaw, groups, holds, lacks, matrix_row, perturbation, section,
@@ -38,7 +38,7 @@ fn test_page_states() {
             "-- out/parse/go/error.txt --\nruntime error: index out of range\n-- out/parse/go/outcome --\npanicked\n-- out/resolve/go/outcome --\nfailed\ncodes S201 S202\n",
         ),
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -113,7 +113,7 @@ fn test_page_rows() {
         out(&InputId::BASE)
     );
     let mut files = module(&[("x", &x), ("x-and", &x_and)]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -150,7 +150,7 @@ fn test_two_corpora() {
         "x",
         "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
-    a.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    a.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     a.insert(
         "testdata/csv/x.txtar".to_owned(),
         mapped("A CSV.\n-- in/csv/x.csv --\n1\n-- out/export/go/outcome --\npassed\n"),
@@ -188,7 +188,7 @@ fn test_two_roots() {
         reg.corpus_root = must_root(dir);
         reg.suites = vec![suite("calc", desc, "sheet")];
         let mut files = BTreeMap::from([
-            (format!("{dir}/testdata/hypercase.json"), marshal(&reg)),
+            (format!("{dir}/testdata/hypercase.json"), reg_at(dir, &reg)),
             (
                 format!("{dir}/testdata/sheet/{archive}"),
                 mapped("An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n"),
@@ -354,7 +354,7 @@ fn test_problems() {
             "-- perturbation/t/go/in/sheet/A1 --\n2\n-- perturbation/t/go/out/calc/go/outcome --\npassed\n-- perturbation/t/go/about --\nNo.\n",
         ),
     )]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     let g = Repo::new();
     let mut c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -573,8 +573,8 @@ fn test_page_large_diff() {
 /// commits, which the page shows whole and in short, and the Markdown in
 /// short.
 pub(crate) fn normalized(page: &str, a: &str, b: &str) -> String {
-    const GO_A: &str = "0998bdde81c0b00670ec3d1147ae5868ef639a56";
-    const GO_B: &str = "d09313d32b7193359489d8a9109ac176b8bde79e";
+    const GO_A: &str = "1ecfecfe20d814e3207dac4fee9c9eeb9a971d4e";
+    const GO_B: &str = "60778c3ad95ccbe39cb1cb81fbf409bcc726e951";
     page.replace(a, GO_A)
         .replace(b, GO_B)
         .replace(&a[..12], &GO_A[..12])
@@ -728,9 +728,9 @@ fn test_page_descriptions() {
             ),
         ),
     ]);
-    a.insert("testdata/hypercase.json".to_owned(), marshal(&ra));
+    a.insert("testdata/hypercase.json".to_owned(), reg_at(".", &ra));
     let mut b = module(&[("kept", &kept("b"))]);
-    b.insert("testdata/hypercase.json".to_owned(), marshal(&rb));
+    b.insert("testdata/hypercase.json".to_owned(), reg_at(".", &rb));
     let g = Repo::new();
     let c = revisions(&g, &[a, b]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -829,7 +829,7 @@ fn test_page_products() {
         .product_files
         .push(output("notes/*", "A note, only at a.", INPUTS_FUNC));
     let mut a = product_module(&[("x", &X.replace('V', "4"))]);
-    a.insert("testdata/hypercase.json".to_owned(), marshal(&ra));
+    a.insert("testdata/hypercase.json".to_owned(), reg_at(".", &ra));
     let mut b = product_module(&[("x", &X.replace('V', "5"))]);
     b.insert(
         "testdata/sheet/y.txtar".to_owned(),

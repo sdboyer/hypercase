@@ -1,6 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/internal/root/root.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
+use std::collections::BTreeSet;
 use std::error::Error as StdError;
 use std::fmt;
 
@@ -11,8 +12,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::archive::{CHECKS_DIR, LOCK_FILE};
 use crate::internal::osfs;
 use crate::toolchain::{
-    IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY, ROOT, TEST_PATH, TEST_TABLE, WORKSPACE,
-    WORKSPACE_TABLE,
+    IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY, ROOT, TEST_FILES, TEST_PATH, TEST_TABLE,
+    WORKSPACE, WORKSPACE_TABLE,
 };
 
 /// The directory, in a package's directory and in a corpus root, of
@@ -130,9 +131,8 @@ pub fn has_workspace_table(manifest: &[u8]) -> bool {
 /// reads as such a header or key is read as one, and a test target given
 /// in an inline table isn't read. A path is read to its next quote, with
 /// no escape undone. It reads no `autotests` key, so a manifest that
-/// turns off the targets of
-/// [`TESTS_DIR`](crate::toolchain::TESTS_DIR) still has them, as Go reads no
-/// build constraints.
+/// turns off the targets of its tests directory still has them, as Go reads
+/// no build constraints.
 pub fn test_paths(manifest: &[u8]) -> Vec<String> {
     let text = String::from_utf8_lossy(manifest);
     let mut in_test = false;
@@ -158,6 +158,33 @@ pub fn test_paths(manifest: &[u8]) -> Vec<String> {
         }
     }
     paths
+}
+
+/// The test file patterns of a package whose manifest is `manifest`, as
+/// its registry records them, sorted, each once: those of
+/// [`TEST_FILES`](crate::toolchain::TEST_FILES), and the path each
+/// [`TEST_TABLE`] table gives, by [`test_paths`], cleaned, with each meta
+/// character of Go's path.Match escaped, so that it matches only itself. A
+/// path that is absolute, or that leaves the package's directory, names no
+/// file under it, where a reader matches the patterns, so it is left out.
+/// Go has no counterpart: a Go package's are root.TestFiles alone.
+pub fn test_files(manifest: &[u8]) -> Vec<String> {
+    let mut ps: BTreeSet<String> = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
+    for p in test_paths(manifest) {
+        let p = jenny::fs::clean(&p);
+        if jenny::fs::is_abs(&p) || !valid_path(&p) || p == "." {
+            continue;
+        }
+        let mut escaped = String::with_capacity(p.len());
+        for c in p.chars() {
+            if matches!(c, '*' | '?' | '[' | '\\') {
+                escaped.push('\\');
+            }
+            escaped.push(c);
+        }
+        ps.insert(escaped);
+    }
+    ps.into_iter().collect()
 }
 
 /// The text of the string that `s` starts with, between its quotes, basic
@@ -208,16 +235,16 @@ pub fn rel(base: &str, target: &str) -> String {
     }
 }
 
-/// Whether hypercase, looking for packages under the workspace root, skips
-/// a directory of this name for its start: one whose name starts with one
-/// of [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES). Go:
-/// Ignored, of a name that starts with . or _.
+/// Whether a run registers no package in a directory of this name for its
+/// start: one whose name starts with one of
+/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES). Go: Ignored,
+/// of a name that starts with . or _.
 pub fn ignored(name: &str) -> bool {
     IGNORED_PREFIXES.rust.iter().any(|p| name.starts_with(p))
 }
 
-/// Why hypercase, looking for packages under the workspace root, skips a
-/// directory of this name below it, or `None` where it doesn't: one that
+/// Why a run registers no package in a directory of this name below the
+/// workspace root, or `None` where it does: one that
 /// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, or one whose
 /// name starts with one of
 /// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES). Go: skipped,
@@ -263,14 +290,48 @@ pub fn lock_in(dir: &str) -> String {
     jenny::fs::join(&[dir, TESTDATA, LOCK_FILE])
 }
 
-/// A package's directory: one that hypercase, looking for packages under
-/// the workspace root, reads registries in, whether or not it has a
-/// manifest. Only [`packages`] and
-/// [`package_of`] make one. Go: Pkg.
+/// A package's directory: the directory of a registry's `testdata/`, which
+/// the registry records as its harness's path, whether or not it has a
+/// manifest. Only [`packages`], [`package_of`], [`walked`], [`parse_pkg`]
+/// and decoding make one. The default Pkg is none. Go: Pkg.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pkg {
     /// A slash path from the workspace root, `.` for the root package.
     dir: String,
+}
+
+/// The package directory `s`, a slash path from the workspace root that
+/// [`valid_path`](jenny::fs::valid_path) accepts, or why it is none. Go:
+/// ParsePkg.
+pub fn parse_pkg(s: &str) -> Result<Pkg, jenny::Error> {
+    if !valid_path(s) {
+        return Err(jenny::Error::new(format!(
+            "{} is no slash path from the {}, such as internal/registry",
+            quote(s),
+            ROOT.rust
+        )));
+    }
+    Ok(Pkg { dir: s.to_owned() })
+}
+
+/// The package's directory, a slash path from the workspace root. Go:
+/// MarshalText.
+impl Serialize for Pkg {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.dir)
+    }
+}
+
+/// The package directory a string names, by [`parse_pkg`]; a string that
+/// names none is refused. Null decodes as none, the default Pkg, as Go's
+/// decoding leaves a Pkg it reads null into. Go: UnmarshalText.
+impl<'de> Deserialize<'de> for Pkg {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Pkg, D::Error> {
+        match Option::<String>::deserialize(d)? {
+            None => Ok(Pkg::default()),
+            Some(s) => parse_pkg(&s).map_err(serde::de::Error::custom),
+        }
+    }
 }
 
 impl Pkg {
@@ -292,14 +353,16 @@ impl Pkg {
     }
 }
 
-/// The package directories of the workspace whose root is `fsys`'s root,
-/// in lexical order, and the walk's error, which ends it: every directory
-/// under the workspace root but those that
-/// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, those whose
-/// names start with one of
-/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES), and nested
-/// workspaces, by [`is_workspace`]. It follows no symbolic link. Go:
-/// Packages, which returns the packages found before an error with the
+/// The directories of the workspace whose root is `fsys`'s root where a
+/// registry may sit, in lexical order, and the walk's error, which ends
+/// it: every directory under the workspace root but those named
+/// `testdata` and those whose names start with `.`, whatever language's
+/// toolchain runs tests there. It is the walk of every reader of
+/// registries, which knows no language: it goes into the directories a
+/// toolchain skips, such as nested workspaces and build output, where a
+/// registry that records another path than its own is a nested project's
+/// or a copy, which the reader leaves out. It follows no symbolic link.
+/// Go: Packages, which returns the packages found before an error with the
 /// error.
 pub fn packages(fsys: &dyn Fs) -> (Vec<Pkg>, Option<jenny::Error>) {
     let mut pkgs = Vec::new();
@@ -311,7 +374,7 @@ pub fn packages(fsys: &dyn Fs) -> (Vec<Pkg>, Option<jenny::Error>) {
         if !d.is_dir() {
             return Ok(jenny::fs::Step::Continue);
         }
-        if p != "." && (skipped(d.name()).is_some() || is_workspace(fsys, p)?) {
+        if p != "." && unwalked(d.name()).is_some() {
             return Ok(jenny::fs::Step::SkipDir);
         }
         pkgs.push(Pkg { dir: p.to_owned() });
@@ -321,22 +384,31 @@ pub fn packages(fsys: &dyn Fs) -> (Vec<Pkg>, Option<jenny::Error>) {
     (pkgs, err)
 }
 
-/// A directory that hypercase, looking for packages under the workspace
-/// root, skips, so [`packages`] leaves it out and no reader of registries
-/// reads one there. Go: SkippedError, which says go test ./... skips it:
-/// cargo test --workspace runs a member wherever it is, so here hypercase
-/// is what skips it.
+/// Why [`packages`] doesn't go into a directory of this name below the
+/// workspace root, or `None` where it does. Go: unwalked.
+fn unwalked(name: &str) -> Option<&'static str> {
+    if name == TESTDATA {
+        return Some("it skips each directory named testdata");
+    }
+    if name.starts_with('.') {
+        return Some("it skips each directory whose name starts with .");
+    }
+    None
+}
+
+/// A directory that [`packages`] doesn't go into, so no reader of
+/// registries reads one there. Go: UnwalkedError.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SkippedError {
+pub struct UnwalkedError {
     /// The directory, a slash path from the workspace root.
     pub dir: String,
-    /// The directory hypercase skips: `dir`, or one above it.
+    /// The directory the walk skips: `dir`, or one above it.
     pub skip: String,
     /// Why it skips `skip`.
     pub why: String,
 }
 
-impl SkippedError {
+impl UnwalkedError {
     /// The `testdata/` a package in the directory would have, a slash path
     /// from the workspace root.
     pub fn testdata(&self) -> String {
@@ -344,8 +416,8 @@ impl SkippedError {
     }
 }
 
-/// Go: `*SkippedError`'s Error method.
-impl fmt::Display for SkippedError {
+/// Go: `*UnwalkedError`'s Error method.
+impl fmt::Display for UnwalkedError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.skip == self.dir {
             return write!(
@@ -362,6 +434,74 @@ impl fmt::Display for SkippedError {
     }
 }
 
+impl StdError for UnwalkedError {}
+
+impl From<UnwalkedError> for jenny::Error {
+    fn from(e: UnwalkedError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// The package directory `dir`, a slash path from the workspace root, as
+/// [`packages`] walks it, or an [`UnwalkedError`] where the walk doesn't go
+/// into it. Go: Walked.
+pub fn walked(dir: &str) -> Result<Pkg, jenny::Error> {
+    if !valid_path(dir) {
+        return Err(no_package_path(dir.as_bytes()));
+    }
+    if dir == "." {
+        return Ok(Pkg {
+            dir: dir.to_owned(),
+        });
+    }
+    let elems: Vec<&str> = dir.split('/').collect();
+    for (i, name) in elems.iter().enumerate() {
+        if let Some(why) = unwalked(name) {
+            return Err(UnwalkedError {
+                dir: dir.to_owned(),
+                skip: elems[..=i].join("/"),
+                why: why.to_owned(),
+            }
+            .into());
+        }
+    }
+    Ok(Pkg {
+        dir: dir.to_owned(),
+    })
+}
+
+/// A directory where a run registers no package, so [`package_of`]
+/// refuses it as a package's. Go: SkippedError, which says go test ./...
+/// skips it: cargo test --workspace runs a member wherever it is, so here
+/// hypercase is what skips it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SkippedError {
+    /// The directory, a slash path from the workspace root.
+    pub dir: String,
+    /// The directory hypercase skips: `dir`, or one above it.
+    pub skip: String,
+    /// Why it skips `skip`.
+    pub why: String,
+}
+
+/// Go: `*SkippedError`'s Error method.
+impl fmt::Display for SkippedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.skip == self.dir {
+            return write!(
+                f,
+                "hypercase registers no package in {}: {}",
+                self.dir, self.why
+            );
+        }
+        write!(
+            f,
+            "hypercase registers no package in {}, or in {} below it: {}",
+            self.skip, self.dir, self.why
+        )
+    }
+}
+
 impl StdError for SkippedError {}
 
 impl From<SkippedError> for jenny::Error {
@@ -371,9 +511,14 @@ impl From<SkippedError> for jenny::Error {
 }
 
 /// The package directory `dir`, a slash path from the root of the
-/// workspace whose root is `fsys`'s root, or a [`SkippedError`] where
-/// hypercase skips it, by the rule [`packages`] follows. Go:
-/// PackageOf.
+/// workspace whose root is `fsys`'s root, or a [`SkippedError`] where a run
+/// registers no package: in or below a directory that
+/// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, or one whose
+/// name starts with one of
+/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES), or a nested
+/// workspace. [`packages`] goes into each of those but `testdata` and those
+/// whose names start with `.`, so it is a Rust run's rule of where it
+/// registers, which no reader applies. Go: PackageOf.
 pub fn package_of(fsys: &dyn Fs, dir: &str) -> Result<Pkg, jenny::Error> {
     if !valid_path(dir) {
         return Err(no_package_path(dir.as_bytes()));

@@ -8,7 +8,7 @@ use hypercase::internal::gittest::Repo;
 use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, marshal, module_registry, ok, revisions, with_tests,
+    WORKSPACE_MANIFEST, cases, module_registry, ok, reg_at, revisions, with_tests,
 };
 use crate::page_test::{change, holds, lacks, matrix_row, section};
 use crate::ranks_test::problems_text;
@@ -21,7 +21,7 @@ pub(crate) fn ranges_module(archives: &[(&str, &str)]) -> BTreeMap<String, Strin
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
         (
             "testdata/hypercase.json".to_owned(),
-            marshal(&module_registry()),
+            reg_at(".", &module_registry()),
         ),
     ]);
     with_tests(&mut files, ".");

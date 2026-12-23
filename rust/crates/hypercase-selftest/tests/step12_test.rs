@@ -1050,7 +1050,7 @@ fn test_hypothesis_shared() {
         let r = s.normal("hyp", &[]);
         s.fails(
             &r,
-            &["the hypothesis circular in . and the hypothesis loops in ./b each classify inputs by a predicate for the property circular. A corpus root has one predicate per property, so an input's polarity is one fact.\nGive the predicate to one hypothesis, and let the others classify by statements."],
+            &["the hypothesis circular in . and the hypothesis loops in ./b, each in a rust registry, classify inputs by a predicate for the property circular. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each.\nGive the predicate to one hypothesis, and let the others classify by statements."],
         );
         let r = s.run("b", "hyp-b-other-description", true, &[]);
         s.passes(&r);

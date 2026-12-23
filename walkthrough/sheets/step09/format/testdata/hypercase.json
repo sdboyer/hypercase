@@ -1,6 +1,10 @@
 {
-  "format": 17,
+  "format": 18,
   "lang": "go",
+  "harness": "step09/format",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step09",
   "rootPackage": false,

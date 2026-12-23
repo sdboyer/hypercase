@@ -15,7 +15,7 @@ use hypercase::toolchain::{LANG, MANIFEST};
 use crate::fixture_test::strings;
 use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, consuming, marshal, module, module_registry, must_root, ok, revisions,
+    WORKSPACE_MANIFEST, consuming, module, module_registry, must_root, ok, reg_at, revisions,
     with_tests,
 };
 use crate::page_test::{change, corpus_type, holds, lacks, section};
@@ -150,32 +150,39 @@ fn test_page_statements() {
             suites: vec![suite],
             ..Registry::default()
         };
-        let dir = if supplied { "" } else { "unsupplied/" };
-        files.insert(format!("{dir}testdata/hypercase.json"), marshal(&reg));
+        let (dir, at) = if supplied {
+            ("", ".")
+        } else {
+            ("unsupplied/", "unsupplied")
+        };
+        files.insert(format!("{dir}testdata/hypercase.json"), reg_at(at, &reg));
     }
     // A test whose error.txt only A declares, where only A's registry
     // records Positions supplied.
     let moved = |positions: bool, outputs: Vec<Output>| {
-        marshal(&Registry {
-            lang: LANG.go.to_owned(),
-            update_var: "M_UPDATE_GOLDEN".to_owned(),
-            corpus_root: must_root("."),
-            positions,
-            types: vec![sheet.clone()],
-            suites: vec![sheet_suite(
-                "moved",
-                "Runs a moved suite.",
-                &sheet.go_type,
-                outputs,
-            )],
-            ..Registry::default()
-        })
+        reg_at(
+            "moved",
+            &Registry {
+                lang: LANG.go.to_owned(),
+                update_var: "M_UPDATE_GOLDEN".to_owned(),
+                corpus_root: must_root("."),
+                positions,
+                types: vec![sheet.clone()],
+                suites: vec![sheet_suite(
+                    "moved",
+                    "Runs a moved suite.",
+                    &sheet.go_type,
+                    outputs,
+                )],
+                ..Registry::default()
+            },
+        )
     };
     let stay = output("stay.txt", "An output.", INPUTS_FUNC);
     let mut at_a = module(&[]);
     at_a.insert(
         "testdata/hypercase.json".to_owned(),
-        marshal(&consuming(module_registry(), &sheet.go_type)),
+        reg_at(".", &consuming(module_registry(), &sheet.go_type)),
     );
     with_tests(&mut at_a, "moved");
     at_a.insert(
@@ -379,13 +386,16 @@ fn test_input_lines_kept() {
             (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
             (
                 "testdata/hypercase.json".to_owned(),
-                marshal(&consuming(supplied.clone(), "example.com/m.Sheet")),
+                reg_at(".", &consuming(supplied.clone(), "example.com/m.Sheet")),
             ),
             (
                 "p/testdata/hypercase.json".to_owned(),
-                marshal(&consuming(unsupplied.clone(), "example.com/m.Sheet")),
+                reg_at("p", &consuming(unsupplied.clone(), "example.com/m.Sheet")),
             ),
-            ("q/testdata/hypercase.json".to_owned(), marshal(&converter)),
+            (
+                "q/testdata/hypercase.json".to_owned(),
+                reg_at("q", &converter),
+            ),
             (
                 "testdata/csv/product.txtar".to_owned(),
                 format!(

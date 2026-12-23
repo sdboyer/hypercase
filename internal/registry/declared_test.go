@@ -60,10 +60,10 @@ func newDeclaredTree() *declaredTree {
 	fromCSV.Corpora, fromCSV.Paths = []string{"csv"}, []Path{{Corpus: "csv", Converters: []string{}}}
 	calc := Suite{Name: "calc", Description: "Runs calc.", Consumes: "example.com/m.Sheet", Corpora: []string{"sheet"},
 		Paths: []Path{{Corpus: "sheet", Converters: []string{}}}, Probe: new(false), Outputs: stdout}
-	base := func(l string) Registry {
-		return Registry{Lang: l, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: root.ModuleRoot(), Checks: []Check{}}
+	base := func(l, dir string) Registry {
+		return Registry{Lang: l, Harness: pkgAt(dir), TestFiles: []string{"x_test.go"}, UpdateVar: "M_UPDATE_GOLDEN", CorpusRoot: root.ModuleRoot(), Checks: []Check{}}
 	}
-	tr := &declaredTree{dot: base(lang.Go), a: base(lang.Go), ab: base(lang.Go), r: base(rust), z: base(lang.Go), other: base(lang.Go)}
+	tr := &declaredTree{dot: base(lang.Go, "."), a: base(lang.Go, "a"), ab: base(lang.Go, "a-b"), r: base(rust, "r"), z: base(lang.Go, "z"), other: base(lang.Go, "other")}
 	tr.dot.RootPackage = true
 	tr.dot.Flaws = []Flaw{{Name: "circular", Description: "A loop."}}
 	tr.dot.Properties = []Property{{Name: "loops", Description: "It loops."}}

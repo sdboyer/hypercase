@@ -342,11 +342,13 @@ func (s *snapshot) linker() *linker {
 // finds it, at the last of revs, or at the one before it where that has no
 // module there, and so on: the corpus root that the registry of the
 // package in that directory records, or else the module root. A directory
-// that go test ./... skips is no package's, and has no registry: one with
-// a registry file in it is refused, as strip refuses it. A corpus
-// root that lies inside a module nested in the package's is refused, by
-// root.CorpusRoot.In. trees are the revisions' trees, and cmd names the
-// command, in what it says.
+// the walk of every registry doesn't go into has no registry a reader
+// reads: one with a registry file in it is refused, as strip refuses it.
+// A registry that records another harness than its directory is a nested
+// project's, or a copy, and is left out, as the walk leaves it out. A
+// corpus root that lies inside a module nested in the package's is
+// refused, by root.CorpusRoot.In. trees are the revisions' trees, and cmd
+// names the command, in what it says.
 func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, error) {
 	if given != "" {
 		if filepath.IsAbs(given) {
@@ -367,16 +369,16 @@ func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, e
 		if err != nil {
 			return "", err
 		}
-		pkg, err := introot.PackageOf(sub, relTo(mod, prefix))
-		var skipped *introot.SkippedError
+		pkg, err := introot.Walked(relTo(mod, prefix))
+		var unwalked *introot.UnwalkedError
 		switch {
-		case errors.As(err, &skipped):
-			stray, ok, err := registry.Stray(sub, skipped)
+		case errors.As(err, &unwalked):
+			stray, ok, err := registry.Stray(sub, unwalked)
 			switch {
 			case err != nil:
 				return "", fmt.Errorf("reading %s at %s: %w", path.Join(mod, stray), revs[i].Name, err)
 			case ok:
-				return "", fmt.Errorf("%v, so the current directory is no package's, and %s at %s is no registry a run writes or the %s reads.\nName the corpus root with --root, relative to the current directory, or run the %s from the directory of a package that registers it.", skipped, path.Join(mod, stray), revs[i].Name, cmd, cmd)
+				return "", fmt.Errorf("%v, so the current directory is no package's, and %s at %s is no registry a run writes or the %s reads.\nName the corpus root with --root, relative to the current directory, or run the %s from the directory of a package that registers it.", unwalked, path.Join(mod, stray), revs[i].Name, cmd, cmd)
 			}
 			return mod, nil
 		case err != nil:
@@ -393,6 +395,9 @@ func corpusRoot(cmd, given, prefix string, revs []Rev, trees []fs.FS) (string, e
 		h, err := registry.Peek(data)
 		if err != nil {
 			return "", unreadable(cmd, p, revs[i], err)
+		}
+		if !h.At(pkg) {
+			return mod, nil
 		}
 		var nested *introot.NestedError
 		if errors.As(h.CorpusRoot.In(sub), &nested) {

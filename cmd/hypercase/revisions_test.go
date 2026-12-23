@@ -103,24 +103,24 @@ func TestNestedModule(t *testing.T) {
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "no registry records the corpus root .,")
 }
 
-// TestSkippedDirectory: a directory go test ./... skips is no package's,
-// so a registry file there is none the report or the view reads. Run
-// there, they refuse it, saying why, as strip does. With no registry file
-// there, the report shows the module-root corpus, as from any directory
-// with no registry.
+// TestSkippedDirectory: a directory the readers' walk doesn't go into is
+// no package's, so a registry file there is none the report or the view
+// reads. Run there, they refuse it, saying why, as strip does. With no
+// registry file there, the report shows the module-root corpus, as from
+// any directory with no registry.
 func TestSkippedDirectory(t *testing.T) {
 	t.Parallel()
 	g := gittest.New(t)
 	stray := moduleRegistry()
 	stray.CorpusRoot = mustRoot("elsewhere")
 	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
-	files["_x/testdata/hypercase.json"] = string(stray.Marshal())
-	files["testdata/p/testdata/hypercase.json"] = string(stray.Marshal())
+	files[".x/testdata/hypercase.json"] = regAt(".x", stray)
+	files["testdata/p/testdata/hypercase.json"] = regAt("testdata/p", stray)
 	c := revisions(t, g, module(nil), files)
-	for _, dir := range []string{"_x", "testdata/p"} {
+	for _, dir := range []string{".x", "testdata/p"} {
 		skips := map[string]string{
-			"_x":         "go test ./... skips _x: it skips each directory whose name starts with . or _",
-			"testdata/p": "go test ./... skips testdata, and testdata/p below it: it skips each directory named testdata",
+			".x":         "hypercase reads no registry in .x: it skips each directory whose name starts with .",
+			"testdata/p": "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
 		}[dir]
 		refused := "hypercase %s: " + skips + ", so the current directory is no package's, and " + dir + "/testdata/hypercase.json at %s is no registry a run writes or the %s reads.\nName the corpus root with --root, relative to the current directory, or run the %s from the directory of a package that registers it.\n"
 		fails(t, g, dir, 1, []string{"report", c[0], c[1]}, fmt.Sprintf(refused, "report", c[1], "report", "report"))
@@ -131,11 +131,11 @@ func TestSkippedDirectory(t *testing.T) {
 	// module-root corpus.
 	g = gittest.New(t)
 	files = module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
-	files["_x/x.txt"] = "not a package\n"
+	files[".x/x.txt"] = "not a package\n"
 	files["testdata/p/testdata/hypercase.json/x"] = "not a registry\n"
 	c = revisions(t, g, module(nil), files)
 	want := "appeared\n  sheet/x calc/go: passed\n"
-	for _, dir := range []string{"_x", "testdata/p"} {
+	for _, dir := range []string{".x", "testdata/p"} {
 		if got := ok(t, g, dir, "report", "--format", "text", c[0], c[1]); got != want {
 			t.Errorf("in %q, the report is:\n%s\nwant:\n%s", dir, got, want)
 		}
@@ -156,7 +156,7 @@ func TestNestedCorpusRoot(t *testing.T) {
 	files := map[string]string{
 		"go.mod":                          "module example.com/top\n\ngo 1.27\n",
 		"a/x_test.go":                     "package a\n",
-		"a/testdata/hypercase.json":       string(reg.Marshal()),
+		"a/testdata/hypercase.json":       regAt("a", reg),
 		"sub/go.mod":                      "module example.com/sub\n\ngo 1.27\n",
 		"sub/corp/testdata/sheet/x.txtar": mapped("An input.\n-- out/calc/go/outcome --\npassed\n"),
 	}
@@ -189,7 +189,7 @@ func TestBadCorpusRoot(t *testing.T) {
 // <b> is what it says of a revision it compares with none.
 func TestUnreadBase(t *testing.T) {
 	t.Parallel()
-	today := string(moduleRegistry().Marshal())
+	today := regAt(".", moduleRegistry())
 	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if older == today {
 		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
@@ -218,7 +218,7 @@ func TestUnreadBase(t *testing.T) {
 			head := module(arch)
 			reg := moduleRegistry()
 			reg.Checks = []registry.Check{{Name: "missing", Description: "Checks nothing it can find."}}
-			head["testdata/hypercase.json"] = string(reg.Marshal())
+			head["testdata/hypercase.json"] = regAt(".", reg)
 			c := revisions(t, g, files, head)
 			says := func(cmd, head string) string {
 				return fmt.Sprintf("testdata/hypercase.json at %s has registry format %d, and this hypercase reads format %d. The %s shows no change since %s, only the corpus at %s.", c[0], base.format, registry.Format, cmd, c[0], head)
@@ -266,7 +266,7 @@ func TestRegistriesDisagree(t *testing.T) {
 		Suites: []registry.Suite{{Name: "calc", Description: "Runs calc, as another package says.", Consumes: registry.RawInput, Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Probe: new(false)}}}
 	disagreeing := module(arch)
 	disagreeing["pkg/x_test.go"] = "package pkg\n"
-	disagreeing["pkg/testdata/hypercase.json"] = string(other.Marshal())
+	disagreeing["pkg/testdata/hypercase.json"] = regAt("pkg", other)
 	const fact = "the test calc/go is owned by . and ./pkg, each as a suite. Test names are unique per language per corpus root, and one package owns each test."
 	const fix = "Rename one of the suites, or remove one."
 
@@ -384,10 +384,10 @@ func TestUntestedRegistry(t *testing.T) {
 	z := moduleRegistry()
 	z.RootPackage, z.Suites = false, nil
 	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
-	files["z/testdata/hypercase.json"] = string(z.Marshal())
+	files["z/testdata/hypercase.json"] = regAt("z", z)
 	g := gittest.New(t)
 	c := revisions(t, g, module(nil), files)
-	const refused = "z/testdata/hypercase.json at %s is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.\n"
+	const refused = "z/testdata/hypercase.json at %s is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers.\n"
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "hypercase report: "+fmt.Sprintf(refused, c[1]))
 	fails(t, g, "", 1, []string{"view"}, "hypercase view: "+fmt.Sprintf(refused, "the working tree"))
 }
@@ -401,7 +401,7 @@ func TestUntestedRegistry(t *testing.T) {
 // file.
 func TestUnreadBaseRefused(t *testing.T) {
 	t.Parallel()
-	today := string(moduleRegistry().Marshal())
+	today := regAt(".", moduleRegistry())
 	older := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if older == today {
 		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
@@ -410,7 +410,7 @@ func TestUnreadBaseRefused(t *testing.T) {
 	// hypercase doesn't read.
 	z := moduleRegistry()
 	z.RootPackage, z.Suites = false, nil
-	zToday := string(z.Marshal())
+	zToday := regAt("z", z)
 	zOlder := strings.Replace(zToday, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if zOlder == zToday {
 		t.Fatalf("z's registry gives no format %d to replace:\n%s", registry.Format, zToday)
@@ -434,7 +434,7 @@ func TestUnreadBaseRefused(t *testing.T) {
 		{"no registry after", map[string]string{"testdata/hypercase.json": older, "z/z_test.go": zTest, "z/testdata/hypercase.json": "not json\n"}, "testdata/hypercase.json at %[1]s " + older1 + "; z/testdata/hypercase.json at %[1]s can't be read: it is not a registry"},
 		{"no registry before", map[string]string{"testdata/hypercase.json": "not json\n", "z/z_test.go": zTest, "z/testdata/hypercase.json": zOlder}, "testdata/hypercase.json at %[1]s can't be read: it is not a registry: invalid character 'o' in literal null (expecting 'u'); z/testdata/hypercase.json at %[1]s " + older1 + ". The"},
 		{"newer, of no corpus root", map[string]string{"sib/testdata/hypercase.json": fmt.Sprintf(`{"format": %d}`+"\n", registry.Format+1)}, fmt.Sprintf("sib/testdata/hypercase.json at %%[1]s has registry format %d, and this hypercase reads format %d. The", registry.Format+1, registry.Format)},
-		{"untested", map[string]string{"z/testdata/hypercase.json": zToday}, "z/testdata/hypercase.json at %[1]s is a registry, and its package holds no _test.go file, so no test compares it with what the package registers. The"},
+		{"untested", map[string]string{"z/testdata/hypercase.json": zToday}, "z/testdata/hypercase.json at %[1]s is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers. The"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -475,7 +475,7 @@ func TestFormats(t *testing.T) {
 	later := registry.Format + 1
 	// A registry as today's update writes it, at the format before the one
 	// the report reads.
-	today := string(moduleRegistry().Marshal())
+	today := regAt(".", moduleRegistry())
 	before := strings.Replace(today, fmt.Sprintf(`"format": %d`, registry.Format), fmt.Sprintf(`"format": %d`, registry.Format-1), 1)
 	if before == today {
 		t.Fatalf("the registry gives no format %d to replace:\n%s", registry.Format, today)
@@ -525,12 +525,12 @@ func TestFormats(t *testing.T) {
 	stale := moduleRegistry()
 	stale.Suites[0].Paths = nil
 	g = gittest.New(t)
-	c = revisions(t, g, module(nil), withRegistry(module(arch), string(stale.Marshal())))
+	c = revisions(t, g, module(nil), withRegistry(module(arch), regAt(".", stale)))
 	fails(t, g, "", 1, []string{"report", c[0], c[1]}, "testdata/hypercase.json at "+c[1]+" can't be read: the suite calc runs over testdata/sheet/, and has paths from none,")
 
 	// A registry that names no corpus root is refused, not read as the
 	// report's corpus root's, wherever it is.
-	rootless := strings.Replace(string(registry.Registry{Lang: lang.Go, UpdateVar: "S_UPDATE_GOLDEN"}.Marshal()), `"corpusRoot": "",`, "", 1)
+	rootless := strings.Replace(regAt("sib", registry.Registry{Lang: lang.Go, UpdateVar: "S_UPDATE_GOLDEN"}), `"corpusRoot": "",`, "", 1)
 	if strings.Contains(rootless, "corpusRoot") {
 		t.Fatalf("the registry still names a corpus root:\n%s", rootless)
 	}
@@ -553,7 +553,7 @@ func TestDeclinedSection(t *testing.T) {
 	reg = consuming(reg, "example.com/m.Sheet")
 	at := func(archives map[string]string) map[string]string {
 		files := module(archives)
-		files["testdata/hypercase.json"] = string(reg.Marshal())
+		files["testdata/hypercase.json"] = regAt(".", reg)
 		return files
 	}
 	arch := map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n-- perturbation/looped/go/declined --\nthe base's first cell already refers to itself\n"}

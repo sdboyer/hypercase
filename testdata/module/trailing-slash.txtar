@@ -1,12 +1,12 @@
 A module whose root package's registry records the corpus root sheets/,
 which ends in a slash, and so isn't a slash path relative to the module
-root.
+root. The registry records . as its harness's directory.
 -- in/module/go.mod --
 module example.com/sheets
 -- in/module/sheets_test.go --
 package sheets_test
 -- in/module/testdata/hypercase.json --
-{"corpusRoot": "sheets/"}
+{"harness": ".", "corpusRoot": "sheets/"}
 -- flaws --
 invalid-corpus-root
 -- out/corpus-roots/go/inputs --
@@ -18,7 +18,7 @@ reads invalid-corpus-root
 -- out/corpus-roots/go/registries.txt --
 testdata/hypercase.json records the corpus root "sheets/"
   the run: refused: hypercase: hypercase.Root was given "sheets/", which is not a slash path relative to the module root, such as walkthrough/step05. Pass the corpus root's path.
-  the readers: refused: it is not a registry: the corpus root "sheets/" isn't a slash path relative to the module root, such as walkthrough/step05
+  the readers of the module at .: refused: it is not a registry: the corpus root "sheets/" isn't a slash path relative to the module root, such as walkthrough/step05
 -- out/packages/go/dirs.txt --
 .
   in the module at .
@@ -40,7 +40,7 @@ module example.com/sheets/inner
 -- perturbation/nested-module/go/in/module/inner/sheets_test.go --
 package sheets_test
 -- perturbation/nested-module/go/in/module/inner/testdata/hypercase.json --
-{"corpusRoot": "sheets/"}
+{"harness": ".", "corpusRoot": "sheets/"}
 -- perturbation/nested-module/go/delete --
 module/sheets_test.go
 module/testdata/hypercase.json
@@ -53,7 +53,10 @@ reads invalid-corpus-root
 -- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
 inner/testdata/hypercase.json records the corpus root "sheets/"
   the run: refused: hypercase: hypercase.Root was given "sheets/", which is not a slash path relative to the module root, such as walkthrough/step05. Pass the corpus root's path.
-  the readers: refused: it is not a registry: the corpus root "sheets/" isn't a slash path relative to the module root, such as walkthrough/step05
+  the readers of the module at .: refused: it is not a registry: the corpus root "sheets/" isn't a slash path relative to the module root, such as walkthrough/step05
+inner/testdata/hypercase.json records the corpus root "sheets/"
+  the run: refused: hypercase: hypercase.Root was given "sheets/", which is not a slash path relative to the module root, such as walkthrough/step05. Pass the corpus root's path.
+  the readers of the module at inner: refused: it is not a registry: the corpus root "sheets/" isn't a slash path relative to the module root, such as walkthrough/step05
 -- perturbation/nested-module/go/out/packages/go/dirs.txt --
 .
   in the module at .

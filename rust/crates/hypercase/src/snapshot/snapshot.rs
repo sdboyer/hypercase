@@ -15,7 +15,7 @@ use crate::archive::{
 use crate::decl::{CorpusType, Project, Type, new_corpus};
 use crate::internal::{hooks, osfs, registry, root as introot, walk};
 use crate::root::Corpus;
-use crate::toolchain::{ROOT, TEST_COMMAND, TEST_FILE};
+use crate::toolchain::{ROOT, TEST_COMMAND};
 
 /// Turns each tree's files into the sections `in/<tree>/<path>`, with each
 /// file's bytes exactly as read, through the walk
@@ -144,9 +144,10 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// input, and writes the registry still. Create reads `c`'s registries as a
 /// [`registry::Set`]: every registry under the workspace root must be valid
 /// JSON, and of another corpus root's it uses only the head's fields, which
-/// name the corpus root; each registry of `c` it parses whole, and its
-/// package has tests. While the set refuses one, or `c`'s registries
-/// disagree, as [`registry::declare`] finds, create writes nothing.
+/// name the corpus root; each registry of `c` it parses whole, and one of
+/// its test file patterns matches a file. While the set refuses one, or
+/// `c`'s registries disagree, as [`registry::declare`] finds, create
+/// writes nothing.
 /// `project` is the project's declaration, as the project registers it: no
 /// update creates an archive, so while the variable its update variable
 /// names is set, create fails, naming it, and writes nothing.
@@ -298,9 +299,9 @@ fn under(c: &Corpus, rel: &str) -> String {
 /// It reads the corpus root's registries as a [`registry::Declared`], and
 /// each registry the set refuses fails create before it writes anything:
 /// one whose head can't be read, and, of the corpus root's, one
-/// [`registry::parse`] refuses, and one in a package with no tests. So do
-/// registries that disagree, and a registry, or a directory, that can't be
-/// read.
+/// [`registry::parse`] refuses, and a stale one, whose test file patterns
+/// match no file. So do registries that disagree, and a registry, or a
+/// directory, that can't be read.
 fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error> {
     let workspace = c.workspace();
     // Says the paths a refusal names are from the workspace root.
@@ -313,7 +314,7 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
             for e in &errs {
                 let p = e.path();
                 match &e.why {
-                    registry::Refusal::NoTests => {
+                    registry::Refusal::Stale(_) => {
                         lines.push(format!("{p} is a registry, and {}.", e.why));
                         untested = true;
                     }
@@ -342,10 +343,10 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
                 );
             }
             if untested {
-                fixes.push(format!(
-                    "Delete each registry in a package with no {}, or restore the package's tests.",
-                    TEST_FILE.rust
-                ));
+                fixes.push(
+                    "Delete each registry whose test file patterns match no file, or restore its package's tests."
+                        .to_owned(),
+                );
             }
             return Err(jenny::Error::new(format!(
                 "{}\nCreate writes nothing until each is fixed.{from_module}\n{}",

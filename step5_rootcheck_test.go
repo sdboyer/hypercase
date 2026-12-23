@@ -187,12 +187,12 @@ const staleRegistry = " If they register one declaration already, a registry is 
 // untestedRefusal is the run's refusal of the registry reg, by slash path
 // from the module root, when its package holds no _test.go file.
 func untestedRefusal(reg string) string {
-	return reg + " is a registry, and its package holds no _test.go file, so no test compares it with what the package registers.\nDelete it, or restore the package's tests."
+	return reg + " is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers.\nDelete it, or restore the package's tests."
 }
 
 // untestedWhy is why the run refuses a registry in a package with no
 // _test.go file.
-const untestedWhy = "its package holds no _test.go file, so no test compares it with what the package registers"
+const untestedWhy = "its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers"
 
 // updateRefusal is what an update logs of the registries the run refuses,
 // each given as its path, a colon and why.
@@ -413,6 +413,6 @@ func TestTwoRootPackages(t *testing.T) {
 	s.write("corp/testdata/script/twice.txtar", s.read(twice), "a corpus under the root corp")
 	s.passes(s.update("corp-a"))
 	s.passes(s.run("b", "corp-b", true))
-	s.fails(s.normal("corp-a"), ". and ./b register the root-package check for the corpus root corp. It runs once per corpus root.\nRegister it in one package.")
+	s.fails(s.normal("corp-a"), ". and ./b, each in a go registry, register the root-package check for the corpus root corp. It runs once per corpus root in each language.\nRegister it in one package of the language.")
 	s.done()
 }

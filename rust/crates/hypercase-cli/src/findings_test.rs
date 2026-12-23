@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::Check;
 
-use crate::main_test::{marshal, module, module_registry, ok, revisions, with_tests};
+use crate::main_test::{module, module_registry, ok, reg_at, revisions, with_tests};
 use crate::page_test::{holds, lacks, section};
 
 /// A workspace as [`module`] makes one, with a registry listing the checks
@@ -19,7 +19,7 @@ pub(crate) fn findings_module(
     let mut reg = module_registry();
     reg.checks = Some(checks.to_vec());
     let mut files = module(&[]);
-    files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    files.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
     for (name, data) in findings {
         files.insert(format!("testdata/checks/{name}.txt"), data.clone());
     }
@@ -210,7 +210,7 @@ fn test_findings_problems() {
     pkg.checks = Some(vec![check("shared")]);
     for (i, files) in [&mut a, &mut b].into_iter().enumerate() {
         with_tests(files, "p");
-        files.insert("p/testdata/hypercase.json".to_owned(), marshal(&pkg));
+        files.insert("p/testdata/hypercase.json".to_owned(), reg_at("p", &pkg));
         files.insert(
             "p/testdata/checks/shared.txt".to_owned(),
             ["p\n", "p\np 2\n"][i].to_owned(),

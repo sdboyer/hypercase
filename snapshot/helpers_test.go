@@ -77,9 +77,18 @@ func writeRegistry(t *testing.T, pkg, rel string) {
 }
 
 // writeRegistryOf writes g as the registry of the package directory pkg,
-// with the package's _test.go file when tested is set.
+// recording pkg as its harness's directory and Go's test file pattern, with
+// the package's _test.go file when tested is set.
 func writeRegistryOf(t *testing.T, pkg string, g registry.Registry, tested bool) {
 	t.Helper()
+	mod, err := introot.Module(pkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Harness, err = introot.ParsePkg(introot.Rel(mod, pkg)); err != nil {
+		t.Fatal(err)
+	}
+	g.TestFiles = []string{introot.TestFiles}
 	writeFile(t, filepath.Join(pkg, "testdata", registry.Name), g.Marshal())
 	if tested {
 		writeFile(t, filepath.Join(pkg, testFile), []byte("package corpus\n"))

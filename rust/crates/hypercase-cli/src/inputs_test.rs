@@ -8,7 +8,7 @@ use hypercase::internal::gittest::Repo;
 use hypercase::internal::revmap::{self, File, Range};
 use hypercase::toolchain::{LANG, MANIFEST};
 
-use crate::main_test::{WORKSPACE_MANIFEST, marshal, ok, revisions, with_tests};
+use crate::main_test::{WORKSPACE_MANIFEST, ok, reg_at, revisions, with_tests};
 use crate::page_test::{change, holds, lacks, perturbation};
 use crate::ranks_test::product_registry;
 use crate::strip_test::go_test;
@@ -353,7 +353,7 @@ fn test_input_lines() {
     for (i, rev) in revs.iter_mut().enumerate() {
         rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
         with_tests(rev, ".");
-        rev.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+        rev.insert("testdata/hypercase.json".to_owned(), reg_at(".", &reg));
         for (name, a) in &sheet {
             rev.insert(format!("testdata/sheet/{name}.txtar"), a[i].clone());
         }

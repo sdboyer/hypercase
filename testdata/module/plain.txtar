@@ -1,20 +1,21 @@
 A module with a root package and two packages below it, format and
 format/csv. The root package and format record the module-root corpus, and
-format/csv records the corpus root format.
+format/csv records the corpus root format. Each registry records its own
+package's directory as its harness's.
 -- in/module/go.mod --
 module example.com/sheets
 -- in/module/sheets_test.go --
 package sheets_test
 -- in/module/testdata/hypercase.json --
-{"corpusRoot": "."}
+{"harness": ".", "corpusRoot": "."}
 -- in/module/format/format_test.go --
 package format_test
 -- in/module/format/testdata/hypercase.json --
-{"corpusRoot": "."}
+{"harness": "format", "corpusRoot": "."}
 -- in/module/format/csv/csv_test.go --
 package csv_test
 -- in/module/format/csv/testdata/hypercase.json --
-{"corpusRoot": "format"}
+{"harness": "format/csv", "corpusRoot": "format"}
 -- out/corpus-roots/go/inputs --
 registries.txt
   all inputs
@@ -23,13 +24,13 @@ passed
 -- out/corpus-roots/go/registries.txt --
 testdata/hypercase.json records the corpus root "."
   the run: the corpus root at .
-  the readers: the corpus root at .
+  the readers of the module at .: the corpus root at .
 format/testdata/hypercase.json records the corpus root "."
   the run: the corpus root at .
-  the readers: the corpus root at .
+  the readers of the module at .: the corpus root at .
 format/csv/testdata/hypercase.json records the corpus root "format"
   the run: the corpus root at format
-  the readers: the corpus root at format
+  the readers of the module at .: the corpus root at format
 -- out/packages/go/dirs.txt --
 .
   in the module at .
@@ -63,15 +64,15 @@ passed
 -- perturbation/in-testdata/go/in/module/testdata/format/csv/csv_test.go --
 package csv_test
 -- perturbation/in-testdata/go/in/module/testdata/format/csv/testdata/hypercase.json --
-{"corpusRoot": "format"}
+{"harness": "format/csv", "corpusRoot": "format"}
 -- perturbation/in-testdata/go/in/module/testdata/format/format_test.go --
 package format_test
 -- perturbation/in-testdata/go/in/module/testdata/format/testdata/hypercase.json --
-{"corpusRoot": "."}
+{"harness": "format", "corpusRoot": "."}
 -- perturbation/in-testdata/go/in/module/testdata/sheets_test.go --
 package sheets_test
 -- perturbation/in-testdata/go/in/module/testdata/testdata/hypercase.json --
-{"corpusRoot": "."}
+{"harness": ".", "corpusRoot": "."}
 -- perturbation/in-testdata/go/delete --
 module/format/csv/csv_test.go
 module/format/csv/testdata/hypercase.json
@@ -124,17 +125,17 @@ reads skipped-package
 -- perturbation/nested-module/go/in/module/inner/format/csv/csv_test.go --
 package csv_test
 -- perturbation/nested-module/go/in/module/inner/format/csv/testdata/hypercase.json --
-{"corpusRoot": "format"}
+{"harness": "format/csv", "corpusRoot": "format"}
 -- perturbation/nested-module/go/in/module/inner/format/format_test.go --
 package format_test
 -- perturbation/nested-module/go/in/module/inner/format/testdata/hypercase.json --
-{"corpusRoot": "."}
+{"harness": "format", "corpusRoot": "."}
 -- perturbation/nested-module/go/in/module/inner/go.mod --
 module example.com/sheets/inner
 -- perturbation/nested-module/go/in/module/inner/sheets_test.go --
 package sheets_test
 -- perturbation/nested-module/go/in/module/inner/testdata/hypercase.json --
-{"corpusRoot": "."}
+{"harness": ".", "corpusRoot": "."}
 -- perturbation/nested-module/go/delete --
 module/format/csv/csv_test.go
 module/format/csv/testdata/hypercase.json
@@ -148,15 +149,18 @@ registries.txt
 -- perturbation/nested-module/go/out/corpus-roots/go/outcome --
 passed
 -- perturbation/nested-module/go/out/corpus-roots/go/registries.txt --
+inner/testdata/hypercase.json records the harness ., and the readers of the module at . find it in inner, so they leave it out
+inner/format/testdata/hypercase.json records the harness format, and the readers of the module at . find it in inner/format, so they leave it out
+inner/format/csv/testdata/hypercase.json records the harness format/csv, and the readers of the module at . find it in inner/format/csv, so they leave it out
 inner/testdata/hypercase.json records the corpus root "."
   the run: the corpus root at inner
-  the readers: the corpus root at inner
+  the readers of the module at inner: the corpus root at inner
 inner/format/testdata/hypercase.json records the corpus root "."
   the run: the corpus root at inner
-  the readers: the corpus root at inner
+  the readers of the module at inner: the corpus root at inner
 inner/format/csv/testdata/hypercase.json records the corpus root "format"
   the run: the corpus root at inner/format
-  the readers: the corpus root at inner/format
+  the readers of the module at inner: the corpus root at inner/format
 -- perturbation/nested-module/go/out/packages/go/dirs.txt --
 .
   in the module at .
@@ -194,15 +198,15 @@ passed
 -- perturbation/underscored/go/in/module/_x/format/csv/csv_test.go --
 package csv_test
 -- perturbation/underscored/go/in/module/_x/format/csv/testdata/hypercase.json --
-{"corpusRoot": "format"}
+{"harness": "format/csv", "corpusRoot": "format"}
 -- perturbation/underscored/go/in/module/_x/format/format_test.go --
 package format_test
 -- perturbation/underscored/go/in/module/_x/format/testdata/hypercase.json --
-{"corpusRoot": "."}
+{"harness": "format", "corpusRoot": "."}
 -- perturbation/underscored/go/in/module/_x/sheets_test.go --
 package sheets_test
 -- perturbation/underscored/go/in/module/_x/testdata/hypercase.json --
-{"corpusRoot": "."}
+{"harness": ".", "corpusRoot": "."}
 -- perturbation/underscored/go/delete --
 module/format/csv/csv_test.go
 module/format/csv/testdata/hypercase.json
@@ -216,7 +220,9 @@ registries.txt
 -- perturbation/underscored/go/out/corpus-roots/go/outcome --
 passed
 -- perturbation/underscored/go/out/corpus-roots/go/registries.txt --
-the readers find no registry in the tree
+_x/testdata/hypercase.json records the harness ., and the readers of the module at . find it in _x, so they leave it out
+_x/format/testdata/hypercase.json records the harness format, and the readers of the module at . find it in _x/format, so they leave it out
+_x/format/csv/testdata/hypercase.json records the harness format/csv, and the readers of the module at . find it in _x/format/csv, so they leave it out
 -- perturbation/underscored/go/out/packages/go/dirs.txt --
 .
   in the module at .
@@ -225,15 +231,15 @@ the readers find no registry in the tree
 _x
   in the module at .
   the run refuses it: go test ./... skips _x: it skips each directory whose name starts with . or _
-  the readers find no registry at _x/testdata/hypercase.json
+  the readers find a registry at _x/testdata/hypercase.json
 _x/format
   in the module at .
   the run refuses it: go test ./... skips _x, and _x/format below it: it skips each directory whose name starts with . or _
-  the readers find no registry at _x/format/testdata/hypercase.json
+  the readers find a registry at _x/format/testdata/hypercase.json
 _x/format/csv
   in the module at .
   the run refuses it: go test ./... skips _x, and _x/format/csv below it: it skips each directory whose name starts with . or _
-  the readers find no registry at _x/format/csv/testdata/hypercase.json
+  the readers find a registry at _x/format/csv/testdata/hypercase.json
 _x/format/csv/testdata
   in the module at .
   the run refuses it: go test ./... skips _x, and _x/format/csv/testdata below it: it skips each directory whose name starts with . or _

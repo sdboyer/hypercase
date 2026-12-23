@@ -140,9 +140,9 @@ func noCorpus(fn string) error {
 // still. Create reads c's registries as a registry.Set: every registry under
 // the module root must be valid JSON, and of another corpus root's it uses
 // only the head's fields, which name the corpus root; each registry of c it
-// parses whole, and its package has a _test.go file. While the set refuses
-// one, or c's registries disagree, as registry.Declare finds, Create writes
-// nothing. project is the project's declaration, as the
+// parses whole, and one of its test file patterns matches a file. While the
+// set refuses one, or c's registries disagree, as registry.Declare finds,
+// Create writes nothing. project is the project's declaration, as the
 // project registers it: no update creates an archive, so while the variable
 // its UpdateVar names is set, Create fails, naming it, and writes nothing.
 //
@@ -262,8 +262,9 @@ func under(c root.Corpus, rel string) string {
 // It reads the corpus root's registries as a registry.Declared, and each
 // registry the set refuses fails Create before it writes anything: one
 // whose head can't be read, and, of the corpus root's, one registry.Parse
-// refuses, and one in a package with no _test.go file. So do registries
-// that disagree, and a registry, or a directory, that can't be read.
+// refuses, and a stale one, whose test file patterns match no file. So do
+// registries that disagree, and a registry, or a directory, that can't be
+// read.
 func recorded(c root.Corpus, dir, updateVar string) error {
 	// fromModule says the paths a refusal names are from the module root.
 	fromModule := " Each path is from the module root, " + c.Module() + "."
@@ -276,7 +277,7 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 		var unread, rootless, untested bool
 		for _, e := range errs {
 			switch {
-			case errors.Is(e.Err, registry.ErrNoTests):
+			case errors.As(e.Err, new(*registry.StaleError)):
 				lines = append(lines, fmt.Sprintf("%s is a registry, and %v.", e.Path, e.Err))
 				untested = true
 			case e.RootUnknown:
@@ -295,7 +296,7 @@ func recorded(c root.Corpus, dir, updateVar string) error {
 			fixes = append(fixes, "Fix or delete each registry whose corpus root can't be told.")
 		}
 		if untested {
-			fixes = append(fixes, "Delete each registry in a package with no _test.go file, or restore the package's tests.")
+			fixes = append(fixes, "Delete each registry whose test file patterns match no file, or restore its package's tests.")
 		}
 		return fmt.Errorf("%s\nCreate writes nothing until each is fixed.%s\n%s", strings.Join(lines, "\n"), fromModule, strings.Join(fixes, " "))
 	case errors.As(err, &disagree):

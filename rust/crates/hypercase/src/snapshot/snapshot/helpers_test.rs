@@ -16,10 +16,11 @@ use super::serialize;
 use crate::archive::{Archive, Name, Section, View};
 use crate::decl::{CorpusType, CorpusView, Project, Type, UpdateVar};
 use crate::internal::registry::{self, Registry};
+use crate::internal::root as introot;
 use crate::internal::testutil::{TempDir, must_root};
 use crate::internal::txtar;
 use crate::root::{self, Corpus};
-use crate::toolchain::LANG;
+use crate::toolchain::{LANG, TEST_FILES};
 
 /// The tests' update variable, which none of them sets but
 /// test_create_during_update and test_rewrite_during_update, each in a
@@ -144,9 +145,15 @@ pub(super) fn write_registry(pkg: &str, rel: &str) {
     );
 }
 
-/// Writes `g` as the registry of the package directory `pkg`, and gives
-/// the package its tests when `tested` is set.
+/// Writes `g` as the registry of the package directory `pkg`, recording
+/// `pkg` as its harness's directory and Rust's test file patterns, and
+/// gives the package its tests when `tested` is set. Go: writeRegistryOf.
 pub(super) fn write_registry_of(pkg: &str, g: &Registry, tested: bool) {
+    let mut g = g.clone();
+    let module = introot::workspace(pkg).unwrap_or_else(|err| panic!("{err}"));
+    g.harness =
+        introot::parse_pkg(&introot::rel(&module, pkg)).unwrap_or_else(|err| panic!("{err}"));
+    g.test_files = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
     write_file(
         &join(pkg, &format!("testdata/{}", registry::NAME)),
         &g.marshal(),

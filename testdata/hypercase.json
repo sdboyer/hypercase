@@ -1,6 +1,10 @@
 {
-  "format": 17,
+  "format": 18,
   "lang": "go",
+  "harness": ".",
+  "testFiles": [
+    "[^._]*_test.go"
+  ],
   "updateVar": "HYPERCASE_UPDATE_GOLDEN",
   "corpusRoot": ".",
   "rootPackage": true,
@@ -79,7 +83,7 @@
   "suites": [
     {
       "name": "corpus-roots",
-      "description": "For each registry the readers find in the tree, whether the run would take the corpus root it records, by hypercase.Root and root.Find from the registry's package, and whether the readers take it, by registry.Peek and the module it lies in. It fails where they disagree.",
+      "description": "For each registry the readers of each module find in the tree, whether they leave it out, as one that records its harness in another directory, and, for one they don't, whether the run would take the corpus root it records, by hypercase.Root and root.Find from the registry's package, and whether the readers take it, by registry.Peek and the module it lies in. It fails where they disagree.",
       "consumes": "github.com/sdboyer/hypercase_test.ModuleTree",
       "corpora": [
         "module"
@@ -94,7 +98,7 @@
       "outputs": [
         {
           "pattern": "registries.txt",
-          "description": "Each registry the readers find in the tree, the corpus root it records, and whether the run and the readers each take it, with the corpus root's directory, or refuse it, and why.",
+          "description": "Each registry the readers of each module find in the tree, and the harness it records, where the readers leave it out for it, or else the corpus root it records, and whether the run and the readers each take it, with the corpus root's directory, or refuse it, and why.",
           "inputs": "all"
         }
       ],
@@ -163,7 +167,7 @@
     },
     {
       "name": "packages",
-      "description": "For each directory of the tree, in the module the go command finds for it, whether the run would write a package's registry there, and whether the readers, the report, the view, hypercase strip and the root-package check, find a registry written there. It fails where they disagree.",
+      "description": "For each directory of the tree, in the module the go command finds for it, whether the run would write a package's registry there, and whether the readers, the report, the view, hypercase strip and the root-package check, find a registry written there. It fails where the run writes a registry the readers don't find. The readers' walk knows no language, so they find registries in directories the run refuses too.",
       "consumes": "github.com/sdboyer/hypercase_test.ModuleTree",
       "corpora": [
         "module"

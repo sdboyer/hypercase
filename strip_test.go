@@ -297,10 +297,11 @@ func TestStripRootCheckVia(t *testing.T) {
 // viaDisputed sets up TestStripRootCheckViaFileDisagree and
 // TestStripRootCheckViaUntested: a via/parse/go/… in parse's case, which a
 // gap marks, as in TestStripRootCheckVia, and a registry at reg, a
-// copy of ./b's, that records parse, which ./b uses, as a file converter,
-// where the root package, its owner, records none. One registry that says
-// parse is a file converter is enough for strip to read the via/ as part of
-// the marked case, and leave it.
+// copy of ./b's that records its own package as its harness's directory,
+// and parse, which ./b uses, as a file converter, where the root package,
+// its owner, records none. One registry that says parse is a file
+// converter is enough for strip to read the via/ as part of the marked
+// case, and leave it.
 func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 	s := newSandbox(t, "strip")
 	s.edit(prices, "a known gap in parse's case, whose test fails on prices and its louder variant", func(a *archive.Archive) { markParse(a, variant) })
@@ -315,7 +316,10 @@ func viaDisputed(t *testing.T, reg string, variant bool) *sandbox {
 		t.Fatalf("%s records no parse that b uses and that is no file converter:\n%s", b, s.read(b))
 	}
 	g.Converters[i].File = true
-	s.write(reg, g.Marshal(), "a copy of b's registry, recording parse as a file converter")
+	if g.Harness, err = introot.ParsePkg(path.Dir(path.Dir(reg))); err != nil {
+		t.Fatal(err)
+	}
+	s.write(reg, g.Marshal(), "a copy of b's registry, recording its own package and parse as a file converter")
 	s.edit(prices, "a product parse doesn't make, in parse's case, which a gap marks", insert("via/parse/go/quote/A1", "3\n", "out/"))
 	return s
 }
@@ -411,7 +415,7 @@ func TestStripRootCheckViaUntested(t *testing.T) {
 	s.fails(r, untestedRefusal("c/testdata/hypercase.json"))
 	s.lacks(r, "no registry claims", "differ in file", "remove the gap")
 	r = s.strip("--test", archive.NewTestID("parse", lang.Go).String())
-	s.fails(r, "c/testdata/hypercase.json is a registry, and its package holds no _test.go file, so no test compares it with what the package registers. Nothing was removed.")
+	s.fails(r, "c/testdata/hypercase.json is a registry, and its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers. Nothing was removed.")
 	s.hasSections(prices, map[string]string{"via/parse/go/quote/A1": "3\n", "variant/doubled/via/parse/go/quote/A1": "6\n"})
 
 	s.remove("c/testdata/hypercase.json", "delete c's registry, as its failure says")

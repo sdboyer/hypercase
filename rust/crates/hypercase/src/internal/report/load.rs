@@ -763,7 +763,7 @@ fn refusal(p: &str, rev: &Rev, why: &Refusal) -> String {
         );
     }
     match why {
-        Refusal::NoTests => format!("{p} at {} is a registry, and {why}", rev.name),
+        Refusal::Stale(_) => format!("{p} at {} is a registry, and {why}", rev.name),
         Refusal::Head(err) | Refusal::Parse(err) => {
             format!("{p} at {} can't be read: {err}", rev.name)
         }
@@ -815,7 +815,7 @@ pub(super) fn path_join(elem: &[&str]) -> String {
 /// where it was. Go: unreadable.
 pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, why: &Refusal) -> jenny::Error {
     let err = match why {
-        Refusal::NoTests => return jenny::Error::new(format!("{}.", refusal(p, rev, why))),
+        Refusal::Stale(_) => return jenny::Error::new(format!("{}.", refusal(p, rev, why))),
         Refusal::Head(err) | Refusal::Parse(err) => err,
     };
     match err.find::<FormatError>() {

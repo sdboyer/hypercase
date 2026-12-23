@@ -18,10 +18,10 @@ use super::{
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
-use crate::internal::root::CorpusRoot;
+use crate::internal::root::{CorpusRoot, Pkg, parse_pkg};
 use crate::internal::testutil::{TempDir, write};
 use crate::internal::{diff, json, osfs};
-use crate::toolchain::LANG;
+use crate::toolchain::{LANG, TEST_FILES};
 
 /// A registry of an older format, whose head [`peek`] reads. Go:
 /// olderData.
@@ -46,11 +46,12 @@ fn format_error_of(err: &jenny::Error) -> Option<i64> {
 /// the nearest to the test first, writing none as [], sorts the corpus
 /// checks by name, keeps a cross-check's tests, by name or by pattern, in
 /// their order and sorts its files, and records whether each suite has a
-/// probe. A registry
-/// the update couldn't have written is refused: one whose paths it
-/// couldn't have planned, that records an Inputs registration refuses,
-/// that lists a corpus check twice, that names a corpus's directory
-/// registration refuses, or that doesn't say whether a suite has a probe.
+/// probe. A registry the update couldn't have written is refused: one that
+/// records no harness, or test file patterns the update couldn't have
+/// written, one whose paths it couldn't have planned, that records an
+/// Inputs registration refuses, that lists a corpus check twice, that names
+/// a corpus's directory registration refuses, or that doesn't say whether a
+/// suite has a probe.
 ///
 /// Go checks that the perturbation given no keeps reads back with a non-nil
 /// list: a Vec has no nil, so this checks that Marshal wrote it as `[]`.
@@ -190,6 +191,27 @@ fn test_parse() {
             ),
         }
     }
+    // A registry without "harness" is refused, as one whose harness is
+    // null is.
+    for null in [false, true] {
+        let Value::Object(mut m) =
+            serde_json::from_slice(&marshaled).expect("the registry is JSON")
+        else {
+            panic!("the registry is an object");
+        };
+        m.remove("harness");
+        if null {
+            m.insert("harness".to_owned(), Value::Null);
+        }
+        let data = json::marshal(&Value::Object(m)).expect("JSON values encode");
+        assert_eq!(
+            parse(&data).err().map(|e| e.to_string()).as_deref(),
+            Some(
+                "the registry records no harness, where a registry records the directory of its package's harness, from the workspace root"
+            ),
+            "a registry without a harness, null {null}"
+        );
+    }
     // A registry without "checks" is refused, as one whose checks are null
     // is: a registry with no checks lists none.
     let Value::Object(mut m) = serde_json::from_slice(&marshaled).expect("the registry is JSON")
@@ -313,9 +335,9 @@ fn test_marshal_indent() {
     );
 }
 
-/// A registry of today's format that the update could have written, with
-/// a test of each kind, and paths and output declarations of each kind
-/// [`parse`] checks. Go: parseNow.
+/// A registry of today's format that the update could have written, of the
+/// workspace's root package, with a test of each kind, and paths and output
+/// declarations of each kind [`parse`] checks. Go: parseNow.
 fn parse_now() -> Registry {
     let out = |pattern: &str, description: &str, inputs: &str| Output {
         pattern: pattern.to_owned(),
@@ -334,6 +356,8 @@ fn parse_now() -> Registry {
     };
     Registry {
         lang: LANG.rust.to_owned(),
+        harness: pkg_at("."),
+        test_files: strs(TEST_FILES.rust),
         update_var: "X".to_owned(),
         corpus_root: CorpusRoot::workspace_root(),
         positions: true,
@@ -479,6 +503,11 @@ fn cross_check(r: &mut Registry) -> &mut CrossCheck {
         .expect("parseNow's cross-check")
 }
 
+/// The package directory `dir`, which [`parse_pkg`] accepts. Go: pkgAt.
+fn pkg_at(dir: &str) -> Pkg {
+    parse_pkg(dir).unwrap_or_else(|err| panic!("{err}"))
+}
+
 /// An edit of [`parse_now`]'s registry, read back by [`parse`], that the
 /// update couldn't have written, with what [`parse`]'s error says.
 struct ByHand {
@@ -498,6 +527,42 @@ const BY_HAND: &[ByHand] = &[
     ByHand {
         edit: |r| r.lang = String::new(),
         want: r#"the registry records the language "", where the language of the hypercase that wrote it follows the naming rule,"#,
+    },
+    // Peek refuses an empty harness first, as no registry, and test file
+    // patterns the update couldn't have written, but for none at all.
+    ByHand {
+        edit: |r| r.harness = Pkg::default(),
+        want: r#"it is not a registry: the harness "" is no slash path from the workspace root, such as internal/registry"#,
+    },
+    ByHand {
+        edit: |r| r.test_files = Vec::new(),
+        want: "the registry records no test file patterns, where a registry records the patterns of its harness's test files",
+    },
+    ByHand {
+        edit: |r| r.test_files = strs(&["../x.rs"]),
+        want: r#"it is not a registry: the registry records the test file pattern "../x.rs", where each is a slash path relative to the harness's directory, other than ., each of whose elements is a pattern in the syntax of path.Match"#,
+    },
+    ByHand {
+        edit: |r| r.test_files = strs(&["tests/"]),
+        want: r#"it is not a registry: the registry records the test file pattern "tests/", where"#,
+    },
+    ByHand {
+        edit: |r| r.test_files = strs(&["."]),
+        want: r#"it is not a registry: the registry records the test file pattern ".", where"#,
+    },
+    ByHand {
+        edit: |r| r.test_files = strs(&["tests/[a-.rs"]),
+        want: r#"it is not a registry: the registry records the test file pattern "tests/[a-.rs", where"#,
+    },
+    // An element of a pattern is a pattern of its own, so an escaped slash
+    // is none.
+    ByHand {
+        edit: |r| r.test_files = strs(&[r"a\/b.rs"]),
+        want: r#"it is not a registry: the registry records the test file pattern "a\\/b.rs", where"#,
+    },
+    ByHand {
+        edit: |r| r.test_files = strs(&["tests/x.rs", "tests/x.rs"]),
+        want: "it is not a registry: the registry records the test file pattern tests/x.rs twice, where it records each once",
     },
     ByHand {
         edit: |r| r.types[0].dir = "Sheet".to_owned(),
@@ -772,7 +837,7 @@ fn keys_file() -> PathBuf {
 /// hand: once a commit of main has today's format, a change to its keys
 /// is a new format, which only the person changing them knows, so no
 /// update rewrites the sum. Go: keysSum.
-const KEYS_SUM: &str = "2a7390c0973e991d2caa7be7550efaf59f96049d6c9be51b91aedf5f89d42999";
+const KEYS_SUM: &str = "dae17117a971ce9011e1ea0b8b0f31971b0b68f7165b99b8df28da2646b932a6";
 
 /// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
 /// of today's format, N, as encoding/json writes them, recorded by its sum
@@ -839,29 +904,95 @@ fn test_format_keys() {
 
 /// TestPeek: a registry's corpus root is read whatever its format, an older
 /// or a newer one's included, so a reader can leave another root's registry
-/// unread. Its update variable is read too, and is "" when it holds none.
+/// unread. Its update variable, its language, its harness and its test file
+/// patterns are read too, each "", the default Pkg or `None` when it
+/// records none. A harness that isn't a slash path from the workspace root is
+/// refused as no registry, and so are test file patterns the update
+/// couldn't have written, but in a newer format, which may record them
+/// otherwise, either is a FormatError.
 #[test]
 fn test_peek() {
     let newer = format!(
         r#"{{"format": {}, "corpusRoot": "step09", "rootPackage": true, "a field of a later hypercase": {{}}}}"#,
         FORMAT + 1
     );
-    let today = Registry {
+    let go_files = strs(&["[^._]*_test.go"]);
+    let go = Registry {
+        lang: "go".to_owned(),
+        harness: pkg_at("a/b"),
+        test_files: go_files.clone(),
         corpus_root: CorpusRoot::workspace_root(),
         update_var: "Y".to_owned(),
         ..Registry::default()
     }
     .marshal();
-    for (data, root, update_var) in [
-        (OLDER_DATA.as_bytes(), "step05", "X"),
-        (&today[..], ".", "Y"),
-        (newer.as_bytes(), "step09", ""),
+    for (data, root, update_var, lang, harness, test_files) in [
+        (OLDER_DATA.as_bytes(), "step05", "X", "", "", None),
+        (&go[..], ".", "Y", "go", "a/b", Some(go_files.clone())),
+        (newer.as_bytes(), "step09", "", "", "", None),
     ] {
         let shown = String::from_utf8_lossy(data);
         let h = peek(data).unwrap_or_else(|err| panic!("Peek({shown:.40}…): {}", err));
         assert!(
-            h.corpus_root.as_str() == root && h.update_var == update_var,
-            "Peek({shown:.40}…) = {h:?}; want the corpus root {root} and the update variable {update_var:?}"
+            h.corpus_root.as_str() == root
+                && h.update_var == update_var
+                && h.lang == lang
+                && h.harness.dir() == harness
+                && h.test_files == test_files,
+            "Peek({shown:.40}…) = {h:?}; want the corpus root {root}, the update variable {update_var:?}, the language {lang:?}, the harness {harness:?} and the test file patterns {test_files:?}"
+        );
+    }
+    for bad in [r#"[]"#, r#"["../a"]"#, r#"["a", "a"]"#, r#"["[a-"]"#] {
+        let data = format!(
+            r#"{{"format": {FORMAT}, "harness": ".", "testFiles": {bad}, "corpusRoot": "."}}"#
+        );
+        match peek(data.as_bytes()) {
+            Err(err)
+                if err
+                    .to_string()
+                    .starts_with("it is not a registry: the registry records") => {}
+            got => panic!(
+                "Peek with the test file patterns {bad}: got {:?}, want it refused as no registry",
+                got.map_err(|e| e.to_string())
+            ),
+        }
+        let data = format!(
+            r#"{{"format": {}, "testFiles": {bad}, "corpusRoot": "."}}"#,
+            FORMAT + 1
+        );
+        let err = peek(data.as_bytes()).expect_err("a newer format's patterns it can't read");
+        assert_eq!(
+            format_error_of(&err),
+            Some(FORMAT + 1),
+            "Peek of a newer format with the test file patterns {bad}: got {err}, want a FormatError"
+        );
+    }
+    for bad in ["", "./a", "a/", "../a"] {
+        let data = format!(
+            r#"{{"format": {FORMAT}, "harness": {}, "corpusRoot": "."}}"#,
+            quote(bad)
+        );
+        let want = format!(
+            "it is not a registry: the harness {} is no slash path from the workspace root, such as internal/registry",
+            quote(bad)
+        );
+        match peek(data.as_bytes()) {
+            Err(err) if err.to_string() == want => {}
+            got => panic!(
+                "Peek with the harness {bad:?}: got {:?}, want {want}",
+                got.map_err(|e| e.to_string())
+            ),
+        }
+        let data = format!(
+            r#"{{"format": {}, "harness": {}, "corpusRoot": "."}}"#,
+            FORMAT + 1,
+            quote(bad)
+        );
+        let err = peek(data.as_bytes()).expect_err("a newer format's harness it can't read");
+        assert_eq!(
+            format_error_of(&err),
+            Some(FORMAT + 1),
+            "Peek of a newer format with the harness {bad:?}: got {err}, want a FormatError"
         );
     }
     let h = peek(newer.as_bytes()).expect("a newer format's head");
@@ -1012,12 +1143,10 @@ fn test_declarations() {
     assert_eq!(got, ["csv (raw)", "loose (raw)", "sheet", "grid"]);
 }
 
-/// TestFindFS: registries are found in every directory a package of the
-/// workspace may be in, and nowhere else. Go's are where go list ./...
-/// looks, skipping vendor and the directories whose names start with . or
-/// _; here the walk skips target, and no directory by its name's start, and
-/// a manifest marks a nested workspace only with a workspace table, so a
-/// member package's directory is walked.
+/// TestFindFS: registries are found in every directory but those below a
+/// directory named testdata, or one whose name starts with ., whatever a
+/// toolchain skips: below target/ and vendor/, a directory whose name
+/// starts with _, a nested workspace and a member package are walked too.
 #[test]
 fn test_find_fs() {
     let reg = "{}\n";
@@ -1028,7 +1157,9 @@ fn test_find_fs() {
         ("a/b/testdata/hypercase.json", reg),
         ("testdata/c/testdata/hypercase.json", reg),
         ("target/v/testdata/hypercase.json", reg),
+        ("vendor/v/testdata/hypercase.json", reg),
         (".hidden/testdata/hypercase.json", reg),
+        ("a/.x/testdata/hypercase.json", reg),
         ("_skip/testdata/hypercase.json", reg),
         ("nested/Cargo.toml", "[workspace]\n"),
         ("nested/testdata/hypercase.json", reg),
@@ -1047,17 +1178,24 @@ fn test_find_fs() {
         panic!("{}", err.to_string());
     }
     let got: Vec<&str> = pkgs.iter().map(|p| p.dir()).collect();
-    assert_eq!(got, [".", ".hidden", "_skip", "a", "a/b", "member"]);
+    assert_eq!(
+        got,
+        [
+            ".", "_skip", "a", "a/b", "member", "nested", "target/v", "vendor/v"
+        ]
+    );
     let paths: Vec<String> = pkgs.iter().map(path_of).collect();
     assert_eq!(
         paths,
         [
             "testdata/hypercase.json",
-            ".hidden/testdata/hypercase.json",
             "_skip/testdata/hypercase.json",
             "a/testdata/hypercase.json",
             "a/b/testdata/hypercase.json",
             "member/testdata/hypercase.json",
+            "nested/testdata/hypercase.json",
+            "target/v/testdata/hypercase.json",
+            "vendor/v/testdata/hypercase.json",
         ],
         "the registries' paths"
     );
@@ -1073,42 +1211,75 @@ fn view(files: &[(&str, &[u8])]) -> View {
     )
 }
 
-/// TestReadSet: a corpus root's set is its registries, each in a package
-/// with tests, read whole, in their packages' order, and the corpus roots
-/// of the others, read only by their heads, whatever their format, with or
-/// without tests. A registry the set can't take refuses the set, each with
-/// its reason, in their packages' order: one in a package with no tests,
-/// one whose head can't be read, so its corpus root can't be told, one of
-/// another format, and one Parse refuses. A package with tests is one with
-/// a manifest whose tests directory has a `.rs` file, where Go's has a
-/// `_test.go` file.
+/// The registry of [`parse_now`], as the package in `dir` writes it, of the
+/// language `lang`, with the test file patterns given. Go: at.
+fn at(dir: &str, lang: &str, test_files: &[&str]) -> Vec<u8> {
+    let mut r = parse_now();
+    r.harness = pkg_at(dir);
+    r.lang = lang.to_owned();
+    r.test_files = strs(test_files);
+    r.marshal()
+}
+
+/// TestReadSet: a corpus root's set is its registries, read whole, in their
+/// packages' order, each where it records its harness, whatever its
+/// language, one of whose test file patterns matches a regular file, and
+/// the corpus roots of the others, read only by their heads, whatever their
+/// format, with or without tests. A registry that records another harness
+/// than its package's directory is a nested project's, or a copy, and is
+/// left out, its corpus root too. A registry the set can't take refuses the
+/// set, each with its reason, in their packages' order: a stale one, none
+/// of whose patterns matches, one whose head can't be read, so its corpus
+/// root can't be told, one of another format, and one Parse refuses. A
+/// stale one is refused as stale though Parse would refuse it too, as its
+/// head tells.
 #[test]
 fn test_read_set() {
-    let now = parse_now().marshal();
+    let rust_tests: &[&str] = TEST_FILES.rust;
+    let go_tests: &[&str] = &["[^._]*_test.go"];
     let newer = format!(
         r#"{{"format": {}, "corpusRoot": "step05", "a field of a later hypercase": {{}}}}"#,
         FORMAT + 1
     );
+    let nested = format!(r#"{{"format": {FORMAT}, "harness": "p", "corpusRoot": "elsewhere"}}"#);
     let s = read_set(
         &view(&[
             ("Cargo.toml", b"[workspace]\n"),
             ("tests/x.rs", b""),
-            ("testdata/hypercase.json", &now),
-            ("a/Cargo.toml", b"[package]\n"),
+            ("testdata/hypercase.json", &at(".", LANG.rust, rust_tests)),
             ("a/tests/x.rs", b""),
-            ("a/testdata/hypercase.json", &now),
-            ("b/Cargo.toml", b"[package]\n"),
+            ("a/testdata/hypercase.json", &at("a", LANG.rust, rust_tests)),
             ("b/tests/x.rs", b""),
             ("b/testdata/hypercase.json", newer.as_bytes()),
             (
                 "c/testdata/hypercase.json",
                 br#"{"format": 1, "corpusRoot": "c"}"#,
             ),
-            ("d/Cargo.toml", b"[package]\n"),
+            ("copy/tests/x.rs", b""),
+            (
+                "copy/testdata/hypercase.json",
+                &at(".", LANG.rust, rust_tests),
+            ),
             ("d/tests/x.rs", b""),
             (
                 "d/testdata/hypercase.json",
                 br#"{"format": 1, "corpusRoot": "step05"}"#,
+            ),
+            // A nested project's registry, which records its own harness
+            // and corpus root.
+            ("nested/p/tests/x.rs", b""),
+            ("nested/p/testdata/hypercase.json", nested.as_bytes()),
+            // Go's registry, beside Rust's, in a directory Cargo's build
+            // output takes, and a language neither writes.
+            ("target/g/x_test.go", b""),
+            (
+                "target/g/testdata/hypercase.json",
+                &at("target/g", "go", go_tests),
+            ),
+            ("py/test_x.py", b""),
+            (
+                "py/testdata/hypercase.json",
+                &at("py", "py", &["test_*.py"]),
             ),
         ]),
         &CorpusRoot::workspace_root(),
@@ -1118,54 +1289,58 @@ fn test_read_set() {
     for g in &s.regs {
         dirs.push(g.package.dir());
         assert!(
-            g.registry.marshal() == now,
-            "the registry at {} reads as\n{}",
+            g.registry.harness == g.package,
+            "the registry at {} records the harness {}",
             g.path(),
-            String::from_utf8_lossy(&g.registry.marshal())
+            g.registry.harness.dir()
         );
     }
     let others: Vec<&str> = s.others.iter().map(CorpusRoot::as_str).collect();
     assert!(
-        dirs == [".", "a"] && s.root == CorpusRoot::workspace_root(),
-        "the set of {} has the registries of {dirs:?}, want [\".\", \"a\"]",
+        dirs == [".", "a", "py", "target/g"] && s.root == CorpusRoot::workspace_root(),
+        "the set of {} has the registries of {dirs:?}, want [\".\", \"a\", \"py\", \"target/g\"]",
         s.root.as_str()
     );
     assert_eq!(others, ["c", "step05"], "the other corpus roots");
 
-    let mut edited = parse(&now).expect("parseNow's registry parses");
+    let mut edited = parse(&at(".", LANG.rust, rust_tests)).expect("parseNow's registry parses");
     (BY_HAND[0].edit)(&mut edited);
+    edited.harness = pkg_at("d");
     let data = json::marshal(&edited).expect("a Registry always encodes");
+    edited.harness = pkg_at("s");
+    let stale_data = json::marshal(&edited).expect("a Registry always encodes");
     let got = read_set(
         &view(&[
             ("Cargo.toml", b"[workspace]\n"),
-            ("testdata/hypercase.json", &now),
-            ("a/Cargo.toml", b"[package]\n"),
+            ("testdata/hypercase.json", &at(".", LANG.rust, rust_tests)),
             ("a/tests/x.rs", b""),
             ("a/testdata/hypercase.json", b"not json\n"),
-            ("b/Cargo.toml", b"[package]\n"),
             ("b/tests/x.rs", b""),
             (
                 "b/testdata/hypercase.json",
                 br#"{"format": 1, "corpusRoot": "."}"#,
             ),
-            ("c/Cargo.toml", b"[package]\n"),
             ("c/tests/x.rs", b""),
-            ("c/testdata/hypercase.json", &now),
-            ("d/Cargo.toml", b"[package]\n"),
+            ("c/testdata/hypercase.json", &at("c", LANG.rust, rust_tests)),
             ("d/tests/x.rs", b""),
             ("d/testdata/hypercase.json", &data),
+            // Go's test file is a directory, which matches no pattern.
+            ("g/x_test.go/x", b""),
+            ("g/testdata/hypercase.json", &at("g", "go", go_tests)),
+            ("s/testdata/hypercase.json", &stale_data),
         ]),
         &CorpusRoot::workspace_root(),
     );
     let errs = match got {
-        Err(SetFailure::Refused(errs)) if errs.len() == 4 => errs,
-        got => panic!("read_set of a tree with four registries it can't take gave {got:?}"),
+        Err(SetFailure::Refused(errs)) if errs.len() == 6 => errs,
+        got => panic!("read_set of a tree with six registries it can't take gave {got:?}"),
     };
+    fn stale(why: &Refusal, patterns: &[&str]) -> bool {
+        matches!(why, Refusal::Stale(e) if e.patterns == strs(patterns))
+    }
     type Is = fn(&Refusal) -> bool;
-    let cases: [(&str, Is); 4] = [
-        ("testdata/hypercase.json", |why| {
-            matches!(why, Refusal::NoTests)
-        }),
+    let cases: [(&str, Is); 6] = [
+        ("testdata/hypercase.json", |why| stale(why, TEST_FILES.rust)),
         (
             "a/testdata/hypercase.json",
             |why| matches!(why, Refusal::Head(err) if err.to_string().starts_with("it is not a registry")),
@@ -1177,6 +1352,12 @@ fn test_read_set() {
             "d/testdata/hypercase.json",
             |why| matches!(why, Refusal::Parse(err) if err.to_string().contains(BY_HAND[0].want)),
         ),
+        ("g/testdata/hypercase.json", |why| {
+            stale(why, &["[^._]*_test.go"])
+        }),
+        ("s/testdata/hypercase.json", |why| {
+            stale(why, TEST_FILES.rust)
+        }),
     ];
     for (i, (path, is)) in cases.iter().enumerate() {
         let e = &errs[i];
@@ -1189,20 +1370,28 @@ fn test_read_set() {
             e.why
         );
     }
+    assert_eq!(
+        errs[4].why.to_string(),
+        "its test file patterns, [^._]*_test.go, match no regular file in its package's directory, so no test compares it with what the package registers",
+        "the stale registry's refusal"
+    );
+    assert_eq!(
+        errs[0].why.to_string(),
+        "its test file patterns, tests/[^.]*.rs and tests/[^.]*/main.rs, match no regular file in its package's directory, so no test compares it with what the package registers",
+        "the stale registry's refusal"
+    );
 
-    // A registry, or a file of a package's that tells whether it has
-    // tests, that the tree can't read fails read_set at once, as no
-    // registry it refuses: the tree's reading is what is wrong. find_fs
-    // reads each first, as it finds the registries: it states each
-    // registry, and its walk lists each directory, and states and reads
-    // each manifest. So the read that fails is the one after those.
+    // A registry, or a package's directory, that the tree can't read fails
+    // read_set at once, as no registry it refuses: the tree's reading is
+    // what is wrong. find_fs reads each first, as it finds the registries:
+    // it states each registry, and its walk lists each directory. So the
+    // read that fails is the one after those.
     let good = view(&[
         ("Cargo.toml", b"[workspace]\n"),
         ("tests/x.rs", b""),
-        ("testdata/hypercase.json", &now),
-        ("a/Cargo.toml", b"[package]\n"),
+        ("testdata/hypercase.json", &at(".", LANG.rust, rust_tests)),
         ("a/tests/x.rs", b""),
-        ("a/testdata/hypercase.json", &now),
+        ("a/testdata/hypercase.json", &at("a", LANG.rust, rust_tests)),
     ]);
     for (name, from, want) in [
         (
@@ -1210,12 +1399,7 @@ fn test_read_set() {
             2,
             "reading a/testdata/hypercase.json: open a/testdata/hypercase.json: permission denied",
         ),
-        (
-            "a/Cargo.toml",
-            3,
-            "reading a: open a/Cargo.toml: permission denied",
-        ),
-        ("a/tests", 2, "reading a: open a/tests: permission denied"),
+        ("a", 2, "reading a: open a: permission denied"),
     ] {
         let fsys = Failing {
             fs: &good,
@@ -1273,117 +1457,131 @@ impl Fs for Failing<'_> {
     }
 }
 
-/// [`has_test_file`]: a package has tests when it has a manifest, a
-/// regular file, and a test target: a file in its tests directory whose
-/// name ends in `.rs`, a directory there with a regular `main.rs`, or a
-/// regular file a `[[test]]` table's path names, relative to the package
-/// and inside the tree. These stand for Go's `_test.go` file beside the
-/// package's others. A name in the tests directory that starts with a dot
-/// is no test target, and one that starts with an underscore is one. A
-/// manifest, a tests directory or a target's file of the wrong kind makes
-/// no package with tests. Go has no test of its own of hasTestFile.
+/// TestHasTestFile: a test file pattern matches a regular file under the
+/// package's directory, an element at a time, each by Go's path.Match,
+/// through directories, as the directories list each entry, so no symbolic
+/// link is followed. A * matches no slash, and an escaped meta character
+/// matches itself. Go's patterns and Rust's are matched by the same rule,
+/// with no knowledge of either toolchain. The table is Go's. Each link is
+/// on disk, and points at what the pattern would match through it: a
+/// regular file, for a link whose name ends in .go or .rs, and else a
+/// directory that has a.rs, where Go's links point nowhere.
 #[test]
 fn test_has_test_file() {
-    const TABLED: &[u8] =
-        b"[package]\nname = \"t\"\n\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n";
-    let fsys = view(&[
-        ("tested/Cargo.toml", b"[package]\n"),
-        ("tested/tests/calc_test.rs", b""),
-        ("bare/Cargo.toml", b"[package]\n"),
-        ("bare/tests/calc.rs/x", b""),
-        ("bare/tests/notes.txt", b""),
-        ("bare/src/lib.rs", b""),
-        ("loose/tests/calc_test.rs", b""),
-        ("dirmanifest/Cargo.toml/x", b""),
-        ("dirmanifest/tests/calc_test.rs", b""),
-        ("filetests/Cargo.toml", b"[package]\n"),
-        ("filetests/tests", b""),
-        ("targetdir/Cargo.toml", b"[package]\n"),
-        ("targetdir/tests/it/main.rs", b""),
-        ("helpers/Cargo.toml", b"[package]\n"),
-        ("helpers/tests/sub/helper.rs", b""),
-        ("dotfile/Cargo.toml", b"[package]\n"),
-        ("dotfile/tests/.z.rs", b""),
-        ("dotmain/Cargo.toml", b"[package]\n"),
-        ("dotmain/tests/.y/main.rs", b""),
-        ("underfile/Cargo.toml", b"[package]\n"),
-        ("underfile/tests/_w.rs", b""),
-        ("undermain/Cargo.toml", b"[package]\n"),
-        ("undermain/tests/_x/main.rs", b""),
-        ("dirmain/Cargo.toml", b"[package]\n"),
-        ("dirmain/tests/it/main.rs/x", b""),
-        ("tabled/Cargo.toml", TABLED),
-        ("tabled/check/it.rs", b""),
-        ("tablemissing/Cargo.toml", TABLED),
-        ("tabledir/Cargo.toml", TABLED),
-        ("tabledir/check/it.rs/x", b""),
+    let table: [(&str, &[&str], &[&str], bool); 14] = [
+        ("[^._]*_test.go", &["p/x_test.go"], &[], true),
         (
-            "tableup/Cargo.toml",
-            b"[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
+            "[^._]*_test.go",
+            &[
+                "p/_x_test.go",
+                "p/.x_test.go",
+                "p/x_test.go/a",
+                "p/a/x_test.go",
+                "p/x.go",
+            ],
+            &[],
+            false,
         ),
-        ("shared/it.rs", b""),
+        ("[^._]*_test.go", &[], &["p/x_test.go"], false),
+        ("tests/[^.]*.rs", &["p/tests/a.rs"], &[], true),
         (
-            "tableout/Cargo.toml",
-            b"[[test]]\nname = \"it\"\npath = \"../../it.rs\"\n",
+            "tests/[^.]*.rs",
+            &[
+                "p/tests/.a.rs",
+                "p/tests/a.rs/x",
+                "p/tests/b/a.rs",
+                "p/a.rs",
+            ],
+            &[],
+            false,
         ),
+        ("tests/[^.]*.rs", &[], &["p/tests"], false),
+        ("tests/[^.]*/main.rs", &["p/tests/a/main.rs"], &[], true),
         (
-            "tableabs/Cargo.toml",
-            b"[[test]]\nname = \"it\"\npath = \"/shared/it.rs\"\n",
+            "tests/[^.]*/main.rs",
+            &["p/tests/.a/main.rs", "p/tests/a/b/main.rs"],
+            &[],
+            false,
         ),
-        (
-            "tableother/Cargo.toml",
-            b"[[bench]]\nname = \"it\"\npath = \"check/it.rs\"\n",
-        ),
-        ("tableother/check/it.rs", b""),
-    ]);
+        ("*", &["p/a/b"], &[], false),
+        ("*/*", &["p/a/b"], &[], true),
+        ("src/t.rs", &["p/src/t.rs"], &[], true),
+        (r"a\*.rs", &["p/a*.rs"], &[], true),
+        (r"a\*.rs", &["p/ab.rs"], &[], false),
+        ("test_*.py", &["p/test_x.py"], &[], true),
+    ];
     let mut wrong = Vec::new();
-    for (dir, want) in [
-        ("tested", true),
-        ("bare", false),
-        ("loose", false),
-        ("missing", false),
-        ("dirmanifest", false),
-        ("filetests", false),
-        ("targetdir", true),
-        ("helpers", false),
-        ("dotfile", false),
-        ("dotmain", false),
-        ("underfile", true),
-        ("undermain", true),
-        ("dirmain", false),
-        ("tabled", true),
-        ("tablemissing", false),
-        ("tabledir", false),
-        ("tableup", true),
-        ("tableout", false),
-        ("tableabs", false),
-        ("tableother", false),
-    ] {
-        match has_test_file(&fsys, dir) {
+    for (pattern, files, links, want) in table {
+        let dir = TempDir::new();
+        write(&dir.join("outside/a.rs"), b"");
+        for f in files {
+            write(&dir.join(f), b"");
+        }
+        for l in links {
+            let target = if l.ends_with(".go") || l.ends_with(".rs") {
+                dir.join("outside/a.rs")
+            } else {
+                dir.join("outside")
+            };
+            let link = dir.join(l);
+            std::fs::create_dir_all(jenny::fs::dir(&link)).expect("the link's directory");
+            std::os::unix::fs::symlink(&target, &link)
+                .unwrap_or_else(|err| panic!("linking {l}: {err}"));
+        }
+        let fsys = osfs::dir_fs(dir.path());
+        match has_test_file(&fsys, "p", &strs(&[pattern])) {
             Ok(got) if got == want => {}
             got => wrong.push(format!(
-                "has_test_file({dir}): got {:?}, want {want}",
+                "{pattern} over {files:?} and the links {links:?}: got {:?}, want {want}",
                 got.map_err(|e| e.to_string())
             )),
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // One pattern that matches is enough.
+    let fsys = view(&[("p/tests/a/main.rs", b"")]);
+    match has_test_file(&fsys, "p", &strs(TEST_FILES.rust)) {
+        Ok(true) => {}
+        got => panic!(
+            "Rust's patterns over tests/a/main.rs: got {:?}, want true",
+            got.map_err(|e| e.to_string())
+        ),
+    }
+    // A directory the tree can't read is the error.
+    let failing = Failing {
+        fs: &fsys,
+        name: "p/tests",
+        from: 1,
+        reads: Cell::new(0),
+    };
+    match has_test_file(&failing, "p", &strs(&["tests/[^.]*.rs"])) {
+        Err(err) if err.to_string() == "open p/tests: permission denied" => {}
+        got => panic!(
+            "a directory the tree can't read: got {:?}",
+            got.map_err(|e| e.to_string())
+        ),
+    }
 }
 
-/// [`has_test_file`] counts a test target where Cargo lists one, by the
-/// cargo that runs the test: `cargo metadata` of a workspace with a
-/// package of each layout. They part where Cargo lists a target whose file
-/// is missing or a directory, which it then fails to build, so no test of
-/// it runs, and where the manifest's `autotests` key turns off the targets
-/// of the tests directory, a key [`has_test_file`] doesn't read. Go has no
+/// The patterns a Rust run's registry records, by [`root::test_files`] of a
+/// package's manifest, match a regular file of a package that has tests
+/// where Cargo lists a test target of it, by the cargo that runs the test:
+/// `cargo metadata` of a workspace with a package of each layout. They part
+/// where Cargo lists a target whose file is missing or a directory, which
+/// it then fails to build, so no test of it runs; where a `[[test]]` path
+/// leaves the package's directory, under which a reader matches the
+/// patterns; and where the manifest's `autotests` key turns off the targets
+/// of the tests directory, a key the run doesn't read. Go has no
 /// counterpart: a Go package's tests are its `_test.go` files.
+///
+/// [`root::test_files`]: crate::internal::root::test_files
 #[test]
-fn test_has_test_file_as_cargo_finds_it() {
+fn test_test_files_as_cargo_finds_them() {
     let cargo = std::env::var("CARGO").expect("cargo sets CARGO for the tests it runs");
     const TABLE: &str = "\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n";
     // Each package's name, what its manifest adds to its package table,
-    // its files, whether Cargo lists a test target of it, and whether
-    // has_test_file says it has tests.
+    // its files, whether Cargo lists a test target of it, and whether one
+    // of the patterns its registry records matches a file.
     let table: [(&str, &str, &[&str], bool, bool); 17] = [
         ("none", "", &[], false, false),
         ("rsfile", "", &["tests/a.rs"], true, true),
@@ -1404,7 +1602,7 @@ fn test_has_test_file_as_cargo_finds_it() {
             "\n[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
             &[],
             true,
-            true,
+            false,
         ),
         (
             "tableother",
@@ -1484,10 +1682,14 @@ fn test_has_test_file_as_cargo_finds_it() {
                 !lists
             ));
         }
-        match has_test_file(&fsys, name) {
+        let manifest = fsys
+            .read_file(&format!("{name}/Cargo.toml"))
+            .unwrap_or_else(|err| panic!("{err}"));
+        let patterns = crate::internal::root::test_files(&manifest);
+        match has_test_file(&fsys, name, &patterns) {
             Ok(got) if got == has => {}
             got => wrong.push(format!(
-                "has_test_file({name}): got {:?}, want {has}",
+                "has_test_file({name}, {patterns:?}): got {:?}, want {has}",
                 got.map_err(|e| e.to_string())
             )),
         }

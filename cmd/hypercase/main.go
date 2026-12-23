@@ -196,9 +196,12 @@
 // the corpus root is the one the registry of the package in the current
 // directory records, at <b>, or at <a> where <b> has no module there, or,
 // with no registry there, the module root, from any directory of the
-// module. A directory go test ./... skips is no package's, and has no
-// registry. A registry's corpus root that lies inside a module nested in
-// the package's is refused: report reads a corpus root's registries in the
+// module. A directory the readers' walk doesn't go into, one named
+// testdata or whose name starts with ., is no package's, and has no
+// registry. A registry that records another harness than the current
+// directory is a nested project's, or a copy, and report leaves it out. A
+// registry's corpus root that lies inside a module nested in the
+// package's is refused: report reads a corpus root's registries in the
 // module it lies in.
 //
 // strip removes update-written sections from the archives of a corpus root,
@@ -261,10 +264,13 @@
 // strip's --root names the corpus root, relative to the current directory,
 // or by an absolute path. Without --root, the corpus root is the one the
 // registry of the package in the current directory records, or, at the
-// module root with no registry there, the module root. A directory go test
-// ./... skips is no package's, and has no registry. Anywhere else with
-// no registry, strip asks for --root, and so it does for a registry's corpus
-// root that lies inside a module nested in the package's. Before it reads
+// module root with no registry there, the module root. A directory the
+// readers' walk doesn't go into, one named testdata or whose name starts
+// with ., is no package's, and has no registry. Anywhere else with no
+// registry, strip asks for --root, and so it does for a registry that
+// records another harness than the current directory, a nested project's
+// or a copy, and for a registry's corpus root that lies inside a module
+// nested in the package's. Before it reads
 // anything, strip fails when the testdata/ it reads first is a symbolic
 // link: --root's, or else the current directory's. Its line that says to run
 // strip again then gives --root where it was given, naming the same

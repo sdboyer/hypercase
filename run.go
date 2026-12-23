@@ -44,13 +44,18 @@ import (
 // passes over a temp file too, since another package's write may be in
 // flight there.
 //
-// The package's registry is testdata/hypercase.json in its directory, and
-// the report, the view, hypercase strip and the root-package check look for
-// one only in a package go test ./... looks in. So Test refuses, and writes
-// nothing for, a package in a directory go test ./... skips: in or below a
-// directory named testdata or vendor, or one whose name starts with . or _,
-// inside the package's module. It refuses a corpus root inside a module
-// nested in the package's too, as [Root] says.
+// The package's registry is testdata/hypercase.json in its directory. It
+// records the directory, and the patterns of the package's test files, so
+// that the report, the view, hypercase strip and the root-package check,
+// in any language, find it and tell whether it is stale without knowing
+// Go. Only a run of go test ./... compares it with what the package
+// registers, so Test refuses, and writes nothing for, a package in a
+// directory go test ./... skips: in or below a directory named testdata or
+// vendor, or one whose name starts with . or _, inside the package's
+// module. It refuses a corpus root inside a module nested in the
+// package's too, as [Root] says, and to write over the registry of
+// another language's hypercase, since a directory has one language's
+// registry.
 func Test(t *testing.T) {
 	t.Helper()
 	reg.mu.Lock()
@@ -135,7 +140,7 @@ func (r *runner) refuseRegistries(t *testing.T, err error) {
 	for _, e := range errs {
 		reg := r.rel(r.abs(e.Path))
 		switch {
-		case errors.Is(e.Err, registry.ErrNoTests):
+		case errors.As(e.Err, new(*registry.StaleError)):
 			t.Errorf("%s is a registry, and %v.\nDelete it, or restore the package's tests.", reg, e.Err)
 		case e.RootUnknown:
 			t.Errorf("%s can't be read: %v, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it.", reg, e.Err)
@@ -290,10 +295,13 @@ func newRunner(t *testing.T) (*runner, bool) {
 	}
 	r.moduleRoot, r.corpusRoot = corpus.Module(), corpus.Dir()
 	if r.pkg, err = introot.PackageOf(os.DirFS(r.moduleRoot), r.rel(wd)); err != nil {
-		t.Errorf("%v, and the report, the view, hypercase strip and the root-package check read registries only where go test ./... looks, so none of them would find the package's registry. The run writes nothing.\nMove the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod.", err)
+		t.Errorf("%v, so no run of it would compare the package's registry with what the package registers. The run writes nothing.\nMove the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod.", err)
 		return nil, false
 	}
 	r.pkgDir = r.abs(r.pkg.Dir())
+	if r.refuseOther(t) {
+		return nil, false
+	}
 	if rootPackage && r.root == introot.ModuleRoot() && r.pkg.Dir() != "." {
 		t.Errorf("the package registers the root-package check for the module-root corpus, and is not the module's root package, %s.\nRegister hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", r.moduleRoot)
 		return nil, false

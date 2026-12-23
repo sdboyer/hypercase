@@ -130,12 +130,12 @@ func TestDescribeOutputsOfOnePattern(t *testing.T) {
 				described = append(described, p+": "+d)
 			}
 		}
-		reg, err := registry.Parse(registry.Registry{
+		reg, err := registry.Parse(atRoot(registry.Registry{
 			Lang:       lang.Go,
 			CorpusRoot: introot.ModuleRoot(),
 			Types:      []registry.Type{{Dir: "sheet", Description: "A sheet."}},
 			Suites:     []registry.Suite{{Name: "parse", Description: "Parses the sheet.", Corpora: []string{"sheet"}, Paths: []registry.Path{{Corpus: "sheet"}}, Outputs: outputs, Probe: new(false)}},
-		}.Marshal())
+		}).Marshal())
 		if err != nil {
 			t.Fatal(err)
 		}

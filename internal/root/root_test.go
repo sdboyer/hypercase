@@ -3,10 +3,12 @@ package root
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -148,12 +150,13 @@ func TestFindModule(t *testing.T) {
 	}
 }
 
-// TestPackages: the package directories are where go test ./... looks,
-// whether or not they have Go files, and nowhere else: not below a
-// directory named testdata or vendor, or one whose name starts with . or
-// _, nor in a nested module. PackageOf accepts each of them, and refuses
-// each directory Packages leaves out, saying which directory go test ./...
-// skips, and why.
+// TestPackages: the walk of every reader of registries goes into every
+// directory but those named testdata, or whose names start with ., and
+// below them, whether or not they have Go files: below vendor, a
+// directory whose name starts with _, a nested module and a directory of
+// build output too, since it knows no toolchain. Walked accepts each of
+// them, and refuses each directory Packages leaves out, saying which
+// directory the walk skips, and why.
 func TestPackages(t *testing.T) {
 	mod := &fstest.MapFile{Data: []byte("module x\n")}
 	fsys := fstest.MapFS{
@@ -165,9 +168,10 @@ func TestPackages(t *testing.T) {
 		".hidden/x_test.go":    {},
 		"_skip/x_test.go":      {},
 		"a/_x/x_test.go":       {},
+		"a/.x/p/x_test.go":     {},
 		"nested/go.mod":        mod,
 		"nested/p/x_test.go":   {},
-		"dirmod/go.mod/x":      {}, // a directory named go.mod makes no module
+		"target/debug/x":       {},
 	}
 	got, err := Packages(fsys)
 	if err != nil {
@@ -177,11 +181,67 @@ func TestPackages(t *testing.T) {
 	for _, p := range got {
 		dirs = append(dirs, p.Dir())
 	}
-	want := []string{".", "a", "a/b", "a/empty", "dirmod", "dirmod/go.mod"}
+	want := []string{".", "_skip", "a", "a/_x", "a/b", "a/empty", "nested", "nested/p", "target", "target/debug", "vendor", "vendor/v"}
 	if !slices.Equal(dirs, want) {
 		t.Errorf("Packages = %q, want %q", dirs, want)
 	}
 	for _, d := range want {
+		if p, err := Walked(d); err != nil || p.Dir() != d {
+			t.Errorf("Walked(%s) = %q, %v; want it accepted", d, p.Dir(), err)
+		}
+	}
+	for _, tt := range []struct{ dir, skip, why string }{
+		{"testdata", "testdata", "it skips each directory named testdata"},
+		{"testdata/c", "testdata", "it skips each directory named testdata"},
+		{".hidden", ".hidden", "it skips each directory whose name starts with ."},
+		{"a/.x/p", "a/.x", "it skips each directory whose name starts with ."},
+	} {
+		_, err := Walked(tt.dir)
+		var ue *UnwalkedError
+		if !errors.As(err, &ue) || ue.Dir != tt.dir || ue.Skip != tt.skip || ue.Why != tt.why {
+			t.Errorf("Walked(%s) = %v; want it refused, as the walk skips %s: %s", tt.dir, err, tt.skip, tt.why)
+		}
+	}
+	for _, bad := range []string{"", "/a", "a/", "../a"} {
+		if _, err := Walked(bad); err == nil {
+			t.Errorf("Walked(%q) accepted no slash path", bad)
+		}
+	}
+}
+
+// TestUnwalkedError: the refusal names the directory the walk skips, and
+// the package's, when it is below that one.
+func TestUnwalkedError(t *testing.T) {
+	for _, tt := range []struct {
+		e    UnwalkedError
+		want string
+	}{
+		{UnwalkedError{Dir: ".x", Skip: ".x", Why: "it skips each directory whose name starts with ."}, "hypercase reads no registry in .x: it skips each directory whose name starts with ."},
+		{UnwalkedError{Dir: "testdata/p", Skip: "testdata", Why: "it skips each directory named testdata"}, "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata"},
+	} {
+		if got := tt.e.Error(); got != tt.want {
+			t.Errorf("Error() = %q, want %q", got, tt.want)
+		}
+		if got, want := tt.e.Testdata(), tt.e.Dir+"/testdata"; got != want {
+			t.Errorf("Testdata() = %q, want %q", got, want)
+		}
+	}
+}
+
+// TestPackageOf: a Go run registers only in a package where go test ./...
+// looks, whether or not it has Go files, and nowhere else: not below a
+// directory named testdata or vendor, or one whose name starts with . or
+// _, nor in a nested module. PackageOf refuses each of those, saying
+// which directory go test ./... skips, and why.
+func TestPackageOf(t *testing.T) {
+	mod := &fstest.MapFile{Data: []byte("module x\n")}
+	fsys := fstest.MapFS{
+		"go.mod":          mod,
+		"a/b/x_test.go":   {},
+		"nested/go.mod":   mod,
+		"dirmod/go.mod/x": {}, // a directory named go.mod makes no module
+	}
+	for _, d := range []string{".", "a", "a/b", "a/empty", "dirmod", "dirmod/go.mod"} {
 		if p, err := PackageOf(fsys, d); err != nil || p.Dir() != d {
 			t.Errorf("PackageOf(%s) = %q, %v; want it accepted", d, p.Dir(), err)
 		}
@@ -221,6 +281,36 @@ func TestSkippedError(t *testing.T) {
 	} {
 		if got := tt.e.Error(); got != tt.want {
 			t.Errorf("Error() = %q, want %q", got, tt.want)
+		}
+	}
+}
+
+// TestParsePkg: a package directory is a slash path from the module root
+// that fs.ValidPath accepts, and nothing else is, whether parsed or
+// decoded. It encodes as its path, and reads back as itself.
+func TestParsePkg(t *testing.T) {
+	for _, s := range []string{".", "a", "a/b", "_x/.y/testdata"} {
+		p, err := ParsePkg(s)
+		if err != nil || p.Dir() != s {
+			t.Errorf("ParsePkg(%q) = %q, %v; want it accepted", s, p.Dir(), err)
+		}
+		data, err := json.Marshal(p)
+		if err != nil || string(data) != strconv.Quote(s) {
+			t.Errorf("the package %s encodes as %s, %v", s, data, err)
+		}
+		var back Pkg
+		if err := json.Unmarshal(data, &back); err != nil || back != p {
+			t.Errorf("the package %s reads back as %q, %v", s, back.Dir(), err)
+		}
+	}
+	for _, s := range []string{"", "./a", "a/", "/a", "../a", "a//b"} {
+		want := fmt.Sprintf("%q is no slash path from the module root, such as internal/registry", s)
+		if _, err := ParsePkg(s); err == nil || err.Error() != want {
+			t.Errorf("ParsePkg(%q) = %v, want %s", s, err, want)
+		}
+		var p Pkg
+		if err := json.Unmarshal([]byte(strconv.Quote(s)), &p); err == nil || err.Error() != want {
+			t.Errorf("decoding %q = %v, want %s", s, err, want)
 		}
 	}
 }

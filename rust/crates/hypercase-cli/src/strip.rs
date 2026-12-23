@@ -6,7 +6,7 @@ use std::io::Write;
 
 use hypercase::archive::{self, InputKind, parse_perturbation_id, parse_test_id, valid_name};
 use hypercase::internal::registry;
-use hypercase::internal::root::{CorpusRoot, NestedError, SkippedError, parse_corpus_root};
+use hypercase::internal::root::{CorpusRoot, NestedError, Pkg, UnwalkedError, parse_corpus_root};
 use hypercase::internal::{osfs, root, shell, walk};
 use hypercase::strip::{self, Selection};
 use hypercase::toolchain::{
@@ -269,7 +269,7 @@ pub(crate) fn strip_root(
                 .map(|e| {
                     let p = rel(&join(&[module.as_str(), &e.path()]));
                     match e.why {
-                        registry::Refusal::NoTests => format!("{p} is a registry, and {}.", e.why),
+                        registry::Refusal::Stale(_) => format!("{p} is a registry, and {}.", e.why),
                         _ => format!("{p} can't be read as a registry: {}.", e.why),
                     }
                 })
@@ -564,10 +564,12 @@ pub(crate) fn rerun(dir: &str, corpus_root: &str, named: bool, sel: &Selection) 
 
 /// The corpus root, from `dir`, an absolute path: `given`, relative to `dir`;
 /// or else the one that the registry of the package in `dir` records; or else,
-/// when `dir` is the workspace root, the workspace root. A directory the test
-/// command skips is no package's, and has no registry: strip says so of a
-/// registry file there. Anywhere else with no registry, strip can't tell the
-/// package's corpus root, and asks for `--root`. A registry's corpus root
+/// when `dir` is the workspace root, the workspace root. A directory the
+/// walk of every reader doesn't go into has no registry a reader reads:
+/// strip says so of a registry file there. A registry that records another
+/// harness than `dir` is a nested project's, or a copy, and strip leaves it
+/// out, as the walk does. Anywhere else with no registry, strip can't tell
+/// the package's corpus root, and asks for `--root`. A registry's corpus root
 /// inside another workspace, one nested in the package's, is refused, by
 /// [`CorpusRoot::within`]: strip reads a corpus root's registries in its own
 /// workspace, and the package's is another. Go: findCorpusRoot.
@@ -591,17 +593,17 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
         ))
     })?;
     let mod_fs = osfs::dir_fs(&module);
-    let (p, read) = match root::package_of(&mod_fs, &root::rel(&module, dir)) {
+    let (pkg, p, read) = match root::walked(&root::rel(&module, dir)) {
         Ok(pkg) => {
             let p = join(&[module.as_str(), &registry::path_of(&pkg)]);
             let read = osfs::read_file(&p);
-            (p, Some(read))
+            (pkg, p, Some(read))
         }
         Err(err) => {
-            let Some(skipped) = err.find::<SkippedError>() else {
+            let Some(unwalked) = err.find::<UnwalkedError>() else {
                 return Err(err);
             };
-            let (stray, ok) = registry::stray(&mod_fs, skipped);
+            let (stray, ok) = registry::stray(&mod_fs, unwalked);
             match ok {
                 Err(serr) => {
                     return Err(Error::new(format!(
@@ -611,16 +613,16 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
                 }
                 Ok(true) => {
                     return Err(Error::new(format!(
-                        "{skipped}, so the current directory is no package's, and testdata/{} in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the {}.",
+                        "{unwalked}, so the current directory is no package's, and testdata/{} in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the {}.",
                         registry::NAME,
                         ROOT.rust
                     )));
                 }
-                Ok(false) => (String::new(), None),
+                Ok(false) => (Pkg::default(), String::new(), None),
             }
         }
     };
-    // A directory hypercase skips has no registry to read.
+    // A directory the walk doesn't go into has no registry to read.
     let data = match read {
         Some(Ok(data)) => data,
         Some(Err(err)) if !err.is_not_exist() => {
@@ -647,6 +649,21 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
             root::rel(dir, &p)
         ))
     })?;
+    if !h.at(&pkg) {
+        if dir == module {
+            return Ok(module);
+        }
+        return Err(Error::new(format!(
+            "{} records the harness {}, and not {}, the current directory, so it is a nested project's registry, or a copy, which strip leaves out, and the current directory isn't the {}, {}, where strip finds the {} corpus.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the {}.",
+            root::rel(dir, &p),
+            h.harness.dir(),
+            pkg.dir(),
+            ROOT.rust,
+            root::rel(dir, &module),
+            ROOT_MODIFIER.rust,
+            ROOT.rust
+        )));
+    }
     if let Err(err) = h.corpus_root.within(&mod_fs)
         && let Some(nested) = err.find::<NestedError>()
     {

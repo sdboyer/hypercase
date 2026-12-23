@@ -23,8 +23,9 @@ import (
 // The module trees of hypercase's own corpus, and the suites over them. A
 // package's registry is written by the run, and read by the report, the
 // view, hypercase strip and the root-package check, the readers. The suites
-// check that the run and the readers agree on which directories have a
-// registry, and on the corpus root each registry records.
+// check that the readers find each registry the run writes, and that the
+// run and the readers agree on the corpus root each registry the readers
+// take records.
 
 // A ModuleTree is a Go module's directory tree, as it is on disk: the
 // input view's one tree, module/.
@@ -133,7 +134,7 @@ func moveUnder(base ModuleTree, dir string, extra map[string]string) (jenny.File
 
 var packagesSuite = hypercase.Suite[ModuleTree]{
 	Name:        "packages",
-	Description: "For each directory of the tree, in the module the go command finds for it, whether the run would write a package's registry there, and whether the readers, the report, the view, hypercase strip and the root-package check, find a registry written there. It fails where they disagree.",
+	Description: "For each directory of the tree, in the module the go command finds for it, whether the run would write a package's registry there, and whether the readers, the report, the view, hypercase strip and the root-package check, find a registry written there. It fails where the run writes a registry the readers don't find. The readers' walk knows no language, so they find registries in directories the run refuses too.",
 	Outputs: []decl.Output{
 		{Pattern: "dirs.txt", Description: "Each directory of the tree, its module, whether the run writes its registry and where, or why the run refuses it, and whether the readers find a registry there.", Inputs: decl.AllInputs},
 	},
@@ -195,11 +196,8 @@ var packagesSuite = hypercase.Suite[ModuleTree]{
 			} else {
 				fmt.Fprintf(&b, "  the readers find no registry at %s\n", path.Join(m, at))
 			}
-			switch {
-			case refusal == nil && !found:
+			if refusal == nil && !found {
 				t.Errorf("%s: the run writes its registry at %s, and the readers don't find it", d, path.Join(m, at))
-			case refusal != nil && found:
-				t.Errorf("%s: the run refuses it, and the readers find a registry at %s", d, path.Join(m, at))
 			}
 		}
 		switch has := t.Has(skippedPackage); {
@@ -230,9 +228,9 @@ func (v rootVerdict) String() string {
 
 var corpusRootsSuite = hypercase.Suite[ModuleTree]{
 	Name:        "corpus-roots",
-	Description: "For each registry the readers find in the tree, whether the run would take the corpus root it records, by hypercase.Root and root.Find from the registry's package, and whether the readers take it, by registry.Peek and the module it lies in. It fails where they disagree.",
+	Description: "For each registry the readers of each module find in the tree, whether they leave it out, as one that records its harness in another directory, and, for one they don't, whether the run would take the corpus root it records, by hypercase.Root and root.Find from the registry's package, and whether the readers take it, by registry.Peek and the module it lies in. It fails where they disagree.",
 	Outputs: []decl.Output{
-		{Pattern: "registries.txt", Description: "Each registry the readers find in the tree, the corpus root it records, and whether the run and the readers each take it, with the corpus root's directory, or refuse it, and why.", Inputs: decl.AllInputs},
+		{Pattern: "registries.txt", Description: "Each registry the readers of each module find in the tree, and the harness it records, where the readers leave it out for it, or else the corpus root it records, and whether the run and the readers each take it, with the corpus root's directory, or refuse it, and why.", Inputs: decl.AllInputs},
 	},
 	Run: func(t *hypercase.T, in ModuleTree) {
 		tree, err := fs.Sub(in, treeDir)
@@ -276,6 +274,10 @@ var corpusRootsSuite = hypercase.Suite[ModuleTree]{
 				found = true
 				p := path.Join(m, registry.PathOf(pkg))
 				data := files[p]
+				if h, err := registry.Peek(data); err == nil && !h.At(pkg) {
+					fmt.Fprintf(&b, "%s records the harness %s, and the readers of the module at %s find it in %s, so they leave it out\n", p, h.Harness.Dir(), m, pkg.Dir())
+					continue
+				}
 				var head struct {
 					CorpusRoot *string `json:"corpusRoot"`
 				}
@@ -305,7 +307,7 @@ var corpusRootsSuite = hypercase.Suite[ModuleTree]{
 
 				fmt.Fprintf(&b, "%s records the corpus root %q\n", p, given)
 				fmt.Fprintf(&b, "  the run: %v\n", run)
-				fmt.Fprintf(&b, "  the readers: %v\n", readers)
+				fmt.Fprintf(&b, "  the readers of the module at %s: %v\n", m, readers)
 				if run.step != readers.step || run.dir != readers.dir {
 					t.Errorf("%s: the run and the readers disagree on its corpus root:\n  the run: %v\n  the readers: %v", p, run, readers)
 				}

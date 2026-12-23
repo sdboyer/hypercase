@@ -636,7 +636,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "finding the package's directory: %v", "the package's directory, which can't be found"},
 		{"Errorf", "%v: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the module it lies in, so none of them would find the package's registry. Move the corpus root out of the module at %s, or move the package into that module.", "a corpus root inside a module nested in the package's"},
 		{"Errorf", "finding the module root: %v", "the module root, which can't be found"},
-		{"Errorf", "%v, and the report, the view, hypercase strip and the root-package check read registries only where go test ./... looks, so none of them would find the package's registry. The run writes nothing. Move the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod.", "a package in a directory go test ./... skips"},
+		{"Errorf", "%v, so no run of it would compare the package's registry with what the package registers. The run writes nothing. Move the package to a directory go test ./... looks in, or make its directory a module of its own, with a go.mod.", "a package in a directory go test ./... skips"},
 		{"Errorf", "the package registers the root-package check for the module-root corpus, and is not the module's root package, %s. Register hypercase.RootPackage() in the module's root package, or pass this package's corpus root with hypercase.Root.", "a root-package check for the module-root corpus registered outside the root package"},
 	},
 	"runner.appliesToNoInput": {
@@ -671,6 +671,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the hypothesis %s has no description. Add one: it says what the hypothesis claims, in prose.", "a hypothesis with no description"},
 		{"Errorf", "the cross-check %s has no description. Add one: it says what the cross-check's tests have in common, in prose.", "a cross-check with no description"},
 		{"Errorf", "the hypothesis %s's predicate has no description. Add one: it says how the predicate classifies an input, in prose.", "a predicate with no description"},
+	},
+	"runner.refuseOther": {
+		{"Errorf", "%s is a %s registry, and a directory has one language's registry, so the run writes nothing. Move the package, or the %s harness, to a directory of its own.", "a registry another language wrote, where the package's would go"},
 	},
 	"runner.checkRegistry": {
 		{"Errorf", "reading %s: %v", "the package's directory, which can't be read"},
@@ -743,9 +746,9 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "no registry records a root-package check for %s, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", "a corpus root no registry records the root-package check of"},
 	},
 	"runner.rootCheck": {
-		{"Errorf", "%s register the root-package check for %s. It runs once per corpus root. Register it in one package.", "a root-package check registered twice"},
+		{"Errorf", "%s, each in a %s registry, register the root-package check for %s. It runs once per corpus root in each language. Register it in one package of the language.", "a root-package check registered twice in one language"},
 		{"Errorf", "the converter %s is used by %s, and no package owns it, so its error is recorded nowhere. Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.", "a converter packages use and no package owns, in the root-package check"},
-		{"Errorf", "%s each classify inputs by a predicate for the property %s. A corpus root has one predicate per property, so an input's polarity is one fact. Give the predicate to one hypothesis, and let the others classify by statements.", "a property two packages' hypotheses each give a predicate, in the root-package check"},
+		{"Errorf", "%s, each in a %s registry, classify inputs by a predicate for the property %s. A corpus root has one predicate per property in each language, so an input's polarity is one fact in each. Give the predicate to one hypothesis, and let the others classify by statements.", "a property two packages' hypotheses of one language each give a predicate, in the root-package check"},
 		{"Errorf", "%s is a temp file left by a write that was cut short. %s.", "a temp file a write left in a corpus's directory, as walk.Inputs refuses it, in the root-package check"},
 		{"Errorf", "%s is no archive a run reads: %s. %s.", "an entry of a corpus's directory that is no input, as walk.Inputs refuses it, in the root-package check"},
 		{"Errorf", "reading %s: %v", "a corpus's directory, which can't be read, in the root-package check"},
