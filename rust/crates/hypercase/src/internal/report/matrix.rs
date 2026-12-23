@@ -88,7 +88,7 @@ pub(super) fn matrices(
         }
     }
     let mut out = Vec::new();
-    for corpus in b.corpora() {
+    for corpus in b.corpora().iter().cloned() {
         let mut m = Matrix {
             description: links.text(b.types.get(&corpus).map_or(b"", |d| d.as_bytes())),
             corpus,

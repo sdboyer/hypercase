@@ -6,15 +6,13 @@ use std::fmt::Write as _;
 
 use hypercase::archive::{InputId, OUTCOME_FILE, TestId};
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{
-    Classifier, INPUTS_ALL, INPUTS_FUNC, Output, Property, Registry, Suite,
-};
+use hypercase::internal::registry::{Classifier, INPUTS_ALL, INPUTS_FUNC, Output, Property, Suite};
 use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::sheets;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, fails, golden, mapped, marshal, module, module_registry, must_root, ok,
-    revisions, suite, with_tests,
+    WORKSPACE_MANIFEST, consuming, fails, golden, mapped, marshal, module, module_registry,
+    must_root, ok, revisions, suite, with_tests,
 };
 use crate::page_test::{
     change, corpus_type, flaw, groups, holds, lacks, matrix_row, perturbation, section,
@@ -98,6 +96,7 @@ fn test_page_rows() {
             perturbation("blanked", "Empties each cell.", &[], &[]),
         ],
     )];
+    let reg = consuming(reg, "example.com/m.Sheet");
     let calc = TestId::new("calc", LANG.go);
     // The input's case of calc, which passed.
     let out = |input: &InputId| format!("-- {} --\npassed\n", input.out(&calc, OUTCOME_FILE));
@@ -327,10 +326,9 @@ fn test_corpus_missing() {
 /// Go: TestProblems. What the report can't show as it is, it lists as a
 /// problem at its revision, and doesn't pick: a stated name no registry
 /// lists; a gap naming a test or a perturbation no registry has; a
-/// test two registries claim; a committed test no registry claims; a
-/// section it can't place, such as via/ before a later step teaches it; a
-/// case with files and no outcome; and a perturbation's variant no corpus
-/// type lists.
+/// committed test no registry claims; a section it can't place, such as
+/// via/ before a later step teaches it; a case with files and no outcome;
+/// and a perturbation's variant no corpus type lists.
 #[test]
 fn test_problems() {
     let mut reg = module_registry();
@@ -340,22 +338,11 @@ fn test_problems() {
         "example.com/m.Sheet",
         Vec::new(),
     )];
+    let mut reg = consuming(reg, "example.com/m.Sheet");
     reg.properties = vec![Property {
         name: "circular".to_owned(),
         description: "Some cell refers back to itself.".to_owned(),
     }];
-    let other = Registry {
-        lang: LANG.go.to_owned(),
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: must_root("."),
-        types: reg.types.clone(),
-        suites: vec![suite(
-            "evaluate",
-            "Evaluates, as another package says.",
-            "sheet",
-        )],
-        ..Registry::default()
-    };
     let mut files = module(&[(
         "x",
         concat!(
@@ -368,17 +355,14 @@ fn test_problems() {
         ),
     )]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
-    with_tests(&mut files, "pkg");
-    files.insert("pkg/testdata/hypercase.json".to_owned(), marshal(&other));
     let g = Repo::new();
     let mut c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
     let ps = section(&page, r#"<section id="problems">"#, "</section>");
     const X: &str = "<code>testdata/sheet/x.txtar";
     let want = [
-        r#"<h2>Problems <span class="count">15</span></h2>"#.to_owned(),
+        r#"<h2>Problems <span class="count">14</span></h2>"#.to_owned(),
         format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[1]),
-        "<li>testdata/hypercase.json and pkg/testdata/hypercase.json each claim the test evaluate/go, and a test is unique per language per corpus root, so the report shows neither one&#39;s description of it.</li>".to_owned(),
         format!("{X}, flaws, line 2</code>: the input states looped, and no registry lists a flaw of that name.</li>"),
         format!("{X}, properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>"),
         format!("{X}, gaps, line 1</code>: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.</li>"),
@@ -397,14 +381,7 @@ fn test_problems() {
     let want: Vec<&str> = want.iter().map(String::as_str).collect();
     holds("the problems", ps, &want);
     let n = ps.matches("<li>").count();
-    assert!(n == 15, "the page lists {n} problems, want 15:\n{ps}");
-    // The report doesn't pick a description for evaluate, and shows what
-    // it placed.
-    holds(
-        "evaluate's description",
-        &page,
-        &["<dt>evaluate/go</dt><dd></dd>"],
-    );
+    assert!(n == 14, "the page lists {n} problems, want 14:\n{ps}");
     let (_, cases) = matrix_row(&page, "sheet", "sheet/x");
     let m = section(
         &page,
@@ -444,7 +421,7 @@ fn test_problems() {
         "the problems at both",
         both,
         &[
-            r#"<h2>Problems <span class="count">16</span></h2>"#,
+            r#"<h2>Problems <span class="count">15</span></h2>"#,
             &at_b,
             &at_a,
             "the input states later",
@@ -699,7 +676,7 @@ fn test_page_descriptions() {
             INPUTS_ALL,
         )];
         r.suites[1].classifier = classifier("div-zero", &format!("Adds div-zero, {version}."));
-        r
+        consuming(r, "example.com/m.Sheet")
     };
     let (mut ra, mut rb) = (reg("at a"), reg("at b"));
     // b drops calc's stdout.txt and evaluate's classifier; a's describe
@@ -712,6 +689,7 @@ fn test_page_descriptions() {
     rb.suites[0].classifier = classifier("slow", "Adds slow, at b.");
     rb.suites[1].classifier = None;
     ra.suites.push(Suite {
+        consumes: "example.com/m.Sheet".to_owned(),
         outputs: vec![output("old.txt", "What old wrote.", INPUTS_ALL)],
         ..suite("old", "A test only a has.", "sheet")
     });
@@ -827,53 +805,6 @@ fn test_page_descriptions() {
         "kept/variant/v's row",
         head,
         &[r#"<div class="desc">A variant both have, at b.</div>"#],
-    );
-}
-
-/// Go: TestPageDescribeConflict. A test two registries claim at b has no
-/// declarations there, and the page takes none of a's for it, whose outputs
-/// and classifier b doesn't lack but declares twice: it shows neither
-/// description, and none of a's declarations marked only at a.
-#[test]
-fn test_page_describe_conflict() {
-    let mut ra = module_registry();
-    ra.suites[0].outputs = vec![output("stdout.txt", "What calc prints, at a.", INPUTS_ALL)];
-    ra.suites[0].classifier = classifier("slow", "Adds slow, at a.");
-    let other = Registry {
-        lang: LANG.go.to_owned(),
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: must_root("."),
-        suites: vec![suite(
-            "calc",
-            "Runs calc, as another package says.",
-            "sheet",
-        )],
-        ..Registry::default()
-    };
-    const X: &str = "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n";
-    let mut a = module(&[("x", X)]);
-    a.insert("testdata/hypercase.json".to_owned(), marshal(&ra));
-    let mut b = module(&[("x", X)]);
-    with_tests(&mut b, "pkg");
-    b.insert("pkg/testdata/hypercase.json".to_owned(), marshal(&other));
-    let g = Repo::new();
-    let c = revisions(&g, &[a, b]);
-    let page = ok(&g, "", &["report", &c[0], &c[1]]);
-    let d = section(
-        &page,
-        r#"<section class="corpus" id="describe-sheet">"#,
-        "</section>",
-    );
-    holds(
-        "the sheet corpus's descriptions",
-        d,
-        &["<dt>calc/go</dt><dd></dd>"],
-    );
-    lacks("the sheet corpus's descriptions", d, &["at a.", "only at"]);
-    holds(
-        "the problems",
-        section(&page, r#"<section id="problems">"#, "</section>"),
-        &["each claim the test calc/go, and a test is unique per language per corpus root"],
     );
 }
 

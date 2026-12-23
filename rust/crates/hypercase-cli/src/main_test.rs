@@ -238,6 +238,20 @@ pub(crate) fn module_registry() -> Registry {
     }
 }
 
+/// `r` with each of its suites over the raw input of `testdata/sheet/`
+/// consuming `go_type`, the corpus type of sheet, as a tree whose
+/// registries declare that type needs: registries that give a directory
+/// both a corpus type and suites over its raw input disagree, which fails
+/// every reader of them. Go: consuming.
+pub(crate) fn consuming(mut r: Registry, go_type: &str) -> Registry {
+    for s in &mut r.suites {
+        if s.consumes == RAW_INPUT && s.corpora.iter().any(|c| c == "sheet") {
+            s.consumes = go_type.to_owned();
+        }
+    }
+    r
+}
+
 /// What a run of the command wrote, and its exit code. Go: result.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Output {

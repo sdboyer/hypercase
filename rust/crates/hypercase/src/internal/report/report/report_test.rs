@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::super::load::{CaseKey, Found, InputKey, Snapshot, load};
+use super::super::load::{CaseKey, InputKey, Snapshot, declare, load};
 use super::super::{Inputs, Map, Segment, Text, describe, new_linker};
 use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
 use crate::archive::{TestId, View};
@@ -196,25 +196,13 @@ fn closing_at(name: &str, negative: &str) -> Snapshot {
         "testdata/sheet/negative.txtar".to_owned(),
         negative.as_bytes().to_vec(),
     )]));
-    let regs = [Found {
-        path: "testdata/hypercase.json".to_owned(),
-        pkg: ".".to_owned(),
-        findings: "testdata/checks".to_owned(),
-        reg,
-    }];
+    let d = declare(vec![(".", reg)]);
     let rev = Rev {
         name: name.to_owned(),
         ..Rev::default()
     };
-    let s = load(
-        COMMAND,
-        true,
-        &rev,
-        &tree,
-        &Located::at_workspace_root(),
-        &regs,
-    )
-    .unwrap_or_else(|err| panic!("{err}"));
+    let s = load(COMMAND, true, &rev, &tree, &Located::at_workspace_root(), d)
+        .unwrap_or_else(|err| panic!("{err}"));
     assert!(s.problems.is_empty(), "at {name}: {:?}", s.problems);
     s
 }
@@ -268,12 +256,7 @@ fn test_describe_outputs_of_one_pattern() {
             .marshal(),
         )
         .unwrap_or_else(|err| panic!("{err}"));
-        let regs = [Found {
-            path: "testdata/hypercase.json".to_owned(),
-            pkg: ".".to_owned(),
-            findings: "testdata/checks".to_owned(),
-            reg,
-        }];
+        let d = declare(vec![(".", reg)]);
         let rev = Rev {
             name: name.to_owned(),
             ..Rev::default()
@@ -284,7 +267,7 @@ fn test_describe_outputs_of_one_pattern() {
             &rev,
             &View::new(BTreeMap::new()),
             &Located::at_workspace_root(),
-            &regs,
+            d.clone(),
         )
         .unwrap_or_else(|err| panic!("{err}"));
         (s, described)

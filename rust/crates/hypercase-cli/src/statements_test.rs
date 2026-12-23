@@ -15,7 +15,8 @@ use hypercase::toolchain::{LANG, MANIFEST};
 use crate::fixture_test::strings;
 use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, marshal, module, module_registry, must_root, ok, revisions, with_tests,
+    WORKSPACE_MANIFEST, consuming, marshal, module, module_registry, must_root, ok, revisions,
+    with_tests,
 };
 use crate::page_test::{change, corpus_type, holds, lacks, section};
 use crate::ranks_test::product_registry;
@@ -172,6 +173,10 @@ fn test_page_statements() {
     };
     let stay = output("stay.txt", "An output.", INPUTS_FUNC);
     let mut at_a = module(&[]);
+    at_a.insert(
+        "testdata/hypercase.json".to_owned(),
+        marshal(&consuming(module_registry(), &sheet.go_type)),
+    );
     with_tests(&mut at_a, "moved");
     at_a.insert(
         "moved/testdata/hypercase.json".to_owned(),
@@ -372,8 +377,14 @@ fn test_input_lines_kept() {
     for (rev, v) in revs.iter_mut().zip(["1\n", "2\n"]) {
         rev.extend([
             (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
-            ("testdata/hypercase.json".to_owned(), marshal(&supplied)),
-            ("p/testdata/hypercase.json".to_owned(), marshal(&unsupplied)),
+            (
+                "testdata/hypercase.json".to_owned(),
+                marshal(&consuming(supplied.clone(), "example.com/m.Sheet")),
+            ),
+            (
+                "p/testdata/hypercase.json".to_owned(),
+                marshal(&consuming(unsupplied.clone(), "example.com/m.Sheet")),
+            ),
             ("q/testdata/hypercase.json".to_owned(), marshal(&converter)),
             (
                 "testdata/csv/product.txtar".to_owned(),

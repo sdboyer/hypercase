@@ -4,9 +4,9 @@
 use std::collections::BTreeSet;
 
 use super::links::Linker;
-use super::load::{Found, Revision, Snapshot, path_join};
+use super::load::{Revision, Snapshot, path_join};
 use super::{Problem, Text};
-use crate::internal::{bytepath, diff};
+use crate::internal::{bytepath, diff, registry};
 
 /// What changed in one corpus check's findings between the revisions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -61,10 +61,14 @@ impl Snapshot {
     pub(super) fn read_findings(
         &mut self,
         tree: &dyn Revision,
-        regs: &[Found],
+        d: &registry::Declared,
     ) -> Result<(), jenny::Error> {
-        for f in regs {
-            let (pkg, dir) = (&f.pkg, &f.findings);
+        for g in &d.regs {
+            let (pkg, dir, reg) = (
+                &self.loc.at(g.package.dir()),
+                &self.loc.at(&g.package.findings()),
+                self.loc.at(&g.path()),
+            );
             let entries = match tree.read_dir(dir) {
                 Ok(entries) => entries,
                 Err(err) if err.is_not_exist() => Vec::new(),
@@ -85,7 +89,7 @@ impl Snapshot {
                     ..Problem::default()
                 });
             };
-            let checks = f.reg.checks.as_deref().unwrap_or_default();
+            let checks = g.registry.checks.as_deref().unwrap_or_default();
             let mut owns = BTreeSet::new();
             for c in checks {
                 owns.insert(c.name.as_bytes());
@@ -120,7 +124,7 @@ impl Snapshot {
                         shown(),
                         format!(
                             "{} lists the corpus check {name}, and this isn't a regular file, as the findings file an update writes for it is. So the {} shows {} here.",
-                            f.path,
+                            reg,
                             self.cmd,
                             self.no_findings("its")
                         ),
@@ -131,7 +135,7 @@ impl Snapshot {
                         shown(),
                         format!(
                             "the file is the findings of no corpus check {} lists, so the {} leaves it out.",
-                            f.path, self.cmd
+                            reg, self.cmd
                         ),
                     );
                 }
@@ -149,7 +153,7 @@ impl Snapshot {
                         path_join(&[dir, &format!("{}.txt", c.name)]),
                         format!(
                             "{} lists the corpus check {}, and the package has no findings file for it, which an update writes for each check it lists. So the {} shows {} here.",
-                            f.path,
+                            reg,
                             c.name,
                             self.cmd,
                             self.no_findings("its")

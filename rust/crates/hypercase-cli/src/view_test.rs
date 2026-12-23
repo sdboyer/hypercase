@@ -26,8 +26,8 @@ use regex::Regex;
 use crate::findings_test::{check, findings_module};
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, fails, golden, hypercase, mapped, marshal, module, module_registry,
-    ok, temp_dir, with_tests,
+    WORKSPACE_MANIFEST, cases, consuming, fails, golden, hypercase, mapped, marshal, module,
+    module_registry, ok, revisions, temp_dir, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks};
 use crate::revisions_test::files;
@@ -115,7 +115,6 @@ pub(crate) fn model(g: &Repo, dir: &str, args: &[&str]) -> Model {
 /// working tree, is testdata/sheets-view.json. Committed and read from the
 /// commit, it is the same model, but for the revision it names.
 #[test]
-#[ignore = "catch-up: C17"]
 fn test_view_model() {
     let g = toy();
     golden("sheets-view.json", &ok(&g, "step11", &["view", "--json"]));
@@ -161,7 +160,6 @@ fn ext(name: &str) -> &str {
 /// and of the plaintext lexer, for a .txt file or a file without an
 /// extension, and no file of the page fell back to plain text.
 #[test]
-#[ignore = "catch-up: C17"]
 fn test_view_page_golden() {
     let g = toy();
     let got = ok(&g, "step11", &["view"]);
@@ -324,6 +322,52 @@ fn test_view_base() {
         "the page's title doesn't name both revisions:\n{}",
         head(&page, 400)
     );
+}
+
+/// Go: TestViewBaseNoModule. A base with no workspace manifest at the
+/// corpus root, from before the workspace was created, has no registries
+/// and no corpus, so every case of the revision shown appears since it.
+#[test]
+fn test_view_base_no_module() {
+    let g = Repo::new();
+    let c = revisions(
+        &g,
+        &[
+            files(&[("README", "No module yet.\n")]),
+            module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]),
+        ],
+    );
+    let m = model(&g, "", &["--base", &c[0], "--rev", &c[1]]);
+    let Some(ch) = &m.changes else {
+        panic!("with --base, the model has no changes");
+    };
+    assert!(
+        ch.base.commit == c[0],
+        "the changes' base is {:?}, want the commit {}",
+        ch.base,
+        c[0]
+    );
+    let found = ch
+        .hypercases
+        .iter()
+        .filter(|h| h.archive == "testdata/sheet/x.txtar" && h.test == go_test("calc"))
+        .flat_map(|h| &h.members)
+        .filter(|mc| mc.input == "sheet/x")
+        .last();
+    assert!(
+        found.is_some_and(|f| f.from == view::STAND_NONE
+            && f.to == view::STAND_CASE
+            && f.to_outcome == "passed"
+            && f.kinds == [view::KIND_APPEARED]),
+        "x × calc's change is {found:?}, want sheet/x appearing as a passed case"
+    );
+    let want = strings(&["testdata/sheet/x.txtar"]);
+    assert!(
+        ch.new_inputs == want,
+        "the inputs only the revision shown has {:?}, want {want:?}",
+        ch.new_inputs
+    );
+    ok(&g, "", &["view", "--base", &c[0], "--rev", &c[1]]);
 }
 
 /// Go: TestViewOutputUnderVia. An output of an input's case that sits in a
@@ -625,9 +669,8 @@ fn test_view_corpus_dir_refused() {
 
 /// Go: TestViewDeterministic. One revision gives the same model and the
 /// same page, byte for byte, however often it is read. The odd module's is
-/// read ten times, since what map order would move there, the type of a
-/// corpus a raw suite runs over alone and the depths of a cycle of
-/// converters, could come out the same a few times by chance.
+/// read ten times, since what map order would move there, the depths of a
+/// cycle of converters, could come out the same a few times by chance.
 #[test]
 fn test_view_deterministic() {
     let (g, odd) = (toy(), odd_module());
@@ -665,14 +708,13 @@ fn write_bytes(g: &Repo, p: &str, data: &[u8]) {
 /// comment, if it weren't escaped; cases whose outcomes contradict what
 /// their cases state, both ways, and one a gap marks; an inputs file's
 /// range past its section's end; a case with no outcome file, and one its
-/// suite's probe skipped with an inputs file; a suite, calc, that consumes
-/// the raw input view of the corpus alone, beside the corpus's type; and a
-/// cycle of converters, ab and ba, which a run refuses but a registry
-/// records. Its suites have probes, so a case whose outcome says skipped
-/// ran nothing. Go: oddModule.
+/// suite's probe skipped with an inputs file; and a cycle of converters, ab
+/// and ba, which a run refuses but a registry records. Its suites have
+/// probes, so a case whose outcome says skipped ran nothing. Go: oddModule.
 fn odd_module() -> Repo {
     let mut reg = module_registry();
     reg.types = vec![corpus_type("sheet", "A sheet.", ODD_SHEET, Vec::new())];
+    reg = consuming(reg, ODD_SHEET);
     reg.suites[0].probe = Some(true);
     reg.suites[1].probe = Some(true);
     let converter = |name: &str, from: &str, to: &str, before: &[&str]| Converter {
@@ -794,7 +836,7 @@ fn test_view_odd() {
         m.corpora
     );
     let depths: BTreeMap<&str, usize> = m.types.iter().map(|t| (t.id.as_str(), t.depth)).collect();
-    let want = BTreeMap::from([(ODD_A, 2), (ODD_B, 1), (ODD_SHEET, 0), ("raw:sheet", 0)]);
+    let want = BTreeMap::from([(ODD_A, 2), (ODD_B, 1), (ODD_SHEET, 0)]);
     assert!(
         depths == want,
         "the types' depths are {depths:?}, want {want:?}"
@@ -883,14 +925,15 @@ fn test_view_odd() {
 
 /// Go: TestViewOneTypeTwoCorpora. Two packages' registries that give one
 /// type as the corpus type of two corpora, which no package's own
-/// registration can, give one type node, of the corpus of the registry
-/// first by path, here b's sheet2, and the other corpus no type. Today's
-/// behavior: such registries should be refused (#59), and until then the
-/// view can't show both.
+/// registration can, give one type node, of the corpus first by directory,
+/// here sheet, and the other corpus no type. Today's behavior: such
+/// registries should be refused (hypercase#59), and until then the view
+/// can't show both.
 #[test]
 fn test_view_one_type_two_corpora() {
     let mut reg = module_registry();
     reg.types = vec![corpus_type("sheet", "A sheet.", ODD_SHEET, Vec::new())];
+    reg = consuming(reg, ODD_SHEET);
     let mut other = module_registry();
     other.root_package = false;
     other.types = vec![corpus_type(
@@ -936,12 +979,9 @@ fn test_view_one_type_two_corpora() {
         .iter()
         .map(|c| format!("{} of {}", c.name, c.r#type))
         .collect();
-    let want = vec![
-        "raw:sheet of sheet".to_owned(),
-        format!("{ODD_SHEET} of sheet2"),
-    ];
+    let want = vec![format!("{ODD_SHEET} of sheet")];
     assert!(types == want, "the types are {types:?}, want {want:?}");
-    let want = vec!["sheet of ".to_owned(), format!("sheet2 of {ODD_SHEET}")];
+    let want = vec![format!("sheet of {ODD_SHEET}"), "sheet2 of ".to_owned()];
     assert!(
         corpora == want,
         "the corpora are {corpora:?}, want {want:?}"
@@ -1102,7 +1142,7 @@ fn check_references(m: &Model) {
         for u in &c.users {
             is_pkg(&mut errs, format!("a user of {}", c.name), u);
         }
-        let corpora = c.corpora.as_deref().unwrap_or_default();
+        let corpora = &c.corpora;
         for p in c.paths.as_deref().unwrap_or_default() {
             if !corpora.contains(&p.corpus) {
                 errs.push(format!(
@@ -1427,16 +1467,16 @@ fn plain_text(t: &view::Text) -> String {
 /// Go: TestViewUsedConverter. A converter no registry owns, which two
 /// packages use, each over its own corpus, runs over both, with both
 /// packages' paths, so a case stopped at a converter on one package's path
-/// is stopped as its test predicts. The rest of its declaration is the
-/// first user's registry's, by path, here b's. No registry claims the test,
-/// as the loader's problem says, since a converter is claimed by the
-/// package that owns it.
+/// is stopped as its test predicts. Its users, in their packages' order,
+/// list the rest of its declaration alike. No registry claims the test, as
+/// the loader's problem says, since a converter is claimed by the package
+/// that owns it.
 #[test]
 fn test_view_used_converter() {
     const SHEET2: &str = "example.com/m.Sheet2";
     let used = |corpus: &str, before: &[&str]| Converter {
         name: "resolve".to_owned(),
-        description: format!("Resolves {corpus}."),
+        description: "Resolves a sheet.".to_owned(),
         input: ODD_SHEET.to_owned(),
         product: ODD_A.to_owned(),
         corpora: strings(&[corpus]),
@@ -1451,6 +1491,7 @@ fn test_view_used_converter() {
     let mut reg = module_registry();
     reg.types = vec![corpus_type("sheet", "A sheet.", ODD_SHEET, Vec::new())];
     reg.converters = vec![used("sheet", &[])];
+    reg = consuming(reg, ODD_SHEET);
     let mut other = module_registry();
     other.root_package = false;
     other.types = vec![corpus_type("sheet2", "Another sheet.", SHEET2, Vec::new())];
@@ -1501,7 +1542,7 @@ fn test_view_used_converter() {
         .expect("the model has no test resolve");
     let want = strings(&["sheet", "sheet2"]);
     assert!(
-        c.corpora.as_ref() == Some(&want),
+        c.corpora == want,
         "resolve runs over {:?}, want {want:?}",
         c.corpora
     );
@@ -1529,8 +1570,8 @@ fn test_view_used_converter() {
     );
     let got = plain_text(&c.description);
     assert!(
-        got == "Resolves sheet2.",
-        "resolve's description is {got:?}, want b's, the first registry by path"
+        got == "Resolves a sheet.",
+        "resolve's description is {got:?}, want its users'"
     );
     holds(
         "the problems",
@@ -1573,7 +1614,7 @@ fn test_view_stray_gap() {
     let evalute = go_test("evalute");
     let found = m.tests.iter().find(|c| c.name == evalute);
     assert!(
-        found.is_some_and(|c| c.kind.is_empty() && c.corpora == Some(strings(&["sheet"]))),
+        found.is_some_and(|c| c.kind.is_empty() && c.corpora == strings(&["sheet"])),
         "the model's tests {:?}, want evalute, which no registry lists, over sheet",
         m.tests
     );
@@ -1639,7 +1680,7 @@ fn test_view_unowned_converter_no_corpus() {
     let m = model(&g, "step11", &[]);
     let found = m.tests.iter().find(|c| c.name == go_test("import"));
     assert!(
-        found.is_some_and(|c| c.owner.is_empty() && c.corpora == Some(Vec::new())),
+        found.is_some_and(|c| c.owner.is_empty() && c.corpora.is_empty()),
         "the model's tests {:?}, want import, which no package owns, over a list of no corpora",
         m.tests
     );

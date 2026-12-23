@@ -272,7 +272,7 @@ impl<In: 'static, Out: CorpusType> From<FileConverter<In, Out>> for Used {
 /// The option that registers the tests the package owns: suites, and
 /// converters, [`Converter`] and [`FileConverter`] values. The package runs
 /// their cases, and writes and judges their sections. One package owns each
-/// test.
+/// test, by its name and language.
 ///
 /// It also takes the corpus checks, the hypotheses and the cross-checks the
 /// package owns: it runs them, and writes and judges their findings.
@@ -288,7 +288,7 @@ impl<In: 'static, Out: CorpusType> From<FileConverter<In, Out>> for Used {
 /// leaves that package's normal run failing on each case whose output on
 /// those inputs differs from what the update wrote, until the workspace's
 /// update rewrites them. A corpus type the package registers lists each,
-/// and one package owns each perturbation. Go: Own.
+/// and in each language one package owns each perturbation. Go: Own.
 pub fn own(tests: impl IntoIterator<Item = Owned>) -> RegisterOption {
     let tests: Vec<Owned> = tests.into_iter().collect();
     RegisterOption {

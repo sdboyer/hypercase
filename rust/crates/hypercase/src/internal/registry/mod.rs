@@ -6,9 +6,12 @@
 //! its description. Tools read a registry instead of parsing source.
 //!
 //! Nothing here is harness-related, so a command reads registries the same
-//! way a test does.
+//! way a test does. A corpus root's registries are read as a [`Set`], and
+//! merged once, as a [`Declared`].
 
+mod declared;
 #[allow(clippy::module_inception)]
 mod registry;
 
+pub use declared::*;
 pub use registry::*;

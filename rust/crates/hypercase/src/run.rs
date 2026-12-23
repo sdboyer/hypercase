@@ -313,18 +313,18 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
         return Plan::new(r);
     };
     r.check_registry(t);
-    // The corpus root's registries, read once. A set that can't be read
-    // fails a normal run. It fails no update, and stops none from writing
-    // what its cases make, so an update can still write a registry the set
-    // refuses.
-    let set = registry::read_set(&osfs::dir_fs(&r.workspace_root), &r.root);
-    if let Err(err) = &set {
-        r.refuse_set(t, err);
+    // The corpus root's registries, read once and merged once. Registries
+    // that can't be read, or that disagree, fail a normal run. They fail no
+    // update, and stop none from writing what its cases make, so an update
+    // can still write a registry that ends them.
+    let declared = registry::read_declared(&osfs::dir_fs(&r.workspace_root), &r.root);
+    if let Err(err) = &declared {
+        r.refuse_registries(t, err);
     }
     if !r.update
-        && let Ok(set) = &set
+        && let Ok(d) = &declared
     {
-        r.require_root_check(t, set);
+        r.require_root_check(t, d);
     }
     if r.root_package {
         if r.update {
@@ -333,8 +333,8 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
                 r.root_name(),
                 TEST_COMMAND.rust
             ));
-        } else if let Ok(set) = &set {
-            r.root_check(t, set);
+        } else if let Ok(d) = &declared {
+            r.root_check(t, d);
         }
     }
     let corpora = r.plan_corpora(&listed);
@@ -354,7 +354,7 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
         plan.end();
     }
     plan.work(|r, t| r.applies_to_no_input(t));
-    crate::checks::run_checks(&mut plan, set);
+    crate::checks::run_checks(&mut plan, declared);
     plan
 }
 
@@ -744,25 +744,54 @@ fn check_test_descriptions(
 }
 
 impl Runner {
-    /// Reports `err`, why [`registry::read_set`] refused the corpus root's
-    /// registries. A normal run fails, for each registry the set can't
-    /// take, with what the registry is and how to end it. An update fails
-    /// on none, as it fails on no hypothesis another package's update may
-    /// yet settle: the workspace's update runs packages one after another,
-    /// and a later package's update may yet write some of the registries.
-    /// It logs each registry and why, and the normal run after it fails on
-    /// each still refused. An error that is no refusal fails either run. Go:
-    /// refuseSet.
-    fn refuse_set(&self, t: &mut NodeRun<'_>, err: &registry::SetFailure) {
+    /// Reports `err`, why [`registry::read_declared`] refused the corpus
+    /// root's registries: the registries a [`registry::Set`] can't take,
+    /// or the disagreements of those it takes. A normal run fails, for each
+    /// registry the set can't take, with what the registry is and how to
+    /// end it, and for each disagreement, with what it is and how to end it.
+    /// An update fails on none, as it fails on no hypothesis another
+    /// package's update may yet settle: the workspace's update runs packages
+    /// one after another, and a later package's update may yet write some of
+    /// the registries. It logs each, and the normal run after it fails on
+    /// each still there. An error that is neither fails either run. Go:
+    /// refuseRegistries.
+    fn refuse_registries(&self, t: &mut NodeRun<'_>, err: &registry::DeclaredFailure) {
         let errs = match err {
-            registry::SetFailure::Reading(err) => {
+            registry::DeclaredFailure::Disagree(ds) if self.update => {
+                let whys: Vec<String> =
+                    ds.0.iter()
+                        .map(|d| format!("  {}", d.fact.replace('\n', "\n  ")))
+                        .collect();
+                t.log(format_args!(
+                    "The update fails on none of the disagreements of the registries of {}:\n{}\nThe {} update {}, and {} may yet write some of the registries. The normal run after it fails on each disagreement still there, and says how to end it: {}",
+                    self.root_name(),
+                    whys.join("\n"),
+                    ROOT_POSSESSIVE.rust,
+                    UPDATE_RUNS.rust,
+                    LATER_UPDATES.rust,
+                    TEST_COMMAND.rust
+                ));
+                return;
+            }
+            registry::DeclaredFailure::Disagree(ds) => {
+                for d in &ds.0 {
+                    t.error(format_args!(
+                        "the registries of {} disagree: {}\n{}",
+                        self.root_name(),
+                        d.fact,
+                        d.fix
+                    ));
+                }
+                return;
+            }
+            registry::DeclaredFailure::Set(registry::SetFailure::Reading(err)) => {
                 t.error(format_args!(
                     "finding the {} registries: {}",
                     ROOT_POSSESSIVE.rust, err
                 ));
                 return;
             }
-            registry::SetFailure::Refused(errs) => errs,
+            registry::DeclaredFailure::Set(registry::SetFailure::Refused(errs)) => errs,
         };
         if self.update {
             let whys: Vec<String> = errs
@@ -797,12 +826,12 @@ impl Runner {
         }
     }
 
-    /// Fails unless a registry of `set`, the corpus root's, records the
-    /// root-package check, since nothing else reports what no test owns.
-    /// Updates write registries, so only a normal run checks. Go:
+    /// Fails unless a registry of the corpus root's, merged as `d`, records
+    /// the root-package check, since nothing else reports what no test
+    /// owns. Updates write registries, so only a normal run checks. Go:
     /// requireRootCheck.
-    fn require_root_check(&self, t: &mut NodeRun<'_>, set: &registry::Set) {
-        if set.regs.iter().any(|g| g.registry.root_package) {
+    fn require_root_check(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
+        if d.regs.iter().any(|g| g.registry.root_package) {
             return;
         }
         t.error(format_args!(

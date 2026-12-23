@@ -106,6 +106,16 @@
 //! and so does one of a newer format that names no corpus root, which may
 //! be another corpus root's.
 //!
+//! Registries of the corpus root that disagree, as a run fails on them,
+//! fail the report at `<b>`: two entries of one flaw, property, corpus type
+//! or converter that differ, a test more than one package claims, a
+//! perturbation no package owns or more than one does, or two update
+//! variables. report says each disagreement, then how to end it. At `<a>`,
+//! which can't be changed, they leave the whole of `<a>` unread past its
+//! registries, and report says so in every format, in the changes' place,
+//! saying each disagreement: it shows no change, only the corpus at `<b>`,
+//! and exits 0.
+//!
 //! report reads the archives of each corpus the registries declare as a run
 //! lists the corpus's directory. It passes over an entry whose name the Go
 //! toolchain ignores, one starting with `.` or `_`, but a temp file a write
@@ -175,7 +185,7 @@
 //! `--root`'s or else the current directory's, is a symbolic link; when it
 //! can't find the corpus root or the workspace root, or the corpus root has
 //! no `testdata/`; when a registry under the workspace can't be read, or the
-//! registries that record the corpus root record different update variables;
+//! registries that record the corpus root disagree, as report says they do;
 //! when reading the corpus root's `testdata/` fails, or `testdata/`, or
 //! anything strip reaches under it, is a symbolic link; when a corpus's
 //! directory has an entry that is no archive, or a temp file a write left;
@@ -384,15 +394,16 @@
 //! model: when it runs outside a git repository, `--rev` or `--base` names no
 //! commit, no registry records the corpus root at `--rev`, or in the working
 //! tree without `--rev`, a registry there is of a format this hypercase doesn't
-//! read, a corpus's directory there has an entry that is no archive, as report
-//! refuses it, or a file it reads can't be read or parsed, as an archive whose
-//! outcome file has no outcome can't. A registry at `--base` whose head names
-//! the corpus root, of a format this hypercase doesn't read, fails nothing:
-//! view reads nothing else at `--base` and shows the revision alone, with a
-//! problem that says so, as report does. So does an entry of a corpus's
-//! directory at `--base` that is no archive. Any other registry at `--base` it
-//! refuses fails as one at `--rev` does. view exits 1 too where it can't write
-//! the page or the model.
+//! read, the registries there disagree, as report says they do, a corpus's
+//! directory there has an entry that is no archive, as report refuses it, or a
+//! file it reads can't be read or parsed, as an archive whose outcome file has
+//! no outcome can't. A registry at `--base` whose head names the corpus root,
+//! of a format this hypercase doesn't read, fails nothing: view reads nothing
+//! else at `--base` and shows the revision alone, with a problem that says so,
+//! as report does. So do registries at `--base` that disagree, and an entry of
+//! a corpus's directory at `--base` that is no archive. Any other registry at
+//! `--base` it refuses fails as one at `--rev` does. view exits 1 too where it
+//! can't write the page or the model.
 //!
 //! # Exit codes
 //!

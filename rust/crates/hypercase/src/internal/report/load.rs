@@ -16,7 +16,7 @@ use crate::archive::{
 use crate::internal::cases::{self, Case};
 use crate::internal::gitfs::{Tree, WorkTree, trim_space};
 use crate::internal::registry::{
-    self, FormatError, IssueLink, Refusal, Registry, SetError, SetFailure,
+    self, DeclaredFailure, Disagreement, FormatError, IssueLink, Refusal, SetError, SetFailure,
 };
 use crate::internal::walk::{self, Entry, EntryError, Listing};
 use crate::internal::{osfs, revmap};
@@ -39,14 +39,19 @@ pub(super) struct Snapshot {
     /// is bytes, as git gives the names of the directories it is under.
     pub(super) root: Vec<u8>,
     pub(super) loc: Located,
+    /// The revision's registries, merged, which it is loaded from: none,
+    /// where the revision has no workspace at the corpus root.
+    pub(super) declared: registry::Declared,
     pub(super) links: Vec<IssueLink>,
     /// The registries that give each link pattern, by path.
     pub(super) link_regs: BTreeMap<String, Vec<String>>,
     /// The description of each corpus type, by its directory.
     pub(super) types: BTreeMap<String, String>,
-    /// Each test the registries claim, by name and language, which is
-    /// unique per corpus root.
-    pub(super) tests: BTreeMap<TestId, ClaimedTest>,
+    /// The corpus directories the registries declare.
+    pub(super) dirs: BTreeSet<String>,
+    /// The tests packages own, by name and language, which is unique per
+    /// corpus root.
+    pub(super) tests: BTreeMap<TestId, OwnedTest>,
     /// Each flaw's description, by name.
     pub(super) flaws: BTreeMap<String, String>,
     /// The names of the properties the registries list.
@@ -55,18 +60,16 @@ pub(super) struct Snapshot {
     /// language of the registries that list it: corpus, then variant, to
     /// its perturbation's declaration.
     pub(super) perturbations: BTreeMap<String, BTreeMap<InputId, registry::Perturbation>>,
-    /// The variants over each corpus whose perturbation some registry of
-    /// their language owns, whose package writes their own inputs.
-    pub(super) owned: BTreeMap<String, BTreeMap<InputId, bool>>,
     /// What the registries say of the tests over each corpus, as
-    /// [`registry::file_converters`] reads them, as `hypercase strip` and
-    /// the root-package check read them: whether each is a file converter,
-    /// whose case commits a product under `via/<converter>/<lang>/`.
+    /// [`registry::Declared::file_converters`] reads them, as `hypercase
+    /// strip` and the root-package check read them: whether each is a file
+    /// converter, whose case commits a product under
+    /// `via/<converter>/<lang>/`.
     pub(super) file_converters: BTreeMap<String, BTreeMap<TestId, bool>>,
     pub(super) inputs: BTreeMap<InputKey, InputAt>,
     pub(super) cases: BTreeMap<CaseKey, CaseAt>,
-    /// The converters some registry declares that no registry owns, which
-    /// skip nothing, as every converter.
+    /// The converters packages only use, which no package owns, which skip
+    /// nothing, as every converter.
     pub(super) used_converters: BTreeSet<TestId>,
     /// The text of the gap that marks a case.
     pub(super) gaps: BTreeMap<CaseKey, Vec<u8>>,
@@ -105,34 +108,36 @@ pub(super) struct ArchiveKey {
     pub(super) archive: String,
 }
 
-/// A test that the registries claim: a suite, or a converter its package
-/// owns. Go: aTest.
-pub(super) struct ClaimedTest {
+/// A test a package owns: a suite, or a converter. Go: aTest.
+pub(super) struct OwnedTest {
     pub(super) description: String,
     /// Its output declarations, and a file converter's product
     /// declarations, each as `via/<converter>/<lang>/<pattern>`.
     pub(super) outputs: Vec<registry::Output>,
     pub(super) classifier: Option<registry::Classifier>,
     pub(super) corpora: BTreeSet<String>,
-    /// The registry that claims the test records that the project supplies
-    /// Positions.
+    /// The registry of the package that owns the test records that the
+    /// project supplies Positions.
     pub(super) positions: bool,
-    /// The registries that claim the test, by path. When two do, the test
-    /// is in conflict, and the report shows neither one's description,
-    /// outputs or classifier.
-    pub(super) registries: Vec<String>,
-    pub(super) conflict: bool,
-    /// The first registry that claims the test declares it with no probe:
-    /// as a converter, or as a suite whose registry records that it has
-    /// none.
+    /// The test has no probe: a converter, or a suite whose registry
+    /// records that it has none.
     pub(super) no_probe: bool,
 }
 
 impl Snapshot {
-    /// The test that the registries claim over the corpus, if they do. Go:
+    /// The test a package owns over the corpus, if one does. Go:
     /// snapshot.test.
-    pub(super) fn test(&self, corpus: &str, id: &TestId) -> Option<&ClaimedTest> {
+    pub(super) fn test(&self, corpus: &str, id: &TestId) -> Option<&OwnedTest> {
         self.tests.get(id).filter(|c| c.corpora.contains(corpus))
+    }
+
+    /// Whether the registries list, over the corpus, the perturbation that
+    /// makes the variant `in_`. A package of the variant's language owns
+    /// each they list. Go: snapshot.listed.
+    pub(super) fn listed(&self, corpus: &str, in_: &InputId) -> bool {
+        self.perturbations
+            .get(corpus)
+            .is_some_and(|trs| trs.contains_key(in_))
     }
 }
 
@@ -304,12 +309,12 @@ pub(super) fn case_map_of<'a>(c: Option<&'a CaseAt>, path: &str) -> Option<&'a r
 }
 
 impl Snapshot {
-    /// Whether a test skips nothing: one registry alone claims it, as a
-    /// converter or as a suite whose registry records no probe, or it is a
-    /// converter that no registry owns. Go: snapshot.noProbe.
+    /// Whether a test skips nothing: a package owns it, as a converter or
+    /// as a suite whose registry records no probe, or it is a converter
+    /// that packages only use. Go: snapshot.noProbe.
     pub(super) fn no_probe(&self, id: &TestId) -> bool {
         match self.tests.get(id) {
-            Some(c) => !c.conflict && c.no_probe,
+            Some(c) => c.no_probe,
             None => self.used_converters.contains(id),
         }
     }
@@ -379,18 +384,6 @@ pub(super) struct Verdict {
     /// probe skipped, or where converting stopped. Such a gap neither fails
     /// the case nor makes it a known gap.
     pub(super) misplaced: bool,
-}
-
-/// One of the corpus root's registries, as a revision commits it. Its paths
-/// are from the top of the repository. Go: found.
-pub(super) struct Found {
-    /// The registry.
-    pub(super) path: String,
-    /// Its package's directory.
-    pub(super) pkg: String,
-    /// Its package's findings directory.
-    pub(super) findings: String,
-    pub(super) reg: Registry,
 }
 
 /// What [`load`] reads of a revision's tree: Go's fs.FS, through
@@ -626,100 +619,136 @@ impl Fs for SubTree<'_> {
     }
 }
 
-/// Reads the corpus root's registries at a revision, as a
-/// [`registry::Set`] of the revision's workspace, which a snapshot is
-/// loaded from. Registries the set refuses are an [`UnreadSet`], which says
-/// why of each, as [`unreadable`] does, for `cmd`, the command. Go:
+/// Reads the corpus root's registries at a revision, merged as a
+/// [`registry::Declared`] of the revision's workspace, which a snapshot is
+/// loaded from. Registries the set refuses, or that disagree, are an
+/// [`UnreadSet`], which says why, for `cmd`, the command. Go:
 /// readRegistries, whose module is a Go module.
 pub(super) fn read_registries(
     cmd: &str,
     rev: &Rev,
     tree: &dyn SubFs,
     loc: &Located,
-) -> Result<Vec<Found>, jenny::Error> {
+) -> Result<registry::Declared, jenny::Error> {
     let sub = sub(tree, loc.module.as_bytes())?;
-    let set = match registry::read_set(sub.as_fs(), &loc.root) {
-        Ok(set) => set,
-        Err(SetFailure::Refused(errs)) => {
-            return Err(jenny::Error::typed(UnreadSet {
-                cmd: cmd.to_owned(),
-                rev: rev.clone(),
-                loc: loc.clone(),
-                errs,
-            }));
-        }
-        Err(SetFailure::Reading(err)) => {
-            return Err(jenny::Error::wrap(
-                format!("finding the registries at {}: {err}", rev.name),
-                err,
-            ));
-        }
-    };
-    Ok(set
-        .regs
-        .into_iter()
-        .map(|g| Found {
-            path: loc.at(&g.path()),
-            pkg: loc.at(g.package.dir()),
-            findings: loc.at(&g.package.findings()),
-            reg: g.registry,
+    let unread = |errs, disagreements| {
+        jenny::Error::typed(UnreadSet {
+            cmd: cmd.to_owned(),
+            rev: rev.clone(),
+            loc: loc.clone(),
+            errs,
+            disagreements,
         })
-        .collect())
+    };
+    match registry::read_declared(sub.as_fs(), &loc.root) {
+        Ok(d) => Ok(d),
+        Err(DeclaredFailure::Set(SetFailure::Refused(errs))) => Err(unread(errs, Vec::new())),
+        Err(DeclaredFailure::Disagree(ds)) => Err(unread(Vec::new(), ds.0)),
+        Err(DeclaredFailure::Set(SetFailure::Reading(err))) => Err(jenny::Error::wrap(
+            format!("finding the registries at {}: {err}", rev.name),
+            err,
+        )),
+    }
+}
+
+/// The registries of packages, each by its directory, merged as
+/// [`registry::declare`] merges them, the packages in the order of their
+/// directories. Go: declare, of view_test.go, which the tests that load a
+/// snapshot load from.
+#[cfg(test)]
+pub(super) fn declare(regs: Vec<(&str, registry::Registry)>) -> registry::Declared {
+    let regs: BTreeMap<&str, registry::Registry> = regs.into_iter().collect();
+    let empty = crate::archive::View::new(BTreeMap::new());
+    let set = registry::Set {
+        root: crate::internal::root::CorpusRoot::workspace_root(),
+        regs: regs
+            .into_iter()
+            .map(|(dir, g)| registry::Reg {
+                package: crate::internal::root::package_of(&empty, dir)
+                    .unwrap_or_else(|err| panic!("{err}")),
+                registry: std::rc::Rc::new(g),
+            })
+            .collect(),
+        others: Vec::new(),
+    };
+    registry::declare(set).unwrap_or_else(|err| panic!("{err}"))
+}
+
+/// Whether `d`, a revision's registries merged, has a registry, which
+/// records the corpus root. Go: registered.
+pub(super) fn registered(d: &registry::Declared) -> bool {
+    !d.regs.is_empty()
 }
 
 /// A revision's registries that a [`registry::Set`] of the corpus root
-/// refuses, as `cmd`, the command, read them. Go: unreadSet.
+/// refuses, `errs`, or that disagree, `disagreements`, as `cmd`, the
+/// command, read them; one of the two has some. Go: unreadSet.
 #[derive(Clone, Debug)]
 pub(super) struct UnreadSet {
     pub(super) cmd: String,
     pub(super) rev: Rev,
     pub(super) loc: Located,
-    /// The set's refusals, at least one.
     pub(super) errs: Vec<SetError>,
+    pub(super) disagreements: Vec<Disagreement>,
 }
 
 impl UnreadSet {
     /// The first registry the set refuses, by its path from the top of the
-    /// repository. Go: path.
+    /// repository, or "" for registries that disagree. Go: path.
     pub(super) fn path(&self) -> String {
-        self.loc.at(&self.errs[0].path())
+        match self.errs.first() {
+            Some(se) => self.loc.at(&se.path()),
+            None => String::new(),
+        }
     }
 }
 
-/// Go: unreadSet.Error: what [`unreadable`] says of each registry, a line
-/// each.
+/// Go: unreadSet.Error: what [`unreadable`] says of each registry, and
+/// each disagreement, a line each.
 impl fmt::Display for UnreadSet {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let msgs: Vec<String> = self
+        let mut msgs: Vec<String> = self
             .errs
             .iter()
             .map(|se| {
                 unreadable(&self.cmd, &self.loc.at(&se.path()), &self.rev, &se.why).to_string()
             })
             .collect();
+        for d in &self.disagreements {
+            msgs.push(format!(
+                "the registries at {} disagree: {}\n{}",
+                self.rev.name, d.fact, d.fix
+            ));
+        }
         f.write_str(&msgs.join("\n"))
     }
 }
 
 impl std::error::Error for UnreadSet {}
 
-/// What the command says of a base whose registries a set refuses, `e`'s:
-/// why of each, and that it shows no change since the base, only the
-/// corpus at head. The base can't be changed, so it gives no fix. Go:
-/// unreadBase.
+/// What the command says of a base whose registries a set refuses, or that
+/// disagree, `e`'s: why of each, and that it shows no change since the
+/// base, only the corpus at head. The base can't be changed, so it gives no
+/// fix. Go: unreadBase.
 pub(super) fn unread_base(e: &UnreadSet, head: &Rev) -> String {
+    let shows = format!(
+        "The {} shows no change since {}, only the corpus at {}.",
+        e.cmd, e.rev.name, head.name
+    );
+    if !e.disagreements.is_empty() {
+        let facts: Vec<&str> = e.disagreements.iter().map(|d| d.fact.as_str()).collect();
+        return format!(
+            "the registries at {} disagree: {}\n{shows}",
+            e.rev.name,
+            facts.join("\n")
+        );
+    }
     let whats: Vec<String> = e
         .errs
         .iter()
         .map(|se| refusal(&e.loc.at(&se.path()), &e.rev, &se.why))
         .collect();
-    format!(
-        "{}. The {} shows no change since {}, only the corpus at {}.",
-        whats.join("; "),
-        e.cmd,
-        e.rev.name,
-        head.name
-    )
+    format!("{}. {shows}", whats.join("; "))
 }
 
 /// Why the registry at `p`, at `rev`, can't be read, for `why`, the
@@ -812,19 +841,20 @@ pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, why: &Refusal) -> jenny:
     }
 }
 
-/// Reads the corpus root at a revision, from the registries that record
-/// it, for `cmd`, the command, which compares the revision with another
-/// where `compares` says so: every archive in the corpora they declare, as
-/// [`walk::inputs`] lists them, and each of their packages' findings
-/// files. An entry of a corpus's directory that [`walk::inputs`] refuses
-/// is a [`RefusedEntry`]. Go: load.
+/// Reads the corpus root at a revision, from its registries, merged as
+/// `d`, empty where the revision has none, for `cmd`, the command, which
+/// compares the revision with another where `compares` says so: every
+/// archive in the corpora they declare, as [`walk::inputs`] lists them, and
+/// each of their packages' findings files. An entry of a corpus's
+/// directory that [`walk::inputs`] refuses is a [`RefusedEntry`]. Go: load,
+/// whose nil d is an empty one here.
 pub(super) fn load(
     cmd: &'static str,
     compares: bool,
     rev: &Rev,
     tree: &dyn Revision,
     loc: &Located,
-    regs: &[Found],
+    d: registry::Declared,
 ) -> Result<Snapshot, jenny::Error> {
     let mut s = Snapshot {
         cmd,
@@ -832,15 +862,16 @@ pub(super) fn load(
         rev: rev.clone(),
         root: loc.path.clone(),
         loc: loc.clone(),
+        declared: registry::Declared::default(),
         links: Vec::new(),
         link_regs: BTreeMap::new(),
         types: BTreeMap::new(),
+        dirs: BTreeSet::new(),
         tests: BTreeMap::new(),
         flaws: BTreeMap::new(),
         properties: BTreeSet::new(),
         perturbations: BTreeMap::new(),
-        owned: BTreeMap::new(),
-        file_converters: registry::file_converters(regs.iter().map(|f| &f.reg)),
+        file_converters: BTreeMap::new(),
         inputs: BTreeMap::new(),
         cases: BTreeMap::new(),
         used_converters: BTreeSet::new(),
@@ -856,116 +887,78 @@ pub(super) fn load(
         findings: BTreeMap::new(),
         unread: BTreeSet::new(),
     };
-    let mut declared = BTreeSet::new(); // the corpora's directories
-    for f in regs {
-        let g = &f.reg;
-        s.links.extend(g.issue_links.iter().cloned());
-        for l in &g.issue_links {
+    for g in &d.regs {
+        s.links.extend(g.registry.issue_links.iter().cloned());
+        for l in &g.registry.issue_links {
+            let p = loc.at(&g.path());
             let regs = s.link_regs.entry(l.pattern.clone()).or_default();
-            if !regs.contains(&f.path) {
-                regs.push(f.path.clone());
+            if !regs.contains(&p) {
+                regs.push(p);
             }
         }
-        for p in &g.flaws {
-            s.flaws
-                .entry(p.name.clone())
-                .or_insert_with(|| p.description.clone());
+    }
+    for f in &d.flaws {
+        s.flaws
+            .insert(f.entry.name.clone(), f.entry.description.clone());
+    }
+    for p in &d.properties {
+        s.properties.insert(p.entry.name.clone());
+    }
+    for c in &d.corpora {
+        s.dirs.insert(c.dir.clone());
+        if let Some(ty) = &c.r#type {
+            s.types.insert(c.dir.clone(), ty.description.clone());
         }
-        for p in &g.properties {
-            s.properties.insert(p.name.clone());
-        }
-        for ty in &g.types {
-            declared.insert(ty.dir.clone());
-            s.types
-                .entry(ty.dir.clone())
-                .or_insert_with(|| ty.description.clone());
-            let perturbations = s.perturbations.entry(ty.dir.clone()).or_default();
-            let owned = s.owned.entry(ty.dir.clone()).or_default();
-            for tr in &ty.perturbations {
-                let id = InputId::perturbation(&tr.name, &g.lang);
-                perturbations
-                    .entry(id.clone())
-                    .or_insert_with(|| tr.clone());
-                let o = owned.entry(id).or_default();
-                *o = *o || tr.owned;
-            }
-        }
-        let mut claim = |name: &str,
-                         description: &str,
-                         outputs: Vec<registry::Output>,
-                         classifier: Option<registry::Classifier>,
-                         corpora: &[String],
-                         no_probe: bool| {
-            let c = s
-                .tests
-                .entry(TestId::new(name, &g.lang))
-                .or_insert_with(|| ClaimedTest {
-                    description: description.to_owned(),
-                    outputs,
-                    classifier,
-                    corpora: BTreeSet::new(),
-                    positions: g.positions,
-                    registries: Vec::new(),
-                    conflict: false,
-                    no_probe,
-                });
-            if !c.registries.contains(&f.path) {
-                c.registries.push(f.path.clone());
-            }
-            for corpus in corpora {
-                declared.insert(corpus.clone());
-                c.corpora.insert(corpus.clone());
-            }
+        s.perturbations.insert(
+            c.dir.clone(),
+            c.perturbations
+                .iter()
+                .map(|tr| (tr.id.clone(), tr.entry.clone()))
+                .collect(),
+        );
+        s.file_converters
+            .insert(c.dir.clone(), d.file_converters(&c.dir));
+    }
+    for t in &d.tests {
+        let Some(owner) = &t.owner else {
+            s.used_converters.insert(t.id.clone());
+            continue;
         };
-        for suite in &g.suites {
-            claim(
-                &suite.name,
-                &suite.description,
-                suite.outputs.clone(),
-                suite.classifier.clone(),
-                &suite.corpora,
-                suite.probe == Some(false),
-            );
-        }
-        for l in &g.converters {
-            if l.owned {
+        let mut c = OwnedTest {
+            description: String::new(),
+            outputs: Vec::new(),
+            classifier: None,
+            corpora: t.corpora().into_iter().collect(),
+            positions: owner.registry.positions,
+            no_probe: true,
+        };
+        match &t.entry {
+            registry::TestEntry::Suite(su) => {
+                c.description = su.description.clone();
+                c.outputs = su.outputs.clone();
+                c.classifier = su.classifier.clone();
+                c.no_probe = su.probe == Some(false);
+            }
+            registry::TestEntry::Converter(l) => {
                 // A file converter's product declarations are described
                 // with its outputs, each named
                 // via/<converter>/<lang>/<pattern>, as its product's files
                 // are shown, and its map names them.
-                let mut outputs = l.outputs.clone();
+                c.description = l.description.clone();
+                c.outputs = l.outputs.clone();
                 for o in &l.product_files {
-                    outputs.push(registry::Output {
-                        pattern: InputId::BASE
-                            .via(&TestId::new(&l.name, &g.lang), &o.pattern)
-                            .to_string(),
+                    c.outputs.push(registry::Output {
+                        pattern: InputId::BASE.via(&t.id, &o.pattern).to_string(),
                         description: o.description.clone(),
                         inputs: o.inputs.clone(),
                     });
                 }
-                claim(&l.name, &l.description, outputs, None, &l.corpora, true);
-            } else {
-                s.used_converters.insert(TestId::new(&l.name, &g.lang));
             }
         }
+        s.tests.insert(t.id.clone(), c);
     }
-    let mut conflicts = Vec::new();
-    for (id, c) in &mut s.tests {
-        if c.registries.len() > 1 {
-            conflicts.push(format!(
-                "{} each claim the test {id}, and a test is unique per language per corpus root, so the {cmd} shows neither one's description of it.",
-                and_list(&c.registries)
-            ));
-            c.description = String::new();
-            c.outputs = Vec::new();
-            c.classifier = None;
-            c.conflict = true;
-        }
-    }
-    for msg in conflicts {
-        s.problem("", msg);
-    }
-    for corpus in &declared {
+    for c in &d.corpora {
+        let corpus = &c.dir;
         let dir = loc.at(&loc.root.corpus(corpus));
         let inputs =
             walk::inputs(tree, &dir, false).map_err(|err| match err.find::<EntryError>() {
@@ -989,7 +982,8 @@ pub(super) fn load(
         }
     }
     s.unclaimed_tests();
-    s.read_findings(tree, regs)?;
+    s.read_findings(tree, &d)?;
+    s.declared = d;
     Ok(s)
 }
 

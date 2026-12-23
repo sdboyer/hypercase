@@ -399,7 +399,7 @@ fn diff_file(path: &str, a: &Section, in_a: bool, c: &Section, in_c: bool) -> Op
 
 /// The converters of a test's paths from a corpus, nearest the test first:
 /// one with no converters where the test records none from it, as a test no
-/// registry alone declares doesn't. Go: pathsOf.
+/// registry lists doesn't. Go: pathsOf.
 fn paths_of<'t>(decl: &'t Test, corpus: &str) -> Vec<&'t [String]> {
     let mut out: Vec<&[String]> = decl
         .paths

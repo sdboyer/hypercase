@@ -11,7 +11,7 @@ use hypercase::archive::{self, Archive};
 use hypercase::internal::registry;
 use hypercase::toolchain::{ROOT_POSSESSIVE, UPDATE_ORDER};
 use hypercase::{Hypothesis, Prediction};
-use hypercase_selftest::fixtures::hypotheses::HYP_PARSED_TYPE;
+use hypercase_selftest::fixtures::hypotheses::{CELLS_TYPE, HYP_PARSED_TYPE};
 use hypercase_selftest::sandbox::{drop_sections, insert, set};
 
 const CIRCULAR_FINDINGS: &str = "testdata/checks/circular.txt";
@@ -750,26 +750,33 @@ fn test_hypothesis_unsettled() {
         );
         not_written(&mut s, &["shown", "shown-parsed", "rowed"]);
         // ./b's registry from before show ran through parse, and before
-        // count ran over testdata/rows/ rather than testdata/cells/.
+        // count ran over testdata/rows/ rather than consuming the corpus
+        // type of testdata/cells/.
         let mut stale = text(reg.clone());
         for (old, new, n) in [
             // show's path
             (
-                "\"converters\": [\n            \"parse\"\n          ]",
-                "\"converters\": []",
+                "\"converters\": [\n            \"parse\"\n          ]".to_owned(),
+                "\"converters\": []".to_owned(),
                 1,
             ),
             // count's corpus, and its path's
-            ("\"rows\"", "\"cells\"", 2),
+            ("\"rows\"".to_owned(), "\"cells\"".to_owned(), 2),
+            // count's input
+            (
+                format!("\"consumes\": \"{}\"", registry::RAW_INPUT),
+                format!("\"consumes\": \"{CELLS_TYPE}\""),
+                1,
+            ),
         ] {
-            let got = stale.matches(old).count();
+            let got = stale.matches(&old).count();
             assert_eq!(
                 got,
                 n,
                 "./b's registry has {got} of {old}, not {n}:\n{}",
                 text(reg.clone())
             );
-            stale = stale.replace(old, new);
+            stale = stale.replace(&old, &new);
         }
         s.write(
             "b/testdata/hypercase.json",

@@ -392,14 +392,16 @@ fn via_gaps() -> String {
 /// while a registry says parse is a file converter. Go: viaLeft.
 const VIA_LEFT: &str = "testdata/export/prices.txtar: left the case parse/rust, which the gap on line 1 of gaps marks; hypercase strip --test parse/rust --gaps strips it, and parse/rust's other marked cases\n";
 
-/// ./b's registry records parse as a file converter ([`via_disputed`]). The
-/// root-package check fails on the converter's entries, which differ, and
-/// says to run the update. Strip, run then, leaves via/parse/…, so the
-/// message for it names no strip: it says to settle the registries first.
-/// The update does, and then the message says to strip, and no gap
-/// keeps strip from the section, since parse is no file converter. Strip
-/// removes it and leaves parse's known gap, gap and all, and the
-/// update then leaves the check passing.
+/// ./b's registry records parse as a file converter ([`via_disputed`]), and
+/// the root package's records it as none. The registries disagree, which
+/// fails the normal run, and the run says to run the update; it says
+/// nothing of via/parse/…, since no check can tell yet whether the gap that
+/// marks parse's case keeps strip from it. Strip, run then, refuses the
+/// registries too, and removes nothing. The update ends the disagreement,
+/// and then the message for via/parse/… says to strip, and no gap keeps
+/// strip from the section, since parse is no file converter. Strip removes
+/// it and leaves parse's known gap, gap and all, and the update then leaves
+/// the check passing.
 #[test]
 fn test_strip_root_check_via_file_disagree() {
     run("TestStripRootCheckViaFileDisagree", || {
@@ -409,21 +411,22 @@ fn test_strip_root_check_via_file_disagree() {
             false,
         );
         let claims = "testdata/export/prices.txtar: no registry claims via/parse/rust/quote/A1: no rust file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
+        let disagree = "the registries of the workspace-root corpus disagree: the registries that own or use the converter parse/rust differ in file:\n  file:\n    .: false\n    ./b: true\n";
         let r = s.normal("strip-a", &[]);
+        s.fails(&r, &[disagree]);
+        s.lacks(&r, &["no registry claims", "remove the gap"]);
+        let before = s.snapshot();
+        let r = s.strip(&["--test", &rust_test("parse").to_string()]);
         s.fails(
             &r,
             &[
-                "the registries that own or use the converter parse differ in file:\n  file:\n    .: false\n    ./b: true\n",
-                &format!("{claims}first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps, which marks a case of theirs, keeps strip from removing them."),
+                &format!("hypercase strip: {disagree}"),
+                "Nothing was removed. End each disagreement as it says, then run hypercase strip --test parse/rust again.",
             ],
         );
-        s.lacks(&r, &["remove the gap"]);
-        let r = s.strip(&["--test", &rust_test("parse").to_string()]);
-        s.passes(&r);
-        s.contains(&r, &[VIA_LEFT]);
-        s.has_sections(PRICES, &[("via/parse/rust/quote/A1", "3\n")], &[]);
+        s.unchanged(&before);
 
-        s.note("run the update, as the converter's failure says");
+        s.note("run the update, as the disagreement says");
         s.settle(&STRIP_MODULE);
         let r = s.normal("strip-a", &[]);
         s.fails(
@@ -432,7 +435,7 @@ fn test_strip_root_check_via_file_disagree() {
                 "{claims}run hypercase strip --root . --test parse/rust at the workspace root."
             )],
         );
-        s.lacks(&r, &["differ in file", "first settle", "remove the gap"]);
+        s.lacks(&r, &["differ in file", "remove the gap"]);
         let args = s.printed_strip(&r, &["--test", &rust_test("parse").to_string()]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
@@ -517,7 +520,7 @@ fn test_strip_root_check_via_untested() {
                 "{claims}run hypercase strip --root . --test parse/rust at the workspace root."
             )],
         );
-        s.lacks(&r, &["first settle", "remove the gap"]);
+        s.lacks(&r, &["remove the gap"]);
         let args = s.printed_strip(&r, &["--test", &rust_test("parse").to_string()]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);

@@ -12,7 +12,7 @@ use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
 use crate::main_test::{
-    cases, marshal, module, module_registry, must_root, ok, revisions, with_tests,
+    cases, consuming, marshal, module, module_registry, must_root, ok, revisions, with_tests,
 };
 
 /// The part of a page from the first occurrence of `start` to the next
@@ -287,6 +287,7 @@ fn test_page_ids() {
             Vec::new(),
         ),
     ];
+    let r = consuming(r, "example.com/m.Sheet");
     let rev = |value: &str| {
         let mut m = module(&[(
             "x",
@@ -412,6 +413,7 @@ fn test_page_perturbation_flaws() {
                     keeps,
                 )],
             )];
+            let reg = consuming(reg, "example.com/m.Sheet");
             let mut files = module(&[("x", ARCHIVE)]);
             files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
             let g = Repo::new();
@@ -449,6 +451,7 @@ fn test_page_perturbation_flaws() {
             perturbation("kept", "Adds a number.", &[], &["dangling", "circular"]),
         ],
     )];
+    let reg = consuming(reg, "example.com/m.Sheet");
     let mut files = module(&[
         (
             "plain",

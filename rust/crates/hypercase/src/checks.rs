@@ -272,7 +272,7 @@ struct ReadCases {
 /// whichever checks the harness's filter selects. Go: runChecks.
 pub(crate) fn run_checks(
     plan: &mut Plan<Runner>,
-    set: Result<registry::Set, registry::SetFailure>,
+    declared: Result<registry::Declared, registry::DeclaredFailure>,
 ) {
     plan.work(|r, t| r.orphan_findings(t));
     let checks = plan.state().checks.clone();
@@ -283,10 +283,15 @@ pub(crate) fn run_checks(
     {
         let cases = cases.clone();
         plan.work(move |r, _| {
-            let read = match &set {
-                Ok(set) => r.read_cases(set),
-                Err(registry::SetFailure::Refused(_)) => Err(CasesError::Refused),
-                Err(registry::SetFailure::Reading(err)) => Err(CasesError::Other(err.clone())),
+            let read = match &declared {
+                Ok(d) => r.read_cases(d),
+                Err(registry::DeclaredFailure::Set(registry::SetFailure::Refused(_))) => {
+                    Err(CasesError::Refused)
+                }
+                Err(registry::DeclaredFailure::Set(registry::SetFailure::Reading(err))) => {
+                    Err(CasesError::Other(err.clone()))
+                }
+                Err(registry::DeclaredFailure::Disagree(_)) => Err(CasesError::Disagree),
             };
             *cases.borrow_mut() = Some(read.map(|(cases, others)| ReadCases { cases, others }))
         });
@@ -307,6 +312,19 @@ pub(crate) fn run_checks(
                 )),
                 Err(CasesError::Refused) => t.error(format_args!(
                     "{} can't read its cases: the run refuses registries of {}, and says why of each. No check runs, and an update writes no findings.",
+                    c.what(),
+                    r.root_name()
+                )),
+                Err(CasesError::Disagree) if r.update => t.skip(format_args!(
+                    "{} can't read its cases yet: the registries of {} disagree, and the run says how.\nThe {} update {}, so {} may yet write some of them, and this update writes no findings for the check. An update runs it once the registries agree, and until then a normal run fails on them.",
+                    c.what(),
+                    r.root_name(),
+                    ROOT_POSSESSIVE.rust,
+                    UPDATE_RUNS.rust,
+                    LATER_UPDATES.rust
+                )),
+                Err(CasesError::Disagree) => t.error(format_args!(
+                    "{} can't read its cases: the registries of {} disagree, and the run says how. No check runs, and an update writes no findings.",
                     c.what(),
                     r.root_name()
                 )),
@@ -558,8 +576,8 @@ impl Runner {
     }
 
     /// Reads every case over the corpus root: each input of each archive in
-    /// each corpus a registry under the corpus root has tests over, and
-    /// each such test. They are sorted by corpus, then archive, then
+    /// each corpus `d`, its registries merged, has tests packages own over,
+    /// and each such test. They are sorted by corpus, then archive, then
     /// input, the base first, then its hand-written variants in the order
     /// written, then its perturbations' by name, then test. An archive that
     /// can't be read, or a case's outcome, is an error, and so is a
@@ -570,9 +588,12 @@ impl Runner {
     /// decline the archive records has no cases. An entry of a corpus's
     /// directory that [`walk::inputs`] refuses is a [`walk::EntryError`].
     /// It gives too the other corpus roots below this one, by path, which
-    /// `set`'s registries name. Go: readCases.
+    /// `d`'s registries name. Go: readCases.
     #[allow(clippy::type_complexity)]
-    fn read_cases(&self, set: &registry::Set) -> Result<(Vec<Case>, BTreeSet<String>), CasesError> {
+    fn read_cases(
+        &self,
+        d: &registry::Declared,
+    ) -> Result<(Vec<Case>, BTreeSet<String>), CasesError> {
         /// A test over one corpus, and its path from the corpus.
         struct CorpusTest {
             entry: Entry,
@@ -581,64 +602,56 @@ impl Runner {
         }
         // corpus → its tests
         let mut tests: BTreeMap<String, Vec<CorpusTest>> = BTreeMap::new();
-        // the file converters
-        let mut products: HashMap<TestId, bool> = HashMap::new();
         // corpus → perturbation's variant → its declaration
-        let mut perturbations: HashMap<String, HashMap<InputId, registry::Perturbation>> =
+        let mut perturbations: HashMap<&str, HashMap<&InputId, &registry::Perturbation>> =
             HashMap::new();
         // the other corpus roots below this one, by path
         let mut others: BTreeSet<String> = BTreeSet::new();
-        for c in &set.others {
+        for c in &d.others {
             others.insert(self.abs(c.as_str()));
         }
-        for sr in &set.regs {
-            let g = &sr.registry;
-            let pkg = self.pkg_name(&self.abs(sr.package.dir()));
+        for c in &d.corpora {
+            perturbations.insert(
+                &c.dir,
+                c.perturbations
+                    .iter()
+                    .map(|tr| (&tr.id, &tr.entry))
+                    .collect(),
+            );
+        }
+        for test in &d.tests {
+            let Some(owner) = &test.owner else {
+                continue;
+            };
+            let (kind, description, classifier) = match &test.entry {
+                registry::TestEntry::Suite(s) => (
+                    TestKind::Suite,
+                    &s.description,
+                    s.classifier.as_ref().map(|cl| cl.name.clone()),
+                ),
+                registry::TestEntry::Converter(l) => (TestKind::Converter, &l.description, None),
+            };
+            let e = Entry {
+                kind,
+                name: test.id.name().to_string(),
+                description: description.clone(),
+                package: self.pkg_name(&self.abs(owner.package.dir())),
+                classifier,
+            };
             // Parse refuses paths that aren't one from each corpus, so each
             // corpus has its path at its index.
-            let mut add = |e: Entry, corpora: &[String], paths: &[registry::Path]| {
-                for (i, corpus) in corpora.iter().enumerate() {
-                    tests.entry(corpus.clone()).or_default().push(CorpusTest {
-                        id: TestId::new(&e.name, &g.lang),
-                        entry: e.clone(),
-                        path: paths[i]
-                            .converters
-                            .iter()
-                            .map(|l| TestId::new(l, &g.lang))
-                            .collect(),
-                    });
-                }
-            };
-            for s in &g.suites {
-                let e = Entry {
-                    kind: TestKind::Suite,
-                    name: s.name.clone(),
-                    description: s.description.clone(),
-                    package: pkg.clone(),
-                    classifier: s.classifier.as_ref().map(|cl| cl.name.clone()),
-                };
-                add(e, &s.corpora, &s.paths);
-            }
-            for l in &g.converters {
-                if !l.owned {
-                    continue;
-                }
-                products.insert(TestId::new(&l.name, &g.lang), l.file);
-                let e = Entry {
-                    kind: TestKind::Converter,
-                    name: l.name.clone(),
-                    description: l.description.clone(),
-                    package: pkg.clone(),
-                    classifier: None,
-                };
-                add(e, &l.corpora, &l.paths);
-            }
-            for ct in &g.types {
-                let trs = perturbations.entry(ct.dir.clone()).or_default();
-                for tr in &ct.perturbations {
-                    trs.entry(InputId::perturbation(&tr.name, &g.lang))
-                        .or_insert_with(|| tr.clone());
-                }
+            let paths = test.paths();
+            for (i, corpus) in test.corpora().into_iter().enumerate() {
+                let path = paths[i]
+                    .converters
+                    .iter()
+                    .map(|l| TestId::new(l, test.id.lang()))
+                    .collect();
+                tests.entry(corpus).or_default().push(CorpusTest {
+                    entry: e.clone(),
+                    id: test.id.clone(),
+                    path,
+                });
             }
         }
         let mut cases = Vec::new();
@@ -683,7 +696,9 @@ impl Runner {
                     };
                     let tr_name = v.id.name();
                     if v.id.kind() == Some(InputKind::Perturbation) {
-                        let Some(tr) = perturbations.get(corpus).and_then(|trs| trs.get(&v.id))
+                        let Some(tr) = perturbations
+                            .get(corpus.as_str())
+                            .and_then(|trs| trs.get(&v.id))
                         else {
                             return Err(jenny::Error::new(format!(
                                 "{} holds {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {tr_name}",
@@ -730,9 +745,11 @@ impl Runner {
                         }
                         let e = &test.entry;
                         let files = committed_under(a.archive(), &c.id.out_dir(&test.id));
-                        let product = (e.kind == TestKind::Converter
-                            && products.get(&test.id).copied().unwrap_or(false))
-                        .then(|| committed_under(a.archive(), &c.id.via_dir(&test.id)));
+                        let product = d
+                            .test(&test.id)
+                            .and_then(|l| l.converter())
+                            .is_some_and(|l| l.file)
+                            .then(|| committed_under(a.archive(), &c.id.via_dir(&test.id)));
                         let outcome = match files.get(OUTCOME_FILE) {
                             None => None,
                             Some(data) => Some(parse_outcome(data).map_err(|err| {
@@ -848,12 +865,16 @@ fn own_cases(cases: &[Case]) -> Vec<Case> {
 }
 
 /// Why the checks can't read the cases. Go: the error runChecks reads,
-/// the set's or readCases', which it tells apart with errors.As.
+/// ReadDeclared's or readCases', which it tells apart with errors.As.
 enum CasesError {
     /// The run refuses registries of the corpus root, as
     /// [`registry::SetFailure::Refused`] gives them, and the run's root
     /// says why of each. Go: registry.SetErrors.
     Refused,
+    /// The corpus root's registries disagree, as
+    /// [`registry::DeclaredFailure::Disagree`] gives them, and the run's
+    /// root says how. Go: registry.Disagreements.
+    Disagree,
     /// Any other error.
     Other(jenny::Error),
 }
