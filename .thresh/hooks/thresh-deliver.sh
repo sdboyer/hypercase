@@ -9,19 +9,24 @@
 #
 # PostToolUse tells the agent mid-turn, while it can still change course;
 # UserPromptSubmit catches what edits made through other tools (Bash) crossed.
-# Thresh runs as the Go tool .thresh/go.mod names, as in run-thresh.sh.
+# It finds the checkout and runs thresh as run-thresh.sh does.
 set -uo pipefail
-ROOT=$(cd -P -- "${BASH_SOURCE[0]%/*}/../.." && pwd)
+. "${BASH_SOURCE[0]%/*}/checkout.sh"
 
-IFS=$'\x1f' read -r EVENT SESSION TRANSCRIPT < <(jq -r \
-  '[.hook_event_name // "", .session_id // "", .transcript_path // ""] | map(tostring) | join("\u001f")')
+# A missing jq, a failed build and a failed run are surfaced by the Stop hook
+# at the end of the turn; repeating them after every edit would only be noise.
+command -v jq >/dev/null || exit 0
+
+IFS=$'\x1f' read -r EVENT CWD SESSION TRANSCRIPT < <(jq -r \
+  '[.hook_event_name // "", .cwd // "", .session_id // "", .transcript_path // ""] | map(tostring) | join("\u001f")')
 
 [ -n "$SESSION" ] || exit 0
 
-# A failed run is surfaced by the Stop hook at the end of the turn; repeating
-# it after every edit would only be noise.
-OUT=$(GOWORK=off go -C "$ROOT/.thresh" tool thresh check --repo "$ROOT" \
-  --session "$SESSION" --transcript "$TRANSCRIPT" --new 2>/dev/null) || exit 0
+TOP=$(checkout_top "$CWD")
+[ -n "$TOP" ] && [ -d "$TOP/.thresh" ] || exit 0
+
+BIN=$(GOWORK=off go -C "$TOP/.thresh" tool -n thresh 2>/dev/null) || exit 0
+OUT=$("$BIN" check --repo "$TOP" --session "$SESSION" --transcript "$TRANSCRIPT" --new 2>/dev/null) || exit 0
 
 [ -n "$OUT" ] || exit 0
 jq -n --arg ev "$EVENT" --arg ctx "$OUT" \

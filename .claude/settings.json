@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.thresh/hooks/run-thresh.sh",
-            "timeout": 30
+            "timeout": 120
           }
         ]
       }
@@ -19,7 +19,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.thresh/hooks/thresh-deliver.sh",
-            "timeout": 30
+            "timeout": 120
           }
         ]
       }
@@ -30,7 +30,7 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.thresh/hooks/thresh-deliver.sh",
-            "timeout": 30
+            "timeout": 120
           }
         ]
       }

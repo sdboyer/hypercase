@@ -15,27 +15,24 @@ seams:
       - "the view model's docs of what a matrix can show, in both languages"
       - "page.js, which looks up a stage's declaration by test, and falls back where it finds none"
 
-  archive-grammar:
+  archive:
     kind: shared-kernel
-    purpose: "The grammar of an archive: its member names (out/<test>/<lang>/, via/<converter>/<lang>/, perturbation/<name>/<lang>/), the naming rule, and the lines of its flaws, properties and gaps sections. Both languages read and write the same archives, and doc comments in both spell these paths out."
+    purpose: "The archive package, in both languages: the grammar of an archive's names (its top-level names, out/<test>/<lang>/, via/<converter>/<lang>/, perturbation/<name>/<lang>/ and a variant's sections) and of its sections' lines, and how each language reads and writes archives. Both languages read and write the same archives, the grammar's names are declared across the package's files, and doc comments in both languages spell these paths out."
     paths:
-      - archive/names.go
-      - archive/sections.go
-      - rust/crates/hypercase/src/archive/names.rs
-      - rust/crates/hypercase/src/archive/sections.rs
+      - "archive/*.go"
+      - "rust/crates/hypercase/src/archive/*.rs"
     consult:
-      - "the other language's grammar, which must accept and refuse the same names and lines"
+      - "the other language's archive package, which must accept, refuse and write the same names and lines"
       - "every doc comment that spells a member's path, in both languages, which a search for out/<, via/< and perturbation/< finds"
       - "TUTORIAL.md and its examples under walkthrough/sheets/tutorial/, which show archives"
 
   view-model:
     kind: shared-kernel
-    purpose: "The view model's JSON is the page's one input. Go and Rust each build it, and page.js reads it without either language's types, so a field either language adds, drops or renames reaches the page."
+    purpose: "The JSON the page reads: the view model, and each file's HTML. Go and Rust each write it, and page.js reads it without either language's types, so a field either language adds, drops or renames reaches the page."
     paths:
-      - internal/view/model.go
-      - internal/view/hypercase.go
-      - rust/crates/hypercase/src/internal/view/model.rs
-      - rust/crates/hypercase/src/internal/view/hypercase.rs
+      - "internal/view/*.go"
+      - internal/view/page/page.go
+      - "rust/crates/hypercase/src/internal/view/*.rs"
     consult:
-      - "the other language's model, which must write the same JSON"
-      - "internal/view/page/page.js, everything it reads of the model"
+      - "the other language's view, which must write the same JSON"
+      - "internal/view/page/page.js, everything it reads of the JSON"
