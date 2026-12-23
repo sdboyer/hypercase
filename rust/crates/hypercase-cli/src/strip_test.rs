@@ -512,6 +512,38 @@ fn test_strip_no_registry() {
     );
 }
 
+/// A workspace whose root is a Go module's root too, as hypercase's own
+/// is, with a Go registry there, the root package's, whose tests are Go's,
+/// and an archive of its corpus. Rust's reader takes Go's registries for
+/// its own packages', so today the commands refuse it, as a registry of a
+/// package that has no Rust test.
+pub(crate) fn go_module() -> BTreeMap<String, String> {
+    files(&[
+        (MANIFEST.rust, WORKSPACE_MANIFEST),
+        ("go.mod", "module example.com/m\n"),
+        ("m_test.go", "package m\n"),
+        ("testdata/hypercase.json", &strip_registry(".", SHEETS_VAR)),
+        ("testdata/sheet/twice.txtar", TWICE_FULL),
+    ])
+}
+
+/// Today's behavior, which hypercase#212 changes, when it has each
+/// language's readers find the other language's registries: strip in a
+/// workspace that is a Go module too, by [`go_module`], refuses Go's
+/// registry, saying its package has no Rust test, and removes nothing. Go
+/// has no counterpart.
+#[test]
+fn test_strip_go_module() {
+    let files = go_module();
+    let top = write_tree(&files);
+    let want = format!(
+        "hypercase strip: testdata/hypercase.json is a registry, and its package holds no {}, so no test compares it with what the package registers. Nothing was removed.\n",
+        TEST_FILE.rust
+    );
+    strip_fails(&top.path, "", 1, &[], &[&want]);
+    same_tree(&top.path, &files);
+}
+
 /// The test of the name that the Go hypercase runs, as strip's --test takes
 /// it. Go: goTest.
 pub(crate) fn go_test(name: &str) -> String {
@@ -3229,39 +3261,18 @@ impl Toy {
 /// counterpart of.
 ///
 /// The toy's manifest takes hypercase and the crates beside it by paths
-/// from the toy, crates/hypercase/walkthrough/sheets in the workspace that
-/// holds hypercase's crates, as Go's toy replaces hypercase by ../..,
-/// hypercase's own module. So the toy is copied to its place in a copy of
-/// that workspace, which leaves out .git, the target/ directories, and,
-/// outside the toy, the testdata/ directories: no build reads them, and the
-/// workspace's own tests can be writing them while this one copies.
+/// from the toy, rust/crates/hypercase/walkthrough/sheets in the
+/// repository, whose root is the workspace root of hypercase's crates, as
+/// Go's toy replaces hypercase by ../.., hypercase's own module. So the toy
+/// is copied to its place in a copy of the repository, by
+/// [`copy_workspace`].
 fn toy_copy() -> Toy {
-    let ws = osfs::abs(&fs::join(&[env!("CARGO_MANIFEST_DIR"), "..", ".."]))
+    let ws = osfs::abs(&fs::join(&[env!("CARGO_MANIFEST_DIR"), "..", "..", ".."]))
         .unwrap_or_else(|err| panic!("{err}"));
-    let toy = fs::join(&["crates", "hypercase", "walkthrough", "sheets"]);
-    let in_toy = format!("{toy}{}", std::path::MAIN_SEPARATOR);
+    let toy = fs::join(&["rust", "crates", "hypercase", "walkthrough", "sheets"]);
     let top = TempDir::new();
     let copy = fs::join(&[top.path.as_str(), "workspace"]);
-    osfs::walk_dir(&ws, &mut |p, d, err| {
-        if let Some(err) = err {
-            return Err(err);
-        }
-        let d = d.expect("an entry the walk read");
-        let rel = osfs::rel(&ws, p)?;
-        let toy_file = rel == toy || rel.starts_with(&in_toy);
-        let name = d.name();
-        if d.is_dir() && (name == ".git" || name == "target" || name == "testdata" && !toy_file) {
-            return Ok(Step::SkipDir);
-        }
-        if d.is_dir() || name == ".git" || name == LOCK_FILE {
-            return Ok(Step::Continue);
-        }
-        let data = osfs::read_file(p)?;
-        osfs::mkdir_all(&fs::join(&[copy.as_str(), &fs::dir(&rel)]), FileMode(0o755))?;
-        osfs::write_file(&fs::join(&[copy.as_str(), &rel]), &data, FileMode(0o644))?;
-        Ok(Step::Continue)
-    })
-    .unwrap_or_else(|err| panic!("{err}"));
+    copy_workspace(&ws, &copy, &toy).unwrap_or_else(|err| panic!("{err}"));
     let target = fs::join(&[top.path.as_str(), "target"]);
     let mut env: Vec<(String, String)> = std::env::vars()
         .filter(|(k, _)| {
@@ -3275,6 +3286,139 @@ fn toy_copy() -> Toy {
         cargo: std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned()),
         _top: top,
     }
+}
+
+/// Copies hypercase's repository at `ws`, the workspace root of its
+/// crates, to `copy`, with the toy at `toy`, a path from `ws`. Outside the
+/// toy, it leaves out what no build of the workspace reads, any of which
+/// can change while it copies: a directory or file whose name starts with
+/// . or _, as .git, the worktrees under .claude and an editor's swap file
+/// do; a testdata directory, which the workspace's own tests write; and a
+/// file that isn't a regular file, as a link, which may lead nowhere, as an
+/// editor's lock file does. In the toy, it copies every file but a lock
+/// file, and fails on one that isn't a regular file, which the strip tests
+/// couldn't compare. In both, it leaves out the target/ directories, where
+/// cargo writes its builds. Go: copyModule, which leaves out rust/ and
+/// other modules' directories too, as no Go build reads them, where the
+/// crates read files of the Go tree, as the brand and the page's style
+/// sheet and script.
+fn copy_workspace(ws: &str, copy: &str, toy: &str) -> Result<(), Error> {
+    let ignored = |name: &str| name.starts_with('.') || name.starts_with('_');
+    let in_toy = format!("{toy}{}", std::path::MAIN_SEPARATOR);
+    osfs::walk_dir(ws, &mut |p, d, err| {
+        if let Some(err) = err {
+            return Err(err);
+        }
+        let d = d.expect("an entry the walk read");
+        let rel = osfs::rel(ws, p)?;
+        let toy_file = rel == toy || rel.starts_with(&in_toy);
+        let name = d.name();
+        if d.is_dir() {
+            let skip = rel != "."
+                && (name == ".git"
+                    || name == "target"
+                    || !toy_file && (ignored(name) || name == "testdata"));
+            return Ok(if skip { Step::SkipDir } else { Step::Continue });
+        }
+        let regular = d.type_bits().is_regular();
+        if name == ".git" || name == LOCK_FILE || !toy_file && (ignored(name) || !regular) {
+            return Ok(Step::Continue);
+        }
+        if !regular {
+            return Err(Error::new(format!(
+                "{p} isn't a regular file, which the toy's copy can't compare"
+            )));
+        }
+        let data = osfs::read_file(p)?;
+        osfs::mkdir_all(&fs::join(&[copy, &fs::dir(&rel)]), FileMode(0o755))?;
+        osfs::write_file(&fs::join(&[copy, &rel]), &data, FileMode(0o644))?;
+        Ok(Step::Continue)
+    })
+}
+
+/// Go: TestCopyModule. The copy leaves out, outside the toy, the files and
+/// directories whose names start with . or _, the testdata/ directories and
+/// what isn't a regular file, as a dangling link; and in and out of it, the
+/// target/ directories and lock files. It keeps the rest, the toy's files
+/// whose names start with . or _ and its testdata/ among them.
+#[test]
+fn test_copy_workspace() {
+    let ws = write_tree(&files(&[
+        (MANIFEST.rust, "[workspace]\n"),
+        ("go.mod", "module example.com/m\n"),
+        (".git", "gitdir: /elsewhere\n"),
+        (".gitignore", "/target/\n"),
+        ("internal/brand/hypercase.svg", "<svg/>\n"),
+        ("internal/x/.x.go.swp", "swap\n"),
+        ("internal/x/_x.go", "package x\n"),
+        ("testdata/x.txt", "x\n"),
+        ("_scratch/s.rs", "\n"),
+        (".claude/worktrees/w/.git", "gitdir: /elsewhere\n"),
+        (".claude/worktrees/w/target/w.rcgu.o", "o\n"),
+        (".thresh/go.mod", "module thresh\n"),
+        ("target/debug/deps/built.rcgu.o", "o\n"),
+        ("rust/crates/c/Cargo.toml", "[package]\n"),
+        ("rust/crates/c/src/lib.rs", "\n"),
+        ("rust/toy/Cargo.toml", "[workspace]\n"),
+        ("rust/toy/.keep", ""),
+        ("rust/toy/_fixtures/f.txt", "f\n"),
+        ("rust/toy/.hidden/h.txt", "h\n"),
+        ("rust/toy/testdata/sheet.txt", "sheet\n"),
+        (&format!("rust/toy/testdata/{LOCK_FILE}"), ""),
+        ("rust/toy/target/debug/t.rcgu.o", "o\n"),
+    ]));
+    for (link, to) in [
+        (".#run.go", "someone@host.1:2"),
+        ("docs", "rust"),
+        ("rust/crates/c/src/gone.rs", "removed"),
+    ] {
+        osfs::symlink(to, &fs::join(&[ws.path.as_str(), link]))
+            .unwrap_or_else(|err| panic!("{link}: {err}"));
+    }
+    let top = TempDir::new();
+    let copy = fs::join(&[top.path.as_str(), "workspace"]);
+    copy_workspace(&ws.path, &copy, &fs::join(&["rust", "toy"]))
+        .unwrap_or_else(|err| panic!("{err}"));
+    let want = files(&[
+        (MANIFEST.rust, "[workspace]\n"),
+        ("go.mod", "module example.com/m\n"),
+        ("internal/brand/hypercase.svg", "<svg/>\n"),
+        ("rust/crates/c/Cargo.toml", "[package]\n"),
+        ("rust/crates/c/src/lib.rs", "\n"),
+        ("rust/toy/Cargo.toml", "[workspace]\n"),
+        ("rust/toy/.keep", ""),
+        ("rust/toy/_fixtures/f.txt", "f\n"),
+        ("rust/toy/.hidden/h.txt", "h\n"),
+        ("rust/toy/testdata/sheet.txt", "sheet\n"),
+    ]);
+    let got = tree(&copy);
+    assert!(got == want, "the copy is {got:?}, want {want:?}");
+    let lock = fs::join(&[copy.as_str(), "rust", "toy", "testdata", LOCK_FILE]);
+    assert!(
+        osfs::lstat(&lock).is_err(),
+        "the copy has the lock file {lock}"
+    );
+}
+
+/// Go: TestCopyModuleToyLink. A link in the toy, which the strip tests
+/// couldn't compare, fails the copy, naming it.
+#[test]
+fn test_copy_workspace_toy_link() {
+    let ws = write_tree(&files(&[
+        (MANIFEST.rust, "[workspace]\n"),
+        ("rust/toy/Cargo.toml", "[workspace]\n"),
+        ("rust/toy/testdata/a.txtar", "a\n"),
+    ]));
+    let link = fs::join(&[ws.path.as_str(), "rust", "toy", "testdata", "b.txtar"]);
+    osfs::symlink("a.txtar", &link).unwrap_or_else(|err| panic!("{err}"));
+    let top = TempDir::new();
+    let err = copy_workspace(&ws.path, &top.path, &fs::join(&["rust", "toy"]));
+    let want = format!("{link} isn't a regular file");
+    assert!(
+        err.as_ref()
+            .is_err_and(|err| err.to_string().contains(&want)),
+        "copying a toy with a link: {err:?}, want an error naming the link"
+    );
 }
 
 /// The corpus roots that the toy's registries record, sorted, reading each

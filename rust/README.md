@@ -9,7 +9,10 @@ registries, records, archives, transcripts and reports.
 
 ## Layout
 
-`rust/` is a Cargo workspace of its own:
+The Cargo workspace's root is the repository's root, where its
+`Cargo.toml` and `Cargo.lock` are, beside Go's `go.mod`. So Go and Rust
+name corpus roots from the same directory (hypercase#212). The workspace's
+crates are under `rust/`:
 
 - `crates/hypercase`: the framework, the `hypercase` crate.
 - `crates/hypercase-cli`: the `hypercase` command, with `report`, `strip`
@@ -43,7 +46,7 @@ checks that each rule applies where it says it does.
 
 ## Running the tests
 
-In `rust/`:
+At the repository's root:
 
 ```
 cargo test --workspace

@@ -11,7 +11,7 @@ use jenny::fs::{Step as Walk, join};
 use jenny::quote::quote_bytes;
 
 use super::{
-    GIT_INIT, KEEP, Step, TempDir, copy_dir, copy_tree, copy_tutorial, git, git_env, notes,
+    GIT_INIT, KEEP, Step, TOY, TempDir, copy_dir, copy_tree, copy_tutorial, git, git_env, notes,
     scratch_manifest, scratch_repo, write_file,
 };
 
@@ -24,6 +24,24 @@ use super::{
 /// directory, internal/reporttest, find two levels up.
 fn toy() -> String {
     osfs::abs("../..").unwrap_or_else(|err| panic!("{err}"))
+}
+
+/// The workspace root of hypercase's crates, where the command is built,
+/// has their Cargo.lock, and TOY, by path from it, is the toy, where a
+/// report test that fails says to run the update. The step's directory is
+/// this crate's, where its tests run. Go has no such test: Go's toy is
+/// walkthrough/sheets in hypercase's own module.
+#[test]
+fn test_toy_path() {
+    let step = Step {
+        dir: "internal/reporttest",
+        ..Step::default()
+    };
+    let ws = step.hypercase_workspace();
+    let lock = join(&[&ws, "Cargo.lock"]);
+    assert!(osfs::stat(&lock).is_ok(), "{lock} doesn't exist");
+    let at = join(&[&ws, TOY]);
+    assert!(at == toy(), "TOY, from {ws}, is {at}, want {}", toy());
 }
 
 /// Go: TestScratchModfile. Cargo reads each path of the scratch manifest

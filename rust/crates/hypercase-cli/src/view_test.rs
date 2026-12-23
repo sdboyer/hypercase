@@ -18,7 +18,7 @@ use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{self, Converter, INPUTS_ALL, Output, Path, Registry, Suite};
 use hypercase::internal::view::{self, Model, Rev, page};
 use hypercase::internal::{base64, revmap};
-use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_SOURCE, WORKSPACE};
+use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILE, TEST_SOURCE, WORKSPACE};
 use jenny::fs::OsError;
 use jenny::quote::quote;
 use regex::Regex;
@@ -31,7 +31,7 @@ use crate::main_test::{
 };
 use crate::page_test::{corpus_type, holds, lacks};
 use crate::revisions_test::files;
-use crate::strip_test::{filtered, go_test};
+use crate::strip_test::{filtered, go_module, go_test};
 use crate::usage_test::usage_of;
 
 /// The Go tree's sheets toy. Go: toyDir.
@@ -1456,6 +1456,21 @@ fn test_view_lock_file() {
         "the view shows the archives {paths:?}, with the problems {:?}; want {want:?}, and none",
         m.problems
     );
+}
+
+/// Today's behavior, which hypercase#212 changes, when it has each
+/// language's readers find the other language's registries: the view of a
+/// workspace that is a Go module too, by [`go_module`], refuses Go's
+/// registry, saying its package has no Rust test. Go has no counterpart.
+#[test]
+fn test_view_go_module() {
+    let g = Repo::new();
+    g.write(&go_module());
+    let want = format!(
+        "hypercase view: testdata/hypercase.json at the working tree is a registry, and its package holds no {}, so no test compares it with what the package registers.",
+        TEST_FILE.rust
+    );
+    fails(&g, "", 1, &["view", "--json"], &[&want]);
 }
 
 /// The text of linked text, less its links. Go: plainText, and plainGap,

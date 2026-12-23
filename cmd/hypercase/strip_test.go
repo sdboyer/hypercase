@@ -1888,10 +1888,10 @@ func toyCopy(t *testing.T) (dir string, goCmd func(extra []string, args ...strin
 // _, as .git, the worktrees under .claude and an editor's swap file do; a
 // testdata directory, which the module's own tests write; a directory
 // with a go.mod of its own, another module; rust/, the Rust
-// implementation, where cargo writes its builds; and a file that isn't a
-// regular file, as a link, which may lead nowhere, as an editor's lock
-// file does. In the toy, it copies every file but a lock file, and fails
-// on one that isn't a regular file, which the strip tests couldn't
+// implementation; target/, where cargo writes its builds; and a file that
+// isn't a regular file, as a link, which may lead nowhere, as an editor's
+// lock file does. In the toy, it copies every file but a lock file, and
+// fails on one that isn't a regular file, which the strip tests couldn't
 // compare.
 func copyModule(hc, top, toy string) error {
 	ignored := func(name string) bool { return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") }
@@ -1910,7 +1910,7 @@ func copyModule(hc, top, toy string) error {
 				return filepath.SkipDir
 			case inToy:
 				return nil
-			case ignored(name) || name == "testdata" || rel == "rust":
+			case ignored(name) || name == "testdata" || rel == "rust" || rel == "target":
 				return filepath.SkipDir
 			}
 			if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
@@ -1965,16 +1965,16 @@ func copyTree(t *testing.T, files, links map[string]string) string {
 func TestCopyModule(t *testing.T) {
 	t.Parallel()
 	hc := copyTree(t, map[string]string{
-		"go.mod":                   "module example.com/m\n",
-		"m.go":                     "package m\n",
-		".git":                     "gitdir: /elsewhere\n",
-		"internal/x/x.go":          "package x\n",
-		"internal/x/.x.go.swp":     "swap\n",
-		"internal/x/_x.go":         "package x\n",
-		"testdata/x.txt":           "x\n",
-		"_scratch/s.go":            "package s\n",
-		".claude/worktrees/w/.git": "gitdir: /elsewhere\n",
-		".claude/worktrees/w/rust/target/w.rcgu.o":        "o\n",
+		"go.mod":                                          "module example.com/m\n",
+		"m.go":                                            "package m\n",
+		".git":                                            "gitdir: /elsewhere\n",
+		"internal/x/x.go":                                 "package x\n",
+		"internal/x/.x.go.swp":                            "swap\n",
+		"internal/x/_x.go":                                "package x\n",
+		"testdata/x.txt":                                  "x\n",
+		"_scratch/s.go":                                   "package s\n",
+		".claude/worktrees/w/.git":                        "gitdir: /elsewhere\n",
+		".claude/worktrees/w/target/w.rcgu.o":             "o\n",
 		"walkthrough/site/go.mod":                         "module example.com/site\n",
 		"walkthrough/site/main.go":                        "package main\n",
 		"walkthrough/sheets/go.mod":                       "module example.com/sheets\n",
@@ -1983,8 +1983,9 @@ func TestCopyModule(t *testing.T) {
 		"walkthrough/sheets/.hidden/h.txt":                "h\n",
 		"walkthrough/sheets/testdata/sheet.txt":           "sheet\n",
 		"walkthrough/sheets/testdata/" + archive.LockFile: "",
-		"rust/Cargo.toml":                                 "[workspace]\n",
-		"rust/target/debug/deps/built.rcgu.o":             "o\n",
+		"Cargo.toml":                                      "[workspace]\n",
+		"rust/crates/c/Cargo.toml":                        "[package]\n",
+		"target/debug/deps/built.rcgu.o":                  "o\n",
 	}, map[string]string{
 		".#m.go":             "someone@host.1:2",
 		"docs":               "walkthrough",
@@ -2013,6 +2014,7 @@ func TestCopyModule(t *testing.T) {
 	want := map[string]string{
 		"go.mod":                                "module example.com/m\n",
 		"m.go":                                  "package m\n",
+		"Cargo.toml":                            "[workspace]\n",
 		"internal/x/x.go":                       "package x\n",
 		"walkthrough/sheets/go.mod":             "module example.com/sheets\n",
 		"walkthrough/sheets/.keep":              "",
