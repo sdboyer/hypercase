@@ -85,7 +85,8 @@ fn query(path: &str, parsed: &Parsed) -> Result<Query, Refusal> {
     }
     let mut tests = Vec::new();
     for v in parsed.strings("test") {
-        tests.push(parse_test_id(v).map_err(|err| usage(format!("--test {err}.")))?);
+        let id = parse_test_id(v).map_err(|err| usage(format!("--test {err}.")))?;
+        tests.push(id.to_string());
     }
     if parsed.args.iter().any(|w| w.trim().is_empty()) {
         return Err(usage(

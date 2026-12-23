@@ -8,7 +8,7 @@ use regex_syntax::hir::{ClassUnicode, ClassUnicodeRange};
 use serde::{Deserialize, Serialize};
 
 use super::{Case, Model, PERTURBATION_VARIANT, Problem, Segment, Stated, Text, plain_text};
-use crate::archive::{InputId, TestId};
+use crate::archive::InputId;
 use crate::internal::json;
 
 #[cfg(test)]
@@ -24,9 +24,8 @@ pub struct Query {
     /// Issues, each as a text names it: by its link's text or URL, or by
     /// what the text says.
     pub issues: Vec<String>,
-    /// Tests, as the loader builds them: a case's test is one of them where
-    /// its `test_id` is. Go names them by their names, as `evaluate/go`.
-    pub tests: Vec<TestId>,
+    /// Tests, by their names, as `evaluate/go`.
+    pub tests: Vec<String>,
     /// Words that a gap's or an input's texts have, as [`Model::find`]
     /// says.
     pub words: Vec<String>,
@@ -116,7 +115,7 @@ pub struct FoundCase {
 impl Model {
     /// What the model has that `q` asks for. It reads a model that
     /// [`build_view`](crate::internal::report::build_view) built, whose
-    /// cases have their addresses ([`Model::add_stages`]) and their tests.
+    /// cases have their addresses ([`Model::add_stages`]).
     ///
     /// A case matches q's tests where its test is one of them, and q's
     /// codes where its outcome records one of them, whatever the case of
@@ -159,7 +158,7 @@ impl Model {
             })
         };
         let matches = |c: &Case| {
-            (q.tests.is_empty() || q.tests.contains(&c.test_id))
+            (q.tests.is_empty() || q.tests.contains(&c.test))
                 && (q.codes.is_empty()
                     || c.codes
                         .iter()

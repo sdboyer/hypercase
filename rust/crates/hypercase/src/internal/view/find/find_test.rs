@@ -1,13 +1,12 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/find_test.go (1b132d7c).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use super::super::hypercase::hypercase_test::{address, go_case, go_id, strs};
+use super::super::hypercase::hypercase_test::{address, go_case, go_id, go_names, strs};
 use super::super::{
     BASE, Case, Corpus, HAND_VARIANT, Model, PERTURBATION_VARIANT, Perturbation, Problem, Row,
     Segment, Stated, Text,
 };
 use super::{Found, FoundCase, FoundGap, FoundInput, Query, alone, equal_fold, folded};
-use crate::archive::TestId;
 use crate::toolchain::LANG;
 
 /// The link of the issue sheets#`n`.
@@ -32,11 +31,6 @@ fn stated(name: &str, how: &str) -> Stated {
         name: name.to_owned(),
         how: how.to_owned(),
     }
-}
-
-/// The ids of tests of the Go registries' names.
-fn go_ids(names: &[&str]) -> Vec<TestId> {
-    names.iter().map(|n| go_id(n)).collect()
 }
 
 /// A case of the input's, of a test of the Go registries' name, that
@@ -307,7 +301,7 @@ fn test_find_queries() {
     let q = |codes: &[&str], issues: &[&str], tests: &[&str], words: &[&str]| Query {
         codes: strs(codes),
         issues: strs(issues),
-        tests: go_ids(tests),
+        tests: go_names(tests),
         words: strs(words),
     };
     let s101 = [
@@ -517,7 +511,7 @@ fn test_find_queries() {
 fn test_find_items() {
     let got = find_model().find(&Query {
         codes: strs(&["S101", "S201"]),
-        tests: go_ids(&["parse", "calc"]),
+        tests: go_names(&["parse", "calc"]),
         ..Query::default()
     });
     const GAP: &str = "A negative number is valid. Waits on sheets#3, as sheets#3 says.";
@@ -714,7 +708,7 @@ fn test_find_no_cases_asked() {
 #[test]
 fn test_find_gap_states() {
     let got = find_model().find(&Query {
-        tests: go_ids(&["calc"]),
+        tests: go_names(&["calc"]),
         ..Query::default()
     });
     let states: Vec<(&str, &str, &[String], [bool; 4])> = got

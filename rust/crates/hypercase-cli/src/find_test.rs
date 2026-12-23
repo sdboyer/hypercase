@@ -7,13 +7,12 @@
 
 use std::collections::BTreeMap;
 
-use hypercase::archive::parse_test_id;
 use hypercase::internal::diff;
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::json;
 use hypercase::internal::report::{self, ViewOptions};
 use hypercase::internal::view::{
-    Found, FoundCase, FoundGap, FoundInput, Problem, Query, Segment, Stated,
+    Found, FoundCase, FoundGap, FoundInput, PERTURBATION_VARIANT, Problem, Query, Segment, Stated,
 };
 use hypercase::toolchain::LANG;
 use jenny::fs;
@@ -22,7 +21,7 @@ use jenny::quote::quote;
 use crate::find::{first_sentence, write_found};
 use crate::main_test::{cases, fails, golden, hypercase, module, ok, temp_dir};
 use crate::usage_test::usage_of;
-use crate::view_test::toy;
+use crate::view_test::{model, toy};
 
 /// Go: TestFindGolden. What find finds of the code S101 in the sheets toy's
 /// step 11, read from the working tree, is testdata/sheets-find.txt, and,
@@ -61,11 +60,6 @@ fn test_find_model() {
     })
     .unwrap_or_else(|err| panic!("{err}"));
     let strs = |s: &[&str]| -> Vec<String> { s.iter().map(|s| (*s).to_owned()).collect() };
-    let tests = |s: &[&str]| {
-        s.iter()
-            .map(|t| parse_test_id(t).expect("a test"))
-            .collect()
-    };
     let table: Vec<(Vec<&str>, Query)> = vec![
         (
             vec!["--code", "S101", "--code", "S201"],
@@ -78,14 +72,14 @@ fn test_find_model() {
             vec!["--issue", "sheets#3", "--test", "calc/go"],
             Query {
                 issues: strs(&["sheets#3"]),
-                tests: tests(&["calc/go"]),
+                tests: strs(&["calc/go"]),
                 ..Query::default()
             },
         ),
         (
             vec!["--test", "parse/go", "--test", "resolve/go", "Cycle"],
             Query {
-                tests: tests(&["parse/go", "resolve/go"]),
+                tests: strs(&["parse/go", "resolve/go"]),
                 words: strs(&["Cycle"]),
                 ..Query::default()
             },
@@ -116,6 +110,44 @@ fn test_find_model() {
             args.join(" ")
         );
     }
+}
+
+/// A model read back from hypercase view --json, whose cases name their
+/// tests and carry no test of the loader's, finds by its test the gaps and
+/// inputs that find finds, as Go's Model.Find does on any model, since it
+/// matches a case's test by its name. The JSON has no row's id and no
+/// perturbation's language, so a perturbation's variant read back finds no
+/// description; the test leaves those out. Go has no such test.
+#[test]
+fn test_find_model_from_json() {
+    let g = toy();
+    let m = model(&g, "step11", &[]);
+    let want: Found =
+        serde_json::from_str(&ok(&g, "step11", &["find", "--json", "--test", "calc/go"]))
+            .unwrap_or_else(|err| panic!("{err}"));
+    assert!(
+        !want.gaps.is_empty() && !want.inputs.is_empty(),
+        "find --test calc/go finds no gap or no input in the toy, so it shows nothing of a model read back"
+    );
+    let got = m.find(&Query {
+        tests: vec!["calc/go".to_owned()],
+        ..Query::default()
+    });
+    let undescribed = |mut f: Found| {
+        for i in &mut f.inputs {
+            if i.kind == PERTURBATION_VARIANT {
+                i.description.clear();
+                i.issues.clear();
+            }
+        }
+        found_json(&f)
+    };
+    let (a, b) = (undescribed(got), undescribed(want));
+    assert!(
+        a == b,
+        "the model read back finds another answer than find --test calc/go (-find's +model's):\n{}",
+        diff::lines(b.as_bytes(), a.as_bytes())
+    );
 }
 
 /// Go: TestFindNothing. Where nothing matches, find writes both headings,
