@@ -369,11 +369,12 @@ func TestRootCheckOtherRoots(t *testing.T) {
 }
 
 // TestRootCheckRequired: every package's normal run over a corpus root
-// fails while no registry records a root-package check for it.
+// fails while no registry of its language records a root-package check
+// for it.
 func TestRootCheckRequired(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "shared")
-	want := "no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry."
+	want := "no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry."
 	s.passes(s.update("pkg-a-noroot"))
 	s.fails(s.normal("pkg-a-noroot"), want)
 	s.fails(s.run("b", "pkg-b", false), want)
@@ -383,11 +384,11 @@ func TestRootCheckRequired(t *testing.T) {
 	s.write("other/testdata/script/twice.txtar", s.read(twice), "a corpus under the root other")
 	s.passes(s.update("pkg-a"))
 	s.passes(s.run("b", "pkg-b-other", true))
-	s.fails(s.run("b", "pkg-b-other", false), "no registry records a root-package check for the corpus root other")
+	s.fails(s.run("b", "pkg-b-other", false), "no go registry records a root-package check for the corpus root other")
 	// a's root has its check. What it reports is b's sections, which no test over it claims now.
 	r := s.normal("pkg-a")
 	s.fails(r, "no registry claims out/shout/go/inputs, out/shout/go/outcome and out/shout/go/values.txt")
-	s.lacks(r, "no registry records a root-package check")
+	s.lacks(r, "no go registry records a root-package check")
 	s.done()
 }
 

@@ -1,0 +1,33 @@
+$ FIXTURE_UPDATE_GOLDEN=1 go test  # raw-pkg-a
+    The root-package check for the module-root corpus runs in normal runs, so it runs after the update: go test ./...
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/echo
+PASS
+$ edit r/tests/corpus.rs  # the test file of the other language's harness
+$ edit r/testdata/hypercase.json  # the registry the other language's update writes for its harness
+$ edit b/corpus_test.go  # a package b of the root package's language
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # raw-pkg-b
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/shout
+PASS
+$ go test ./b  # raw-pkg-b
+--- PASS: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/shout
+PASS
+$ rm corpus_test.go  # remove the root package's tests
+$ rm testdata/hypercase.json  # and its registry
+$ go test ./b  # raw-pkg-b
+    no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.
+        Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
+--- FAIL: TestCorpus
+    --- PASS: TestCorpus/script
+        --- PASS: TestCorpus/script/twice
+            --- PASS: TestCorpus/script/twice/shout
+FAIL
+[exit 1]

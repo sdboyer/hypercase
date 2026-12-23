@@ -548,13 +548,13 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1828,
+        1830,
     ),
     Rule::fact(
         "testdata/transcripts/",
         toolchain::ROOT_MODIFIER,
         "the root a test runs under is a Cargo workspace's, not a Go module's",
-        711,
+        713,
     ),
     Rule::fact(
         "testdata/transcripts/",
@@ -614,14 +614,14 @@ pub const RULES: &[Rule] = &[
         from: "/corpus_test.go  # ",
         to: "/tests/corpus.rs  # ",
         why: PACKAGE_TESTS,
-        fires: 47,
+        fires: 48,
     },
     Rule {
         scope: "testdata/transcripts/",
         from: "$ rm corpus_test.go  # ",
         to: "$ rm tests/corpus.rs  # ",
         why: PACKAGE_TESTS,
-        fires: 1,
+        fires: 2,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1411,7 +1411,7 @@ pub const RULES: &[Rule] = &[
         from: LANG_NO_REGISTRY.go,
         to: LANG_NO_REGISTRY.rust,
         why: LANG_WHY,
-        fires: 24,
+        fires: 30,
     },
     Rule {
         scope: "testdata/transcripts/",
@@ -1590,7 +1590,7 @@ pub const RULES: &[Rule] = &[
         from: "/tests/corpus.rs  # the test file of",
         to: "/corpus_test.go  # the test file of",
         why: LANGS_WHY,
-        fires: 7,
+        fires: 8,
     },
     Rule {
         scope: "testdata/transcripts/TestLangsTestFiles.txt",

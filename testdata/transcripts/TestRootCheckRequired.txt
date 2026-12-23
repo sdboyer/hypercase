@@ -5,7 +5,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test  # pkg-a-noroot
             --- PASS: TestCorpus/script/twice/echo
 PASS
 $ go test  # pkg-a-noroot
-    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
+    no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -14,7 +14,7 @@ $ go test  # pkg-a-noroot
 FAIL
 [exit 1]
 $ go test ./b  # pkg-b
-    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
+    no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script
@@ -43,7 +43,7 @@ $ FIXTURE_UPDATE_GOLDEN=1 go test ./b  # pkg-b-other
             --- PASS: TestCorpus/script/twice/shout
 PASS
 $ go test ./b  # pkg-b-other
-    no registry records a root-package check for the corpus root other, so nothing reports what no test there owns.
+    no go registry records a root-package check for the corpus root other, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
 --- FAIL: TestCorpus
     --- PASS: TestCorpus/script

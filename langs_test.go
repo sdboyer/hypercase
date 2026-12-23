@@ -167,6 +167,26 @@ func TestLangsWriteRefused(t *testing.T) {
 	s.done()
 }
 
+// TestLangsRootCheckRequired: a run of a language over a corpus root needs
+// a root package of its own language there, so that each language's runs
+// check the corpus root as a whole. A root package of the other language
+// is none of this one's: with the root package of this language gone,
+// b's normal run fails, though the other language's harness registers
+// the root-package check.
+func TestLangsRootCheckRequired(t *testing.T) {
+	t.Parallel()
+	s := newSandbox(t, "langs")
+	s.passes(s.update("raw-pkg-a"))
+	s.otherHarness("r", true)
+	s.write("b/corpus_test.go", []byte(packageTestFile), "a package b of the root package's language")
+	s.passes(s.run("b", "raw-pkg-b", true))
+	s.passes(s.run("b", "raw-pkg-b", false))
+	s.remove("corpus_test.go", "remove the root package's tests")
+	s.remove("testdata/hypercase.json", "and its registry")
+	s.fails(s.run("b", "raw-pkg-b", false), "no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.")
+	s.done()
+}
+
 // TestLangsRootPackages: a corpus root has one root package in each
 // language, so the root-package check of each runs once. A root package of
 // the other language beside this one's is no second, and a second of the

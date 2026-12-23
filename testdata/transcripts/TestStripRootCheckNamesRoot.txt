@@ -100,7 +100,7 @@ $ go test  # strip-a
             "codes": false,
             "positions": true,
         Run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it, and read the diff before committing.
-    no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns.
+    no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.
         Register hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to record it in the package's registry.
     the converter import/go is used by ./b, and no package owns it, so its error is recorded nowhere.
         Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use.

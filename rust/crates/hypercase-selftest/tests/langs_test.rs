@@ -18,7 +18,7 @@ use hypercase::internal::registry::{self, Registry};
 use hypercase::internal::root::parse_pkg;
 use hypercase::toolchain::{LANG, TEST_FILES};
 use hypercase_selftest::fixtures::raw::raw_shout;
-use hypercase_selftest::sandbox::{PACKAGE_TEST_FILE, set};
+use hypercase_selftest::sandbox::{PACKAGE_TEST_FILE, PACKAGE_TEST_PATH, set};
 
 /// The language of the other port's hypercase, whose registries the
 /// readers of a Rust run take beside Rust's. Go: otherLang.
@@ -285,6 +285,35 @@ fn test_langs_write_refused() {
         s.unchanged(&before);
         let r = s.run("r", "raw-pkg-b", false, &[]);
         s.fails(&r, &[DAMAGED]);
+        s.done();
+    });
+}
+
+/// A run of a language over a corpus root needs a root package of its own
+/// language there, so that each language's runs check the corpus root as
+/// a whole. A root package of the other language is none of this one's:
+/// with the root package of this language gone, b's normal run fails,
+/// though the other language's harness registers the root-package check.
+/// Go: TestLangsRootCheckRequired.
+#[test]
+fn test_langs_root_check_required() {
+    run("TestLangsRootCheckRequired", || {
+        let mut s = sandbox("TestLangsRootCheckRequired", "langs");
+        let r = s.update("raw-pkg-a", &[]);
+        s.passes(&r);
+        other_harness(&mut s, "r", true);
+        s.write_package_tests("b", "a package b of the root package's language");
+        let r = s.run("b", "raw-pkg-b", true, &[]);
+        s.passes(&r);
+        let r = s.run("b", "raw-pkg-b", false, &[]);
+        s.passes(&r);
+        s.remove(PACKAGE_TEST_PATH, "remove the root package's tests");
+        s.remove("testdata/hypercase.json", "and its registry");
+        let r = s.run("b", "raw-pkg-b", false, &[]);
+        s.fails(
+            &r,
+            &["no rust registry records a root-package check for the workspace-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in the package's registry."],
+        );
         s.done();
     });
 }

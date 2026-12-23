@@ -37,8 +37,8 @@ use crate::stages::{
 use crate::suite::{RegisteredConverter, RegisteredType, Test, own_gaps, test_id};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
-    LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE,
-    TEST_COMMAND, UPDATE_RUNS, WORKSPACE,
+    LANG, LATER_UPDATES, MANIFEST, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER,
+    ROOT_POSSESSIVE, TEST_COMMAND, UPDATE_RUNS, WORKSPACE,
 };
 use crate::{Registration, RunResult, records};
 
@@ -847,16 +847,22 @@ impl Runner {
         }
     }
 
-    /// Fails unless a registry of the corpus root's, merged as `d`, records
-    /// the root-package check, since nothing else reports what no test
-    /// owns. Updates write registries, so only a normal run checks. Go:
-    /// requireRootCheck.
+    /// Fails unless a registry of the corpus root's in this language,
+    /// merged as `d`, records the root-package check, since nothing else
+    /// reports what no test owns, and a corpus root has a root package in
+    /// each language whose tests run over it, so that each language's runs
+    /// check it as a whole. Updates write registries, so only a normal run
+    /// checks. Go: requireRootCheck.
     fn require_root_check(&self, t: &mut NodeRun<'_>, d: &registry::Declared) {
-        if d.regs.iter().any(|g| g.registry.root_package) {
+        if d.regs
+            .iter()
+            .any(|g| g.registry.root_package && g.registry.lang == LANG.rust)
+        {
             return;
         }
         t.error(format_args!(
-            "no registry records a root-package check for {}, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
+            "no {} registry records a root-package check for {}, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
+            LANG.rust,
             self.root_name(),
             self.update_cmd()
         ));

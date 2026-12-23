@@ -588,12 +588,12 @@ fn test_root_check_other_roots() {
 }
 
 /// Every package's normal run over a corpus root fails while no registry
-/// records a root-package check for it.
+/// of its language records a root-package check for it.
 #[test]
 fn test_root_check_required() {
     run("TestRootCheckRequired", || {
         let mut s = sandbox("TestRootCheckRequired", "shared");
-        let want = "no registry records a root-package check for the workspace-root corpus, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in the package's registry.";
+        let want = "no rust registry records a root-package check for the workspace-root corpus, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in the package's registry.";
         let r = s.update("pkg-a-noroot", &[]);
         s.passes(&r);
         let r = s.normal("pkg-a-noroot", &[]);
@@ -617,7 +617,7 @@ fn test_root_check_required() {
         let r = s.run("b", "pkg-b-other", false, &[]);
         s.fails(
             &r,
-            &["no registry records a root-package check for the corpus root other"],
+            &["no rust registry records a root-package check for the corpus root other"],
         );
         // a's root has its check. What it reports is b's sections, which no
         // test over it claims now.
@@ -626,7 +626,7 @@ fn test_root_check_required() {
             &r,
             &["no registry claims out/shout/rust/inputs, out/shout/rust/outcome and out/shout/rust/values.txt"],
         );
-        s.lacks(&r, &["no registry records a root-package check"]);
+        s.lacks(&r, &["no rust registry records a root-package check"]);
         s.done();
     });
 }

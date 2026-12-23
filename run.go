@@ -18,6 +18,7 @@ import (
 	"github.com/sdboyer/hypercase/decl"
 	casemarks "github.com/sdboyer/hypercase/internal/cases"
 	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/lang"
 	"github.com/sdboyer/hypercase/internal/registry"
 	introot "github.com/sdboyer/hypercase/internal/root"
 	"github.com/sdboyer/hypercase/internal/shell"
@@ -475,17 +476,19 @@ func (r *runner) checkTestDescriptions(t *testing.T, kind, name, description str
 	}
 }
 
-// requireRootCheck fails unless a registry of the corpus root's records
-// the root-package check, since nothing else reports what no test owns.
-// Updates write registries, so only a normal run checks.
+// requireRootCheck fails unless a registry of the corpus root's in this
+// language records the root-package check, since nothing else reports
+// what no test owns, and a corpus root has a root package in each
+// language whose tests run over it, so that each language's runs check
+// it as a whole. Updates write registries, so only a normal run checks.
 func (r *runner) requireRootCheck(t *testing.T, d *registry.Declared) {
 	t.Helper()
 	for _, g := range d.Regs {
-		if g.Registry.RootPackage {
+		if g.Registry.RootPackage && g.Registry.Lang == lang.Go {
 			return
 		}
 	}
-	t.Errorf("no registry records a root-package check for %s, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", r.rootName(), r.updateCmd())
+	t.Errorf("no %s registry records a root-package check for %s, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it.\nRegister hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", lang.Go, r.rootName(), r.updateCmd())
 }
 
 // A plannedArchive is an archive whose cases run, with its variants.

@@ -744,7 +744,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "%s can't be read: %v. Run %s to write it.", "a registry of the corpus root that the registry set refuses, before any case runs"},
 	},
 	"runner.requireRootCheck": {
-		{"Errorf", "no registry records a root-package check for %s, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", "a corpus root no registry records the root-package check of"},
+		{"Errorf", "no %s registry records a root-package check for %s, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it. Register hypercase.RootPackage() in one package over it, then run %s to record it in the package's registry.", "a corpus root no registry records the root-package check of"},
 	},
 	"runner.rootCheck": {
 		{"Errorf", "%s, each in a %s registry, register the root-package check for %s. It runs once per corpus root in each language. Register it in one package of the language.", "a root-package check registered twice in one language"},

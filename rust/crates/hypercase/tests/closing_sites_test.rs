@@ -2713,7 +2713,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         "Runner::require_root_check",
         &[(
             "error",
-            "no registry records a root-package check for {}, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
+            "no rust registry records a root-package check for {}, so no run of this language reports what no test there owns. A corpus root has a root package in each language whose tests run over it. Register hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
             "a corpus root no registry records the root-package check of",
         )],
     ),

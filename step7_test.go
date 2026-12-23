@@ -1046,7 +1046,7 @@ func TestPerturbationUnownedNoRootCheck(t *testing.T) {
 	s.passes(s.run("b", "tr-b", true))
 	// The root package gives up its perturbations and the root-package check.
 	s.passes(s.update("tr-unowned-noroot"))
-	missing := "no registry records a root-package check for the module-root corpus, so nothing reports what no test there owns."
+	missing := "no go registry records a root-package check for the module-root corpus, so no run of this language reports what no test there owns."
 	unowned := "the registries of the module-root corpus disagree: the perturbation upper/go, of testdata/script/, is owned by no package"
 	r := s.normal("tr-unowned-noroot")
 	s.fails(r, unowned)
