@@ -1,0 +1,41 @@
+# Thresh seams for hypercase. Each seam's purpose says why it exists. Go and
+# Rust are peers here: every seam names both languages' files, and an edit to
+# either one taps the shoulder about the other and about the text that
+# restates it.
+
+seams:
+  declared:
+    kind: shared-kernel
+    purpose: "What a corpus root's registries can declare together, and which disagreements fail every reader. Everything downstream is shaped by the states this lets through: a state it stops letting through leaves dead handling and stale docs behind."
+    paths:
+      - internal/registry/declared.go
+      - rust/crates/hypercase/src/internal/registry/declared.rs
+    consult:
+      - "the other language's declared, which must let through the same states"
+      - "the view model's docs of what a matrix can show, in both languages"
+      - "page.js, which looks up a stage's declaration by test, and falls back where it finds none"
+
+  archive-grammar:
+    kind: shared-kernel
+    purpose: "The grammar of an archive: its member names (out/<test>/<lang>/, via/<converter>/<lang>/, perturbation/<name>/<lang>/), the naming rule, and the lines of its flaws, properties and gaps sections. Both languages read and write the same archives, and doc comments in both spell these paths out."
+    paths:
+      - archive/names.go
+      - archive/sections.go
+      - rust/crates/hypercase/src/archive/names.rs
+      - rust/crates/hypercase/src/archive/sections.rs
+    consult:
+      - "the other language's grammar, which must accept and refuse the same names and lines"
+      - "every doc comment that spells a member's path, in both languages, which a search for out/<, via/< and perturbation/< finds"
+      - "TUTORIAL.md and its examples under walkthrough/sheets/tutorial/, which show archives"
+
+  view-model:
+    kind: shared-kernel
+    purpose: "The view model's JSON is the page's one input. Go and Rust each build it, and page.js reads it without either language's types, so a field either language adds, drops or renames reaches the page."
+    paths:
+      - internal/view/model.go
+      - internal/view/hypercase.go
+      - rust/crates/hypercase/src/internal/view/model.rs
+      - rust/crates/hypercase/src/internal/view/hypercase.rs
+    consult:
+      - "the other language's model, which must write the same JSON"
+      - "internal/view/page/page.js, everything it reads of the model"
