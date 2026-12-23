@@ -5,10 +5,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::{Claims, Closing, FATE_BROKEN, FATE_RUNS, FATE_VERBS, Note, NoteKind, Staging};
-use crate::archive::{self, Archive, InputId};
+use crate::archive::{self, Archive, CaseId, InputId, TestId};
 use crate::perturbations::Perturbation;
 use crate::run::{AnInput, RAN_FILES, Runner, call};
 use crate::suite::{Test, Ty};
+use crate::toolchain::LANG;
 
 /// TestJoinedClaims: a claim's sentence that goes on from advice ending
 /// with a comma reads in its joined form, which keeps the update command,
@@ -71,10 +72,16 @@ impl TextStaging {
                 ..Runner::default()
             },
             c: AnInput {
-                name: "corpus/twice/perturbation/tr".to_owned(),
+                name: CaseId::new(
+                    "corpus",
+                    "twice",
+                    &InputId::perturbation("tr", LANG.rust),
+                    &TestId::ZERO,
+                )
+                .to_string(),
                 archive: String::new(),
                 path: String::new(),
-                id: InputId::perturbation("tr"),
+                id: InputId::perturbation("tr", LANG.rust),
                 about: Vec::new(),
                 gaps_at: String::new(),
                 a: Rc::new(no_archive()),

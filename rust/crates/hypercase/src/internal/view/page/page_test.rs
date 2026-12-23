@@ -31,8 +31,9 @@ use super::{
     Type, as_file, css, ext, files, files_in, highlight, highlight_in, is_file, label, lexer_for,
     lines, lines_in, run, write, write_in,
 };
-use crate::archive::{CaseId, InputId};
+use crate::archive::{CaseId, InputId, TestId};
 use crate::internal::txtar;
+use crate::toolchain::LANG;
 
 /// How a file of a test is read: by the lexer of its extension among the
 /// tests' own, as Go's tests register theirs with chroma, or as the page
@@ -101,9 +102,9 @@ fn test_highlight() {
     );
     // Go highlights these by chroma's lexers for their languages.
     for (name, data) in [
-        ("out/format/sheet.go", "package sheet\n"),
+        ("out/format/go/sheet.go", "package sheet\n"),
         ("in/sheet/schema.cue", "package sheet\n\nA1: 1\n"),
-        ("out/calc/values.json", "{\"A1\": 1}\n"),
+        ("out/calc/go/values.json", "{\"A1\": 1}\n"),
         ("in/sheet/style.yaml", "A1: bold\n"),
     ] {
         let (got, plain) = highlighted(name, data);
@@ -114,12 +115,16 @@ fn test_highlight() {
             "{name}'s lines aren't numbered:\n{got}"
         );
     }
-    let (json, _) = highlighted("out/calc/values.json", "{\"A1\": 1}\n");
+    let (json, _) = highlighted("out/calc/go/values.json", "{\"A1\": 1}\n");
     assert!(
         json.contains("{&#34;A1&#34;: 1}"),
         "out/calc/values.json's text isn't escaped:\n{json}"
     );
-    for name in ["in/sheet/A1", "out/calc/stdout.zzz", "out/calc/error.txt"] {
+    for name in [
+        "in/sheet/A1",
+        "out/calc/go/stdout.zzz",
+        "out/calc/go/error.txt",
+    ] {
         let (got, plain) = highlighted(name, "package <x> & y: 1\n");
         let want = if name.ends_with(".zzz") {
             no_lexer(name)
@@ -150,16 +155,16 @@ fn test_highlight() {
 fn test_lines() {
     for (name, data) in [
         (
-            "out/format/sheet.go",
+            "out/format/go/sheet.go",
             "package sheet\n\n/* a\nb */\nvar s = `x\ny`\n",
         ),
         ("in/sheet/schema.cue", "package sheet\n\nA1: 1\n"),
-        ("out/calc/values.json", "{\"A1\": 1}"),
+        ("out/calc/go/values.json", "{\"A1\": 1}"),
         ("in/sheet/style.yaml", "A1: bold\r\nB1: <i>\r\n"),
         ("in/csv/sheet.csv", "4,6,=A1+B1\n\"tea, green\",2\n"),
         ("in/csv/quoted.csv", "\"a\r\nb\",<c>\r\n\"d\ne\""),
         ("in/csv/nul.csv", "a\x00,b\n\"c\rd\"\n"),
-        ("out/format/nul.go", "package x\x00\n// a\rb\n"),
+        ("out/format/go/nul.go", "package x\x00\n// a\rb\n"),
         ("in/sheet/A1", "a <b> & c\n\n"),
         ("in/sheet/B1", "\n"),
     ] {
@@ -514,7 +519,7 @@ fn plain_text(h: &str, text: &str) -> bool {
 #[test]
 fn test_highlight_fails() {
     for ext in ["hcpanic", "hcerror", "hcdrop", "hcadd", "hcswap"] {
-        let name = format!("out/calc/x.{ext}");
+        let name = format!("out/calc/go/x.{ext}");
         let lexer = format!("the bad{ext} lexer");
         let f = highlight_in(&name, "a\n", Some(BOUND), lexers(&name), as_file);
         assert!(
@@ -653,7 +658,7 @@ fn test_highlight_stops() {
 /// for a lexer's failing.
 #[test]
 fn test_highlight_plain_unbounded() {
-    for name in ["in/sheet/A1", "in/a.hcnolexer", "out/calc/stdout.txt"] {
+    for name in ["in/sheet/A1", "in/a.hcnolexer", "out/calc/go/stdout.txt"] {
         let f = highlight_in(name, "a\rb\n", Some(Duration::ZERO), lexers(name), as_file);
         let want = if name.ends_with(".hcnolexer") {
             no_lexer(name)
@@ -879,81 +884,101 @@ fn test_files() {
         section("in/sheet/A1", "1\n", false, false),
         section("gaps", "calc A gap (#1)\n", false, false),
         section("flaws", "malformed\n", false, false),
-        section("out/calc/outcome", "passed\n", false, false),
+        section("out/calc/go/outcome", "passed\n", false, false),
         section(
-            "out/calc/inputs",
+            "out/calc/go/inputs",
             "stdout.txt\n  all inputs\n",
             false,
             false,
         ),
-        section("out/calc/stdout.txt", "1\n", false, false),
+        section("out/calc/go/stdout.txt", "1\n", false, false),
         section(
-            "out/calc/sub/outcome",
+            "out/calc/go/sub/outcome",
             "a file named outcome\n",
             false,
             false,
         ),
-        section("via/import/sheet/A1", "1\n", false, false),
+        section("via/import/go/sheet/A1", "1\n", false, false),
         section("variant/cycle/about", "A cycle.\n", false, false),
         section("variant/cycle/in/sheet/B1", "=A1\n", false, false),
         section("variant/cycle/delete", "sheet/C1\n", false, false),
-        section("variant/cycle/out/calc/error.txt", "cycle\n", false, false),
-        section("variant/cycle/out/calc/outcome", "failed\n", false, false),
         section(
-            "variant/cycle/out/calc/failure",
+            "variant/cycle/out/calc/go/error.txt",
+            "cycle\n",
+            false,
+            false,
+        ),
+        section(
+            "variant/cycle/out/calc/go/outcome",
+            "failed\n",
+            false,
+            false,
+        ),
+        section(
+            "variant/cycle/out/calc/go/failure",
             "calc missed the cycle\n",
             false,
             false,
         ),
-        section("perturbation/looped/declined", "no cell\n", false, false),
-        section("perturbation/renamed/in/sheet/A2", "1\n", false, false),
+        section("perturbation/looped/go/declined", "no cell\n", false, false),
+        section("perturbation/renamed/go/in/sheet/A2", "1\n", false, false),
         section(
-            "perturbation/renamed/via/import/sheet/A2",
+            "perturbation/renamed/go/via/import/go/sheet/A2",
             "1\n",
             false,
             false,
         ),
         section(
-            "perturbation/renamed/out/calc/inputs",
+            "perturbation/renamed/go/out/calc/go/inputs",
             "stdout.txt\n  all inputs\n",
             false,
             true,
         ),
         section(
-            "perturbation/renamed/out/calc/outcome",
+            "perturbation/renamed/go/out/calc/go/outcome",
             "skipped no formulas\n",
             false,
             false,
         ),
         section(
-            "perturbation/renamed/out/import/inputs",
+            "perturbation/renamed/go/out/import/go/inputs",
             "stdout.txt\n  all inputs\n",
             false,
             true,
         ),
-        section("out/calc/data.bin", "AAEC", true, false),
-        section("out/calc/dropped.txt", "x\n", false, true),
+        section("out/calc/go/data.bin", "AAEC", true, false),
+        section("out/calc/go/dropped.txt", "x\n", false, true),
     ];
-    let case = |test: &str, files: &[&str]| Case {
-        test: test.to_owned(),
-        files: files.iter().map(|f| (*f).to_owned()).collect(),
-        ..Case::default()
+    // A case of a test of the Go registries, as the loader builds it.
+    let case = |test: &str, files: &[&str]| {
+        let id = TestId::new(test, LANG.go);
+        Case {
+            test: id.to_string(),
+            test_id: id,
+            files: files.iter().map(|f| (*f).to_owned()).collect(),
+            ..Case::default()
+        }
     };
     // The skipped calc case of perturbation/renamed lists its inputs file;
     // no case lists import's, nor the base's calc's, which ran.
     let rows = vec![
         Row {
             input: "sheet/a".to_owned(),
-            id: CaseId::new("sheet", "a", &InputId::BASE, ""),
+            id: CaseId::new("sheet", "a", &InputId::BASE, &TestId::ZERO),
             archive: "testdata/sheet/a.txtar".to_owned(),
             cases: vec![case("calc", &["stdout.txt"])],
             ..Row::default()
         },
         Row {
-            input: "sheet/a/perturbation/renamed".to_owned(),
-            id: CaseId::new("sheet", "a", &InputId::perturbation("renamed"), ""),
+            input: "sheet/a/perturbation/renamed/go".to_owned(),
+            id: CaseId::new(
+                "sheet",
+                "a",
+                &InputId::perturbation("renamed", LANG.go),
+                &TestId::ZERO,
+            ),
             archive: "testdata/sheet/a.txtar".to_owned(),
-            prefix: "perturbation/renamed/".to_owned(),
+            prefix: "perturbation/renamed/go/".to_owned(),
             cases: vec![case("calc", &["inputs"]), case("import", &[])],
             ..Row::default()
         },
@@ -978,15 +1003,15 @@ fn test_files() {
         .collect();
     let want = [
         "in/sheet/A1",
-        "out/calc/stdout.txt",
-        "out/calc/sub/outcome",
-        "via/import/sheet/A1",
+        "out/calc/go/stdout.txt",
+        "out/calc/go/sub/outcome",
+        "via/import/go/sheet/A1",
         "variant/cycle/in/sheet/B1",
-        "variant/cycle/out/calc/error.txt",
-        "variant/cycle/out/calc/failure",
-        "perturbation/renamed/in/sheet/A2",
-        "perturbation/renamed/via/import/sheet/A2",
-        "perturbation/renamed/out/calc/inputs",
+        "variant/cycle/out/calc/go/error.txt",
+        "variant/cycle/out/calc/go/failure",
+        "perturbation/renamed/go/in/sheet/A2",
+        "perturbation/renamed/go/via/import/go/sheet/A2",
+        "perturbation/renamed/go/out/calc/go/inputs",
     ];
     assert_eq!(got, want, "the page's files");
     assert_eq!(
@@ -1387,7 +1412,7 @@ fn test_csv_tokens_as_go() {
 /// Go tree, as the page's script and style sheet are, so a change that Go's
 /// page makes with its golden is one the port's page makes too.
 #[test]
-#[ignore = "catch-up: C9"]
+#[ignore = "catch-up: C17"]
 fn test_page_as_go() {
     let dir = rust_dir().join("../cmd/hypercase/testdata");
     let json = std::fs::read(dir.join("sheets-view.json")).unwrap();

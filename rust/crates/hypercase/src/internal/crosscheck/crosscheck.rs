@@ -99,7 +99,7 @@ impl Standing {
 ///
 /// `tests` are the cross-check's tests, in the cross-check's order. `files`
 /// has, for each test that has a case of the input, the files that case
-/// commits, by path under `out/<test>/`. At least one test has a case.
+/// commits, by path under `out/<test>/<lang>/`. At least one test has a case.
 /// `only` lists the files the cross-check compares; when it is empty, the
 /// cross-check compares every file.
 ///

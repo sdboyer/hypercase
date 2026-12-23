@@ -4,19 +4,27 @@
 use std::collections::BTreeMap;
 
 use super::{Case, Mark, marks, of, part};
-use crate::archive::{InputId, Member, parse, parse_member};
+use crate::archive::{InputId, Member, TestId, parse, parse_member};
+use crate::toolchain::LANG;
 
+/// The test named `name` that Go's hypercase runs. Go: goTest.
+fn go_test(name: &str) -> TestId {
+    TestId::new(name, LANG.go)
+}
+
+/// The base's case of Go's test named `test`.
 fn base(test: &str) -> Case {
     Case {
-        test: test.to_owned(),
+        test: go_test(test),
         ..Case::default()
     }
 }
 
+/// The case of Go's test named `test` in `input`.
 fn case(input: InputId, test: &str) -> Case {
     Case {
         input,
-        test: test.to_owned(),
+        test: go_test(test),
     }
 }
 
@@ -31,19 +39,19 @@ fn member(section: &str) -> Member {
 #[test]
 fn test_of() {
     for (section, want) in [
-        ("out/evaluate/outcome", Some(base("evaluate"))),
-        ("via/import/sheet/A1", Some(base("import"))),
+        ("out/evaluate/go/outcome", Some(base("evaluate"))),
+        ("via/import/go/sheet/A1", Some(base("import"))),
         (
-            "variant/cycle/out/resolve/error.txt",
+            "variant/cycle/out/resolve/go/error.txt",
             Some(case(InputId::variant("cycle"), "resolve")),
         ),
         (
-            "perturbation/looped/via/import/sheet/A1",
-            Some(case(InputId::perturbation("looped"), "import")),
+            "perturbation/looped/go/via/import/go/sheet/A1",
+            Some(case(InputId::perturbation("looped", LANG.go), "import")),
         ),
         ("in/sheet/A1", None),
         ("gaps", None),
-        ("perturbation/looped/in/sheet/A1", None),
+        ("perturbation/looped/go/in/sheet/A1", None),
         ("variant/cycle/about", None),
     ] {
         assert_eq!(of(&member(section)), want, "of({section:?})");
@@ -55,15 +63,15 @@ fn test_of() {
 /// one. Go: TestPart, whose nil map is an empty one.
 #[test]
 fn test_part() {
-    let known = BTreeMap::from([("import".to_owned(), true), ("resolve".to_owned(), false)]);
+    let known = BTreeMap::from([(go_test("import"), true), (go_test("resolve"), false)]);
     let none = BTreeMap::new();
     for (section, converters, want) in [
-        ("out/resolve/outcome", &known, true),
-        ("via/import/sheet/A1", &known, true),
-        ("via/resolve/sheet/A1", &known, false),
-        ("variant/cycle/via/resolve/sheet/A1", &known, false),
-        ("via/nobody/sheet/A1", &known, true),
-        ("via/resolve/sheet/A1", &none, true),
+        ("out/resolve/go/outcome", &known, true),
+        ("via/import/go/sheet/A1", &known, true),
+        ("via/resolve/go/sheet/A1", &known, false),
+        ("variant/cycle/via/resolve/go/sheet/A1", &known, false),
+        ("via/nobody/go/sheet/A1", &known, true),
+        ("via/resolve/go/sheet/A1", &none, true),
     ] {
         assert_eq!(
             part(&member(section), converters),
@@ -84,12 +92,12 @@ fn test_marks() {
 -- in/sheet/A1 --
 =B1*2
 -- gaps --
-evaluate Evaluates A1 to 6. Waits on sheets#4.
-perturbation/looped resolve Names the cycle's cells. Waits on sheets#5.
+evaluate/go Evaluates A1 to 6. Waits on sheets#4.
+perturbation/looped/go resolve/go Names the cycle's cells. Waits on sheets#5.
 -- variant/cycle/about --
 B1 refers back to A1.
 -- variant/cycle/gaps --
-resolve Says which cell to break the cycle at. Waits on sheets#6.
+resolve/go Says which cell to break the cycle at. Waits on sheets#6.
 -- variant/cycle/in/sheet/B1 --
 =A1
 ",
@@ -106,9 +114,9 @@ resolve Says which cell to break the cycle at. Waits on sheets#6.
             ),
         ),
         (
-            case(InputId::perturbation("looped"), "resolve"),
+            case(InputId::perturbation("looped", LANG.go), "resolve"),
             mark(
-                InputId::perturbation("looped"),
+                InputId::perturbation("looped", LANG.go),
                 "gaps",
                 2,
                 "Names the cycle's cells. Waits on sheets#5.",
@@ -149,25 +157,25 @@ fn test_marks_shared() {
 -- in/sheet/A1 --
 -3
 -- gaps --
-parse A negative number is valid. Waits on sheets#3.
-variant/* parse A negative number is valid. Waits on sheets#3.
-resolve Nothing to resolve. Waits on sheets#9.
-variant/* resolve Nothing to resolve. Waits on sheets#9.
--- out/parse/failure --
+parse/go A negative number is valid. Waits on sheets#3.
+variant/* parse/go A negative number is valid. Waits on sheets#3.
+resolve/go Nothing to resolve. Waits on sheets#9.
+variant/* resolve/go Nothing to resolve. Waits on sheets#9.
+-- out/parse/go/failure --
 can't parse the sheet: A1: unexpected "-"
--- out/parse/outcome --
+-- out/parse/go/outcome --
 failed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 stopped parse
 -- variant/doubled/about --
 B1 doubles A1.
 -- variant/doubled/in/sheet/B1 --
 =A1*2
--- variant/doubled/out/parse/failure --
+-- variant/doubled/out/parse/go/failure --
 can't parse the sheet: A1: unexpected "-"
--- variant/doubled/out/parse/outcome --
+-- variant/doubled/out/parse/go/outcome --
 failed
--- variant/doubled/out/resolve/failure --
+-- variant/doubled/out/resolve/go/failure --
 can't parse the sheet: A1: unexpected "-"
 -- variant/moved/about --
 The number is in B1.
@@ -175,37 +183,37 @@ The number is in B1.
 sheet/A1
 -- variant/moved/in/sheet/B1 --
 -3
--- variant/moved/out/parse/failure --
+-- variant/moved/out/parse/go/failure --
 can't parse the sheet: B1: unexpected "-"
--- variant/moved/out/parse/outcome --
+-- variant/moved/out/parse/go/outcome --
 failed
 -- variant/kept/about --
 B1 is a number too.
 -- variant/kept/gaps --
-parse Its own line. Waits on sheets#8.
+parse/go Its own line. Waits on sheets#8.
 -- variant/kept/in/sheet/B1 --
 4
--- variant/kept/out/parse/failure --
+-- variant/kept/out/parse/go/failure --
 can't parse the sheet: A1: unexpected "-"
--- variant/kept/out/parse/outcome --
+-- variant/kept/out/parse/go/outcome --
 failed
 -- variant/burst/about --
 B1 doubles A1, and parse fails on A1, then panics.
 -- variant/burst/in/sheet/B1 --
 =A1*2
--- variant/burst/out/parse/failure --
+-- variant/burst/out/parse/go/failure --
 can't parse the sheet: A1: unexpected "-"
--- variant/burst/out/parse/outcome --
+-- variant/burst/out/parse/go/outcome --
 panicked
 -- variant/fixed/about --
 A1 is positive.
 -- variant/fixed/in/sheet/A1 --
 3
--- variant/fixed/out/parse/outcome --
+-- variant/fixed/out/parse/go/outcome --
 passed
--- perturbation/renamed/in/sheet/A1 --
+-- perturbation/renamed/go/in/sheet/A1 --
 -3
--- perturbation/renamed/out/parse/failure --
+-- perturbation/renamed/go/out/parse/go/failure --
 can't parse the sheet: A1: unexpected "-"
 "#,
     );

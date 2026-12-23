@@ -12,13 +12,14 @@ use jenny::{Files, r#for};
 
 use super::{Origin, RangeFault, base_origin, line_count, made_origin, overlay_origin};
 use crate::FileConverter;
-use crate::archive::{Archive, InputId, Name, Outcome, Section, VariantInput, View};
+use crate::archive::{Archive, InputId, Name, OUTCOME_FILE, Outcome, Section, VariantInput, View};
 use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
 use crate::run::{AnInput, Runner, call};
 use crate::stages::{CorpusPlan, key};
-use crate::suite::{RegisteredConverter, RegisteredType, Ty};
+use crate::suite::{RegisteredConverter, RegisteredType, Ty, test_id};
+use crate::toolchain::LANG;
 
 // The types of TestOrigins' plan: a corpus type, and the products of two
 // file converters, a from the corpus type and b from a's product.
@@ -72,19 +73,25 @@ const KIND_VARIANT: &str = "variant";
 const KIND_MADE: &str = "made";
 const KIND_COMMITTED: &str = "committed";
 
+/// The variant of the perturbation t, as this hypercase makes it, which an
+/// input of the kinds made and committed is. Go: made.
+fn made() -> InputId {
+    InputId::perturbation("t", LANG.rust)
+}
+
 /// Where a case of each kind commits a file of each status, with no bytes
 /// converter on the path: the base's in/, or the input's own in/. A deleted
 /// file has none.
-fn own_section(kind: &str, status: &str) -> &'static str {
+fn own_section(kind: &str, status: &str) -> String {
     match (kind, status) {
-        (KIND_BASE, INHERITED) => "in/",
-        (KIND_VARIANT, INHERITED) => "in/",
-        (KIND_VARIANT, REPLACED | SAME | ADDED) => "variant/v/in/",
-        (KIND_MADE, INHERITED | SAME) => "in/",
-        (KIND_MADE, REPLACED | ADDED) => "perturbation/t/in/",
-        (KIND_COMMITTED, INHERITED) => "in/",
-        (KIND_COMMITTED, REPLACED | SAME | ADDED) => "perturbation/t/in/",
-        _ => "",
+        (KIND_BASE, INHERITED) => "in/".to_owned(),
+        (KIND_VARIANT, INHERITED) => "in/".to_owned(),
+        (KIND_VARIANT, REPLACED | SAME | ADDED) => "variant/v/in/".to_owned(),
+        (KIND_MADE, INHERITED | SAME) => "in/".to_owned(),
+        (KIND_MADE, REPLACED | ADDED) => made().in_dir(),
+        (KIND_COMMITTED, INHERITED) => "in/".to_owned(),
+        (KIND_COMMITTED, REPLACED | SAME | ADDED) => made().in_dir(),
+        _ => String::new(),
     }
 }
 
@@ -137,7 +144,7 @@ fn corpus_type<T: CorpusType>() -> Rc<RegisteredType> {
 /// generated over every kind of input, every status of a path against the
 /// base, zero, one and two file converters on the path, and both runs, and
 /// checked against own_section: past a file converter, every file is the
-/// last one's product's, under <prefix>via/<converter>/.
+/// last one's product's, under <prefix>via/<converter>/<lang>/.
 #[test]
 fn test_origins() {
     let (t_in, t_a, t_b) = (
@@ -167,9 +174,9 @@ fn test_origins() {
     let mut cases = 0;
     for kind in [KIND_BASE, KIND_VARIANT, KIND_MADE, KIND_COMMITTED] {
         let prefix = match kind {
-            KIND_BASE => "",
-            KIND_VARIANT => "variant/v/",
-            _ => "perturbation/t/",
+            KIND_BASE => String::new(),
+            KIND_VARIANT => "variant/v/".to_owned(),
+            _ => made().prefix(),
         };
         for status in [INHERITED, REPLACED, SAME, ADDED, DELETED] {
             if kind == KIND_BASE && status != INHERITED {
@@ -220,7 +227,7 @@ fn test_origins() {
                     let st = Staged {
                         name: &name,
                         kind,
-                        prefix,
+                        prefix: &prefix,
                         base: &base,
                         overlay: &overlay,
                         gone: &gone,
@@ -234,7 +241,10 @@ fn test_origins() {
                     let want: Vec<String> = view.keys().cloned().collect();
                     assert_eq!(paths, want, "{name}: the view's paths");
                     for (path, st) in &status_of {
-                        let mut want = format!("{prefix}via/{}/{path}", last_converter[n]);
+                        let mut want = format!(
+                            "{prefix}{}{path}",
+                            InputId::BASE.via_dir(&test_id(last_converter[n]))
+                        );
                         if n == 0 {
                             want = format!("{}{path}", own_section(kind, st));
                         }
@@ -292,6 +302,13 @@ impl Staged<'_> {
         typ: Ty,
     ) -> Option<Rc<Origin>> {
         let (name, kind, prefix) = (self.name, self.kind, self.prefix);
+        // The input whose sections the prefix starts.
+        let id = match prefix {
+            "" => InputId::BASE,
+            "variant/v/" => InputId::variant("v"),
+            p if p == made().prefix() => made(),
+            _ => panic!("{name}: no input of the prefix {prefix:?}"),
+        };
         let mut sections = Vec::new();
         for (path, data) in self.base {
             sections.push(section(format!("in/{path}"), data.as_bytes()));
@@ -309,8 +326,9 @@ impl Staged<'_> {
         }
         if !self.update {
             for l in ["a", "b"] {
+                let test = test_id(l);
                 sections.push(section(
-                    format!("{prefix}out/{l}/outcome"),
+                    id.out(&test, OUTCOME_FILE).to_string(),
                     &Outcome::Passed {
                         detail: None,
                         codes: Default::default(),
@@ -319,7 +337,7 @@ impl Staged<'_> {
                     .format(),
                 ));
                 for (path, data) in self.view {
-                    sections.push(section(format!("{prefix}via/{l}/{path}"), data.as_bytes()));
+                    sections.push(section(id.via(&test, path).to_string(), data.as_bytes()));
                 }
             }
         }
@@ -330,13 +348,6 @@ impl Staged<'_> {
         .check()
         .unwrap_or_else(|ps| panic!("{name}: the archive has problems: {ps:?}"));
         let b = a.archive().base();
-        // The input whose sections the prefix starts.
-        let id = match prefix {
-            "" => InputId::BASE,
-            "variant/v/" => InputId::variant("v"),
-            "perturbation/t/" => InputId::perturbation("t"),
-            _ => panic!("{name}: no input of the prefix {prefix:?}"),
-        };
         let committed: Option<VariantInput> = a.variants().into_iter().next();
         let from = match kind {
             KIND_BASE => base_origin(b.view()),

@@ -7,7 +7,7 @@
 //!
 //! ```text
 //! hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>
-//! hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]
+//! hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
 //! hypercase view [--root dir] [--base rev] [--rev rev] [--json]
 //! ```
 //!
@@ -156,20 +156,20 @@
 //!
 //! `--test` limits it to a test's sections, at every level, and
 //! `--perturbation` to those under a perturbation's variant,
-//! `perturbation/<name>/`; given together, they limit it to the test's
-//! sections under that variant. Either leaves the registries and findings
-//! files as they are. It leaves the sections of a case a gap marks in
-//! place, and lists the case; `--gaps` strips them too. It prints a line for
-//! each archive it changed, each such case it left and each file it left
-//! with a problem, then the update to run. The line it prints for each such
-//! case gives the command that strips it: `--test` with its test,
-//! `--perturbation` for a case of a perturbation's variant, and `--gaps`. No
-//! flag limits strip to one archive or to a hand-written variant, so that
-//! command strips the test's other marked cases too. A line that says to
-//! run strip again gives the command, with `--root` unless strip ran at the
-//! workspace root on the workspace-root corpus and the registry there, if
-//! there is one, records that corpus. A command quotes the root's path where
-//! a shell would read it as other than itself.
+//! `perturbation/<name>/<lang>/`; given together, they limit it to the test's
+//! sections under that variant. Either leaves the registries and findings files
+//! as they are. It leaves the sections of a case a gap marks in place, and
+//! lists the case; `--gaps` strips them too. It prints a line for each archive
+//! it changed, each such case it left and each file it left with a problem,
+//! then the update to run. The line it prints for each such case gives the
+//! command that strips it: `--test` with its test, `--perturbation` for a case
+//! of a perturbation's variant, and `--gaps`. No flag limits strip to one
+//! archive or to a hand-written variant, so that command strips the test's
+//! other marked cases too. A line that says to run strip again gives the
+//! command, with `--root` unless strip ran at the workspace root on the
+//! workspace-root corpus and the registry there, if there is one, records that
+//! corpus. A command quotes the root's path where a shell would read it as
+//! other than itself.
 //!
 //! strip exits 1 having removed nothing when the `testdata/` it reads first,
 //! `--root`'s or else the current directory's, is a symbolic link; when it

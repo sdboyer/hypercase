@@ -544,7 +544,7 @@ impl Registrations {
         // valid_test_name refuses is one of those.
         if !valid_test_name(name) {
             refuse(&format!(
-                "the {kind} name {name} is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the {kind}."
+                "the {kind} name {name} is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the {kind}."
             ));
         }
         for c in &self.tests {

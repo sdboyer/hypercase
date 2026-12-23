@@ -338,7 +338,7 @@ fn test_topology_used_path_left() {
         s.edit(
             "testdata/top0/base.txtar",
             "delete ./c's cases of top0's base, which no package writes now",
-            drop_sections("out/listc/"),
+            drop_sections("out/listc/rust/"),
         );
         let r = s.run("c", &left.registration(b'c'), true, &[]);
         s.passes(&r);
@@ -405,8 +405,8 @@ fn test_used_path_way_closes_cycle() {
             "testdata/top0/base.txtar",
             "delete l1's cases, which no package writes now",
             |a| {
-                drop_sections("out/l1/")(a);
-                drop_sections("via/l1/")(a);
+                drop_sections("out/l1/rust/")(a);
+                drop_sections("via/l1/rust/")(a);
             },
         );
         let r = s.update("cycle-a-l2b-no-l1", &[]);

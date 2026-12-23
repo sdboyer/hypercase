@@ -4,8 +4,9 @@
 use std::collections::BTreeMap;
 
 use super::{Selection, archive, plan, remove, without};
-use crate::archive::{Archive, InputId, Section, parse};
+use crate::archive::{Archive, InputId, Section, TestId, parse};
 use crate::internal::testutil::{TempDir, write};
+use crate::toolchain::LANG;
 
 /// An archive built to trick a strip that reads names loosely: a tree named
 /// out, a path through a directory named via, hand-written variants named
@@ -18,21 +19,21 @@ const TRICKY: &str = "A1 is twice B1, with names that read like an update's.
 3
 -- flaws --
 circular
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 accepted
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 -- variant/out/about --
 A variant named out, whose A1 is three times B1.
 -- variant/out/in/out/A1 --
 =B1*3
--- variant/out/out/evaluate/outcome --
+-- variant/out/out/evaluate/go/outcome --
 accepted
 -- variant/perturbation/about --
 A variant named perturbation, with no A1.
 -- variant/perturbation/delete --
 out/A1
--- variant/perturbation/out/evaluate/outcome --
+-- variant/perturbation/out/evaluate/go/outcome --
 accepted
 -- variant/via/about --
 A variant named via, whose B1 is four.
@@ -40,33 +41,33 @@ A variant named via, whose B1 is four.
 circular
 -- variant/via/in/sheet/via/B1 --
 4
--- variant/via/via/import/sheet/A1 --
+-- variant/via/via/import/go/sheet/A1 --
 4
--- variant/via/out/import/outcome --
+-- variant/via/out/import/go/outcome --
 accepted
--- perturbation/in/in/sheet/A1 --
+-- perturbation/in/go/in/sheet/A1 --
 =A1
--- perturbation/in/delete --
+-- perturbation/in/go/delete --
 out/A1
--- perturbation/in/via/import/sheet/A1 --
+-- perturbation/in/go/via/import/go/sheet/A1 --
 =A1
--- perturbation/in/out/evaluate/outcome --
+-- perturbation/in/go/out/evaluate/go/outcome --
 stopped resolve
 ";
 
 /// TRICKY's update-written sections, listed by hand, so the test doesn't
 /// read them as strip does.
 const TRICKY_UPDATE_WRITTEN: &[&str] = &[
-    "out/evaluate/outcome",
-    "out/evaluate/values.txt",
-    "variant/out/out/evaluate/outcome",
-    "variant/perturbation/out/evaluate/outcome",
-    "variant/via/via/import/sheet/A1",
-    "variant/via/out/import/outcome",
-    "perturbation/in/in/sheet/A1",
-    "perturbation/in/delete",
-    "perturbation/in/via/import/sheet/A1",
-    "perturbation/in/out/evaluate/outcome",
+    "out/evaluate/go/outcome",
+    "out/evaluate/go/values.txt",
+    "variant/out/out/evaluate/go/outcome",
+    "variant/perturbation/out/evaluate/go/outcome",
+    "variant/via/via/import/go/sheet/A1",
+    "variant/via/out/import/go/outcome",
+    "perturbation/in/go/in/sheet/A1",
+    "perturbation/in/go/delete",
+    "perturbation/in/go/via/import/go/sheet/A1",
+    "perturbation/in/go/out/evaluate/go/outcome",
 ];
 
 /// The names, owned.
@@ -185,35 +186,35 @@ fn test_declined() {
     const DATA: &str = "A1 refers to B1048576, on the sheet's last row.
 -- in/sheet/A1 --
 =B1048576
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- perturbation/looped/declined --
+-- perturbation/looped/go/declined --
 the base states dangling, which looped neither gives nor keeps
--- perturbation/renamed/declined --
+-- perturbation/renamed/go/declined --
 A1: B1048576 is on the last row, so it can't move down
 ";
     let cases: [(Selection, &[&str]); 3] = [
         (
             Selection::default(),
             &[
-                "out/evaluate/outcome",
-                "perturbation/looped/declined",
-                "perturbation/renamed/declined",
+                "out/evaluate/go/outcome",
+                "perturbation/looped/go/declined",
+                "perturbation/renamed/go/declined",
             ],
         ),
         (
             Selection {
-                perturbation: "looped".to_owned(),
+                perturbation: InputId::perturbation("looped", LANG.go),
                 ..Selection::default()
             },
-            &["perturbation/looped/declined"],
+            &["perturbation/looped/go/declined"],
         ),
         (
             Selection {
-                test: "evaluate".to_owned(),
+                test: go_test("evaluate"),
                 ..Selection::default()
             },
-            &["out/evaluate/outcome"],
+            &["out/evaluate/go/outcome"],
         ),
     ];
     let mut problems = Vec::new();
@@ -240,7 +241,7 @@ A1: B1048576 is on the last row, so it can't move down
 /// which has the newline, as an update writes it. Go: TestFinalNewline.
 #[test]
 fn test_final_newline() {
-    const UNENDED: &str = "A1 is 3.\n-- out/evaluate/outcome --\naccepted\n-- in/sheet/A1 --\n3";
+    const UNENDED: &str = "A1 is 3.\n-- out/evaluate/go/outcome --\naccepted\n-- in/sheet/A1 --\n3";
     let root = corpus_root(&[("sheet/unended.txtar", UNENDED)]);
     let p = root.join("testdata/sheet/unended.txtar");
     let a = parse(UNENDED.as_bytes());
@@ -303,19 +304,19 @@ fn test_plan_shared() {
 -- in/sheet/A1 --
 -3
 -- gaps --
-parse A negative number is valid. Waits on sheets#3.
-variant/* parse A negative number is valid. Waits on sheets#3.
--- out/parse/failure --
+parse/go A negative number is valid. Waits on sheets#3.
+variant/* parse/go A negative number is valid. Waits on sheets#3.
+-- out/parse/go/failure --
 A1: unexpected "-"
--- out/parse/outcome --
+-- out/parse/go/outcome --
 failed
 -- variant/doubled/about --
 B1 doubles A1.
 -- variant/doubled/in/sheet/B1 --
 =A1*2
--- variant/doubled/out/parse/failure --
+-- variant/doubled/out/parse/go/failure --
 A1: unexpected "-"
--- variant/doubled/out/parse/outcome --
+-- variant/doubled/out/parse/go/outcome --
 failed
 -- variant/moved/about --
 The number is in B1.
@@ -323,9 +324,9 @@ The number is in B1.
 sheet/A1
 -- variant/moved/in/sheet/B1 --
 -3
--- variant/moved/out/parse/failure --
+-- variant/moved/out/parse/go/failure --
 B1: unexpected "-"
--- variant/moved/out/parse/outcome --
+-- variant/moved/out/parse/go/outcome --
 failed
 "#,
     );
@@ -334,19 +335,19 @@ failed
     let want = vec![
         super::Gap {
             input: InputId::BASE,
-            test: "parse".to_owned(),
+            test: go_test("parse"),
             gaps: "gaps".to_owned(),
             line: 1,
-            sections: owned(&["out/parse/failure", "out/parse/outcome"]),
+            sections: owned(&["out/parse/go/failure", "out/parse/go/outcome"]),
         },
         super::Gap {
             input: InputId::variant("doubled"),
-            test: "parse".to_owned(),
+            test: go_test("parse"),
             gaps: "gaps".to_owned(),
             line: 2,
             sections: owned(&[
-                "variant/doubled/out/parse/failure",
-                "variant/doubled/out/parse/outcome",
+                "variant/doubled/out/parse/go/failure",
+                "variant/doubled/out/parse/go/outcome",
             ]),
         },
     ];
@@ -355,8 +356,8 @@ failed
         problems.push(format!("plan leaves {:?}, want {want:?}", r.gaps));
     }
     let removed = [
-        "variant/moved/out/parse/failure",
-        "variant/moved/out/parse/outcome",
+        "variant/moved/out/parse/go/failure",
+        "variant/moved/out/parse/go/outcome",
     ];
     if r.removed != removed {
         problems.push(format!("plan removes {:?}, want {removed:?}", r.removed));
@@ -370,14 +371,14 @@ fn test_remove() {
     let root = corpus_root(&[("sheet/tricky.txtar", TRICKY)]);
     let p = root.join("testdata/sheet/tricky.txtar");
     let ns = owned(&[
-        "variant/out/out/evaluate/outcome",
-        "perturbation/in/in/sheet/A1",
+        "variant/out/out/evaluate/go/outcome",
+        "perturbation/in/go/in/sheet/A1",
     ]);
     remove(root.path(), &p, &ns).unwrap_or_else(|err| panic!("{err}"));
     let data = std::fs::read(&p).unwrap_or_else(|err| panic!("{err}"));
     let want = TRICKY
-        .replace("-- variant/out/out/evaluate/outcome --\naccepted\n", "")
-        .replace("-- perturbation/in/in/sheet/A1 --\n=A1\n", "");
+        .replace("-- variant/out/out/evaluate/go/outcome --\naccepted\n", "")
+        .replace("-- perturbation/in/go/in/sheet/A1 --\n=A1\n", "");
     let mut problems = Vec::new();
     if data != want.as_bytes() {
         problems.push(format!(
@@ -396,20 +397,20 @@ fn test_remove() {
             "in/sheet/via/B1 is hand-written, and only update-written sections are removed; flaws is hand-written",
         ),
         (
-            &["out/evaluate/stdout.txt"],
-            "the archive has no section out/evaluate/stdout.txt",
+            &["out/evaluate/go/stdout.txt"],
+            "the archive has no section out/evaluate/go/stdout.txt",
         ),
         (
-            &["out/evaluate/outcome", "out/evaluate/outcome"],
-            "out/evaluate/outcome is named twice",
+            &["out/evaluate/go/outcome", "out/evaluate/go/outcome"],
+            "out/evaluate/go/outcome is named twice",
         ),
         (
             &[
-                "out/evaluate/outcome",
+                "out/evaluate/go/outcome",
                 "variant/out/about",
-                "perturbation/in/out/gone",
+                "perturbation/in/go/out/gone/go",
             ],
-            "variant/out/about is hand-written, and only update-written sections are removed; the archive has no section perturbation/in/out/gone. Nothing was removed",
+            "variant/out/about is hand-written, and only update-written sections are removed; the archive has no section perturbation/in/go/out/gone/go. Nothing was removed",
         ),
     ];
     for (ns, want) in cases {
@@ -436,8 +437,8 @@ fn test_remove() {
 /// refused too. Go: TestRefusals.
 #[test]
 fn test_refusals() {
-    const NOTES: &str = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/outcome --\naccepted\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n";
-    const TWICE: &str = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/outcome --\naccepted\n-- out/evaluate/outcome --\naccepted\n";
+    const NOTES: &str = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/go/outcome --\naccepted\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n";
+    const TWICE: &str = "A1 is twice B1.\n-- in/sheet/A1 --\n=B1*2\n-- out/evaluate/go/outcome --\naccepted\n-- out/evaluate/go/outcome --\naccepted\n";
     let archives: BTreeMap<&str, &str> = [
         ("sheet/notes.txtar", NOTES),
         ("sheet/twice.txtar", TWICE),
@@ -459,7 +460,7 @@ fn test_refusals() {
         ),
         (
             "sheet/twice.txtar",
-            "the archive has problems of form, so no update writes it: out/evaluate/outcome: the section appears twice.",
+            "the archive has problems of form, so no update writes it: out/evaluate/go/outcome: the section appears twice.",
         ),
         (
             "x.txtar",
@@ -493,7 +494,7 @@ fn test_refusals() {
                 "archive({path}) = {r:?}, want it refused with {want:?}"
             ));
         }
-        let r = remove(root.path(), &p, &owned(&["out/evaluate/outcome"]));
+        let r = remove(root.path(), &p, &owned(&["out/evaluate/go/outcome"]));
         if !r.as_ref().is_err_and(|err| err.to_string().contains(want)) {
             problems.push(format!(
                 "remove({path}) = {r:?}, want it refused with {want:?}"
@@ -520,17 +521,45 @@ fn test_refusals() {
     for (sel, want) in [
         (
             Selection {
-                test: "out/evaluate".to_owned(),
+                test: TestId::new("out/evaluate", LANG.go),
                 ..Selection::default()
             },
-            r#"the test "out/evaluate" is no test's name, which is lowercase ASCII letters"#,
+            r#"the test "out/evaluate/go" is no test, which is a test's name and the language"#,
         ),
         (
             Selection {
-                perturbation: "Looped".to_owned(),
+                test: TestId::new("variant", LANG.go),
                 ..Selection::default()
             },
-            r#"the perturbation "Looped" is no perturbation's name, which is lowercase ASCII letters"#,
+            r#"the test "variant/go" is no test, which is a test's name and the language"#,
+        ),
+        (
+            Selection {
+                test: TestId::new("evaluate", "Go"),
+                ..Selection::default()
+            },
+            r#"the test "evaluate/Go" is no test, which is a test's name and the language"#,
+        ),
+        (
+            Selection {
+                perturbation: InputId::perturbation("Looped", LANG.go),
+                ..Selection::default()
+            },
+            r#"the input "perturbation/Looped/go" is no perturbation's variant, which is the perturbation's name and the language"#,
+        ),
+        (
+            Selection {
+                perturbation: InputId::perturbation("looped", ""),
+                ..Selection::default()
+            },
+            r#"the input "perturbation/looped/" is no perturbation's variant"#,
+        ),
+        (
+            Selection {
+                perturbation: InputId::variant("cycle"),
+                ..Selection::default()
+            },
+            r#"the input "variant/cycle" is no perturbation's variant"#,
         ),
     ] {
         let r = archive(root.path(), &p, &sel);
@@ -543,26 +572,32 @@ fn test_refusals() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The file converters, by test, from pairs.
-fn converters(ls: &[(&str, bool)]) -> Option<BTreeMap<String, bool>> {
-    Some(ls.iter().map(|&(c, b)| (c.to_owned(), b)).collect())
+/// The test named `name` that Go's hypercase runs. Go: goTest.
+fn go_test(name: &str) -> TestId {
+    TestId::new(name, LANG.go)
+}
+
+/// The file converters, by Go's test, from pairs.
+fn converters(ls: &[(&str, bool)]) -> Option<BTreeMap<TestId, bool>> {
+    Some(ls.iter().map(|&(c, b)| (go_test(c), b)).collect())
 }
 
 /// A case of test_gap_via.
 struct ViaCase {
     name: &'static str,
-    converters: Option<BTreeMap<String, bool>>,
+    converters: Option<BTreeMap<TestId, bool>>,
     /// The sections plan removes.
     removed: &'static [&'static str],
     /// The sections of resolve's marked case.
     resolve: &'static [&'static str],
 }
 
-/// A via/<test>/… section is part of a marked case when file_converters
-/// says the test is a file converter, or doesn't know the test, and of no
-/// case when file_converters says it is no file converter: then the section
-/// is removed, and the case's out/<test>/… is left. Go: TestGapVia, whose
-/// cases are subtests, named here in each failure.
+/// A via/<test>/<lang>/… section is part of a marked case when
+/// file_converters says the test is a file converter, or doesn't know the
+/// test, and of no case when file_converters says it is no file converter:
+/// then the section is removed, and the case's out/<test>/<lang>/… is
+/// left. Go: TestGapVia, whose cases are subtests, named here in each
+/// failure.
 #[test]
 fn test_gap_via() {
     let a = parse(
@@ -570,40 +605,40 @@ fn test_gap_via() {
 -- in/csv/prices.csv --
 A1,3
 -- gaps --
-import Keeps the price's currency. Waits on sheets#7.
-resolve Names the cycle's cells. Waits on sheets#5.
--- via/import/sheet/A1 --
+import/go Keeps the price's currency. Waits on sheets#7.
+resolve/go Names the cycle's cells. Waits on sheets#5.
+-- via/import/go/sheet/A1 --
 3
--- via/resolve/sheet/A1 --
+-- via/resolve/go/sheet/A1 --
 3
--- out/import/outcome --
+-- out/import/go/outcome --
 accepted
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 accepted
 ",
     );
     let a = a
         .check()
         .unwrap_or_else(|ps| panic!("the archive has problems of form: {ps:?}"));
-    let import_case = owned(&["via/import/sheet/A1", "out/import/outcome"]);
+    let import_case = owned(&["via/import/go/sheet/A1", "out/import/go/outcome"]);
     let cases = [
         ViaCase {
             name: "known",
             converters: converters(&[("import", true), ("resolve", false)]),
-            removed: &["via/resolve/sheet/A1"],
-            resolve: &["out/resolve/outcome"],
+            removed: &["via/resolve/go/sheet/A1"],
+            resolve: &["out/resolve/go/outcome"],
         },
         ViaCase {
             name: "unknown",
             converters: None,
             removed: &[],
-            resolve: &["via/resolve/sheet/A1", "out/resolve/outcome"],
+            resolve: &["via/resolve/go/sheet/A1", "out/resolve/go/outcome"],
         },
         ViaCase {
             name: "import alone",
             converters: converters(&[("import", true)]),
             removed: &[],
-            resolve: &["via/resolve/sheet/A1", "out/resolve/outcome"],
+            resolve: &["via/resolve/go/sheet/A1", "out/resolve/go/outcome"],
         },
     ];
     let mut problems = Vec::new();
@@ -620,7 +655,7 @@ accepted
                 ..Selection::default()
             },
             Selection {
-                test: "resolve".to_owned(),
+                test: go_test("resolve"),
                 file_converters: converters.clone(),
                 ..Selection::default()
             },
@@ -635,7 +670,7 @@ accepted
             let gaps: BTreeMap<String, Vec<String>> = r
                 .gaps
                 .iter()
-                .map(|g| (g.test.clone(), g.sections.clone()))
+                .map(|g| (g.test.name().to_owned(), g.sections.clone()))
                 .collect();
             let got = gaps.get("resolve").cloned().unwrap_or_default();
             if got != resolve {
@@ -643,7 +678,7 @@ accepted
                     "{name}: plan({sel:?}) leaves resolve's marked case {got:?}, not {resolve:?}"
                 ));
             }
-            if !sel.test.is_empty() {
+            if !sel.test.is_zero() {
                 if gaps.contains_key("import") {
                     problems.push(format!(
                         "{name}: plan({sel:?}) leaves import's case, which the selection doesn't select"
@@ -673,20 +708,20 @@ fn test_gap_inputs() {
 -- in/sheet/A1 --
 3
 -- gaps --
-evaluate Prints A1 wrongly. Waits on sheets#3.
--- out/evaluate/inputs --
+evaluate/go Prints A1 wrongly. Waits on sheets#3.
+-- out/evaluate/go/inputs --
 values.txt
   in/sheet/A1
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 accepted
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 3
--- out/list/files.txt --
+-- out/list/go/files.txt --
 1 file
--- out/list/inputs --
+-- out/list/go/inputs --
 files.txt
   all inputs
--- out/list/outcome --
+-- out/list/go/outcome --
 accepted
 ",
     );
@@ -694,17 +729,21 @@ accepted
         .check()
         .unwrap_or_else(|ps| panic!("the archive has problems of form: {ps:?}"));
     let evaluate = owned(&[
-        "out/evaluate/inputs",
-        "out/evaluate/outcome",
-        "out/evaluate/values.txt",
+        "out/evaluate/go/inputs",
+        "out/evaluate/go/outcome",
+        "out/evaluate/go/values.txt",
     ]);
-    let list = owned(&["out/list/files.txt", "out/list/inputs", "out/list/outcome"]);
+    let list = owned(&[
+        "out/list/go/files.txt",
+        "out/list/go/inputs",
+        "out/list/go/outcome",
+    ]);
     let both: Vec<String> = evaluate.iter().chain(&list).cloned().collect();
     let cases: [(Selection, &[String], &[String]); 4] = [
         (Selection::default(), &list, &evaluate),
         (
             Selection {
-                test: "evaluate".to_owned(),
+                test: go_test("evaluate"),
                 ..Selection::default()
             },
             &[],
@@ -712,7 +751,7 @@ accepted
         ),
         (
             Selection {
-                test: "evaluate".to_owned(),
+                test: go_test("evaluate"),
                 gaps: true,
                 ..Selection::default()
             },

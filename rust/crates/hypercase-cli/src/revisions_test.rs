@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{Check, FORMAT, Registry};
-use hypercase::toolchain::{MANIFEST, RUN_HYPERCASE, TEST_FILE};
+use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILE};
 use regex::Regex;
 
 use crate::fixture_test::{SHEET_DIR, sheets};
@@ -33,11 +33,11 @@ fn test_object_store() {
     g.write(&files(&[
         (
             &format!("{SHEET_DIR}loop.txtar"),
-            "Rewritten.\n-- out/calc/outcome --\npanicked\n",
+            "Rewritten.\n-- out/calc/go/outcome --\npanicked\n",
         ),
         (
             &format!("{SHEET_DIR}new.txtar"),
-            "Uncommitted.\n-- out/calc/outcome --\npassed\n",
+            "Uncommitted.\n-- out/calc/go/outcome --\npassed\n",
         ),
         ("step09/testdata/hypercase.json", r#"{"format": 99}"#),
         ("step09/cli/testdata/hypercase.json", "not json"),
@@ -122,7 +122,7 @@ fn test_root() {
 #[test]
 fn test_nested_module() {
     let g = Repo::new();
-    let arch = [("x", "An input.\n-- out/calc/outcome --\npassed\n")];
+    let arch = [("x", "An input.\n-- out/calc/go/outcome --\npassed\n")];
     let nest = |files: BTreeMap<String, String>| {
         let mut out = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
         for (p, data) in files {
@@ -131,7 +131,7 @@ fn test_nested_module() {
         out
     };
     let c = revisions(&g, &[nest(module(&[])), nest(module(&arch))]);
-    let want = "appeared\n  sheet/x calc: passed\n";
+    let want = "appeared\n  sheet/x calc/go: passed\n";
     for (dir, root) in [("tools", ""), ("", "tools"), ("tools/testdata", "..")] {
         let mut args = vec!["report", "--format", "text"];
         if !root.is_empty() {
@@ -168,7 +168,7 @@ fn test_skipped_directory() {
     let g = Repo::new();
     let mut stray = module_registry();
     stray.corpus_root = must_root("elsewhere");
-    let mut files = module(&[("x", "An input.\n-- out/calc/outcome --\npassed\n")]);
+    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
     files.insert("target/testdata/hypercase.json".to_owned(), marshal(&stray));
     files.insert(
         "testdata/p/testdata/hypercase.json".to_owned(),
@@ -195,14 +195,14 @@ fn test_skipped_directory() {
     // as one, is like any other with no registry: the report shows the
     // workspace-root corpus.
     let g = Repo::new();
-    let mut files = module(&[("x", "An input.\n-- out/calc/outcome --\npassed\n")]);
+    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
     files.insert("target/x.txt".to_owned(), "not a package\n".to_owned());
     files.insert(
         "testdata/p/testdata/hypercase.json/x".to_owned(),
         "not a registry\n".to_owned(),
     );
     let c = revisions(&g, &[module(&[]), files]);
-    let want = "appeared\n  sheet/x calc: passed\n";
+    let want = "appeared\n  sheet/x calc/go: passed\n";
     for dir in ["target", "testdata/p"] {
         let got = ok(&g, dir, &["report", "--format", "text", &c[0], &c[1]]);
         assert!(
@@ -235,7 +235,7 @@ fn test_nested_corpus_root() {
         (sub_manifest, WORKSPACE_MANIFEST.to_owned()),
         (
             "sub/corp/testdata/sheet/x.txtar".to_owned(),
-            mapped("An input.\n-- out/calc/outcome --\npassed\n"),
+            mapped("An input.\n-- out/calc/go/outcome --\npassed\n"),
         ),
     ]);
     let c = revisions(&g, &[files.clone(), files]);
@@ -264,7 +264,7 @@ fn test_nested_corpus_root() {
 #[test]
 fn test_bad_corpus_root() {
     let g = Repo::new();
-    let mut files = module(&[("x", "An input.\n-- out/calc/outcome --\npassed\n")]);
+    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
     let reg = files["testdata/hypercase.json"].replacen(
         r#""corpusRoot": ".""#,
         r#""corpusRoot": "sheets/""#,
@@ -301,15 +301,15 @@ fn test_unread_base() {
     );
     // An archive the base has that no hypercase reads, which a report that
     // read the base would fail on.
-    let broken = [("x", "An input.\n-- out/calc/outcome --\nfine\n")];
+    let broken = [("x", "An input.\n-- out/calc/go/outcome --\nfine\n")];
     let arch = [
         (
             "x",
-            "An input about sheets#4.\n-- out/calc/outcome --\npassed\n",
+            "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n",
         ),
         (
             "y",
-            "Another input.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
+            "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
         ),
     ];
     let newer = format!(
@@ -360,7 +360,7 @@ fn test_unread_base() {
                     &format!(
                         "### hypercase report\n\n**1 case fails** · no change shown · 1 problem\n\n{escaped}\n\n"
                     ),
-                    "- `sheet/y` `calc`: `failed`\n",
+                    "- `sheet/y` `calc/go`: `failed`\n",
                 ],
             );
             let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -401,10 +401,10 @@ fn html_escape(s: &str) -> String {
 #[test]
 fn test_corpus_entry_refused() {
     let arch = [
-        ("x", "An input.\n-- out/calc/outcome --\npassed\n"),
+        ("x", "An input.\n-- out/calc/go/outcome --\npassed\n"),
         (
             "y",
-            "Another input.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
+            "Another input.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
         ),
     ];
     let mut refused = module(&arch);
@@ -451,7 +451,7 @@ fn test_corpus_entry_refused() {
         &md,
         &[
             &format!("### hypercase report\n\n**1 case fails** · no change shown\n\n{escaped}\n\n"),
-            "- `sheet/y` `calc`: `failed`\n",
+            "- `sheet/y` `calc/go`: `failed`\n",
         ],
     );
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
@@ -475,7 +475,7 @@ fn test_corpus_dir_link() {
     let g = Repo::new();
     g.write(&module(&[(
         "x",
-        "An input.\n-- out/calc/outcome --\npassed\n",
+        "An input.\n-- out/calc/go/outcome --\npassed\n",
     )]));
     let base = g.commit("the workspace");
     let sheet = format!("{}/testdata/sheet", g.dir);
@@ -503,7 +503,7 @@ fn test_untested_registry() {
     let mut z = module_registry();
     z.root_package = false;
     z.suites = Vec::new();
-    let mut files = module(&[("x", "An input.\n-- out/calc/outcome --\npassed\n")]);
+    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
     files.insert("z/testdata/hypercase.json".to_owned(), marshal(&z));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
@@ -554,7 +554,7 @@ fn test_unread_base_refused() {
     );
     let arch = [(
         "x",
-        "An input about sheets#4.\n-- out/calc/outcome --\npassed\n",
+        "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n",
     )];
     // The base: the module's files, with the registries given, and z's
     // tests where `z_tested`.
@@ -586,7 +586,7 @@ fn test_unread_base_refused() {
                 ("z/testdata/hypercase.json", z_older.as_str()),
                 (
                     "testdata/sheet/x.txtar",
-                    "An input about sheets#4.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
+                    "An input about sheets#4.\n-- out/calc/go/error.txt --\nboom\n-- out/calc/go/outcome --\nfailed\n",
                 ),
             ],
             true,
@@ -684,7 +684,7 @@ fn test_unread_base_refused() {
 fn test_formats() {
     let arch = [(
         "x",
-        "An input about sheets#4.\n-- out/calc/outcome --\npassed\n",
+        "An input about sheets#4.\n-- out/calc/go/outcome --\npassed\n",
     )];
     let v1 = concat!(
         r#"{"format": 1, "updateVar": "M_UPDATE_GOLDEN", "corpusRoot": ".", "rootPackage": true,"#,
@@ -731,7 +731,7 @@ fn test_formats() {
     );
     let (got, want) = (
         ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]),
-        "appeared\n  sheet/x calc: passed\n",
+        "appeared\n  sheet/x calc/go: passed\n",
     );
     assert!(
         got == want,
@@ -739,7 +739,7 @@ fn test_formats() {
     );
 
     // An archive the report can't read, which it never reaches.
-    let broken = [("x", "An input.\n-- out/calc/outcome --\nfine\n")];
+    let broken = [("x", "An input.\n-- out/calc/go/outcome --\nfine\n")];
     for (format, data) in [
         (1, v1.to_owned()),
         (FORMAT - 1, before),
@@ -822,6 +822,7 @@ fn test_formats() {
     // A registry that names no corpus root is refused, not read as the
     // report's corpus root's, wherever it is.
     let rootless = marshal(&Registry {
+        lang: LANG.go.to_owned(),
         update_var: "S_UPDATE_GOLDEN".to_owned(),
         ..Registry::default()
     })
@@ -871,11 +872,11 @@ fn test_declined_section() {
     };
     let arch = [(
         "x",
-        "An input.\n-- out/calc/outcome --\npassed\n-- perturbation/looped/declined --\nthe base's first cell already refers to itself\n",
+        "An input.\n-- out/calc/go/outcome --\npassed\n-- perturbation/looped/go/declined --\nthe base's first cell already refers to itself\n",
     )];
     let gone = [(
         "x",
-        "An input.\n-- out/calc/outcome --\npassed\n-- perturbation/gone/declined --\nthe base is too small\n",
+        "An input.\n-- out/calc/go/outcome --\npassed\n-- perturbation/gone/go/declined --\nthe base is too small\n",
     )];
     let g = Repo::new();
     let c = revisions(&g, &[at(&arch), at(&gone)]);
@@ -892,10 +893,10 @@ fn test_declined_section() {
             r#"<section class="matrix" id="corpus-sheet">"#,
             "</section>",
         ),
-        &["perturbation/looped"],
+        &["perturbation/looped/go"],
     );
     let want = format!(
-        "problems\n  at {}\n    testdata/sheet/x.txtar, perturbation/gone/: no corpus type of testdata/sheet/ lists the perturbation gone, and the archive records that it declines the base.\n",
+        "problems\n  at {}\n    testdata/sheet/x.txtar, perturbation/gone/go/: no corpus type of testdata/sheet/ in a go registry lists the perturbation gone, and the archive records that it declines the base.\n",
         c[1]
     );
     let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);

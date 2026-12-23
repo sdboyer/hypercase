@@ -21,6 +21,7 @@ use crate::internal::registrytest::{Populated, key_paths};
 use crate::internal::root::CorpusRoot;
 use crate::internal::testutil::{TempDir, write};
 use crate::internal::{diff, json, osfs};
+use crate::toolchain::LANG;
 
 /// A registry of an older format, whose head [`peek`] reads. Go:
 /// olderData.
@@ -332,6 +333,7 @@ fn parse_now() -> Registry {
         ..Converter::default()
     };
     Registry {
+        lang: LANG.rust.to_owned(),
         update_var: "X".to_owned(),
         corpus_root: CorpusRoot::workspace_root(),
         positions: true,
@@ -489,6 +491,14 @@ struct ByHand {
 /// Each is written by hand, as Marshal, which sorts, doesn't write it. The
 /// converters read back sorted: import, parse, resolve. Go: byHand.
 const BY_HAND: &[ByHand] = &[
+    ByHand {
+        edit: |r| r.lang = "Go".to_owned(),
+        want: r#"the registry records the language "Go", where the language of the hypercase that wrote it follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter"#,
+    },
+    ByHand {
+        edit: |r| r.lang = String::new(),
+        want: r#"the registry records the language "", where the language of the hypercase that wrote it follows the naming rule,"#,
+    },
     ByHand {
         edit: |r| r.types[0].dir = "Sheet".to_owned(),
         want: r#"the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings"#,
@@ -762,7 +772,7 @@ fn keys_file() -> PathBuf {
 /// hand: once a commit of main has today's format, a change to its keys
 /// is a new format, which only the person changing them knows, so no
 /// update rewrites the sum. Go: keysSum.
-const KEYS_SUM: &str = "2cab0b66139de7935b49b4f8142acc38c00843f89b3ff2c8fbf50d544eb5923f";
+const KEYS_SUM: &str = "2a7390c0973e991d2caa7be7550efaf59f96049d6c9be51b91aedf5f89d42999";
 
 /// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
 /// of today's format, N, as encoding/json writes them, recorded by its sum

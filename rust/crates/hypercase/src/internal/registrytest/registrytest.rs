@@ -71,6 +71,7 @@ impl Populated for Registry {
     fn populated() -> Registry {
         Registry {
             format: 1,
+            lang: "x".to_owned(),
             update_var: "x".to_owned(),
             corpus_root: parse_corpus_root("x").expect("x is a corpus root"),
             root_package: true,

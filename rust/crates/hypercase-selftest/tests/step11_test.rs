@@ -95,17 +95,17 @@ fn test_inputs_required_suite() {
     s.edit(
         TWICE,
         "echo's outputs, for the update to write",
-        drop_sections("out/echo/"),
+        drop_sections("out/echo/rust/"),
     );
     let r = s.update("inputs-none-suite", &[]);
     s.fails(&r, &want);
     s.has_sections(
         TWICE,
         &[
-            ("out/echo/outcome", "passed\n"),
-            ("out/echo/values.txt", "A1 6\nB1 3\n"),
+            ("out/echo/rust/outcome", "passed\n"),
+            ("out/echo/rust/values.txt", "A1 6\nB1 3\n"),
         ],
-        &["out/echo/inputs"],
+        &["out/echo/rust/inputs"],
     );
     let r = s.normal("inputs-none-suite", &[]);
     s.fails(&r, &want);
@@ -122,9 +122,9 @@ fn test_inputs_required_kept() {
             TWICE,
             "echo's values.txt, for the update to write, beside the inputs file of an older map",
             |a| {
-                drop_sections("out/echo/values.txt")(a);
+                drop_sections("out/echo/rust/values.txt")(a);
                 set(
-                    "out/echo/inputs",
+                    "out/echo/rust/inputs",
                     "values.txt\n  in/do/out/values.txt:1-1\n",
                 )(a);
             },
@@ -134,9 +134,9 @@ fn test_inputs_required_kept() {
         s.has_sections(
             TWICE,
             &[
-                ("out/echo/values.txt", "A1 6\nB1 3\n"),
+                ("out/echo/rust/values.txt", "A1 6\nB1 3\n"),
                 (
-                    "out/echo/inputs",
+                    "out/echo/rust/inputs",
                     "values.txt\n  in/do/out/values.txt:1-1\n",
                 ),
             ],
@@ -168,18 +168,18 @@ fn test_inputs_required_converter() {
         s.has_sections(
             noisy,
             &[
-                ("out/parse/stderr.txt", "parse: a warning\n"),
-                ("out/evaluate/values.txt", "evaluate 2\n"),
-                ("out/evaluate/inputs", "values.txt\n"),
+                ("out/parse/rust/stderr.txt", "parse: a warning\n"),
+                ("out/evaluate/rust/values.txt", "evaluate 2\n"),
+                ("out/evaluate/rust/inputs", "values.txt\n"),
             ],
-            &["out/parse/inputs"],
+            &["out/parse/rust/inputs"],
         );
         s.has_sections(
             x,
             &[
-                ("out/parse/inputs", ""),
-                ("out/evaluate/values.txt", "evaluate 1\n"),
-                ("out/evaluate/inputs", "values.txt\n"),
+                ("out/parse/rust/inputs", ""),
+                ("out/evaluate/rust/values.txt", "evaluate 1\n"),
+                ("out/evaluate/rust/inputs", "values.txt\n"),
             ],
             &[],
         );
@@ -188,8 +188,8 @@ fn test_inputs_required_converter() {
         s.has_sections(
             x,
             &[
-                ("out/outline/values.txt", "outline 1\n"),
-                ("out/outline/inputs", "values.txt\n"),
+                ("out/outline/rust/values.txt", "outline 1\n"),
+                ("out/outline/rust/inputs", "values.txt\n"),
             ],
             &[],
         );
@@ -214,18 +214,21 @@ fn test_inputs_required_product() {
         s.fails(&r, &want);
         s.has_sections(
             prices,
-            &[("via/import/quote/A1", "3\n"), ("out/parse/inputs", "")],
-            &["out/import/inputs"],
+            &[
+                ("via/import/rust/quote/A1", "3\n"),
+                ("out/parse/rust/inputs", ""),
+            ],
+            &["out/import/rust/inputs"],
         );
         let r = s.run("b", "inputs-none-product-b", true, &[]);
         s.fails(&r, &want);
         s.has_sections(
             prices,
             &[
-                ("out/list/files.txt", "3 files\n"),
+                ("out/list/rust/files.txt", "3 files\n"),
                 (
-                    "out/list/inputs",
-                    "files.txt\n  via/import/evaluate/out/values.txt\n  via/import/quote/A1\n",
+                    "out/list/rust/inputs",
+                    "files.txt\n  via/import/rust/evaluate/out/values.txt\n  via/import/rust/quote/A1\n",
                 ),
             ],
             &[],
@@ -250,15 +253,15 @@ fn test_inputs_required_no_positions() {
         s.has_sections(
             fine,
             &[
-                ("out/calc/values.txt", "calc 1\n"),
-                ("out/calc/inputs", "values.txt\n"),
+                ("out/calc/rust/values.txt", "calc 1\n"),
+                ("out/calc/rust/inputs", "values.txt\n"),
             ],
             &[],
         );
         s.has_sections(
             both,
-            &[("out/parse/error.txt", "D1: not a number\n")],
-            &["out/parse/inputs"],
+            &[("out/parse/rust/error.txt", "D1: not a number\n")],
+            &["out/parse/rust/inputs"],
         );
         let r = s.normal("inputs-no-positions", &[]);
         s.fails(&r, &[want]);
@@ -281,23 +284,23 @@ fn test_inputs_faults_suite() {
         s.edit(
             TWICE,
             "echo's outputs, for the update to write",
-            drop_sections("out/echo/"),
+            drop_sections("out/echo/rust/"),
         );
         let faults = [
             (
                 "range",
                 "A range past its file's last line, after one that holds.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\n1 1 do/out/values.txt\n1 2 do/out/values.txt\n",
-                "The Inputs of echo's output values.txt gave out/echo/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case.",
+                "The Inputs of echo's output values.txt gave out/echo/rust/values.txt the range decl.Range{Path: \"do/out/values.txt\", Start: 1, End: 2}, and its End, 2, is past the last line of do/out/values.txt, which has 1 line.\n    Fix values.txt's Inputs. An update writes nothing for this case.",
             ),
             (
                 "failing",
                 "An Inputs that fails.\n-- in/do/out/values.txt --\nA1 6\n-- in/do/ranges/values.txt --\nerror the map is lost\n",
-                "The Inputs of echo's output values.txt failed on out/echo/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case.",
+                "The Inputs of echo's output values.txt failed on out/echo/rust/values.txt: the map is lost\n    Fix values.txt's Inputs. An update writes nothing for this case.",
             ),
             (
                 "panicking",
                 "An Inputs that panics.\n-- in/do/out/a.txt --\na\n-- in/do/ranges/a.txt --\npanic the map panicked\n",
-                "The Inputs of echo's output ?.txt panicked on out/echo/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case.",
+                "The Inputs of echo's output ?.txt panicked on out/echo/rust/a.txt: the map panicked\n    Fix ?.txt's Inputs. An update writes nothing for this case.",
             ),
             (
                 "finder",
@@ -307,7 +310,7 @@ fn test_inputs_faults_suite() {
             (
                 "pointing",
                 "A Positions that gives a range past its file's last line.\n-- in/do/error --\nA1 -> A1: cycle\nat 1 3 do/error\n-- flaws --\ncircular\n",
-                "The project's Positions, on echo's error, gave out/echo/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case.",
+                "The project's Positions, on echo's error, gave out/echo/rust/error.txt the range decl.Range{Path: \"do/error\", Start: 1, End: 3}, and its End, 3, is past the last line of do/error, which has 2 lines.\n    Fix Positions. An update writes nothing for this case.",
             ),
         ];
         let mut want = Vec::new();
@@ -327,8 +330,11 @@ fn test_inputs_faults_suite() {
         s.has_sections(
             TWICE,
             &[
-                ("out/echo/outcome", "passed\n"),
-                ("out/echo/inputs", "values.txt\n  in/do/out/values.txt\n"),
+                ("out/echo/rust/outcome", "passed\n"),
+                (
+                    "out/echo/rust/inputs",
+                    "values.txt\n  in/do/out/values.txt\n",
+                ),
             ],
             &[],
         );
@@ -355,8 +361,8 @@ fn test_inputs_faults_converter() {
         s.has_sections(
             finder,
             &[
-                ("out/calc/outcome", "passed\nreads malformed\n"),
-                ("out/resolve/outcome", "stopped parse\n"),
+                ("out/calc/rust/outcome", "passed\nreads malformed\n"),
+                ("out/resolve/rust/outcome", "stopped parse\n"),
             ],
             &[],
         );
@@ -387,7 +393,7 @@ fn test_inputs_faults_product() {
             ),
         );
         let before = s.read(prices);
-        let want = "The Inputs of import's product file quote/* gave via/import/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case.";
+        let want = "The Inputs of import's product file quote/* gave via/import/rust/quote/A1 the range decl.Range{Path: \"import/out/quote/A1\", Start: 1, End: 5}, and its End, 5, is past the last line of import/out/quote/A1, which has 1 line.\n    Fix quote/*'s Inputs. An update writes nothing for this case.";
         let r = s.update("chain", &[]);
         s.fails(&r, &[want]);
         s.same(prices, &before);
@@ -410,18 +416,18 @@ fn test_known_gap_inputs() {
     run("TestKnownGapInputs", || {
         let mut s = sandbox("TestKnownGapInputs", "gaps");
         let r#loop = "testdata/script/missed-loop.txtar";
-        let head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo A cycle is an error. Waits on sheets#4.\"\n    ";
+        let head = "script/missed-loop: A1 and B1 refer to each other, and the code wrongly evaluates the sheet with no error.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo/rust A cycle is an error. Waits on sheets#4.\"\n    ";
         let before = s.read(r#loop);
 
         s.edit(
             r#loop,
             "drop the known gap's inputs, as before inputs files were written",
-            drop_sections("out/echo/inputs"),
+            drop_sections("out/echo/rust/inputs"),
         );
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{head}Its committed files match the run, and it has no out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/rust/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the inputs file and changes nothing else.")],
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -431,14 +437,14 @@ fn test_known_gap_inputs() {
             r#loop,
             "drop the known gap's outcome and inputs, as before outcomes were written",
             |a| {
-                drop_sections("out/echo/inputs")(a);
-                drop_sections("out/echo/outcome")(a);
+                drop_sections("out/echo/rust/inputs")(a);
+                drop_sections("out/echo/rust/outcome")(a);
             },
         );
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
-            &[&format!("{head}Its committed files match the run, and it has no out/echo/outcome or out/echo/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
+            &[&format!("{head}Its committed files match the run, and it has no out/echo/rust/outcome or out/echo/rust/inputs, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add them. The update adds the outcome and the inputs file and changes nothing else.")],
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -455,7 +461,7 @@ fn test_known_gap_inputs() {
         );
         let edited = s.read(r#loop);
         let want = format!(
-            "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
+            "{head}Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/rust/inputs differs (-committed +got):\n      values.txt\n    -   in/do/out/values.txt\n    +   in/do/out/values.txt:1-1\n    If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files."
         );
         let r = s.normal("judged", &[]);
         s.fails(&r, &[&want]);
@@ -465,7 +471,7 @@ fn test_known_gap_inputs() {
         s.edit(
             r#loop,
             "delete the known gap's files",
-            drop_sections("out/echo/"),
+            drop_sections("out/echo/rust/"),
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -473,10 +479,10 @@ fn test_known_gap_inputs() {
             r#loop,
             &[
                 (
-                    "out/echo/inputs",
+                    "out/echo/rust/inputs",
                     "values.txt\n  in/do/out/values.txt:1-1\n",
                 ),
-                ("out/echo/outcome", "failed\nreads circular\n"),
+                ("out/echo/rust/outcome", "failed\nreads circular\n"),
             ],
             &[],
         );
@@ -493,21 +499,24 @@ fn test_inputs_two_packages() {
         let mut s = sandbox("TestInputsTwoPackages", "shared");
         let before = s.read(TWICE);
         s.edit(TWICE, "drop both cases' inputs", |a| {
-            drop_sections("out/echo/inputs")(a);
-            drop_sections("out/shout/inputs")(a);
+            drop_sections("out/echo/rust/inputs")(a);
+            drop_sections("out/shout/rust/inputs")(a);
         });
         let r = s.normal("pkg-a", &[]);
-        s.fails(&r, &["out/echo/inputs has no golden."]);
-        s.lacks(&r, &["out/shout/inputs"]);
+        s.fails(&r, &["out/echo/rust/inputs has no golden."]);
+        s.lacks(&r, &["out/shout/rust/inputs"]);
         let r = s.run("b", "pkg-b", false, &[]);
-        s.fails(&r, &["out/shout/inputs has no golden."]);
-        s.lacks(&r, &["out/echo/inputs"]);
+        s.fails(&r, &["out/shout/rust/inputs has no golden."]);
+        s.lacks(&r, &["out/echo/rust/inputs"]);
         let r = s.update("pkg-a", &[]);
         s.passes(&r);
         s.has_sections(
             TWICE,
-            &[("out/echo/inputs", "values.txt\n  in/do/out/values.txt\n")],
-            &["out/shout/inputs"],
+            &[(
+                "out/echo/rust/inputs",
+                "values.txt\n  in/do/out/values.txt\n",
+            )],
+            &["out/shout/rust/inputs"],
         );
         let r = s.run("b", "pkg-b", true, &[]);
         s.passes(&r);
@@ -541,14 +550,14 @@ fn test_inputs_shared() {
         s.has_sections(
             shared,
             &[
-                ("out/parse/inputs", "stderr.txt\n  in/parse/stderr\n"),
-                ("out/chatty/inputs", "stderr.txt\n  in/parse/stderr\n"),
+                ("out/parse/rust/inputs", "stderr.txt\n  in/parse/stderr\n"),
+                ("out/chatty/rust/inputs", "stderr.txt\n  in/parse/stderr\n"),
                 (
-                    "variant/quiet/out/parse/inputs",
+                    "variant/quiet/out/parse/rust/inputs",
                     "stderr.txt\n  variant/quiet/in/parse/stderr\n",
                 ),
                 (
-                    "variant/quiet/out/chatty/inputs",
+                    "variant/quiet/out/chatty/rust/inputs",
                     "stderr.txt\n  variant/quiet/in/parse/stderr\n",
                 ),
             ],
@@ -606,14 +615,14 @@ fn test_inputs_positions_of_another_package() {
         let r = s.run("b", "chain-b", true, &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
+            &["out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
         );
         s.has_sections(
             prices,
             &[
-                ("out/import/outcome", "passed\n"),
-                ("out/evaluate/outcome", "stopped import\n"),
-                ("out/list/outcome", "stopped import\n"),
+                ("out/import/rust/outcome", "passed\n"),
+                ("out/evaluate/rust/outcome", "stopped import\n"),
+                ("out/list/rust/outcome", "stopped import\n"),
             ],
             &[],
         );
@@ -641,9 +650,9 @@ fn test_inputs_positions_read_the_view() {
         s.has_sections(
             rooted,
             &[
-                ("out/echo/inputs", "error.txt\n  in/do/error:2-2\n"),
+                ("out/echo/rust/inputs", "error.txt\n  in/do/error:2-2\n"),
                 (
-                    "variant/moved/out/echo/inputs",
+                    "variant/moved/out/echo/rust/inputs",
                     "error.txt\n  variant/moved/in/do/error:1-2\n",
                 ),
             ],
@@ -975,7 +984,7 @@ fn test_inputs_clash() {
         let r = s.update("nested", &[]);
         s.fails(
             &r,
-            &["script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/inputs can't be held in an archive: the section is also the directory of out/echo/inputs/x.\n    Fix the code. An update writes nothing for this case."],
+            &["script/clash: echo writes a file under inputs/.\n    echo: Does what the input's do/ tree says.\n    out/echo/rust/inputs can't be held in an archive: the section is also the directory of out/echo/rust/inputs/x.\n    Fix the code. An update writes nothing for this case."],
         );
         s.has_sections(clash, &[], &["out/"]);
         s.done();

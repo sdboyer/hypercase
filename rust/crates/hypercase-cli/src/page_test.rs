@@ -3,9 +3,11 @@
 
 use std::collections::BTreeSet;
 
+use hypercase::archive::TestId;
 use hypercase::internal::brand::ICON_LINK;
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{Flaw, IssueLink, Perturbation, Registry, Type};
+use hypercase::toolchain::LANG;
 use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
@@ -45,11 +47,15 @@ pub(crate) fn matrix_row<'p>(page: &'p str, corpus: &str, name: &str) -> (&'p st
     (head, parts.collect())
 }
 
-/// A case's entry in the ranked changes. Go: change.
+/// The entry in the ranked changes of a case of the Go test named `test`.
+/// Go: change.
 #[track_caller]
 pub(crate) fn change<'p>(page: &'p str, name: &str, test: &str) -> &'p str {
     let changes = section(page, r#"<section id="changes">"#, "</section>");
-    let start = format!(r#"<span class="input">{name}</span> <span class="test">{test}</span>"#);
+    let start = format!(
+        r#"<span class="input">{name}</span> <span class="test">{}</span>"#,
+        TestId::new(test, LANG.go)
+    );
     let Some(i) = changes.find(&start) else {
         panic!("the changes don't hold {start:?}");
     };
@@ -145,7 +151,14 @@ fn test_page_matrix() {
         "</section>",
     );
     let tests = groups(r#"<th scope="col"[^>]*>([^<]*)</th>"#, m);
-    let want = ["input", "calc", "evaluate", "format", "parse", "resolve"];
+    let want = [
+        "input",
+        "calc/go",
+        "evaluate/go",
+        "format/go",
+        "parse/go",
+        "resolve/go",
+    ];
     assert_eq!(tests, want, "the matrix's header");
     let rows = groups(r#"<th scope="row"><span class="input">([^<]*)</span>"#, m);
     let want = [
@@ -156,7 +169,7 @@ fn test_page_matrix() {
         "sheet/ratio",
         "sheet/twice",
         "sheet/twice/variant/cycle",
-        "sheet/twice/perturbation/looped",
+        "sheet/twice/perturbation/looped/go",
     ];
     assert_eq!(rows, want, "the matrix's rows");
 
@@ -207,7 +220,7 @@ fn test_page_matrix() {
     holds(
         "the tests' descriptions",
         dl,
-        &["<dt>parse</dt><dd>Parses every cell.<ul class=\"outputs\">"],
+        &["<dt>parse/go</dt><dd>Parses every cell.<ul class=\"outputs\">"],
     );
 }
 
@@ -355,9 +368,9 @@ pub(crate) fn corpus_type(
 #[test]
 fn test_page_perturbation_flaws() {
     const ARCHIVE: &str = concat!(
-        "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/outcome --\nfailed\n",
-        "-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/flaws --\ncircular\n-- variant/v/out/calc/outcome --\nfailed\n",
-        "-- perturbation/t/in/sheet/A1 --\n=A1\n-- perturbation/t/in/sheet/B1 --\n=B9\n-- perturbation/t/out/calc/outcome --\nfailed\n",
+        "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/go/outcome --\nfailed\n",
+        "-- variant/v/about --\nA1 refers to itself instead.\n-- variant/v/in/sheet/A1 --\n=A1\n-- variant/v/flaws --\ncircular\n-- variant/v/out/calc/go/outcome --\nfailed\n",
+        "-- perturbation/t/go/in/sheet/A1 --\n=A1\n-- perturbation/t/go/in/sheet/B1 --\n=B9\n-- perturbation/t/go/out/calc/go/outcome --\nfailed\n",
     );
     const DANGLING: &str = r#"<span class="flaw" title="A reference to nothing.">dangling</span>"#;
     const CIRCULAR: &str = r#"<span class="flaw" title="A loop.">circular</span>"#;
@@ -410,12 +423,12 @@ fn test_page_perturbation_flaws() {
             let (head, _) = matrix_row(&page, "sheet", "sheet/x/variant/v");
             holds("x/variant/v's row", head, &[CIRCULAR]);
             lacks("x/variant/v's row", head, &["dangling"]);
-            let (head, _) = matrix_row(&page, "sheet", "sheet/x/perturbation/t");
+            let (head, _) = matrix_row(&page, "sheet", "sheet/x/perturbation/t/go");
             holds("x/perturbation/t's row", head, want);
             lacks("x/perturbation/t's row", head, unwants);
             holds(
                 "x/perturbation/t calc's change",
-                change(&page, "sheet/x/perturbation/t", "calc"),
+                change(&page, "sheet/x/perturbation/t/go", "calc"),
                 want,
             );
         });
@@ -439,23 +452,23 @@ fn test_page_perturbation_flaws() {
     let mut files = module(&[
         (
             "plain",
-            "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- perturbation/kept/in/sheet/B1 --\n1\n-- perturbation/kept/out/calc/outcome --\npassed\n-- perturbation/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
+            "A number.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- perturbation/kept/go/in/sheet/B1 --\n1\n-- perturbation/kept/go/out/calc/go/outcome --\npassed\n-- perturbation/looped/go/in/sheet/A1 --\n=A1\n-- perturbation/looped/go/out/calc/go/outcome --\nfailed\n",
         ),
         // looped declines both bases: it neither gives nor keeps dangling.
         (
             "orphan",
-            "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/outcome --\nfailed\n-- perturbation/looped/out/calc/outcome --\nfailed\n",
+            "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- out/calc/go/outcome --\nfailed\n-- perturbation/looped/go/out/calc/go/outcome --\nfailed\n",
         ),
         (
             "gap",
-            "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped calc Waits on sheets#5.\n-- out/calc/outcome --\nfailed\n",
+            "A dangling reference.\n-- in/sheet/A1 --\n=B9\n-- flaws --\ndangling\n-- gaps --\nperturbation/looped/go calc/go Waits on sheets#5.\n-- out/calc/go/outcome --\nfailed\n",
         ),
     ]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
-    let (head, _) = matrix_row(&page, "sheet", "sheet/plain/perturbation/looped");
+    let (head, _) = matrix_row(&page, "sheet", "sheet/plain/perturbation/looped/go");
     holds(
         "plain/perturbation/looped's row",
         head,
@@ -463,11 +476,11 @@ fn test_page_perturbation_flaws() {
             r#"<span class="flaw given" title="A loop.">circular <span class="how">given</span></span>"#,
         ],
     );
-    let (head, _) = matrix_row(&page, "sheet", "sheet/plain/perturbation/kept");
+    let (head, _) = matrix_row(&page, "sheet", "sheet/plain/perturbation/kept/go");
     lacks("plain/perturbation/kept's row", head, &[r#"class="flaw"#]);
     for c in [
-        "sheet/orphan/perturbation/looped",
-        "sheet/gap/perturbation/looped",
+        "sheet/orphan/perturbation/looped/go",
+        "sheet/gap/perturbation/looped/go",
     ] {
         let (head, _) = matrix_row(&page, "sheet", c);
         lacks(&format!("{c}'s row"), head, &[r#"class="flaw"#]);
@@ -524,7 +537,7 @@ fn test_page_gaps() {
         ],
     );
 
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice/perturbation/looped");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/twice/perturbation/looped/go");
     holds(
         "twice/perturbation/looped's format",
         cases[2],
@@ -560,12 +573,12 @@ fn test_page_gap_without_case() {
             module(&[]),
             module(&[(
                 "x",
-                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled evaluate Waits on sheets#5.\n-- out/calc/outcome --\npassed\n",
+                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\nperturbation/doubled/go evaluate/go Waits on sheets#5.\n-- out/calc/go/outcome --\npassed\n",
             )]),
         ],
     );
     let page = ok(&g, "", &["report", &c[0], &c[1]]);
-    let (_, cases) = matrix_row(&page, "sheet", "sheet/x/perturbation/doubled");
+    let (_, cases) = matrix_row(&page, "sheet", "sheet/x/perturbation/doubled/go");
     holds(
         "x/perturbation/doubled's evaluate",
         cases[1],
@@ -636,8 +649,8 @@ fn test_page_two_trackers() {
         "x",
         concat!(
             "Waits on sheets#1 and calc-lib#2, and not on other#3.\n-- in/sheet/A1 --\n1\n",
-            "-- gaps --\ncalc Waits on calc-lib#4.\nevaluate Waits on sheets#5, not other#6.\n",
-            "-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n",
+            "-- gaps --\ncalc/go Waits on calc-lib#4.\nevaluate/go Waits on sheets#5, not other#6.\n",
+            "-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n",
         ),
     )]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
@@ -670,7 +683,7 @@ fn test_page_two_trackers() {
         "calc's description",
         &page,
         &[
-            r#"<dt>calc</dt><dd>Runs calc, which <a href="https://example.com/calc-lib/pull/2">calc-lib#2</a> changes.</dd>"#,
+            r#"<dt>calc/go</dt><dd>Runs calc, which <a href="https://example.com/calc-lib/pull/2">calc-lib#2</a> changes.</dd>"#,
         ],
     );
     let re = Regex::new(r#"<a href="([^"]*)">([^<]*)</a>"#).expect("a regexp");
@@ -696,6 +709,7 @@ fn test_page_bad_link() {
         issue_link(r"calc-lib#(\d+", "https://example.com/calc-lib/pull/$1"),
     ];
     let other = Registry {
+        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         corpus_root: must_root("."),
         issue_links: reg.issue_links[1..].to_vec(),
@@ -703,7 +717,7 @@ fn test_page_bad_link() {
     };
     let mut files = module(&[(
         "x",
-        "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
+        "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
     with_tests(&mut files, "pkg");
@@ -744,7 +758,7 @@ fn test_page_bad_link() {
     ));
     let mut files = module(&[(
         "x",
-        "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
+        "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n",
     )]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
     let g = Repo::new();

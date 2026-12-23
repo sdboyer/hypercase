@@ -8,8 +8,10 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::*;
-use hypercase::archive;
+use hypercase::archive::{self, InputId, OUTCOME_FILE, TestId};
 use hypercase::internal::registry;
+use hypercase::toolchain::LANG;
+use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::sandbox::{drop_sections, insert, set};
 
 const TWICE: &str = "testdata/script/twice.txtar";
@@ -45,11 +47,11 @@ fn test_outcomes() {
         ] {
             s.has_sections(
                 &format!("testdata/script/{name}.txtar"),
-                &[("out/echo/outcome", outcome)],
+                &[("out/echo/rust/outcome", outcome)],
                 &[],
             );
         }
-        s.has_sections("testdata/script/skipped.txtar", &[], &["out/echo/"]);
+        s.has_sections("testdata/script/skipped.txtar", &[], &["out/echo/rust/"]);
         for name in ["passed", "codes", "skipped", "error-detail"] {
             s.cat(&format!("testdata/script/{name}.txtar"));
         }
@@ -73,22 +75,25 @@ fn test_outcomes() {
         s.edit(
             "testdata/script/codes.txtar",
             "record another code",
-            set("out/echo/outcome", "passed\ncodes S1\nreads circular\n"),
+            set(
+                "out/echo/rust/outcome",
+                "passed\ncodes S1\nreads circular\n",
+            ),
         );
         let r = s.normal("outcomes", &[]);
         s.fails(
             &r,
-            &["script/codes: echo errs with two codes, one of them twice.\n    echo: Does what the input's do/ tree says.\n    out/echo/outcome differs (-golden +got):\n      passed\n    - codes S1\n    + codes S1 S2\n      reads circular"],
+            &["script/codes: echo errs with two codes, one of them twice.\n    echo: Does what the input's do/ tree says.\n    out/echo/rust/outcome differs (-golden +got):\n      passed\n    - codes S1\n    + codes S1 S2\n      reads circular"],
         );
         s.edit(
             "testdata/script/skipped.txtar",
             "record another reason",
-            set("out/echo/outcome", "skipped no reason\n"),
+            set("out/echo/rust/outcome", "skipped no reason\n"),
         );
         let r = s.normal("outcomes", &[]);
         s.fails(
             &r,
-            &["out/echo/outcome differs (-golden +got):\n    - skipped no reason\n    + skipped the case is for no one"],
+            &["out/echo/rust/outcome differs (-golden +got):\n    - skipped no reason\n    + skipped the case is for no one"],
         );
         s.done();
     });
@@ -107,7 +112,7 @@ fn test_classifier_reads_verdict() {
         );
         s.write(
             failed,
-            b"echo's test fails, where a known gap marks the case.\n-- in/cl/failed --\nyes\n-- in/do/errorf --\nthe values are wrong\n-- gaps --\necho The values are wrong. Waits on sheets#9.\n",
+            b"echo's test fails, where a known gap marks the case.\n-- in/cl/failed --\nyes\n-- in/do/errorf --\nthe values are wrong\n-- gaps --\necho/rust The values are wrong. Waits on sheets#9.\n",
             "a known gap, whose classifier reads the verdict",
         );
         s.write(
@@ -117,8 +122,16 @@ fn test_classifier_reads_verdict() {
         );
         let r = s.update("outcomes", &[]);
         s.passes(&r);
-        s.has_sections(failed, &[("out/echo/outcome", "failed saw-failure\n")], &[]);
-        s.has_sections(passed, &[("out/echo/outcome", "passed saw-pass\n")], &[]);
+        s.has_sections(
+            failed,
+            &[("out/echo/rust/outcome", "failed saw-failure\n")],
+            &[],
+        );
+        s.has_sections(
+            passed,
+            &[("out/echo/rust/outcome", "passed saw-pass\n")],
+            &[],
+        );
         let r = s.normal("outcomes", &[]);
         s.passes(&r);
         s.done();
@@ -158,20 +171,20 @@ fn test_reads_stated() {
         s.passes(&r);
         s.has_sections(
             looped,
-            &[("out/echo/outcome", "passed\nreads circular\n")],
+            &[("out/echo/rust/outcome", "passed\nreads circular\n")],
             &[],
         );
-        s.has_sections(calm, &[("out/echo/outcome", "passed\n")], &[]);
+        s.has_sections(calm, &[("out/echo/rust/outcome", "passed\n")], &[]);
         s.has_sections(
             both,
-            &[("out/echo/outcome", "passed\nreads circular\n")],
+            &[("out/echo/rust/outcome", "passed\nreads circular\n")],
             &[],
         );
         let (before_loop, before_calm) = (s.read(looped), s.read(calm));
         let r = s.normal("judged", &[]);
         s.fails(
             &r,
-            &["out/echo/outcome differs (-golden +got):\n      passed\n    - reads circular\n    + reads circular dangling"],
+            &["out/echo/rust/outcome differs (-golden +got):\n      passed\n    - reads circular\n    + reads circular dangling"],
         );
         s.result(&r, "script/both/echo", Status::Fail);
         s.result(&r, "script/loop/echo", Status::Pass);
@@ -182,7 +195,7 @@ fn test_reads_stated() {
         s.same(calm, &before_calm);
         s.has_sections(
             both,
-            &[("out/echo/outcome", "passed\nreads circular dangling\n")],
+            &[("out/echo/rust/outcome", "passed\nreads circular dangling\n")],
             &[],
         );
         let r = s.normal("judged", &[]);
@@ -204,11 +217,11 @@ fn test_known_gap_stale_reads() {
         let negative = "testdata/script/negative.txtar";
         s.write(
             negative,
-            b"A1 is a negative number, on which the code wrongly errs.\n-- in/do/error --\nA1: unexpected \"-\"\n-- gaps --\necho A negative number is valid, and evaluates to itself. Waits on sheets#3.\n-- out/echo/error.txt --\nA1: unexpected \"-\"\n-- out/echo/failure --\nan error, and the input states none of circular, dangling: A1: unexpected \"-\"\n-- out/echo/inputs --\nerror.txt\n-- out/echo/outcome --\nfailed\nreads circular dangling\n",
+            b"A1 is a negative number, on which the code wrongly errs.\n-- in/do/error --\nA1: unexpected \"-\"\n-- gaps --\necho/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.\n-- out/echo/rust/error.txt --\nA1: unexpected \"-\"\n-- out/echo/rust/failure --\nan error, and the input states none of circular, dangling: A1: unexpected \"-\"\n-- out/echo/rust/inputs --\nerror.txt\n-- out/echo/rust/outcome --\nfailed\nreads circular dangling\n",
             "a known gap whose outcome lists flaws its input doesn't state",
         );
         let stale = s.read(negative);
-        let want = "out/echo/outcome differs (-committed +got):\n  failed\n- reads circular dangling\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.";
+        let want = "out/echo/rust/outcome differs (-committed +got):\n  failed\n- reads circular dangling\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.";
         let r = s.update("judged", &[]);
         s.fails(&r, &[want]);
         s.same(negative, &stale);
@@ -217,11 +230,11 @@ fn test_known_gap_stale_reads() {
         s.edit(
             negative,
             "delete the known gap's outcome",
-            drop_sections("out/echo/outcome"),
+            drop_sections("out/echo/rust/outcome"),
         );
         let r = s.update("judged", &[]);
         s.passes(&r);
-        s.has_sections(negative, &[("out/echo/outcome", "failed\n")], &[]);
+        s.has_sections(negative, &[("out/echo/rust/outcome", "failed\n")], &[]);
         let r = s.normal("judged", &[]);
         s.passes(&r);
         s.done();
@@ -265,7 +278,7 @@ fn test_outcome_failures() {
         }
         s.has_sections(
             "testdata/script/fine.txtar",
-            &[("out/echo/outcome", "passed\n")],
+            &[("out/echo/rust/outcome", "passed\n")],
             &[],
         );
         let r = s.normal("outcomes", &[]);
@@ -277,12 +290,12 @@ fn test_outcome_failures() {
         s.edit(
             "testdata/script/cl-panic.txtar",
             "commit a values.txt the run no longer gives",
-            set("out/echo/values.txt", "A1 7\n"),
+            set("out/echo/rust/values.txt", "A1 7\n"),
         );
         let r = s.normal("outcomes", &[]);
         s.fails(
             &r,
-            &["script/cl-panic: The classifier panics.\n    echo: Does what the input's do/ tree says.\n    echo's classifier steered panicked: classifier boom\n    Fix the classifier. An update writes nothing for this case.\n    out/echo/values.txt differs (-golden +got):\n    - A1 7\n    + A1 6\n    Fix the problems above first. An update writes nothing for this case."],
+            &["script/cl-panic: The classifier panics.\n    echo: Does what the input's do/ tree says.\n    echo's classifier steered panicked: classifier boom\n    Fix the classifier. An update writes nothing for this case.\n    out/echo/rust/values.txt differs (-golden +got):\n    - A1 7\n    + A1 6\n    Fix the problems above first. An update writes nothing for this case."],
         );
         s.lacks(&r, &["has no golden", "If the change is intended"]);
         s.write(
@@ -302,7 +315,7 @@ fn test_outcome_failures() {
                 "mark the case",
                 insert(
                     "gaps",
-                    "echo The case has an outcome. Waits on sheets#10.\n",
+                    "echo/rust The case has an outcome. Waits on sheets#10.\n",
                     "out/",
                 ),
             );
@@ -332,8 +345,8 @@ fn test_outcome_failures() {
             cl_error,
             "commit the case's files, as before the classifier failed",
             |a| {
-                set("out/echo/outcome", "passed\n")(a);
-                set("out/echo/values.txt", "A1 6\n")(a);
+                set("out/echo/rust/outcome", "passed\n")(a);
+                set("out/echo/rust/values.txt", "A1 6\n")(a);
             },
         );
         let committed = s.read(cl_error);
@@ -344,7 +357,7 @@ fn test_outcome_failures() {
             s.lacks(
                 &r,
                 &[
-                    "out/echo/outcome is an output the run no longer produces",
+                    "out/echo/rust/outcome is an output the run no longer produces",
                     "has no golden",
                 ],
             );
@@ -355,7 +368,7 @@ fn test_outcome_failures() {
             "mark the case with a gap",
             insert(
                 "gaps",
-                "echo The classifier gives a detail. Waits on sheets#10.\n",
+                "echo/rust The classifier gives a detail. Waits on sheets#10.\n",
                 "out/",
             ),
         );
@@ -366,7 +379,7 @@ fn test_outcome_failures() {
             s.lacks(
                 &r,
                 &[
-                    "out/echo/outcome is no longer produced",
+                    "out/echo/rust/outcome is no longer produced",
                     "marks the case: \"",
                 ],
             );
@@ -377,19 +390,19 @@ fn test_outcome_failures() {
         // differs from what it holds, and promises no write: its problems keep
         // an update from writing it, and so does the line that marks it.
         let known = format!(
-            "{cl_fails}\n    gaps, line 1, marks the case: \"echo The classifier gives a detail. Waits on sheets#10.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n"
+            "{cl_fails}\n    gaps, line 1, marks the case: \"echo/rust The classifier gives a detail. Waits on sheets#10.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n"
         );
         s.edit(
             cl_error,
             "commit a values.txt the run no longer gives",
-            set("out/echo/values.txt", "A1 7\n"),
+            set("out/echo/rust/values.txt", "A1 7\n"),
         );
         let committed = s.read(cl_error);
         for update in [false, true] {
             let r = s.run(".", "outcomes", update, &[]);
             s.fails(
                 &r,
-                &[&format!("{known}    out/echo/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")],
+                &[&format!("{known}    out/echo/rust/values.txt differs (-committed +got):\n    - A1 7\n    + A1 6\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")],
             );
             s.lacks(&r, &["the next update writes"]);
         }
@@ -397,14 +410,14 @@ fn test_outcome_failures() {
         s.edit(
             cl_error,
             "commit only the known gap's outcome",
-            drop_sections("out/echo/values.txt"),
+            drop_sections("out/echo/rust/values.txt"),
         );
         let committed = s.read(cl_error);
         for update in [false, true] {
             let r = s.run(".", "outcomes", update, &[]);
             s.fails(
                 &r,
-                &[&format!("{known}    out/echo/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")],
+                &[&format!("{known}    out/echo/rust/values.txt is new\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")],
             );
             s.lacks(&r, &["the next update writes"]);
         }
@@ -413,8 +426,8 @@ fn test_outcome_failures() {
             cl_error,
             "commit a file the run doesn't give, and the values.txt it does",
             |a| {
-                insert("out/echo/g.txt", "x\n", "out/echo/outcome")(a);
-                set("out/echo/values.txt", "A1 6\n")(a);
+                insert("out/echo/rust/g.txt", "x\n", "out/echo/rust/outcome")(a);
+                set("out/echo/rust/values.txt", "A1 6\n")(a);
             },
         );
         let committed = s.read(cl_error);
@@ -422,7 +435,7 @@ fn test_outcome_failures() {
             let r = s.run(".", "outcomes", update, &[]);
             s.fails(
                 &r,
-                &[&format!("{known}    out/echo/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")],
+                &[&format!("{known}    out/echo/rust/g.txt is no longer produced\n    Fix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.")],
             );
             s.lacks(&r, &["the next update writes"]);
         }
@@ -469,12 +482,12 @@ fn test_known_gap_outcome() {
         s.edit(
             negative,
             "drop the known gap's outcome, as before outcomes were written",
-            drop_sections("out/echo/outcome"),
+            drop_sections("out/echo/rust/outcome"),
         );
         let r = s.normal("judged", &[]);
         s.fails(
         &r,
-        &["script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the outcome and changes nothing else."],
+        &["script/negative: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"echo/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no out/echo/rust/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the outcome and changes nothing else."],
     );
         let r = s.update("judged", &[]);
         s.passes(&r);
@@ -484,12 +497,12 @@ fn test_known_gap_outcome() {
             negative,
             "drop the outcome, and change the recorded error",
             |a| {
-                drop_sections("out/echo/outcome")(a);
-                set("out/echo/error.txt", "A1: bad number\n")(a);
+                drop_sections("out/echo/rust/outcome")(a);
+                set("out/echo/rust/error.txt", "A1: bad number\n")(a);
             },
         );
         let edited = s.read(negative);
-        let want = "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/error.txt differs (-committed +got):";
+        let want = "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/rust/error.txt differs (-committed +got):";
         let r = s.normal("judged", &[]);
         s.fails(&r, &[want]);
         s.lacks(&r, &["which every case that ran has"]);
@@ -504,13 +517,13 @@ fn test_known_gap_outcome() {
             negative,
             "drop the outcome, and give the run an undeclared output, committed too",
             |a| {
-                drop_sections("out/echo/outcome")(a);
+                drop_sections("out/echo/rust/outcome")(a);
                 insert("in/do/out/zz.undeclared", "z\n", "gaps")(a);
-                set("out/echo/zz.undeclared", "z\n")(a);
+                set("out/echo/rust/zz.undeclared", "z\n")(a);
             },
         );
         let edited = s.read(negative);
-        let undeclared = "out/echo/zz.undeclared is not declared.\n    Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.";
+        let undeclared = "out/echo/rust/zz.undeclared is not declared.\n    Declare it in echo's Outputs, with a description, or fix the code. An update writes nothing for this case.";
         let r = s.update("judged", &[]);
         s.fails(&r, &[undeclared]);
         s.lacks(&r, &["which every case that ran has"]);
@@ -542,9 +555,9 @@ fn test_known_gap_outcome_codes() {
             "give the known gap an error that Codes, once supplied, gives the code S1",
             |a| {
                 set("in/do/error", "codes S1\n")(a);
-                set("out/echo/error.txt", "codes S1\n")(a);
+                set("out/echo/rust/error.txt", "codes S1\n")(a);
                 set(
-                    "out/echo/failure",
+                    "out/echo/rust/failure",
                     "an error, and the input states none of circular, dangling: codes S1\n",
                 )(a);
             },
@@ -556,7 +569,7 @@ fn test_known_gap_outcome_codes() {
         let r = s.normal("judged", &[]);
         s.passes(&r);
 
-        let want = "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/outcome differs (-committed +got):";
+        let want = "Its committed files record today's behavior, and the run now produces different ones:\n    out/echo/rust/outcome differs (-committed +got):";
         let r = s.update("judged-codes", &[]);
         s.fails(&r, &[want]);
         s.same(negative, &edited);
@@ -566,11 +579,11 @@ fn test_known_gap_outcome_codes() {
         s.edit(
             negative,
             "drop the known gap's outcome",
-            drop_sections("out/echo/outcome"),
+            drop_sections("out/echo/rust/outcome"),
         );
         let mut files = s.snapshot();
         let mut a = archive::parse(&edited);
-        set("out/echo/outcome", "failed\ncodes S1\n")(&mut a);
+        set("out/echo/rust/outcome", "failed\ncodes S1\n")(&mut a);
         files.insert(negative.to_owned(), a.format());
         let r = s.update("judged-codes", &[]);
         s.passes(&r);
@@ -602,16 +615,16 @@ fn test_known_gap_variant_outcome() {
             lp,
             "drop the outcomes of the variants' known gaps, as before outcomes were written",
             |a| {
-                drop_sections("variant/neg/out/echo/outcome")(a);
-                drop_sections("perturbation/looped/out/echo/outcome")(a);
+                drop_sections("variant/neg/out/echo/rust/outcome")(a);
+                drop_sections("perturbation/looped/rust/out/echo/rust/outcome")(a);
             },
         );
         let r = s.normal("check-gaps", &[]);
         s.fails(
         &r,
         &[
-            "script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    variant/neg/gaps, line 1, marks the case: \"echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the outcome and changes nothing else.",
-            "script/loop/perturbation/looped: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"perturbation/looped echo A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/out/echo/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the outcome and changes nothing else.",
+            "script/loop/variant/neg: A1 is a negative number, on which the code wrongly errs.\n    echo: Does what the input's do/ tree says.\n    variant/neg/gaps, line 1, marks the case: \"echo/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.\"\n    Its committed files match the run, and it has no variant/neg/out/echo/rust/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the outcome and changes nothing else.",
+            "script/loop/perturbation/looped/rust: Adds do/error and resolve/error, so echo and resolve err as on a cycle.\n    echo: Does what the input's do/ tree says.\n    gaps, line 1, marks the case: \"perturbation/looped/rust echo/rust A cycle's error starts with the cell where it starts. Waits on sheets#4.\"\n    Its committed files match the run, and it has no perturbation/looped/rust/out/echo/rust/outcome, which every case that ran has.\n    Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to add it. The update adds the outcome and changes nothing else.",
         ],
     );
         let r = s.update("check-gaps", &[]);
@@ -641,15 +654,15 @@ fn test_known_gap_outcome_stale_inputs() {
                 insert("in/do/fail-on/echo", "SIX\n", "in/do/out/")(a);
                 insert(
                     "gaps",
-                    "perturbation/upper echo The values are printed once. Waits on sheets#9.\n",
+                    "perturbation/upper/rust echo/rust The values are printed once. Waits on sheets#9.\n",
                     "out/",
                 )(a);
-                drop_sections("perturbation/upper/out/echo/outcome")(a);
-                set("perturbation/upper/out/echo/values.txt", values)(a);
+                drop_sections("perturbation/upper/rust/out/echo/rust/outcome")(a);
+                set("perturbation/upper/rust/out/echo/rust/values.txt", values)(a);
                 insert(
-                    "perturbation/upper/out/echo/failure",
+                    "perturbation/upper/rust/out/echo/rust/failure",
                     "values.txt contains SIX\n",
-                    "perturbation/upper/out/echo/inputs",
+                    "perturbation/upper/rust/out/echo/rust/inputs",
                 )(a);
             }
         };
@@ -667,9 +680,9 @@ fn test_known_gap_outcome_stale_inputs() {
         s.has_sections(
             TWICE,
             &[
-                ("perturbation/upper/in/do/out/values.txt", doubled),
-                ("perturbation/upper/out/echo/outcome", "failed\n"),
-                ("perturbation/upper/out/echo/values.txt", doubled),
+                ("perturbation/upper/rust/in/do/out/values.txt", doubled),
+                ("perturbation/upper/rust/out/echo/rust/outcome", "failed\n"),
+                ("perturbation/upper/rust/out/echo/rust/values.txt", doubled),
             ],
             &[],
         );
@@ -686,15 +699,18 @@ fn test_known_gap_outcome_stale_inputs() {
         let r = s.update("tr-jenny", &[]);
         s.fails(
             &r,
-            &["gaps, line 1, marks the case: \"perturbation/upper echo The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/out/echo/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX"],
+            &["gaps, line 1, marks the case: \"perturbation/upper/rust echo/rust The values are printed once. Waits on sheets#9.\"\n    Its committed files record today's behavior, and the run now produces different ones:\n    perturbation/upper/rust/out/echo/rust/values.txt differs (-committed +got):\n      A1 SIX\n    + A1 SIX"],
         );
         s.has_sections(
             TWICE,
             &[
-                ("perturbation/upper/in/do/out/values.txt", doubled),
-                ("perturbation/upper/out/echo/values.txt", "A1 SIX\n"),
+                ("perturbation/upper/rust/in/do/out/values.txt", doubled),
+                (
+                    "perturbation/upper/rust/out/echo/rust/values.txt",
+                    "A1 SIX\n",
+                ),
             ],
-            &["perturbation/upper/out/echo/outcome"],
+            &["perturbation/upper/rust/out/echo/rust/outcome"],
         );
         s.done();
     });
@@ -717,7 +733,7 @@ fn test_marked_ran_nothing() {
         let gapped = "testdata/script/gapped.txtar";
         s.write(
             gapped,
-            b"The probe now says no to a case a gap marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho A1 should be 7. Waits on sheets#13.\n-- out/echo/outcome --\npassed\n",
+            b"The probe now says no to a case a gap marks.\n-- in/do/probe --\nno formulas\n-- gaps --\necho/rust A1 should be 7. Waits on sheets#13.\n-- out/echo/rust/outcome --\npassed\n",
             "a case a gap marks, which the probe now skips",
         );
         let before = s.read(gapped);
@@ -727,7 +743,7 @@ fn test_marked_ran_nothing() {
         s.same(gapped, &before);
         let r = s.normal("probe", &[]);
         s.fails(&r, &[skipped]);
-        s.lacks(&r, &["out/echo/outcome differs"]);
+        s.lacks(&r, &["out/echo/rust/outcome differs"]);
         s.done();
 
         // stopped.
@@ -748,10 +764,13 @@ fn test_marked_ran_nothing() {
             |a| {
                 insert(
                     "gaps",
-                    "perturbation/looped evaluate Waits on sheets#9.\n",
+                    "perturbation/looped/rust evaluate/rust Waits on sheets#9.\n",
                     "out/",
                 )(a);
-                set("perturbation/looped/out/evaluate/outcome", "passed\n")(a);
+                set(
+                    "perturbation/looped/rust/out/evaluate/rust/outcome",
+                    "passed\n",
+                )(a);
             },
         );
         let before = s.read(TWICE);
@@ -761,7 +780,10 @@ fn test_marked_ran_nothing() {
         s.same(TWICE, &before);
         let r = s.normal("tr-ladder-eval", &[]);
         s.fails(&r, &[stopped]);
-        s.lacks(&r, &["perturbation/looped/out/evaluate/outcome differs"]);
+        s.lacks(
+            &r,
+            &["perturbation/looped/rust/out/evaluate/rust/outcome differs"],
+        );
         s.done();
     });
 }
@@ -781,7 +803,7 @@ fn test_outcome_clash() {
         let r = s.update("nested", &[]);
         s.fails(
             &r,
-            &["script/clash: echo writes a file under outcome/.\n    echo: Does what the input's do/ tree says.\n    out/echo/outcome can't be held in an archive: the section is also the directory of out/echo/outcome/x.\n    Fix the code. An update writes nothing for this case."],
+            &["script/clash: echo writes a file under outcome/.\n    echo: Does what the input's do/ tree says.\n    out/echo/rust/outcome can't be held in an archive: the section is also the directory of out/echo/rust/outcome/x.\n    Fix the code. An update writes nothing for this case."],
         );
         s.has_sections(clash, &[], &["out/"]);
         s.done();
@@ -800,33 +822,36 @@ fn test_variant_outcomes() {
         s.has_sections(
             TWICE,
             &[
-                ("out/echo/outcome", "passed\n"),
+                ("out/echo/rust/outcome", "passed\n"),
                 (
-                    "perturbation/looped/out/echo/error.txt",
+                    "perturbation/looped/rust/out/echo/rust/error.txt",
                     "A1 -> A1: cycle\n",
                 ),
                 (
-                    "perturbation/looped/out/echo/outcome",
+                    "perturbation/looped/rust/out/echo/rust/outcome",
                     "passed\nreads circular\n",
                 ),
-                ("perturbation/upper/out/echo/outcome", "passed\n"),
+                ("perturbation/upper/rust/out/echo/rust/outcome", "passed\n"),
             ],
             &[],
         );
         s.has_sections(
             "testdata/script/errs.txtar",
             &[
-                ("perturbation/upper/out/echo/error.txt", "A1 -> A1: cycle\n"),
                 (
-                    "perturbation/upper/out/echo/outcome",
+                    "perturbation/upper/rust/out/echo/rust/error.txt",
+                    "A1 -> A1: cycle\n",
+                ),
+                (
+                    "perturbation/upper/rust/out/echo/rust/outcome",
                     "passed\nreads circular\n",
                 ),
                 (
-                    "perturbation/looped/declined",
+                    "perturbation/looped/rust/declined",
                     "the base's do/ tree already errs\n",
                 ),
             ],
-            &["perturbation/looped/"],
+            &["perturbation/looped/rust/"],
         );
         s.done();
     });
@@ -856,7 +881,7 @@ fn test_stopped_perturbation_variant() {
         s.has_sections(
             TWICE,
             &[(
-                "perturbation/looped/out/evaluate/outcome",
+                "perturbation/looped/rust/out/evaluate/rust/outcome",
                 "stopped resolve\n",
             )],
             &[],
@@ -867,13 +892,13 @@ fn test_stopped_perturbation_variant() {
             |a| {
                 insert(
                     "gaps",
-                    "perturbation/looped evaluate Waits on sheets#9.\n",
+                    "perturbation/looped/rust evaluate/rust Waits on sheets#9.\n",
                     "out/",
                 )(a);
                 insert(
-                    "perturbation/looped/out/evaluate/a.txt",
+                    "perturbation/looped/rust/out/evaluate/rust/a.txt",
                     "a\n",
-                    "perturbation/looped/out/evaluate/outcome",
+                    "perturbation/looped/rust/out/evaluate/rust/outcome",
                 )(a);
             },
         );
@@ -882,7 +907,7 @@ fn test_stopped_perturbation_variant() {
             &r,
             &[
                 "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\n    Remove the line, or fix the converter or looped's jenny, which makes the variant.",
-                "perturbation/looped/out/evaluate/a.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\n    If the case should run, fix the converter or looped's jenny, which makes the variant. If not, delete the section by hand;",
+                "perturbation/looped/rust/out/evaluate/rust/a.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\n    If the case should run, fix the converter or looped's jenny, which makes the variant. If not, delete the section by hand;",
             ],
         );
         s.lacks(
@@ -916,9 +941,9 @@ fn test_stopped_stale_perturbation_variant() {
             TWICE,
             "upper's committed inputs hold a resolve/error upper doesn't make",
             insert(
-                "perturbation/upper/in/resolve/error",
+                "perturbation/upper/rust/in/resolve/error",
                 "A1 -> A1: cycle\n",
-                "perturbation/upper/out/",
+                "perturbation/upper/rust/out/",
             ),
         );
         let why = "it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds";
@@ -926,9 +951,9 @@ fn test_stopped_stale_perturbation_variant() {
         s.fails(
             &r,
             &[
-                "upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/resolve/error is no longer made",
-                &format!("perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {why}. What it writes for the case, if anything, is its run's."),
-                &format!("perturbation/upper/out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {why}. Delete nothing by hand before it has run."),
+                "upper's variant of the base differs from its committed inputs:\nperturbation/upper/rust/in/resolve/error is no longer made",
+                &format!("perturbation/upper/rust/out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped resolve\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {why}. What it writes for the case, if anything, is its run's."),
+                &format!("perturbation/upper/rust/out/evaluate/rust/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {why}. Delete nothing by hand before it has run."),
             ],
         );
         s.lacks(&r, &["delete the section by hand"]);
@@ -961,17 +986,17 @@ fn test_orphan_stale_perturbation_variant() {
             TWICE,
             "a stale delete hides evaluate/out/values.txt from upper's variant",
             insert(
-                "perturbation/upper/delete",
+                "perturbation/upper/rust/delete",
                 "evaluate/out/values.txt\n",
-                "perturbation/upper/out/",
+                "perturbation/upper/rust/out/",
             ),
         );
         let r = s.normal("tr-ladder-eval", &[]);
         s.fails(
             &r,
             &[
-                "upper's variant of the base differs from its committed inputs:\nperturbation/upper/delete is no longer made",
-                "perturbation/upper/out/evaluate/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.",
+                "upper's variant of the base differs from its committed inputs:\nperturbation/upper/rust/delete is no longer made",
+                "perturbation/upper/rust/out/evaluate/rust/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate on another value than this run: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds. Its run may still write the file: delete nothing by hand before it has run.",
             ],
         );
         s.lacks(&r, &["delete the section by hand"]);
@@ -1004,20 +1029,20 @@ fn test_orphan_same_view_perturbation_variant() {
             TWICE,
             "upper's committed inputs delete a path the base lacks, and evaluate's case of upper's variant commits a stray file",
             |a| {
-                insert("perturbation/upper/delete", "nothing/here\n", "perturbation/upper/out/")(a);
+                insert("perturbation/upper/rust/delete", "nothing/here\n", "perturbation/upper/rust/out/")(a);
                 insert(
-                    "perturbation/upper/out/evaluate/stray.txt",
+                    "perturbation/upper/rust/out/evaluate/rust/stray.txt",
                     "a stray\n",
-                    "perturbation/upper/out/evaluate/values.txt",
+                    "perturbation/upper/rust/out/evaluate/rust/values.txt",
                 )(a);
             },
         );
-        let orphan = "perturbation/upper/out/evaluate/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+        let orphan = "perturbation/upper/rust/out/evaluate/rust/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let r = s.normal("tr-ladder-eval", &[]);
         s.fails(
             &r,
             &[
-                "upper's variant of the base differs from its committed inputs:\nperturbation/upper/delete is no longer made",
+                "upper's variant of the base differs from its committed inputs:\nperturbation/upper/rust/delete is no longer made",
                 orphan,
             ],
         );
@@ -1026,8 +1051,11 @@ fn test_orphan_same_view_perturbation_variant() {
         s.fails(&r, &[orphan]);
         s.has_sections(
             TWICE,
-            &[("perturbation/upper/out/evaluate/stray.txt", "a stray\n")],
-            &["perturbation/upper/delete"],
+            &[(
+                "perturbation/upper/rust/out/evaluate/rust/stray.txt",
+                "a stray\n",
+            )],
+            &["perturbation/upper/rust/delete"],
         );
         s.done();
     });
@@ -1055,9 +1083,9 @@ fn test_skipped_stale_perturbation_variant() {
             TWICE,
             "upper's committed inputs hold an evaluate/probe upper doesn't make",
             insert(
-                "perturbation/upper/in/evaluate/probe",
+                "perturbation/upper/rust/in/evaluate/probe",
                 "a stale reason\n",
-                "perturbation/upper/out/",
+                "perturbation/upper/rust/out/",
             ),
         );
         let runs = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: it runs the variant on what upper makes now, where a normal run reads the inputs the archive holds.";
@@ -1065,9 +1093,9 @@ fn test_skipped_stale_perturbation_variant() {
         s.fails(
             &r,
             &[
-                "upper's variant of the base differs from its committed inputs:\nperturbation/upper/in/evaluate/probe is no longer made",
-                &format!("perturbation/upper/out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n{runs} What it writes for the case, if anything, is its run's."),
-                &format!("perturbation/upper/out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n{runs} Delete nothing by hand before it has run."),
+                "upper's variant of the base differs from its committed inputs:\nperturbation/upper/rust/in/evaluate/probe is no longer made",
+                &format!("perturbation/upper/rust/out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n{runs} What it writes for the case, if anything, is its run's."),
+                &format!("perturbation/upper/rust/out/evaluate/rust/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n{runs} Delete nothing by hand before it has run."),
             ],
         );
         s.lacks(&r, &["delete the section by hand"]);
@@ -1175,16 +1203,16 @@ fn test_checks() {
         s.edit(
             TWICE,
             "record another outcome by hand",
-            set("out/echo/outcome", "passed\nreads circular\n"),
+            set("out/echo/rust/outcome", "passed\nreads circular\n"),
         );
         let r = s.normal("tr-checks", &[]);
         s.fails(
         &r,
         &[
-            "out/echo/outcome differs (-golden +got):",
+            "out/echo/rust/outcome differs (-golden +got):",
             "testdata/checks/cases.txt, the corpus check cases's findings, differs (-golden +got):",
-            "- script/twice echo: passed; the suite echo of .",
-            "+ script/twice echo: passed; reads circular; the suite echo of .",
+            "- script/twice echo/rust: passed; the suite echo of .",
+            "+ script/twice echo/rust: passed; reads circular; the suite echo of .",
         ],
     );
         let r = s.update("tr-checks", &[]);
@@ -1218,15 +1246,15 @@ fn test_checks() {
             TWICE,
             "write a declined section beside looped's inputs",
             insert(
-                "perturbation/looped/declined",
+                "perturbation/looped/rust/declined",
                 "x\n",
-                "perturbation/looped/out/",
+                "perturbation/looped/rust/out/",
             ),
         );
         let r = s.normal("tr-checks", &[]);
         s.fails(
         &r,
-        &["perturbation/looped/declined is written, and looped doesn't decline the base: it makes its variant."],
+        &["perturbation/looped/rust/declined is written, and looped doesn't decline the base: it makes its variant."],
     );
         s.lacks(&r, &["the corpus check cases's findings, differs"]);
         s.same("testdata/checks/cases.txt", &findings);
@@ -1240,12 +1268,12 @@ fn test_checks() {
             TWICE,
             "leave the cases of a perturbation no corpus type lists",
             insert(
-                "perturbation/gone/out/echo/outcome",
+                "perturbation/gone/rust/out/echo/rust/outcome",
                 "passed\n",
-                "perturbation/looped/",
+                "perturbation/looped/rust/",
             ),
         );
-        let gone = "can't read its cases: testdata/script/twice.txtar holds perturbation/gone, and no corpus type of testdata/script/ lists a perturbation named gone\n    Fix what the message names. No check runs, and an update writes no findings.";
+        let gone = "can't read its cases: testdata/script/twice.txtar holds perturbation/gone/rust, and no corpus type of testdata/script/ in a rust registry lists a perturbation named gone\n    Fix what the message names. No check runs, and an update writes no findings.";
         for update in [false, true] {
             let r = s.run(".", "tr-checks", update, &[]);
             let want = every(gone);
@@ -1258,7 +1286,7 @@ fn test_checks() {
             "state a flaw each perturbation declines",
             insert("flaws", "malformed\n", "out/"),
         );
-        let declined = "can't read its cases: testdata/script/twice.txtar holds perturbation/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings.";
+        let declined = "can't read its cases: testdata/script/twice.txtar holds perturbation/looped/rust, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive doesn't record the decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings.";
         let r = s.normal("tr-checks", &[]);
         let want = every(declined);
         s.fails(&r, &want.each_ref().map(String::as_str));
@@ -1270,12 +1298,12 @@ fn test_checks() {
             TWICE,
             "write a declined section beside looped's inputs",
             insert(
-                "perturbation/looped/declined",
+                "perturbation/looped/rust/declined",
                 "the base states malformed, which looped neither gives nor keeps\n",
-                "perturbation/looped/out/",
+                "perturbation/looped/rust/out/",
             ),
         );
-        let beside = "can't read its cases: testdata/script/twice.txtar holds perturbation/looped, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive's declined section sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings.";
+        let beside = "can't read its cases: testdata/script/twice.txtar holds perturbation/looped/rust, and looped declines the base: the base states malformed, which looped neither gives nor keeps. The archive's declined section sits beside the variant's inputs, so it records no decline: the update of the package that owns looped records it\n    Fix what the message names. No check runs, and an update writes no findings.";
         let r = s.normal("tr-checks", &[]);
         let want = every(beside);
         s.fails(&r, &want.each_ref().map(String::as_str));
@@ -1288,25 +1316,27 @@ fn test_checks() {
         let r = s.update("tr-checks", &[]);
         s.fails(
         &r,
-        &["perturbation/looped/out/echo/outcome is recorded, and looped declines the base: the base states malformed, which looped neither gives nor keeps"],
+        &["perturbation/looped/rust/out/echo/rust/outcome is recorded, and looped declines the base: the base states malformed, which looped neither gives nor keeps"],
     );
         s.lacks(&r, &["can't read its cases"]);
         s.has_sections(
             TWICE,
             &[
                 (
-                    "perturbation/looped/declined",
+                    "perturbation/looped/rust/declined",
                     "the base states malformed, which looped neither gives nor keeps\n",
                 ),
                 (
-                    "perturbation/upper/declined",
+                    "perturbation/upper/rust/declined",
                     "the base states malformed, which upper neither gives nor keeps\n",
                 ),
             ],
             &[],
         );
         let cases = text(s.read("testdata/checks/cases.txt"));
-        if cases.contains("script/twice/perturbation/") || !cases.contains("script/twice echo:") {
+        if cases.contains("script/twice/perturbation/")
+            || !cases.contains(&format!("script/twice {}:", rust_test("echo")))
+        {
             s.error(format!("the cases check should list twice's base case, and none of its declined variants:\n{cases}"));
         }
         s.done();
@@ -1332,19 +1362,19 @@ fn test_check_gaps() {
                 "negative",
                 "remove the line that marks the base's case",
                 "gaps",
-                "script/negative echo",
+                "script/negative echo/rust",
             ),
             (
                 "loop",
                 "remove the line that marks the hand-written variant's case",
                 "variant/neg/gaps",
-                "script/loop/variant/neg echo",
+                "script/loop/variant/neg echo/rust",
             ),
             (
                 "loop",
                 "remove the base's line that marks looped's case",
                 "gaps",
-                "script/loop/perturbation/looped echo",
+                "script/loop/perturbation/looped/rust echo/rust",
             ),
         ] {
             let p = format!("testdata/script/{archive}.txtar");
@@ -1377,7 +1407,7 @@ fn test_check_shared_gaps() {
             |a| {
                 set(
                     "gaps",
-                    "echo A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* echo A negative number beside a formula is valid. Waits on sheets#3.\n",
+                    "echo/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* echo/rust A negative number beside a formula is valid. Waits on sheets#3.\n",
                 )(a);
                 insert(
                     "variant/doubled/about",
@@ -1397,13 +1427,103 @@ fn test_check_shared_gaps() {
         s.passes(&r);
         s.cat("testdata/checks/located.txt");
         let got = text(s.read("testdata/checks/located.txt"));
-        if !got.contains("script/negative/variant/doubled echo is a known gap: A negative number beside a formula is valid. Waits on sheets#3.\n")
+        if !got.contains("script/negative/variant/doubled echo/rust is a known gap: A negative number beside a formula is valid. Waits on sheets#3.\n")
             || got.contains("variant/dangling")
         {
             s.error(format!(
                 "the findings don't give doubled's case the variant/* line's text, and dangling's none:\n{got}"
             ));
         }
+        s.done();
+    });
+}
+
+/// An archive may have the sections of another language's hypercase: its
+/// tests' outputs, a perturbation's variant it made, and gaps lines that
+/// name its tests. The Rust hypercase runs none of those cases: its looped
+/// variant reads its own inputs, not the Go variant's, which differ. No gaps
+/// line of another language's tests marks a case of its own: a variant/*
+/// line of Go's echo leaves Rust's echo case of a hand-written variant that
+/// fails as the base's does unmarked, and failing. The update writes its own
+/// sections, here none it hasn't, and leaves the others byte for byte. With
+/// no registry of that language under the root, the root-package check and
+/// the corpus checks report them as no registry's. How the hypercases of
+/// two languages share one corpus waits on hypercase#212.
+#[test]
+fn test_other_language_sections() {
+    run("TestOtherLanguageSections", || {
+        let mut s = sandbox("TestOtherLanguageSections", "check-gaps");
+        let (lp, negative) = (
+            "testdata/script/loop.txtar",
+            "testdata/script/negative.txtar",
+        );
+        let (echo, looped) = (
+            TestId::new("echo", LANG.go),
+            InputId::perturbation("looped", LANG.go),
+        );
+        let (base, neg, doubled) = (
+            InputId::BASE,
+            InputId::variant("neg"),
+            InputId::variant("doubled"),
+        );
+        let go = [
+            (base.out(&echo, OUTCOME_FILE), "passed\n"),
+            (base.out(&echo, "values.txt"), "A1 one\n"),
+            (neg.out(&echo, OUTCOME_FILE), "failed\n"),
+            (looped.r#in("do/error"), "cycle: A1 -> A1\n"),
+            (looped.out(&echo, OUTCOME_FILE), "failed\nreads circular\n"),
+        ];
+        s.edit(
+            lp,
+            "sections the Go hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Rust one's, and gaps lines that name them",
+            |a| {
+                for (name, data) in &go {
+                    set(&name.to_string(), data)(a);
+                }
+                set(
+                    &neg.section(archive::GAPS).to_string(),
+                    &format!(
+                        "{} A negative number is valid, and evaluates to itself. Waits on sheets#3.\n{echo} A negative number is valid, and evaluates to itself. Waits on sheets#3.\n",
+                        rust_test("echo")
+                    ),
+                )(a);
+                set(
+                    &base.section(archive::GAPS).to_string(),
+                    &format!(
+                        "{} {} A cycle's error starts with the cell where it starts. Waits on sheets#4.\n{looped} {echo} A cycle's error starts with the cell where it starts. Waits on sheets#4.\n",
+                        InputId::perturbation("looped", LANG.rust),
+                        rust_test("echo")
+                    ),
+                )(a);
+                *a = a.place();
+            },
+        );
+        s.edit(
+            negative,
+            "a variant that keeps the base's failure, and lines of Go's echo, a variant/* line among them",
+            |a| {
+                set(
+                    &base.section(archive::GAPS).to_string(),
+                    &format!(
+                        "{} A negative number is valid, and evaluates to itself. Waits on sheets#3.\n{echo} A negative number is valid, and evaluates to itself. Waits on sheets#3.\nvariant/* {echo} A negative number beside a formula is valid. Waits on sheets#3.\n",
+                        rust_test("echo")
+                    ),
+                )(a);
+                set(
+                    &doubled.section(archive::ABOUT).to_string(),
+                    "B1 doubles A1, and the code errs on A1 as on the base.\n",
+                )(a);
+                set(&doubled.r#in("do/out/b.txt").to_string(), "b1 is twice a1\n")(a);
+                *a = a.place();
+            },
+        );
+        let (loop_edited, negative_edited) = (s.read(lp), s.read(negative));
+        let r = s.update("check-gaps", &[]);
+        s.fails(&r, &[]);
+        s.same(lp, &loop_edited);
+        s.same(negative, &negative_edited);
+        let r = s.normal("check-gaps", &[]);
+        s.fails(&r, &[]);
         s.done();
     });
 }
@@ -1433,7 +1553,7 @@ fn test_check_paths() {
         s.passes(&r);
         let (reg, findings) = ("testdata/hypercase.json", "testdata/checks/paths.txt");
         s.cat(findings);
-        let want = "grid format: through grid-parse\ngrid grid-parse: through no converter\nscript format: through parse\nscript parse: through no converter\n";
+        let want = "grid format/rust: through grid-parse/rust\ngrid grid-parse/rust: through no converter\nscript format/rust: through parse/rust\nscript parse/rust: through no converter\n";
         let got = text(s.read(findings));
         if got != want {
             s.error(format!("the cases' paths are\n{got}\nwant\n{want}"));
@@ -1478,7 +1598,7 @@ fn test_check_paths() {
                 "testdata/hypercase.json differs from what the package registers (-committed +registered):",
                 "-             \"grid-parse\"\n+             \"parse\"",
                 "testdata/checks/paths.txt, the corpus check paths's findings, differs (-golden +got):",
-                "- script format: through parse\n+ script format: grid-parse has no case of script/a\n+ script format: through grid-parse",
+                "- script format/rust: through parse/rust\n+ script format/rust: grid-parse/rust has no case of script/a\n+ script format/rust: through grid-parse/rust",
             ],
         );
         s.write(reg, &clean, "restore it");
@@ -1503,7 +1623,8 @@ fn test_check_path_gaps() {
                 .iter()
                 .map(|c| {
                     format!(
-                        "{c} The script is one {c} should treat otherwise. Waits on sheets#5.\n"
+                        "{} The script is one {c} should treat otherwise. Waits on sheets#5.\n",
+                        rust_test(c)
                     )
                 })
                 .collect();
@@ -1529,12 +1650,12 @@ fn test_check_path_gaps() {
         let findings = "testdata/checks/page.txt";
         s.cat(findings);
         let want = "script/fine: shown\n\
-            script/gapped-both: left out, built through the known gaps of resolve, parse\n\
+            script/gapped-both: left out, built through the known gaps of resolve/rust, parse/rust\n\
             script/gapped-calc: shown\n\
             script/gapped-evaluate: left out, a known gap\n\
             script/gapped-format: shown\n\
-            script/gapped-parse: left out, built through the known gaps of parse\n\
-            script/gapped-resolve: left out, built through the known gaps of resolve\n\
+            script/gapped-parse: left out, built through the known gaps of parse/rust\n\
+            script/gapped-resolve: left out, built through the known gaps of resolve/rust\n\
             script/noisy: shown\n";
         let got = text(s.read(findings));
         if got != want {

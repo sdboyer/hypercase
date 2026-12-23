@@ -7,10 +7,12 @@ use jenny::fs::{Fs, Step, walk_dir};
 use jenny::quote::quote;
 
 use super::{DECLINED, InputId, check_declined, split_input};
+use crate::archive::TestId;
 use crate::archive::{
     Archive, Section, Statement, hand_written, parse, parse_gaps, parse_gaps_in, placed,
 };
 use crate::internal::testutil::test_fs;
+use crate::toolchain::LANG;
 
 /// The walkthrough's twice.txtar at step 7, in place. Go:
 /// twiceWithVariants.
@@ -22,8 +24,8 @@ const TWICE_WITH_VARIANTS: &str = "A1 is twice B1.
 -- properties --
 anti circular
 -- gaps --
-perturbation/renamed evaluate A2 prints as 6.0. Waits on sheets#9.
--- out/evaluate/values.txt --
+perturbation/renamed/go evaluate/go A2 prints as 6.0. Waits on sheets#9.
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
 -- variant/cycle/about --
@@ -35,7 +37,7 @@ circular
 anti first-row-empty
 -- variant/cycle/in/sheet/B1 --
 =A1
--- variant/cycle/out/resolve/error.txt --
+-- variant/cycle/out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
 -- variant/missing/about --
 B1 is gone, so A1 refers to a cell that doesn't exist.
@@ -43,20 +45,20 @@ B1 is gone, so A1 refers to a cell that doesn't exist.
 dangling
 -- variant/missing/delete --
 sheet/B1
--- variant/missing/out/resolve/error.txt --
+-- variant/missing/out/resolve/go/error.txt --
 A1: B1 doesn't exist
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
--- perturbation/renamed/in/sheet/A2 --
+-- perturbation/renamed/go/in/sheet/A2 --
 =B2*2
--- perturbation/renamed/in/sheet/B2 --
+-- perturbation/renamed/go/in/sheet/B2 --
 3
--- perturbation/renamed/delete --
+-- perturbation/renamed/go/delete --
 sheet/A1
 sheet/B1
--- perturbation/renamed/out/evaluate/values.txt --
+-- perturbation/renamed/go/out/evaluate/go/values.txt --
 A2 6
 B2 3
 ";
@@ -86,8 +88,8 @@ fn test_variants_well_formed() {
         [
             "variant/cycle",
             "variant/missing",
-            "perturbation/looped",
-            "perturbation/renamed"
+            "perturbation/looped/go",
+            "perturbation/renamed/go"
         ],
         "the variants"
     );
@@ -117,14 +119,14 @@ fn test_variants_well_formed() {
     let gaps = checked.gaps();
     assert!(
         gaps.len() == 1
-            && gaps[0].perturbation == "renamed"
-            && gaps[0].test == "evaluate"
+            && gaps[0].perturbation == InputId::perturbation("renamed", LANG.go)
+            && gaps[0].test == TestId::new("evaluate", LANG.go)
             && gaps[0].text == b"A2 prints as 6.0. Waits on sheets#9.",
         "the base's gaps are {gaps:?}"
     );
     assert_eq!(
         gaps[0].case(),
-        "perturbation/renamed evaluate",
+        "perturbation/renamed/go evaluate/go",
         "the gap's case"
     );
 
@@ -135,11 +137,11 @@ fn test_variants_well_formed() {
         ),
         ("variant/missing", BTreeMap::from([("sheet/A1", "=B1*2\n")])),
         (
-            "perturbation/looped",
+            "perturbation/looped/go",
             BTreeMap::from([("sheet/A1", "=A1\n"), ("sheet/B1", "3\n")]),
         ),
         (
-            "perturbation/renamed",
+            "perturbation/renamed/go",
             BTreeMap::from([("sheet/A2", "=B2*2\n"), ("sheet/B2", "3\n")]),
         ),
     ]);
@@ -199,7 +201,7 @@ fn test_variants_well_formed() {
         ("sheet/A1".to_owned(), b"=B1*2\n".to_vec()),
         ("sheet/B1".to_owned(), b"3\n".to_vec()),
     ]);
-    let got = base.variant_sections(&InputId::perturbation("same"), &same);
+    let got = base.variant_sections(&InputId::perturbation("same", LANG.go), &same);
     assert!(
         got.is_empty(),
         "a view equal to the base's gives sections {got:?}"
@@ -219,11 +221,15 @@ fn test_split_input() {
         ),
         ("variant/cycle/about", InputId::variant("cycle"), "about"),
         (
-            "perturbation/looped/delete",
-            InputId::perturbation("looped"),
+            "perturbation/looped/go/delete",
+            InputId::perturbation("looped", LANG.go),
             "delete",
         ),
-        ("perturbation/looped", InputId::perturbation("looped"), ""),
+        (
+            "perturbation/looped/go",
+            InputId::perturbation("looped", LANG.go),
+            "",
+        ),
         ("variant", InputId::variant(""), ""),
     ] {
         assert_eq!(
@@ -242,25 +248,25 @@ fn test_hand_written() {
         ("flaws", true),
         ("properties", true),
         ("gaps", true),
-        ("out/calc/values.txt", false),
-        ("via/parse/sheet/sheet.json", false),
+        ("out/calc/go/values.txt", false),
+        ("via/parse/go/sheet/sheet.json", false),
         ("variant/cycle/about", true),
         ("variant/cycle/in/sheet/B1", true),
         ("variant/cycle/delete", true),
         ("variant/cycle/flaws", true),
         ("variant/cycle/properties", true),
         ("variant/cycle/gaps", true),
-        ("variant/cycle/out/calc/x", false),
-        ("variant/cycle/via/parse/sheet/x", false),
-        ("perturbation/looped/in/sheet/A1", false),
-        ("perturbation/looped/delete", false),
-        ("perturbation/looped/declined", false),
-        ("perturbation/looped/out/calc/x", false),
-        ("perturbation/looped/via/parse/s/x", false),
+        ("variant/cycle/out/calc/go/x", false),
+        ("variant/cycle/via/parse/go/sheet/x", false),
+        ("perturbation/looped/go/in/sheet/A1", false),
+        ("perturbation/looped/go/delete", false),
+        ("perturbation/looped/go/declined", false),
+        ("perturbation/looped/go/out/calc/go/x", false),
+        ("perturbation/looped/go/via/parse/go/s/x", false),
         // A name the grammar refuses is no section's of an archive the
         // check passes.
-        ("perturbation/looped/anything/odd", false),
-        ("via/parse/sheet.json", false),
+        ("perturbation/looped/go/anything/odd", false),
+        ("via/parse/go/sheet.json", false),
         ("in/sheet.json", false),
     ] {
         assert_eq!(hand_written(name), want, "hand_written({name:?})");
@@ -299,9 +305,9 @@ fn test_variant_problems() {
         ),
         (
             "unknown perturbation section",
-            "-- perturbation/looped/about --\nx\n",
+            "-- perturbation/looped/go/about --\nx\n",
             &[
-                "perturbation/looped/about: about is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written",
+                "perturbation/looped/go/about: about is not one of a perturbation's sections: in, delete, declined, via and out, none of them hand-written",
             ],
         ),
         // A perturbation's declined section says why it declines the base,
@@ -310,33 +316,33 @@ fn test_variant_problems() {
         // what else the variant holds beside it, are no problem of form.
         (
             "perturbation declined",
-            "-- perturbation/looped/declined --\nthe first cell already refers to itself\n",
+            "-- perturbation/looped/go/declined --\nthe first cell already refers to itself\n",
             &[],
         ),
         (
             "perturbation declined, two lines",
-            "-- perturbation/looped/declined --\na\nb\n",
+            "-- perturbation/looped/go/declined --\na\nb\n",
             &[],
         ),
         (
             "perturbation declined, empty",
-            "-- perturbation/looped/declined --\n",
+            "-- perturbation/looped/go/declined --\n",
             &[],
         ),
         (
             "perturbation declined beside inputs",
-            "-- perturbation/looped/in/sheet/A1 --\n=A1\n-- perturbation/looped/declined --\nx\n",
+            "-- perturbation/looped/go/in/sheet/A1 --\n=A1\n-- perturbation/looped/go/declined --\nx\n",
             &[],
         ),
         (
             "declined below",
-            "-- perturbation/looped/declined/x --\nx\n",
-            &["perturbation/looped/declined/x: declined is one section, with nothing below it"],
+            "-- perturbation/looped/go/declined/x --\nx\n",
+            &["perturbation/looped/go/declined/x: declined is one section, with nothing below it"],
         ),
         (
             "delete below",
-            "-- perturbation/looped/delete/x --\nx\n",
-            &["perturbation/looped/delete/x: delete is one section, with nothing below it"],
+            "-- perturbation/looped/go/delete/x --\nx\n",
+            &["perturbation/looped/go/delete/x: delete is one section, with nothing below it"],
         ),
         (
             "variant declined",
@@ -345,16 +351,18 @@ fn test_variant_problems() {
         ),
         (
             "perturbation flaws",
-            "-- perturbation/looped/flaws --\ncircular\n",
-            &["perturbation/looped/flaws: flaws is not one of a perturbation's sections"],
+            "-- perturbation/looped/go/flaws --\ncircular\n",
+            &["perturbation/looped/go/flaws: flaws is not one of a perturbation's sections"],
         ),
         // A perturbation gives its variant no properties, and states none
         // for it: the variant is classified by a hypothesis's predicate
         // alone.
         (
             "perturbation properties",
-            "-- perturbation/looped/properties --\ncircular\n",
-            &["perturbation/looped/properties: properties is not one of a perturbation's sections"],
+            "-- perturbation/looped/go/properties --\ncircular\n",
+            &[
+                "perturbation/looped/go/properties: properties is not one of a perturbation's sections",
+            ],
         ),
         (
             "properties below",
@@ -384,52 +392,54 @@ fn test_variant_problems() {
         // none of it is checked against the base's.
         (
             "via",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/sheet/x --\nx\n",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/go/sheet/x --\nx\n",
             &[],
         ),
         (
             "perturbation via",
-            "-- perturbation/looped/via/parse/sheet/x --\nx\n",
+            "-- perturbation/looped/go/via/parse/go/sheet/x --\nx\n",
             &[],
         ),
         (
             "via with no converter",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/x --\nx\n",
             &[
-                "variant/cycle/via/x: a product belongs under its converter, as variant/cycle/via/<converter>/<tree>/<file>",
+                "variant/cycle/via/x: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>",
             ],
         ),
         (
             "bare via",
             "-- via --\nx\n",
-            &["via: a product belongs under its converter, as via/<converter>/<tree>/<file>"],
+            &[
+                "via: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>",
+            ],
         ),
         (
             "variant's bare via",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via --\nx\n",
             &[
-                "variant/cycle/via: a product belongs under its converter, as variant/cycle/via/<converter>/<tree>/<file>",
+                "variant/cycle/via: a product belongs under its converter and the language of the hypercase that ran it, as variant/cycle/via/<converter>/<lang>/<tree>/<file>",
             ],
         ),
         (
             "via with no tree",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/x --\nx\n",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/go/x --\nx\n",
             &[
-                "variant/cycle/via/parse/x: a product's file belongs in a tree, as variant/cycle/via/parse/<tree>/<file>",
+                "variant/cycle/via/parse/go/x: a product's file belongs in a tree, as variant/cycle/via/parse/go/<tree>/<file>",
             ],
         ),
         (
             "perturbation via with no tree",
-            "-- perturbation/looped/via/parse/x --\nx\n",
+            "-- perturbation/looped/go/via/parse/go/x --\nx\n",
             &[
-                "perturbation/looped/via/parse/x: a product's file belongs in a tree, as perturbation/looped/via/parse/<tree>/<file>",
+                "perturbation/looped/go/via/parse/go/x: a product's file belongs in a tree, as perturbation/looped/go/via/parse/go/<tree>/<file>",
             ],
         ),
         (
             "via params",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/params/x --\nx\n",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/via/parse/go/params/x --\nx\n",
             &[
-                "variant/cycle/via/parse/params/x: the tree name params is reserved in every input view, a product's included",
+                "variant/cycle/via/parse/go/params/x: the tree name params is reserved in every input view, a product's included",
             ],
         ),
         (
@@ -446,7 +456,7 @@ fn test_variant_problems() {
             "output with no test",
             "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/x --\n1\n",
             &[
-                "variant/cycle/out/x: an output belongs under its test, as variant/cycle/out/<test>/<file>",
+                "variant/cycle/out/x: an output belongs under its test and the language of the hypercase that ran it, as variant/cycle/out/<test>/<lang>/<file>",
             ],
         ),
         (
@@ -461,9 +471,9 @@ fn test_variant_problems() {
         ),
         (
             "perturbation line in a variant's gaps",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped calc x. Waits on sheets#1.\n",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/gaps --\nperturbation/looped/go calc/go x. Waits on sheets#1.\n",
             &[
-                "variant/cycle/gaps, line 1: the line starts with perturbation/looped, and a hand-written variant's gaps mark its own cases",
+                "variant/cycle/gaps, line 1: the line starts with perturbation/looped/go, and a hand-written variant's gaps mark its own cases",
             ],
         ),
         (
@@ -508,32 +518,32 @@ fn test_variant_problems() {
         // hand leaves none of these a problem of form.
         (
             "perturbation equal view",
-            "-- perturbation/same/in/sheet/B1 --\n3\n",
+            "-- perturbation/same/go/in/sheet/B1 --\n3\n",
             &[],
         ),
         (
             "perturbation delete a missing path",
-            "-- perturbation/trim/in/sheet/A1 --\n1\n-- perturbation/trim/delete --\nsheet/C1\n",
+            "-- perturbation/trim/go/in/sheet/A1 --\n1\n-- perturbation/trim/go/delete --\nsheet/C1\n",
             &[],
         ),
         (
             "perturbation delete twice",
-            "-- perturbation/trim/delete --\nsheet/B1\nsheet/B1\n",
+            "-- perturbation/trim/go/delete --\nsheet/B1\nsheet/B1\n",
             &[],
         ),
         (
             "perturbation delete empty",
-            "-- perturbation/trim/in/sheet/A1 --\n1\n-- perturbation/trim/delete --\n",
+            "-- perturbation/trim/go/in/sheet/A1 --\n1\n-- perturbation/trim/go/delete --\n",
             &[],
         ),
         (
             "perturbation overlay and delete",
-            "-- perturbation/trim/in/sheet/B1 --\n=A1\n-- perturbation/trim/delete --\nsheet/B1\n",
+            "-- perturbation/trim/go/in/sheet/B1 --\n=A1\n-- perturbation/trim/go/delete --\nsheet/B1\n",
             &[],
         ),
         (
             "perturbation file below a base file",
-            "-- perturbation/deep/in/sheet/B1/x --\n1\n",
+            "-- perturbation/deep/go/in/sheet/B1/x --\n1\n",
             &[],
         ),
         (
@@ -557,14 +567,14 @@ fn test_variant_problems() {
         // outputs, which are orphans, not a problem of form.
         (
             "perturbation leftovers",
-            "-- perturbation/looped/out/calc/error.txt --\nx\n",
+            "-- perturbation/looped/go/out/calc/go/error.txt --\nx\n",
             &[],
         ),
         // Update-written sections between an input's hand-written ones don't
         // split it.
         (
             "variant around outputs",
-            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/x --\n1\n-- variant/cycle/flaws --\ncircular\n",
+            "-- variant/cycle/in/sheet/B1 --\n=A1\n-- variant/cycle/out/calc/go/x --\n1\n-- variant/cycle/flaws --\ncircular\n",
             &[],
         ),
     ];
@@ -599,7 +609,7 @@ fn test_variant_problems() {
 #[test]
 fn test_base_gaps_with_perturbations() {
     let (gaps, ps) = parse_gaps(
-        b"calc x. Waits on sheets#1.\nperturbation/looped calc y. Waits on sheets#2.\nperturbation/renamed calc z.\n",
+        b"calc/go x. Waits on sheets#1.\nperturbation/looped/go calc/go y. Waits on sheets#2.\nperturbation/renamed/rust calc/rust z.\n",
     );
     assert!(ps.is_empty(), "{ps:?}");
     let cases: Vec<String> = gaps
@@ -609,36 +619,52 @@ fn test_base_gaps_with_perturbations() {
     assert_eq!(
         cases,
         [
-            "calc: x. Waits on sheets#1.",
-            "perturbation/looped calc: y. Waits on sheets#2.",
-            "perturbation/renamed calc: z."
+            "calc/go: x. Waits on sheets#1.",
+            "perturbation/looped/go calc/go: y. Waits on sheets#2.",
+            "perturbation/renamed/rust calc/rust: z."
         ],
         "the cases"
     );
     for (data, want) in [
         (
-            "perturbation/looped calc x.\nperturbation/looped calc y.\n",
-            "gaps, line 2: lines 1 and 2 both mark the case of perturbation/looped calc",
+            "perturbation/looped/go calc/go x.\nperturbation/looped/go calc/go y.\n",
+            "gaps, line 2: lines 1 and 2 both mark the case of perturbation/looped/go calc/go",
         ),
         (
-            "perturbation/Looped calc x.\n",
-            r#"gaps, line 1: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name"#,
+            "perturbation/Looped/go calc/go x.\n",
+            r#"gaps, line 1: the line starts with "perturbation/Looped/go", which is not perturbation/<name>/<lang> for a perturbation's name"#,
         ),
         (
-            "perturbation/looped/ calc x.\n",
-            r#"gaps, line 1: the line starts with "perturbation/looped/", which is not perturbation/<name> for a perturbation's name"#,
+            "perturbation/looped/ calc/go x.\n",
+            r#"gaps, line 1: the line starts with "perturbation/looped/", which is not perturbation/<name>/<lang> for a perturbation's name"#,
         ),
         (
-            "perturbation/looped Calc x.\n",
-            r#"gaps, line 1: the line names perturbation/looped, then "Calc", which is not a test's name"#,
+            "perturbation/looped calc/go x.\n",
+            r#"gaps, line 1: the line starts with "perturbation/looped", which is not perturbation/<name>/<lang> for a perturbation's name"#,
         ),
         (
-            "perturbation/looped calc\n",
-            "gaps, line 1: the line names perturbation/looped calc and has no text",
+            "perturbation/looped/Go calc/go x.\n",
+            r#"gaps, line 1: the line starts with "perturbation/looped/Go", which is not perturbation/<name>/<lang> for a perturbation's name"#,
         ),
         (
-            "perturbation/looped\n",
-            r#"gaps, line 1: the line names perturbation/looped, then "", which is not a test's name"#,
+            "perturbation/looped/go Calc/go x.\n",
+            r#"gaps, line 1: the line names perturbation/looped/go, then "Calc/go", which is not a test: one is written <name>/<lang>"#,
+        ),
+        (
+            "perturbation/looped/go calc x.\n",
+            r#"gaps, line 1: the line names perturbation/looped/go, then "calc", which is not a test: one is written <name>/<lang>"#,
+        ),
+        (
+            "perturbation/looped/go calc/go\n",
+            "gaps, line 1: the line names perturbation/looped/go calc/go and has no text",
+        ),
+        (
+            "perturbation/looped/go\n",
+            r#"gaps, line 1: the line names perturbation/looped/go, then "", which is not a test: one is written <name>/<lang>"#,
+        ),
+        (
+            "perturbation/looped/rust calc/go x.\n",
+            "gaps, line 1: the line names perturbation/looped/rust, then calc/go, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is calc/rust",
         ),
     ] {
         let (_, ps) = parse_gaps(data.as_bytes());
@@ -648,7 +674,7 @@ fn test_base_gaps_with_perturbations() {
         );
     }
     // The base's cases and a perturbation's are distinct.
-    let (_, ps) = parse_gaps(b"calc x.\nperturbation/looped calc x.\n");
+    let (_, ps) = parse_gaps(b"calc/go x.\nperturbation/looped/go calc/go x.\n");
     assert!(
         ps.is_empty(),
         "a base line and a perturbation line for one test: {ps:?}"
@@ -662,7 +688,7 @@ fn test_base_gaps_with_perturbations() {
 #[test]
 fn test_base_gaps_with_variants() {
     let (gaps, ps) = parse_gaps(
-        b"variant/* calc x. Waits on sheets#1.\ncalc x. Waits on sheets#1.\nperturbation/looped calc y.\n",
+        b"variant/* calc/go x. Waits on sheets#1.\ncalc/go x. Waits on sheets#1.\nperturbation/looped/go calc/go y.\n",
     );
     assert!(ps.is_empty(), "{ps:?}");
     let got: Vec<String> = gaps
@@ -679,50 +705,56 @@ fn test_base_gaps_with_variants() {
     assert_eq!(
         got,
         [
-            "variant/* calc true: x. Waits on sheets#1.",
-            "calc false: x. Waits on sheets#1.",
-            "perturbation/looped calc false: y."
+            "variant/* calc/go true: x. Waits on sheets#1.",
+            "calc/go false: x. Waits on sheets#1.",
+            "perturbation/looped/go calc/go false: y."
         ],
         "the cases"
     );
     for (data, want) in [
         (
-            "variant/* calc x.\n",
-            "gaps, line 1: the line marks the case of calc in each hand-written variant whose failure is the base's, and no line marks the base's case of calc. Add the base's line, or remove this one",
+            "variant/* calc/go x.\n",
+            "gaps, line 1: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's case of calc/go. Add the base's line, or remove this one",
         ),
         (
-            "perturbation/looped calc y.\nvariant/* calc x.\n",
-            "gaps, line 2: the line marks the case of calc in each hand-written variant whose failure is the base's, and no line marks the base's case of calc",
+            "perturbation/looped/go calc/go y.\nvariant/* calc/go x.\n",
+            "gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's case of calc/go",
+        ),
+        // The base's line is a test in one language, and marks no other
+        // language's case.
+        (
+            "calc/rust x.\nvariant/* calc/go x.\n",
+            "gaps, line 2: the line marks the case of calc/go in each hand-written variant whose failure is the base's, and no line marks the base's case of calc/go",
         ),
         (
-            "calc x.\nvariant/* calc x.\nvariant/* calc y.\n",
-            "gaps, line 3: lines 2 and 3 are both variant/* calc",
+            "calc/go x.\nvariant/* calc/go x.\nvariant/* calc/go y.\n",
+            "gaps, line 3: lines 2 and 3 are both variant/* calc/go",
         ),
         (
-            "calc x.\nvariant/cycle calc x.\n",
+            "calc/go x.\nvariant/cycle calc/go x.\n",
             r#"gaps, line 2: the line starts with "variant/cycle", which is not variant/*: a hand-written variant's own gaps mark its cases"#,
         ),
         (
-            "calc x.\nvariant/* Calc x.\n",
-            r#"gaps, line 2: the line names variant/*, then "Calc", which is not a test's name"#,
+            "calc/go x.\nvariant/* Calc/go x.\n",
+            r#"gaps, line 2: the line names variant/*, then "Calc/go", which is not a test: one is written <name>/<lang>"#,
         ),
         (
-            "calc x.\nvariant/* calc\n",
-            "gaps, line 2: the line names variant/* calc and has no text",
+            "calc/go x.\nvariant/* calc/go\n",
+            "gaps, line 2: the line names variant/* calc/go and has no text",
         ),
         (
-            "calc x.\nvariant/*  calc x.\n",
-            r#"gaps, line 2: the line names variant/*, then "", which is not a test's name"#,
+            "calc/go x.\nvariant/*  calc/go x.\n",
+            r#"gaps, line 2: the line names variant/*, then "", which is not a test: one is written <name>/<lang>"#,
         ),
         // The base's line, with a problem of its own, is still the base's
         // line for the test.
         (
-            "calc  x.\nvariant/* calc x.\n",
-            "gaps, line 1: the test's name is followed by more than one space",
+            "calc/go  x.\nvariant/* calc/go x.\n",
+            "gaps, line 1: the test is followed by more than one space",
         ),
         (
-            "calc\nvariant/* calc x.\n",
-            "gaps, line 1: the line names calc and has no text",
+            "calc/go\nvariant/* calc/go x.\n",
+            "gaps, line 1: the line names calc/go and has no text",
         ),
     ] {
         let (_, ps) = parse_gaps(data.as_bytes());
@@ -733,13 +765,13 @@ fn test_base_gaps_with_variants() {
     }
     // Problems come in the order of their lines, the base's line's absence
     // among them.
-    let (_, ps) = parse_gaps(b"variant/* calc x.\nnope\n");
+    let (_, ps) = parse_gaps(b"variant/* calc/go x.\nnope\n");
     assert!(
         ps.len() == 2 && ps[0].line == 1 && ps[1].line == 2,
         "the problems are {ps:?}, want one on line 1, then one on line 2"
     );
     // A hand-written variant's gaps mark its own cases.
-    let (_, ps) = parse_gaps_in("variant/cycle/gaps", b"variant/* calc x.\n");
+    let (_, ps) = parse_gaps_in("variant/cycle/gaps", b"variant/* calc/go x.\n");
     let want = "variant/cycle/gaps, line 1: the line starts with variant/*, and a hand-written variant's gaps mark its own cases. A gap the base's hand-written variants share is a line of the base's gaps";
     assert!(
         ps.len() == 1 && ps[0].to_string() == want,
@@ -755,7 +787,7 @@ fn test_variant_descriptions() {
 -- variant/a/in/sheet/A1 --\n2\n\
 -- variant/b/about --\n\n-- variant/b/in/sheet/A1 --\n3\n\
 -- variant/c/about --\nnote: a key and a value.\n-- variant/c/in/sheet/A1 --\n4\n\
--- perturbation/t/in/sheet/A1 --\n5\n",
+-- perturbation/t/go/in/sheet/A1 --\n5\n",
     );
     if let Err(ps) = a.check() {
         panic!("{ps:?}");
@@ -803,8 +835,8 @@ fn test_place_variants() {
     );
     // A hand-written variant with only outputs left goes after those with
     // hand-written sections, by name.
-    let b = parse(b"An input.\n-- in/x/a --\n1\n-- variant/z/in/x/a --\n2\n-- variant/b/out/c/f --\n1\n-- variant/a/out/c/f --\n1\n-- out/c/f --\n0\n");
-    let want = "An input.\n-- in/x/a --\n1\n-- out/c/f --\n0\n-- variant/z/in/x/a --\n2\n-- variant/a/out/c/f --\n1\n-- variant/b/out/c/f --\n1\n";
+    let b = parse(b"An input.\n-- in/x/a --\n1\n-- variant/z/in/x/a --\n2\n-- variant/b/out/c/go/f --\n1\n-- variant/a/out/c/go/f --\n1\n-- out/c/go/f --\n0\n");
+    let want = "An input.\n-- in/x/a --\n1\n-- out/c/go/f --\n0\n-- variant/z/in/x/a --\n2\n-- variant/a/out/c/go/f --\n1\n-- variant/b/out/c/go/f --\n1\n";
     assert_eq!(
         String::from_utf8_lossy(&b.place().format()),
         want,
@@ -824,7 +856,7 @@ fn test_check_declined() {
         if check_declined(reason).is_err() {
             continue;
         }
-        let name = format!("perturbation/looped/{DECLINED}");
+        let name = format!("perturbation/looped/go/{DECLINED}");
         let line = [&reason[..], b"\n"].concat();
         let data = Archive {
             comment: b"An input.\n".to_vec(),

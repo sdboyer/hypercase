@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Text;
 use super::links::Linker;
 use super::load::{ClaimedTest, Snapshot};
-use crate::archive::InputKind;
+use crate::archive::{InputKind, TestId};
 use crate::internal::registry;
 
 /// Something a registry or an archive describes, with its description: at
@@ -24,16 +24,17 @@ pub struct Described {
 pub struct Corpus {
     /// Go: the embedded Described.
     pub described: Described,
-    /// By name.
+    /// By name, then language.
     pub tests: Vec<TestDescribed>,
-    /// Its corpus type's, by name.
+    /// Its corpus type's, by name, then language.
     pub perturbations: Vec<PerturbationDescribed>,
     /// The archives and hand-written variants only at A, by input, which no
     /// row of the matrix at B describes.
     pub inputs: Vec<Described>,
 }
 
-/// A test, with its output declarations and its classifier.
+/// A test, named `<name>/<lang>`, with its output declarations and its
+/// classifier.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TestDescribed {
     /// Go: the embedded Described.
@@ -59,7 +60,8 @@ pub struct OutputDescribed {
     pub positions: bool,
 }
 
-/// A perturbation, with the flaws it gives and keeps.
+/// A perturbation, as the registries of one language list it, named
+/// `<name>/<lang>`, with the flaws it gives and keeps.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PerturbationDescribed {
     /// Go: the embedded Described.
@@ -95,16 +97,16 @@ pub(super) fn describe(
             ..Corpus::default()
         };
 
-        for name in union(&a.tests_over(&dir), &b.tests_over(&dir)) {
-            let test_b = b.test(&dir, &name);
-            let test_a = a.test(&dir, &name);
+        for id in union(&a.tests_over(&dir), &b.tests_over(&dir)) {
+            let test_b = b.test(&dir, &id);
+            let test_a = a.test(&dir, &id);
             let (test, only_a) = match test_b {
                 Some(test) => (test, false),
                 None => (test_a.expect("a test at A or at B"), true),
             };
             let mut cd = TestDescribed {
                 described: Described {
-                    name: name.clone(),
+                    name: id.to_string(),
                     description: links.text(test.description.as_bytes()),
                     only_at_a: only_a,
                 },
@@ -160,12 +162,12 @@ pub(super) fn describe(
         let none = BTreeMap::new();
         let ta = a.perturbations.get(&dir).unwrap_or(&none);
         let tb = b.perturbations.get(&dir).unwrap_or(&none);
-        for name in union(ta, tb) {
-            let (s, only_a) = pick(tb.contains_key(&name));
-            let tr = &s.perturbations[&dir][&name];
+        for id in union(ta, tb) {
+            let (s, only_a) = pick(tb.contains_key(&id));
+            let tr = &s.perturbations[&dir][&id];
             c.perturbations.push(PerturbationDescribed {
                 described: Described {
-                    name,
+                    name: id.name_and_lang(),
                     description: links.text(tr.description.as_bytes()),
                     only_at_a: only_a,
                 },
@@ -215,39 +217,41 @@ impl Snapshot {
 
     /// The tests the registries claim over a corpus. Go:
     /// snapshot.testsOver.
-    pub(super) fn tests_over(&self, corpus: &str) -> BTreeSet<String> {
+    pub(super) fn tests_over(&self, corpus: &str) -> BTreeSet<TestId> {
         self.tests
             .iter()
             .filter(|(_, c)| c.corpora.contains(corpus))
-            .map(|(name, _)| name.clone())
+            .map(|(id, _)| id.clone())
             .collect()
     }
 }
 
-/// The keys of two maps or sets, sorted. Go: union, of two maps.
-fn union<'a, X, Y>(x: X, y: Y) -> Vec<String>
+/// The keys of two maps or sets, sorted by the keys' order. Go: union, of
+/// two maps, sorted by compare.
+fn union<'a, K, X, Y>(x: X, y: Y) -> Vec<K>
 where
-    X: Keys<'a>,
-    Y: Keys<'a>,
+    K: Ord + Clone + 'a,
+    X: Keys<'a, K>,
+    Y: Keys<'a, K>,
 {
-    let mut keys: BTreeSet<&str> = x.keys_of().collect();
+    let mut keys: BTreeSet<&K> = x.keys_of().collect();
     keys.extend(y.keys_of());
-    keys.into_iter().map(str::to_owned).collect()
+    keys.into_iter().cloned().collect()
 }
 
 /// What [`union`] takes the keys of.
-trait Keys<'a> {
-    fn keys_of(self) -> impl Iterator<Item = &'a str>;
+trait Keys<'a, K: 'a> {
+    fn keys_of(self) -> impl Iterator<Item = &'a K>;
 }
 
-impl<'a, V> Keys<'a> for &'a BTreeMap<String, V> {
-    fn keys_of(self) -> impl Iterator<Item = &'a str> {
-        self.keys().map(String::as_str)
+impl<'a, K, V> Keys<'a, K> for &'a BTreeMap<K, V> {
+    fn keys_of(self) -> impl Iterator<Item = &'a K> {
+        self.keys()
     }
 }
 
-impl<'a> Keys<'a> for &'a BTreeSet<String> {
-    fn keys_of(self) -> impl Iterator<Item = &'a str> {
-        self.iter().map(String::as_str)
+impl<'a, K> Keys<'a, K> for &'a BTreeSet<K> {
+    fn keys_of(self) -> impl Iterator<Item = &'a K> {
+        self.iter()
     }
 }

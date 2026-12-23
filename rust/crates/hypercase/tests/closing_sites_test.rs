@@ -2341,12 +2341,12 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: {section}, line {}, names {}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name. List the perturbation, or remove the line.",
+                "{rel}: {section}, line {}, names {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}. List the perturbation, or remove the line.",
                 "a gap naming no perturbation, in the root-package check",
             ),
             (
                 "error",
-                "{rel}: {section}, line {}, names {}, and no registry has a test of that name over the corpus {corpus}. Register the test, or remove the line.",
+                "{rel}: {section}, line {}, names {}, and no {} registry has a test named {} over the corpus {corpus}. Register the test, or remove the line.",
                 "a gap naming no test, in the root-package check",
             ),
             (

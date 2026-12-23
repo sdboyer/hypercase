@@ -545,6 +545,14 @@ fn git_stdin(g: &gittest::Repo, args: &[&str], input: &[u8]) -> String {
 /// TestStderr's subtests under the PATH its parent gave it, and names it.
 const CHILD: &str = "HYPERCASE_GITFS_STDERR";
 
+/// The variable that gives a subtest's process the directory its PATH
+/// starts with, where it writes its git wrapper.
+const WRAPPER_DIR: &str = "HYPERCASE_GITFS_WRAPPER_DIR";
+
+/// The variable that gives a subtest's process the real git, which its
+/// wrapper runs as $GIT.
+const REAL_GIT: &str = "HYPERCASE_GITFS_GIT";
+
 /// How long a subtest's process may run before the test gives up on it:
 /// longer than the minute the subtests that wait on a read give it.
 const CHILD_DEADLINE: Duration = Duration::from_secs(120);
@@ -559,19 +567,15 @@ struct StderrRepo {
 }
 
 /// Runs TestStderr's subtest `name` in a process of this test binary
-/// whose PATH has, first, a git that runs `script`, a shell script given
-/// the real git as $GIT, before git's arguments. Go: wrapGit and t.Run. Go
-/// sets PATH with t.Setenv; Rust's tests share one process, whose
-/// environment a test can't change without changing every other test's, so
-/// each subtest runs in a process of its own. Its failure is returned.
-fn run_wrapped(name: &str, script: &str, g: &StderrRepo) -> Option<String> {
+/// whose PATH has, first, a new directory, where that process writes its
+/// git wrapper before it runs the subtest, by [`wrap_git`]. Go: wrapGit
+/// and t.Run. Go sets PATH with t.Setenv; Rust's tests share one process,
+/// whose environment a test can't change without changing every other
+/// test's, so each subtest runs in a process of its own. Its failure is
+/// returned.
+fn run_wrapped(name: &str, g: &StderrRepo) -> Option<String> {
     let real = exec::look_path("git").unwrap_or_else(|err| panic!("{err}"));
     let dir = TempDir::new();
-    let body = format!("#!/bin/sh\nGIT='{real}'\n{script}");
-    let wrapper = jenny::fs::join(&[dir.0.as_str(), "git"]);
-    if let Err(err) = osfs::write_file(&wrapper, body.as_bytes(), FileMode(0o755)) {
-        panic!("{err}");
-    }
     let test = format!(
         "{}::test_stderr",
         module_path!().split_once("::").expect("a crate's module").1
@@ -582,6 +586,8 @@ fn run_wrapped(name: &str, script: &str, g: &StderrRepo) -> Option<String> {
         .args([test.as_str(), "--exact", "--test-threads=1", "--nocapture"])
         .env("PATH", path)
         .env(CHILD, name)
+        .env(WRAPPER_DIR, &dir.0)
+        .env(REAL_GIT, &real)
         .env("HYPERCASE_GITFS_DIR", &g.dir)
         .env("HYPERCASE_GITFS_C", &g.c)
         .env("HYPERCASE_GITFS_A", &g.a)
@@ -623,6 +629,27 @@ fn run_wrapped(name: &str, script: &str, g: &StderrRepo) -> Option<String> {
         None => Some(format!(
             "{name}: still running after {CHILD_DEADLINE:?}\nstdout:\n{out}\nstderr:\n{errs}"
         )),
+    }
+}
+
+/// Writes, as git in `dir`, the wrapper of TestStderr's subtest `name`: a
+/// shell script that runs the subtest's script, given `real`, the real
+/// git, as $GIT, before git's arguments. Go: wrapGit. The subtest's own
+/// process writes it, before it starts any process, as Go's subtest does.
+/// Linux refuses to run a file that any process holds open for writing,
+/// and a process started while the file is open holds it open until that
+/// process runs its own program: written by the test's process, where the
+/// other subtests' threads, and other tests, start processes at any time,
+/// the wrapper could be held open when the subtest runs git.
+fn wrap_git(dir: &str, real: &str, name: &str) {
+    let (_, script) = stderr_subtests()
+        .into_iter()
+        .find(|(n, _)| n == name)
+        .unwrap_or_else(|| panic!("no subtest named {name}"));
+    let body = format!("#!/bin/sh\nGIT='{real}'\n{script}");
+    let wrapper = jenny::fs::join(&[dir, "git"]);
+    if let Err(err) = osfs::write_file(&wrapper, body.as_bytes(), FileMode(0o755)) {
+        panic!("{err}");
     }
 }
 
@@ -742,13 +769,15 @@ exec \"$GIT\" \"$@\"
 #[test]
 fn test_stderr() {
     if let Some(name) = std::env::var_os(CHILD) {
+        let name = name.to_str().expect("a subtest's name");
+        wrap_git(&osfs::getenv(WRAPPER_DIR), &osfs::getenv(REAL_GIT), name);
         let g = StderrRepo {
             dir: osfs::getenv("HYPERCASE_GITFS_DIR"),
             c: osfs::getenv("HYPERCASE_GITFS_C"),
             a: osfs::getenv("HYPERCASE_GITFS_A"),
             b: osfs::getenv("HYPERCASE_GITFS_B"),
         };
-        stderr_subtest(name.to_str().expect("a subtest's name"), &g);
+        stderr_subtest(name, &g);
         return;
     }
     let g = gittest::Repo::new();
@@ -767,7 +796,7 @@ fn test_stderr() {
     let failures: Vec<String> = std::thread::scope(|s| {
         let running: Vec<_> = subtests
             .iter()
-            .map(|(name, script)| s.spawn(|| run_wrapped(name, script, &repo)))
+            .map(|(name, _)| s.spawn(|| run_wrapped(name, &repo)))
             .collect();
         running
             .into_iter()

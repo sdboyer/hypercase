@@ -5,38 +5,39 @@ use std::collections::BTreeMap;
 
 use crate::archive::{
     Archive, CheckedArchive, FAILURE_FILE, GAPS, Gap, InputId, InputKind, Member, OUT,
-    OUTCOME_FILE, Outcome, VIA, parse_gaps, parse_outcome, variants,
+    OUTCOME_FILE, Outcome, TestId, VIA, parse_gaps, parse_outcome, variants,
 };
 
-/// A case, named by its input and its test.
+/// A case, named by its input and its test, in the language of the
+/// hypercase that ran it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Case {
     pub input: InputId,
-    pub test: String,
+    pub test: TestId,
 }
 
 /// The case a section gives, by its member: that of a test's
-/// `out/<test>/…` or `via/<test>/…` in any input, or `None` when it gives
-/// none. Go: Of, returning `(Case, bool)`.
+/// `out/<test>/<lang>/…` or `via/<test>/<lang>/…` in any input, or `None`
+/// when it gives none. Go: Of, returning `(Case, bool)`.
 pub fn of(m: &Member) -> Option<Case> {
     if m.top() != OUT && m.top() != VIA {
         return None;
     }
     Some(Case {
         input: m.input().clone(),
-        test: m.test().to_owned(),
+        test: m.test().clone(),
     })
 }
 
 /// Whether a section, by its member, one that gives a case, is part of
-/// that case. An `out/<test>/…` is. A `via/<test>/…` is a file converter's
-/// product, part of the converter's case and of no other test's, so it is
-/// unless `file_converters` gives its test false. `file_converters` says,
-/// of the tests over the archive's corpus that the caller knows, which are
-/// file converters. A test it doesn't hold may be a file converter, so a
-/// `via/` of one is part of its case; an empty map, Go's nil, knows no
-/// test.
-pub fn part(m: &Member, file_converters: &BTreeMap<String, bool>) -> bool {
+/// that case. An `out/<test>/<lang>/…` is. A `via/<test>/<lang>/…` is a
+/// file converter's product, part of the converter's case and of no other
+/// test's, so it is unless `file_converters` gives its test false.
+/// `file_converters` says, of the tests over the archive's corpus that the
+/// caller knows, in each language, which are file converters. A test it
+/// doesn't hold may be a file converter, so a `via/` of one is part of its
+/// case; an empty map, Go's nil, knows no test.
+pub fn part(m: &Member, file_converters: &BTreeMap<TestId, bool>) -> bool {
     if m.top() != VIA {
         return true;
     }
@@ -93,8 +94,8 @@ pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Case, Mark> {
             test: g.test.clone(),
             ..Case::default()
         };
-        if !g.perturbation.is_empty() {
-            c.input = InputId::perturbation(&g.perturbation);
+        if !g.perturbation.is_base() {
+            c.input = g.perturbation.clone();
         }
         let input = c.input.clone();
         m.insert(
@@ -158,7 +159,7 @@ pub(crate) fn marks_of(a: &Archive) -> BTreeMap<Case, Mark> {
 /// it, where the input's own gaps don't and `want` is the base's failure.
 /// The run reads a case whose test didn't run the same way. Go:
 /// CommitsFailure.
-pub fn commits_failure(a: &Archive, input: &InputId, test: &str, want: &[u8]) -> bool {
+pub fn commits_failure(a: &Archive, input: &InputId, test: &TestId, want: &[u8]) -> bool {
     a.section(&input.out(test, FAILURE_FILE).to_string())
         .is_some_and(|got| got == want)
         && !commits_panic(a, input, test)
@@ -166,7 +167,7 @@ pub fn commits_failure(a: &Archive, input: &InputId, test: &str, want: &[u8]) ->
 
 /// Whether the input commits, for its case of `test`, an outcome that says
 /// panicked. Go: CommitsPanic.
-pub fn commits_panic(a: &Archive, input: &InputId, test: &str) -> bool {
+pub fn commits_panic(a: &Archive, input: &InputId, test: &TestId) -> bool {
     a.section(&input.out(test, OUTCOME_FILE).to_string())
         .is_some_and(|data| matches!(parse_outcome(data), Ok(Outcome::Panicked { .. })))
 }

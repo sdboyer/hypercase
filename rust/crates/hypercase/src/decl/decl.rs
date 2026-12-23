@@ -263,12 +263,12 @@ pub struct Type<T: CorpusType> {
     pub perturbations: Vec<Perturbation<T>>,
 }
 
-/// A perturbation makes a variant of an input from its base: one
-/// mechanical change, such as a cycle added, that makes a useful input from
-/// most bases of its corpus type. An update writes the variant's in/ files,
-/// under `perturbation/<name>/` in the base's archive, and every test runs
-/// on it. Where the perturbation declines the base, the update writes why
-/// instead, as `perturbation/<name>/declined`.
+/// A perturbation makes a variant of an input from its base: one mechanical
+/// change, such as a cycle added, that makes a useful input from most bases of
+/// its corpus type. An update writes the variant's in/ files, under
+/// `perturbation/<name>/<lang>/` in the base's archive, and every test runs on
+/// it. Where the perturbation declines the base, the update writes why instead,
+/// as `perturbation/<name>/<lang>/declined`.
 ///
 /// ```
 /// # use hypercase::archive::{Name, View};
@@ -311,7 +311,7 @@ pub struct Type<T: CorpusType> {
 /// ```
 pub struct Perturbation<T: CorpusType> {
     /// The perturbation's name, and that of its variant's sections,
-    /// `perturbation/<name>/`. Names are unique per corpus type.
+    /// `perturbation/<name>/<lang>/`. Names are unique per corpus type.
     pub name: Name,
     /// What the perturbation changes. It is required, and it is the
     /// description of each variant the perturbation makes.
@@ -373,7 +373,7 @@ pub struct Property {
 }
 
 /// A declaration of a class of files a test writes under its directory,
-/// `out/<test>/`. Every file a case writes matches exactly one of its
+/// `out/<test>/<lang>/`. Every file a case writes matches exactly one of its
 /// test's declarations: each file it writes with
 /// [`T::write_file`](crate::T::write_file), and stdout.txt, stderr.txt and
 /// error.txt, which the framework writes for it.
@@ -389,7 +389,7 @@ pub struct Output {
     /// [`Inputs::Func`]; [`Inputs::All`]; or, for error.txt,
     /// [`Inputs::FromPositions`] or [`Inputs::All`]. It is required: a
     /// declaration that states none fails the run. The case's inputs file,
-    /// `out/<test>/inputs`, records what it gives for each file.
+    /// `out/<test>/<lang>/inputs`, records what it gives for each file.
     pub inputs: Option<Inputs>,
 }
 

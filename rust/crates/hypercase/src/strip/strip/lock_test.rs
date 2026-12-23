@@ -35,9 +35,9 @@ const TWICE: &str = "A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 accepted
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
 ";
@@ -125,7 +125,7 @@ fn test_lock_around_each_archive() {
         Ok(Err(err)) => problems.push(format!("B's lock: {err}")),
         Err(_) => problems.push("B never took the lock".to_owned()),
     }
-    let want = ["out/evaluate/outcome", "out/evaluate/values.txt"];
+    let want = ["out/evaluate/go/outcome", "out/evaluate/go/values.txt"];
     if r.removed != want {
         problems.push(format!(
             "archive removed {:?}, not {want:?}: it didn't read the archive as it was once the lock was held",

@@ -4,11 +4,11 @@
 //! hypercase organizes tests as a matrix of inputs × tests, from a table
 //! test up to claims about groups of cases.
 //!
-//! An input is an archive: one txtar file under `testdata/<corpus>/`
-//! holding the input's description, its in/ files, and the goldens of each
-//! of its cases under `out/<test>/` ([`archive`]). A test is a [`Suite`],
-//! which runs the code under test on an input, or a converter
-//! ([`Converter`], [`FileConverter`]), which turns one type into the next.
+//! An input is an archive: one txtar file under `testdata/<corpus>/` holding
+//! the input's description, its in/ files, and the goldens of each of its cases
+//! under `out/<test>/<lang>/` ([`archive`]). A test is a [`Suite`], which runs
+//! the code under test on an input, or a converter ([`Converter`],
+//! [`FileConverter`]), which turns one type into the next.
 //! A case is one input through one test, which judges it through its [`T`].
 //! A corpus test target registers what it declares in a [`Registration`]
 //! and passes it to [`main`], which runs one Rust test per case and

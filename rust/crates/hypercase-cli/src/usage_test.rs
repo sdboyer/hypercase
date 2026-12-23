@@ -246,7 +246,7 @@ fn test_markdown_usage() {
         &g,
         &[
             module(&[]),
-            module(&[("x", "An input.\n-- out/evaluate/outcome --\npassed\n")]),
+            module(&[("x", "An input.\n-- out/evaluate/go/outcome --\npassed\n")]),
         ],
     );
     const USAGE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>";
@@ -539,7 +539,6 @@ fn test_command_lines() {
 /// does --help before the command's name. The goldens record each
 /// command's.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_help() {
     let all: [&[&str]; 4] = [&[], &["report"], &["strip"], &["view"]];
     cases(all.into_iter().map(|words| {
@@ -621,7 +620,7 @@ fn test_repeated_flags() {
         &g,
         &[
             module(&[]),
-            module(&[("x", "An input.\n-- out/evaluate/outcome --\npassed\n")]),
+            module(&[("x", "An input.\n-- out/evaluate/go/outcome --\npassed\n")]),
         ],
     );
     let got = ok(
@@ -648,7 +647,7 @@ fn test_repeated_flags_view() {
         &g,
         &[
             module(&[]),
-            module(&[("x", "An input.\n-- out/evaluate/outcome --\npassed\n")]),
+            module(&[("x", "An input.\n-- out/evaluate/go/outcome --\npassed\n")]),
         ],
     );
     let got = ok(&g, "", &["view", "--base=", "--json"]);
@@ -793,7 +792,7 @@ fn test_missing_blob() {
         &g,
         &[
             module(&[]),
-            module(&[("x", "A case.\n-- out/calc/outcome --\npassed\n")]),
+            module(&[("x", "A case.\n-- out/calc/go/outcome --\npassed\n")]),
         ],
     );
     let hash = g
@@ -823,58 +822,58 @@ fn test_archive_form() {
     let table: &[(&str, &str, &str)] = &[
         (
             "empty",
-            "-- out/calc/outcome --\n-- out/calc/stdout.txt --\n1\n",
-            "out/calc/outcome: an outcome is lines, each ending with a newline, with no carriage return",
+            "-- out/calc/go/outcome --\n-- out/calc/go/stdout.txt --\n1\n",
+            "out/calc/go/outcome: an outcome is lines, each ending with a newline, with no carriage return",
         ),
         (
             "two states",
-            "-- out/calc/outcome --\npassed\npassed\n",
-            r#"out/calc/outcome: the outcome line "passed" is not one an outcome file holds: the state's line is followed by a line of codes, then a line of reads, each at most once"#,
+            "-- out/calc/go/outcome --\npassed\npassed\n",
+            r#"out/calc/go/outcome: the outcome line "passed" is not one an outcome file holds: the state's line is followed by a line of codes, then a line of reads, each at most once"#,
         ),
         (
             "no state",
-            "-- out/calc/outcome --\nfine\n",
-            r#"out/calc/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "fine""#,
+            "-- out/calc/go/outcome --\nfine\n",
+            r#"out/calc/go/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "fine""#,
         ),
         (
             "the word blocked, which no outcome states",
-            "-- out/calc/outcome --\nblocked parse\n",
-            r#"out/calc/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "blocked""#,
+            "-- out/calc/go/outcome --\nblocked parse\n",
+            r#"out/calc/go/outcome: an outcome starts with its state, one of passed, failed, panicked, stopped, skipped, not "blocked""#,
         ),
         (
             "panicked with detail",
-            "-- out/calc/outcome --\npanicked boom\n",
-            "out/calc/outcome: panicked has no detail",
+            "-- out/calc/go/outcome --\npanicked boom\n",
+            "out/calc/go/outcome: panicked has no detail",
         ),
         (
             "stopped at nothing",
-            "-- out/calc/outcome --\nstopped\n",
-            "out/calc/outcome: stopped is followed by the converter where converting stopped",
+            "-- out/calc/go/outcome --\nstopped\n",
+            "out/calc/go/outcome: stopped is followed by the converter where converting stopped",
         ),
         (
             "skipped for no reason",
-            "-- out/calc/outcome --\nskipped\n",
-            "out/calc/outcome: skipped is followed by the probe's reason",
+            "-- out/calc/go/outcome --\nskipped\n",
+            "out/calc/go/outcome: skipped is followed by the probe's reason",
         ),
         (
             "codes out of order",
-            "-- out/calc/outcome --\nfailed\ncodes S2 S1\n",
-            "out/calc/outcome: an outcome's codes are sorted byte by byte, each once, and S1 follows S2",
+            "-- out/calc/go/outcome --\nfailed\ncodes S2 S1\n",
+            "out/calc/go/outcome: an outcome's codes are sorted byte by byte, each once, and S1 follows S2",
         ),
         (
             "a detail with a space at its end",
-            "-- out/calc/outcome --\npassed div-zero \n",
-            r#"out/calc/outcome: "div-zero " can't be held in an outcome: it is one line, not empty, with no space at either end"#,
+            "-- out/calc/go/outcome --\npassed div-zero \n",
+            r#"out/calc/go/outcome: "div-zero " can't be held in an outcome: it is one line, not empty, with no space at either end"#,
         ),
         (
             "a variant's outcome",
-            "-- variant/v/out/calc/outcome --\npassed \n",
-            "variant/v/out/calc/outcome: ",
+            "-- variant/v/out/calc/go/outcome --\npassed \n",
+            "variant/v/out/calc/go/outcome: ",
         ),
         (
             "a section twice",
-            "-- out/calc/outcome --\npassed\n-- out/calc/outcome --\npassed\n",
-            "out/calc/outcome: the section appears twice",
+            "-- out/calc/go/outcome --\npassed\n-- out/calc/go/outcome --\npassed\n",
+            "out/calc/go/outcome: the section appears twice",
         ),
         (
             "a blank flaws line",
@@ -883,23 +882,23 @@ fn test_archive_form() {
         ),
         (
             "a gap with no text",
-            "-- gaps --\ncalc Waits on sheets#1.\nevaluate\n",
-            "gaps, line 2: the line names evaluate and has no text",
+            "-- gaps --\ncalc/go Waits on sheets#1.\nevaluate/go\n",
+            "gaps, line 2: the line names evaluate/go and has no text",
         ),
         (
             "two gaps for one case",
-            "-- gaps --\ncalc Waits on sheets#1.\ncalc Waits on sheets#2.\n",
-            "gaps, line 2: lines 1 and 2 both mark the case of calc",
+            "-- gaps --\ncalc/go Waits on sheets#1.\ncalc/go Waits on sheets#2.\n",
+            "gaps, line 2: lines 1 and 2 both mark the case of calc/go",
         ),
         (
             "a perturbation's gap with no test",
-            "-- gaps --\nperturbation/t Waits.\n",
-            r#"gaps, line 1: the line names perturbation/t, then "Waits.", which is not a test's name"#,
+            "-- gaps --\nperturbation/t/go Waits.\n",
+            r#"gaps, line 1: the line names perturbation/t/go, then "Waits.", which is not a test: one is written <name>/<lang>"#,
         ),
         (
             "a perturbation's line in a variant's gaps",
-            "-- variant/v/gaps --\nperturbation/t calc Waits.\n",
-            "variant/v/gaps, line 1: the line starts with perturbation/t, and a hand-written variant's gaps mark its own cases",
+            "-- variant/v/gaps --\nperturbation/t/go calc/go Waits.\n",
+            "variant/v/gaps, line 1: the line starts with perturbation/t/go, and a hand-written variant's gaps mark its own cases",
         ),
         (
             "a blank line in a variant's flaws",
@@ -925,4 +924,27 @@ fn test_archive_form() {
         });
         (name.to_owned(), f)
     }));
+}
+
+/// The usage the command's doc gives is each command's usage line, after
+/// the program's name, in the order the root lists them, so the doc says
+/// what the command takes. Go has no such test.
+#[test]
+fn test_doc_usage() {
+    let doc: Vec<&str> = include_str!("main.rs")
+        .lines()
+        .skip_while(|l| *l != "//! ```text")
+        .skip(1)
+        .take_while(|l| *l != "//! ```")
+        .map(|l| l.strip_prefix("//! ").unwrap_or(l))
+        .collect();
+    let want: Vec<String> = [
+        crate::REPORT.use_line,
+        crate::strip::STRIP.use_line,
+        crate::VIEW.use_line,
+    ]
+    .iter()
+    .map(|u| format!("hypercase {u}"))
+    .collect();
+    assert_eq!(doc, want, "the usage in main.rs's doc");
 }

@@ -603,30 +603,43 @@ fn hand_written(
     variant: &str,
 ) -> Result<VariantInput, jenny::Error> {
     let mut names = Vec::new();
-    let (mut perturbation, mut inputs) = (false, false);
+    // The variants of a perturbation of that name, one a language, in the
+    // order of their languages: those made, and those whose declined
+    // section, beside no inputs, records that the perturbation declines the
+    // base.
+    let (mut made, mut declined) = (Vec::new(), Vec::new());
     for v in a.variants() {
         if v.id == InputId::variant(variant) {
             return Ok(v);
         } else if v.id.kind() == Some(InputKind::Variant) {
             names.push(v.id.name().to_owned());
         } else if v.id.name() == variant {
-            (perturbation, inputs) = (true, v.inputs);
+            let at = v.id.section(DECLINED).to_string();
+            if a.archive().section(&at).is_some() && !v.inputs {
+                declined.push(at);
+            } else {
+                made.push(v.id.prefix());
+            }
         }
     }
-    let (hand, made) = (InputId::variant(variant), InputId::perturbation(variant));
-    let declined_at = made.section(DECLINED).to_string();
-    let declined = a.archive().section(&declined_at).is_some();
-    if perturbation && declined && !inputs {
-        return Err(jenny::Error::new(format!(
-            "{path} has no {}, and {declined_at} records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.",
-            hand.prefix()
-        )));
-    }
-    if perturbation {
+    let hand = InputId::variant(variant);
+    if !made.is_empty() {
         return Err(jenny::Error::new(format!(
             "{path} has no {}, only {}, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.",
             hand.prefix(),
-            made.prefix()
+            and_list(&made)
+        )));
+    }
+    if !declined.is_empty() {
+        let records = if declined.len() > 1 {
+            "record"
+        } else {
+            "records"
+        };
+        return Err(jenny::Error::new(format!(
+            "{path} has no {}, and {} {records} that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.",
+            hand.prefix(),
+            and_list(&declined)
         )));
     }
     if names.is_empty() {
@@ -856,6 +869,15 @@ fn same_file(a: &str, b: &str) -> bool {
         return false;
     };
     osfs::stat_id(b).is_ok_and(|(_, fb)| osfs::same_file(&fa, &fb))
+}
+
+/// Items, as a list in prose: "a", "a and b", "a, b and c". Go: andList.
+fn and_list(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [init @ .., last] => format!("{} and {last}", init.join(", ")),
+    }
 }
 
 #[cfg(test)]

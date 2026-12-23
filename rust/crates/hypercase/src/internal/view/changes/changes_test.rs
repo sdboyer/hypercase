@@ -2,8 +2,8 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use super::super::hypercase::hypercase_test::{
-    DIVIDE_A, EMPTY_A, LOOP_A, PRICES_A, WIDE_A, corpus, hypercase, input, kase, path, ranked, row,
-    section, sheets, strs, text, type_node,
+    DIVIDE_A, EMPTY_A, LOOP_A, PRICES_A, WIDE_A, corpus, go_case, go_id, go_name, go_names,
+    go_test, hypercase, input, kase, path, ranked, row, section, sheets, strs, text, type_node,
 };
 use super::super::{
     Archive, BASE, CaseChange, Changes, HAND_VARIANT, InputOrder, KIND_APPEARED, KIND_BYTES,
@@ -72,7 +72,7 @@ fn test_compare_marks() {
             head: same,
             changes: ranked(KIND_BYTES, "sheet/loop", &["calc"]),
             archive: LOOP_A,
-            test: "calc",
+            test: "calc/go",
             cases: "sheet/loop",
             mark: MARK_FAILED,
             kinds: &[KIND_BYTES],
@@ -83,7 +83,7 @@ fn test_compare_marks() {
             head: same,
             changes: ranked(KIND_BYTES, "sheet/loop", &["format"]),
             archive: LOOP_A,
-            test: "format",
+            test: "format/go",
             cases: "sheet/loop",
             mark: MARK_FAILED,
             kinds: &[KIND_BYTES],
@@ -95,10 +95,14 @@ fn test_compare_marks() {
                 let c = &mut m.corpora[2].rows[2].cases[1];
                 (c.outcome, c.state) = ("failed".to_owned(), "failed".to_owned());
             },
-            changes: ranked(KIND_BYTES, "sheet/divide/perturbation/looped", &["resolve"]),
+            changes: ranked(
+                KIND_BYTES,
+                "sheet/divide/perturbation/looped/go",
+                &["resolve"],
+            ),
             archive: DIVIDE_A,
-            test: "resolve",
-            cases: "sheet/divide/perturbation/looped",
+            test: "resolve/go",
+            cases: "sheet/divide/perturbation/looped/go",
             mark: MARK_GAP,
             kinds: &[KIND_BYTES],
         },
@@ -108,12 +112,12 @@ fn test_compare_marks() {
             head: same,
             changes: ranked(
                 KIND_OUTCOME,
-                "sheet/divide/perturbation/looped",
+                "sheet/divide/perturbation/looped/go",
                 &["resolve"],
             ),
             archive: DIVIDE_A,
-            test: "resolve",
-            cases: "sheet/divide/perturbation/looped",
+            test: "resolve/go",
+            cases: "sheet/divide/perturbation/looped/go",
             mark: MARK_GAP,
             kinds: &[KIND_OUTCOME],
         },
@@ -123,8 +127,8 @@ fn test_compare_marks() {
             head: |m| gap(m, 2, 1, "resolve misses the cycle (#10)"),
             changes: Vec::new(),
             archive: DIVIDE_A,
-            test: "resolve",
-            cases: "sheet/divide/perturbation/looped",
+            test: "resolve/go",
+            cases: "sheet/divide/perturbation/looped/go",
             mark: MARK_PASSED,
             kinds: &[KIND_GAP],
         },
@@ -134,7 +138,7 @@ fn test_compare_marks() {
             head: |m| gap(m, 0, 0, "parse is slow (#11)"),
             changes: Vec::new(),
             archive: DIVIDE_A,
-            test: "parse",
+            test: "parse/go",
             cases: "sheet/divide",
             mark: MARK_GAP,
             kinds: &[KIND_GAP],
@@ -145,8 +149,8 @@ fn test_compare_marks() {
             head: |m| gap(m, 2, 1, ""),
             changes: Vec::new(),
             archive: DIVIDE_A,
-            test: "resolve",
-            cases: "sheet/divide/perturbation/looped",
+            test: "resolve/go",
+            cases: "sheet/divide/perturbation/looped/go",
             mark: MARK_GAP,
             kinds: &[KIND_GAP],
         },
@@ -156,7 +160,7 @@ fn test_compare_marks() {
             head: |m| m.corpora[1].rows[0].cases[2].gap = Text::default(),
             changes: Vec::new(),
             archive: WIDE_A,
-            test: "evaluate",
+            test: "evaluate/go",
             cases: "grid/wide",
             mark: MARK_GAP,
             kinds: &[KIND_GAP],
@@ -167,7 +171,7 @@ fn test_compare_marks() {
             head: same,
             changes: ranked(KIND_BYTES, "csv/prices", &["calc"]),
             archive: PRICES_A,
-            test: "calc",
+            test: "calc/go",
             cases: "csv/prices",
             mark: MARK_PASSED,
             kinds: &[KIND_BYTES],
@@ -181,7 +185,7 @@ fn test_compare_marks() {
             head: same,
             changes: ranked(KIND_BYTES, "csv/prices", &["calc"]),
             archive: PRICES_A,
-            test: "calc",
+            test: "calc/go",
             cases: "csv/prices",
             mark: MARK_PASSED,
             kinds: &[KIND_BYTES],
@@ -194,7 +198,7 @@ fn test_compare_marks() {
             },
             changes: ranked(KIND_DISAPPEARED, "sheet/loop", &["calc"]),
             archive: LOOP_A,
-            test: "calc",
+            test: "calc/go",
             cases: "sheet/loop",
             mark: MARK_PASSED,
             kinds: &[KIND_DISAPPEARED],
@@ -232,7 +236,7 @@ fn test_compare_kinds() {
         &head,
         &ranked(KIND_RANGES, "sheet/loop", &["calc"]),
     );
-    let m = member_of(&ch, LOOP_A, "calc", "sheet/loop");
+    let m = member_of(&ch, LOOP_A, "calc/go", "sheet/loop");
     let want = strs(&[KIND_RANGES, KIND_GAP]);
     assert!(
         m.is_some_and(|m| m.kinds == want),
@@ -241,9 +245,9 @@ fn test_compare_kinds() {
     // looped declined loop at the base, and runs on it at the head.
     let mut head = sheets();
     head.corpora[2].rows.push(row(
-        "sheet/loop/perturbation/looped",
+        "sheet/loop/perturbation/looped/go",
         LOOP_A,
-        "perturbation/looped/",
+        "perturbation/looped/go/",
         PERTURBATION_VARIANT,
         "looped",
         vec![],
@@ -251,7 +255,7 @@ fn test_compare_kinds() {
     ));
     head.archives[1].sections.truncate(1);
     let ch = compare(&sheets(), &head, &[]);
-    let m = member_of(&ch, LOOP_A, "calc", "sheet/loop/perturbation/looped");
+    let m = member_of(&ch, LOOP_A, "calc/go", "sheet/loop/perturbation/looped/go");
     assert!(
         m.is_some_and(|m| m.kinds == strs(&[KIND_STANDING])),
         "looped under calc, ranked by no case: {m:?}, want standing changed"
@@ -259,9 +263,13 @@ fn test_compare_kinds() {
     let ch = compare(
         &sheets(),
         &head,
-        &ranked(KIND_APPEARED, "sheet/loop/perturbation/looped", &["calc"]),
+        &ranked(
+            KIND_APPEARED,
+            "sheet/loop/perturbation/looped/go",
+            &["calc"],
+        ),
     );
-    let m = member_of(&ch, LOOP_A, "calc", "sheet/loop/perturbation/looped");
+    let m = member_of(&ch, LOOP_A, "calc/go", "sheet/loop/perturbation/looped/go");
     assert!(
         m.is_some_and(|m| m.kinds == strs(&[KIND_APPEARED])),
         "looped under calc, its case appeared: {m:?}, want appeared alone"
@@ -279,7 +287,7 @@ fn order_changes() -> Vec<CaseChange> {
         ranked(KIND_BYTES, "sheet/loop", &["calc"]),
         ranked(
             KIND_OUTCOME,
-            "sheet/divide/perturbation/looped",
+            "sheet/divide/perturbation/looped/go",
             &["resolve"],
         ),
     ]
@@ -298,24 +306,24 @@ fn test_compare_order() {
         .map(|h| [h.archive.as_str(), &h.test, &h.mark, &h.kind])
         .collect();
     let want = vec![
-        [LOOP_A, "calc", MARK_FAILED, KIND_BYTES],
-        [DIVIDE_A, "resolve", MARK_GAP, KIND_OUTCOME],
-        [DIVIDE_A, "parse", MARK_PASSED, KIND_OUTCOME],
-        [PRICES_A, "calc", MARK_PASSED, KIND_BYTES],
-        [DIVIDE_A, "calc", MARK_PASSED, KIND_BYTES],
+        [LOOP_A, "calc/go", MARK_FAILED, KIND_BYTES],
+        [DIVIDE_A, "resolve/go", MARK_GAP, KIND_OUTCOME],
+        [DIVIDE_A, "parse/go", MARK_PASSED, KIND_OUTCOME],
+        [PRICES_A, "calc/go", MARK_PASSED, KIND_BYTES],
+        [DIVIDE_A, "calc/go", MARK_PASSED, KIND_BYTES],
     ];
     assert_eq!(got, want, "hypercases");
     // divide × calc's most significant member is its new known gap.
     let changes = [
         ranked(KIND_BYTES, "sheet/divide", &["calc"]),
-        ranked(KIND_BYTES, "sheet/divide/perturbation/looped", &["calc"]),
+        ranked(KIND_BYTES, "sheet/divide/perturbation/looped/go", &["calc"]),
     ]
     .concat();
     let mut head = sheets();
     head.corpora[2].rows[2].cases[2].gap = text("calc misses the cycle (#13)");
     head.corpora[2].rows[2].cases[2].known_gap = true;
     for h in compare(&sheets(), &head, &changes).hypercases {
-        if h.archive == DIVIDE_A && h.test == "calc" {
+        if h.archive == DIVIDE_A && h.test == "calc/go" {
             assert!(
                 h.mark == MARK_GAP && h.kind == KIND_BYTES,
                 "divide × calc marked {}, of kind {}, want {MARK_GAP}, {KIND_BYTES}",
@@ -355,7 +363,7 @@ fn test_compare_summary() {
     head.corpora[2].rows[0].cases[1] = kase("resolve", "stopped", "parse");
     base.corpora[2].rows.remove(2);
     base.archives[0].sections.push(section(
-        "perturbation/looped/declined",
+        "perturbation/looped/go/declined",
         "A1 already refers to itself\n",
     ));
     let changes = [
@@ -368,7 +376,7 @@ fn test_compare_summary() {
         ),
         ranked(
             KIND_APPEARED,
-            "sheet/divide/perturbation/looped",
+            "sheet/divide/perturbation/looped/go",
             &["resolve"],
         ),
     ]
@@ -377,7 +385,7 @@ fn test_compare_summary() {
     let h = ch
         .hypercases
         .iter()
-        .find(|h| h.archive == DIVIDE_A && h.test == "resolve")
+        .find(|h| h.archive == DIVIDE_A && h.test == "resolve/go")
         .expect("divide × resolve has a change");
     // looped's gap, which marks its case at the head, is new.
     let want = vec![
@@ -403,7 +411,7 @@ fn test_compare_summary() {
 fn test_compare_counts() {
     let changes = [
         order_changes(),
-        ranked(KIND_BYTES, "sheet/divide/perturbation/looped", &["calc"]),
+        ranked(KIND_BYTES, "sheet/divide/perturbation/looped/go", &["calc"]),
         ranked(KIND_BYTES, "csv/prices", &["parse"]),
     ]
     .concat();
@@ -521,17 +529,17 @@ fn test_compare_layout() {
     ]);
     assert_eq!(rows, want, "rows");
     let (calc, parse, resolve) = (
-        format!("calc {MARK_FAILED}"),
-        format!("parse {MARK_PASSED}"),
-        format!("resolve {MARK_GAP}"),
+        format!("calc/go {MARK_FAILED}"),
+        format!("parse/go {MARK_PASSED}"),
+        format!("resolve/go {MARK_GAP}"),
     );
     let want = lists(&[
         &["Sheet", MARK_FAILED, &calc, &parse],
-        &["Parsed", MARK_GAP, &resolve, "format "],
-        &["CSV", "", "import "],
-        &["raw:grid", "", "count "],
-        &["Grid", "", "gridparse "],
-        &["Graph", "", "evaluate "],
+        &["Parsed", MARK_GAP, &resolve, "format/go "],
+        &["CSV", "", "import/go "],
+        &["raw:grid", "", "count/go "],
+        &["Grid", "", "gridparse/go "],
+        &["Graph", "", "evaluate/go "],
     ]);
     assert_eq!(tests, want, "groups of tests");
     assert_eq!(
@@ -560,7 +568,7 @@ fn test_compare_layout() {
     // divide's looped, a known gap under resolve, comes before its base, met
     // under parse and calc.
     let divide = &ch.rows[0].inputs[1];
-    let want = strs(&["sheet/divide/perturbation/looped", "sheet/divide"]);
+    let want = strs(&["sheet/divide/perturbation/looped/go", "sheet/divide"]);
     let rest = input(&new_matrix(&sheets()), DIVIDE_A).variants.len() - 2;
     assert!(
         divide.variants == want && divide.unchanged == rest,
@@ -581,14 +589,14 @@ fn test_compare_layout() {
         &sheets(),
         &sheets(),
         &[
-            ranked(KIND_BYTES, "sheet/divide/perturbation/looped", &["calc"]),
+            ranked(KIND_BYTES, "sheet/divide/perturbation/looped/go", &["calc"]),
             ranked(KIND_BYTES, "sheet/divide", &["parse"]),
         ]
         .concat(),
     );
     assert_eq!(
         divide_variants(&tie),
-        strs(&["sheet/divide", "sheet/divide/perturbation/looped"]),
+        strs(&["sheet/divide", "sheet/divide/perturbation/looped/go"]),
         "divide's variants of one kind and mark"
     );
     // A variant ranks by its most significant change, though it is a less
@@ -602,11 +610,15 @@ fn test_compare_layout() {
         &head,
         &[
             ranked(KIND_BYTES, "sheet/divide/variant/broken", &["calc"]),
-            ranked(KIND_RANGES, "sheet/divide/perturbation/looped", &["calc"]),
+            ranked(
+                KIND_RANGES,
+                "sheet/divide/perturbation/looped/go",
+                &["calc"],
+            ),
             ranked(KIND_BYTES, "sheet/divide", &["calc"]),
             ranked(
                 KIND_OUTCOME,
-                "sheet/divide/perturbation/looped",
+                "sheet/divide/perturbation/looped/go",
                 &["resolve"],
             ),
         ]
@@ -616,7 +628,7 @@ fn test_compare_layout() {
         divide_variants(&most),
         strs(&[
             "sheet/divide/variant/broken",
-            "sheet/divide/perturbation/looped",
+            "sheet/divide/perturbation/looped/go",
             "sheet/divide"
         ]),
         "divide's variants"
@@ -684,7 +696,7 @@ fn without(mut m: Model) -> Model {
     m.corpora[2].perturbations.retain(|tr| tr.name != "renamed");
     m.archives[0]
         .sections
-        .retain(|s| s.name != "perturbation/renamed/declined");
+        .retain(|s| s.name != "perturbation/renamed/go/declined");
     m
 }
 
@@ -743,7 +755,7 @@ fn test_compare_layout_gone() {
     head.corpora = vec![head.corpora[0].clone(), head.corpora[2].clone()];
     head.corpora[1].rows.remove(1); // and divide's broken
     head.tests
-        .retain(|c| c.name != "count" && c.name != "gridparse");
+        .retain(|c| c.id != go_id("count") && c.id != go_id("gridparse"));
     let all = ["parse", "resolve", "calc", "format", "evaluate"];
     let changes = [
         ranked(KIND_DISAPPEARED, "sheet/divide/variant/broken", &all),
@@ -777,7 +789,7 @@ fn test_compare_layout_gone() {
     }
     let count: Option<&TestGroupOrder> = ch.test_groups.iter().rfind(|g| g.r#type == "raw:grid");
     let want = TestOrder {
-        name: "count".to_owned(),
+        name: "count/go".to_owned(),
         gone: true,
         mark: MARK_PASSED.to_owned(),
         kind: KIND_DISAPPEARED.to_owned(),
@@ -809,18 +821,18 @@ fn quiet() -> Model {
     let at = m
         .tests
         .iter()
-        .position(|c| c.name == "parse")
+        .position(|c| c.id == go_id("parse"))
         .expect("a test parse");
     m.tests.insert(
         at,
-        Test {
+        go_test(Test {
             name: "lint".to_owned(),
             kind: SUITE.to_owned(),
             consumes: "Drafts".to_owned(),
             corpora: Some(strs(&["drafts"])),
             paths: Some(vec![path("drafts", &[])]),
             ..Test::default()
-        },
+        }),
     );
     m.corpora.extend([
         corpus(
@@ -872,7 +884,7 @@ fn test_compare_gone_quiet() {
     );
     let want = compare(&sheets(), &sheets(), &[]).unchanged;
     assert_eq!(ch.unchanged, want, "unchanged, want the head's alone");
-    let (todo, lint) = laid_out(&ch, TODO_A, "lint");
+    let (todo, lint) = laid_out(&ch, TODO_A, "lint/go");
     assert!(
         todo.is_some_and(|i| i.gone && !i.new && i.mark.is_empty()),
         "todo {todo:?}, want it laid out, gone, with no change"
@@ -898,12 +910,12 @@ fn test_compare_new_quiet() {
     let want = compare(&sheets(), &sheets(), &[]).unchanged;
     assert_eq!(ch.unchanged, want, "unchanged, want the base's alone");
     assert!(
-        ch.new_inputs == strs(&[TODO_A]) && ch.new_tests == strs(&["lint"]),
+        ch.new_inputs == strs(&[TODO_A]) && ch.new_tests == strs(&["lint/go"]),
         "new inputs {:?} and tests {:?}, want [{TODO_A}] and [lint]",
         ch.new_inputs,
         ch.new_tests
     );
-    let (todo, lint) = laid_out(&ch, TODO_A, "lint");
+    let (todo, lint) = laid_out(&ch, TODO_A, "lint/go");
     assert!(
         todo.is_some_and(|i| i.new && !i.gone && i.mark.is_empty()),
         "todo {todo:?}, want it laid out, new, with no change"
@@ -917,8 +929,46 @@ fn test_compare_new_quiet() {
         assert_eq!(io.new, io.archive == TODO_A, "input {} new", io.archive);
     }
     for to in ch.test_groups.iter().flat_map(|g| &g.tests) {
-        assert_eq!(to.new, to.name == "lint", "test {} new", to.name);
+        assert_eq!(to.new, to.name == "lint/go", "test {} new", to.name);
     }
+}
+
+/// Go: TestCompareTestsByName. The tests only the base has, and those only
+/// the head has, are each in the order of their names, then their
+/// languages, as the matrix's are: lint before lint-x, though lint/go sorts
+/// after lint-x/go as a string.
+#[test]
+fn test_compare_tests_by_name() {
+    let mut lints = quiet();
+    let at = lints
+        .tests
+        .iter()
+        .position(|c| c.id == go_id("lint"))
+        .expect("a test lint");
+    lints.tests.insert(
+        at + 1,
+        go_test(Test {
+            name: "lint-x".to_owned(),
+            kind: SUITE.to_owned(),
+            consumes: "Drafts".to_owned(),
+            corpora: Some(strs(&["drafts"])),
+            paths: Some(vec![path("drafts", &[])]),
+            ..Test::default()
+        }),
+    );
+    lints.corpora.last_mut().expect("a corpus drafts").tests = go_names(&["lint", "lint-x"]);
+    let want = go_names(&["lint", "lint-x"]);
+    let gone: Vec<String> = compare(&lints, &sheets(), &[])
+        .tests
+        .into_iter()
+        .map(|g| g.name)
+        .collect();
+    assert_eq!(gone, want, "tests only the base has");
+    assert_eq!(
+        compare(&sheets(), &lints, &[]).new_tests,
+        want,
+        "tests only the head has"
+    );
 }
 
 /// Go: TestCompareReportOnly. What a case records changes only as the
@@ -936,7 +986,7 @@ fn test_compare_report_only() {
         ranges: Vec::new(),
     }]); // parse
     let ch = compare(&base, &sheets(), &[]);
-    for test in ["calc", "parse"] {
+    for test in ["calc/go", "parse/go"] {
         let m = member_of(&ch, DIVIDE_A, test, "sheet/divide");
         assert!(
             m.is_none(),
@@ -948,7 +998,7 @@ fn test_compare_report_only() {
         &sheets(),
         &ranked(KIND_OUTCOME, "sheet/divide", &["calc"]),
     );
-    let m = member_of(&ch, DIVIDE_A, "calc", "sheet/divide");
+    let m = member_of(&ch, DIVIDE_A, "calc/go", "sheet/divide");
     assert!(
         m.is_some_and(|m| m.kinds == strs(&[KIND_OUTCOME])),
         "divide × calc, ranked: {m:?}, want outcome changed"
@@ -967,7 +1017,7 @@ fn test_compare_mark_not_run() {
     let c = &mut head.corpora[2].rows[1].cases[1]; // sheet/divide/variant/broken × resolve, stopped at parse
     (c.gap, c.misplaced) = (text("resolve should run on broken (#12)"), true);
     let ch = compare(&sheets(), &head, &[]);
-    let m = member_of(&ch, DIVIDE_A, "resolve", "sheet/divide/variant/broken");
+    let m = member_of(&ch, DIVIDE_A, "resolve/go", "sheet/divide/variant/broken");
     assert!(
         m.is_some_and(|m| m.mark == MARK_PASSED
             && m.kinds == strs(&[KIND_GAP])
@@ -988,7 +1038,7 @@ fn test_compare_mark_not_run() {
         &head,
         &ranked(KIND_OUTCOME, "sheet/divide", &["resolve"]),
     );
-    let m = member_of(&ch, DIVIDE_A, "resolve", "sheet/divide");
+    let m = member_of(&ch, DIVIDE_A, "resolve/go", "sheet/divide");
     assert!(
         m.is_some_and(|m| m.mark == MARK_PASSED && m.to == STAND_STOPPED),
         "divide × resolve: {m:?}, want passed, stopped"
@@ -1006,27 +1056,32 @@ fn test_compare_gap_beside_decline() {
     for a in &mut head.archives {
         if a.path == DIVIDE_A {
             a.sections.push(section(
-                "perturbation/looped/declined",
+                "perturbation/looped/go/declined",
                 "the sheet divides\n",
             ));
         }
     }
     let r = &mut head.corpora[2].rows[2]; // sheet/divide/perturbation/looped
-    r.cases = vec![super::super::Case {
+    r.cases = vec![go_case(super::super::Case {
         test: "resolve".to_owned(),
         gap: text("resolve misses the cycle (#9)"),
         ..super::super::Case::default()
-    }];
+    })];
     let ch = compare(
         &sheets(),
         &head,
         &ranked(
             KIND_DISAPPEARED,
-            "sheet/divide/perturbation/looped",
+            "sheet/divide/perturbation/looped/go",
             &["resolve"],
         ),
     );
-    let m = member_of(&ch, DIVIDE_A, "resolve", "sheet/divide/perturbation/looped");
+    let m = member_of(
+        &ch,
+        DIVIDE_A,
+        "resolve/go",
+        "sheet/divide/perturbation/looped/go",
+    );
     assert!(
         m.is_some_and(|m| m.to == STAND_NO_OUTCOME
             && !m.kinds.iter().any(|k| k == KIND_GAP)
@@ -1042,11 +1097,11 @@ fn test_compare_gap_beside_decline() {
 fn test_compare_mark_undeclared() {
     let mut head = sheets();
     for c in &mut head.tests {
-        if c.name == "calc" {
+        if c.id == go_id("calc") {
             c.kind = String::new();
         }
     }
-    let h = hypercase(&new_matrix(&head), DIVIDE_A, "calc");
+    let h = hypercase(&new_matrix(&head), DIVIDE_A, "calc/go");
     assert_eq!(
         h.mark, MARK_PASSED,
         "divide × calc with calc declared by no registry: mark"
@@ -1056,14 +1111,14 @@ fn test_compare_mark_undeclared() {
         &head,
         &ranked(KIND_BYTES, "sheet/divide", &["calc"]),
     );
-    let m = member_of(&ch, DIVIDE_A, "calc", "sheet/divide");
+    let m = member_of(&ch, DIVIDE_A, "calc/go", "sheet/divide");
     assert!(
         m.is_some_and(|m| m.mark == MARK_PASSED),
         "divide × calc: {m:?}, want passed"
     );
     let c = &mut head.corpora[2].rows[0].cases[2];
     (c.outcome, c.state, c.fails) = ("failed".to_owned(), "failed".to_owned(), true);
-    let h = hypercase(&new_matrix(&head), DIVIDE_A, "calc");
+    let h = hypercase(&new_matrix(&head), DIVIDE_A, "calc/go");
     assert_eq!(
         h.mark, MARK_FAILED,
         "divide × calc failed, with calc declared by no registry: mark"
@@ -1101,16 +1156,16 @@ fn test_compare_no_variant_alone() {
     ] {
         let ch = compare(&b, &h, &ranked(rank, "sheet/loop", &all));
         for v in [
-            "sheet/loop/perturbation/looped",
-            "sheet/loop/perturbation/spill",
+            "sheet/loop/perturbation/looped/go",
+            "sheet/loop/perturbation/spill/go",
         ] {
-            let m = member_of(&ch, LOOP_A, "calc", v);
+            let m = member_of(&ch, LOOP_A, "calc/go", v);
             assert!(
                 m.is_none(),
                 "{v}, of loop, which only one revision has: {m:?}, want no change"
             );
         }
-        let m = member_of(&ch, LOOP_A, "calc", "sheet/loop");
+        let m = member_of(&ch, LOOP_A, "calc/go", "sheet/loop");
         assert!(
             m.is_some_and(|m| m.kinds == strs(&[rank])),
             "loop's base: {m:?}, want {rank}"
@@ -1129,14 +1184,14 @@ fn test_compare_no_variant_unreached() {
     let ev = base
         .tests
         .iter_mut()
-        .find(|c| c.name == "evaluate")
+        .find(|c| c.id == go_id("evaluate"))
         .expect("a test evaluate");
     ev.corpora = Some(strs(&["grid"]));
     ev.paths.as_mut().expect("evaluate's paths").truncate(1);
     let sheet = &mut base.corpora[2];
-    sheet.tests.retain(|c| c != "evaluate");
+    sheet.tests.retain(|c| *c != go_name("evaluate"));
     for r in &mut sheet.rows {
-        r.cases.retain(|c| c.test != "evaluate");
+        r.cases.retain(|c| c.test_id != go_id("evaluate"));
     }
     let mx = new_matrix(&base);
     let h = mx
@@ -1145,7 +1200,7 @@ fn test_compare_no_variant_unreached() {
         .flat_map(|g| &g.inputs)
         .filter(|i| i.archive == LOOP_A)
         .flat_map(|i| &i.hypercases)
-        .rfind(|h| h.test == "evaluate");
+        .rfind(|h| h.test == "evaluate/go");
     assert!(
         h.is_some_and(|h| !h.unreached.is_empty()),
         "loop × evaluate at base: {h:?}, want unreached"
@@ -1156,16 +1211,16 @@ fn test_compare_no_variant_unreached() {
     ] {
         let ch = compare(&b, &hd, &ranked(rank, "sheet/loop", &["evaluate"]));
         for v in [
-            "sheet/loop/perturbation/looped",
-            "sheet/loop/perturbation/spill",
+            "sheet/loop/perturbation/looped/go",
+            "sheet/loop/perturbation/spill/go",
         ] {
-            let m = member_of(&ch, LOOP_A, "evaluate", v);
+            let m = member_of(&ch, LOOP_A, "evaluate/go", v);
             assert!(
                 m.is_none(),
                 "{v}, under evaluate, which reaches loop at only one revision: {m:?}, want no change"
             );
         }
-        let m = member_of(&ch, LOOP_A, "evaluate", "sheet/loop");
+        let m = member_of(&ch, LOOP_A, "evaluate/go", "sheet/loop");
         assert!(
             m.is_some_and(|m| m.kinds == strs(&[rank])),
             "loop's base: {m:?}, want {rank}"

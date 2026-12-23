@@ -5,28 +5,28 @@ Two prices and their total.
 6
 -- in/sheet/C1 --
 =A1+B1
--- out/calc/inputs --
+-- out/calc/rust/inputs --
 stdout.txt
   all inputs
--- out/calc/outcome --
+-- out/calc/rust/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/rust/stdout.txt --
 4,6,10
--- out/evaluate/inputs --
+-- out/evaluate/rust/inputs --
 values.txt
   in/sheet/A1
   in/sheet/B1
   in/sheet/C1
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/rust/values.txt --
 A1 4
 B1 6
 C1 10
--- out/format/formulas.txt --
+-- out/format/rust/formulas.txt --
 C1 =A1 + B1
--- out/format/inputs --
+-- out/format/rust/inputs --
 formulas.txt
   in/sheet/C1
--- out/format/outcome --
+-- out/format/rust/outcome --
 passed

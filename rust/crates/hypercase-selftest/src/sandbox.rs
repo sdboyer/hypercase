@@ -223,24 +223,20 @@ impl Run {
 }
 
 /// The segments of a node's path, as a run's records name the node: a
-/// variant's segment, `variant/<name>` or `perturbation/<name>`, is one.
+/// variant's segment, its input's name, `variant/<name>` or
+/// `perturbation/<name>/<lang>`, is one.
 fn segments(path: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    let parts: Vec<&str> = if path.is_empty() {
-        Vec::new()
-    } else {
-        path.split('/').collect()
-    };
-    let mut i = 0;
-    while i < parts.len() {
-        if (parts[i] == archive::VARIANT || parts[i] == archive::PERTURBATION)
-            && i + 1 < parts.len()
-        {
-            out.push(format!("{}/{}", parts[i], parts[i + 1]));
-            i += 2;
+    let mut rest = path;
+    while !rest.is_empty() {
+        let (id, after) = archive::split_input(rest);
+        if id.is_base() {
+            let (seg, after) = rest.split_once('/').unwrap_or((rest, ""));
+            out.push(seg.to_owned());
+            rest = after;
         } else {
-            out.push(parts[i].to_owned());
-            i += 1;
+            out.push(id.to_string());
+            rest = after;
         }
     }
     out
@@ -1087,15 +1083,11 @@ fn moved(rel: &str) -> String {
     format!("shared/{}.d", jenny::fs::base(rel))
 }
 
-/// Whether a section is a case's outcome: `out/<test>/outcome`, under an
-/// input's prefix. Go: step6_test.go's isOutcome.
+/// Whether a section is a case's outcome: `out/<test>/<lang>/outcome`, under
+/// an input's prefix. Go: step6_test.go's isOutcome.
 pub fn is_outcome(section: &str) -> bool {
-    let (_, rest) = archive::split_input(section);
-    let Some(under) = rest.strip_prefix(&format!("{}/", archive::OUT)) else {
-        return false;
-    };
-    let (test, file) = under.split_once('/').unwrap_or((under, ""));
-    !test.is_empty() && file == archive::OUTCOME_FILE
+    archive::parse_member(section)
+        .is_ok_and(|m| m.top() == archive::OUT && m.path() == archive::OUTCOME_FILE)
 }
 
 /// Removes the sections whose names start with `prefix`. Go:

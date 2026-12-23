@@ -11,13 +11,13 @@ use crate::suite::{FileRunFn, RegisteredConverter, Ty, ValueRunFn, typed};
 use crate::t::T;
 
 /// A value converter: a test that makes, from each input of the type it
-/// consumes, a corpus type or the product of another converter, a value of
-/// the type it reaches, which the tests past it consume. It runs once per
-/// input, for whichever case first needs its product, and its own case is
-/// tested once, as every test's is. Its case's files go under
-/// `out/<name>/`: error.txt when its run returns an error, stderr.txt when
-/// it writes to [`T::stderr`], and each file it writes with
-/// [`T::write_file`], such as a rendering of its product. Go: Converter.
+/// consumes, a corpus type or the product of another converter, a value of the
+/// type it reaches, which the tests past it consume. It runs once per input,
+/// for whichever case first needs its product, and its own case is tested once,
+/// as every test's is. Its case's files go under `out/<name>/<lang>/`:
+/// error.txt when its run returns an error, stderr.txt when it writes to
+/// [`T::stderr`], and each file it writes with [`T::write_file`], such as a
+/// rendering of its product. Go: Converter.
 ///
 /// ```
 /// # use std::rc::Rc;
@@ -44,7 +44,7 @@ use crate::t::T;
 /// };
 /// ```
 pub struct Converter<In: 'static, Out: 'static> {
-    /// The test's name, and that of its directory, `out/<name>/`.
+    /// The test's name, and that of its directory, `out/<name>/<lang>/`.
     /// Converters and suites share one name space.
     pub name: Name,
     /// What the converter does. It is required.
@@ -67,14 +67,14 @@ pub struct Converter<In: 'static, Out: 'static> {
 /// A value converter's function: [`Converter::run`].
 pub type ConverterRunFn<In, Out> = Rc<dyn Fn(&T, &In) -> Result<Out, Error>>;
 
-/// A file converter: a converter whose product is files, the input view of
-/// the corpus type `Out`. Its product is committed in the input's archive
-/// under `via/<name>/`, laid out as the type's in/ would be:
-/// `via/<name>/sheet/A1` is sheet/A1 in the view its readers get. A normal
-/// run gives the tests past it the committed product, and an update the
-/// product the converter makes. The files its run writes with
-/// [`T::write_file`] are its case's, under `out/<name>/`, as a value
-/// converter's are, and never part of the product. Go: FileConverter.
+/// A file converter: a converter whose product is files, the input view of the
+/// corpus type `Out`. Its product is committed in the input's archive under
+/// `via/<name>/<lang>/`, laid out as the type's in/ would be:
+/// `via/<name>/<lang>/sheet/A1` is sheet/A1 in the view its readers get. A
+/// normal run gives the tests past it the committed product, and an update the
+/// product the converter makes. The files its run writes with [`T::write_file`]
+/// are its case's, under `out/<name>/<lang>/`, as a value converter's are, and
+/// never part of the product. Go: FileConverter.
 ///
 /// ```
 /// # use std::marker::PhantomData;
@@ -140,9 +140,9 @@ pub type ConverterRunFn<In, Out> = Rc<dyn Fn(&T, &In) -> Result<Out, Error>>;
 /// };
 /// ```
 pub struct FileConverter<In: 'static, Out: CorpusType> {
-    /// The test's name, and that of its directory, `out/<name>/`, and of
-    /// its product's, `via/<name>/`. Converters and suites share one name
-    /// space.
+    /// The test's name, and that of its directory, `out/<name>/<lang>/`, and of
+    /// its product's, `via/<name>/<lang>/`. Converters and suites share one
+    /// name space.
     pub name: Name,
     /// What the converter does. It is required.
     pub description: String,

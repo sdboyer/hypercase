@@ -39,10 +39,10 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use hypercase::archive::{self, Archive, InputKind, Outcome, View};
+use hypercase::archive::{self, Archive, InputId, InputKind, Outcome, TestId, View};
 use hypercase::internal::{registry, revmap};
 use hypercase::testkit::{Claims, NOTE_KINDS, OBSERVE_ENV, Observed};
-use hypercase::toolchain::TEST_COMMAND;
+use hypercase::toolchain::{LANG, TEST_COMMAND};
 
 use crate::claim_checks::CLAIM_CHECKS;
 use crate::fixtures::FIXTURE_UPDATE;
@@ -176,7 +176,7 @@ impl Gap {
                     "gaps",
                     &format!(
                         "{} The importer reads quoted fields. Waits on sheets#9.\n",
-                        self.test
+                        rust_test(self.test)
                     ),
                     "in/",
                 ),
@@ -894,11 +894,25 @@ impl NoteCheck<'_> {
         !self.cl.does.is_empty() || !self.cl.cant_tell.is_empty()
     }
 
-    /// Names a file of the note's case, by its path under `out/<test>/`.
-    /// Go: out.
+    /// Names a file of the note's case, by its path under
+    /// `out/<test>/<lang>/`. Go: out.
     pub fn out(&self, p: &str) -> String {
-        format!("{}out/{}/{p}", self.n.prefix, self.n.test)
+        input_at(&self.n.prefix)
+            .out(&rust_test(&self.n.test), p)
+            .to_string()
     }
+}
+
+/// The test of the name that the Rust hypercase runs, which runs every case
+/// of the closings' fixtures. Go: goTest.
+pub fn rust_test(name: &str) -> TestId {
+    TestId::new(name, LANG.rust)
+}
+
+/// The input whose sections' names start with `prefix`, as the update's
+/// records give it. Go: inputAt.
+pub fn input_at(prefix: &str) -> InputId {
+    archive::split_input(prefix).0
 }
 
 /// A section of an archive, and whether it has it. Go: section.
@@ -1295,11 +1309,11 @@ pub const UPGRADED: [&str; 2] = ["outcome", "inputs"];
 pub struct Indexed {
     pub a: Archive,
     pub by_name: BTreeMap<String, String>,
-    /// Each case's `out/<test>/` and `via/<test>/` sections, by name, under
-    /// its input's prefix and its test.
+    /// Each case's `out/<test>/<lang>/` and `via/<test>/<lang>/` sections,
+    /// by name, under its input's prefix and its test.
     pub cases: BTreeMap<CaseAt, BTreeMap<String, String>>,
-    /// Each file converter's case's `via/<test>/` files, by their paths
-    /// below it.
+    /// Each file converter's case's `via/<test>/<lang>/` files, by their
+    /// paths below it.
     pub products: BTreeMap<CaseAt, BTreeMap<String, String>>,
     /// Each perturbation's variant's in/ and delete sections, by name, under
     /// the perturbation's name.
@@ -1325,16 +1339,14 @@ pub fn index(a: Archive) -> Indexed {
     for s in &a.sections {
         let data = String::from_utf8_lossy(&s.data).into_owned();
         x.by_name.insert(s.name.clone(), data.clone());
-        let (input, rest) = archive::split_input(&s.name);
-        let prefix = input.prefix();
-        let (top, below) = rest.split_once('/').unwrap_or((rest, ""));
-        let test_file = below.split_once('/');
-        if let Some((test, file)) = test_file
-            && (top == archive::OUT || top == archive::VIA)
-        {
+        let Ok(m) = archive::parse_member(&s.name) else {
+            continue;
+        };
+        let (input, top) = (m.input(), m.top());
+        if (top == archive::OUT || top == archive::VIA) && m.test().lang() == LANG.rust {
             let at = CaseAt {
-                prefix: prefix.clone(),
-                test: test.to_owned(),
+                prefix: input.prefix(),
+                test: m.test().name().to_owned(),
             };
             x.cases
                 .entry(at.clone())
@@ -1344,10 +1356,10 @@ pub fn index(a: Archive) -> Indexed {
                 x.products
                     .entry(at)
                     .or_default()
-                    .insert(file.to_owned(), data);
+                    .insert(m.path().to_owned(), data);
             }
         } else if input.kind() == Some(InputKind::Perturbation)
-            && (top == archive::IN && !below.is_empty() || rest == archive::DELETE)
+            && (top == archive::IN || top == archive::DELETE)
         {
             x.inputs
                 .entry(input.name().to_owned())
@@ -1369,7 +1381,7 @@ pub fn case_sections(x: &Indexed, prefix: &str, test: &str) -> BTreeMap<String, 
 }
 
 /// A file converter's case's product in an archive, by its files' paths
-/// below `via/<test>/`. Go: product.
+/// below `via/<test>/<lang>/`. Go: product.
 pub fn product(x: &Indexed, prefix: &str, test: &str) -> BTreeMap<String, String> {
     x.products
         .get(&case_at(prefix, test))
@@ -1393,17 +1405,16 @@ fn case_at(prefix: &str, test: &str) -> CaseAt {
 /// Whether a gap marks a case, by its input's prefix and its test,
 /// as the judge reads the gaps itself, apart from the archive package: the
 /// base's gaps marks the base's cases and, with lines that start with
-/// `perturbation/<name>`, a perturbation's variant's, and a hand-written
-/// variant's own gaps mark its cases. Go: marked.
+/// `perturbation/<name>/<lang>`, a perturbation's variant's, and a
+/// hand-written variant's own gaps mark its cases. Go: marked.
 pub fn marked(x: &Indexed, prefix: &str, test: &str) -> bool {
-    let mut section = "gaps".to_owned();
-    let mut lead = format!("{test} ");
-    let trimmed = prefix.strip_suffix('/').unwrap_or(prefix);
-    let (kind, name) = trimmed.split_once('/').unwrap_or((trimmed, ""));
-    match kind {
-        "perturbation" => lead = format!("perturbation/{name} {test} "),
-        "variant" => section = format!("{prefix}gaps"),
-        _ => {}
+    let mut section = archive::GAPS.to_owned();
+    let mut lead = format!("{} ", rust_test(test));
+    let id = input_at(prefix);
+    match id.kind() {
+        Some(InputKind::Perturbation) => lead = format!("{id} {lead}"),
+        Some(InputKind::Variant) => section = id.section(archive::GAPS).to_string(),
+        None => {}
     }
     let data = x.by_name.get(&section).map_or("", String::as_str);
     data.split('\n').any(|l| l.starts_with(&lead))
@@ -1424,12 +1435,12 @@ pub fn view_files(view: &View) -> Result<BTreeMap<String, String>, String> {
 /// Says how the inputs file an update wrote for a case doesn't map it into
 /// the case's view, or "". Each range names a section under the directory
 /// that commits the view's files: past a file converter, the last one's
-/// product's, `<prefix>via/<converter>/`; otherwise in/, or the input's own
-/// `<prefix>in/`. The section holds the bytes the view had at its path, and
-/// the range's lines are lines of them, unless the update left the section
-/// as it was: past a file converter whose case a gap marks while it
-/// has committed files, `gap_past`, or in the own in/ of a perturbation's
-/// variant no package owns, `unowned`. Go: inputsHeld.
+/// product's, `<prefix>via/<converter>/<lang>/`; otherwise in/, or the
+/// input's own `<prefix>in/`. The section holds the bytes the view had at
+/// its path, and the range's lines are lines of them, unless the update
+/// left the section as it was: past a file converter whose case a gap marks
+/// while it has committed files, `gap_past`, or in the own in/ of a
+/// perturbation's variant no package owns, `unowned`. Go: inputsHeld.
 pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) -> String {
     let data = ur.files.get("inputs").map_or("", String::as_str);
     let files = match revmap::parse(data.as_bytes()) {
@@ -1439,7 +1450,7 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) ->
         }
     };
     let dirs: Vec<String> = match ur.path.first() {
-        Some(last) => vec![format!("{}via/{last}/", ur.prefix)],
+        Some(last) => vec![input_at(&ur.prefix).via_dir(&rust_test(last))],
         None => vec![format!("{}in/", ur.prefix), "in/".to_owned()],
     };
     for f in &files {
@@ -1487,7 +1498,7 @@ pub fn inputs_held(x: &Indexed, ur: &Observed, gap_past: bool, unowned: bool) ->
 /// Says how an archive doesn't hold what an update records it wrote for a
 /// case: its files, and a file converter's product, or "". Go: caseWritten.
 pub fn case_written(x: &Indexed, ur: &Observed) -> String {
-    let out = format!("{}out/{}/", ur.prefix, ur.test);
+    let out = input_at(&ur.prefix).out_dir(&rust_test(&ur.test));
     for (p, data) in &ur.files {
         let (got, ok) = section(x, &format!("{out}{p}"));
         if !ok || got != *data {
@@ -1525,12 +1536,13 @@ pub fn reads_committed(
     path: &[String],
     not_fate: &str,
 ) -> String {
+    let at = input_at(prefix);
     let (data, _) = section(
         before,
-        &format!("{prefix}out/{l}/{}", archive::OUTCOME_FILE),
+        &at.out(&rust_test(l), archive::OUTCOME_FILE).to_string(),
     );
     let o = archive::parse_outcome(data.as_bytes());
-    let (_, erred) = section(before, &format!("{prefix}out/{l}/error.txt"));
+    let (_, erred) = section(before, &at.out(&rust_test(l), "error.txt").to_string());
     let gives = matches!(o, Ok(Outcome::Passed { .. } | Outcome::Failed { .. })) && !erred;
     let want_fate = match &o {
         Ok(Outcome::Stopped { converter }) => format!("stopped {}", converter.as_str()),
@@ -1661,103 +1673,143 @@ fn chain_c() -> Vec<GridEdit> {
         edit("C0 none", none()),
         edit(
             "C1 import error committed",
-            insert("out/import/error.txt", "stale\n", "out/import/inputs"),
+            insert(
+                "out/import/rust/error.txt",
+                "stale\n",
+                "out/import/rust/inputs",
+            ),
         ),
-        edit("C2 import outcome missing", drop("out/import/outcome")),
+        edit("C2 import outcome missing", drop("out/import/rust/outcome")),
         edit(
             "C3 import outcome stopped foo",
-            set("out/import/outcome", "stopped foo\n"),
+            set("out/import/rust/outcome", "stopped foo\n"),
         ),
         edit(
             "C4 via probe stale",
-            insert("via/import/evaluate/probe", "stale\n", "via/import/quote/"),
+            insert(
+                "via/import/rust/evaluate/probe",
+                "stale\n",
+                "via/import/rust/quote/",
+            ),
         ),
         edit(
             "C5 via probe empty",
-            insert("via/import/evaluate/probe", "\n", "via/import/quote/"),
+            insert(
+                "via/import/rust/evaluate/probe",
+                "\n",
+                "via/import/rust/quote/",
+            ),
         ),
         edit(
             "C6 via probe bad",
             insert(
-                "via/import/evaluate/probe",
+                "via/import/rust/evaluate/probe",
                 "one\ntwo\n",
-                "via/import/quote/",
+                "via/import/rust/quote/",
             ),
         ),
         edit(
             "C7 via probe-panic",
             insert(
-                "via/import/evaluate/probe-panic",
+                "via/import/rust/evaluate/probe-panic",
                 "sp\n",
-                "via/import/quote/",
+                "via/import/rust/quote/",
             ),
         ),
         edit(
             "C8 via resolve error",
-            insert("via/import/resolve/error", "stale\n", "via/import/quote/"),
+            insert(
+                "via/import/rust/resolve/error",
+                "stale\n",
+                "via/import/rust/quote/",
+            ),
         ),
         edit(
             "C9 via parse error",
-            insert("via/import/parse/error", "stale\n", "via/import/quote/"),
+            insert(
+                "via/import/rust/parse/error",
+                "stale\n",
+                "via/import/rust/quote/",
+            ),
         ),
         edit(
             "C10 via values",
-            set("via/import/evaluate/out/values.txt", "a1 9\n"),
+            set("via/import/rust/evaluate/out/values.txt", "a1 9\n"),
         ),
         edit(
             "C11 via extra Z9",
-            insert("via/import/quote/Z9", "9\n", "out/"),
+            insert("via/import/rust/quote/Z9", "9\n", "out/"),
         ),
-        edit("C12 via drop A1", drop("via/import/quote/A1")),
+        edit("C12 via drop A1", drop("via/import/rust/quote/A1")),
         edit(
             "C13 out stray",
-            insert("out/evaluate/stray.txt", "s\n", "out/evaluate/values.txt"),
+            insert(
+                "out/evaluate/rust/stray.txt",
+                "s\n",
+                "out/evaluate/rust/values.txt",
+            ),
         ),
-        edit("C14 out drop values", drop("out/evaluate/values.txt")),
+        edit("C14 out drop values", drop("out/evaluate/rust/values.txt")),
         edit(
             "C15 via evaluate panic",
-            insert("via/import/evaluate/panic", "sp\n", "via/import/quote/"),
+            insert(
+                "via/import/rust/evaluate/panic",
+                "sp\n",
+                "via/import/rust/quote/",
+            ),
         ),
         edit(
             "C16 via undeclared out",
             insert(
-                "via/import/evaluate/out/zz.json",
+                "via/import/rust/evaluate/out/zz.json",
                 "x\n",
-                "via/import/evaluate/out/values.txt",
+                "via/import/rust/evaluate/out/values.txt",
             ),
         ),
         edit(
             "C17 via evaluate error",
-            insert("via/import/evaluate/error", "stale\n", "via/import/quote/"),
+            insert(
+                "via/import/rust/evaluate/error",
+                "stale\n",
+                "via/import/rust/quote/",
+            ),
         ),
         edit(
             "C18 evaluate outcome skipped",
-            set("out/evaluate/outcome", "skipped x\n"),
+            set("out/evaluate/rust/outcome", "skipped x\n"),
         ),
         edit(
             "C19 via undeclared out and values",
             seq(vec![
                 insert(
-                    "via/import/evaluate/out/zz.json",
+                    "via/import/rust/evaluate/out/zz.json",
                     "x\n",
-                    "via/import/evaluate/out/values.txt",
+                    "via/import/rust/evaluate/out/values.txt",
                 ),
-                set("via/import/evaluate/out/values.txt", "a1 9\n"),
+                set("via/import/rust/evaluate/out/values.txt", "a1 9\n"),
             ]),
         ),
         edit(
             "C20 via evaluate errorf",
-            insert("via/import/evaluate/errorf", "stale\n", "via/import/quote/"),
+            insert(
+                "via/import/rust/evaluate/errorf",
+                "stale\n",
+                "via/import/rust/quote/",
+            ),
         ),
         edit(
             "C21 via evaluate fatal",
-            insert("via/import/evaluate/fatal", "stale\n", "via/import/quote/"),
+            insert(
+                "via/import/rust/evaluate/fatal",
+                "stale\n",
+                "via/import/rust/quote/",
+            ),
         ),
         edit(
             "C22 via values, b1 kept",
-            set("via/import/evaluate/out/values.txt", "a1 9\nb1 6\n"),
+            set("via/import/rust/evaluate/out/values.txt", "a1 9\nb1 6\n"),
         ),
-        edit("C23 evaluate's files deleted", drop("out/evaluate/")),
+        edit("C23 evaluate's files deleted", drop("out/evaluate/rust/")),
     ]
 }
 
@@ -1769,93 +1821,93 @@ fn louder_c() -> Vec<GridEdit> {
         edit(
             "V1 inputs import/error",
             insert(
-                "perturbation/louder/in/import/error",
+                "perturbation/louder/rust/in/import/error",
                 "line 1\n",
-                "perturbation/louder/in/import/out/",
+                "perturbation/louder/rust/in/import/out/",
             ),
         ),
         edit(
             "V2 inputs values stale",
             set(
-                "perturbation/louder/in/import/out/evaluate/out/values.txt",
+                "perturbation/louder/rust/in/import/out/evaluate/out/values.txt",
                 "A1 9\n",
             ),
         ),
         edit(
             "V3 via probe-panic",
             insert(
-                "perturbation/louder/via/import/evaluate/probe-panic",
+                "perturbation/louder/rust/via/import/rust/evaluate/probe-panic",
                 "x\n",
-                "perturbation/louder/via/import/evaluate/out/",
+                "perturbation/louder/rust/via/import/rust/evaluate/out/",
             ),
         ),
         edit(
             "V4 via probe stale",
             insert(
-                "perturbation/louder/via/import/evaluate/probe",
+                "perturbation/louder/rust/via/import/rust/evaluate/probe",
                 "stale\n",
-                "perturbation/louder/via/import/evaluate/out/",
+                "perturbation/louder/rust/via/import/rust/evaluate/out/",
             ),
         ),
         edit(
             "V5 delete-only inputs, and a stray",
             seq(vec![
                 insert(
-                    "perturbation/louder/delete",
+                    "perturbation/louder/rust/delete",
                     "nothing/here\n",
-                    "perturbation/louder/via/",
+                    "perturbation/louder/rust/via/",
                 ),
                 insert(
-                    "perturbation/louder/out/evaluate/stray.txt",
+                    "perturbation/louder/rust/out/evaluate/rust/stray.txt",
                     "s\n",
-                    "perturbation/louder/out/evaluate/values.txt",
+                    "perturbation/louder/rust/out/evaluate/rust/values.txt",
                 ),
             ]),
         ),
         edit(
             "V6 inputs undeclared",
             insert(
-                "perturbation/louder/in/import/out/undeclared/x",
+                "perturbation/louder/rust/in/import/out/undeclared/x",
                 "x\n",
-                "perturbation/louder/in/import/out/evaluate/",
+                "perturbation/louder/rust/in/import/out/evaluate/",
             ),
         ),
         edit(
             "V7 inputs import/fail",
             insert(
-                "perturbation/louder/in/import/fail",
+                "perturbation/louder/rust/in/import/fail",
                 "x\n",
-                "perturbation/louder/in/import/out/",
+                "perturbation/louder/rust/in/import/out/",
             ),
         ),
         edit(
             "V8 inputs import/panic",
             insert(
-                "perturbation/louder/in/import/panic",
+                "perturbation/louder/rust/in/import/panic",
                 "x\n",
-                "perturbation/louder/in/import/out/",
+                "perturbation/louder/rust/in/import/out/",
             ),
         ),
         edit(
             "V9 inputs probe",
             insert(
-                "perturbation/louder/in/import/out/evaluate/probe",
+                "perturbation/louder/rust/in/import/out/evaluate/probe",
                 "r9\n",
-                "perturbation/louder/in/import/out/evaluate/out/",
+                "perturbation/louder/rust/in/import/out/evaluate/out/",
             ),
         ),
         edit(
             "V10 inputs import/error, and via drops A1",
             seq(vec![
                 insert(
-                    "perturbation/louder/in/import/error",
+                    "perturbation/louder/rust/in/import/error",
                     "line 1\n",
-                    "perturbation/louder/in/import/out/",
+                    "perturbation/louder/rust/in/import/out/",
                 ),
-                drop("perturbation/louder/via/import/quote/A1"),
+                drop("perturbation/louder/rust/via/import/rust/quote/A1"),
             ]),
         ),
-        edit("V11 no inputs", drop("perturbation/louder/in/")),
+        edit("V11 no inputs", drop("perturbation/louder/rust/in/")),
     ]
 }
 
@@ -1925,61 +1977,73 @@ fn twice_c() -> Vec<GridEdit> {
         edit("D0 none", none()),
         edit(
             "D1 via export drops A1",
-            drop("via/export/import/out/quote/A1"),
+            drop("via/export/rust/import/out/quote/A1"),
         ),
         edit(
             "D2 via export import/error",
             insert(
-                "via/export/import/error",
+                "via/export/rust/import/error",
                 "stale\n",
-                "via/export/import/out/",
+                "via/export/rust/import/out/",
             ),
         ),
         edit(
             "D3 via export import/fail",
             insert(
-                "via/export/import/fail",
+                "via/export/rust/import/fail",
                 "stale\n",
-                "via/export/import/out/",
+                "via/export/rust/import/out/",
             ),
         ),
         edit(
             "D4 via export import/panic",
             insert(
-                "via/export/import/panic",
+                "via/export/rust/import/panic",
                 "stale\n",
-                "via/export/import/out/",
+                "via/export/rust/import/out/",
             ),
         ),
         edit(
             "D5 export error committed",
-            insert("out/export/error.txt", "stale\n", "out/export/inputs"),
+            insert(
+                "out/export/rust/error.txt",
+                "stale\n",
+                "out/export/rust/inputs",
+            ),
         ),
-        edit("D6 export outcome missing", drop("out/export/outcome")),
+        edit("D6 export outcome missing", drop("out/export/rust/outcome")),
         edit(
             "D7 via import Z9",
-            insert("via/import/quote/Z9", "9\n", "out/"),
+            insert("via/import/rust/quote/Z9", "9\n", "out/"),
         ),
-        edit("D8 via import drops A1", drop("via/import/quote/A1")),
+        edit("D8 via import drops A1", drop("via/import/rust/quote/A1")),
         edit(
             "D9 import error committed",
-            insert("out/import/error.txt", "stale\n", "out/import/inputs"),
+            insert(
+                "out/import/rust/error.txt",
+                "stale\n",
+                "out/import/rust/inputs",
+            ),
         ),
         edit(
             "D10 list files stale",
-            set("out/list/files.txt", "0 files\n"),
+            set("out/list/rust/files.txt", "0 files\n"),
         ),
         edit(
             "D11 via export A1 changed",
-            set("via/export/import/out/quote/A1", "4\n"),
+            set("via/export/rust/import/out/quote/A1", "4\n"),
         ),
         edit(
             "D12 via export import undeclared",
-            insert("via/export/import/out/undeclared/x", "x\n", "via/import/"),
+            insert(
+                "via/export/rust/import/out/undeclared/x",
+                "x\n",
+                "via/import/",
+            ),
         ),
         edit(
             "D13 export outcome stopped foo",
-            set("out/export/outcome", "stopped foo\n"),
+            set("out/export/rust/outcome", "stopped foo\n"),
         ),
     ]
 }
@@ -2024,88 +2088,101 @@ fn perturbations_c() -> Vec<GridEdit> {
         edit(
             "U1 inputs resolve error",
             insert(
-                "perturbation/upper/in/resolve/error",
+                "perturbation/upper/rust/in/resolve/error",
                 "A1 -> A1: cycle\n",
-                "perturbation/upper/out/",
+                "perturbation/upper/rust/out/",
             ),
         ),
         edit(
             "U2 inputs evaluate probe",
             insert(
-                "perturbation/upper/in/evaluate/probe",
+                "perturbation/upper/rust/in/evaluate/probe",
                 "a stale reason\n",
-                "perturbation/upper/out/",
+                "perturbation/upper/rust/out/",
             ),
         ),
         edit(
             "U3 inputs delete values",
             insert(
-                "perturbation/upper/delete",
+                "perturbation/upper/rust/delete",
                 "evaluate/out/values.txt\n",
-                "perturbation/upper/out/",
+                "perturbation/upper/rust/out/",
             ),
         ),
         edit(
             "U4 delete-only inputs, and a stray",
             seq(vec![
                 insert(
-                    "perturbation/upper/delete",
+                    "perturbation/upper/rust/delete",
                     "nothing/here\n",
-                    "perturbation/upper/out/",
+                    "perturbation/upper/rust/out/",
                 ),
                 insert(
-                    "perturbation/upper/out/evaluate/stray.txt",
+                    "perturbation/upper/rust/out/evaluate/rust/stray.txt",
                     "a stray\n",
-                    "perturbation/upper/out/evaluate/values.txt",
+                    "perturbation/upper/rust/out/evaluate/rust/values.txt",
                 ),
             ]),
         ),
         edit(
             "U5 inputs evaluate probe-panic",
             insert(
-                "perturbation/upper/in/evaluate/probe-panic",
+                "perturbation/upper/rust/in/evaluate/probe-panic",
                 "sp\n",
-                "perturbation/upper/out/",
+                "perturbation/upper/rust/out/",
             ),
         ),
         edit(
             "U6 inputs evaluate probe empty",
             insert(
-                "perturbation/upper/in/evaluate/probe",
+                "perturbation/upper/rust/in/evaluate/probe",
                 "\n",
-                "perturbation/upper/out/",
+                "perturbation/upper/rust/out/",
             ),
         ),
         edit(
             "U7 inputs values stale",
-            set("perturbation/upper/in/evaluate/out/values.txt", "A1 NINE\n"),
+            set(
+                "perturbation/upper/rust/in/evaluate/out/values.txt",
+                "A1 NINE\n",
+            ),
         ),
         edit(
             "U8 evaluate outcome stopped foo",
-            set("perturbation/upper/out/evaluate/outcome", "stopped foo\n"),
+            set(
+                "perturbation/upper/rust/out/evaluate/rust/outcome",
+                "stopped foo\n",
+            ),
         ),
         edit(
             "U9 inputs evaluate error",
             insert(
-                "perturbation/upper/in/evaluate/error",
+                "perturbation/upper/rust/in/evaluate/error",
                 "stale\n",
-                "perturbation/upper/out/",
+                "perturbation/upper/rust/out/",
             ),
         ),
         edit(
             "U10 inputs delete resolve/error, and evaluate outcome stopped foo",
             seq(vec![
                 insert(
-                    "perturbation/upper/delete",
+                    "perturbation/upper/rust/delete",
                     "resolve/error\n",
-                    "perturbation/upper/out/",
+                    "perturbation/upper/rust/out/",
                 ),
-                set("perturbation/upper/out/evaluate/outcome", "stopped foo\n"),
+                set(
+                    "perturbation/upper/rust/out/evaluate/rust/outcome",
+                    "stopped foo\n",
+                ),
             ]),
         ),
         edit(
             "U11 inputs delete empty",
-            insert("perturbation/upper/delete", "", "perturbation/upper/out/"),
+            insert(
+                "perturbation/upper/rust/delete",
+                "",
+                "perturbation/upper/rust/out/",
+            ),
         ),
     ]
 }
@@ -2210,7 +2287,14 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
             &format!("gap-outcome-{test}"),
             g,
             cross(&[
-                vec![edit("no outcome", drop(&format!("out/{test}/outcome")))],
+                vec![edit(
+                    "no outcome",
+                    drop(
+                        &InputId::BASE
+                            .out(&rust_test(test), archive::OUTCOME_FILE)
+                            .to_string(),
+                    ),
+                )],
                 edits_of(&chain_f, &["F0", "F9"]),
             ]),
         );
@@ -2230,7 +2314,7 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
                     "variant/* import",
                     set(
                         "gaps",
-                        "import The importer reads quoted fields. Waits on sheets#9.\nvariant/* import The importer reads quoted fields. Waits on sheets#9.\n",
+                        "import/rust The importer reads quoted fields. Waits on sheets#9.\nvariant/* import/rust The importer reads quoted fields. Waits on sheets#9.\n",
                     ),
                 )],
             }],
@@ -2407,11 +2491,15 @@ pub fn closing_grids() -> Vec<ClosingGrid> {
         edit("W0 none", none()),
         edit(
             "W1 inputs values stale",
-            set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n"),
+            set("perturbation/upper/rust/in/do/out/values.txt", "A1 SEVEN\n"),
         ),
         edit(
             "W2 inputs delete empty",
-            insert("perturbation/upper/delete", "", "perturbation/upper/out/"),
+            insert(
+                "perturbation/upper/rust/delete",
+                "",
+                "perturbation/upper/rust/out/",
+            ),
         ),
     ];
     add(

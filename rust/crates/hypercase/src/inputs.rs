@@ -17,7 +17,7 @@ use crate::run::{
     AnInput, Called, ERROR_FILE, FAILURE_FILE, Hooks, OUTCOME_FILE, Runner, and_list, call,
 };
 use crate::stages::{ConverterRun, nothing};
-use crate::suite::{RegisteredConverter, Test};
+use crate::suite::{RegisteredConverter, Test, test_id};
 
 /// What an output declaration's Inputs states. Go: statement, whose
 /// statesOther, a value of decl.Inputs' kind that is none of its
@@ -160,8 +160,8 @@ pub(crate) struct Origin {
     pub(crate) view: View,
     /// The input whose sections commit the view's files but a variant's
     /// own: the base, under its in/, or, past a file converter, the input
-    /// whose `via/<converter>/` commits the product, `converter` naming the
-    /// converter.
+    /// whose `via/<converter>/<lang>/` commits the product, `converter`
+    /// naming the converter.
     pub(crate) files: InputId,
     pub(crate) converter: Option<String>,
     /// The variant whose own in/ sections commit its own files, and `own`
@@ -177,7 +177,7 @@ impl Origin {
             return self.over.r#in(p).to_string();
         }
         match &self.converter {
-            Some(l) => self.files.via(l, p).to_string(),
+            Some(l) => self.files.via(&test_id(l), p).to_string(),
             None => self.files.r#in(p).to_string(),
         }
     }
@@ -372,8 +372,8 @@ pub(crate) fn line_count(data: &[u8]) -> usize {
     n
 }
 
-/// A file a case's inputs file maps: its path under out/<test>/, or in a
-/// file converter's product, its section, and its declaration.
+/// A file a case's inputs file maps: its path under out/<test>/<lang>/, or
+/// in a file converter's product, its section, and its declaration.
 struct Mapped<'a> {
     rel: String,
     section: String,
@@ -447,7 +447,10 @@ impl Runner {
             };
             if f.product {
                 let l = test.converter.as_ref().expect("a converter's test");
-                m.path = InputId::BASE.via(&l.name, &f.rel).to_string().into_bytes();
+                m.path = InputId::BASE
+                    .via(&test_id(&l.name), &f.rel)
+                    .to_string()
+                    .into_bytes();
             }
             let mut ranges = Vec::new();
             let mut says = format!("The Inputs of {}'s output {}", test.name, f.decl.pattern);

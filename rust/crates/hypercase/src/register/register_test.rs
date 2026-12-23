@@ -293,7 +293,7 @@ fn test_names() {
     for reserved in ["variant", "perturbation"] {
         refused(
             &format!(
-                "the suite name {reserved} is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the suite."
+                "the suite name {reserved} is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the suite."
             ),
             || {
                 vec![
@@ -307,7 +307,7 @@ fn test_names() {
         );
     }
     refused(
-        "the converter name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the converter.",
+        "the converter name variant is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>/<lang>. Rename the converter.",
         || {
             vec![
                 own([Converter {

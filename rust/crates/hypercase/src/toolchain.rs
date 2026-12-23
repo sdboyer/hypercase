@@ -1,13 +1,13 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The facts of Go's toolchain that hypercase's Go implementation is built
-//! on, each with what stands for it here, on Cargo's: the files that mark a
-//! workspace and its packages' tests, the directories a walk skips, the
-//! command that runs the tests, and the words for them. hypercase's code
-//! reads the [`Fact::rust`] side. The self-tests' rewrite table reads both
-//! sides, so that a message of Go's transcripts that names a Go-toolchain
-//! fact reads as the message hypercase prints. No other module writes one
-//! of these facts down.
+//! on, each with what stands for it here, on Cargo's: the language, the
+//! files that mark a workspace and its packages' tests, the directories a
+//! walk skips, the command that runs the tests, and the words for them.
+//! hypercase's code reads the [`Fact::rust`] side. The self-tests' rewrite
+//! table reads both sides, so that a message of Go's transcripts that names
+//! a Go-toolchain fact reads as the message hypercase prints. No other
+//! module writes one of these facts down.
 
 /// A fact of Go's toolchain, as hypercase's Go implementation states it,
 /// and what stands for it on Cargo's.
@@ -27,6 +27,17 @@ pub struct ListFact {
     /// What stands for it here.
     pub rust: &'static [&'static str],
 }
+
+/// The language of the hypercase that runs a test or makes a
+/// perturbation's variant, which an archive writes after the test's name
+/// and the perturbation's, as `out/<test>/<lang>/`, and a registry
+/// records as the language of the hypercase that wrote it. A test of one
+/// name in both languages is one test, which each language's hypercase
+/// runs.
+pub const LANG: Fact = Fact {
+    go: "go",
+    rust: "rust",
+};
 
 /// The manifest whose directory is a package, and whose nearest instance
 /// at or above a directory marks the root it runs under. The workspace

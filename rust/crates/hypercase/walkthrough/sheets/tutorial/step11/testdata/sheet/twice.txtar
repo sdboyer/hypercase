@@ -4,36 +4,36 @@ A1 is twice B1.
 --+---------+---------+
 1 | =B1*2   | 3       |
 2 |         |         |
--- via/parse/cells/A1 --
+-- via/parse/rust/cells/A1 --
 =B1*2
--- via/parse/cells/B1 --
+-- via/parse/rust/cells/B1 --
 3
--- out/evaluate-iterative/inputs --
+-- out/evaluate-iterative/rust/inputs --
 table.txt
   all inputs
--- out/evaluate-iterative/outcome --
+-- out/evaluate-iterative/rust/outcome --
 passed
--- out/evaluate-iterative/table.txt --
+-- out/evaluate-iterative/rust/table.txt --
   |    A    |    B    |
 --+---------+---------+
 1 | 6       | 3       |
 2 |         |         |
--- out/evaluate/inputs --
+-- out/evaluate/rust/inputs --
 table.txt
   all inputs
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 passed
--- out/evaluate/table.txt --
+-- out/evaluate/rust/table.txt --
   |    A    |    B    |
 --+---------+---------+
 1 | 6       | 3       |
 2 |         |         |
--- out/parse/inputs --
-via/parse/cells/A1
+-- out/parse/rust/inputs --
+via/parse/rust/cells/A1
   all inputs
-via/parse/cells/B1
+via/parse/rust/cells/B1
   all inputs
--- out/parse/outcome --
+-- out/parse/rust/outcome --
 passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
@@ -44,62 +44,62 @@ circular
 --+---------+---------+
 1 | =B1*2   | =A1     |
 2 |         |         |
--- variant/cycle/via/parse/cells/A1 --
+-- variant/cycle/via/parse/rust/cells/A1 --
 =B1*2
--- variant/cycle/via/parse/cells/B1 --
+-- variant/cycle/via/parse/rust/cells/B1 --
 =A1
--- variant/cycle/out/evaluate-iterative/error.txt --
+-- variant/cycle/out/evaluate-iterative/rust/error.txt --
 A1 -> B1 -> A1: cycle
--- variant/cycle/out/evaluate-iterative/inputs --
+-- variant/cycle/out/evaluate-iterative/rust/inputs --
 error.txt
   all inputs
--- variant/cycle/out/evaluate-iterative/outcome --
+-- variant/cycle/out/evaluate-iterative/rust/outcome --
 passed
 reads circular
--- variant/cycle/out/evaluate/error.txt --
+-- variant/cycle/out/evaluate/rust/error.txt --
 A1 -> B1 -> A1: cycle
--- variant/cycle/out/evaluate/inputs --
+-- variant/cycle/out/evaluate/rust/inputs --
 error.txt
   all inputs
--- variant/cycle/out/evaluate/outcome --
+-- variant/cycle/out/evaluate/rust/outcome --
 passed
 reads circular
--- variant/cycle/out/parse/inputs --
-via/parse/cells/A1
+-- variant/cycle/out/parse/rust/inputs --
+via/parse/rust/cells/A1
   all inputs
-via/parse/cells/B1
+via/parse/rust/cells/B1
   all inputs
--- variant/cycle/out/parse/outcome --
+-- variant/cycle/out/parse/rust/outcome --
 passed
--- perturbation/looped/in/sheet/table.txt --
+-- perturbation/looped/rust/in/sheet/table.txt --
   |    A    |    B    |
 --+---------+---------+
 1 | =A1     | 3       |
 2 |         |         |
--- perturbation/looped/via/parse/cells/A1 --
+-- perturbation/looped/rust/via/parse/rust/cells/A1 --
 =A1
--- perturbation/looped/via/parse/cells/B1 --
+-- perturbation/looped/rust/via/parse/rust/cells/B1 --
 3
--- perturbation/looped/out/evaluate-iterative/error.txt --
+-- perturbation/looped/rust/out/evaluate-iterative/rust/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/evaluate-iterative/inputs --
+-- perturbation/looped/rust/out/evaluate-iterative/rust/inputs --
 error.txt
   all inputs
--- perturbation/looped/out/evaluate-iterative/outcome --
+-- perturbation/looped/rust/out/evaluate-iterative/rust/outcome --
 passed
 reads circular
--- perturbation/looped/out/evaluate/error.txt --
+-- perturbation/looped/rust/out/evaluate/rust/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/evaluate/inputs --
+-- perturbation/looped/rust/out/evaluate/rust/inputs --
 error.txt
   all inputs
--- perturbation/looped/out/evaluate/outcome --
+-- perturbation/looped/rust/out/evaluate/rust/outcome --
 passed
 reads circular
--- perturbation/looped/out/parse/inputs --
-via/parse/cells/A1
+-- perturbation/looped/rust/out/parse/rust/inputs --
+via/parse/rust/cells/A1
   all inputs
-via/parse/cells/B1
+via/parse/rust/cells/B1
   all inputs
--- perturbation/looped/out/parse/outcome --
+-- perturbation/looped/rust/out/parse/rust/outcome --
 passed

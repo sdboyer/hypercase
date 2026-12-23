@@ -16,10 +16,10 @@ use std::process::Command;
 use std::rc::Rc;
 use std::thread::LocalKey;
 
-use hypercase::archive::{self, Archive, LOCK_FILE};
+use hypercase::archive::{self, Archive, InputId, LOCK_FILE, TestId};
 use hypercase::internal::registry::{self, Converter, Path, Registry};
 use hypercase::internal::{diff, hooks, osfs, walk};
-use hypercase::toolchain::{MANIFEST, TEST_FILE};
+use hypercase::toolchain::{LANG, MANIFEST, TEST_FILE};
 use jenny::Error;
 use jenny::fs::{self, FileMode, Step};
 use regex::Regex;
@@ -44,12 +44,12 @@ const TWICE_FULL: &str = r#"A1 is twice B1.
 =B1*2
 -- in/sheet/B1 --
 3
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
@@ -57,33 +57,33 @@ B1 refers back to A1, so the sheet has a cycle.
 circular
 -- variant/cycle/in/sheet/B1 --
 =A1
--- variant/cycle/out/evaluate/outcome --
+-- variant/cycle/out/evaluate/go/outcome --
 stopped resolve
--- variant/cycle/out/resolve/error.txt --
+-- variant/cycle/out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
--- variant/cycle/out/resolve/outcome --
+-- variant/cycle/out/resolve/go/outcome --
 failed
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/out/evaluate/outcome --
+-- perturbation/looped/go/out/evaluate/go/outcome --
 stopped resolve
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/resolve/outcome --
+-- perturbation/looped/go/out/resolve/go/outcome --
 failed
--- perturbation/renamed/in/sheet/A2 --
+-- perturbation/renamed/go/in/sheet/A2 --
 =B2*2
--- perturbation/renamed/in/sheet/B2 --
+-- perturbation/renamed/go/in/sheet/B2 --
 3
--- perturbation/renamed/delete --
+-- perturbation/renamed/go/delete --
 sheet/A1
 sheet/B1
--- perturbation/renamed/out/evaluate/outcome --
+-- perturbation/renamed/go/out/evaluate/go/outcome --
 passed
--- perturbation/renamed/out/evaluate/values.txt --
+-- perturbation/renamed/go/out/evaluate/go/values.txt --
 A2 6
 B2 3
--- perturbation/renamed/out/resolve/outcome --
+-- perturbation/renamed/go/out/resolve/go/outcome --
 passed
 "#;
 
@@ -104,35 +104,35 @@ circular
 const PRICES_FULL: &str = r#"A CSV of one price, which import makes a sheet of.
 -- in/csv/prices.csv --
 A1,3
--- via/import/sheet/A1 --
+-- via/import/go/sheet/A1 --
 3
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 3
--- out/import/outcome --
+-- out/import/go/outcome --
 passed
 -- variant/doubled/about --
 The price is doubled.
 -- variant/doubled/in/csv/prices.csv --
 A1,6
--- variant/doubled/via/import/sheet/A1 --
+-- variant/doubled/via/import/go/sheet/A1 --
 6
--- variant/doubled/out/evaluate/outcome --
+-- variant/doubled/out/evaluate/go/outcome --
 passed
--- variant/doubled/out/evaluate/values.txt --
+-- variant/doubled/out/evaluate/go/values.txt --
 A1 6
--- variant/doubled/out/import/outcome --
+-- variant/doubled/out/import/go/outcome --
 passed
--- perturbation/padded/in/csv/prices.csv --
+-- perturbation/padded/go/in/csv/prices.csv --
  A1 , 3
--- perturbation/padded/via/import/sheet/A1 --
+-- perturbation/padded/go/via/import/go/sheet/A1 --
 3
--- perturbation/padded/out/evaluate/outcome --
+-- perturbation/padded/go/out/evaluate/go/outcome --
 passed
--- perturbation/padded/out/evaluate/values.txt --
+-- perturbation/padded/go/out/evaluate/go/values.txt --
 A1 3
--- perturbation/padded/out/import/outcome --
+-- perturbation/padded/go/out/import/go/outcome --
 passed
 "#;
 
@@ -155,6 +155,7 @@ const GOLDEN_VAR: &str = "HYPERCASE_UPDATE_GOLDEN";
 
 fn strip_registry(root: &str, update_var: &str) -> String {
     marshal(&Registry {
+        lang: LANG.go.to_owned(),
         update_var: update_var.to_owned(),
         corpus_root: must_root(root),
         ..Registry::default()
@@ -508,12 +509,24 @@ fn test_strip_no_registry() {
     );
 }
 
+/// The test of the name that the Go hypercase runs, as strip's --test takes
+/// it. Go: goTest.
+pub(crate) fn go_test(name: &str) -> String {
+    TestId::new(name, LANG.go).to_string()
+}
+
+/// The perturbation's variant of the name that the Go hypercase makes, as
+/// strip's --perturbation takes it. Go: goPerturbation.
+fn go_perturbation(name: &str) -> String {
+    InputId::perturbation(name, LANG.go).name_and_lang()
+}
+
 /// Go: TestStripTest. --test limits strip to the test's sections, at every
 /// level, a file converter's via/ among them, and leaves the registries and
 /// findings files.
 #[test]
 fn test_strip_test() {
-    let evaluate = r"^((variant|perturbation)/[^/]+/)?out/evaluate/";
+    let evaluate = r"^(variant/[^/]+/|perturbation/[^/]+/[^/]+/)?out/evaluate/go/";
     let table = [
         (
             "evaluate",
@@ -527,7 +540,7 @@ fn test_strip_test() {
             TWICE_FULL.to_owned(),
             filtered(
                 PRICES_FULL,
-                r"^((variant|perturbation)/[^/]+/)?(via|out)/import/",
+                r"^(variant/[^/]+/|perturbation/[^/]+/[^/]+/)?(via|out)/import/go/",
             ),
             0,
             6,
@@ -548,7 +561,12 @@ fn test_strip_test() {
                         want +=
                             &format!("testdata/sheet/twice.txtar: removed {twice_n} sections\n");
                     }
-                    strip_ok(&top.path, "", &(want + NEXT_LINE), &["--test", test]);
+                    strip_ok(
+                        &top.path,
+                        "",
+                        &(want + NEXT_LINE),
+                        &["--test", &go_test(test)],
+                    );
                     same_tree(
                         &top.path,
                         &with(
@@ -577,7 +595,7 @@ fn test_strip_perturbation() {
         &top.path,
         "",
         &format!("testdata/sheet/twice.txtar: removed 4 sections\n{NEXT_LINE}"),
-        &["--perturbation", "looped"],
+        &["--perturbation", &go_perturbation("looped")],
     );
     same_tree(
         &top.path,
@@ -585,7 +603,7 @@ fn test_strip_perturbation() {
             &files,
             &[(
                 "testdata/sheet/twice.txtar",
-                &filtered(TWICE_FULL, "^perturbation/looped/"),
+                &filtered(TWICE_FULL, "^perturbation/looped/go/"),
             )],
         ),
     );
@@ -595,7 +613,12 @@ fn test_strip_perturbation() {
         &top.path,
         "",
         &format!("testdata/sheet/twice.txtar: removed 2 sections\n{NEXT_LINE}"),
-        &["--perturbation", "looped", "--test", "resolve"],
+        &[
+            "--perturbation",
+            &go_perturbation("looped"),
+            "--test",
+            &go_test("resolve"),
+        ],
     );
     same_tree(
         &top.path,
@@ -603,7 +626,7 @@ fn test_strip_perturbation() {
             &files,
             &[(
                 "testdata/sheet/twice.txtar",
-                &filtered(TWICE_FULL, "^perturbation/looped/out/resolve/"),
+                &filtered(TWICE_FULL, "^perturbation/looped/go/out/resolve/go/"),
             )],
         ),
     );
@@ -613,7 +636,12 @@ fn test_strip_perturbation() {
         &top.path,
         "",
         &format!("testdata/csv/prices.txtar: removed 2 sections\n{NEXT_LINE}"),
-        &["--test", "import", "--perturbation", "padded"],
+        &[
+            "--test",
+            &go_test("import"),
+            "--perturbation",
+            &go_perturbation("padded"),
+        ],
     );
     same_tree(
         &top.path,
@@ -621,7 +649,7 @@ fn test_strip_perturbation() {
             &files,
             &[(
                 "testdata/csv/prices.txtar",
-                &filtered(PRICES_FULL, "^perturbation/padded/(via|out)/import/"),
+                &filtered(PRICES_FULL, "^perturbation/padded/go/(via|out)/import/go/"),
             )],
         ),
     );
@@ -635,20 +663,25 @@ fn test_strip_no_match() {
     let top = write_tree(&files);
     let table: [(&[&str], &str); 4] = [
         (
-            &["--test", "nutrition"],
-            "hypercase strip: --test nutrition matches no section under the workspace-root corpus: no archive holds out/nutrition/… or via/nutrition/…, at any level.\nName a test or perturbation whose sections an archive holds.\n",
+            &["--test", &go_test("nutrition")],
+            "hypercase strip: --test nutrition/go matches no section under the workspace-root corpus: no archive holds out/nutrition/go/… or via/nutrition/go/…, at any level.\nName a test or perturbation whose sections an archive holds.\n",
         ),
         (
-            &["--perturbation", "nope"],
-            "hypercase strip: --perturbation nope matches no section under the workspace-root corpus: no archive holds perturbation/nope/….",
+            &["--perturbation", &go_perturbation("nope")],
+            "hypercase strip: --perturbation nope/go matches no section under the workspace-root corpus: no archive holds perturbation/nope/go/….",
         ),
         (
-            &["--test", "import", "--perturbation", "looped"],
-            "hypercase strip: --test import --perturbation looped matches no section under the workspace-root corpus: no archive holds perturbation/looped/out/import/… or perturbation/looped/via/import/….",
+            &[
+                "--test",
+                &go_test("import"),
+                "--perturbation",
+                &go_perturbation("looped"),
+            ],
+            "hypercase strip: --test import/go --perturbation looped/go matches no section under the workspace-root corpus: no archive holds perturbation/looped/go/out/import/go/… or perturbation/looped/go/via/import/go/….",
         ),
         (
-            &["--test", "padded"],
-            "hypercase strip: --test padded matches no section",
+            &["--test", &go_test("padded")],
+            "hypercase strip: --test padded/go matches no section",
         ),
     ];
     for (args, want) in table {
@@ -669,8 +702,8 @@ fn test_strip_no_match() {
 /// can't be read is listed with them, since it may contain them.
 #[test]
 fn test_strip_no_match_left() {
-    const TWIN: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/outcome --\npassed\n-- out/nutrition/outcome --\npassed\n";
-    const STRAY: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/outcome --\npassed\n";
+    const TWIN: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/go/outcome --\npassed\n-- out/nutrition/go/outcome --\npassed\n";
+    const STRAY: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/nutrition/go/outcome --\npassed\n";
     let x = STRAY.replace("nutrition", "evaluate");
     let files = with(
         &strip_module(),
@@ -681,15 +714,15 @@ fn test_strip_no_match_left() {
         ],
     );
     let top = write_tree(&files);
-    let r = strip_in(&top.path, "", &["--test", "nutrition"]);
-    let want = r#"hypercase strip: --test nutrition matches no section that strip removes under the workspace-root corpus. Only archives that it leaves as they are hold out/nutrition/… or via/nutrition/…, at any level, or can't be read:
+    let r = strip_in(&top.path, "", &["--test", &go_test("nutrition")]);
+    let want = r#"hypercase strip: --test nutrition/go matches no section that strip removes under the workspace-root corpus. Only archives that it leaves as they are hold out/nutrition/go/… or via/nutrition/go/…, at any level, or can't be read:
 testdata/sheet/old/y.txtar: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input. Move it into a corpus's directory, or delete it.
-testdata/sheet/twin.txtar: the archive has problems of form, so no update writes it: out/nutrition/outcome: the section appears twice. Fix the archive by hand.
-Fix them, then run hypercase strip --test nutrition again.
+testdata/sheet/twin.txtar: the archive has problems of form, so no update writes it: out/nutrition/go/outcome: the section appears twice. Fix the archive by hand.
+Fix them, then run hypercase strip --test nutrition/go again.
 "#;
     assert!(
         r.code == 1 && r.stdout.is_empty() && r.stderr == want,
-        "strip --test nutrition exited {}, printing {:?}, with stderr (-want +got):\n{}",
+        "strip --test nutrition/go exited {}, printing {:?}, with stderr (-want +got):\n{}",
         r.code,
         r.stdout,
         diff::lines(want.as_bytes(), r.stderr.as_bytes())
@@ -709,13 +742,13 @@ Fix them, then run hypercase strip --test nutrition again.
         );
         return;
     }
-    let r = strip_in(&top.path, "", &["--test", "nutrition"]);
+    let r = strip_in(&top.path, "", &["--test", &go_test("nutrition")]);
     let want = format!(
-        "hypercase strip: --test nutrition matches no section that strip removes under the workspace-root corpus. Only archives that it leaves as they are hold out/nutrition/… or via/nutrition/…, at any level, or can't be read:\ntestdata/sheet/locked.txtar: reading it failed: open {locked}: permission denied.\nFix them, then run hypercase strip --test nutrition again.\n"
+        "hypercase strip: --test nutrition/go matches no section that strip removes under the workspace-root corpus. Only archives that it leaves as they are hold out/nutrition/go/… or via/nutrition/go/…, at any level, or can't be read:\ntestdata/sheet/locked.txtar: reading it failed: open {locked}: permission denied.\nFix them, then run hypercase strip --test nutrition/go again.\n"
     );
     assert!(
         r.code == 1 && r.stdout.is_empty() && r.stderr == want,
-        "strip --test nutrition exited {}, printing {:?}, with stderr (-want +got):\n{}",
+        "strip --test nutrition/go exited {}, printing {:?}, with stderr (-want +got):\n{}",
         r.code,
         r.stdout,
         diff::lines(want.as_bytes(), r.stderr.as_bytes())
@@ -730,7 +763,7 @@ Fix them, then run hypercase strip --test nutrition again.
 /// records. Strip leaves their files as they are, and doesn't list them.
 #[test]
 fn test_strip_walk() {
-    const STRAY: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n";
+    const STRAY: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n";
     let nested = format!("testdata/nested/{}", MANIFEST.rust);
     let inner = strip_registry("testdata/inner", SHEETS_VAR);
     let files = with(
@@ -770,12 +803,12 @@ fn test_strip_no_variable() {
 fn test_strip_usage() {
     let files = strip_module();
     let top = write_tree(&files);
-    const USAGE: &str =
-        "\nusage: hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]\n";
+    const USAGE: &str = "\nusage: hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]\n";
     let cobra_usage = format!("\n{}", usage_of(&["strip"]));
-    let table: [(&[&str], String); 15] = [
+    let (evaluate, resolve) = (go_test("evaluate"), go_test("resolve"));
+    let table: [(&[&str], String); 18] = [
         (
-            &["--test", "evaluate", "--test", "resolve"],
+            &["--test", &evaluate, "--test", &resolve],
             format!("hypercase strip: --test is given twice, and each flag may be given once{cobra_usage}"),
         ),
         (
@@ -811,12 +844,12 @@ fn test_strip_usage() {
             format!("hypercase strip takes no arguments, and was given 1: testdata/sheet/twice.txtar.{USAGE}"),
         ),
         (
-            &["--test", "evaluate", "x", "y"],
+            &["--test", &evaluate, "x", "y"],
             format!("hypercase strip takes no arguments, and was given 2: x y.{USAGE}"),
         ),
         (
-            &["x", "--test", "evaluate"],
-            format!("hypercase strip takes no arguments, and was given 3: x --test evaluate.{USAGE}"),
+            &["x", "--test", &evaluate],
+            format!("hypercase strip takes no arguments, and was given 3: x --test evaluate/go.{USAGE}"),
         ),
         (
             &["--test", ""],
@@ -827,12 +860,26 @@ fn test_strip_usage() {
             format!("hypercase strip: --root names the corpus root, and was given an empty name.{USAGE}"),
         ),
         (
-            &["--test", "out/evaluate"],
-            "hypercase strip: --test out/evaluate is no test's name, which is lowercase ASCII letters and digits".to_owned(),
+            &["--test", "out/evaluate/go"],
+            r#"hypercase strip: --test "out/evaluate/go" names no test: the language after its name is lowercase ASCII letters and digits"#.to_owned(),
         ),
         (
-            &["--perturbation", "Looped"],
-            "hypercase strip: --perturbation Looped is no perturbation's name, which is lowercase ASCII letters and digits".to_owned(),
+            &["--test", "Evaluate/go"],
+            r#"hypercase strip: --test "Evaluate/go" names no test: a test's name is lowercase ASCII letters and digits"#.to_owned(),
+        ),
+        // The example each message gives is of the language of the
+        // hypercase that refuses the name, as Go's is of Go.
+        (
+            &["--test", "evaluate"],
+            format!(r#"hypercase strip: --test "evaluate" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/{}."#, LANG.rust),
+        ),
+        (
+            &["--perturbation", "Looped/go"],
+            format!(r#"hypercase strip: --perturbation "Looped/go" names no perturbation's variant: one is written <name>/<lang>, the perturbation's name and the language of the hypercase that made it, as looped/{}, each lowercase ASCII letters and digits"#, LANG.rust),
+        ),
+        (
+            &["--perturbation", "looped"],
+            r#"hypercase strip: --perturbation "looped" names no perturbation's variant: one is written <name>/<lang>"#.to_owned(),
         ),
     ];
     for (args, want) in &table {
@@ -843,7 +890,7 @@ fn test_strip_usage() {
         r.code == 0
             && r.stderr.is_empty()
             && r.stdout.contains(
-                "hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]"
+                "hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]"
             )
             && r.stdout
                 .contains("the corpus root, at dir relative to the current directory, or absolute"),
@@ -858,15 +905,15 @@ fn test_strip_usage() {
 // The gaps fixture: the strip fixture with four cases a gap marks,
 // evaluate's and perturbation/looped/resolve's in twice's gaps,
 // variant/cycle/resolve's in its variant's, and import's in prices's.
-const TWICE_GAPS: &str = "evaluate Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped resolve Names the cycle's cells. Waits on sheets#5.\n";
-const CYCLE_GAPS: &str = "resolve Says which cell to break the cycle at. Waits on sheets#6.\n";
-const PRICES_GAPS: &str = "import Keeps the price's currency. Waits on sheets#7.\n";
+const TWICE_GAPS: &str = "evaluate/go Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped/go resolve/go Names the cycle's cells. Waits on sheets#5.\n";
+const CYCLE_GAPS: &str = "resolve/go Says which cell to break the cycle at. Waits on sheets#6.\n";
+const PRICES_GAPS: &str = "import/go Keeps the price's currency. Waits on sheets#7.\n";
 
 /// Go: gapsModule.
 fn gaps_module() -> BTreeMap<String, String> {
     let twice = TWICE_FULL.replacen(
-        "-- out/evaluate/outcome --",
-        &format!("-- gaps --\n{TWICE_GAPS}-- out/evaluate/outcome --"),
+        "-- out/evaluate/go/outcome --",
+        &format!("-- gaps --\n{TWICE_GAPS}-- out/evaluate/go/outcome --"),
         1,
     );
     let twice = twice.replacen(
@@ -875,8 +922,8 @@ fn gaps_module() -> BTreeMap<String, String> {
         1,
     );
     let prices = PRICES_FULL.replacen(
-        "-- via/import/sheet/A1 --",
-        &format!("-- gaps --\n{PRICES_GAPS}-- via/import/sheet/A1 --"),
+        "-- via/import/go/sheet/A1 --",
+        &format!("-- gaps --\n{PRICES_GAPS}-- via/import/go/sheet/A1 --"),
         1,
     );
     with(
@@ -901,11 +948,11 @@ fn test_strip_gaps() {
         &top.path,
         "",
         &(r#"testdata/csv/prices.txtar: removed 11 sections
-testdata/csv/prices.txtar: left the case import, which the gap on line 1 of gaps marks; hypercase strip --test import --gaps strips it, and import's other marked cases
+testdata/csv/prices.txtar: left the case import/go, which the gap on line 1 of gaps marks; hypercase strip --test import/go --gaps strips it, and import/go's other marked cases
 testdata/sheet/twice.txtar: removed 10 sections
-testdata/sheet/twice.txtar: left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip --test evaluate --gaps strips it, and evaluate's other marked cases
-testdata/sheet/twice.txtar: left the case variant/cycle/resolve, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases
-testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, which the gap on line 2 of gaps marks; hypercase strip --test resolve --perturbation looped --gaps strips it, and resolve's other marked cases under perturbation/looped/
+testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip --test evaluate/go --gaps strips it, and evaluate/go's other marked cases
+testdata/sheet/twice.txtar: left the case variant/cycle/resolve/go, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases
+testdata/sheet/twice.txtar: left the case perturbation/looped/go/resolve/go, which the gap on line 2 of gaps marks; hypercase strip --test resolve/go --perturbation looped/go --gaps strips it, and resolve/go's other marked cases under perturbation/looped/go/
 "#
         .to_owned()
             + NEXT_LINE),
@@ -919,9 +966,9 @@ testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, which the
 -- in/sheet/B1 --
 3
 -- gaps --
-{TWICE_GAPS}-- out/evaluate/outcome --
+{TWICE_GAPS}-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
 -- variant/cycle/about --
@@ -931,13 +978,13 @@ circular
 -- variant/cycle/gaps --
 {CYCLE_GAPS}-- variant/cycle/in/sheet/B1 --
 =A1
--- variant/cycle/out/resolve/error.txt --
+-- variant/cycle/out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
--- variant/cycle/out/resolve/outcome --
+-- variant/cycle/out/resolve/go/outcome --
 failed
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
--- perturbation/looped/out/resolve/outcome --
+-- perturbation/looped/go/out/resolve/go/outcome --
 failed
 "#
     );
@@ -946,9 +993,9 @@ failed
 -- in/csv/prices.csv --
 A1,3
 -- gaps --
-{PRICES_GAPS}-- via/import/sheet/A1 --
+{PRICES_GAPS}-- via/import/go/sheet/A1 --
 3
--- out/import/outcome --
+-- out/import/go/outcome --
 passed
 -- variant/doubled/about --
 The price is doubled.
@@ -1035,42 +1082,43 @@ fn test_strip_gap_command() {
         "strip printed the commands {cmds:?} for four marked cases:\n{}",
         r.stdout
     );
-    let table: [(&str, &str, &[&str]); 4] = [
+    let table: [(String, &str, &[&str]); 4] = [
         (
-            "evaluate",
+            go_test("evaluate"),
             "testdata/sheet/twice.txtar",
-            &["out/evaluate/outcome", "out/evaluate/values.txt"],
+            &["out/evaluate/go/outcome", "out/evaluate/go/values.txt"],
         ),
         (
-            "import",
+            go_test("import"),
             "testdata/csv/prices.txtar",
-            &["via/import/sheet/A1", "out/import/outcome"],
+            &["via/import/go/sheet/A1", "out/import/go/outcome"],
         ),
         (
-            "variant/cycle/resolve",
+            InputId::variant("cycle").prefix() + &go_test("resolve"),
             "testdata/sheet/twice.txtar",
             &[
-                "variant/cycle/out/resolve/error.txt",
-                "variant/cycle/out/resolve/outcome",
-                "perturbation/looped/out/resolve/error.txt",
-                "perturbation/looped/out/resolve/outcome",
+                "variant/cycle/out/resolve/go/error.txt",
+                "variant/cycle/out/resolve/go/outcome",
+                "perturbation/looped/go/out/resolve/go/error.txt",
+                "perturbation/looped/go/out/resolve/go/outcome",
             ],
         ),
         (
-            "perturbation/looped/resolve",
+            InputId::perturbation("looped", LANG.go).prefix() + &go_test("resolve"),
             "testdata/sheet/twice.txtar",
             &[
-                "perturbation/looped/out/resolve/error.txt",
-                "perturbation/looped/out/resolve/outcome",
+                "perturbation/looped/go/out/resolve/go/error.txt",
+                "perturbation/looped/go/out/resolve/go/outcome",
             ],
         ),
     ];
     let (stripped, cmds) = (&stripped, &cmds);
-    cases(table.iter().map(|&(kase, archive, removed)| {
+    cases(table.iter().map(|(kase, archive, removed)| {
+        let (archive, removed) = (*archive, *removed);
         let f: Box<dyn FnOnce() + '_> = Box::new(move || {
             let dir = write_tree(stripped);
             let args: Vec<&str> = cmds
-                .get(kase)
+                .get(kase.as_str())
                 .map(|c| c.iter().map(String::as_str).collect())
                 .unwrap_or_default();
             let r = strip_in(&dir.path, "", &args);
@@ -1093,8 +1141,8 @@ fn test_strip_gap_command() {
 /// resolve is a converter. Go: resolveViaTwice.
 fn resolve_via_twice() -> String {
     TWICE_FULL.replacen(
-        "-- out/evaluate/outcome --",
-        "-- gaps --\nresolve Names the cycle's cells. Waits on sheets#5.\n-- via/resolve/sheet/A1 --\n6\n-- out/evaluate/outcome --",
+        "-- out/evaluate/go/outcome --",
+        "-- gaps --\nresolve/go Names the cycle's cells. Waits on sheets#5.\n-- via/resolve/go/sheet/A1 --\n6\n-- out/evaluate/go/outcome --",
         1,
     )
 }
@@ -1118,6 +1166,7 @@ fn converter(name: &str, file: bool, corpus: &str) -> Converter {
 /// Go: convertersRegistry.
 fn converters_registry() -> String {
     marshal(&Registry {
+        lang: LANG.go.to_owned(),
         update_var: SHEETS_VAR.to_owned(),
         corpus_root: must_root("."),
         converters: vec![
@@ -1128,16 +1177,16 @@ fn converters_registry() -> String {
     })
 }
 
-/// Go: TestStripGapsVia. A via/<test>/… goes with a marked case only for a
-/// file converter, as the runner reads a case. Where the registries say the
-/// test is a converter of no bytes, resolve here, a via/resolve/… is part
-/// of no case, and --test resolve removes it while it leaves the marked
-/// case's out/resolve/…. Where no registry says, it may be a file
-/// converter's, and is left with the case. Where they disagree, which the
-/// root-package check fails on, one saying it is a file converter is enough
-/// to leave it. A registry that can't be read fails strip, and nothing is
-/// written: one that isn't a registry, one of another format, and one
-/// whose paths don't follow its corpora.
+/// Go: TestStripGapsVia. A via/<test>/<lang>/… goes with a marked case only for
+/// a file converter, as the runner reads a case. Where the registries say the
+/// test is a converter of no bytes, resolve here, a via/resolve/… is part of no
+/// case, and --test resolve removes it while it leaves the marked case's
+/// out/resolve/…. Where no registry says, it may be a file converter's, and is
+/// left with the case. Where they disagree, which the root-package check fails
+/// on, one saying it is a file converter is enough to leave it. A registry that
+/// can't be read fails strip, and nothing is written: one that isn't a
+/// registry, one of another format, and one whose paths don't follow its
+/// corpora.
 #[test]
 fn test_strip_gaps_via() {
     let twice = resolve_via_twice();
@@ -1153,17 +1202,18 @@ fn test_strip_gaps_via() {
         registry::FORMAT
     );
     let bytes_resolve = marshal(&Registry {
+        lang: LANG.go.to_owned(),
         update_var: SHEETS_VAR.to_owned(),
         corpus_root: must_root("."),
         converters: vec![converter("resolve", true, "sheet")],
         ..Registry::default()
     });
-    const LEFT: &str = "testdata/sheet/twice.txtar: left the case resolve, which the gap on line 1 of gaps marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases\n";
+    const LEFT: &str = "testdata/sheet/twice.txtar: left the case resolve/go, which the gap on line 1 of gaps marks; hypercase strip --test resolve/go --gaps strips it, and resolve/go's other marked cases\n";
     let unknown = strip_registry(".", SHEETS_VAR);
     let six = format!("testdata/sheet/twice.txtar: removed 6 sections\n{LEFT}{NEXT_LINE}");
     let five = format!("testdata/sheet/twice.txtar: removed 5 sections\n{LEFT}{NEXT_LINE}");
     let table: [(&str, &str, &str, &str, &[&str]); 4] = [
-        ("known", &converters, "", &six, &["via/resolve/sheet/A1"]),
+        ("known", &converters, "", &six, &["via/resolve/go/sheet/A1"]),
         ("unknown", &unknown, "", &five, &[]),
         ("disagreeing", &converters, &bytes_resolve, &five, &[]),
         (
@@ -1191,7 +1241,7 @@ fn test_strip_gaps_via() {
                 );
             }
             let top = write_tree(&files);
-            strip_ok(&top.path, "", out, &["--test", "resolve"]);
+            strip_ok(&top.path, "", out, &["--test", &go_test("resolve")]);
             let got = archive::parse(at(&tree(&top.path), "testdata/sheet/twice.txtar").as_bytes());
             let left: Vec<&str> = got
                 .sections
@@ -1200,18 +1250,18 @@ fn test_strip_gaps_via() {
                 .map(|s| s.name.as_str())
                 .collect();
             let want: Vec<&str> = [
-                "via/resolve/sheet/A1",
-                "out/evaluate/outcome",
-                "out/evaluate/values.txt",
-                "out/resolve/outcome",
-                "variant/cycle/out/evaluate/outcome",
-                "perturbation/looped/in/sheet/A1",
-                "perturbation/looped/out/evaluate/outcome",
-                "perturbation/renamed/in/sheet/A2",
-                "perturbation/renamed/in/sheet/B2",
-                "perturbation/renamed/delete",
-                "perturbation/renamed/out/evaluate/outcome",
-                "perturbation/renamed/out/evaluate/values.txt",
+                "via/resolve/go/sheet/A1",
+                "out/evaluate/go/outcome",
+                "out/evaluate/go/values.txt",
+                "out/resolve/go/outcome",
+                "variant/cycle/out/evaluate/go/outcome",
+                "perturbation/looped/go/in/sheet/A1",
+                "perturbation/looped/go/out/evaluate/go/outcome",
+                "perturbation/renamed/go/in/sheet/A2",
+                "perturbation/renamed/go/in/sheet/B2",
+                "perturbation/renamed/go/delete",
+                "perturbation/renamed/go/out/evaluate/go/outcome",
+                "perturbation/renamed/go/out/evaluate/go/values.txt",
             ]
             .into_iter()
             .filter(|n| !removed.contains(n))
@@ -1240,9 +1290,9 @@ fn test_strip_gaps_via() {
             &top.path,
             "",
             1,
-            &["--test", "resolve"],
+            &["--test", &go_test("resolve")],
             &[
-                "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: unknown field `nope`, expected one of `format`, `updateVar`, `corpusRoot`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `converters`, `suites`, `checks` at line 2 column 8. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve again.\n",
+                "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: unknown field `nope`, expected one of `format`, `lang`, `updateVar`, `corpusRoot`, `rootPackage`, `codes`, `positions`, `issueLinks`, `flaws`, `properties`, `types`, `converters`, `suites`, `checks` at line 2 column 8. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n",
             ],
         );
         same_tree(&top.path, &files);
@@ -1260,9 +1310,9 @@ fn test_strip_gaps_via() {
         &top.path,
         "",
         1,
-        &["--test", "resolve"],
+        &["--test", &go_test("resolve")],
         &[&format!(
-            "hypercase strip: testdata/hypercase.json can't be read as a registry: it holds format {}, and this hypercase reads format {}. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve again.\n",
+            "hypercase strip: testdata/hypercase.json can't be read as a registry: it holds format {}, and this hypercase reads format {}. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n",
             registry::FORMAT - 1,
             registry::FORMAT
         )],
@@ -1270,6 +1320,7 @@ fn test_strip_gaps_via() {
     same_tree(&top.path, &files);
 
     let no_paths = marshal(&Registry {
+        lang: LANG.go.to_owned(),
         update_var: SHEETS_VAR.to_owned(),
         corpus_root: must_root("."),
         converters: vec![Converter {
@@ -1291,9 +1342,9 @@ fn test_strip_gaps_via() {
         &top.path,
         "",
         1,
-        &["--test", "resolve"],
+        &["--test", &go_test("resolve")],
         &[
-            "hypercase strip: testdata/hypercase.json can't be read as a registry: the converter resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve again.\n",
+            "hypercase strip: testdata/hypercase.json can't be read as a registry: the converter resolve runs over testdata/sheet/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order. Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run hypercase strip --test resolve/go again.\n",
         ],
     );
     same_tree(&top.path, &files);
@@ -1311,9 +1362,9 @@ const KEPT: &str = ": left in place, since this run left a *.txtar file as it wa
 /// registries stay while any of them is left.
 #[test]
 fn test_strip_problems() {
-    const TWIN: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n";
-    const NOTES: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n";
-    const STRAY: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/outcome --\npassed\n";
+    const TWIN: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n";
+    const NOTES: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n-- variant/cycle/about --\nA cycle.\n-- variant/cycle/notes --\nA note.\n";
+    const STRAY: &str = "A1 is 3.\n-- in/sheet/A1 --\n3\n-- out/evaluate/go/outcome --\npassed\n";
     let files = with(
         &strip_module(),
         &[
@@ -1331,7 +1382,7 @@ fn test_strip_problems() {
 testdata/hypercase.json{KEPT}testdata/sheet/notes.txtar: left as it was: the archive has problems of form, so no update writes it: variant/cycle/notes: notes is not one of a hand-written variant's sections: about, in, delete, flaws, properties, gaps, via and out. Fix the archive by hand, then run hypercase strip again.
 testdata/sheet/old/y.txtar: left as it was: an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/sheet/, so it is no input. Move it into a corpus's directory, or delete it, then run hypercase strip again.
 testdata/sheet/twice.txtar: removed {} sections
-testdata/sheet/twin.txtar: left as it was: the archive has problems of form, so no update writes it: out/evaluate/outcome: the section appears twice. Fix the archive by hand, then run hypercase strip again.
+testdata/sheet/twin.txtar: left as it was: the archive has problems of form, so no update writes it: out/evaluate/go/outcome: the section appears twice. Fix the archive by hand, then run hypercase strip again.
 testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/. Move it into one, or delete it, then run hypercase strip again.
 {NEXT_LINE}",
         section_count(PRICES_FULL) - section_count(PRICES_HAND),
@@ -1373,6 +1424,7 @@ testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, te
 #[test]
 fn test_strip_corpus_entries() {
     let declares = marshal(&Registry {
+        lang: LANG.go.to_owned(),
         update_var: SHEETS_VAR.to_owned(),
         corpus_root: must_root("."),
         types: vec![
@@ -1450,13 +1502,13 @@ fn test_strip_corpus_entries() {
 fn test_via_of_unnamed_test() {
     let files = crate::main_test::module(&[(
         "x",
-        "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- out/gone/outcome --\npassed\n-- via/gone/sheet/A1 --\n1\n",
+        "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/gone/go/outcome --\npassed\n-- via/gone/go/sheet/A1 --\n1\n",
     )]);
     let top = write_tree(&files);
-    let r = strip_in(&top.path, "", &["--test", "gone"]);
+    let r = strip_in(&top.path, "", &["--test", &go_test("gone")]);
     assert!(
         r.code == 0 && r.stderr.is_empty(),
-        "hypercase strip --test gone exited {}, printing:\n{}{}",
+        "hypercase strip --test gone/go exited {}, printing:\n{}{}",
         r.code,
         r.stdout,
         r.stderr
@@ -1464,8 +1516,8 @@ fn test_via_of_unnamed_test() {
     let a = archive::parse(at(&tree(&top.path), "testdata/sheet/x.txtar").as_bytes());
     for sec in &a.sections {
         assert!(
-            !sec.name.starts_with("out/gone/") && !sec.name.starts_with("via/gone/"),
-            "hypercase strip --test gone left {}",
+            !sec.name.starts_with("out/gone/go/") && !sec.name.starts_with("via/gone/go/"),
+            "hypercase strip --test gone/go left {}",
             sec.name
         );
     }
@@ -1788,10 +1840,10 @@ fn test_strip_root() {
 /// is --root left out.
 #[test]
 fn test_strip_rerun() {
-    const GAPS: &str = "-- gaps --\nevaluate Evaluates A1 to 6. Waits on sheets#4.\n";
+    const GAPS: &str = "-- gaps --\nevaluate/go Evaluates A1 to 6. Waits on sheets#4.\n";
     let twice = TWICE_FULL.replacen(
-        "-- out/evaluate/outcome --",
-        &format!("{GAPS}-- out/evaluate/outcome --"),
+        "-- out/evaluate/go/outcome --",
+        &format!("{GAPS}-- out/evaluate/go/outcome --"),
         1,
     );
     let records_step09 = strip_registry("step09", SHEETS_VAR);
@@ -1809,7 +1861,7 @@ fn test_strip_rerun() {
             changes: &[],
             dir: "step09",
             args: &[],
-            cmd: "--root . --test evaluate --gaps",
+            cmd: "--root . --test evaluate/go --gaps",
             archive: "step09/testdata/sheet/twice.txtar",
         },
         Case {
@@ -1817,7 +1869,7 @@ fn test_strip_rerun() {
             changes: &[],
             dir: "a/b/c",
             args: &[],
-            cmd: "--root ../../.. --test evaluate --gaps",
+            cmd: "--root ../../.. --test evaluate/go --gaps",
             archive: "testdata/sheet/twice.txtar",
         },
         Case {
@@ -1825,7 +1877,7 @@ fn test_strip_rerun() {
             changes: &[("testdata/hypercase.json", &records_step09)],
             dir: "",
             args: &["--root", "."],
-            cmd: "--root . --test evaluate --gaps",
+            cmd: "--root . --test evaluate/go --gaps",
             archive: "testdata/sheet/twice.txtar",
         },
         Case {
@@ -1833,7 +1885,7 @@ fn test_strip_rerun() {
             changes: &[],
             dir: "",
             args: &[],
-            cmd: "--test evaluate --gaps",
+            cmd: "--test evaluate/go --gaps",
             archive: "testdata/sheet/twice.txtar",
         },
     ];
@@ -1853,7 +1905,7 @@ fn test_strip_rerun() {
                     let top = write_tree(&with(&files, changes));
                     let r = strip_in(&top.path, dir, args);
                     let line = format!(
-                        "testdata/sheet/twice.txtar: left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip {cmd} strips it, and evaluate's other marked cases\n"
+                        "testdata/sheet/twice.txtar: left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip {cmd} strips it, and evaluate/go's other marked cases\n"
                     );
                     assert!(
                         r.code == 0 && r.stderr.is_empty() && r.stdout.contains(&line),
@@ -1925,8 +1977,8 @@ fn test_strip_rerun_quoted() {
         return;
     };
     let twice = TWICE_FULL.replacen(
-        "-- out/evaluate/outcome --",
-        "-- gaps --\nevaluate Evaluates A1 to 6. Waits on sheets#4.\n-- out/evaluate/outcome --",
+        "-- out/evaluate/go/outcome --",
+        "-- gaps --\nevaluate/go Evaluates A1 to 6. Waits on sheets#4.\n-- out/evaluate/go/outcome --",
         1,
     );
     let reg = strip_registry("my corp", SHEETS_VAR);
@@ -1941,7 +1993,7 @@ fn test_strip_rerun_quoted() {
     let top = write_tree(&files);
     let r = strip_in(&top.path, "", &["--root", "my corp"]);
     let re = Regex::new(
-        r"left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, ",
+        r"left the case evaluate/go, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, ",
     )
     .expect("a regexp");
     let m = re.captures(&r.stdout);
@@ -1949,7 +2001,7 @@ fn test_strip_rerun_quoted() {
         Some(m)
             if r.code == 0
                 && r.stderr.is_empty()
-                && &m[1] == "--root 'my corp' --test evaluate --gaps" =>
+                && m[1] == format!("--root 'my corp' --test {} --gaps", go_test("evaluate")) =>
         {
             &m[1]
         }
@@ -1968,7 +2020,8 @@ fn test_strip_rerun_quoted() {
     assert!(out.status.success(), "sh reading {cmd}: {}", out.status);
     let out = String::from_utf8(out.stdout).expect("sh's output is UTF-8");
     let args: Vec<&str> = out.strip_suffix('\n').unwrap_or(&out).split('\n').collect();
-    let want = ["--root", "my corp", "--test", "evaluate", "--gaps"];
+    let evaluate = go_test("evaluate");
+    let want = ["--root", "my corp", "--test", &evaluate, "--gaps"];
     assert!(args == want, "sh reads {cmd} as {args:?}, not {want:?}");
     let after = tree(&top.path);
     strip_ok(
@@ -2064,9 +2117,9 @@ fn test_strip_failed_write_rerun() {
     );
     assert!(
         archive::parse(at(&tree(&once.path), "testdata/sheet/twice.txtar").as_bytes())
-            .section("via/resolve/sheet/A1")
+            .section("via/resolve/go/sheet/A1")
             .is_none(),
-        "strip left via/resolve/sheet/A1, a section of no case"
+        "strip left via/resolve/go/sheet/A1, a section of no case"
     );
 
     let top = write_tree(&files);
@@ -2135,9 +2188,9 @@ fn test_strip_misplaced_rerun() {
     );
     assert!(
         archive::parse(at(&tree(&once.path), "testdata/sheet/twice.txtar").as_bytes())
-            .section("via/resolve/sheet/A1")
+            .section("via/resolve/go/sheet/A1")
             .is_none(),
-        "strip left via/resolve/sheet/A1, a section of no case"
+        "strip left via/resolve/go/sheet/A1, a section of no case"
     );
 
     let top = write_tree(&with(
@@ -2852,7 +2905,11 @@ fn test_strip_toys() {
     let mut stale = files(&[("step06/testdata/checks/gone.txt", "sheet/twice gone\n")]);
     for r in &roots {
         let p = format!("{r}/testdata/sheet/twice.txtar");
-        let data = format!("{}-- out/gone/outcome --\npassed\n", at(&want, &p));
+        let data = format!(
+            "{}-- out/gone/{}/outcome --\npassed\n",
+            at(&want, &p),
+            LANG.rust
+        );
         stale.insert(p, data);
     }
     for (p, data) in &stale {
@@ -2980,11 +3037,15 @@ fn test_strip_toys_report_first() {
     for pkg in &pkgs {
         let p = format!("{pkg}/testdata/sheet/prices.txtar");
         let a = archive::parse(at(&files, &p).as_bytes());
-        let own = a.section("out/evaluate/outcome").is_some();
-        let calc = a.section("out/calc/outcome").is_some();
+        let (own_name, calc_name) = (
+            format!("out/evaluate/{}/outcome", LANG.rust),
+            format!("out/calc/{}/outcome", LANG.rust),
+        );
+        let own = a.section(&own_name).is_some();
+        let calc = a.section(&calc_name).is_some();
         assert!(
             own && !calc,
-            "after the update of {} alone, {p} holds out/evaluate/outcome: {own}, and out/calc/outcome: {calc}, where the report tests are to find the first and not the second",
+            "after the update of {} alone, {p} holds {own_name}: {own}, and {calc_name}: {calc}, where the report tests are to find the first and not the second",
             pkgs.join(" ")
         );
     }

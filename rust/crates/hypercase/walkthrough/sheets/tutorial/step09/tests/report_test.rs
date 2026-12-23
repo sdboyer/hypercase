@@ -30,12 +30,12 @@ fn step() -> Step {
             },
             Edit {
                 path: "tutorial/step09/testdata/sheet/negative.txtar",
-                old: "-- gaps --\nparse A negative number is valid, and parses as a number. Waits on sheets#3.\n".to_owned(),
+                old: "-- gaps --\nparse/rust A negative number is valid, and parses as a number. Waits on sheets#3.\n".to_owned(),
                 ..Edit::default()
             },
             Edit {
                 path: "tutorial/step09/testdata/sheet/negative.txtar",
-                old: "-- out/parse/error.txt --\nparse: A1: unexpected \"-\"\n-- out/parse/failure --\ncan't parse the sheet: parse: A1: unexpected \"-\"\n".to_owned(),
+                old: "-- out/parse/rust/error.txt --\nparse: A1: unexpected \"-\"\n".to_owned(),
                 ..Edit::default()
             },
         ],

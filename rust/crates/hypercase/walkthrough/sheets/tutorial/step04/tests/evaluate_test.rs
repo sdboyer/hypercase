@@ -55,7 +55,7 @@ fn evaluate() -> RawSuite {
                     if !t.has(&[circular()]) {
                         t.error(format!("can't evaluate the sheet: {err}"));
                     }
-                    // Records the error message in out/evaluate/error.txt.
+                    // Records the error message in out/evaluate/rust/error.txt.
                     t.write_error(err);
                     return;
                 }

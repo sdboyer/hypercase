@@ -68,9 +68,9 @@ enum Kind {
     /// An archive, by its name. Go: runCorpora's t.Run(pc.name)
     /// (run.go:453).
     Archive,
-    /// One of an archive's variants, as `variant/<name>` or
-    /// `perturbation/<name>`. Go: runArchive's t.Run(v.inputName())
-    /// (run.go:698).
+    /// One of an archive's variants, by its input's name: `variant/<name>`
+    /// or `perturbation/<name>/<lang>`. Go: runArchive's t.Run(v.id.String())
+    /// (run.go:830).
     Variant,
     /// A case, by its test's name. Go: runCases' t.Run(test.name)
     /// (run.go:777).
@@ -177,12 +177,12 @@ impl<S: 'static> Plan<S> {
     }
 
     /// Enters a variant of the current archive, by its input: the
-    /// hand-written variant `variant/<name>`, or the perturbation `name`'s,
-    /// `perturbation/<name>`.
+    /// hand-written variant `variant/<name>`, or the variant
+    /// `perturbation/<name>/<lang>` of the perturbation `name` of the
+    /// hypercase of the language `lang`.
     pub(crate) fn variant(&mut self, id: &InputId) {
-        let kind = id.kind().expect("a variant's input, not the base");
-        let seg = format!("{}/{}", kind.as_str(), segment(id.name()));
-        self.current = self.node(Kind::Variant, seg);
+        assert!(!id.is_base(), "a variant's input, not the base");
+        self.current = self.node(Kind::Variant, id.to_string());
     }
 
     /// Enters the corpus checks, `checks`.

@@ -16,7 +16,7 @@ use super::load::{
 };
 use super::view::misplaced_gaps;
 use super::{Corpus, Described, FindingsChange, Inputs, Matrix, Text, describe, matrices};
-use crate::archive::{InputId, PASSED};
+use crate::archive::{InputId, PASSED, TestId};
 use crate::internal::gitfs::{Repo, Tree};
 use crate::internal::root::{
     self as introot, CorpusRoot, NestedError, SkippedError, parse_corpus_root,
@@ -138,7 +138,10 @@ impl fmt::Display for Rank {
 pub struct Change {
     pub rank: Rank,
     pub input: String,
+    /// The case's test, written `<name>/<lang>`, and `test_id` the same, as
+    /// the loader built it.
     pub test: String,
+    pub(super) test_id: TestId,
     /// The outcome at A, as the outcome file has it less its newline, or
     /// empty where the case isn't. It is bytes, as the file has it.
     pub before: Vec<u8>,
@@ -179,13 +182,13 @@ pub struct Change {
 
 /// One file of a case that changed, by its path under the test's directory,
 /// or, for a file of a file converter's product, by its path from the
-/// input's `via/`, as `via/<converter>/<path>`: its bytes, with a line diff
-/// from A to B, or its reverse map alone.
+/// input's `via/`, as `via/<converter>/<lang>/<path>`: its bytes, with a
+/// line diff from A to B, or its reverse map alone.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileChange {
     /// The file's path in its case's out/ directory, or, for a file of the
-    /// case's product, its path under via/, which starts with via/ and the
-    /// case's test.
+    /// case's product, its path under via/, which starts with via/, the
+    /// case's test and the test's language.
     pub path: String,
     /// The file is one of the case's product.
     pub product: bool,
@@ -583,7 +586,8 @@ pub(super) fn changes(
         let (ca, cb) = (a.cases.get(k), b.cases.get(k));
         let mut ch = Change {
             input: k.c.to_string(),
-            test: k.test.clone(),
+            test: k.test.to_string(),
+            test_id: k.test.clone(),
             ..Change::default()
         };
         let mut at = b;

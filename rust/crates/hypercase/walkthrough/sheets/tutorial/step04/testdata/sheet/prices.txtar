@@ -4,12 +4,12 @@ Two prices and their total.
 --+---------+---------+
 1 | 4       | 6       |
 2 | =A1+B1  |         |
--- out/evaluate/inputs --
+-- out/evaluate/rust/inputs --
 table.txt
   all inputs
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 passed
--- out/evaluate/table.txt --
+-- out/evaluate/rust/table.txt --
   |    A    |    B    |
 --+---------+---------+
 1 | 4       | 6       |

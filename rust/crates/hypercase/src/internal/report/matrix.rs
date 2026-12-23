@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use super::links::Linker;
 use super::load::{CaseKey, InputKey, Snapshot};
 use super::{Change, Flaw, Rank, Text};
+use crate::archive::TestId;
 
 /// One corpus at B: its inputs by its tests.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -23,9 +24,11 @@ pub struct Matrix {
 /// corpus, and each that some case or gap names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Test {
+    /// Written `<name>/<lang>`.
     pub name: String,
     /// Empty for a test no registry claims.
     pub description: Text,
+    pub(super) id: TestId,
 }
 
 /// One input of a corpus.
@@ -104,12 +107,16 @@ pub(super) fn matrices(
                 tests.insert(k.test.clone());
             }
         }
-        for name in tests {
+        for id in tests {
             let description = b
-                .test(corpus, &name)
+                .test(corpus, &id)
                 .map(|c| links.text(c.description.as_bytes()))
                 .unwrap_or_default();
-            m.tests.push(Test { name, description });
+            m.tests.push(Test {
+                name: id.to_string(),
+                description,
+                id,
+            });
         }
         // The inputs of a map sort by their keys' order.
         let inputs: Vec<&InputKey> = b.inputs.keys().filter(|k| k.corpus == *corpus).collect();
@@ -123,7 +130,7 @@ pub(super) fn matrices(
             for test in &m.tests {
                 let ck = CaseKey {
                     c: k.clone(),
-                    test: test.name.clone(),
+                    test: test.id.clone(),
                 };
                 let mut kase = Case {
                     test: test.name.clone(),

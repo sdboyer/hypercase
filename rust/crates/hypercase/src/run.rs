@@ -15,7 +15,7 @@ use jenny::quote::{quote, quote_bytes};
 
 use crate::archive::{
     self, Archive, Base, CaseId, CheckedArchive, Code, DECLINED, DELETE, Detail, GAPS, Gap, IN,
-    InputId, InputKind, Outcome, Section, VIA, parse_member, parse_outcome,
+    InputId, InputKind, Outcome, Section, TestId, VIA, parse_member, parse_outcome,
 };
 use crate::checks::{CheckOf, RegisteredCheck};
 use crate::closing::{
@@ -34,7 +34,7 @@ use crate::stages::{
     ConverterKey, ConverterRun, CorpusPlan, InputState, Stoppage, UpdateFate, key, nothing,
     probe_fault, probe_panics,
 };
-use crate::suite::{RegisteredConverter, RegisteredType, Test};
+use crate::suite::{RegisteredConverter, RegisteredType, Test, own_gaps, test_id};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
     LATER_UPDATES, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND,
@@ -55,15 +55,14 @@ use crate::{Registration, RunResult, records};
 ///
 /// It parses the harness's arguments as Rust's own test harness does
 /// ([`libtest_mimic::Arguments`]), plans the whole matrix, and runs one
-/// test per case, in order, on the main thread: one per corpus, archive
-/// and test, named `<corpus>/<archive>/<test>`, so `recipe/pancakes/scale`
-/// is the case of the input recipe/pancakes through the test scale. A
-/// variant's cases are under `<corpus>/<archive>/variant/<name>/` and
-/// `<corpus>/<archive>/perturbation/<name>/`, and a corpus check is the test
-/// `checks/<name>`. The harness's filter, `--exact` and `--skip` select
+/// test per case, in order, on the main thread: one per corpus, archive and
+/// test, named `<corpus>/<archive>/<test>`, so `recipe/pancakes/scale` is the
+/// case of the input recipe/pancakes through the test scale. A variant's cases
+/// are under `<corpus>/<archive>/variant/<name>/` and
+/// `<corpus>/<archive>/perturbation/<name>/<lang>/`, and a corpus check is the
+/// test `checks/<name>`. The harness's filter, `--exact` and `--skip` select
 /// tests, as Go's `-run` selects subtests. When the registration registers
-/// [`root_package`](crate::root_package), the root-package check runs
-/// first.
+/// [`root_package`](crate::root_package), the root-package check runs first.
 ///
 /// What concerns no one case, such as an archive's writes in an update,
 /// happens in its place among the cases: an archive's once its cases have
@@ -155,7 +154,7 @@ fn build(registration: impl FnOnce() -> Registration) -> Registration {
     }
 }
 
-/// The framework's files of a case, under `out/<test>/`. Go: errorFile,
+/// The framework's files of a case, under `out/<test>/<lang>/`. Go: errorFile,
 /// stdoutFile, stderrFile, outcomeFile, inputsFile and failureFile.
 pub(crate) const ERROR_FILE: &str = "error.txt";
 pub(crate) const STDOUT_FILE: &str = "stdout.txt";
@@ -1004,8 +1003,8 @@ impl Runner {
 
 /// One input: an archive's base, or one of its variants. Go: anInput.
 pub(crate) struct AnInput {
-    /// `<corpus>/<archive>`, then `/variant/<name>` or `/perturbation/<name>`
-    /// for a variant.
+    /// `<corpus>/<archive>`, then `/variant/<name>` or
+    /// `/perturbation/<name>/<lang>` for a variant.
     pub(crate) name: String,
     /// The archive's name.
     pub(crate) archive: String,
@@ -1049,7 +1048,7 @@ pub(crate) fn new_input(
     gaps: Vec<Gap>,
 ) -> AnInput {
     AnInput {
-        name: CaseId::new(&p.root.dir, &pc.name, &id, "").to_string(),
+        name: CaseId::new(&p.root.dir, &pc.name, &id, &TestId::ZERO).to_string(),
         archive: pc.name.clone(),
         path: pc.path.clone(),
         id,
@@ -1191,7 +1190,8 @@ impl AnInput {
     /// of the input's gaps, or, for a perturbation's variant, one of the
     /// base's that names the perturbation.
     pub(crate) fn gap(&self, test: &str) -> Option<&Gap> {
-        self.gaps.iter().find(|g| g.test == test)
+        let id = test_id(test);
+        self.gaps.iter().find(|g| g.test == id)
     }
 
     /// The known gap that marks a test's case, if any, given `out`, the
@@ -1216,7 +1216,7 @@ impl AnInput {
                 put(&mut self.seen.borrow_mut().by_panic, test, false);
                 let a = self.a.archive();
                 let want = a.section(&base.out(test, FAILURE_FILE))?;
-                if !cases::commits_failure(a, &self.id, test, want) {
+                if !cases::commits_failure(a, &self.id, &test_id(test), want) {
                     return None;
                 }
                 return Some(g);
@@ -1309,22 +1309,22 @@ impl AnInput {
     /// The prefix of a test's files in the input, which a message names
     /// them under.
     pub(crate) fn out_dir(&self, test: &str) -> String {
-        self.id.out_dir(test)
+        self.id.out_dir(&test_id(test))
     }
 
     /// One of a test's files in the input.
     pub(crate) fn out(&self, test: &str, p: &str) -> String {
-        self.id.out(test, p).to_string()
+        self.id.out(&test_id(test), p).to_string()
     }
 
     /// One of a file converter's product's files in the input. Go: via.
     pub(crate) fn via(&self, l: &RegisteredConverter, p: &str) -> String {
-        self.id.via(&l.name, p).to_string()
+        self.id.via(&test_id(&l.name), p).to_string()
     }
 
     /// A test's committed files, by path under its directory.
     pub(crate) fn goldens(&self, test: &str) -> BTreeMap<String, Vec<u8>> {
-        committed_under(self.a.archive(), &self.id.out_dir(test))
+        committed_under(self.a.archive(), &self.out_dir(test))
     }
 
     /// The input's name and description, which head each of its cases'
@@ -1348,7 +1348,7 @@ impl AnInput {
 
     /// A file converter's committed product in the input, by path in it.
     pub(crate) fn product(&self, l: &RegisteredConverter) -> BTreeMap<String, Vec<u8>> {
-        committed_under(self.a.archive(), &self.id.via_dir(&l.name))
+        committed_under(self.a.archive(), &self.id.via_dir(&test_id(&l.name)))
     }
 }
 
@@ -1363,10 +1363,10 @@ pub(crate) fn base_gaps() -> String {
 fn emit_archive(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedArchive>) {
     plan.archive(&pc.name);
     let (mut gaps, mut shared) = (Vec::new(), Vec::new());
-    for g in pc.a.gaps() {
+    for g in own_gaps(pc.a.gaps()) {
         if g.variants {
             shared.push(g);
-        } else if g.perturbation.is_empty() {
+        } else if g.perturbation.is_base() {
             gaps.push(g);
         }
     }
@@ -1430,23 +1430,22 @@ impl Runner {
             .count();
         let mut ns = Notes::default();
         for g in shared {
-            if !p.tests.iter().any(|test| test.name == g.test) || hand.len() < n {
+            let name = g.test.name();
+            if !p.tests.iter().any(|test| test.name == name) || hand.len() < n {
                 continue;
             }
-            let judged = hand
-                .iter()
-                .all(|c| c.seen.borrow().judged.contains(&g.test));
+            let judged = hand.iter().all(|c| c.seen.borrow().judged.contains(name));
             let marked = hand
                 .iter()
-                .any(|c| c.seen.borrow().by_shared.contains(&g.test));
+                .any(|c| c.seen.borrow().by_shared.contains(name));
             if !judged || marked {
                 continue;
             }
             let test = &g.test;
-            let failed = base.failure(test).is_some();
+            let failed = base.failure(name).is_some();
             let seen = base.seen.borrow();
             let (why, advice) = if failed
-                && hand.iter().any(|c| c.seen.borrow().by_panic.contains(test))
+                && hand.iter().any(|c| c.seen.borrow().by_panic.contains(name))
             {
                 (
                     format!(
@@ -1461,19 +1460,19 @@ impl Runner {
                     ),
                     "If no variant shares the base's gap, remove the line.",
                 )
-            } else if !seen.judged.contains(test) {
+            } else if !seen.judged.contains(name) {
                 (
                     format!(
                         "the base's case of {test} commits no failure, and this run left it out"
                     ),
                     "Run the base's case too, to learn why.",
                 )
-            } else if !seen.ran.contains(test) {
+            } else if !seen.ran.contains(name) {
                 (
                     format!("the base's case of {test} ran nothing, and commits no failure"),
                     "Fix what keeps the base's case from running, or remove the line.",
                 )
-            } else if seen.panics.contains(test) {
+            } else if seen.panics.contains(name) {
                 (
                     format!(
                         "the base's case of {test} panicked without failing, and the line matches only a failure"
@@ -1557,7 +1556,7 @@ fn collect_cases(
             }
             if res.via {
                 let l = test.converter.as_ref().expect("a converter's test");
-                w.replace_product(&c.id, &l.name, &res.product);
+                w.replace_product(&c.id, &test_id(&l.name), &res.product);
             }
         }
     }
@@ -1570,8 +1569,8 @@ fn collect_cases(
 #[derive(Default)]
 pub(crate) struct ArchiveWrites {
     set: BTreeMap<String, Vec<u8>>,
-    /// Perturbations' names.
-    replace: Vec<String>,
+    /// Perturbations' variants.
+    replace: Vec<InputId>,
     /// The products it replaces.
     products: Vec<Product>,
     /// Failure files' sections.
@@ -1579,38 +1578,39 @@ pub(crate) struct ArchiveWrites {
 }
 
 /// A file converter's product in one input: the sections of the input's
-/// `via/<converter>/`. Go: product.
+/// `via/<converter>/<lang>/`. Go: product.
 #[derive(PartialEq, Eq)]
 struct Product {
     input: InputId,
-    converter: String,
+    converter: TestId,
 }
 
 impl ArchiveWrites {
-    /// Replaces a perturbation's inputs, its in/ and delete, and its declined
-    /// section, with the given sections: a file it no longer makes is
-    /// removed, and so is the declined section of a perturbation that makes
-    /// its variant, or the inputs of one that declines the base.
-    pub(crate) fn replace_inputs(&mut self, name: &str, sections: &[Section]) {
-        self.replace.push(name.to_owned());
+    /// Replaces the inputs of a perturbation's variant, its in/ and delete,
+    /// and its declined section, with the given sections: a file it no
+    /// longer makes is removed, and so is the declined section of a
+    /// perturbation that makes its variant, or the inputs of one that
+    /// declines the base.
+    pub(crate) fn replace_inputs(&mut self, variant: &InputId, sections: &[Section]) {
+        self.replace.push(variant.clone());
         for s in sections {
             self.set.insert(s.name.clone(), s.data.clone());
         }
     }
 
     /// Replaces a file converter's product in one input, the sections of
-    /// its `via/<converter>/`, with the given files, by their paths in the
-    /// product: a file it no longer makes is removed, and so is every file,
-    /// for a converter with no product.
+    /// its `via/<converter>/<lang>/`, with the given files, by their paths
+    /// in the product: a file it no longer makes is removed, and so is every
+    /// file, for a converter with no product.
     pub(crate) fn replace_product(
         &mut self,
         input: &InputId,
-        converter: &str,
+        converter: &TestId,
         files: &BTreeMap<String, Vec<u8>>,
     ) {
         self.products.push(Product {
             input: input.clone(),
-            converter: converter.to_owned(),
+            converter: converter.clone(),
         });
         for (p, data) in files {
             self.set
@@ -1631,14 +1631,12 @@ impl ArchiveWrites {
             && self
                 .products
                 .iter()
-                .any(|pr| pr.input == *m.input() && pr.converter == m.test())
+                .any(|pr| pr.input == *m.input() && pr.converter == *m.test())
         {
             return true;
         }
         let input = m.input();
-        if input.kind() != Some(InputKind::Perturbation)
-            || !self.replace.iter().any(|n| n == input.name())
-        {
+        if input.kind() != Some(InputKind::Perturbation) || !self.replace.contains(input) {
             return false;
         }
         m.top() == IN || m.top() == DELETE || m.top() == DECLINED
@@ -1721,7 +1719,7 @@ pub(crate) struct CaseResult {
     pub(crate) ran: bool,
     /// Whether an update writes the case's files.
     pub(crate) writable: bool,
-    /// The case's outputs, by path under out/<test>/.
+    /// The case's outputs, by path under out/<test>/<lang>/.
     pub(crate) files: BTreeMap<String, Vec<u8>>,
     /// The case ran on a value: its run, or its converter's, past its
     /// probe, if it has one. `origin` is the input view the value comes
@@ -1729,7 +1727,7 @@ pub(crate) struct CaseResult {
     pub(crate) on_value: bool,
     pub(crate) origin: Option<Rc<Origin>>,
     /// An update that writes the case replaces its file converter's
-    /// product, under via/<test>/, with `product`: the files of the
+    /// product, under via/<test>/<lang>/, with `product`: the files of the
     /// product, by path in it, or none, for a converter with no product.
     pub(crate) via: bool,
     pub(crate) product: BTreeMap<String, Vec<u8>>,
@@ -2093,7 +2091,7 @@ impl Runner {
                     cl.advice = format!(
                         "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under {} and {}.",
                         c.out_dir(&test.name),
-                        c.id.via_dir(&l.name)
+                        c.id.via_dir(&test_id(&l.name))
                     );
                 }
                 if !could_write {
@@ -2346,8 +2344,8 @@ pub(crate) struct ConverterVerdict {
 }
 
 /// What a case commits for a test's case: its files, by path under
-/// out/<test>/, and a file converter's product, by path under via/<test>/,
-/// which is empty for any other test. Go: caseFiles.
+/// out/<test>/<lang>/, and a file converter's product, by path under
+/// via/<test>/<lang>/, which is empty for any other test. Go: caseFiles.
 pub(crate) struct CaseFiles {
     pub(crate) goldens: BTreeMap<String, Vec<u8>>,
     pub(crate) product: BTreeMap<String, Vec<u8>>,
@@ -2363,11 +2361,12 @@ impl CaseFiles {
 }
 
 /// The sections an archive the check passes commits under `dir`, one
-/// test's `out/<test>/` or one file converter's `via/<converter>/` in an
-/// input, as [`InputId::out_dir`] and [`InputId::via_dir`] write it, by
-/// their paths below it. It runs for each case, often more than once, over
-/// every section of the archive, so it matches each name by the directory,
-/// and takes none apart. Go: committedUnder.
+/// test's `out/<test>/<lang>/` or one file converter's
+/// `via/<converter>/<lang>/` in an input, as [`InputId::out_dir`] and
+/// [`InputId::via_dir`] write it, by their paths below it. It runs for each
+/// case, often more than once, over every section of the archive, so it
+/// matches each name by the directory, and takes none apart. Go:
+/// committedUnder.
 pub(crate) fn committed_under(a: &Archive, dir: &str) -> BTreeMap<String, Vec<u8>> {
     let mut files = BTreeMap::new();
     for s in &a.sections {
@@ -2416,10 +2415,10 @@ fn lacks(sections: &[String]) -> String {
 
 /// How the files a known gap's run made, `got`, differ from its committed
 /// ones, each named by `section` of its path: its files under
-/// out/<test>/, or a file converter's product under via/<converter>/. A
-/// path that `unjudged` holds is left out, and so is a framework file every
-/// case that ran has, which the upgrade adds when the case lacks it. No
-/// product file is one: each is in a tree.
+/// out/<test>/<lang>/, or a file converter's product under
+/// via/<converter>/<lang>/. A path that `unjudged` holds is left out, and
+/// so is a framework file every case that ran has, which the upgrade adds
+/// when the case lacks it. No product file is one: each is in a tree.
 fn gap_diffs(
     section: &dyn Fn(&str) -> String,
     committed: &BTreeMap<String, Vec<u8>>,
@@ -3487,9 +3486,9 @@ impl Runner {
     }
 
     /// Compares a file converter's product with the one the input commits,
-    /// under via/<converter>/, in a normal run, as compare does a case's
-    /// files with its goldens. An update that writes the converter's case
-    /// replaces the committed product whole, so a committed file the
+    /// under via/<converter>/<lang>/, in a normal run, as compare does a
+    /// case's files with its goldens. An update that writes the converter's
+    /// case replaces the committed product whole, so a committed file the
     /// converter doesn't make is no orphan: the update removes it. Go:
     /// compareProduct.
     #[allow(clippy::too_many_arguments)]

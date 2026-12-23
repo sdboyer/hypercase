@@ -6,11 +6,11 @@ A1 and B1 refer to each other.
 2 |         |         |
 -- flaws --
 circular
--- out/evaluate/error.txt --
+-- out/evaluate/rust/error.txt --
 A1 -> B1 -> A1: cycle
--- out/evaluate/inputs --
+-- out/evaluate/rust/inputs --
 error.txt
   all inputs
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 passed
 reads circular

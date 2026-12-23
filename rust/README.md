@@ -3,10 +3,9 @@
 A Rust implementation of hypercase, ported from the Go implementation at
 commit `38d7609`, and being caught up with the Go implementation in this
 repository. The parts of catching up, below, say what Go does that Rust
-doesn't do yet. Rust's registries are format 16, and Go's are format 17,
-which `C9` brings. Where the two read the same corpus, they are meant to
-write the same bytes: the same registries, records, archives, transcripts
-and reports.
+doesn't do yet. Rust's registries are format 17, as Go's are. Where the
+two read the same corpus, they are meant to write the same bytes: the same
+registries, records, archives, transcripts and reports.
 
 ## Layout
 
@@ -36,11 +35,12 @@ they read from the Go tree, the repository's root:
 - `internal/registry/testdata/`: the key paths of today's registry format.
 - `walkthrough/sheets/`: the goldens of each step of the sheets toy.
 
-No Rust test writes them. Where Rust's output differs from Go's on
-purpose, as in the names of types and paths, the rewrite table of
-`hypercase-selftest` changes the text of Go's transcripts, fixtures and
-toy goldens before the comparison. Its `rewrite_table` test checks that
-each rule applies where it says it does.
+No Rust test writes them. Where Rust's output differs from Go's on purpose,
+as in the names of types and paths, and in the language each hypercase
+writes after a test's name, `rust` where Go's writes `go`, the rewrite
+table of `hypercase-selftest` changes the text of Go's transcripts,
+fixtures and toy goldens before the comparison. Its `rewrite_table` test
+checks that each rule applies where it says it does.
 
 ## Running the tests
 
@@ -109,14 +109,12 @@ on, and that test fails on a listed golden that the toy matches or that
 Go's toy no longer has, so that its line is removed. The parts are:
 
 - `C8`: the view.
-- `C9`: the language of the hypercase that runs a test, which Go writes
-  in the names of a case's sections, in gaps and addresses, and in its
-  registries, format 17; and hypercase's own corpus, whose archives a Rust
-  run can share with Go's only once their sections carry the language.
 - `C17`: a corpus root's registries merged once, where two registries
   that say different things about one fact fail every reader, and an
   update logs them and fails on none. The view's model no longer has a
   test's `conflict`, which the page doesn't read.
+- `C18`: hypercase's own corpus, Go and Rust in one corpus root
+  (hypercase#212).
 
 ## Matching Go's output
 

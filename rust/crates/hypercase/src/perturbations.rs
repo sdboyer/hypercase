@@ -23,7 +23,8 @@ use crate::run::{
     new_input, problem_list,
 };
 use crate::stages::CorpusPlan;
-use crate::suite::{RegisteredType, Ty};
+use crate::suite::{RegisteredType, Ty, own_gaps, test_id};
+use crate::toolchain::LANG;
 
 /// One of a registered corpus type's perturbations, or one given to
 /// [`own`](crate::own). Go: perturbation.
@@ -288,7 +289,9 @@ impl Runner {
         let mut committed: BTreeMap<String, VariantInput> = BTreeMap::new();
         for v in a.variants() {
             if v.id.kind() == Some(InputKind::Perturbation) {
-                committed.insert(v.id.name().to_owned(), v);
+                if v.id.lang() == LANG.rust {
+                    committed.insert(v.id.name().to_owned(), v);
+                }
                 continue;
             }
             vs.push(PlannedVariant {
@@ -296,7 +299,7 @@ impl Runner {
                 about: v.about.clone(),
                 gaps_at: v.id.section(GAPS).to_string(),
                 flaws: v.flaws.clone(),
-                gaps: v.gaps.clone(),
+                gaps: own_gaps(v.gaps.clone()),
                 committed: Some(v),
                 tr: None,
                 declined: String::new(),
@@ -309,19 +312,20 @@ impl Runner {
         }
         let mut trs = p.root.perturbations.clone();
         trs.sort_by(|a, b| a.name.cmp(&b.name));
-        let (stated, gaps) = (a.flaws(), a.gaps());
+        let (stated, gaps) = (a.flaws(), own_gaps(a.gaps()));
         let mut view = None;
         for tr in trs {
+            let id = InputId::perturbation(&tr.name, LANG.rust);
             let mut v = PlannedVariant {
-                id: InputId::perturbation(&tr.name),
+                gaps: gaps
+                    .iter()
+                    .filter(|g| g.perturbation == id)
+                    .cloned()
+                    .collect(),
+                id,
                 about: tr.description.clone().into_bytes(),
                 gaps_at: GAPS.to_owned(),
                 flaws: Vec::new(),
-                gaps: gaps
-                    .iter()
-                    .filter(|g| g.perturbation == tr.name)
-                    .cloned()
-                    .collect(),
                 committed: committed.remove(&tr.name),
                 tr: Some(tr.clone()),
                 declined: String::new(),
@@ -471,7 +475,7 @@ fn make_variant(v: &mut PlannedVariant, base: &archive::Base, view: &archive::Vi
         v.fix = "Fix its jenny.".to_owned();
         return;
     }
-    let sections = base.variant_sections(&InputId::perturbation(&tr.name), &files);
+    let sections = base.variant_sections(&InputId::perturbation(&tr.name, LANG.rust), &files);
     if sections.is_empty() {
         v.problem = format!(
             "{} made an input view equal to the base's. A variant changes the base.",
@@ -502,7 +506,7 @@ fn make_variant(v: &mut PlannedVariant, base: &archive::Base, view: &archive::Vi
 
 impl PlannedVariant {
     /// The section that records why a perturbation declines the base:
-    /// perturbation/<name>/declined.
+    /// perturbation/<name>/<lang>/declined.
     pub(crate) fn declined_section(&self) -> String {
         self.id.section(DECLINED).to_string()
     }
@@ -605,7 +609,7 @@ impl Runner {
         w: &RefCell<ArchiveWrites>,
     ) {
         if self.update {
-            w.borrow_mut().replace_inputs(v.id.name(), &v.sections);
+            w.borrow_mut().replace_inputs(&v.id, &v.sections);
             return;
         }
         let a = pc.a.archive();
@@ -661,10 +665,10 @@ impl Runner {
     /// case runs. Its owner's update replaces the variant's inputs with its
     /// declined section, which says why, and its owner's normal run
     /// compares the section as it does an outcome. What is left under
-    /// perturbation/<name>/out/ is each test's orphan. A file converter has
-    /// no product on the variant, so its owner's update removes the
-    /// committed one, which other cases read, unless a gap marks its
-    /// case.
+    /// perturbation/<name>/<lang>/out/ is each test's orphan. A file
+    /// converter has no product on the variant, so its owner's update
+    /// removes the committed one, which other cases read, unless a gap marks
+    /// its case.
     #[allow(clippy::too_many_arguments)]
     fn declined(
         &self,
@@ -680,7 +684,7 @@ impl Runner {
         let mut ns = Notes::default();
         if owner && self.update {
             w.borrow_mut().replace_inputs(
-                v.id.name(),
+                &v.id,
                 &[Section {
                     name: v.declined_section(),
                     data: v.declined_data(),
@@ -775,7 +779,7 @@ impl Runner {
             }
             if self.update {
                 w.borrow_mut()
-                    .replace_product(&c.id, &l.name, &BTreeMap::new());
+                    .replace_product(&c.id, &test_id(&l.name), &BTreeMap::new());
                 continue;
             }
             for f in c.product(l).keys() {
@@ -842,7 +846,10 @@ pub(crate) fn emit_variant(
     c.tr = v.tr.clone();
     if c.tr.is_none() {
         c.base = Some(base.clone());
-        c.shared = shared.iter().map(|g| (g.test.clone(), g.clone())).collect();
+        c.shared = shared
+            .iter()
+            .map(|g| (g.test.name().to_owned(), g.clone()))
+            .collect();
     }
     let c = Rc::new(c);
     plan.variant(&v.id);

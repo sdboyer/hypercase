@@ -10,7 +10,7 @@ use super::links::Linker;
 use super::load::Snapshot;
 use super::report::changes;
 use super::view::view_text;
-use crate::archive::InputId;
+use crate::archive::{InputId, TestId};
 use crate::internal::{diff, view};
 
 #[cfg(test)]
@@ -51,7 +51,7 @@ pub(super) fn view_changes(
         // Go: a missing input is the zero InputID, the base.
         let input = ins.get(&c.input).unwrap_or(&base);
         for f in &c.files {
-            cc.files.push(view_file(f, input, &c.test));
+            cc.files.push(view_file(f, input, &c.test_id));
         }
         cases.push(cc);
     }
@@ -71,11 +71,11 @@ pub(super) fn view_changes(
 }
 
 /// A changed file of a case of the input `input` as the model has it,
-/// with the archive section that contains it: the input's `out/<test>/`
-/// member of it, or, for its product's, its `via/<test>/` member. A
-/// product's file's path is the base's `via/` member's name, as the
-/// report's maps have it. Go: viewFile.
-fn view_file(f: &FileChange, input: &InputId, test: &str) -> view::FileChange {
+/// with the archive section that contains it: the input's
+/// `out/<test>/<lang>/` member of it, or, for its product's, its
+/// `via/<test>/<lang>/` member. A product's file's path is the base's
+/// `via/` member's name, as the report's maps have it. Go: viewFile.
+fn view_file(f: &FileChange, input: &InputId, test: &TestId) -> view::FileChange {
     let section = if f.product {
         let via = InputId::BASE.via_dir(test);
         // Go: strings.TrimPrefix.

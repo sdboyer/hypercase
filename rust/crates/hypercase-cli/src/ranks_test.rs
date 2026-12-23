@@ -3,11 +3,12 @@
 
 use std::collections::BTreeMap;
 
+use hypercase::archive::InputId;
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
     Converter, INPUTS_ALL, INPUTS_FUNC, Output, Path, Registry, Suite,
 };
-use hypercase::toolchain::MANIFEST;
+use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::strings;
 use crate::main_test::{
@@ -16,7 +17,7 @@ use crate::main_test::{
 use crate::page_test::{corpus_type, holds, lacks, section};
 
 const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
-const NO_CASE: &str = "testdata/sheet/x.txtar, out/calc/: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
+const NO_CASE: &str = "testdata/sheet/x.txtar, out/calc/go/: the case has files and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
 
 /// Go: TestRanks. Changed outcomes come first, then cases that disappeared,
 /// then cases whose other files changed under the same outcome, then cases
@@ -38,30 +39,30 @@ fn test_ranks() {
     let table = vec![
         Case {
             name: "unchanged",
-            a: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
-            b: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
+            a: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
             want: String::new(),
             text: none(),
         },
         Case {
             name: "the outcome alone",
-            a: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
-            b: vec![("x", h("-- out/calc/outcome --\nfailed\n"))],
-            want: "outcome changed\n  sheet/x calc: passed -> failed\n".to_owned(),
+            a: vec![("x", h("-- out/calc/go/outcome --\npassed\n"))],
+            b: vec![("x", h("-- out/calc/go/outcome --\nfailed\n"))],
+            want: "outcome changed\n  sheet/x calc/go: passed -> failed\n".to_owned(),
             text: none(),
         },
         Case {
             name: "the outcome's detail",
-            a: vec![("x", h("-- out/calc/outcome --\npassed\ncodes S101\n"))],
-            b: vec![("x", h("-- out/calc/outcome --\npassed\ncodes S101 S102\n"))],
-            want: "outcome changed\n  sheet/x calc: passed; codes S101 -> passed; codes S101 S102\n".to_owned(),
+            a: vec![("x", h("-- out/calc/go/outcome --\npassed\ncodes S101\n"))],
+            b: vec![("x", h("-- out/calc/go/outcome --\npassed\ncodes S101 S102\n"))],
+            want: "outcome changed\n  sheet/x calc/go: passed; codes S101 -> passed; codes S101 S102\n".to_owned(),
             text: none(),
         },
         Case {
             name: "the outcome and files, ranked once",
-            a: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
-            b: vec![("x", h("-- out/calc/error.txt --\nno\n-- out/calc/outcome --\nfailed\n"))],
-            want: "outcome changed\n  sheet/x calc: passed -> failed\n    error.txt added\n    stdout.txt removed\n".to_owned(),
+            a: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/go/error.txt --\nno\n-- out/calc/go/outcome --\nfailed\n"))],
+            want: "outcome changed\n  sheet/x calc/go: passed -> failed\n    error.txt added\n    stdout.txt removed\n".to_owned(),
             text: none(),
         },
         Case {
@@ -69,40 +70,40 @@ fn test_ranks() {
             a: vec![(
                 "x",
                 h(concat!(
-                    "-- out/calc/outcome --\npassed\n-- out/calc/stderr.txt --\nwarn\n",
-                    "-- out/calc/stdout.txt --\n1\n-- out/calc/tables/a.csv --\n1\n"
+                    "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stderr.txt --\nwarn\n",
+                    "-- out/calc/go/stdout.txt --\n1\n-- out/calc/go/tables/a.csv --\n1\n"
                 )),
             )],
             b: vec![(
                 "x",
                 h(concat!(
-                    "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n",
-                    "-- out/calc/tables/a.csv --\n2\n-- out/calc/values.txt --\nA1 1\n"
+                    "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n",
+                    "-- out/calc/go/tables/a.csv --\n2\n-- out/calc/go/values.txt --\nA1 1\n"
                 )),
             )],
-            want: "bytes changed\n  sheet/x calc: passed\n    stderr.txt removed\n    tables/a.csv changed\n    values.txt added\n".to_owned(),
+            want: "bytes changed\n  sheet/x calc/go: passed\n    stderr.txt removed\n    tables/a.csv changed\n    values.txt added\n".to_owned(),
             text: none(),
         },
         // A case exists where its outcome file does, so one that gains its
         // outcome appears, with every file it has.
         Case {
             name: "an outcome file added",
-            a: vec![("x", h("-- out/calc/stdout.txt --\n1\n"))],
-            b: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
-            want: "appeared\n  sheet/x calc: passed\n    stdout.txt added\n".to_owned(),
+            a: vec![("x", h("-- out/calc/go/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
+            want: "appeared\n  sheet/x calc/go: passed\n    stdout.txt added\n".to_owned(),
             text: [NO_CASE.to_owned(), String::new()],
         },
         Case {
             name: "an outcome file removed",
-            a: vec![("x", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"))],
-            b: vec![("x", h("-- out/calc/stdout.txt --\n2\n"))],
-            want: "disappeared\n  sheet/x calc: passed\n    stdout.txt removed\n".to_owned(),
+            a: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/go/stdout.txt --\n2\n"))],
+            want: "disappeared\n  sheet/x calc/go: passed\n    stdout.txt removed\n".to_owned(),
             text: [String::new(), NO_CASE.to_owned()],
         },
         Case {
             name: "files with no outcome file are no case's",
-            a: vec![("x", h("-- out/calc/stdout.txt --\n1\n"))],
-            b: vec![("x", h("-- out/calc/stdout.txt --\n2\n"))],
+            a: vec![("x", h("-- out/calc/go/stdout.txt --\n1\n"))],
+            b: vec![("x", h("-- out/calc/go/stdout.txt --\n2\n"))],
             want: String::new(),
             text: [NO_CASE.to_owned(), NO_CASE.to_owned()],
         },
@@ -110,23 +111,23 @@ fn test_ranks() {
             name: "a perturbation's inputs are no case's files",
             a: vec![(
                 "x",
-                h("-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"),
+                h("-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"),
             )],
             b: vec![(
                 "x",
-                h("-- perturbation/doubled/delete --\nsheet/B1\n-- perturbation/doubled/in/sheet/A1 --\n3\n-- perturbation/doubled/out/calc/outcome --\npassed\n"),
+                h("-- perturbation/doubled/go/delete --\nsheet/B1\n-- perturbation/doubled/go/in/sheet/A1 --\n3\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"),
             )],
             want: String::new(),
             text: [unlisted("sheet", "doubled"), unlisted("sheet", "doubled")],
         },
         Case {
             name: "a test's case appears in an input",
-            a: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
+            a: vec![("x", h("-- out/calc/go/outcome --\npassed\n"))],
             b: vec![(
                 "x",
-                h("-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n-- out/evaluate/values.txt --\nA1 1\n"),
+                h("-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n-- out/evaluate/go/values.txt --\nA1 1\n"),
             )],
-            want: "appeared\n  sheet/x evaluate: passed\n    values.txt added\n".to_owned(),
+            want: "appeared\n  sheet/x evaluate/go: passed\n    values.txt added\n".to_owned(),
             text: none(),
         },
         Case {
@@ -134,53 +135,53 @@ fn test_ranks() {
             a: vec![(
                 "x",
                 h(concat!(
-                    "-- out/calc/outcome --\npassed\n",
+                    "-- out/calc/go/outcome --\npassed\n",
                     "-- variant/two/about --\nA1 is 2.\n-- variant/two/in/sheet/A1 --\n2\n",
-                    "-- variant/two/out/calc/outcome --\npassed\n-- variant/two/out/calc/stdout.txt --\n2\n"
+                    "-- variant/two/out/calc/go/outcome --\npassed\n-- variant/two/out/calc/go/stdout.txt --\n2\n"
                 )),
             )],
-            b: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
-            want: "disappeared\n  sheet/x/variant/two calc: passed\n    stdout.txt removed\n".to_owned(),
+            b: vec![("x", h("-- out/calc/go/outcome --\npassed\n"))],
+            want: "disappeared\n  sheet/x/variant/two calc/go: passed\n    stdout.txt removed\n".to_owned(),
             text: none(),
         },
         Case {
             name: "a perturbation's case changes",
             a: vec![(
                 "x",
-                h("-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\npassed\n"),
+                h("-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\npassed\n"),
             )],
             b: vec![(
                 "x",
-                h("-- perturbation/doubled/in/sheet/A1 --\n2\n-- perturbation/doubled/out/calc/outcome --\nskipped no formulas\n"),
+                h("-- perturbation/doubled/go/in/sheet/A1 --\n2\n-- perturbation/doubled/go/out/calc/go/outcome --\nskipped no formulas\n"),
             )],
-            want: "outcome changed\n  sheet/x/perturbation/doubled calc: passed -> skipped no formulas\n".to_owned(),
+            want: "outcome changed\n  sheet/x/perturbation/doubled/go calc/go: passed -> skipped no formulas\n".to_owned(),
             text: [unlisted("sheet", "doubled"), unlisted("sheet", "doubled")],
         },
         Case {
             name: "by rank, then input, then test",
             a: vec![
-                ("a", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n")),
+                ("a", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n")),
                 (
                     "b",
-                    h("-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"),
+                    h("-- out/calc/go/inputs --\nstdout.txt\n  in/sheet/A1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"),
                 ),
-                ("m", h("-- out/calc/outcome --\npassed\n-- out/evaluate/outcome --\npassed\n")),
+                ("m", h("-- out/calc/go/outcome --\npassed\n-- out/evaluate/go/outcome --\npassed\n")),
             ],
             b: vec![
-                ("a", h("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n2\n")),
+                ("a", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n2\n")),
                 (
                     "b",
-                    h("-- out/calc/inputs --\nstdout.txt\n  in/sheet/A1:1-1\n-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n1\n"),
+                    h("-- out/calc/go/inputs --\nstdout.txt\n  in/sheet/A1:1-1\n-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"),
                 ),
-                ("m", h("-- out/evaluate/outcome --\nfailed\n")),
-                ("z", h("-- out/evaluate/outcome --\npassed\n-- out/calc/outcome --\npassed\n")),
+                ("m", h("-- out/evaluate/go/outcome --\nfailed\n")),
+                ("z", h("-- out/evaluate/go/outcome --\npassed\n-- out/calc/go/outcome --\npassed\n")),
             ],
             want: concat!(
-                "outcome changed\n  sheet/m evaluate: passed -> failed\n",
-                "disappeared\n  sheet/m calc: passed\n",
-                "bytes changed\n  sheet/a calc: passed\n    stdout.txt changed\n",
-                "ranges changed\n  sheet/b calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
-                "appeared\n  sheet/z calc: passed\n  sheet/z evaluate: passed\n"
+                "outcome changed\n  sheet/m evaluate/go: passed -> failed\n",
+                "disappeared\n  sheet/m calc/go: passed\n",
+                "bytes changed\n  sheet/a calc/go: passed\n    stdout.txt changed\n",
+                "ranges changed\n  sheet/b calc/go: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+                "appeared\n  sheet/z calc/go: passed\n  sheet/z evaluate/go: passed\n"
             )
             .to_owned(),
             text: none(),
@@ -191,21 +192,21 @@ fn test_ranks() {
             b: vec![
                 (
                     "x",
-                    h("-- out/calc/outcome --\npassed\n-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n3\n-- variant/v/out/calc/outcome --\npassed\n"),
+                    h("-- out/calc/go/outcome --\npassed\n-- perturbation/t/go/in/sheet/A1 --\n2\n-- perturbation/t/go/out/calc/go/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n3\n-- variant/v/out/calc/go/outcome --\npassed\n"),
                 ),
-                ("x-and", h("-- out/calc/outcome --\npassed\n")),
+                ("x-and", h("-- out/calc/go/outcome --\npassed\n")),
             ],
-            want: "appeared\n  sheet/x calc: passed\n  sheet/x/variant/v calc: passed\n  sheet/x/perturbation/t calc: passed\n  sheet/x-and calc: passed\n".to_owned(),
+            want: "appeared\n  sheet/x calc/go: passed\n  sheet/x/variant/v calc/go: passed\n  sheet/x/perturbation/t/go calc/go: passed\n  sheet/x-and calc/go: passed\n".to_owned(),
             text: [String::new(), unlisted("sheet", "t")],
         },
         Case {
             name: "an input's description, inputs, flaws and gaps are no case's files",
-            a: vec![("x", h("-- out/calc/outcome --\npassed\n"))],
+            a: vec![("x", h("-- out/calc/go/outcome --\npassed\n"))],
             b: vec![(
                 "x",
                 concat!(
                     "Another description.\n-- in/sheet/A1 --\n2\n-- flaws --\ncircular\n",
-                    "-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\npassed\n"
+                    "-- gaps --\ncalc/go Waits on sheets#1.\n-- out/calc/go/outcome --\npassed\n"
                 )
                 .to_owned(),
             )],
@@ -263,6 +264,7 @@ pub(crate) fn product_registry() -> Registry {
         converters: strings(converters),
     };
     Registry {
+        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         corpus_root: must_root("."),
         root_package: true,
@@ -317,26 +319,29 @@ pub(crate) fn problems_text(c: &[String], text: &[String; 2]) -> String {
     format!("problems\n{s}")
 }
 
-/// The problem of a perturbation's variant in testdata/<typ>/x.txtar whose
-/// perturbation no corpus type lists. Go: unlisted.
+/// The problem of the Go perturbation's variant in testdata/<typ>/x.txtar
+/// whose perturbation no corpus type lists. Go: unlisted.
 pub(crate) fn unlisted(typ: &str, perturbation: &str) -> String {
     format!(
-        "testdata/{typ}/x.txtar, perturbation/{perturbation}/: no corpus type of testdata/{typ}/ lists the perturbation {perturbation}, so the report can't say what its variant states."
+        "testdata/{typ}/x.txtar, {}: no corpus type of testdata/{typ}/ in a go registry lists the perturbation {perturbation}, so the report can't say what its variant states.",
+        InputId::perturbation(perturbation, LANG.go).prefix()
     )
 }
 
-/// Go: TestProducts. A file converter's product, under via/<converter>/, is
-/// files of the converter's case, each shown as via/<converter>/<path>,
-/// after the case's own files. A change to the product alone ranks the
-/// converter's case bytes changed, and each case past the converter ranks
-/// on its own files.
+/// Go: TestProducts. A file converter's product, under via/<converter>/<lang>/,
+/// is files of the converter's case, each shown as
+/// via/<converter>/<lang>/<path>, after the case's own files. A change to the
+/// product alone ranks the converter's case bytes changed, and each case past
+/// the converter ranks on its own files.
 #[test]
 fn test_products() {
     const HEAD: &str = "A CSV.\n-- in/csv/x.csv --\n4\n";
-    const NO_CASE_PRODUCT: &str = "testdata/csv/x.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
-    const NO_CASE_FILES_PRODUCT: &str = "testdata/csv/x.txtar, out/import/ and via/import/: the case has files and its product, and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
+    const NO_CASE_PRODUCT: &str = "testdata/csv/x.txtar, via/import/go/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
+    const NO_CASE_FILES_PRODUCT: &str = "testdata/csv/x.txtar, out/import/go/ and via/import/go/: the case has files and its product, and no outcome file. A case exists where its outcome file does, so the report shows no case here.";
     let passed = |product: &str| {
-        format!("{HEAD}-- via/import/sheet/A1 --\n{product}\n-- out/import/outcome --\npassed\n")
+        format!(
+            "{HEAD}-- via/import/go/sheet/A1 --\n{product}\n-- out/import/go/outcome --\npassed\n"
+        )
     };
     struct Case {
         name: &'static str,
@@ -349,29 +354,29 @@ fn test_products() {
         text: [String; 2],
     }
     let none = || [String::new(), String::new()];
-    let calc4 = "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n4\n";
+    let calc4 = "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n4\n";
     let table = vec![
         Case {
             name: "the product alone",
             a: passed("4") + calc4,
             b: passed("=2*2") + calc4,
-            want: "bytes changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
+            want: "bytes changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 changed\n",
             problem: "",
             text: none(),
         },
         Case {
             name: "the product and a case past the converter, each its own case's",
             a: passed("4") + calc4,
-            b: passed("5") + "-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n5\n",
-            want: "bytes changed\n  csv/x calc: passed\n    stdout.txt changed\n  csv/x import: passed\n    via/import/sheet/A1 changed\n",
+            b: passed("5") + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n5\n",
+            want: "bytes changed\n  csv/x calc/go: passed\n    stdout.txt changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 changed\n",
             problem: "",
             text: none(),
         },
         Case {
             name: "a product's files added and removed",
             a: passed("4"),
-            b: format!("{HEAD}-- via/import/sheet/B1 --\n4\n-- out/import/outcome --\npassed\n"),
-            want: "bytes changed\n  csv/x import: passed\n    via/import/sheet/A1 removed\n    via/import/sheet/B1 added\n",
+            b: format!("{HEAD}-- via/import/go/sheet/B1 --\n4\n-- out/import/go/outcome --\npassed\n"),
+            want: "bytes changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 removed\n    via/import/go/sheet/B1 added\n",
             problem: "",
             text: none(),
         },
@@ -379,11 +384,11 @@ fn test_products() {
             name: "the outcome and the product, ranked once",
             a: passed("4") + calc4,
             b: format!(
-                "{HEAD}-- out/calc/outcome --\nstopped import\n-- out/import/error.txt --\nline 1: no\n-- out/import/outcome --\npassed\ncodes C101\n"
+                "{HEAD}-- out/calc/go/outcome --\nstopped import\n-- out/import/go/error.txt --\nline 1: no\n-- out/import/go/outcome --\npassed\ncodes C101\n"
             ),
             want: concat!(
-                "outcome changed\n  csv/x calc: passed -> stopped import\n    stdout.txt removed\n",
-                "  csv/x import: passed -> passed; codes C101\n    error.txt added\n    via/import/sheet/A1 removed\n"
+                "outcome changed\n  csv/x calc/go: passed -> stopped import\n    stdout.txt removed\n",
+                "  csv/x import/go: passed -> passed; codes C101\n    error.txt added\n    via/import/go/sheet/A1 removed\n"
             ),
             problem: "",
             text: none(),
@@ -391,20 +396,20 @@ fn test_products() {
         Case {
             name: "the case's own files, then its product's",
             a: passed("4"),
-            b: passed("5") + "-- out/import/zz.txt --\nz\n",
-            want: "bytes changed\n  csv/x import: passed\n    zz.txt added\n    via/import/sheet/A1 changed\n",
+            b: passed("5") + "-- out/import/go/zz.txt --\nz\n",
+            want: "bytes changed\n  csv/x import/go: passed\n    zz.txt added\n    via/import/go/sheet/A1 changed\n",
             problem: "",
             text: none(),
         },
         Case {
             name: "a variant's product and a perturbation's",
             a: passed("4")
-                + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n5\n-- variant/v/out/import/outcome --\npassed\n"
-                + "-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n6\n-- perturbation/t/out/import/outcome --\npassed\n",
+                + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/go/sheet/A1 --\n5\n-- variant/v/out/import/go/outcome --\npassed\n"
+                + "-- perturbation/t/go/in/csv/x.csv --\n6\n-- perturbation/t/go/via/import/go/sheet/A1 --\n6\n-- perturbation/t/go/out/import/go/outcome --\npassed\n",
             b: passed("4")
-                + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/sheet/A1 --\n=2+3\n-- variant/v/out/import/outcome --\npassed\n"
-                + "-- perturbation/t/in/csv/x.csv --\n6\n-- perturbation/t/via/import/sheet/A1 --\n=3+3\n-- perturbation/t/out/import/outcome --\npassed\n",
-            want: "bytes changed\n  csv/x/variant/v import: passed\n    via/import/sheet/A1 changed\n  csv/x/perturbation/t import: passed\n    via/import/sheet/A1 changed\n",
+                + "-- variant/v/in/csv/x.csv --\n5\n-- variant/v/via/import/go/sheet/A1 --\n=2+3\n-- variant/v/out/import/go/outcome --\npassed\n"
+                + "-- perturbation/t/go/in/csv/x.csv --\n6\n-- perturbation/t/go/via/import/go/sheet/A1 --\n=3+3\n-- perturbation/t/go/out/import/go/outcome --\npassed\n",
+            want: "bytes changed\n  csv/x/variant/v import/go: passed\n    via/import/go/sheet/A1 changed\n  csv/x/perturbation/t/go import/go: passed\n    via/import/go/sheet/A1 changed\n",
             problem: "",
             text: [unlisted("csv", "t"), unlisted("csv", "t")],
         },
@@ -412,46 +417,46 @@ fn test_products() {
             name: "a converter's case appears with its product",
             a: HEAD.to_owned(),
             b: passed("4"),
-            want: "appeared\n  csv/x import: passed\n    via/import/sheet/A1 added\n",
+            want: "appeared\n  csv/x import/go: passed\n    via/import/go/sheet/A1 added\n",
             problem: "",
             text: none(),
         },
-        // A product's file is mapped as via/<converter>/<path>.
+        // A product's file is mapped as via/<converter>/<lang>/<path>.
         Case {
             name: "a product file's ranges alone",
-            a: passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv\n",
-            b: passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n  in/csv/x.csv:1-1\n",
-            want: "ranges changed\n  csv/x import: passed\n    via/import/sheet/A1 ranges changed\n      - in/csv/x.csv\n      + in/csv/x.csv:1-1\n",
+            a: passed("4") + "-- out/import/go/inputs --\nvia/import/go/sheet/A1\n  in/csv/x.csv\n",
+            b: passed("4") + "-- out/import/go/inputs --\nvia/import/go/sheet/A1\n  in/csv/x.csv:1-1\n",
+            want: "ranges changed\n  csv/x import/go: passed\n    via/import/go/sheet/A1 ranges changed\n      - in/csv/x.csv\n      + in/csv/x.csv:1-1\n",
             problem: "",
             text: none(),
         },
         Case {
             name: "a product file the map doesn't name",
-            a: passed("4") + "-- out/import/inputs --\nvia/import/sheet/A1\n",
-            b: passed("4") + "-- out/import/inputs --\n",
-            want: "ranges changed\n  csv/x import: passed\n",
+            a: passed("4") + "-- out/import/go/inputs --\nvia/import/go/sheet/A1\n",
+            b: passed("4") + "-- out/import/go/inputs --\n",
+            want: "ranges changed\n  csv/x import/go: passed\n",
             problem: "",
             text: [
                 String::new(),
-                "testdata/csv/x.txtar, out/import/inputs: the inputs file doesn't map via/import/sheet/A1, a file of the case, so the report shows no ranges for it.".to_owned(),
+                "testdata/csv/x.txtar, out/import/go/inputs: the inputs file doesn't map via/import/go/sheet/A1, a file of the case, so the report shows no ranges for it.".to_owned(),
             ],
         },
         // A case exists where its outcome file does, its product's files
         // included.
         Case {
             name: "a product with no outcome file is no case's",
-            a: format!("{HEAD}-- via/import/sheet/A1 --\n4\n"),
-            b: format!("{HEAD}-- via/import/sheet/A1 --\n5\n"),
+            a: format!("{HEAD}-- via/import/go/sheet/A1 --\n4\n"),
+            b: format!("{HEAD}-- via/import/go/sheet/A1 --\n5\n"),
             want: "",
-            problem: "<code>testdata/csv/x.txtar, via/import/</code>: the case has its product and no outcome file.",
+            problem: "<code>testdata/csv/x.txtar, via/import/go/</code>: the case has its product and no outcome file.",
             text: [NO_CASE_PRODUCT.to_owned(), NO_CASE_PRODUCT.to_owned()],
         },
         Case {
             name: "nor are files and a product",
-            a: format!("{HEAD}-- out/import/error.txt --\nno\n-- via/import/sheet/A1 --\n4\n"),
-            b: format!("{HEAD}-- out/import/error.txt --\nno\n-- via/import/sheet/A1 --\n5\n"),
+            a: format!("{HEAD}-- out/import/go/error.txt --\nno\n-- via/import/go/sheet/A1 --\n4\n"),
+            b: format!("{HEAD}-- out/import/go/error.txt --\nno\n-- via/import/go/sheet/A1 --\n5\n"),
             want: "",
-            problem: "<code>testdata/csv/x.txtar, out/import/ and via/import/</code>: the case has files and its product, and no outcome file.",
+            problem: "<code>testdata/csv/x.txtar, out/import/go/ and via/import/go/</code>: the case has files and its product, and no outcome file.",
             text: [
                 NO_CASE_FILES_PRODUCT.to_owned(),
                 NO_CASE_FILES_PRODUCT.to_owned(),
@@ -490,14 +495,14 @@ fn test_products() {
 }
 
 /// Go: TestProductsLeftOut. A revision whose registries declare no file
-/// converter of a via/<converter>/ section's name leaves the section out,
-/// and the report compares no product of its case with the other
-/// revision's, either way round, so a product only one revision places is
-/// no change of its case. The report says so, as a problem at that
-/// revision, on the page and in the plain text.
+/// converter of a via/<converter>/<lang>/ section's name leaves the section
+/// out, and the report compares no product of its case with the other
+/// revision's, either way round, so a product only one revision places is no
+/// change of its case. The report says so, as a problem at that revision, on
+/// the page and in the plain text.
 #[test]
 fn test_products_left_out() {
-    const X: &str = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/sheet/A1 --\nV\n-- out/import/outcome --\npassed\n";
+    const X: &str = "A CSV.\n-- in/csv/x.csv --\n4\n-- via/import/go/sheet/A1 --\nV\n-- out/import/go/outcome --\npassed\n";
     let mut plain = product_registry();
     plain.converters[0].file = false;
     plain.converters[0].product_files = Vec::new();
@@ -514,7 +519,7 @@ fn test_products_left_out() {
             let g = Repo::new();
             let c = revisions(&g, &mods);
             let want = format!(
-                "problems\n  at {}\n    testdata/csv/x.txtar, via/import/sheet/A1: the section is a product of import, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n",
+                "problems\n  at {}\n    testdata/csv/x.txtar, via/import/go/sheet/A1: the section is a product of import/go, and no go registry declares a file converter named import over testdata/csv/, so the report leaves it out, and doesn't compare its case's product.\n",
                 c[at]
             );
             let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
@@ -529,7 +534,7 @@ fn test_products_left_out() {
                 ps,
                 &[
                     &format!(r#"<h3>At <span class="rev">{}</span></h3>"#, c[at]),
-                    "<code>testdata/csv/x.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
+                    "<code>testdata/csv/x.txtar, via/import/go/sheet/A1</code>: the section is a product of import/go, and no go registry declares a file converter named import over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
                 ],
             );
             lacks(

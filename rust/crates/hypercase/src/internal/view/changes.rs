@@ -13,13 +13,13 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Case, Hypercase, Matrix, Member, PERTURBATION_VARIANT, STAND_CASE, STAND_DECLINED,
-    STAND_MISSING, STAND_NONE, STAND_UNRECORDED, case_address, case_at, new_matrix,
+    Case, Hypercase, Matrix, Member, STAND_CASE, STAND_DECLINED, STAND_MISSING, STAND_NONE,
+    STAND_UNRECORDED, case_address, case_at, new_matrix, test_ids,
 };
 use super::{
     Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Row, Section, Segment,
 };
-use crate::archive::CaseId;
+use crate::archive::{CaseId, DECLINED, TestId};
 use crate::internal::json;
 
 #[cfg(test)]
@@ -43,6 +43,10 @@ pub(crate) mod changes_test;
 #[serde(default, rename_all = "camelCase")]
 pub struct Changes {
     pub base: Rev,
+    /// The tests of both revisions, by name, as [`test_ids`] gives them.
+    /// Go: tests.
+    #[serde(skip)]
+    pub(super) test_ids: BTreeMap<String, TestId>,
     /// The hypercases with a change, by significance, ties in the head's
     /// order of row groups, inputs and tests, then those only the base
     /// has, in its.
@@ -65,11 +69,11 @@ pub struct Changes {
     pub gone: Vec<GoneVariant>,
     /// The inputs the base has and the head doesn't, by archive path.
     pub inputs: Vec<GoneInput>,
-    /// The tests the base has and the head doesn't, by name.
+    /// The tests the base has and the head doesn't, by name, then language.
     pub tests: Vec<GoneTest>,
     /// The inputs the head has and the base doesn't, by archive path.
     pub new_inputs: Vec<String>,
-    /// The tests the head has and the base doesn't, by name.
+    /// The tests the head has and the base doesn't, by name, then language.
     pub new_tests: Vec<String>,
     /// How a page lays out the row groups: those with a change first, by
     /// significance, then the rest, in the head's order; and in each, its
@@ -433,10 +437,10 @@ pub struct CaseChange {
 
 /// One file of a case that changed, as the report gives it: by its path
 /// under its test's directory, or, for a file of a file converter's
-/// product, as `via/<converter>/<path>`; with `section`, the archive
-/// section that contains it at the head, or at the base for a file only it
-/// has. `how` is added, changed or removed, or [`FILE_RANGES_ONLY`] where
-/// the file's bytes are the same at both and its reverse map isn't.
+/// product, as `via/<converter>/<lang>/<path>`; with `section`, the
+/// archive section that contains it at the head, or at the base for a file
+/// only it has. `how` is added, changed or removed, or [`FILE_RANGES_ONLY`]
+/// where the file's bytes are the same at both and its reverse map isn't.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct FileChange {
@@ -629,6 +633,7 @@ fn collect(
 pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
     let mut ch = Changes {
         base: base.rev.clone(),
+        test_ids: test_ids(&[base, head]),
         ..Changes::default()
     };
     let (bm, hm) = (new_matrix(base), new_matrix(head));
@@ -712,7 +717,8 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
             ..HypercaseChange::default()
         };
         for c in variants {
-            if let Some(mc) = member_change(c, test, b, h, &by_case) {
+            let id = ch.test_ids.get(test).cloned().unwrap_or_default();
+            if let Some(mc) = member_change(c, test, &id, b, h, &by_case) {
                 placed.insert((mc.input.clone(), test));
                 hc.members.push(mc);
             }
@@ -786,14 +792,17 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
             }
         }
     }
-    // Go: slices.SortFunc, by name, which a matrix has once.
-    ch.tests.sort_by(|a, b| a.name.cmp(&b.name));
+    // Tests are by name, then language, as the matrix's are. Go:
+    // slices.SortFunc, by name, which a matrix has once.
+    let ids = &ch.test_ids;
+    let id = |name: &str| ids.get(name).cloned().unwrap_or_default();
+    ch.tests.sort_by(|a, b| id(&a.name).cmp(&id(&b.name)));
     for t in &hm.tests {
         if !btests.contains(t.as_str()) {
             ch.new_tests.push(t.clone());
         }
     }
-    ch.new_tests.sort();
+    ch.new_tests.sort_by(|a, b| id(a).cmp(&id(b)));
     // Go: slices.SortStableFunc, as sort_by_key is stable.
     ch.hypercases
         .sort_by_key(|x| significance(&x.mark, &x.kind));
@@ -1179,11 +1188,13 @@ fn member_at<'a>(s: Side<'a>, variant: &str) -> &'a Member {
 }
 
 /// What changed of one variant of a hypercase, by its address `id`, or
-/// `None` where nothing did. `cases` are the report's changes, by input and
+/// `None` where nothing did, of the test of the name `test`, as the model
+/// writes it, and `test_id`. `cases` are the report's changes, by input and
 /// test. Go: memberChange.
 fn member_change(
     id: &CaseId,
     test: &str,
+    test_id: &TestId,
     b: Side,
     h: Side,
     cases: &BTreeMap<(&str, &str), &CaseChange>,
@@ -1195,7 +1206,7 @@ fn member_change(
     let mut mc = MemberChange {
         input: variant.to_owned(),
         case_id: id.clone(),
-        address: case_address(id, test),
+        address: case_address(id, test_id),
         from: from.to_owned(),
         to: to.to_owned(),
         ..MemberChange::default()
@@ -1256,7 +1267,7 @@ fn member_change(
                 .and_then(|secs| secs.get(name))
                 .map_or(("", false), |sec| (sec.data.as_str(), sec.base64))
         }
-        let name = format!("{PERTURBATION_VARIANT}/{}/declined", mc.name);
+        let name = id.input().section(DECLINED).to_string();
         mc.declined = bytes(b, &name) != bytes(h, &name);
     }
     let ranked = cases.get(&(variant, test));

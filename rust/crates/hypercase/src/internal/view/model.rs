@@ -1,10 +1,12 @@
 // Ported from github.com/sdboyer/hypercase/internal/view/model.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::{Changes, Matrix, Stage, Todo};
-use crate::archive::CaseId;
+use crate::archive::{CaseId, TestId};
 use crate::internal::json::{self, Empty, Encoder};
 
 /// One revision of a corpus root.
@@ -174,8 +176,8 @@ pub struct CrossCheck {
     /// Its tests as it gives them, by name or by pattern, in the order it
     /// declares them.
     pub tests: Vec<String>,
-    /// The files it compares, by path under `out/<test>/`, sorted. It
-    /// compares every file of a case where it lists none.
+    /// The files it compares, by path under `out/<test>/<lang>/`, sorted.
+    /// It compares every file of a case where it lists none.
     pub files: Vec<String>,
     /// The groups of tests it pairs, as
     /// [`crosscheck::pairs`](crate::internal::crosscheck::pairs) gives
@@ -252,11 +254,18 @@ pub const CONVERTER: &str = "converter";
 pub const SUITE: &str = "suite";
 
 /// A suite or a converter, as the registries declare it, with what its
-/// cases reach.
+/// cases reach. Wherever the model names a test, a converter among them, it
+/// writes the test's `name`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Test {
+    /// The test as an archive and an address write it: its name, then `/`
+    /// and the language of the hypercase that runs it, as `evaluate/rust`.
+    /// `id` is the test as the loader built it, which the view builds
+    /// sections' names and addresses from.
     pub name: String,
+    #[serde(skip)]
+    pub id: TestId,
     /// [`CONVERTER`] or [`SUITE`], or empty for a test no registry lists,
     /// which a case or a gap names.
     pub kind: String,
@@ -287,7 +296,7 @@ pub struct Test {
     /// `input -> product`.
     pub go_type: String,
     /// A file converter, whose product is committed under `product_dir`,
-    /// `via/<converter>/`.
+    /// `via/<converter>/<lang>/`.
     pub file: bool,
     #[serde(skip_serializing_if = "json::is_empty")]
     pub product_dir: String,
@@ -306,12 +315,23 @@ pub struct Test {
     /// The test's output declarations.
     pub outputs: Vec<Output>,
     /// A file converter's product's output declarations, each by its path
-    /// under `via/<converter>/`.
+    /// under `via/<converter>/<lang>/`.
     pub product_files: Vec<Output>,
     pub classifier: Option<Classifier>,
     /// Every outcome the test's cases could reach, and every one they do
     /// reach, each with how many cases reach it.
     pub end_states: Vec<EndState>,
+}
+
+/// The tests of the models, by name. Go: testIDs.
+pub(super) fn test_ids(models: &[&Model]) -> BTreeMap<String, TestId> {
+    let mut ids = BTreeMap::new();
+    for m in models {
+        for c in &m.tests {
+            ids.insert(c.name.clone(), c.id.clone());
+        }
+    }
+    ids
 }
 
 impl Test {
@@ -395,22 +415,28 @@ pub struct Corpus {
     /// Its type node's ID.
     pub r#type: String,
     pub description: Text,
-    /// Its corpus type's, by name.
+    /// Its corpus type's, by name, then language.
     pub perturbations: Vec<Perturbation>,
     /// Its matrix's tests: its converters, then its suites, each by the
     /// depth of the type it consumes, then by name; then the tests no
     /// registry lists, by name.
     pub tests: Vec<String>,
     /// Its inputs: by archive, then the base, then its hand-written variants
-    /// by name, then its perturbations' variants by perturbation name.
+    /// by name, then its perturbations' variants by perturbation name, then
+    /// language.
     pub rows: Vec<Row>,
 }
 
-/// One of a corpus type's perturbations.
+/// One of a corpus type's perturbations, as the registries of one language
+/// list it. `lang` is that language, the hypercase's that makes its
+/// variants, `perturbation/<name>/<lang>/`. The page finds a perturbation
+/// by its name alone, so the model writes no `lang`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Perturbation {
     pub name: String,
+    #[serde(skip)]
+    pub lang: String,
     pub description: Text,
     pub gives: Vec<String>,
     pub keeps: Vec<String>,
@@ -439,7 +465,7 @@ pub struct Row {
     /// Its archive's path.
     pub archive: String,
     /// The prefix of its sections in its archive: empty for the base,
-    /// `variant/<name>/` or `perturbation/<name>/`.
+    /// `variant/<name>/` or `perturbation/<name>/<lang>/`.
     pub prefix: String,
     /// [`BASE`], [`HAND_VARIANT`] or [`PERTURBATION_VARIANT`].
     pub kind: String,
@@ -468,7 +494,10 @@ pub struct Stated {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Case {
+    /// Its test's name, and `test_id` the test as the loader built it.
     pub test: String,
+    #[serde(skip)]
+    pub test_id: TestId,
     /// The case exists: its outcome file does.
     pub present: bool,
     /// Its outcome file on one line, its lines joined by `; `.
@@ -507,17 +536,18 @@ pub struct Case {
     /// whether or not a gap marks it; or a gap marks it and it says passed, a
     /// gap that is closed, until the gap is removed.
     pub fails: bool,
-    /// Its files under `out/<test>/`, by path, less outcome and, for a case
-    /// that ran, inputs, which a case that didn't run has none of. A known
-    /// gap's failure file, its test's failure text, is among them.
+    /// Its files under `out/<test>/<lang>/`, by path, less outcome and, for
+    /// a case that ran, inputs, which a case that didn't run has none of. A
+    /// known gap's failure file, its test's failure text, is among them.
     pub files: Vec<String>,
-    /// A file converter's product's files under `via/<test>/`, by path.
+    /// A file converter's product's files under `via/<test>/<lang>/`, by
+    /// path.
     pub product: Vec<String>,
     /// Its inputs file, where it has one that parses: the reverse map of
     /// each of its files, by path.
     pub inputs: Option<Vec<Map>>,
     /// Names the case as a page's link does: its row's input, then `#`,
-    /// then its test, as `sheet/twice/variant/cycle#resolve`.
+    /// then its test, as `sheet/twice/variant/cycle#resolve/rust`.
     pub address: String,
     /// Its paths, each the IDs of its row's stages its input passes on the
     /// way to its test's outputs: the input, the variant, each converter's,
@@ -535,8 +565,8 @@ pub struct Case {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Map {
-    /// The file's path under `out/<test>/`, or a product's file as
-    /// `via/<test>/<path>`.
+    /// The file's path under `out/<test>/<lang>/`, or a product's file as
+    /// `via/<test>/<lang>/<path>`.
     pub path: String,
     /// It depends on all of its case's inputs.
     pub all: bool,

@@ -44,7 +44,7 @@ pub(crate) enum NoteKind {
     /// The case's outcome, which differs from its golden or has none. Go:
     /// aboutOutcome.
     Outcome = 2,
-    /// A file the case commits under out/<test>/ that this run doesn't
+    /// A file the case commits under out/<test>/<lang>/ that this run doesn't
     /// produce. Go: aboutOrphan.
     Orphan = 3,
     /// A file of a file converter's committed product that this run of the

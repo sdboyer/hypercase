@@ -83,7 +83,7 @@ fn test_report() {
 /// that line alone. The update before main's commit rewrites it, so the
 /// report shows no change in it.
 fn stale(repo: &str) {
-    const SECTION: &str = "out/calc/stdout.txt";
+    const SECTION: &str = "out/calc/rust/stdout.txt";
     let p = join(&[repo, "step09", "testdata", "sheet", "prices.txtar"]);
     let data = osfs::read_file(&p).unwrap_or_else(|err| panic!("{err}"));
     let mut a = archive::parse(&data);

@@ -6,8 +6,9 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use hypercase::archive::{Name, Outcome};
+use hypercase::archive::{Name, Outcome, TestId};
 use hypercase::decl::{CorpusType, Project};
+use hypercase::toolchain::LANG;
 use hypercase::{Case, Check, Classifier, Item, Registration, Suite, TestKind, root_package};
 use jenny::fs::Fs;
 
@@ -199,7 +200,7 @@ pub fn mutating_check() -> Check {
         run: Rc::new(|cases| {
             let mut cases = cases.to_vec();
             for c in &mut cases {
-                c.test = "changed".to_owned();
+                c.test = TestId::new("changed", LANG.rust);
                 for data in c.files.values_mut() {
                     data.clear();
                 }
@@ -280,15 +281,16 @@ pub fn paths_check() -> Check {
         description: "Lists the converters each test's cases are built through, from each corpus, each converter on a case's path with no case of the input, and each nearest converter whose case is built otherwise.".to_owned(),
         run: Rc::new(|cases| {
             // "<input> <test>" → its case's path.
-            let mut paths: HashMap<String, &[String]> = HashMap::new();
+            let mut paths: HashMap<String, &[TestId]> = HashMap::new();
             for c in cases {
                 paths.insert(format!("{} {}", input_of(c), c.test), &c.path);
             }
-            let show = |path: &[String]| {
+            let show = |path: &[TestId]| {
                 if path.is_empty() {
                     "no converter".to_owned()
                 } else {
-                    path.join(", ")
+                    let names: Vec<String> = path.iter().map(TestId::to_string).collect();
+                    names.join(", ")
                 }
             };
             let mut findings = Vec::new();
@@ -337,7 +339,7 @@ pub fn path_mutating_check() -> Check {
             let mut cases = cases.to_vec();
             for c in &mut cases {
                 for l in &mut c.path {
-                    *l = "changed".to_owned();
+                    *l = TestId::new("changed", LANG.rust);
                 }
             }
             Ok(Vec::new())
@@ -368,14 +370,14 @@ pub fn page_check() -> Check {
                     c.outcome,
                     Some(Outcome::Passed { .. } | Outcome::Failed { .. })
                 );
-                if c.test != "evaluate" || !ran {
+                if c.test.name() != "evaluate" || !ran {
                     continue;
                 }
-                let through: Vec<&str> = c
+                let through: Vec<String> = c
                     .path
                     .iter()
                     .filter(|l| gapped.contains(&format!("{} {l}", input_of(c))))
-                    .map(String::as_str)
+                    .map(TestId::to_string)
                     .collect();
                 if !c.gap.is_empty() {
                     findings.push(format!("{}: left out, a known gap", input_of(c)));

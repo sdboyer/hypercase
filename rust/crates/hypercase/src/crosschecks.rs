@@ -7,13 +7,14 @@ use std::rc::Rc;
 
 use jenny::quote::quote;
 
-use crate::archive::{CaseId, NAME_RULE, Name, valid_name};
+use crate::archive::{CaseId, NAME_RULE, Name, TestId, valid_name};
 use crate::checks::{Case, CheckOf, RegisteredCheck};
 use crate::internal::crosscheck::{self, STAR, Standing, is_pattern};
 use crate::internal::diff;
 use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
 use crate::run::and_list;
+use crate::suite::test_id;
 
 /// A claim that two or more tests give the same result for every input.
 /// The cases of the cross-check's tests that share an input have addresses
@@ -64,9 +65,9 @@ pub struct CrossCheck {
     /// name, or all by pattern.
     pub tests: Vec<String>,
     /// The files the cross-check compares, by their paths under
-    /// `out/<test>/`, such as values.txt, each once. When it is empty, the
-    /// cross-check compares every file the cases commit, the outcome among
-    /// them.
+    /// `out/<test>/<lang>/`, such as values.txt, each once. When it is
+    /// empty, the cross-check compares every file the cases commit, the
+    /// outcome among them.
     pub files: Vec<String>,
 }
 
@@ -116,7 +117,7 @@ impl Registrations {
         for (i, f) in c.files.iter().enumerate() {
             if f.is_empty() {
                 refuse(&format!(
-                    "the cross-check {} lists a file with no name. Give each file it compares by its path under out/<test>/.",
+                    "the cross-check {} lists a file with no name. Give each file it compares by its path under out/<test>/<lang>/.",
                     c.name
                 ));
             } else if c.files[..i].contains(f) {
@@ -199,15 +200,15 @@ pub(crate) fn evaluate_cross_check(
         if c.files.is_empty() {
             continue;
         }
-        let input = CaseId::new(&c.r#type, &c.archive, &c.input, "");
+        let input = CaseId::new(&c.r#type, &c.archive, &c.input, &TestId::ZERO);
         if !files.contains_key(&input) {
             inputs.push(input.clone());
         }
         files
             .entry(input)
             .or_default()
-            .insert(c.test.as_str(), &c.files);
-        known.insert(c.test.clone());
+            .insert(c.test.name(), &c.files);
+        known.insert(c.test.name().to_owned());
     }
     let foreign = |t: &String| !own.contains(t);
     let known_tests: Vec<String> = known.iter().cloned().collect();
@@ -264,8 +265,13 @@ pub(crate) fn evaluate_cross_check(
                 Standing::Agrees => {
                     agree += 1;
                     findings.push(
-                        CaseId::new(input.corpus(), input.archive(), input.input(), &g[0])
-                            .to_string(),
+                        CaseId::new(
+                            input.corpus(),
+                            input.archive(),
+                            input.input(),
+                            &test_id(&g[0]),
+                        )
+                        .to_string(),
                     );
                 }
                 Standing::Unpaired => {

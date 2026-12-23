@@ -11,9 +11,9 @@ use super::{
     KIND_DECLINED, KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, Member,
     MemberChange, Model, Problem, Row, STAND_MISSING, STAND_NO_OUTCOME, STAND_NONE,
     STAND_UNREACHED, Segment, Text, case_address, case_at, no_variant, own_stage, product_stage,
-    rows_by_input,
+    rows_by_input, test_ids,
 };
-use crate::archive::{CaseId, FAILED, InputId, PANICKED, SKIPPED};
+use crate::archive::{CaseId, FAILED, InputId, PANICKED, SKIPPED, TestId};
 use crate::internal::json;
 
 #[cfg(test)]
@@ -227,6 +227,7 @@ impl Model {
             let mx = m.matrix.as_ref().expect("the model has its matrix");
             let mut t = Todoer::new(m);
             if let Some(ch) = &m.changes {
+                t.tests = ch.test_ids.clone();
                 for gi in &ch.inputs {
                     t.names.insert(&gi.archive, gi.address.clone());
                 }
@@ -343,6 +344,9 @@ impl Model {
 /// Builds a model's to-do lists. Go: todoer.
 struct Todoer<'m> {
     m: &'m Model,
+    /// The tests of the model, and of the base it compares, by name, as
+    /// [`test_ids`] gives them.
+    tests: BTreeMap<String, TestId>,
     rows: BTreeMap<&'m str, &'m Row>,
     /// The inputs' names, by archive, the head's first.
     names: BTreeMap<&'m str, String>,
@@ -361,6 +365,7 @@ impl<'m> Todoer<'m> {
     fn new(m: &'m Model) -> Self {
         Todoer {
             m,
+            tests: test_ids(&[m]),
             rows: rows_by_input(m),
             names: BTreeMap::new(),
             taken: BTreeSet::new(),
@@ -368,6 +373,12 @@ impl<'m> Todoer<'m> {
             misplaced: BTreeSet::new(),
             lists: BTreeMap::new(),
         }
+    }
+
+    /// The test of the name, as the model writes it, or [`TestId::ZERO`]
+    /// for a name no test of the model has. Go: todoer.tests' lookup.
+    fn test_id(&self, name: &str) -> TestId {
+        self.tests.get(name).cloned().unwrap_or_default()
     }
 
     /// A list of the to-do lists, made where there is none. Go: todoer.list.
@@ -391,7 +402,10 @@ impl<'m> Todoer<'m> {
         (tc.l, tc.r) = self.judge(&tc, files);
         tc.key = tc.address.clone();
         if tc.key.is_empty() {
-            tc.key = format!("{kind} {group} {}", case_address(&tc.case_id, &tc.test));
+            tc.key = format!(
+                "{kind} {group} {}",
+                case_address(&tc.case_id, &self.test_id(&tc.test))
+            );
         }
         if !tc.test.is_empty() {
             self.taken.insert((tc.input.clone(), tc.test.clone()));
@@ -485,7 +499,8 @@ impl<'m> Todoer<'m> {
         let Some(p) = case_at(row, &tc.test).and_then(|k| k.paths.first()) else {
             return none;
         };
-        let (product, own) = (product_stage(&tc.test), own_stage(&tc.test));
+        let test = self.test_id(&tc.test);
+        let (product, own) = (product_stage(&test), own_stage(&test));
         let first = p
             .iter()
             .position(|id| *id == product)
@@ -497,7 +512,7 @@ impl<'m> Todoer<'m> {
         if files
             .first()
             // A product's changed files are named by the base's via/ names.
-            .is_some_and(|f| f.path.starts_with(&InputId::BASE.via_dir(&tc.test)))
+            .is_some_and(|f| f.path.starts_with(&InputId::BASE.via_dir(&test)))
             && p.contains(&product)
         {
             r = product;

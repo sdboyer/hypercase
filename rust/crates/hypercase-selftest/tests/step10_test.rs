@@ -3,13 +3,15 @@
 
 //! Step 10: chaining, over the fixtures of fixtures/chain.rs. The file
 //! converter import makes a Script of each export, committed under
-//! via/import/.
+//! via/import/rust/.
 
 mod common;
 
 use common::*;
-use hypercase::archive::{self, Archive};
+use hypercase::archive::{self, Archive, InputId};
 use hypercase::internal::{diff, registry};
+use hypercase::toolchain::LANG;
+use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::fixtures::SCRIPT_TYPE;
 use hypercase_selftest::fixtures::chain::EXPORT_TYPE;
 use hypercase_selftest::fixtures::converters::{GRID_TYPE, PARSED_TYPE};
@@ -18,13 +20,13 @@ use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections, insert, r#mo
 const PRICES: &str = "testdata/export/prices.txtar";
 const NAMES: &str = "testdata/export/names.txtar";
 
-/// A file converter's product is committed under via/<converter>/, which
-/// has nothing else, at every level of an input, and the converter's own
-/// files stay under out/<converter>/. An input on which it errs has no
-/// via/<converter>/. A product may use any names, a case's own files'
-/// included, and an empty one is committed as no section. The tests past
-/// the converter run on the exports, suites over Script and Graph alike,
-/// and those over Script and Graph run on the scripts too.
+/// A file converter's product is committed under via/<converter>/<lang>/, which
+/// has nothing else, at every level of an input, and the converter's own files
+/// stay under out/<converter>/<lang>/. An input on which it errs has no
+/// via/<converter>/<lang>/. A product may use any names, a case's own files'
+/// included, and an empty one is committed as no section. The tests past the
+/// converter run on the exports, suites over Script and Graph alike, and those
+/// over Script and Graph run on the scripts too.
 #[test]
 fn test_chain() {
     run("TestChain", || {
@@ -53,9 +55,9 @@ fn test_chain() {
         let (got, want) = (
             s.under(PRICES, "via/"),
             [
-                "via/import/evaluate/out/values.txt",
-                "via/import/quote/A1",
-                "via/import/quote/B1",
+                "via/import/rust/evaluate/out/values.txt",
+                "via/import/rust/quote/A1",
+                "via/import/rust/quote/B1",
             ],
         );
         if got != want {
@@ -66,30 +68,30 @@ fn test_chain() {
         s.has_sections(
             PRICES,
             &[
-                ("via/import/evaluate/out/values.txt", "a1 3\nb1 6\n"),
-                ("via/import/quote/B1", "=A1*2\n"),
-                ("out/import/outcome", "passed\n"),
+                ("via/import/rust/evaluate/out/values.txt", "a1 3\nb1 6\n"),
+                ("via/import/rust/quote/B1", "=A1*2\n"),
+                ("out/import/rust/outcome", "passed\n"),
                 (
-                    "out/import/inputs",
-                    "via/import/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/quote/A1\n  in/import/out/quote/A1\nvia/import/quote/B1\n  in/import/out/quote/B1\n",
+                    "out/import/rust/inputs",
+                    "via/import/rust/evaluate/out/values.txt\n  in/import/out/evaluate/out/values.txt\nvia/import/rust/quote/A1\n  in/import/out/quote/A1\nvia/import/rust/quote/B1\n  in/import/out/quote/B1\n",
                 ),
-                ("out/evaluate/values.txt", "a1 3\nb1 6\n"),
+                ("out/evaluate/rust/values.txt", "a1 3\nb1 6\n"),
                 (
-                    "variant/unclosed/out/import/error.txt",
+                    "variant/unclosed/out/import/rust/error.txt",
                     "import: line 1: unclosed quote\n",
                 ),
                 (
-                    "variant/unclosed/out/import/outcome",
+                    "variant/unclosed/out/import/rust/outcome",
                     "passed\nreads unterminated\n",
                 ),
-                ("variant/unclosed/out/evaluate/outcome", "stopped import\n"),
-                ("variant/unclosed/out/list/outcome", "stopped import\n"),
+                ("variant/unclosed/out/evaluate/rust/outcome", "stopped import\n"),
+                ("variant/unclosed/out/list/rust/outcome", "stopped import\n"),
             ],
             &[
                 "variant/unclosed/via/",
-                "out/import/",
-                "via/import/outcome",
-                "via/import/error.txt",
+                "out/import/rust/",
+                "via/import/rust/outcome",
+                "via/import/rust/error.txt",
             ],
         );
         // A hand-written variant's product is whole: the files equal to the
@@ -97,9 +99,9 @@ fn test_chain() {
         let (got, want) = (
             s.under(PRICES, "variant/doubled/via/"),
             [
-                "variant/doubled/via/import/evaluate/out/values.txt",
-                "variant/doubled/via/import/quote/A1",
-                "variant/doubled/via/import/quote/B1",
+                "variant/doubled/via/import/rust/evaluate/out/values.txt",
+                "variant/doubled/via/import/rust/quote/A1",
+                "variant/doubled/via/import/rust/quote/B1",
             ],
         );
         if got != want {
@@ -111,18 +113,21 @@ fn test_chain() {
             PRICES,
             &[
                 (
-                    "variant/doubled/via/import/evaluate/out/values.txt",
+                    "variant/doubled/via/import/rust/evaluate/out/values.txt",
                     "a1 6\nb1 12\n",
                 ),
-                ("variant/doubled/via/import/quote/A1", "3\n"),
-                ("variant/doubled/out/evaluate/values.txt", "a1 6\nb1 12\n"),
+                ("variant/doubled/via/import/rust/quote/A1", "3\n"),
                 (
-                    "perturbation/louder/via/import/evaluate/out/values.txt",
+                    "variant/doubled/out/evaluate/rust/values.txt",
+                    "a1 6\nb1 12\n",
+                ),
+                (
+                    "perturbation/louder/rust/via/import/rust/evaluate/out/values.txt",
                     "A1 3\nB1 6\n",
                 ),
-                ("perturbation/louder/via/import/quote/A1", "3\n"),
+                ("perturbation/louder/rust/via/import/rust/quote/A1", "3\n"),
                 (
-                    "perturbation/louder/out/evaluate/values.txt",
+                    "perturbation/louder/rust/out/evaluate/rust/values.txt",
                     "A1 3\nB1 6\n",
                 ),
             ],
@@ -131,22 +136,22 @@ fn test_chain() {
         s.has_sections(
             NAMES,
             &[
-                ("via/import/inputs/x", "a tree named inputs\n"),
-                ("via/import/names/error.txt", "not an error\n"),
-                ("via/import/names/outcome", "not an outcome\n"),
+                ("via/import/rust/inputs/x", "a tree named inputs\n"),
+                ("via/import/rust/names/error.txt", "not an error\n"),
+                ("via/import/rust/names/outcome", "not an outcome\n"),
                 (
-                    "out/list/files.txt",
+                    "out/list/rust/files.txt",
                     "3 files\ninputs/x \"a tree named inputs\\n\"\nnames/error.txt \"not an error\\n\"\nnames/outcome \"not an outcome\\n\"\n",
                 ),
                 // A product tree named inputs is no case's inputs file, which
                 // maps it.
                 (
-                    "out/import/inputs",
-                    "via/import/inputs/x\n  in/import/out/inputs/x\nvia/import/names/error.txt\n  in/import/out/names/error.txt\nvia/import/names/outcome\n  in/import/out/names/outcome\n",
+                    "out/import/rust/inputs",
+                    "via/import/rust/inputs/x\n  in/import/out/inputs/x\nvia/import/rust/names/error.txt\n  in/import/out/names/error.txt\nvia/import/rust/names/outcome\n  in/import/out/names/outcome\n",
                 ),
                 (
-                    "out/list/inputs",
-                    "files.txt\n  via/import/inputs/x\n  via/import/names/error.txt\n  via/import/names/outcome\n",
+                    "out/list/rust/inputs",
+                    "files.txt\n  via/import/rust/inputs/x\n  via/import/rust/names/error.txt\n  via/import/rust/names/outcome\n",
                 ),
             ],
             &[],
@@ -154,8 +159,8 @@ fn test_chain() {
         s.has_sections(
             "testdata/export/empty.txtar",
             &[
-                ("out/import/outcome", "passed\n"),
-                ("out/list/files.txt", "0 files\n"),
+                ("out/import/rust/outcome", "passed\n"),
+                ("out/list/rust/files.txt", "0 files\n"),
             ],
             &["via/"],
         );
@@ -181,10 +186,10 @@ fn test_chain() {
     });
 }
 
-/// A file converter writes files with t.write_file as a value converter
-/// does, under out/<converter>/, as its outputs declare them. They are its
-/// case's own files, never part of its product: via/<converter>/ has only
-/// what its run returns, and the tests past it read only that.
+/// A file converter writes files with t.write_file as a value converter does,
+/// under out/<converter>/<lang>/, as its outputs declare them. They are its
+/// case's own files, never part of its product: via/<converter>/<lang>/ has
+/// only what its run returns, and the tests past it read only that.
 #[test]
 fn test_file_converter_write_file() {
     run("TestFileConverterWriteFile", || {
@@ -201,9 +206,9 @@ fn test_file_converter_write_file() {
         s.has_sections(
             PRICES,
             &[
-                ("out/import/render/trail", "imported\n"),
+                ("out/import/rust/render/trail", "imported\n"),
                 (
-                    "out/list/files.txt",
+                    "out/list/rust/files.txt",
                     "3 files\nevaluate/out/values.txt \"a1 3\\nb1 6\\n\"\nquote/A1 \"3\\n\"\nquote/B1 \"=A1*2\\n\"\n",
                 ),
             ],
@@ -212,9 +217,9 @@ fn test_file_converter_write_file() {
         let (got, want) = (
             s.under(PRICES, "via/"),
             [
-                "via/import/evaluate/out/values.txt",
-                "via/import/quote/A1",
-                "via/import/quote/B1",
+                "via/import/rust/evaluate/out/values.txt",
+                "via/import/rust/quote/A1",
+                "via/import/rust/quote/B1",
             ],
         );
         if got != want {
@@ -223,7 +228,7 @@ fn test_file_converter_write_file() {
             ));
         }
         let inputs = archive::parse(&s.read(PRICES))
-            .section("out/import/inputs")
+            .section("out/import/rust/inputs")
             .unwrap_or_default()
             .to_vec();
         if !holds(&inputs, "render/trail\n  in/import/write/render/trail\n") {
@@ -265,7 +270,7 @@ fn test_chain_expected_errors() {
         let r = s.update("chain-unjudged", &[]);
         s.passes(&r);
         let got = archive::parse(&s.read(PRICES))
-            .section("variant/unclosed/out/import/outcome")
+            .section("variant/unclosed/out/import/rust/outcome")
             .unwrap_or_default()
             .to_vec();
         if got != b"passed\n" {
@@ -300,8 +305,8 @@ fn test_chain_expected_errors() {
         s.has_sections(
             "testdata/export/looped.txtar",
             &[
-                ("out/resolve/error.txt", "A1 -> A1: cycle\n"),
-                ("out/import/outcome", "passed\n"),
+                ("out/resolve/rust/error.txt", "A1 -> A1: cycle\n"),
+                ("out/import/rust/outcome", "passed\n"),
             ],
             &[],
         );
@@ -323,14 +328,14 @@ fn test_chain_expected_errors() {
             "a gap marks unclosed's evaluate",
             insert(
                 "variant/unclosed/gaps",
-                "evaluate The importer reads a quote to the line's end. Waits on sheets#9.\n",
+                "evaluate/rust The importer reads a quote to the line's end. Waits on sheets#9.\n",
                 "variant/unclosed/in/",
             ),
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["variant/unclosed/gaps, line 1, marks the case, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/unclosed/out/import/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the converter or the input."],
+            &["variant/unclosed/gaps, line 1, marks the case, and converting stopped at import, on evaluate's path, where the converter has a committed error, variant/unclosed/out/import/rust/error.txt, which a normal run reads, so the case runs nothing.\nRemove the line, or fix the converter or the input."],
         );
         s.done();
     });
@@ -358,7 +363,7 @@ fn test_chain_reads_committed() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["via/import/evaluate/out/values.txt differs (-golden +got):\n- a1 3\n- b1 6\n+ a1 4\n+ b1 8\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing."],
+            &["via/import/rust/evaluate/out/values.txt differs (-golden +got):\n- a1 3\n- b1 6\n+ a1 4\n+ b1 8\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing."],
         );
         s.result(&r, "export/prices/import", Status::Fail);
         s.result(&r, "export/prices/evaluate", Status::Pass);
@@ -375,18 +380,18 @@ fn test_chain_reads_committed() {
             PRICES,
             "import's case has an error committed",
             insert(
-                "out/import/error.txt",
+                "out/import/rust/error.txt",
                 "a stale error\n",
-                "out/import/inputs",
+                "out/import/rust/inputs",
             ),
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
-                "out/import/error.txt records an error, but the run has none.",
-                "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-                &format!("out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/error.txt, which a normal run reads.{keep}"),
+                "out/import/rust/error.txt records an error, but the run has none.",
+                "out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import",
+                &format!("out/evaluate/rust/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has a committed error, out/import/rust/error.txt, which a normal run reads.{keep}"),
             ],
         );
         s.write(PRICES, &clean, "restore it");
@@ -394,15 +399,15 @@ fn test_chain_reads_committed() {
             s.edit(
                 PRICES,
                 &format!("import's committed outcome is {outcome}"),
-                set("out/import/outcome", &format!("{outcome}\n")),
+                set("out/import/rust/outcome", &format!("{outcome}\n")),
             );
             let r = s.normal("chain", &[]);
             s.fails(
                 &r,
                 &[
-                    &format!("out/import/outcome differs (-golden +got):\n- {outcome}\n+ passed\nIf the change is intended"),
-                    "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-                    &format!("out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome \"{outcome}\", in out/import/outcome.{keep}"),
+                    &format!("out/import/rust/outcome differs (-golden +got):\n- {outcome}\n+ passed\nIf the change is intended"),
+                    "out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import",
+                    &format!("out/evaluate/rust/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome \"{outcome}\", in out/import/rust/outcome.{keep}"),
                 ],
             );
             s.write(PRICES, &clean, "restore it");
@@ -410,15 +415,15 @@ fn test_chain_reads_committed() {
         s.edit(
             PRICES,
             "import's case has no committed outcome",
-            drop_sections("out/import/outcome"),
+            drop_sections("out/import/rust/outcome"),
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
-                "out/import/outcome has no golden.",
-                "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
-                &format!("out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.{keep}"),
+                "out/import/rust/outcome has no golden.",
+                "out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import",
+                &format!("out/evaluate/rust/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has no committed outcome, out/import/rust/outcome, which a normal run reads.{keep}"),
             ],
         );
         let r = s.update("chain", &[]);
@@ -433,18 +438,18 @@ fn test_chain_reads_committed() {
             PRICES,
             "the committed product has parse err",
             insert(
-                "via/import/parse/error",
+                "via/import/rust/parse/error",
                 "a stale error\n",
-                "via/import/quote/",
+                "via/import/rust/quote/",
             ),
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
-                "via/import/parse/error is a file of import's committed product, which this run of import doesn't make.",
+                "via/import/rust/parse/error is a file of import's committed product, which this run of import doesn't make.",
                 "parse failed:\n  an error, and the input states none of malformed: a stale error\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs parse on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Run it, fix what it reports, and read the diff before committing.",
-                &format!("out/evaluate/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.{keep}"),
+                &format!("out/evaluate/rust/values.txt is recorded, and converting stopped at parse, on evaluate's path, where the converter has no product for the input.{keep}"),
             ],
         );
         let r = s.update("chain", &[]);
@@ -467,21 +472,21 @@ fn test_chain_past_a_failing_converter() {
         s.has_sections(
             "testdata/export/stuck.txtar",
             &[
-                ("out/unpack/error.txt", "line 1: unclosed quote\n"),
-                ("out/unpack/outcome", "passed\nreads unterminated\n"),
-                ("out/repack/outcome", "stopped unpack\n"),
-                ("out/parse/outcome", "stopped unpack\n"),
-                ("out/resolve/outcome", "stopped unpack\n"),
-                ("out/evaluate/outcome", "stopped unpack\n"),
-                ("out/list/outcome", "stopped unpack\n"),
+                ("out/unpack/rust/error.txt", "line 1: unclosed quote\n"),
+                ("out/unpack/rust/outcome", "passed\nreads unterminated\n"),
+                ("out/repack/rust/outcome", "stopped unpack\n"),
+                ("out/parse/rust/outcome", "stopped unpack\n"),
+                ("out/resolve/rust/outcome", "stopped unpack\n"),
+                ("out/evaluate/rust/outcome", "stopped unpack\n"),
+                ("out/list/rust/outcome", "stopped unpack\n"),
             ],
-            &["via/", "out/repack/", "out/list/"],
+            &["via/", "out/repack/rust/", "out/list/rust/"],
         );
         s.has_sections(
             "testdata/export/packed.txtar",
             &[
-                ("via/repack/evaluate/out/values.txt", "a1 3\n"),
-                ("out/evaluate/values.txt", "a1 3\n"),
+                ("via/repack/rust/evaluate/out/values.txt", "a1 3\n"),
+                ("out/evaluate/rust/values.txt", "a1 3\n"),
             ],
             &[],
         );
@@ -490,8 +495,8 @@ fn test_chain_past_a_failing_converter() {
         s.contains(
             &n,
             &[
-                "export/stuck: converting stopped at unpack, on repack's path, where the converter returned an error, so it has no product for the input, and testdata/export/stuck.txtar, out/unpack/error.txt, records the error.",
-                "export/stuck: the converter repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/outcome, which records that converting stopped at unpack.",
+                "export/stuck: converting stopped at unpack, on repack's path, where the converter returned an error, so it has no product for the input, and testdata/export/stuck.txtar, out/unpack/rust/error.txt, records the error.",
+                "export/stuck: the converter repack, on evaluate's path, has the committed outcome \"stopped unpack\", in testdata/export/stuck.txtar, out/repack/rust/outcome, which records that converting stopped at unpack.",
             ],
         );
 
@@ -503,19 +508,19 @@ fn test_chain_past_a_failing_converter() {
             insert("flaws", "unterminated\n", "in/")(a);
             insert("in/unpack/error", "line 1: unclosed quote\n", "via/")(a);
         });
-        let stopped = "via/repack/evaluate/out/values.txt is recorded, and converting stopped at unpack, on repack's path, where the converter has no product for the input, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.";
+        let stopped = "via/repack/rust/evaluate/out/values.txt is recorded, and converting stopped at unpack, on repack's path, where the converter has no product for the input, so repack has no product in this run.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.";
         let r = s.normal("chain-past", &[]);
         s.fails(&r, &[stopped]);
         let r = s.update("chain-past", &[]);
         s.fails(
             &r,
-            &["out/evaluate/values.txt is recorded, and converting stopped at unpack, on evaluate's path, where the converter has no product for the input."],
+            &["out/evaluate/rust/values.txt is recorded, and converting stopped at unpack, on evaluate's path, where the converter has no product for the input."],
         );
         s.has_sections(
             packed,
             &[
-                ("out/repack/outcome", "stopped unpack\n"),
-                ("out/evaluate/values.txt", "a1 3\n"),
+                ("out/repack/rust/outcome", "stopped unpack\n"),
+                ("out/evaluate/rust/values.txt", "a1 3\n"),
             ],
             &["via/"],
         );
@@ -542,8 +547,8 @@ fn test_chain_update() {
         s.has_sections(
             PRICES,
             &[
-                ("via/import/evaluate/out/values.txt", "a1 4\nb1 8\n"),
-                ("out/evaluate/values.txt", "a1 4\nb1 8\n"),
+                ("via/import/rust/evaluate/out/values.txt", "a1 4\nb1 8\n"),
+                ("out/evaluate/rust/values.txt", "a1 4\nb1 8\n"),
             ],
             &[],
         );
@@ -594,10 +599,10 @@ fn test_chain_twice() {
         s.has_sections(
             SHEET,
             &[
-                ("via/export/import/out/quote/A1", "3\n"),
-                ("via/import/quote/A1", "3\n"),
-                ("out/export/outcome", "passed\n"),
-                ("out/import/outcome", "passed\n"),
+                ("via/export/rust/import/out/quote/A1", "3\n"),
+                ("via/import/rust/quote/A1", "3\n"),
+                ("out/export/rust/outcome", "passed\n"),
+                ("out/import/rust/outcome", "passed\n"),
             ],
             &[],
         );
@@ -608,16 +613,16 @@ fn test_chain_twice() {
         s.edit(
             SHEET,
             "export's case has no committed outcome",
-            drop_sections("out/export/outcome"),
+            drop_sections("out/export/rust/outcome"),
         );
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
             &[
-                "out/export/outcome has no golden.",
-                "out/import/outcome differs (-golden +got):\n- passed\n+ stopped export",
+                "out/export/rust/outcome has no golden.",
+                "out/import/rust/outcome differs (-golden +got):\n- passed\n+ stopped export",
                 &format!(
-                    "via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has no committed outcome, out/export/outcome, which a normal run reads, so import has no product in this run.{}",
+                    "via/import/rust/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has no committed outcome, out/export/rust/outcome, which a normal run reads, so import has no product in this run.{}",
                     update_runs("import", "export")
                 ),
             ],
@@ -634,24 +639,27 @@ fn test_chain_twice() {
         let r = s.update("chain-twice", &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input."],
+            &["out/list/rust/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input."],
         );
         s.has_sections(
             SHEET,
             &[
-                ("out/export/error.txt", "export: line 1: unclosed quote\n"),
-                ("out/export/outcome", "passed\n"),
-                ("out/import/outcome", "stopped export\n"),
-                ("out/list/files.txt", "1 files\nquote/A1 \"3\\n\"\n"),
+                (
+                    "out/export/rust/error.txt",
+                    "export: line 1: unclosed quote\n",
+                ),
+                ("out/export/rust/outcome", "passed\n"),
+                ("out/import/rust/outcome", "stopped export\n"),
+                ("out/list/rust/files.txt", "1 files\nquote/A1 \"3\\n\"\n"),
             ],
             &["via/"],
         );
         s.edit(
             SHEET,
             "import's product back by hand",
-            insert("via/import/quote/A1", "3\n", "out/"),
+            insert("via/import/rust/quote/A1", "3\n", "out/"),
         );
-        let stops_import = "via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has a committed error, out/export/error.txt, which a normal run reads, so import has no product in this run.";
+        let stops_import = "via/import/rust/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has a committed error, out/export/rust/error.txt, which a normal run reads, so import has no product in this run.";
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
@@ -671,10 +679,10 @@ fn test_chain_twice() {
         s.fails(
             &r,
             &[
-                "out/export/error.txt records an error, but the run has none.",
+                "out/export/rust/error.txt records an error, but the run has none.",
                 &format!("{stops_import}{}", update_runs("import", "export")),
                 &format!(
-                    "out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that converting stopped at export.{}",
+                    "out/list/rust/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/rust/outcome, which records that converting stopped at export.{}",
                     update_runs("list", "import")
                 ),
             ],
@@ -682,7 +690,7 @@ fn test_chain_twice() {
         s.edit(
             SHEET,
             "export's error deleted by hand, as its message says",
-            drop_sections("out/export/error.txt"),
+            drop_sections("out/export/rust/error.txt"),
         );
         let r = s.update("chain-twice", &[]);
         s.passes(&r);
@@ -696,16 +704,16 @@ fn test_chain_twice() {
         s.edit(
             SHEET,
             "import's committed outcome names no converter, by hand",
-            set("out/import/outcome", "stopped foo\n"),
+            set("out/import/rust/outcome", "stopped foo\n"),
         );
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
             &[
-                "out/import/outcome differs (-golden +got):\n- stopped foo\n+ passed\nIf the change is intended",
-                "out/list/outcome differs (-golden +got):\n- passed\n+ stopped foo",
+                "out/import/rust/outcome differs (-golden +got):\n- stopped foo\n+ passed\nIf the change is intended",
+                "out/list/rust/outcome differs (-golden +got):\n- passed\n+ stopped foo",
                 &format!(
-                    "out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped foo\", in out/import/outcome, which records that converting stopped at foo.{}",
+                    "out/list/rust/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped foo\", in out/import/rust/outcome, which records that converting stopped at foo.{}",
                     update_runs("list", "import")
                 ),
             ],
@@ -721,16 +729,16 @@ fn test_chain_twice() {
         s.edit(
             SHEET,
             "import's committed outcome says blocked, by hand",
-            set("out/import/outcome", "blocked export\n"),
+            set("out/import/rust/outcome", "blocked export\n"),
         );
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
             &[
-                "out/import/outcome differs (-golden +got):\n- blocked export\n+ passed\nIf the change is intended",
-                "out/list/outcome differs (-golden +got):\n- passed\n+ stopped import",
+                "out/import/rust/outcome differs (-golden +got):\n- blocked export\n+ passed\nIf the change is intended",
+                "out/list/rust/outcome differs (-golden +got):\n- passed\n+ stopped import",
                 &format!(
-                    "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"blocked export\", in out/import/outcome.{}",
+                    "out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"blocked export\", in out/import/rust/outcome.{}",
                     update_runs("list", "import")
                 ),
             ],
@@ -782,15 +790,18 @@ fn test_chain_twice_shared() {
         let r = s.run("b", "chain-twice-b", true, &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
+            &["out/list/rust/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
         );
         s.has_sections(
             SHEET,
             &[
-                ("out/export/error.txt", "export: line 1: unclosed quote\n"),
-                ("out/export/outcome", "passed\n"),
-                ("out/import/outcome", "stopped export\n"),
-                ("out/list/files.txt", "1 files\nquote/A1 \"3\\n\"\n"),
+                (
+                    "out/export/rust/error.txt",
+                    "export: line 1: unclosed quote\n",
+                ),
+                ("out/export/rust/outcome", "passed\n"),
+                ("out/import/rust/outcome", "stopped export\n"),
+                ("out/list/rust/files.txt", "1 files\nquote/A1 \"3\\n\"\n"),
             ],
             &["via/"],
         );
@@ -803,13 +814,13 @@ fn test_chain_twice_shared() {
         let b = s.run("b", "chain-twice-b", false, &[]);
         s.fails(
             &b,
-            &["out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/outcome, which records that converting stopped at export.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace does with list: a normal run reads export's outcome and product from the archive. Delete nothing by hand before it has run."],
+            &["out/list/rust/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped export\", in out/import/rust/outcome, which records that converting stopped at export.\nOnly the package that owns export runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace does with list: a normal run reads export's outcome and product from the archive. Delete nothing by hand before it has run."],
         );
         s.lacks(&b, &["export ran"]);
         s.edit(
             SHEET,
             "export's error deleted by hand",
-            drop_sections("out/export/error.txt"),
+            drop_sections("out/export/rust/error.txt"),
         );
         all_pass(&mut s, &CHAIN_TWICE_SHARED);
         s.same(SHEET, &clean);
@@ -846,14 +857,14 @@ fn test_chain_twice_stale_product() {
         s.edit(
             SHEET,
             "export's committed product lacks the import/out/quote/A1 export makes",
-            drop_sections("via/export/import/out/quote/A1"),
+            drop_sections("via/export/rust/import/out/quote/A1"),
         );
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
             &[
-                "via/export/import/out/quote/A1 has no golden.",
-                &format!("via/import/quote/A1 is a file of import's committed product, which this run of import doesn't make.\n{another} Its run may still make the file: delete nothing by hand before it has run."),
+                "via/export/rust/import/out/quote/A1 has no golden.",
+                &format!("via/import/rust/quote/A1 is a file of import's committed product, which this run of import doesn't make.\n{another} Its run may still make the file: delete nothing by hand before it has run."),
             ],
         );
         s.lacks(&r, &["fix import's jenny"]);
@@ -865,18 +876,18 @@ fn test_chain_twice_stale_product() {
             SHEET,
             "export's committed product has an import/error export doesn't make",
             insert(
-                "via/export/import/error",
+                "via/export/rust/import/error",
                 "stale\n",
-                "via/export/import/out/",
+                "via/export/rust/import/out/",
             ),
         );
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
             &[
-                "via/export/import/error is a file of export's committed product, which this run of export doesn't make.\nIf it should, fix export's jenny.",
+                "via/export/rust/import/error is a file of export's committed product, which this run of export doesn't make.\nIf it should, fix export's jenny.",
                 &format!("import failed:\n  an error, and the input states none of unterminated: import: stale\n{another} Run it, fix what it reports, and read the diff before committing."),
-                &format!("via/import/quote/A1 is recorded, and import has no product for the input in this run.\n{another} Its run may still make the file: delete nothing by hand before it has run."),
+                &format!("via/import/rust/quote/A1 is recorded, and import has no product for the input in this run.\n{another} Its run may still make the file: delete nothing by hand before it has run."),
             ],
         );
         s.lacks(
@@ -896,7 +907,7 @@ fn test_chain_twice_stale_product() {
             "export now errs on the grid, which says so, and import's committed product has a quote/Z9",
             |a| {
                 export_errs(a);
-                insert("via/import/quote/Z9", "9\n", "out/")(a);
+                insert("via/import/rust/quote/Z9", "9\n", "out/")(a);
             },
         );
         let r = s.normal("chain-twice", &[]);
@@ -904,19 +915,19 @@ fn test_chain_twice_stale_product() {
             &r,
             &[
                 &format!("import failed:\n  no error, and the input states one of unterminated\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and converting stopped at export, on import's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing."),
-                &format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and converting stopped at export, on import's path, where the converter has no product for the input. It removes the file: read the diff before committing."),
-                &format!("out/list/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run list: {reruns}, and converting stopped at export, on list's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing."),
+                &format!("via/import/rust/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run import: {reruns}, and converting stopped at export, on import's path, where the converter has no product for the input. It removes the file: read the diff before committing."),
+                &format!("out/list/rust/files.txt differs (-golden +got):\n- 1 files\n+ 2 files\n  quote/A1 \"3\\n\"\n+ quote/Z9 \"9\\n\"\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run list: {reruns}, and converting stopped at export, on list's path, where the converter has no product for the input. Run it, fix what it reports, and read the diff before committing."),
             ],
         );
         s.lacks(&r, &["Fix the code or the test"]);
         let r = s.update("chain-twice", &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input."],
+            &["out/list/rust/files.txt is recorded, and converting stopped at export, on list's path, where the converter has no product for the input."],
         );
         s.has_sections(
             SHEET,
-            &[("out/import/outcome", "stopped export\n")],
+            &[("out/import/rust/outcome", "stopped export\n")],
             &["via/"],
         );
         s.write(SHEET, &clean, "restore it");
@@ -930,13 +941,13 @@ fn test_chain_twice_stale_product() {
                     "the generator's error\n",
                     "in/export/out/",
                 )(a);
-                insert("via/import/quote/Z9", "9\n", "out/")(a);
+                insert("via/import/rust/quote/Z9", "9\n", "out/")(a);
             },
         );
         let r = s.normal("chain-twice", &[]);
         s.fails(
             &r,
-            &[&format!("via/import/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for import: {reruns}, and it writes nothing for the case of the converter export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run.")],
+            &[&format!("via/import/rust/quote/Z9 is a file of import's committed product, which this run of import doesn't make.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace writes nothing for import: {reruns}, and it writes nothing for the case of the converter export, on import's path. Fix what export's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run.")],
         );
         s.lacks(&r, &["which removes it"]);
         let before = s.snapshot();
@@ -970,14 +981,14 @@ fn test_chain_variant_as_update() {
             "louder's committed inputs have an import/error louder doesn't make, and import's error is committed",
             |a| {
                 insert(
-                    "perturbation/louder/in/import/error",
+                    "perturbation/louder/rust/in/import/error",
                     "line 1: unclosed quote\n",
-                    "perturbation/louder/in/import/out/",
+                    "perturbation/louder/rust/in/import/out/",
                 )(a);
                 insert(
-                    "perturbation/louder/out/import/error.txt",
+                    "perturbation/louder/rust/out/import/rust/error.txt",
                     "import: line 1: unclosed quote\n",
-                    "perturbation/louder/out/import/inputs",
+                    "perturbation/louder/rust/out/import/rust/inputs",
                 )(a);
             },
         );
@@ -989,17 +1000,17 @@ fn test_chain_variant_as_update() {
         s.fails(
             &r,
             &[
-                "louder's variant of the base differs from its committed inputs:\nperturbation/louder/in/import/error is no longer made",
+                "louder's variant of the base differs from its committed inputs:\nperturbation/louder/rust/in/import/error is no longer made",
                 &format!("import failed:\n  an error, and the input states none of unterminated: import: line 1: unclosed quote\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is nothing.\n{runs_import} Run it, fix what it reports, and read the diff before committing."),
-                &format!("perturbation/louder/via/import/quote/A1 is recorded, and import has no product for the input in this run.\n{runs_import} Its run may still make the file: delete nothing by hand before it has run."),
-                &format!("perturbation/louder/out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{runs} What it writes for the case, if anything, is its run's."),
-                &format!("perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.\n{runs} Delete nothing by hand before it has run."),
+                &format!("perturbation/louder/rust/via/import/rust/quote/A1 is recorded, and import has no product for the input in this run.\n{runs_import} Its run may still make the file: delete nothing by hand before it has run."),
+                &format!("perturbation/louder/rust/out/list/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n{runs} What it writes for the case, if anything, is its run's."),
+                &format!("perturbation/louder/rust/out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter has a committed error, perturbation/louder/rust/out/import/rust/error.txt, which a normal run reads.\n{runs} Delete nothing by hand before it has run."),
             ],
         );
         s.edit(
             PRICES,
             "import's error deleted by hand",
-            drop_sections("perturbation/louder/out/import/error.txt"),
+            drop_sections("perturbation/louder/rust/out/import/rust/error.txt"),
         );
         let r = s.update("chain", &[]);
         s.passes(&r);
@@ -1022,7 +1033,7 @@ fn test_chain_variant_as_update() {
                 )(a);
             },
         );
-        let orphan = "perturbation/louder/out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter ";
+        let orphan = "perturbation/louder/rust/out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter ";
         let delete_by_hand = "\nIf the case should run, fix the converter or louder's jenny, which makes the variant. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let r = s.update("chain", &[]);
         s.fails(
@@ -1035,34 +1046,40 @@ fn test_chain_variant_as_update() {
             PRICES,
             &[
                 (
-                    "perturbation/louder/out/import/error.txt",
+                    "perturbation/louder/rust/out/import/rust/error.txt",
                     "import: line 2: unclosed quote\n",
                 ),
-                ("perturbation/louder/out/import/outcome", "passed\n"),
-                ("perturbation/louder/out/list/outcome", "stopped import\n"),
+                (
+                    "perturbation/louder/rust/out/import/rust/outcome",
+                    "passed\n",
+                ),
+                (
+                    "perturbation/louder/rust/out/list/rust/outcome",
+                    "stopped import\n",
+                ),
             ],
             &[
-                "perturbation/louder/delete",
-                "perturbation/louder/in/import/error",
+                "perturbation/louder/rust/delete",
+                "perturbation/louder/rust/in/import/error",
             ],
         );
         s.edit(
             PRICES,
             "a stale delete hides the import/error louder makes",
             insert(
-                "perturbation/louder/delete",
+                "perturbation/louder/rust/delete",
                 "import/error\n",
-                "perturbation/louder/out/",
+                "perturbation/louder/rust/out/",
             ),
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
-                "louder's variant of the base differs from its committed inputs:\nperturbation/louder/delete is no longer made",
-                &format!("{orphan}has a committed error, perturbation/louder/out/import/error.txt, which a normal run reads.{delete_by_hand}"),
+                "louder's variant of the base differs from its committed inputs:\nperturbation/louder/rust/delete is no longer made",
+                &format!("{orphan}has a committed error, perturbation/louder/rust/out/import/rust/error.txt, which a normal run reads.{delete_by_hand}"),
                 &format!("import failed:\n  no error, and the input states one of unterminated\nThe variant states what louder gives, and each flaw it keeps that the base states. Here, that is unterminated.\n{runs_import}"),
-                &format!("perturbation/louder/out/import/error.txt records an error, but the run has none.\n{runs_import} Its run may still write the file: delete nothing by hand before it has run."),
+                &format!("perturbation/louder/rust/out/import/rust/error.txt records an error, but the run has none.\n{runs_import} Its run may still write the file: delete nothing by hand before it has run."),
             ],
         );
         s.lacks(&r, &["runs list"]);
@@ -1076,10 +1093,10 @@ fn test_chain_variant_as_update() {
         s.has_sections(
             PRICES,
             &[(
-                "perturbation/louder/out/import/error.txt",
+                "perturbation/louder/rust/out/import/rust/error.txt",
                 "import: line 2: unclosed quote\n",
             )],
-            &["perturbation/louder/delete"],
+            &["perturbation/louder/rust/delete"],
         );
         s.done();
     });
@@ -1112,7 +1129,7 @@ fn test_chain_probe_as_update() {
             PRICES,
             "import's committed outcome is stale, and import now makes evaluate/probe",
             |a| {
-                set("out/import/outcome", "panicked\n")(a);
+                set("out/import/rust/outcome", "panicked\n")(a);
                 insert(
                     "in/import/out/evaluate/probe",
                     "the script says evaluate is not for it\n",
@@ -1120,7 +1137,7 @@ fn test_chain_probe_as_update() {
                 )(a);
             },
         );
-        let stopped = "converting stopped at import, on evaluate's path, where the converter has the committed outcome \"panicked\", in out/import/outcome.";
+        let stopped = "converting stopped at import, on evaluate's path, where the converter has the committed outcome \"panicked\", in out/import/rust/outcome.";
         let skips = format!(
             "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace skips evaluate: {reruns}, and evaluate's probe says the input isn't for it: the script says evaluate is not for it"
         );
@@ -1128,10 +1145,10 @@ fn test_chain_probe_as_update() {
         s.fails(
             &r,
             &[
-                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{skips}\nIt writes the outcome \"skipped the script says evaluate is not for it\", not this one."),
-                &format!("out/evaluate/values.txt is recorded, and {stopped}\n{skips}\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."),
+                &format!("out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n{skips}\nIt writes the outcome \"skipped the script says evaluate is not for it\", not this one."),
+                &format!("out/evaluate/rust/values.txt is recorded, and {stopped}\n{skips}\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."),
                 &format!(
-                    "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/outcome.{}",
+                    "out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/rust/outcome.{}",
                     update_runs("list", "import")
                 ),
             ],
@@ -1140,16 +1157,16 @@ fn test_chain_probe_as_update() {
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &["out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
+            &["out/evaluate/rust/values.txt is recorded, and evaluate's probe says the input isn't for it: the script says evaluate is not for it\nIf the suite should run on the input, fix the probe. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place."],
         );
         s.has_sections(
             PRICES,
             &[
                 (
-                    "out/evaluate/outcome",
+                    "out/evaluate/rust/outcome",
                     "skipped the script says evaluate is not for it\n",
                 ),
-                ("out/evaluate/values.txt", "a1 3\nb1 6\n"),
+                ("out/evaluate/rust/values.txt", "a1 3\nb1 6\n"),
             ],
             &[],
         );
@@ -1159,7 +1176,7 @@ fn test_chain_probe_as_update() {
             PRICES,
             "import's committed outcome is stale, and import now makes evaluate/probe-panic",
             |a| {
-                set("out/import/outcome", "panicked\n")(a);
+                set("out/import/rust/outcome", "panicked\n")(a);
                 insert(
                     "in/import/out/evaluate/probe-panic",
                     "the probe gives up\n",
@@ -1174,8 +1191,8 @@ fn test_chain_probe_as_update() {
         s.fails(
             &r,
             &[
-                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the case."),
-                &format!("out/evaluate/values.txt is recorded, and {stopped}\n{fails}"),
+                &format!("out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the case."),
+                &format!("out/evaluate/rust/values.txt is recorded, and {stopped}\n{fails}"),
             ],
         );
         s.lacks(&r, &["runs evaluate"]);
@@ -1187,10 +1204,10 @@ fn test_chain_probe_as_update() {
         s.has_sections(
             PRICES,
             &[
-                ("out/evaluate/outcome", "passed\n"),
-                ("out/evaluate/values.txt", "a1 3\nb1 6\n"),
+                ("out/evaluate/rust/outcome", "passed\n"),
+                ("out/evaluate/rust/values.txt", "a1 3\nb1 6\n"),
             ],
-            &["out/evaluate/error.txt"],
+            &["out/evaluate/rust/error.txt"],
         );
         s.write(PRICES, &clean, "restore it");
 
@@ -1214,7 +1231,7 @@ fn test_chain_probe_as_update() {
                     "import's committed outcome is stale, and import now makes an evaluate/probe that gives {what}"
                 ),
                 |a| {
-                    set("out/import/outcome", "panicked\n")(a);
+                    set("out/import/rust/outcome", "panicked\n")(a);
                     insert("in/import/out/evaluate/probe", probe, "in/import/out/quote/")(a);
                 },
             );
@@ -1225,8 +1242,8 @@ fn test_chain_probe_as_update() {
             s.fails(
                 &r,
                 &[
-                    &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the case."),
-                    &format!("out/evaluate/values.txt is recorded, and {stopped}\n{fails}"),
+                    &format!("out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n{fails} It writes nothing for the case."),
+                    &format!("out/evaluate/rust/values.txt is recorded, and {stopped}\n{fails}"),
                 ],
             );
             s.lacks(&r, &["runs evaluate"]);
@@ -1235,10 +1252,10 @@ fn test_chain_probe_as_update() {
             s.has_sections(
                 PRICES,
                 &[
-                    ("out/evaluate/outcome", "passed\n"),
-                    ("out/evaluate/values.txt", "a1 3\nb1 6\n"),
+                    ("out/evaluate/rust/outcome", "passed\n"),
+                    ("out/evaluate/rust/values.txt", "a1 3\nb1 6\n"),
                 ],
-                &["out/evaluate/error.txt"],
+                &["out/evaluate/rust/error.txt"],
             );
             s.write(PRICES, &clean, "restore it");
         }
@@ -1249,14 +1266,14 @@ fn test_chain_probe_as_update() {
         s.edit(
             PRICES,
             "import's committed product holds an evaluate/probe, which import doesn't make, with a reason an outcome can't hold",
-            insert("via/import/evaluate/probe", "one\ntwo\n", "via/import/quote/"),
+            insert("via/import/rust/evaluate/probe", "one\ntwo\n", "via/import/rust/quote/"),
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
                 &format!("{bad_reason}\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the case, if anything, is its run's."),
-                &format!("out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. Delete nothing by hand before it has run."),
+                &format!("out/evaluate/rust/values.txt is recorded, and evaluate's probe says the input isn't for it, with a reason an outcome can't hold: \"one\\ntwo\" can't be held in an outcome: it is one line, not empty, with no space at either end.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. Delete nothing by hand before it has run."),
             ],
         );
         s.lacks(&r, &["An update writes nothing for this case"]);
@@ -1267,8 +1284,8 @@ fn test_chain_probe_as_update() {
             PRICES,
             "import's committed product holds an empty evaluate/probe, which import doesn't make, and evaluate's case has no values.txt",
             |a| {
-                insert("via/import/evaluate/probe", "\n", "via/import/quote/")(a);
-                drop_sections("out/evaluate/values.txt")(a);
+                insert("via/import/rust/evaluate/probe", "\n", "via/import/rust/quote/")(a);
+                drop_sections("out/evaluate/rust/values.txt")(a);
             },
         );
         let r = s.normal("chain", &[]);
@@ -1286,7 +1303,7 @@ fn test_chain_probe_as_update() {
             "import makes the evaluate/probe its committed product holds, with a reason an outcome can't hold",
             |a| {
                 insert("in/import/out/evaluate/probe", "one\ntwo\n", "in/import/out/quote/")(a);
-                insert("via/import/evaluate/probe", "one\ntwo\n", "via/import/quote/")(a);
+                insert("via/import/rust/evaluate/probe", "one\ntwo\n", "via/import/rust/quote/")(a);
             },
         );
         let r = s.normal("chain", &[]);
@@ -1303,9 +1320,9 @@ fn test_chain_probe_as_update() {
             PRICES,
             "import's committed product holds an evaluate/probe import doesn't make",
             insert(
-                "via/import/evaluate/probe",
+                "via/import/rust/evaluate/probe",
                 "a stale reason\n",
-                "via/import/quote/",
+                "via/import/rust/quote/",
             ),
         );
         let runs =
@@ -1314,9 +1331,9 @@ fn test_chain_probe_as_update() {
         s.fails(
             &r,
             &[
-                "via/import/evaluate/probe is a file of import's committed product, which this run of import doesn't make.",
-                &format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n{runs} What it writes for the case, if anything, is its run's."),
-                &format!("out/evaluate/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n{runs} Delete nothing by hand before it has run."),
+                "via/import/rust/evaluate/probe is a file of import's committed product, which this run of import doesn't make.",
+                &format!("out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ skipped a stale reason\n{runs} What it writes for the case, if anything, is its run's."),
+                &format!("out/evaluate/rust/values.txt is recorded, and evaluate's probe says the input isn't for it: a stale reason\n{runs} Delete nothing by hand before it has run."),
             ],
         );
         s.lacks(&r, &["delete the section by hand"]);
@@ -1333,9 +1350,9 @@ fn test_chain_probe_as_update() {
                     "the new reason\n",
                     "in/import/out/quote/",
                 )(a);
-                for tree in ["", "variant/doubled/", "perturbation/louder/"] {
-                    drop_sections(&format!("{tree}out/evaluate/values.txt"))(a);
-                    drop_sections(&format!("{tree}out/evaluate/inputs"))(a);
+                for tree in ["", "variant/doubled/", "perturbation/louder/rust/"] {
+                    drop_sections(&format!("{tree}out/evaluate/rust/values.txt"))(a);
+                    drop_sections(&format!("{tree}out/evaluate/rust/inputs"))(a);
                 }
             },
         );
@@ -1344,8 +1361,8 @@ fn test_chain_probe_as_update() {
         s.has_sections(
             PRICES,
             &[
-                ("out/evaluate/outcome", "skipped the new reason\n"),
-                ("via/import/evaluate/probe", "the new reason\n"),
+                ("out/evaluate/rust/outcome", "skipped the new reason\n"),
+                ("via/import/rust/evaluate/probe", "the new reason\n"),
             ],
             &[],
         );
@@ -1353,12 +1370,12 @@ fn test_chain_probe_as_update() {
         s.edit(
             PRICES,
             "import's committed product gives evaluate/probe another reason",
-            set("via/import/evaluate/probe", "a stale reason\n"),
+            set("via/import/rust/evaluate/probe", "a stale reason\n"),
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("out/evaluate/outcome differs (-golden +got):\n- skipped the new reason\n+ skipped a stale reason\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace skips evaluate: {reruns}, and evaluate's probe says the input isn't for it: the new reason\nIt writes the outcome \"skipped the new reason\", not this one.")],
+            &[&format!("out/evaluate/rust/outcome differs (-golden +got):\n- skipped the new reason\n+ skipped a stale reason\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace skips evaluate: {reruns}, and evaluate's probe says the input isn't for it: the new reason\nIt writes the outcome \"skipped the new reason\", not this one.")],
         );
         s.lacks(&r, &["+ skipped a stale reason\nIf the change is intended"]);
         let r = s.update("chain", &[]);
@@ -1391,8 +1408,8 @@ fn test_chain_outcome_as_update() {
             NAMES,
             "import's committed outcome is stale, import now makes a script with a cycle, which the export states, and evaluate's inputs, which its stopped case won't have, is deleted",
             |a| {
-                set("out/import/outcome", "panicked\n")(a);
-                drop_sections("out/evaluate/inputs")(a);
+                set("out/import/rust/outcome", "panicked\n")(a);
+                drop_sections("out/evaluate/rust/inputs")(a);
                 insert("flaws", "circular\n", "in/")(a);
                 insert("in/import/out/resolve/error", "A1 -> A1: cycle\n", "out/")(a);
             },
@@ -1400,7 +1417,7 @@ fn test_chain_outcome_as_update() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run evaluate: {reruns}, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input. It writes the outcome \"stopped resolve\", not this one.")],
+            &[&format!("out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace doesn't run evaluate: {reruns}, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input. It writes the outcome \"stopped resolve\", not this one.")],
         );
         s.lacks(&r, &["runs evaluate"]);
         let r = s.update("chain", &[]);
@@ -1408,8 +1425,8 @@ fn test_chain_outcome_as_update() {
         s.has_sections(
             NAMES,
             &[
-                ("out/evaluate/outcome", "stopped resolve\n"),
-                ("out/resolve/outcome", "passed\n"),
+                ("out/evaluate/rust/outcome", "stopped resolve\n"),
+                ("out/resolve/rust/outcome", "passed\n"),
             ],
             &[],
         );
@@ -1419,7 +1436,7 @@ fn test_chain_outcome_as_update() {
             NAMES,
             "import's committed outcome is stale, and import's test now fails on names",
             |a| {
-                set("out/import/outcome", "panicked\n")(a);
+                set("out/import/rust/outcome", "panicked\n")(a);
                 insert("in/import/fail", "the generator's error\n", "via/")(a);
             },
         );
@@ -1430,8 +1447,8 @@ fn test_chain_outcome_as_update() {
         s.fails(
             &r,
             &[
-                &format!("out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n{nothing} Fix what import's case reports."),
-                &format!("out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/outcome.\n{nothing} Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run."),
+                &format!("out/list/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n{nothing} Fix what import's case reports."),
+                &format!("out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"panicked\", in out/import/rust/outcome.\n{nothing} Fix what import's case reports, and delete nothing by hand before FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace has run."),
             ],
         );
         s.lacks(&r, &["runs list"]);
@@ -1445,7 +1462,7 @@ fn test_chain_outcome_as_update() {
             PRICES,
             "import's committed outcome is stale, and import now makes a script on which evaluate's test fails",
             |a| {
-                set("out/import/outcome", "panicked\n")(a);
+                set("out/import/rust/outcome", "panicked\n")(a);
                 insert(
                     "in/import/out/evaluate/fatal",
                     "evaluate gives up\n",
@@ -1456,7 +1473,7 @@ fn test_chain_outcome_as_update() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the case, if anything, is its run's.")],
+            &[&format!("out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate: {reruns}. What it writes for the case, if anything, is its run's.")],
         );
         let r = s.update("chain", &[]);
         s.fails(
@@ -1466,9 +1483,9 @@ fn test_chain_outcome_as_update() {
         s.has_sections(
             PRICES,
             &[
-                ("out/import/outcome", "passed\n"),
-                ("out/evaluate/outcome", "passed\n"),
-                ("out/evaluate/values.txt", "a1 3\nb1 6\n"),
+                ("out/import/rust/outcome", "passed\n"),
+                ("out/evaluate/rust/outcome", "passed\n"),
+                ("out/evaluate/rust/values.txt", "a1 3\nb1 6\n"),
             ],
             &[],
         );
@@ -1492,14 +1509,14 @@ fn test_chain_orphan_as_update() {
         s.edit(
             PRICES,
             "import's committed product lacks evaluate/out/values.txt, which import makes",
-            drop_sections("via/import/evaluate/out/values.txt"),
+            drop_sections("via/import/rust/evaluate/out/values.txt"),
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
-                "via/import/evaluate/out/values.txt has no golden.",
-                "out/evaluate/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Its run may still write the file: delete nothing by hand before it has run.",
+                "via/import/rust/evaluate/out/values.txt has no golden.",
+                "out/evaluate/rust/values.txt is an output the run no longer produces.\nFIXTURE_UPDATE_GOLDEN=1 cargo test --workspace runs evaluate on another value than this run: it reruns import, whose outcome and product a normal run reads from the archive. Its run may still write the file: delete nothing by hand before it has run.",
             ],
         );
         s.lacks(&r, &["delete the section by hand"]);
@@ -1511,18 +1528,18 @@ fn test_chain_orphan_as_update() {
             PRICES,
             "evaluate's case commits a file evaluate doesn't make",
             insert(
-                "out/evaluate/stray.txt",
+                "out/evaluate/rust/stray.txt",
                 "a stray\n",
-                "out/evaluate/values.txt",
+                "out/evaluate/rust/values.txt",
             ),
         );
-        let orphan = "out/evaluate/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+        let orphan = "out/evaluate/rust/stray.txt is an output the run no longer produces.\nIf the run should still write it, fix the code. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let r = s.normal("chain", &[]);
         s.fails(&r, &[orphan]);
         s.lacks(&r, &["runs evaluate on another value"]);
         let r = s.update("chain", &[]);
         s.fails(&r, &[orphan]);
-        s.has_sections(PRICES, &[("out/evaluate/stray.txt", "a stray\n")], &[]);
+        s.has_sections(PRICES, &[("out/evaluate/rust/stray.txt", "a stray\n")], &[]);
         s.done();
     });
 }
@@ -1545,7 +1562,7 @@ fn test_chain_converter_now_errs() {
                 "in/import/out/",
             )(a);
         });
-        let orphan = "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter ";
+        let orphan = "out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter ";
         let u = s.update("chain", &[]);
         s.fails(
             &u,
@@ -1555,9 +1572,12 @@ fn test_chain_converter_now_errs() {
         s.has_sections(
             NAMES,
             &[
-                ("out/import/error.txt", "import: line 2: unclosed quote\n"),
-                ("out/list/outcome", "stopped import\n"),
-                ("out/list/files.txt", "3 files\n"),
+                (
+                    "out/import/rust/error.txt",
+                    "import: line 2: unclosed quote\n",
+                ),
+                ("out/list/rust/outcome", "stopped import\n"),
+                ("out/list/rust/files.txt", "3 files\n"),
             ],
             &["via/"],
         );
@@ -1566,19 +1586,19 @@ fn test_chain_converter_now_errs() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &[&format!("{orphan}has a committed error, out/import/error.txt, which a normal run reads.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
+            &[&format!("{orphan}has a committed error, out/import/rust/error.txt, which a normal run reads.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.")],
         );
 
         s.edit(
             NAMES,
             "a product beside the error",
-            insert("via/import/inputs/x", "a tree named inputs\n", "out/"),
+            insert("via/import/rust/inputs/x", "a tree named inputs\n", "out/"),
         );
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
             &[
-                "via/import/inputs/x is recorded, and import has no product for the input in this run.\nIf it should make one, fix import or the input. If not, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.",
+                "via/import/rust/inputs/x is recorded, and import has no product for the input in this run.\nIf it should make one, fix import or the input. If not, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.",
                 orphan,
             ],
         );
@@ -1606,20 +1626,23 @@ fn test_chain_declined() {
         let r = s.normal("chain", &[]);
         s.fails(
             &r,
-            &["perturbation/louder/via/import/quote/A1 is recorded, and louder declines the base: the export makes no output of evaluate\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing."],
+            &["perturbation/louder/rust/via/import/rust/quote/A1 is recorded, and louder declines the base: the export makes no output of evaluate\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing."],
         );
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &["perturbation/louder/out/evaluate/values.txt is recorded, and louder declines the base: the export makes no output of evaluate"],
+            &["perturbation/louder/rust/out/evaluate/rust/values.txt is recorded, and louder declines the base: the export makes no output of evaluate"],
         );
         s.has_sections(
             PRICES,
             &[(
-                "perturbation/louder/out/evaluate/values.txt",
+                "perturbation/louder/rust/out/evaluate/rust/values.txt",
                 "A1 3\nB1 6\n",
             )],
-            &["perturbation/louder/via/", "perturbation/louder/in/"],
+            &[
+                "perturbation/louder/rust/via/",
+                "perturbation/louder/rust/in/",
+            ],
         );
         s.done();
     });
@@ -1634,7 +1657,7 @@ fn test_chain_declined() {
 fn test_chain_known_gap() {
     run("TestChainKnownGap", || {
         let mut s = sandbox("TestChainKnownGap", "chain");
-        let gap_text = "import The importer names a file error.txt. Waits on sheets#9.";
+        let gap_text = "import/rust The importer names a file error.txt. Waits on sheets#9.";
         s.edit(
             NAMES,
             "a gap marks import's case, whose test fails on names",
@@ -1649,10 +1672,10 @@ fn test_chain_known_gap() {
             NAMES,
             &[
                 (
-                    "out/import/failure",
+                    "out/import/rust/failure",
                     "names/error.txt contains not an error\n",
                 ),
-                ("out/import/outcome", "failed\n"),
+                ("out/import/rust/outcome", "failed\n"),
             ],
             &[],
         );
@@ -1669,7 +1692,7 @@ fn test_chain_known_gap() {
             set("in/import/out/inputs/x", "another tree named inputs\n"),
         );
         let changed = format!(
-            "gaps, line 1, marks the case: \"{gap_text}\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/ and via/import/."
+            "gaps, line 1, marks the case: \"{gap_text}\"\nIts committed files record today's behavior, and the run now produces different ones:\nvia/import/rust/inputs/x differs (-committed +got):\n- a tree named inputs\n+ another tree named inputs\nThe cases past import fail in normal runs until the known gap is resolved: an update writes them from what import makes now, and leaves the case's committed outcome and product in place, which a normal run reads.\nIf the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under out/import/rust/ and via/import/rust/."
         );
         let n = s.normal("chain", &[]);
         s.fails(&n, &[&changed]);
@@ -1679,9 +1702,9 @@ fn test_chain_known_gap() {
         s.has_sections(
             NAMES,
             &[
-                ("via/import/inputs/x", "a tree named inputs\n"),
+                ("via/import/rust/inputs/x", "a tree named inputs\n"),
                 (
-                    "out/list/files.txt",
+                    "out/list/rust/files.txt",
                     "3 files\ninputs/x \"another tree named inputs\\n\"\n",
                 ),
             ],
@@ -1692,7 +1715,7 @@ fn test_chain_known_gap() {
             &r,
             &[
                 &changed,
-                "out/list/files.txt differs (-golden +got):\n  3 files\n- inputs/x \"another tree named inputs\\n\"\n+ inputs/x \"a tree named inputs\\n\"",
+                "out/list/rust/files.txt differs (-golden +got):\n  3 files\n- inputs/x \"another tree named inputs\\n\"\n+ inputs/x \"a tree named inputs\\n\"",
             ],
         );
         s.result(&r, "export/names/list", Status::Fail);
@@ -1706,14 +1729,14 @@ fn test_chain_known_gap() {
         s.has_sections(
             NAMES,
             &[
-                ("via/import/inputs/x", "another tree named inputs\n"),
+                ("via/import/rust/inputs/x", "another tree named inputs\n"),
                 (
-                    "out/list/files.txt",
+                    "out/list/rust/files.txt",
                     "3 files\ninputs/x \"another tree named inputs\\n\"\n",
                 ),
-                ("out/import/outcome", "passed\n"),
+                ("out/import/rust/outcome", "passed\n"),
             ],
-            &["out/import/failure"],
+            &["out/import/rust/failure"],
         );
         let r = s.normal("chain", &[]);
         s.passes(&r);
@@ -1729,7 +1752,7 @@ const GAP_NOTE: &str = "The cases past import fail in normal runs until the know
 fn mark_gap(a: &mut Archive) {
     insert(
         "gaps",
-        "import The importer misreads quoted fields. Waits on sheets#9.\n",
+        "import/rust The importer misreads quoted fields. Waits on sheets#9.\n",
         "in/",
     )(a);
     insert(
@@ -1772,11 +1795,11 @@ fn test_chain_known_gap_outcome_a_product_to_an_error() {
             EMPTY,
             &[
                 (
-                    "out/import/failure",
+                    "out/import/rust/failure",
                     "the importer misreads quoted fields\n",
                 ),
-                ("out/import/outcome", "failed\n"),
-                ("out/list/outcome", "passed\n"),
+                ("out/import/rust/outcome", "failed\n"),
+                ("out/list/rust/outcome", "passed\n"),
             ],
             &[],
         );
@@ -1791,7 +1814,7 @@ fn test_chain_known_gap_outcome_a_product_to_an_error() {
         s.fails(
             &r,
             &[
-                "out/import/error.txt is new\nout/import/inputs differs (-committed +got):\n+ error.txt",
+                "out/import/rust/error.txt is new\nout/import/rust/inputs differs (-committed +got):\n+ error.txt",
                 GAP_NOTE,
             ],
         );
@@ -1800,10 +1823,10 @@ fn test_chain_known_gap_outcome_a_product_to_an_error() {
         s.has_sections(
             EMPTY,
             &[
-                ("out/import/outcome", "failed\n"),
-                ("out/list/outcome", "stopped import\n"),
+                ("out/import/rust/outcome", "failed\n"),
+                ("out/list/rust/outcome", "stopped import\n"),
             ],
-            &["out/import/error.txt"],
+            &["out/import/rust/error.txt"],
         );
         let r = s.normal("chain", &[]);
         s.fails(&r, &[GAP_NOTE]);
@@ -1831,9 +1854,12 @@ fn test_chain_known_gap_outcome_an_error_to_a_product() {
         s.has_sections(
             EMPTY,
             &[
-                ("out/import/error.txt", "import: line 1: unclosed quote\n"),
-                ("out/import/outcome", "failed\n"),
-                ("out/list/outcome", "stopped import\n"),
+                (
+                    "out/import/rust/error.txt",
+                    "import: line 1: unclosed quote\n",
+                ),
+                ("out/import/rust/outcome", "failed\n"),
+                ("out/list/rust/outcome", "stopped import\n"),
             ],
             &[],
         );
@@ -1854,9 +1880,12 @@ fn test_chain_known_gap_outcome_an_error_to_a_product() {
         s.has_sections(
             EMPTY,
             &[
-                ("out/import/error.txt", "import: line 1: unclosed quote\n"),
-                ("out/import/outcome", "failed\n"),
-                ("out/list/outcome", "passed\n"),
+                (
+                    "out/import/rust/error.txt",
+                    "import: line 1: unclosed quote\n",
+                ),
+                ("out/import/rust/outcome", "failed\n"),
+                ("out/list/rust/outcome", "passed\n"),
             ],
             &[],
         );
@@ -1880,18 +1909,18 @@ fn test_chain_section_order() {
         for (why, section, before) in [
             (
                 "the base's product after its outputs",
-                "via/import/quote/A1",
+                "via/import/rust/quote/A1",
                 "variant/",
             ),
             (
                 "a variant's product before its hand-written sections",
-                "variant/doubled/via/import/quote/A1",
+                "variant/doubled/via/import/rust/quote/A1",
                 "variant/doubled/about",
             ),
             (
                 "a perturbation's variant's product before its inputs",
-                "perturbation/louder/via/import/quote/A1",
-                "perturbation/louder/in/",
+                "perturbation/louder/rust/via/import/rust/quote/A1",
+                "perturbation/louder/rust/in/",
             ),
         ] {
             s.edit(PRICES, why, r#move(section, before));
@@ -1922,7 +1951,7 @@ fn test_chain_render_error() {
         s.has_sections(
             QUOTED,
             &[(
-                "out/resolve/error.txt",
+                "out/resolve/rust/error.txt",
                 "rendered: A1 -> A1: cycle\n  quote: the product's text\n",
             )],
             &[],
@@ -1932,12 +1961,12 @@ fn test_chain_render_error() {
         s.edit(
             QUOTED,
             "the committed product's text differs",
-            set("via/import/quote/text", "the committed text\n"),
+            set("via/import/rust/quote/text", "the committed text\n"),
         );
         let r = s.normal("chain-render", &[]);
         s.fails(
             &r,
-            &["out/resolve/error.txt differs (-golden +got):\nrendered: A1 -> A1: cycle\n-   quote: the product's text\n+   quote: the committed text"],
+            &["out/resolve/rust/error.txt differs (-golden +got):\nrendered: A1 -> A1: cycle\n-   quote: the product's text\n+   quote: the committed text"],
         );
         s.done();
     });
@@ -1995,7 +2024,7 @@ fn test_chain_known_gap_unwritable() {
             |a| {
                 insert(
                     "gaps",
-                    "import The importer reads quoted fields. Waits on sheets#9.\n",
+                    "import/rust The importer reads quoted fields. Waits on sheets#9.\n",
                     "in/",
                 )(a);
                 insert("in/import/error", "line 1: unclosed quote\n", "in/quote/")(a);
@@ -2007,7 +2036,7 @@ fn test_chain_known_gap_unwritable() {
         s.fails(
             &u,
             &[
-                "via/import/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.",
+                "via/import/rust/resolve/error is no longer produced\nFix the problems above. An update writes nothing for this case, as a gap marks it while it has committed files.",
                 "The case of the converter import, on parse's path",
             ],
         );
@@ -2052,42 +2081,42 @@ fn test_chain_product_problems() {
             (
                 "an undeclared file",
                 "in/import/out/stray/x",
-                "via/import/stray/x is not declared.\nDeclare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.",
+                "via/import/rust/stray/x is not declared.\nDeclare it in import's Product, with a description, or fix import's jenny. An update writes nothing for this case.",
             ),
             (
                 "a file in the tree params",
                 "in/import/out/params/x",
-                "via/import/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.",
+                "via/import/rust/params/x: the tree name params is reserved in every input view, a product's included.\nFix import's jenny: what it makes is its product's input view, with the trees as its top-level directories. An update writes nothing for this case.",
             ),
             (
                 "a file outside any tree",
                 "in/import/out/x",
-                "via/import/x: a product's file belongs in a tree, as via/import/<tree>/<file>.\nFix import's jenny",
+                "via/import/rust/x: a product's file belongs in a tree, as via/import/rust/<tree>/<file>.\nFix import's jenny",
             ),
             (
                 "a file below a file",
                 "in/import/nest/quote/x",
-                "via/import/quote/x: the section is also the directory of via/import/quote/x/below.\nFix import's jenny",
+                "via/import/rust/quote/x: the section is also the directory of via/import/rust/quote/x/below.\nFix import's jenny",
             ),
             (
                 "a file with no final newline",
                 "in/import/nonl/quote/x",
-                "via/import/quote/x can't be held in an archive: it has no final newline, which an archive adds.\nFix import's jenny so the file can be held. An update writes nothing for this case.",
+                "via/import/rust/quote/x can't be held in an archive: it has no final newline, which an archive adds.\nFix import's jenny so the file can be held. An update writes nothing for this case.",
             ),
             (
                 "a line shaped like a section marker",
                 "in/import/marker/quote/x",
-                "via/import/quote/x can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.\nFix import's jenny so the file can be held. An update writes nothing for this case.",
+                "via/import/rust/quote/x can't be held in an archive: its line 2 is shaped like a section marker, which starts another section when the archive is read.\nFix import's jenny so the file can be held. An update writes nothing for this case.",
             ),
             (
                 "a name with a space after it",
                 "in/import/space/quote/x",
-                "\"via/import/quote/x \" can't be held in an archive: its name reads back as \"via/import/quote/x\", since an archive trims the spaces around a section's name.\nFix import's jenny so the file's name can be held. An update writes nothing for this case.",
+                "\"via/import/rust/quote/x \" can't be held in an archive: its name reads back as \"via/import/rust/quote/x\", since an archive trims the spaces around a section's name.\nFix import's jenny so the file's name can be held. An update writes nothing for this case.",
             ),
             (
                 "a name with a newline",
                 "in/import/newline/quote/x",
-                "\"via/import/quote/x\\nx\" can't be held in an archive: its name holds a newline, which ends a section's marker line.\nFix import's jenny so the file's name can be held. An update writes nothing for this case.",
+                "\"via/import/rust/quote/x\\nx\" can't be held in an archive: its name holds a newline, which ends a section's marker line.\nFix import's jenny so the file's name can be held. An update writes nothing for this case.",
             ),
         ] {
             s.edit(
@@ -2181,16 +2210,16 @@ fn test_chain_jenny_faults() {
         let r = s.update("chain", &[]);
         s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
+            &["out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
         );
         s.has_sections(
             NAMES,
             &[
                 (
-                    "out/import/error.txt",
+                    "out/import/rust/error.txt",
                     "import: line 2: unclosed quote\nthe generator's error\n",
                 ),
-                ("out/import/outcome", "passed\n"),
+                ("out/import/rust/outcome", "passed\n"),
             ],
             &["via/"],
         );
@@ -2217,9 +2246,9 @@ fn test_chain_codes_through_jenny() {
         s.has_sections(
             coded,
             &[
-                ("out/import/outcome", "passed\ncodes C101\n"),
+                ("out/import/rust/outcome", "passed\ncodes C101\n"),
                 (
-                    "out/import/error.txt",
+                    "out/import/rust/error.txt",
                     "import: an error with the code C101\n",
                 ),
             ],
@@ -2241,9 +2270,9 @@ fn test_chain_codes_through_jenny() {
         s.has_sections(
             joined,
             &[
-                ("out/import/outcome", "passed\ncodes C101\n"),
+                ("out/import/rust/outcome", "passed\ncodes C101\n"),
                 (
-                    "out/import/error.txt",
+                    "out/import/rust/error.txt",
                     "import: line 1: unclosed quote\nan error with the code C101\n",
                 ),
             ],
@@ -2267,17 +2296,25 @@ fn test_chain_check() {
         s.cat(findings);
         let committed = s.read(findings);
         let text = String::from_utf8_lossy(&committed).into_owned();
+        let import = rust_test("import");
         for want in [
-            "export/prices import evaluate/out/values.txt \"a1 3\\nb1 6\\n\"\n",
-            "export/prices/variant/doubled import evaluate/out/values.txt \"a1 6\\nb1 12\\n\"\n",
-            "export/prices/perturbation/louder import quote/B1 \"=A1*2\\n\"\n",
-            "export/names import names/outcome \"not an outcome\\n\"\n",
+            format!("export/prices {import} evaluate/out/values.txt \"a1 3\\nb1 6\\n\"\n"),
+            format!(
+                "export/prices/variant/doubled {import} evaluate/out/values.txt \"a1 6\\nb1 12\\n\"\n"
+            ),
+            format!(
+                "export/prices/{} {import} quote/B1 \"=A1*2\\n\"\n",
+                InputId::perturbation("louder", LANG.rust)
+            ),
+            format!("export/names {import} names/outcome \"not an outcome\\n\"\n"),
         ] {
-            if !text.contains(want) {
+            if !text.contains(&want) {
                 s.error(format!("the findings lack {want:?}:\n{text}"));
             }
         }
-        if text.contains(" list ") || text.contains(" parse ") {
+        if text.contains(&format!(" {} ", rust_test("list")))
+            || text.contains(&format!(" {} ", rust_test("parse")))
+        {
             s.error(format!(
                 "a test that isn't a file converter has a product:\n{text}"
             ));
@@ -2340,7 +2377,7 @@ fn test_chain_check_paths_through_import() {
             "through_import",
             "chain",
             "chain-paths",
-            "export evaluate: through resolve, parse, import\nexport import: through no converter\nexport list: through import\nexport parse: through import\nexport resolve: through parse, import\nscript evaluate: through resolve, parse\nscript list: through no converter\nscript parse: through no converter\nscript resolve: through parse\n",
+            "export evaluate/rust: through resolve/rust, parse/rust, import/rust\nexport import/rust: through no converter\nexport list/rust: through import/rust\nexport parse/rust: through import/rust\nexport resolve/rust: through parse/rust, import/rust\nscript evaluate/rust: through resolve/rust, parse/rust\nscript list/rust: through no converter\nscript parse/rust: through no converter\nscript resolve/rust: through parse/rust\n",
             &[
                 (
                     "suite evaluate",
@@ -2373,7 +2410,7 @@ fn test_chain_check_paths_through_export_and_import() {
             "through_export_and_import",
             "chain-twice",
             "chain-twice-paths",
-            "grid export: through no converter\ngrid import: through export\ngrid list: through import, export\n",
+            "grid export/rust: through no converter\ngrid import/rust: through export/rust\ngrid list/rust: through import/rust, export/rust\n",
             &[
                 (
                     "suite list",
@@ -2471,7 +2508,7 @@ fn test_chain_shared_check_paths() {
         s.passes(&r);
         let (findings, reg) = ("testdata/checks/paths.txt", "b/testdata/hypercase.json");
         s.cat(findings);
-        let want = "export evaluate: through resolve, parse, import\nexport import: through no converter\nexport list: through import\nexport parse: through import\nexport resolve: through parse, import\n";
+        let want = "export evaluate/rust: through resolve/rust, parse/rust, import/rust\nexport import/rust: through no converter\nexport list/rust: through import/rust\nexport parse/rust: through import/rust\nexport resolve/rust: through parse/rust, import/rust\n";
         let got = String::from_utf8_lossy(&s.read(findings)).into_owned();
         if got != want {
             s.error(format!("the cases' paths are\n{got}\nwant\n{want}"));
@@ -2864,12 +2901,12 @@ fn test_update_unreadable_untested() {
         let r = s.normal("ladder-a-paths", &[]);
         s.fails(
             &r,
-            &["testdata/script/x.txtar: no registry claims out/evaluate/inputs, out/evaluate/outcome and out/evaluate/values.txt: no test named evaluate runs over the corpus script."],
+            &["testdata/script/x.txtar: no registry claims out/evaluate/rust/inputs, out/evaluate/rust/outcome and out/evaluate/rust/values.txt: no rust test named evaluate runs over the corpus script."],
         );
         s.edit(
             "testdata/script/x.txtar",
             "delete ./b's cases, which no package writes",
-            drop_sections("out/evaluate/"),
+            drop_sections("out/evaluate/rust/"),
         );
         let r = s.normal("ladder-a-paths", &[]);
         s.passes(&r);
@@ -2952,9 +2989,9 @@ fn test_update_malformed_paths() {
     });
 }
 
-/// The root-package check claims via/<converter>/ for each file converter
-/// over the corpus, and reports any other via/ section, naming the archive
-/// and the section.
+/// The root-package check claims via/<converter>/<lang>/ for each file
+/// converter over the corpus, and reports any other via/ section, naming the
+/// archive and the section.
 #[test]
 fn test_chain_root_check() {
     run("TestChainRootCheck", || {
@@ -2962,10 +2999,10 @@ fn test_chain_root_check() {
         let r = s.update("chain", &[]);
         s.passes(&r);
         s.edit(PRICES, "products no file converter makes", |a| {
-            insert("via/nobody/quote/A1", "3\n", "out/")(a);
-            insert("via/parse/quote/A1", "3\n", "out/")(a);
+            insert("via/nobody/rust/quote/A1", "3\n", "out/")(a);
+            insert("via/parse/rust/quote/A1", "3\n", "out/")(a);
             insert(
-                "variant/doubled/via/nobody/quote/A1",
+                "variant/doubled/via/nobody/rust/quote/A1",
                 "3\n",
                 "variant/doubled/out/",
             )(a);
@@ -2974,8 +3011,8 @@ fn test_chain_root_check() {
         s.fails(
             &r,
             &[
-                "testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody at the workspace root.",
-                "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.",
+                "testdata/export/prices.txtar: no registry claims via/nobody/rust/quote/A1 and variant/doubled/via/nobody/rust/quote/A1: no rust file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody/rust at the workspace root.",
+                "testdata/export/prices.txtar: no registry claims via/parse/rust/quote/A1: no rust file converter named parse runs over the corpus export.",
             ],
         );
         s.result(&r, "export/prices/import", Status::Pass);
@@ -3003,17 +3040,17 @@ fn test_same_view_unowned_perturbation() {
             "louder's committed inputs delete a path the base lacks, and parse's case of louder's variant commits a stale outcome",
             |a| {
                 insert(
-                    "perturbation/louder/delete",
+                    "perturbation/louder/rust/delete",
                     "nothing/here\n",
-                    "perturbation/louder/via/",
+                    "perturbation/louder/rust/via/",
                 )(a);
-                set("perturbation/louder/out/parse/outcome", "panicked\n")(a);
+                set("perturbation/louder/rust/out/parse/rust/outcome", "panicked\n")(a);
             },
         );
         let r = s.normal("chain-a", &[]);
         s.fails(
             &r,
-            &["perturbation/louder/out/parse/outcome differs (-golden +got):\n- panicked\n+ passed\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing."],
+            &["perturbation/louder/rust/out/parse/rust/outcome differs (-golden +got):\n- panicked\n+ passed\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing."],
         );
         s.lacks(
             &r,
@@ -3044,17 +3081,17 @@ fn test_chain_shared() {
         s.has_sections(
             PRICES,
             &[
-                ("via/import/quote/B1", "=A1*2\n"),
+                ("via/import/rust/quote/B1", "=A1*2\n"),
                 (
-                    "perturbation/louder/via/import/evaluate/out/values.txt",
+                    "perturbation/louder/rust/via/import/rust/evaluate/out/values.txt",
                     "A1 3\n",
                 ),
             ],
             &[
-                "perturbation/louder/in/",
-                "out/evaluate/",
-                "out/list/",
-                "perturbation/louder/out/list/",
+                "perturbation/louder/rust/in/",
+                "out/evaluate/rust/",
+                "out/list/rust/",
+                "perturbation/louder/rust/out/list/rust/",
             ],
         );
         let b = s.run("b", "chain-b", true, &[]);
@@ -3064,11 +3101,11 @@ fn test_chain_shared() {
             PRICES,
             &[
                 (
-                    "perturbation/louder/in/import/out/evaluate/out/values.txt",
+                    "perturbation/louder/rust/in/import/out/evaluate/out/values.txt",
                     "A1 3\n",
                 ),
                 (
-                    "out/list/files.txt",
+                    "out/list/rust/files.txt",
                     "3 files\nevaluate/out/values.txt \"a1 3\\n\"\nquote/A1 \"3\\n\"\nquote/B1 \"=A1*2\\n\"\n",
                 ),
             ],
@@ -3087,18 +3124,18 @@ fn test_chain_shared() {
         s.edit(
             PRICES,
             "the committed product differs",
-            set("via/import/quote/B1", "=A1*3\n"),
+            set("via/import/rust/quote/B1", "=A1*3\n"),
         );
         let r = s.normal("chain-a", &[]);
         s.fails(
             &r,
-            &["via/import/quote/B1 differs (-golden +got):\n- =A1*3\n+ =A1*2"],
+            &["via/import/rust/quote/B1 differs (-golden +got):\n- =A1*3\n+ =A1*2"],
         );
         let b = s.run("b", "chain-b", false, &[]);
         s.fails(
             &b,
             &[
-                "out/list/files.txt differs (-golden +got):",
+                "out/list/rust/files.txt differs (-golden +got):",
                 "- quote/B1 \"=A1*2\\n\"\n+ quote/B1 \"=A1*3\\n\"",
             ],
         );
@@ -3112,12 +3149,12 @@ fn test_chain_shared() {
         s.edit(
             PRICES,
             "import's case has no committed outcome",
-            drop_sections("out/import/outcome"),
+            drop_sections("out/import/rust/outcome"),
         );
         let b = s.run("b", "chain-b", false, &[]);
         s.fails(
             &b,
-            &["out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.\nOnly the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run."],
+            &["out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no committed outcome, out/import/rust/outcome, which a normal run reads.\nOnly the package that owns import runs it in a normal run, so this one can't tell what FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace does with list: a normal run reads import's outcome and product from the archive. Delete nothing by hand before it has run."],
         );
         s.lacks(&b, &["import ran"]);
         s.write(PRICES, &clean, "restore it");
@@ -3132,7 +3169,7 @@ fn test_chain_shared() {
         let r = s.normal("chain-a", &[]);
         s.fails(
             &r,
-            &["via/import/quote/B1 is a file of import's committed product, which this run of import doesn't make.\nIf it should, fix import's jenny. If not, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing."],
+            &["via/import/rust/quote/B1 is a file of import's committed product, which this run of import doesn't make.\nIf it should, fix import's jenny. If not, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing."],
         );
         let before = s.read(PRICES);
         all_pass(&mut s, &CHAIN_SHARED);
@@ -3145,8 +3182,8 @@ fn test_chain_shared() {
             PRICES,
             &[],
             &[
-                "via/import/quote/B1",
-                "perturbation/louder/via/import/quote/B1",
+                "via/import/rust/quote/B1",
+                "perturbation/louder/rust/via/import/rust/quote/B1",
             ],
         );
         let r = s.normal("chain-a", &[]);
@@ -3210,10 +3247,13 @@ fn test_chain_shared_projects_the_renderer_of_the_user_panics() {
             s.has_sections(
                 QUOTED,
                 &[
-                    ("out/import/outcome", "passed\n"),
-                    ("out/import/error.txt", "import: line 1: unclosed quote\n"),
-                    ("out/evaluate/outcome", "stopped import\n"),
-                    ("out/list/outcome", "stopped import\n"),
+                    ("out/import/rust/outcome", "passed\n"),
+                    (
+                        "out/import/rust/error.txt",
+                        "import: line 1: unclosed quote\n",
+                    ),
+                    ("out/evaluate/rust/outcome", "stopped import\n"),
+                    ("out/list/rust/outcome", "stopped import\n"),
                 ],
                 &[],
             );
@@ -3266,21 +3306,21 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
             let r = s.run("b", "chain-b", true, &[]);
             s.fails(
             &r,
-            &["out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
+            &["out/list/rust/files.txt is recorded, and converting stopped at import, on list's path, where the converter has no product for the input."],
         );
             s.has_sections(
                 PRICES,
                 &[
-                    ("out/import/outcome", "passed\n"),
-                    ("out/evaluate/outcome", "stopped import\n"),
-                    ("out/list/outcome", "stopped import\n"),
+                    ("out/import/rust/outcome", "passed\n"),
+                    ("out/evaluate/rust/outcome", "stopped import\n"),
+                    ("out/list/rust/outcome", "stopped import\n"),
                 ],
                 &[],
             );
             let r = s.run("b", "chain-b", false, &[]);
             s.fails(
                 &r,
-                &["out/list/outcome differs (-golden +got):\n- stopped import\n+ passed"],
+                &["out/list/rust/outcome differs (-golden +got):\n- stopped import\n+ passed"],
             );
 
             // Once the owner's update writes import's case, b's normal run reads
@@ -3290,14 +3330,14 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
                 "projectRender no longer panics, and the cases' orphans are deleted by hand",
                 |a| {
                     drop_sections("in/render/panic")(a);
-                    for tree in ["", "perturbation/louder/"] {
+                    for tree in ["", "perturbation/louder/rust/"] {
                         for f in [
-                            "parse/inputs",
-                            "resolve/inputs",
-                            "evaluate/values.txt",
-                            "evaluate/inputs",
-                            "list/files.txt",
-                            "list/inputs",
+                            "parse/rust/inputs",
+                            "resolve/rust/inputs",
+                            "evaluate/rust/values.txt",
+                            "evaluate/rust/inputs",
+                            "list/rust/files.txt",
+                            "list/rust/inputs",
                         ] {
                             drop_sections(&format!("{tree}out/{f}"))(a);
                         }
@@ -3309,13 +3349,13 @@ fn test_chain_shared_projects_the_renderer_of_the_owner_panics() {
                 PRICES,
                 &[
                     (
-                        "out/import/error.txt",
+                        "out/import/rust/error.txt",
                         "rendered: import: line 1: unclosed quote\n",
                     ),
-                    ("out/import/outcome", "passed\n"),
-                    ("out/list/outcome", "stopped import\n"),
+                    ("out/import/rust/outcome", "passed\n"),
+                    ("out/list/rust/outcome", "stopped import\n"),
                 ],
-                &["via/import/"],
+                &["via/import/rust/"],
             );
             let r = s.normal("chain-a-render", &[]);
             s.passes(&r);
@@ -3352,7 +3392,7 @@ fn test_chain_shared_projects_a_failing_test_or_an_undeclared_product_file() {
             // louder declines both exports, which make no output of evaluate, and
             // each archive records it as louder's owner's update writes it.
             let declined =
-                "-- perturbation/louder/declined --\nthe export makes no output of evaluate\n";
+                "-- perturbation/louder/rust/declined --\nthe export makes no output of evaluate\n";
             s.write(
             "testdata/export/faulty.txtar",
             format!("import errs on the export, which states nothing, so its test fails.\n-- in/import/fail --\nthe generator's error\n{declined}").as_bytes(),
@@ -3381,7 +3421,7 @@ fn test_chain_shared_projects_a_failing_test_or_an_undeclared_product_file() {
             &r,
             &[
                 "import failed:\n  an error, and the input states none of unterminated: import: the generator's error",
-                "via/import/stray/x is not declared.",
+                "via/import/rust/stray/x is not declared.",
                 "The case of the converter import, on parse's path",
             ],
         );
@@ -3439,8 +3479,8 @@ fn test_chain_converter_entries_a_copy_with_no_outputs() {
         );
         s.has_sections(
             QUOTED,
-            &[("out/import/outcome", "passed\n")],
-            &["out/list/", "out/evaluate/"],
+            &[("out/import/rust/outcome", "passed\n")],
+            &["out/list/rust/", "out/evaluate/rust/"],
         );
         let r = s.normal("chain-a", &[]);
         s.fails(

@@ -9,7 +9,9 @@ use super::{
     CONVERTER, Case, Corpus, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
     plain_text, sections_of,
 };
-use crate::archive::{CaseId, DECLINED, DELETE, IN, InputId, SKIPPED, STOPPED, parse_member};
+use crate::archive::{
+    CaseId, DECLINED, DELETE, IN, InputId, SKIPPED, STOPPED, TestId, parse_member,
+};
 use crate::internal::registry::RAW_INPUT;
 use crate::internal::{base64, json};
 
@@ -166,7 +168,7 @@ pub struct Variant {
     #[serde(skip)]
     pub case_id: CaseId,
     /// Its name in its archive: empty for the base, or `variant/<name>` or
-    /// `perturbation/<name>`, as [`InputId`] gives it.
+    /// `perturbation/<name>/<lang>`, as [`InputId`] gives it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub id: String,
     /// [`BASE`](super::BASE), [`HAND_VARIANT`](super::HAND_VARIANT) or
@@ -202,9 +204,9 @@ pub struct Variant {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Declined {
-    /// The text of the archive's `perturbation/<name>/declined` section,
-    /// trimmed: the probe's reason, or that the base states a flaw the
-    /// perturbation neither gives nor keeps.
+    /// The text of the archive's `perturbation/<name>/<lang>/declined`
+    /// section, trimmed: the probe's reason, or that the base states a flaw
+    /// the perturbation neither gives nor keeps.
     pub reason: String,
 }
 
@@ -392,7 +394,7 @@ pub fn new_matrix(m: &Model) -> Matrix {
         cs.sort_by(|a, b| {
             test_rank(a, &at)
                 .cmp(&test_rank(b, &at))
-                .then_with(|| a.name.cmp(&b.name))
+                .then_with(|| a.id.cmp(&b.id))
         });
         let mut cg = TestGroup {
             r#type: id.to_owned(),
@@ -786,7 +788,12 @@ fn new_input(
     secs: Option<&BTreeMap<&str, &Section>>,
 ) -> Input {
     let first = &rows[0].id;
-    let at = CaseId::new(first.corpus(), first.archive(), &InputId::BASE, "");
+    let at = CaseId::new(
+        first.corpus(),
+        first.archive(),
+        &InputId::BASE,
+        &TestId::ZERO,
+    );
     let mut input = Input {
         corpus: corpus.name.clone(),
         archive: rows[0].archive.clone(),
@@ -794,10 +801,10 @@ fn new_input(
         address: at.to_string(),
         ..Input::default()
     };
-    let mut made: BTreeMap<&str, &Row> = BTreeMap::new();
+    let mut made: BTreeMap<&InputId, &Row> = BTreeMap::new();
     for &r in rows {
         if r.kind == PERTURBATION_VARIANT {
-            made.insert(r.name.as_str(), r);
+            made.insert(r.id.input(), r);
         }
     }
     // The rows of the variants, in the order of the input's variants: None
@@ -809,27 +816,27 @@ fn new_input(
             vrows.push(Some(r));
         }
     }
-    let mut names: BTreeSet<&str> = BTreeSet::new();
-    let mut owner: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut ids: BTreeSet<InputId> = BTreeSet::new();
+    let mut owner: BTreeMap<InputId, &str> = BTreeMap::new();
     for tr in &corpus.perturbations {
-        names.insert(tr.name.as_str());
-        owner.insert(tr.name.as_str(), tr.owner.as_str());
+        let id = InputId::perturbation(&tr.name, &tr.lang);
+        ids.insert(id.clone());
+        owner.insert(id, tr.owner.as_str());
     }
-    names.extend(made.keys().copied());
-    for name in names {
-        if let Some(&r) = made.get(name) {
+    ids.extend(made.keys().map(|&id| id.clone()));
+    for id in ids {
+        if let Some(&r) = made.get(&id) {
             input.variants.push(new_variant(r, secs));
             vrows.push(Some(r));
             continue;
         }
-        let id = InputId::perturbation(name);
-        let addr = CaseId::new(at.corpus(), at.archive(), &id, "");
+        let addr = CaseId::new(at.corpus(), at.archive(), &id, &TestId::ZERO);
         let mut v = Variant {
             input: addr.to_string(),
             case_id: addr,
             id: id.to_string(),
             kind: PERTURBATION_VARIANT.to_owned(),
-            name: name.to_owned(),
+            name: id.name().to_owned(),
             ..Variant::default()
         };
         // Only the owner's update writes a declined section.
@@ -838,7 +845,7 @@ fn new_input(
             v.declined = Some(Declined {
                 reason: section_text(d).trim().to_owned(),
             });
-        } else if !owner.get(name).copied().unwrap_or("").is_empty() {
+        } else if !owner.get(&id).copied().unwrap_or("").is_empty() {
             v.missing = true;
         } else {
             v.unrecorded = true;
@@ -940,8 +947,8 @@ fn section_text(s: &Section) -> String {
 }
 
 /// The address of the case of `test` in the input of the address `input`,
-/// or the input's own for no test. Go: caseAddress.
-pub(super) fn case_address(input: &CaseId, test: &str) -> String {
+/// or the input's own for [`TestId::ZERO`]. Go: caseAddress.
+pub(super) fn case_address(input: &CaseId, test: &TestId) -> String {
     CaseId::new(input.corpus(), input.archive(), input.input(), test).to_string()
 }
 

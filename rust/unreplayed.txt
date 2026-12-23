@@ -1,4 +1,2 @@
-TestMarkedRanNothing-stopped C9
-TestOtherLanguageSections C9
-TestRootCheckUsedPath-a_gives_up_parse C9
+TestRootCheckUsedPath-a_gives_up_parse C17
 TestTRunOffGoroutine form hypercase's T has no run, as its compile_fail doctest shows, so no test can call it from a thread of its own

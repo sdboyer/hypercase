@@ -91,15 +91,15 @@ fn test_hypothesis() {
         s.result(&u, "checks/circular-stated", Status::Pass);
         s.cat(CIRCULAR_FINDINGS);
         s.cat(STATED_FINDINGS);
-        let want = r#"polarity cells/interest/perturbation/looped: P, by the predicate through parse
+        let want = r#"polarity cells/interest/perturbation/looped/rust: P, by the predicate through parse
 polarity cells/interest: P, by the predicate through parse
-polarity cells/loop/perturbation/looped: P, by the predicate through parse
+polarity cells/loop/perturbation/looped/rust: P, by the predicate through parse
 polarity cells/loop: P, stated and by the predicate through parse
-polarity cells/missing/perturbation/looped: P, by the predicate through parse
+polarity cells/missing/perturbation/looped/rust: P, by the predicate through parse
 polarity cells/missing: neither, by the predicate through parse
-polarity cells/negative/perturbation/looped: unclassified; converting stopped at parse before the predicate (known gap: cells/negative/perturbation/looped parse)
+polarity cells/negative/perturbation/looped/rust: unclassified; converting stopped at parse before the predicate (known gap: cells/negative/perturbation/looped/rust parse)
 polarity cells/negative: anti-P, stated; converting stopped at parse before the predicate (known gap: cells/negative parse)
-polarity cells/twice/perturbation/looped: P, by the predicate through parse
+polarity cells/twice/perturbation/looped/rust: P, by the predicate through parse
 polarity cells/twice/variant/cycle: P, stated and by the predicate through parse
 polarity cells/twice: anti-P, stated and by the predicate through parse
 violation cells/negative resolve: predicted "passed" for anti-P, stated; committed "stopped parse" (known gap: cells/negative parse)
@@ -108,15 +108,15 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
         if got != want {
             s.error(format!("circular's findings are:\n{got}\nwant:\n{want}"));
         }
-        let want = r#"polarity cells/interest/perturbation/looped: unclassified
+        let want = r#"polarity cells/interest/perturbation/looped/rust: unclassified
 polarity cells/interest: unclassified
-polarity cells/loop/perturbation/looped: unclassified
+polarity cells/loop/perturbation/looped/rust: unclassified
 polarity cells/loop: P, stated
-polarity cells/missing/perturbation/looped: unclassified
+polarity cells/missing/perturbation/looped/rust: unclassified
 polarity cells/missing: unclassified
-polarity cells/negative/perturbation/looped: unclassified
+polarity cells/negative/perturbation/looped/rust: unclassified
 polarity cells/negative: anti-P, stated
-polarity cells/twice/perturbation/looped: unclassified
+polarity cells/twice/perturbation/looped/rust: unclassified
 polarity cells/twice/variant/cycle: P, stated
 polarity cells/twice: anti-P, stated
 violation cells/negative resolve: predicted "passed" for anti-P, stated; committed "stopped parse" (known gap: cells/negative parse)
@@ -146,11 +146,11 @@ violation cells/negative resolve: predicted "passed" for anti-P, stated; committ
 }
 
 /// Removes, from an archive, each error resolve no longer gives once it
-/// accepts a sheet with a cycle: every out/resolve/error.txt but those of
+/// accepts a sheet with a cycle: every out/resolve/rust/error.txt but those of
 /// a missing cell.
 fn drop_cycle_errors(a: &mut Archive) {
     a.sections.retain(|sec| {
-        !sec.name.ends_with("out/resolve/error.txt")
+        !sec.name.ends_with("out/resolve/rust/error.txt")
             || String::from_utf8_lossy(&sec.data).contains("lacks")
     });
 }
@@ -174,7 +174,7 @@ fn test_hypothesis_violation() {
         let r = s.update("hyp-resolve-accepts", &[]);
         s.fails(
             &r,
-            &["out/resolve/error.txt records an error, but the run has none."],
+            &["out/resolve/rust/error.txt records an error, but the run has none."],
         );
         for f in ["loop", "interest", "missing", "twice"] {
             s.edit(
@@ -192,20 +192,20 @@ fn test_hypothesis_violation() {
         for (input, sources) in [
             ("cells/interest", "by the predicate through parse"),
             (
-                "cells/interest/perturbation/looped",
+                "cells/interest/perturbation/looped/rust",
                 "by the predicate through parse",
             ),
             ("cells/loop", "stated and by the predicate through parse"),
             (
-                "cells/loop/perturbation/looped",
+                "cells/loop/perturbation/looped/rust",
                 "by the predicate through parse",
             ),
             (
-                "cells/missing/perturbation/looped",
+                "cells/missing/perturbation/looped/rust",
                 "by the predicate through parse",
             ),
             (
-                "cells/twice/perturbation/looped",
+                "cells/twice/perturbation/looped/rust",
                 "by the predicate through parse",
             ),
             (
@@ -250,13 +250,13 @@ fn test_hypothesis_pair() {
         let r = s.update("hyp-format-skips", &[]);
         s.fails(
             &r,
-            &["perturbation/looped/out/format/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself"],
+            &["perturbation/looped/rust/out/format/rust/formulas.txt is recorded, and format's probe says the input isn't for it: a cell refers to itself"],
         );
         for f in ["loop", "interest", "missing", "twice"] {
             s.edit(
                 &format!("testdata/cells/{f}.txtar"),
                 "delete what format no longer writes",
-                drop_sections("perturbation/looped/out/format/"),
+                drop_sections("perturbation/looped/rust/out/format/rust/"),
             );
         }
         let r = s.update("hyp-format-skips", &[]);
@@ -266,7 +266,7 @@ fn test_hypothesis_pair() {
         diff_has(
             &mut s,
             &d,
-            &["violation cells/twice/perturbation/looped format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed \"passed\", and this input \"skipped a cell refers to itself\"".to_owned()],
+            &["violation cells/twice/perturbation/looped/rust format: predicted the base's outcome over a pair, the base anti-P, stated and by the predicate through parse, and this input P, by the predicate through parse; the base committed \"passed\", and this input \"skipped a cell refers to itself\"".to_owned()],
             &[],
         );
         s.done();
@@ -293,12 +293,12 @@ fn test_hypothesis_provenance() {
         let r = s.update("hyp-parse-drops", &[]);
         s.fails(
             &r,
-            &["out/resolve/error.txt records an error, but the run has none."],
+            &["out/resolve/rust/error.txt records an error, but the run has none."],
         );
         s.edit(
             INTEREST,
             "delete the error resolve no longer gives",
-            drop_sections("out/resolve/error.txt"),
+            drop_sections("out/resolve/rust/error.txt"),
         );
         let r = s.update("hyp-parse-drops", &[]);
         s.passes(&r);
@@ -505,7 +505,7 @@ fn test_hypothesis_failures() {
             &r,
             &[
                 "looped failed on the base: looped: can't loop",
-                "the hypothesis circular fails: the predicate didn't classify cells/interest/perturbation/looped, cells/loop/perturbation/looped, cells/missing/perturbation/looped, cells/negative/perturbation/looped and cells/twice/perturbation/looped: their subtests ran, and ended before the predicate could. Fix what the subtests report.\nAn update writes no findings.",
+                "the hypothesis circular fails: the predicate didn't classify cells/interest/perturbation/looped/rust, cells/loop/perturbation/looped/rust, cells/missing/perturbation/looped/rust, cells/negative/perturbation/looped/rust and cells/twice/perturbation/looped/rust: their subtests ran, and ended before the predicate could. Fix what the subtests report.\nAn update writes no findings.",
             ],
         );
         not_skipped(&mut s, &r, "checks/circular");
@@ -605,7 +605,7 @@ fn test_hypothesis_failures() {
         s.cat(CIRCULAR_FINDINGS);
         let got = text(s.read(CIRCULAR_FINDINGS));
         for want in [
-            "polarity cells/loop/perturbation/looped: P, by the predicate\n",
+            "polarity cells/loop/perturbation/looped/rust: P, by the predicate\n",
             "polarity cells/twice: anti-P, stated and by the predicate\n",
             // The predicate over the corpus type reads negative, where
             // parse stops.
@@ -650,7 +650,7 @@ fn test_hypothesis_run_filter() {
         s.result(&r, "checks/circular", Status::Skip);
         s.contains(
             &r,
-            &["the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped, cells/loop, cells/loop/perturbation/looped, cells/missing, cells/missing/perturbation/looped, cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
+            &["the hypothesis circular classifies inputs by its predicate, and the cases of cells/interest, cells/interest/perturbation/looped/rust, cells/loop, cells/loop/perturbation/looped/rust, cells/missing, cells/missing/perturbation/looped/rust, cells/negative and cells/negative/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
         );
         s.result(&r, "checks/circular-stated", Status::Pass);
         let r = s.update("hyp", &only);
@@ -661,7 +661,7 @@ fn test_hypothesis_run_filter() {
         s.result(&r, "checks/circular", Status::Skip);
         s.contains(
             &r,
-            &["the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
+            &["the hypothesis circular classifies inputs by its predicate, and the cases of cells/negative and cells/negative/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
         );
         s.result(&r, "checks/circular-stated", Status::Pass);
         let r = s.update("hyp", &["--skip", "cells/negative"]);
@@ -1033,7 +1033,7 @@ fn test_hypothesis_shared() {
         s.result(&r, "checks/loops", Status::Skip);
         s.contains(
             &r,
-            &["the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
+            &["the hypothesis loops classifies inputs by its predicate, and the cases of cells/twice/perturbation/looped/rust didn't run, so the predicate didn't classify them. A run that runs every case evaluates it."],
         );
         let loops = s.read("b/testdata/checks/loops.txt");
         let r = s.run("b", "hyp-b-looped-fails", true, &[]);
@@ -1065,7 +1065,6 @@ fn test_hypothesis_shared() {
 /// and the update skips first-row-empty, which classifies no input, rather
 /// than fail it. Rust's own: no Go self-test has such an archive.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_hypothesis_unchecked_properties() {
     let mut s = sandbox("TestHypothesisUncheckedProperties", "hypotheses");
     s.write(

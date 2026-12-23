@@ -130,7 +130,7 @@ fn test_snapshot_flaws() {
         s.fails(&r, &[failed]);
         s.cat(&rel);
         if archive::parse(&s.read(&rel))
-            .section("out/resolve/outcome")
+            .section("out/resolve/rust/outcome")
             .is_some()
         {
             let text = String::from_utf8_lossy(&s.read(&rel)).into_owned();
@@ -153,7 +153,7 @@ fn test_snapshot_flaws() {
         s.passes(&r);
         s.has_sections(
             &rel,
-            &[("out/resolve/error.txt", "A1 -> B1 -> A1: cycle\n")],
+            &[("out/resolve/rust/error.txt", "A1 -> B1 -> A1: cycle\n")],
             &[],
         );
         let r = s.normal("ladder", &[]);
@@ -177,7 +177,7 @@ fn test_snapshot_description() {
         let r = s.update("ladder", &[]);
         s.passes(&r);
         s.cat(&rel);
-        s.has_sections(&rel, &[("out/calc/values.txt", "6\n")], &[]);
+        s.has_sections(&rel, &[("out/calc/rust/values.txt", "6\n")], &[]);
         let r = s.normal("ladder", &[]);
         s.fails(
             &r,
@@ -226,12 +226,12 @@ fn test_snapshot_rewrite_after_update() {
             &rel,
             &[
                 ("in/calc/out/values.txt", "7\n"),
-                ("out/calc/values.txt", "6\n"),
+                ("out/calc/rust/values.txt", "6\n"),
             ],
             &[],
         );
         let r = s.normal("ladder", &[]);
-        s.fails(&r, &["out/calc/values.txt differs"]);
+        s.fails(&r, &["out/calc/rust/values.txt differs"]);
         s.done();
     });
 }
@@ -312,7 +312,7 @@ fn test_snapshot_corpus_root_module() {
             registration: "ladder",
             test: "calc",
             trees: ("calc", &[("out/values.txt", "6\n")]),
-            out: &[("out/calc/values.txt", "6\n")],
+            out: &[("out/calc/rust/values.txt", "6\n")],
         })
     });
 }
@@ -327,7 +327,7 @@ fn test_snapshot_corpus_root_corp() {
             registration: "corp-a",
             test: "echo",
             trees: ("do", &[("out/values.txt", "A1 6\n")]),
-            out: &[("out/echo/values.txt", "A1 6\n")],
+            out: &[("out/echo/rust/values.txt", "A1 6\n")],
         })
     });
 }

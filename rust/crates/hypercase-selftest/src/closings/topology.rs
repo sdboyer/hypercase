@@ -23,9 +23,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use hypercase::archive::InputId;
+use hypercase::toolchain::LANG;
+
 use super::{
     ClosingGrid, EditFn, GridEdit, GridPkg, GridScenario, cross, drop, edit, insert, none,
-    packed_prefix, seq, set,
+    packed_prefix, rust_test, seq, set,
 };
 use crate::fixtures::topology::{
     Branching, Topology, UsedRefusal, sort_refusals, topologies, topology_tree,
@@ -67,7 +70,7 @@ pub fn perturbation_grid() -> ClosingGrid {
     let archive = "testdata/top0/base.txtar".to_owned();
     let base = base_text(&tp.kinds, 0);
     let prep_archive = archive.clone();
-    const V: &str = "perturbation/t/";
+    let v = InputId::perturbation("t", LANG.rust).prefix();
     let fails = vec![
         edit("no converter fails", none()),
         edit(
@@ -79,13 +82,13 @@ pub fn perturbation_grid() -> ClosingGrid {
         edit("the archive commits what the first update wrote", none()),
         edit(
             "l1's error committed",
-            set(&format!("{V}out/l1/error.txt"), "stale\n"),
+            set(&format!("{v}out/l1/rust/error.txt"), "stale\n"),
         ),
         edit(
             "l2's product with a file changed",
             set(
                 &format!(
-                    "{V}via/l2/{}A1",
+                    "{v}via/l2/rust/{}A1",
                     topology_tree(&tp.kinds, 2, tp.kinds.len() + 1)
                 ),
                 "9\n",
@@ -93,7 +96,7 @@ pub fn perturbation_grid() -> ClosingGrid {
         ),
         edit(
             "list's files stale",
-            set(&format!("{V}out/list/files.txt"), "0 files\n"),
+            set(&format!("{v}out/list/rust/files.txt"), "0 files\n"),
         ),
     ];
     ClosingGrid {
@@ -162,7 +165,7 @@ pub fn scenarios(tp: &Topology) -> Vec<TopologyScenario> {
         0,
         none_at,
     )];
-    let data = |k: usize| format!("via/l{k}/{}", topology_tree(&tp.kinds, k, n + 1));
+    let data = |k: usize| format!("via/l{k}/rust/{}", topology_tree(&tp.kinds, k, n + 1));
     for k in 1..=n {
         let l = format!("l{k}");
         let tree = format!("in/{}", topology_tree(&tp.kinds, 0, k));
@@ -225,7 +228,7 @@ pub fn scenarios(tp: &Topology) -> Vec<TopologyScenario> {
             // doesn't on what lk makes.
             for j in k + 1..=n {
                 let lj = format!("l{j}");
-                let at = format!("via/l{k}/{}", topology_tree(&tp.kinds, k, j));
+                let at = format!("via/l{k}/rust/{}", topology_tree(&tp.kinds, k, j));
                 let was = format!("the archive commits {l}'s product with {lj}'s tree saying ");
                 commits.push(tedit(
                     &format!("{l}-product-makes-{lj}-err"),
@@ -262,20 +265,23 @@ pub fn scenarios(tp: &Topology) -> Vec<TopologyScenario> {
             &format!("{l}-error-committed"),
             &format!("the archive commits an error.txt of {l}'s that its run doesn't write"),
             0,
-            set_at(format!("out/{l}/error.txt"), "stale\n".to_owned()),
+            set_at(
+                InputId::BASE.out(&rust_test(&l), "error.txt").to_string(),
+                "stale\n".to_owned(),
+            ),
         ));
     }
     commits.push(tedit(
         "list-files-stale",
         "the archive commits list's files stale",
         0,
-        set_at("out/list/files.txt".to_owned(), "0 files\n".to_owned()),
+        set_at("out/list/rust/files.txt".to_owned(), "0 files\n".to_owned()),
     ));
     commits.push(tedit(
         "list-stray",
         "the archive commits a file of list's that it doesn't make",
         0,
-        set_at("out/list/stray.txt".to_owned(), "a stray\n".to_owned()),
+        set_at("out/list/rust/stray.txt".to_owned(), "a stray\n".to_owned()),
     ));
     let mut out = Vec::new();
     for f in &fails {

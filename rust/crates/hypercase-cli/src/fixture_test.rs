@@ -8,7 +8,7 @@ use hypercase::internal::registry::{
     Check, Classifier, Converter, Flaw, INPUTS_ALL, INPUTS_FUNC, INPUTS_POSITIONS, IssueLink,
     Output, Path, Perturbation, Registry, Suite, Type,
 };
-use hypercase::toolchain::MANIFEST;
+use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::main_test::{mapped, must_root, with_tests};
 
@@ -165,6 +165,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         (
             "step09/testdata/hypercase.json".to_owned(),
             registry(Registry {
+                lang: LANG.go.to_owned(),
                 update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
                 corpus_root: must_root("step09"),
                 root_package: true,
@@ -192,6 +193,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         (
             "step09/format/testdata/hypercase.json".to_owned(),
             registry(Registry {
+                lang: LANG.go.to_owned(),
                 update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
                 corpus_root: must_root("step09"),
                 codes: true,
@@ -207,6 +209,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
         (
             "step09/cli/testdata/hypercase.json".to_owned(),
             registry(Registry {
+                lang: LANG.go.to_owned(),
                 update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
                 corpus_root: must_root("step09"),
                 codes: true,
@@ -276,27 +279,27 @@ const LOOP_A: &str = r#"A1 and B1 refer to each other.
 =A1
 -- flaws --
 circular
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 codes S201
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/resolve/error.txt --
+-- out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 codes S201
 "#;
@@ -308,27 +311,27 @@ const LOOP_B: &str = r#"A1 and B1 refer to each other.
 =A1
 -- flaws --
 circular
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 codes S201
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/resolve/error.txt --
+-- out/resolve/go/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 codes S201
 "#;
@@ -339,23 +342,23 @@ const TWICE_HEAD: &str = r#"A1 is twice B1.
 -- in/sheet/B1 --
 3
 -- gaps --
-perturbation/looped format Prints the reference to itself as =A1. Waits on sheets#7.
--- out/calc/outcome --
+perturbation/looped/go format/go Prints the reference to itself as =A1. Waits on sheets#7.
+-- out/calc/go/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/go/stdout.txt --
 6,3
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 B1 3
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1 * 2
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 -- variant/cycle/about --
 B1 refers back to A1, so the sheet has a cycle.
@@ -365,25 +368,25 @@ circular
 =A1
 "#;
 
-const TWICE_TAIL: &str = r#"-- variant/cycle/out/evaluate/outcome --
+const TWICE_TAIL: &str = r#"-- variant/cycle/out/evaluate/go/outcome --
 stopped resolve
--- variant/cycle/out/format/formulas.txt --
+-- variant/cycle/out/format/go/formulas.txt --
 A1 =B1 * 2
 B1 =A1
--- variant/cycle/out/format/outcome --
+-- variant/cycle/out/format/go/outcome --
 passed
--- variant/cycle/out/parse/outcome --
+-- variant/cycle/out/parse/go/outcome --
 passed
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/go/in/sheet/A1 --
 =A1
--- perturbation/looped/out/format/formulas.txt --
+-- perturbation/looped/go/out/format/go/formulas.txt --
 A1 = A1
--- perturbation/looped/out/format/outcome --
+-- perturbation/looped/go/out/format/go/outcome --
 passed
--- perturbation/looped/out/resolve/outcome --
+-- perturbation/looped/go/out/resolve/go/outcome --
 passed
 codes S201
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/go/out/resolve/go/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
 "#;
@@ -392,20 +395,20 @@ A1 -> A1: cycle
 fn twice_a() -> String {
     [
         TWICE_HEAD,
-        r#"-- variant/cycle/out/calc/error.txt --
+        r#"-- variant/cycle/out/calc/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/calc/outcome --
+-- variant/cycle/out/calc/go/outcome --
 passed
 codes S201
 "#,
         TWICE_TAIL,
-        r#"-- variant/cycle/out/resolve/error.txt --
+        r#"-- variant/cycle/out/resolve/go/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/resolve/outcome --
+-- variant/cycle/out/resolve/go/outcome --
 passed
 codes S201
 "#,
@@ -417,20 +420,20 @@ codes S201
 fn twice_b() -> String {
     [
         TWICE_HEAD,
-        r#"-- variant/cycle/out/calc/error.txt --
+        r#"-- variant/cycle/out/calc/go/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/calc/outcome --
+-- variant/cycle/out/calc/go/outcome --
 passed
 codes S201
 "#,
         TWICE_TAIL,
-        r#"-- variant/cycle/out/resolve/error.txt --
+        r#"-- variant/cycle/out/resolve/go/error.txt --
 cycle: A1 -> B1 -> A1
   sheet/A1:1: =B1*2
   sheet/B1:1: =A1
--- variant/cycle/out/resolve/outcome --
+-- variant/cycle/out/resolve/go/outcome --
 passed
 codes S201
 "#,
@@ -444,26 +447,26 @@ const NEGATIVE: &str = r#"A1 is a negative number, which sheets#3 is about.
 -- in/sheet/A1 --
 -3
 -- gaps --
-evaluate A negative number is valid, and evaluates to itself. Waits on sheets#3.
-calc A negative number is valid. Waits on sheets#3.
--- out/evaluate/error.txt --
+evaluate/go A negative number is valid, and evaluates to itself. Waits on sheets#3.
+calc/go A negative number is valid. Waits on sheets#3.
+-- out/evaluate/go/error.txt --
 A1: unexpected "-"
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 failed
 codes S101
 -- variant/positive/about --
 A1 is 3, which every test reads.
 -- variant/positive/in/sheet/A1 --
 3
--- variant/positive/out/calc/error.txt --
+-- variant/positive/out/calc/go/error.txt --
 runtime error: index out of range [1] with length 1
--- variant/positive/out/calc/outcome --
+-- variant/positive/out/calc/go/outcome --
 panicked
--- variant/positive/out/evaluate/outcome --
+-- variant/positive/out/evaluate/go/outcome --
 passed
--- variant/positive/out/evaluate/values.txt --
+-- variant/positive/out/evaluate/go/values.txt --
 A1 3
--- variant/positive/out/format/outcome --
+-- variant/positive/out/format/go/outcome --
 skipped no formulas
 "#;
 
@@ -474,13 +477,13 @@ const DIV_A: &str = r#"C1 divides A1 by B1, which is zero.
 0
 -- in/sheet/C1 --
 =A1/B1
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/go/stdout.txt --
 1,0,#DIV/0!
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 1
 B1 0
 C1 #DIV/0!
@@ -493,14 +496,14 @@ const DIV_B: &str = r#"C1 divides A1 by B1, which is zero.
 0
 -- in/sheet/C1 --
 =A1/B1
--- out/calc/error.txt --
+-- out/calc/go/error.txt --
 C1: division by zero
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
 codes S202
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed div-zero
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 1
 B1 0
 C1 #DIV/0!
@@ -508,9 +511,9 @@ C1 #DIV/0!
 
 const BLANK: &str = r#"A1 is empty.
 -- in/sheet/A1 --
--- out/format/outcome --
+-- out/format/go/outcome --
 skipped no formulas
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
 "#;
 
@@ -521,22 +524,22 @@ const RATIO: &str = r#"A1 over B1, a ratio <1.
 1
 -- in/sheet/C1 --
 4
--- out/calc/outcome --
+-- out/calc/go/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/go/stdout.txt --
 0.25,1,4
--- out/evaluate/outcome --
+-- out/evaluate/go/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 0.25
 B1 1
 C1 4
--- out/format/formulas.txt --
+-- out/format/go/formulas.txt --
 A1 =B1 / C1
--- out/format/outcome --
+-- out/format/go/outcome --
 passed
--- out/parse/outcome --
+-- out/parse/go/outcome --
 passed
--- out/resolve/outcome --
+-- out/resolve/go/outcome --
 passed
 "#;

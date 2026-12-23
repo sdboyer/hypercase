@@ -2,25 +2,25 @@ A1 is a negative number.
 -- in/sheet/A1 --
 -3
 -- gaps --
-evaluate A negative number is valid, and evaluates to itself. Waits on sheets#3.
-calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/calc/error.txt --
+evaluate/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.
+calc/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.
+-- out/calc/rust/error.txt --
 A1: unexpected "-"
--- out/calc/failure --
+-- out/calc/rust/failure --
 calc failed: A1: unexpected "-"
--- out/calc/inputs --
+-- out/calc/rust/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/calc/outcome --
+-- out/calc/rust/outcome --
 failed
--- out/evaluate/error.txt --
+-- out/evaluate/rust/error.txt --
 A1: unexpected "-"
--- out/evaluate/failure --
+-- out/evaluate/rust/failure --
 can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/inputs --
+-- out/evaluate/rust/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 failed
--- out/format/outcome --
+-- out/format/rust/outcome --
 skipped no formulas

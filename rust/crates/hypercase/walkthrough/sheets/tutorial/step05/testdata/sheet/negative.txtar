@@ -5,13 +5,13 @@ A1 is a negative number.
 1 | -3      |         |
 2 |         |         |
 -- gaps --
-evaluate A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/evaluate/error.txt --
+evaluate/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.
+-- out/evaluate/rust/error.txt --
 A1: unexpected "-"
--- out/evaluate/failure --
+-- out/evaluate/rust/failure --
 can't evaluate the sheet: A1: unexpected "-"
--- out/evaluate/inputs --
+-- out/evaluate/rust/inputs --
 error.txt
   all inputs
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 failed

@@ -13,11 +13,12 @@
 use std::collections::BTreeSet;
 
 use hypercase::archive::{self, InputId};
+use hypercase::toolchain::LANG;
 
 use crate::closings::observe::{Check, Updated, Verdict};
 use crate::closings::{
-    CaseKey, ConverterKey, NoteCheck, UPGRADED, case_sections, inputs, marked, reads_committed,
-    same_case, section, view_files,
+    CaseKey, ConverterKey, NoteCheck, UPGRADED, case_sections, input_at, inputs, marked,
+    reads_committed, rust_test, same_case, section, view_files,
 };
 
 /// The checks, by the field of the claims each checks, as Go names it,
@@ -96,7 +97,7 @@ fn variant(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     if !v.is_empty() != differs {
         return u.verdict(format!("the closing says the update stages the variant on what {v:?} makes, and the update's input view of the case differs from the normal run's: {differs}"));
     }
-    if !v.is_empty() && c.n.prefix != format!("perturbation/{v}/") {
+    if !v.is_empty() && input_at(&c.n.prefix) != InputId::perturbation(v, LANG.rust) {
         return u.verdict(format!(
             "the closing names the perturbation {v}, and the case is {}",
             c.n.input
@@ -491,9 +492,10 @@ fn writes(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     }
     // A file of the case's, or of its file converter's product.
     let mut want = None;
-    if let Some(rel) = w.strip_prefix(&format!("{}out/{}/", c.n.prefix, c.n.test)) {
+    let (input, test) = (input_at(&c.n.prefix), rust_test(&c.n.test));
+    if let Some(rel) = w.strip_prefix(&input.out_dir(&test)) {
         want = u.case.files.get(rel);
-    } else if let Some(rel) = w.strip_prefix(&format!("{}via/{}/", c.n.prefix, c.n.test))
+    } else if let Some(rel) = w.strip_prefix(&input.via_dir(&test))
         && u.case.via
     {
         want = u.case.product.get(rel);
@@ -635,7 +637,7 @@ fn owner_rewrites_inputs(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
 /// note's variant, of the perturbation `tr`, give the input view the update
 /// ran the variant's cases on: what the perturbation makes. Go: inputsMade.
 fn inputs_made(c: &NoteCheck<'_>, u: &Updated, tr: &str) -> Verdict {
-    if c.n.prefix != format!("{}/{tr}/", archive::PERTURBATION) {
+    if c.n.prefix != InputId::perturbation(tr, LANG.rust).prefix() {
         return u.verdict(format!(
             "the closing names {tr}'s inputs, and the note is of {}",
             c.n.input
@@ -654,7 +656,7 @@ fn inputs_made(c: &NoteCheck<'_>, u: &Updated, tr: &str) -> Verdict {
     let vc = checked
         .variants()
         .into_iter()
-        .rfind(|v| v.id == InputId::perturbation(tr));
+        .rfind(|v| v.id == InputId::perturbation(tr, LANG.rust));
     let Some(vc) = vc.filter(|v| v.inputs) else {
         return u.verdict(format!(
             "the closing says the update writes {tr}'s inputs, and the archive holds none"

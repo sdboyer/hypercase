@@ -44,10 +44,10 @@ const WELL_FORMED: &str = "Pancakes for two.
 -- in/recipe/pancakes.txt --
 serves: 2
 flour: 100 g
--- out/scale/card.txt --
+-- out/scale/go/card.txt --
 serves: 4
 flour: 200 g
--- out/scale/empty --
+-- out/scale/go/empty --
 ";
 
 /// Go: TestRoundTrip.
@@ -131,25 +131,25 @@ fn check_holds(f: &str, arg: &str, err: Result<(), jenny::Error>, want: &str) {
 #[test]
 fn test_holds_name() {
     for (name, want) in [
-        ("via/import/sheet/A1", ""),
-        ("via/import/sheet/A 1", ""),
+        ("via/import/go/sheet/A1", ""),
+        ("via/import/go/sheet/A 1", ""),
         (
-            "via/import/sheet/A1 ",
-            r#"its name reads back as "via/import/sheet/A1", since an archive trims the spaces around a section's name"#,
+            "via/import/go/sheet/A1 ",
+            r#"its name reads back as "via/import/go/sheet/A1", since an archive trims the spaces around a section's name"#,
         ),
         (
-            " via/import/sheet/A1",
-            r#"its name reads back as "via/import/sheet/A1""#,
+            " via/import/go/sheet/A1",
+            r#"its name reads back as "via/import/go/sheet/A1""#,
         ),
         (
-            "via/import/sheet/A1\t",
-            r#"its name reads back as "via/import/sheet/A1""#,
+            "via/import/go/sheet/A1\t",
+            r#"its name reads back as "via/import/go/sheet/A1""#,
         ),
         (
-            "via/import/sheet/A1\nB1",
+            "via/import/go/sheet/A1\nB1",
             "its name holds a newline, which ends a section's marker line",
         ),
-        ("via/import/sheet/A1\n", "its name holds a newline"),
+        ("via/import/go/sheet/A1\n", "its name holds a newline"),
     ] {
         check_holds("holds_name", name, holds_name(name), want);
     }
@@ -181,7 +181,7 @@ fn test_write_refuses_what_reads_back_differently() {
     for data in ["no newline", "a\n-- b --\n"] {
         let mut a = parse(WELL_FORMED.as_bytes());
         a.sections.push(Section {
-            name: "out/scale/x".to_owned(),
+            name: "out/scale/go/x".to_owned(),
             data: data.as_bytes().to_vec(),
         });
         assert!(write(&name, &a).is_err(), "write of {data:?} succeeded");
@@ -281,7 +281,7 @@ fn test_view() {
 serves: 2
 -- in/deep/a/b/c --
 c
--- out/evaluate/values.txt --
+-- out/evaluate/go/values.txt --
 A1 6
 ",
     );
@@ -319,11 +319,11 @@ fn test_empty_view() {
 fn test_place() {
     let a = parse(
         b"Out of place.
--- out/b/x --
+-- out/b/go/x --
 b
 -- in/t/1 --
 1
--- out/a/y --
+-- out/a/go/y --
 a
 -- in/t/2 --
 2
@@ -334,9 +334,9 @@ a
 1
 -- in/t/2 --
 2
--- out/a/y --
+-- out/a/go/y --
 a
--- out/b/x --
+-- out/b/go/x --
 b
 ";
     assert_eq!(String::from_utf8_lossy(&a.place().format()), want, "place");
@@ -354,60 +354,60 @@ b
 fn test_place_via() {
     let a = parse(
         b"Products out of place.
--- via/import/sheet/B1 --
+-- via/import/go/sheet/B1 --
 b
 -- in/csv/x.csv --
 1
--- out/import/outcome --
+-- out/import/go/outcome --
 accepted
--- via/import/sheet/A1 --
+-- via/import/go/sheet/A1 --
 a
 -- variant/v/about --
 A variant.
--- variant/v/out/import/outcome --
+-- variant/v/out/import/go/outcome --
 accepted
--- variant/v/via/import/sheet/A1 --
+-- variant/v/via/import/go/sheet/A1 --
 va
 -- variant/v/in/csv/x.csv --
 2
--- perturbation/t/via/import/sheet/A1 --
+-- perturbation/t/go/via/import/go/sheet/A1 --
 ta
--- perturbation/t/out/import/outcome --
+-- perturbation/t/go/out/import/go/outcome --
 accepted
--- perturbation/t/declined --
+-- perturbation/t/go/declined --
 it doesn't apply
--- perturbation/t/delete --
+-- perturbation/t/go/delete --
 csv/y.csv
--- perturbation/t/in/csv/x.csv --
+-- perturbation/t/go/in/csv/x.csv --
 3
 ",
     );
     let want = "Products out of place.
 -- in/csv/x.csv --
 1
--- via/import/sheet/A1 --
+-- via/import/go/sheet/A1 --
 a
--- via/import/sheet/B1 --
+-- via/import/go/sheet/B1 --
 b
--- out/import/outcome --
+-- out/import/go/outcome --
 accepted
 -- variant/v/about --
 A variant.
 -- variant/v/in/csv/x.csv --
 2
--- variant/v/via/import/sheet/A1 --
+-- variant/v/via/import/go/sheet/A1 --
 va
--- variant/v/out/import/outcome --
+-- variant/v/out/import/go/outcome --
 accepted
--- perturbation/t/in/csv/x.csv --
+-- perturbation/t/go/in/csv/x.csv --
 3
--- perturbation/t/delete --
+-- perturbation/t/go/delete --
 csv/y.csv
--- perturbation/t/declined --
+-- perturbation/t/go/declined --
 it doesn't apply
--- perturbation/t/via/import/sheet/A1 --
+-- perturbation/t/go/via/import/go/sheet/A1 --
 ta
--- perturbation/t/out/import/outcome --
+-- perturbation/t/go/out/import/go/outcome --
 accepted
 ";
     assert_eq!(String::from_utf8_lossy(&a.place().format()), want, "place");

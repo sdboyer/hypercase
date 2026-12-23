@@ -17,7 +17,9 @@ use crate::internal::registry;
 use crate::run::{
     AnInput, ConverterVerdict, ERROR_FILE, Hooks, Runner, and_list, call, indent, run_t,
 };
-use crate::suite::{RegisteredConverter, RegisteredType, Test, Ty, converter_test, fs_type};
+use crate::suite::{
+    RegisteredConverter, RegisteredType, Test, Ty, converter_test, fs_type, test_id,
+};
 
 /// The plan of a corpus: its corpus type, the converter that produces each
 /// type its tests reach, and those tests. Go: plan.
@@ -821,7 +823,7 @@ fn product_of(
         };
         files.insert(f.path().to_owned(), data.to_vec());
     }
-    let at = |p: &str| input.via(&l.name, p).to_string();
+    let at = |p: &str| input.via(&test_id(&l.name), p).to_string();
     let mut paths = Vec::new();
     for p in files.keys() {
         if let Err(err) = holds_name(&at(p)) {
@@ -837,7 +839,7 @@ fn product_of(
         }
         paths.push(p.clone());
     }
-    for p in archive::check_via(input, &l.name, &paths) {
+    for p in archive::check_via(input, &test_id(&l.name), &paths) {
         problems.add(
             NoteKind::Fault,
             format!("{p}."),

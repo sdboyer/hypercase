@@ -1,5 +1,6 @@
 {
-  "format": 16,
+  "format": 17,
+  "lang": "rust",
   "updateVar": "SHEETS_UPDATE_GOLDEN",
   "corpusRoot": "step10",
   "rootPackage": true,

@@ -9,7 +9,7 @@ use super::{Name, valid_name};
 use crate::internal::utf8;
 
 /// The name of a case's outcome, in its test's directory:
-/// `out/<test>/outcome`, and the same under a variant's prefix.
+/// `out/<test>/<lang>/outcome`, and the same under a variant's prefix.
 pub const OUTCOME_FILE: &str = "outcome";
 
 /// The name of a known gap's failure messages, beside its outcome: what

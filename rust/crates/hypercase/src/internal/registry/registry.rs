@@ -9,7 +9,7 @@ use jenny::fs::Fs;
 use jenny::quote::quote;
 use serde::{Deserialize, Serialize};
 
-use crate::archive::{CHECKS_DIR, NAME_RULE, valid_corpus_dir, valid_name};
+use crate::archive::{CHECKS_DIR, NAME_RULE, TestId, valid_corpus_dir, valid_name};
 use crate::internal::crosscheck;
 use crate::internal::json::{self, Encoder};
 use crate::internal::root::{self, CorpusRoot, Pkg, SkippedError, parse_corpus_root};
@@ -26,7 +26,7 @@ use crate::toolchain::{
 // names is refused, as Go's decoder refuses it under DisallowUnknownFields.
 
 /// The version of what a registry holds. It changes on any change to that.
-pub const FORMAT: i64 = 16;
+pub const FORMAT: i64 = 17;
 
 /// A registry's file name, in its package's `testdata/` directory. Go:
 /// Name.
@@ -66,6 +66,10 @@ fn is_file(fsys: &dyn Fs, p: &str) -> Result<bool, jenny::Error> {
 pub struct Registry {
     /// JSON: `format`.
     pub format: i64,
+    /// The language of the hypercase that ran the package's tests, which
+    /// wrote the registry: the language of each test it lists, as
+    /// `out/<test>/<lang>/` names it in an archive. JSON: `lang`.
+    pub lang: String,
     /// The project's update variable, so a tool can print the update
     /// command. JSON: `updateVar`.
     pub update_var: String,
@@ -183,9 +187,9 @@ pub struct Converter {
     pub product: String,
     /// The package owns the converter's test. JSON: `owned`.
     pub owned: bool,
-    /// A file converter: its product is a corpus type's input view, which
-    /// each case commits under `via/<name>/`, beside the converter's case's
-    /// files under `out/<name>/`. JSON: `file`.
+    /// A file converter: its product is a corpus type's input view, which each
+    /// case commits under `via/<name>/<lang>/`, beside the converter's case's
+    /// files under `out/<name>/<lang>/`. JSON: `file`.
     pub file: bool,
     /// The directories of the corpus types that reach the converter's
     /// input, under the corpus root's `testdata/`. JSON: `corpora`.
@@ -196,7 +200,8 @@ pub struct Converter {
     /// JSON: `outputs`.
     pub outputs: Vec<Output>,
     /// A file converter's product's files, by their paths under
-    /// `via/<name>/`. Any other converter's is empty. JSON: `productFiles`.
+    /// `via/<name>/<lang>/`. Any other converter's is empty. JSON:
+    /// `productFiles`.
     pub product_files: Vec<Output>,
 }
 
@@ -270,9 +275,9 @@ pub struct CrossCheck {
     /// cross-check gives them: all by name, or all by pattern. JSON:
     /// `tests`.
     pub tests: Vec<String>,
-    /// The files the cross-check compares, by path under `out/<test>/`,
-    /// sorted. When it is empty, the cross-check compares every file.
-    /// JSON: `files`.
+    /// The files the cross-check compares, by path under
+    /// `out/<test>/<lang>/`, sorted. When it is empty, the cross-check
+    /// compares every file. JSON: `files`.
     pub files: Vec<String>,
 }
 
@@ -394,9 +399,10 @@ pub fn variant_flaws(
 }
 
 /// What the registries say of the tests over each corpus, by corpus and
-/// then test: whether the test is a file converter, whose `via/<test>/…` is
-/// part of its case. A test is one when any of their entries for a
-/// converter of its name over the corpus, owned or used, records a file
+/// then test, in the language of the registry that records it: whether the
+/// test is a file converter, whose `via/<test>/<lang>/…` is part of its
+/// case. A test is one when any of their entries for a converter of its
+/// name and language over the corpus, owned or used, records a file
 /// converter. Every other test they record over the corpus, a suite or a
 /// converter, is none. So registries that disagree on a converter make it a
 /// file converter, and a known gap keeps its `via/`. The root-package check
@@ -405,24 +411,24 @@ pub fn variant_flaws(
 /// check's advice on a known gap's `via/` is what strip does.
 pub fn file_converters<'a>(
     regs: impl IntoIterator<Item = &'a Registry>,
-) -> BTreeMap<String, BTreeMap<String, bool>> {
-    let mut converters: BTreeMap<String, BTreeMap<String, bool>> = BTreeMap::new();
-    let mut test = |name: &str, file: bool, corpora: &[String]| {
+) -> BTreeMap<String, BTreeMap<TestId, bool>> {
+    let mut converters: BTreeMap<String, BTreeMap<TestId, bool>> = BTreeMap::new();
+    let mut test = |id: TestId, file: bool, corpora: &[String]| {
         for c in corpora {
             let b = converters
                 .entry(c.clone())
                 .or_default()
-                .entry(name.to_owned())
+                .entry(id.clone())
                 .or_default();
             *b = *b || file;
         }
     };
     for r in regs {
         for s in &r.suites {
-            test(&s.name, false, &s.corpora);
+            test(TestId::new(&s.name, &r.lang), false, &s.corpora);
         }
         for l in &r.converters {
-            test(&l.name, l.file, &l.corpora);
+            test(TestId::new(&l.name, &r.lang), l.file, &l.corpora);
         }
     }
     converters
@@ -639,6 +645,10 @@ struct ParseCheck {
 /// them refuses. Go: parseChecks.
 const PARSE_CHECKS: &[ParseCheck] = &[
     ParseCheck {
+        check: check_lang,
+        name: "check_lang",
+    },
+    ParseCheck {
         check: check_names,
         name: "check_names",
     },
@@ -757,6 +767,18 @@ fn check_inputs(r: &Registry) -> Result<(), jenny::Error> {
     for l in &r.converters {
         check("converter", &l.name, "output", &l.outputs)?;
         check("converter", &l.name, "product file", &l.product_files)?;
+    }
+    Ok(())
+}
+
+/// A language the naming rule refuses: a tool takes the language as part
+/// of each test's name in an archive. Go: checkLang.
+fn check_lang(r: &Registry) -> Result<(), jenny::Error> {
+    if !valid_name(&r.lang) {
+        return Err(jenny::Error::new(format!(
+            "the registry records the language {}, where the language of the hypercase that wrote it follows the naming rule, {NAME_RULE}",
+            quote(&r.lang)
+        )));
     }
     Ok(())
 }

@@ -1,7 +1,7 @@
 // Ported from github.com/sdboyer/hypercase/internal/revmap/revmap.go (368a072).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! A case's inputs file, `out/<test>/inputs`: its reverse maps, which
+//! A case's inputs file, `out/<test>/<lang>/inputs`: its reverse maps, which
 //! give, for each of the case's output files, the archive sections and
 //! lines it comes from, or that it depends on all of the case's inputs. The
 //! framework writes it with [`format`](fn@format), and tests and the report
