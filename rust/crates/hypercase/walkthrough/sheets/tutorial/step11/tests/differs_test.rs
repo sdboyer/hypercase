@@ -28,11 +28,7 @@ fn step() -> Step {
 ///   (testdata/differs-run.txt);
 /// - an update, which rewrites those files and then fails on the
 ///   cross-check evaluators-agree (testdata/differs-update.txt).
-///
-/// It runs cargo in the scratch copy, so it is of the slow tier, which
-/// cargo test runs with --ignored.
 #[test]
-#[ignore = "slow: runs cargo test in a scratch copy of the toy"]
 fn test_differs() {
     step().fails(
         "testdata/differs-run.txt",
