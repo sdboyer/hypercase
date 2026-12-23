@@ -46,12 +46,13 @@ func move(name, before string) func(a *archive.Archive) {
 }
 
 // TestChain: a file converter's product is committed under
-// via/<converter>/<lang>/, which has nothing else, at every level of an input, and
-// the converter's own files stay under out/<converter>/. An input on which
-// it errs has no via/<converter>/<lang>/. A product may use any names, a case's
-// own files' included, and an empty one is committed as no section. The
-// tests past the converter run on the exports, suites over Script and
-// *Graph alike, and those over Script and *Graph run on the scripts too.
+// via/<converter>/<lang>/, which has nothing else, at every level of an
+// input, and the converter's own files stay under out/<converter>/<lang>/.
+// An input on which it errs has no via/<converter>/<lang>/. A product may
+// use any names, a case's own files' included, and an empty one is
+// committed as no section. The tests past the converter run on the
+// exports, suites over Script and *Graph alike, and those over Script and
+// *Graph run on the scripts too.
 func TestChain(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")
@@ -127,10 +128,10 @@ func TestChain(t *testing.T) {
 }
 
 // TestFileConverterWriteFile: a file converter writes files with WriteFile
-// as a value converter does, under out/<converter>/, as its Outputs declare
-// them. They are its case's own files, never part of its product:
-// via/<converter>/<lang>/ has only what its Run returns, and the tests past it
-// read only that.
+// as a value converter does, under out/<converter>/<lang>/, as its Outputs
+// declare them. They are its case's own files, never part of its product:
+// via/<converter>/<lang>/ has only what its Run returns, and the tests past
+// it read only that.
 func TestFileConverterWriteFile(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "chain")

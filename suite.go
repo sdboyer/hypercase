@@ -16,11 +16,12 @@ import (
 // trees, or a stage, the product of a value converter. The suite runs over
 // every archive whose corpus type reaches In through the registered
 // converters, and its files for an input are that case's files, under
-// out/<Name>/. A Suite[fs.FS] runs over the archives of the directory its
-// Corpus names, on their raw input views, with no corpus type.
+// out/<Name>/<lang>/. A Suite[fs.FS] runs over the archives of the
+// directory its Corpus names, on their raw input views, with no corpus
+// type.
 type Suite[In any] struct {
-	// Name is the test's name, and names its directory, out/<Name>/. Test
-	// names are unique per language per corpus root, converters' and
+	// Name is the test's name, and names its directory, out/<Name>/<lang>/.
+	// Test names are unique per language per corpus root, converters' and
 	// suites' together.
 	Name string
 	// Description says what the suite does. It is required.

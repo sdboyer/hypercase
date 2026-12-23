@@ -788,7 +788,7 @@ func TestFiles(t *testing.T) {
 		id := archive.NewTestID(test, lang.Go)
 		return view.Case{Test: id.String(), TestID: id, Files: files}
 	}
-	// The skipped calc case of perturbation/renamed lists its inputs file;
+	// The skipped calc case of perturbation/renamed/go lists its inputs file;
 	// no case lists import's, nor the base's calc's, which ran.
 	rows := []view.Row{
 		{Input: "sheet/a", ID: archive.NewCaseID("sheet", "a", archive.InputID{}, archive.TestID{}), Archive: "testdata/sheet/a.txtar", Cases: []view.Case{kase("calc", "stdout.txt")}},

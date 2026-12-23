@@ -48,7 +48,7 @@ import (
 //	                      a file of the product contains its text, less
 //	                      its final newline
 //	import/write/<path>   written by import's Run, with WriteFile, as
-//	                      <path> under out/import/
+//	                      <path> under out/import/go/
 //	import/errorf         failed the case with, by import's Run, less its
 //	                      final newline
 //
