@@ -1,0 +1,38 @@
+# Thresh seams for hypercase. Each seam's purpose says why it exists. Go and
+# Rust are peers here: every seam names both languages' files, and an edit to
+# either one taps the shoulder about the other and about the text that
+# restates it.
+
+seams:
+  declared:
+    kind: shared-kernel
+    purpose: "What a corpus root's registries can declare together, and which disagreements fail every reader. Everything downstream is shaped by the states this lets through: a state it stops letting through leaves dead handling and stale docs behind."
+    paths:
+      - internal/registry/declared.go
+      - rust/crates/hypercase/src/internal/registry/declared.rs
+    consult:
+      - "the other language's declared, which must let through the same states"
+      - "the view model's docs of what a matrix can show, in both languages"
+      - "page.js, which looks up a stage's declaration by test, and falls back where it finds none"
+
+  archive:
+    kind: shared-kernel
+    purpose: "The archive package, in both languages: the grammar of an archive's names (its top-level names, out/<test>/<lang>/, via/<converter>/<lang>/, perturbation/<name>/<lang>/ and a variant's sections) and of its sections' lines, and how each language reads and writes archives. Both languages read and write the same archives, the grammar's names are declared across the package's files, and doc comments in both languages spell these paths out."
+    paths:
+      - "archive/*.go"
+      - "rust/crates/hypercase/src/archive/*.rs"
+    consult:
+      - "the other language's archive package, which must accept, refuse and write the same names and lines"
+      - "every doc comment that spells a member's path, in both languages, which a search for out/<, via/< and perturbation/< finds"
+      - "TUTORIAL.md and its examples under walkthrough/sheets/tutorial/, which show archives"
+
+  view-model:
+    kind: shared-kernel
+    purpose: "The JSON the page reads: the view model, and each file's HTML. Go and Rust each write it, and page.js reads it without either language's types, so a field either language adds, drops or renames reaches the page."
+    paths:
+      - "internal/view/*.go"
+      - internal/view/page/page.go
+      - "rust/crates/hypercase/src/internal/view/*.rs"
+    consult:
+      - "the other language's view, which must write the same JSON"
+      - "internal/view/page/page.js, everything it reads of the JSON"

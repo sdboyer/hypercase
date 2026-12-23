@@ -49,3 +49,13 @@ works. Every change follows the rules below.
    it. CI fails when a snippet of either document differs from its example,
    so the update rewrites the walkthrough's snippets that a change moves,
    and nothing else changes it.
+
+## Seams
+
+`.thresh/thresh.yaml` declares the facts Go and Rust both state, as
+[thresh](https://github.com/sdboyer/thresh) seams, and names the text that
+restates them. The hooks in `.claude/settings.json` run thresh after each
+edit and at the end of each turn. They say which seam an edit touched, and
+what to check with it. They need Go and jq. Thresh runs as the Go tool
+`.thresh/go.mod` names, so a tap's `thresh verdict <id> …` is
+`go -C .thresh tool thresh verdict <id> …` here.
