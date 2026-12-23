@@ -74,13 +74,13 @@ jobs:
         run: go test -count=1 ./...
 
       # .thresh/ is a module of its own, which ./... doesn't reach from the
-      # root. Its tests check the seams' paths, and run the Claude Code
-      # hooks.
-      - name: Test the seams and their hooks
+      # root. Its tests check that the seams' paths match files and cover
+      # the files they are about, and that thresh's setup is what its init
+      # writes.
+      - name: Test the seams
         working-directory: .thresh
-        # -count=1: the tests run the hooks' scripts, and go test's cache
-        # doesn't see what those read, so a cached pass could stand for
-        # scripts that have changed.
+        # -count=1: the tests read files across the repository, so they run
+        # every time rather than trust go test's cache with those.
         run: go test -count=1 ./...
 
       # The Rust page's chroma.css and highlight.json are chroma's output,
