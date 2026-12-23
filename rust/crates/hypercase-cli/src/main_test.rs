@@ -334,10 +334,12 @@ fn test_text() {
 const SHEETS_VIEW: &str = "https://example.com/view/sheets.html";
 
 /// Go: TestMarkdown. The Markdown report of the sheets fixture, with a link
-/// to a view, is the same on every run, and the golden records it, with
-/// Go's commits (see [`normalized`]).
+/// to a view, is its head alone, the same on every run: the head of the
+/// report with no view, with the link before the revisions. With no view,
+/// the report has its details. The goldens record both, with Go's commits
+/// (see [`normalized`]).
 #[test]
-#[ignore = "catch-up: C15"]
+#[ignore = "catch-up: C9"]
 fn test_markdown() {
     let (g, a, b) = sheets();
     let args = [
@@ -355,14 +357,23 @@ fn test_markdown() {
         "two runs over the same revisions wrote different reports"
     );
     golden("sheets.md", &normalized(&md, &a, &b));
+    let full = ok(&g, "step09", &["report", "--format", "markdown", &a, &b]);
+    golden("sheets-details.md", &normalized(&full, &a, &b));
+    let link = format!("[The view of this change](<{SHEETS_VIEW}>)\n\n");
+    let head = md.replacen(&link, "", 1);
+    assert!(
+        head.strip_suffix('\n')
+            .is_some_and(|head| full.starts_with(&format!("{head}\n\n<details>"))),
+        "the report with a view, less its link, is no head of the report with none, before its details:\n{md}"
+    );
 }
 
-/// Go: TestMarkdownCut. The Markdown report of the sheets fixture, capped
-/// below its length, keeps its state and its link, and stops its details
+/// Go: TestMarkdownCut. The Markdown report of the sheets fixture, with no
+/// view and capped below its length, keeps its state, and stops its details
 /// before the first entry that doesn't fit, with a line that says so and
-/// points to the view. It is no longer than the cap.
+/// names the HTML page. It is no longer than the cap.
 #[test]
-#[ignore = "catch-up: C15"]
+#[ignore = "catch-up: C9"]
 fn test_markdown_cut() {
     let (g, a, b) = sheets();
     const LIMIT: usize = 1650;
@@ -373,8 +384,6 @@ fn test_markdown_cut() {
             "report",
             "--format",
             "markdown",
-            "--view-url",
-            SHEETS_VIEW,
             "--max-bytes",
             &LIMIT.to_string(),
             &a,
@@ -387,10 +396,56 @@ fn test_markdown_cut() {
         md.len()
     );
     // The golden records a known gap, #130: a rank's heading gives the
-    // rank's whole count, here bytes changed: 4, over the two of its cases
+    // rank's whole count, here bytes changed: 4, over the three of its cases
     // shown before the details stop. Go's commits, in place of this run's,
     // are as long, so the report is cut where Go's is.
     golden("sheets-cut.md", &normalized(&md, &a, &b));
+}
+
+/// The command passes --view-url through: the Markdown report of two
+/// revisions with a view links to it and is the head of the report with
+/// none, before its details. test_markdown shows it of the sheets fixture,
+/// and waits on C9, so this shows it of a module of its own. Go has no
+/// such test, as its TestMarkdown waits on nothing.
+#[test]
+fn test_markdown_view_url() {
+    const VIEW: &str = "https://example.com/view/x.html";
+    let g = Repo::new();
+    let c = revisions(
+        &g,
+        &[
+            module(&[]),
+            module(&[(
+                "x",
+                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+            )]),
+        ],
+    );
+    let md = ok(
+        &g,
+        "",
+        &[
+            "report",
+            "--format",
+            "markdown",
+            "--view-url",
+            VIEW,
+            &c[0],
+            &c[1],
+        ],
+    );
+    let full = ok(&g, "", &["report", "--format", "markdown", &c[0], &c[1]]);
+    let link = format!("[The view of this change](<{VIEW}>)\n\n");
+    assert!(
+        md.contains(&link) && !md.contains("<details>") && full.contains("<details>"),
+        "the report with a view has its link and no details, and the one with none has details:\n{md}\n---\n{full}"
+    );
+    let head = md.replacen(&link, "", 1);
+    assert!(
+        head.strip_suffix('\n')
+            .is_some_and(|head| full.starts_with(&format!("{head}\n\n<details>"))),
+        "the report with a view, less its link, is no head of the report with none, before its details:\n{md}\n---\n{full}"
+    );
 }
 
 /// Go: TestMarkdownNoChange. The Markdown report of two revisions whose

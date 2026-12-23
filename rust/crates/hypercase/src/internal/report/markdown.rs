@@ -26,11 +26,13 @@ pub const DEFAULT_MAX_BYTES: i64 = 60000;
 /// What a Markdown report is asked for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MarkdownOptions {
-    /// The address of a page of hypercase view of the same change, which
-    /// the report links to in its first lines, and points to where its
-    /// details stop, or empty.
+    /// The address of a page of hypercase view of the same change, or
+    /// empty. Where it is given, the report is its head alone, which links
+    /// to it, since the view shows the details.
     pub view_url: String,
-    /// The report's cap, in bytes. Go's is an int, as this is.
+    /// The cap on the length of a report with no `view_url`, in bytes. A
+    /// report with a `view_url` has no details to cut, and is not capped.
+    /// Go's is an int, as this is.
     pub max_bytes: i64,
 }
 
@@ -44,44 +46,49 @@ impl Report {
     /// report read nothing at A ([`Report::unread`]), the state says it
     /// shows no change, in place of how many cases changed, and the next
     /// line says why. The link to `opts.view_url` follows, where it is
-    /// given, then the revisions and the corpus root.
+    /// given, then the revisions and the corpus root. These lines are the
+    /// report's head. Where `opts.view_url` is given, the report is its
+    /// head alone, since the view shows the details, and `opts.max_bytes`
+    /// is not read.
     ///
-    /// The details come next, each section folded in a details element: the
-    /// cases the run fails at B, each with its outcome and the gap that
-    /// marks it, labelled a closed gap where its test passed; the known
-    /// gaps closed, each with its case and its gap at A, both lists naming
-    /// the base's `variant/*` line where it marks the case; the corpus
-    /// checks whose findings changed, each with its findings only at A,
-    /// marked `-`, then those only at B, marked `+`; the problems at B,
-    /// then those at A; the ranked changes to the cases at A, under a
-    /// heading for each rank, each case a list item with its outcomes, and
-    /// under it its flaws, its gap at the revision its change is read at,
-    /// labelled a closed gap where its test passed there and a misplaced
-    /// gap where the case ran nothing there, and named the base's
-    /// `variant/*` line where that line marks it, the known gap it closed,
-    /// named so too, each of its files that changed, by path, with how it
-    /// changed and how many lines it adds and removes, or that it is partly
-    /// unaligned, and whether its reverse map changed too, or that its
-    /// reverse map alone changed, and how its inputs file changed; and
-    /// last, the cases that appeared, a line for each input naming the
-    /// tests of its cases that no gap marks, each with its outcome's state
-    /// where that isn't passed, and a line for each case a gap marks, with
-    /// its outcome and its gap, labelled and named as a change's. It shows
-    /// no line of a case's files or of their reverse maps, since the change
-    /// commits them, and leaves out the flaws and the files of the cases
-    /// that appeared, the input lines each file comes from, the matrices
-    /// and the descriptions, which the HTML page shows.
+    /// Otherwise the details come next, each section folded in a details
+    /// element: the cases the run fails at B, each with its outcome and the gap
+    /// that marks it, labelled a closed gap where its test passed; the known
+    /// gaps closed, each with its case and its gap at A, both lists naming the
+    /// base's `variant/*` line where it marks the case; the corpus checks whose
+    /// findings changed, each with its findings only at A, marked `-`, then
+    /// those only at B, marked `+`; the problems at B, then those at A; the
+    /// ranked changes to the cases at A, under a heading for each rank, each
+    /// case a list item with its outcomes, and under it its flaws, its gap at
+    /// the revision its change is read at, labelled a closed gap where its test
+    /// passed there and a misplaced gap where the case ran nothing there, and
+    /// named the base's `variant/*` line where that line marks it, the known
+    /// gap it closed, named so too, each of its files that changed, by path,
+    /// with how it changed and how many lines it adds and removes, or that it
+    /// is partly unaligned, and whether its reverse map changed too, or that
+    /// its reverse map alone changed, and how its inputs file changed; and
+    /// last, the cases that appeared, a line for each input naming the tests of
+    /// its cases that no gap marks, each with its outcome's state where that
+    /// isn't passed, and a line for each case a gap marks, with its outcome and
+    /// its gap, labelled and named as a change's. It shows no line of a case's
+    /// files or of their reverse maps, since the change commits them, and
+    /// leaves out the flaws and the files of the cases that appeared, the input
+    /// lines each file comes from, the matrices and the descriptions, which the
+    /// HTML page shows.
     ///
     /// Where the whole report is longer than `opts.max_bytes`, the details
     /// stop before the first entry that doesn't fit, an entry being a case,
     /// an input's cases that appeared, a problem, a check's findings or a
-    /// known gap, and a line says so, pointing to `opts.view_url` where it
-    /// is given. It fails, writing nothing, where the state and that line
-    /// alone are longer than the cap, with an error of
+    /// known gap, and a line says so, and that `hypercase report` writes
+    /// the whole report as an HTML page. It fails, writing nothing, where
+    /// the state and that line alone are longer than the cap, with an error of
     /// [`io::ErrorKind::Other`] that says so. The report is written in one
     /// write, and a writer's error is returned as it is.
     pub fn write_markdown(&self, w: &mut dyn Write, opts: &MarkdownOptions) -> io::Result<()> {
         let head = self.md_head(&opts.view_url);
+        if !opts.view_url.is_empty() {
+            return w.write_all(&md_end(&head));
+        }
         let sections = self.md_sections();
         let mut full = head.clone();
         for s in &sections {
@@ -95,21 +102,11 @@ impl Report {
         if fits(whole.len(), opts.max_bytes) {
             return w.write_all(&whole);
         }
-        let mut note = format!(
-            "The details stop here, to keep this comment within {} bytes.",
+        let note = format!(
+            "The details stop here, to keep this comment within {} bytes. `hypercase report` writes the whole report as an HTML page.\n",
             opts.max_bytes
         )
         .into_bytes();
-        if opts.view_url.is_empty() {
-            note.extend_from_slice(b" `hypercase report` writes the whole report as an HTML page.");
-        } else {
-            note.extend(cat(&[
-                b" The rest is in [the view of this change](",
-                &md_url(opts.view_url.as_bytes()),
-                b").",
-            ]));
-        }
-        note.push(b'\n');
         if !fits(head.len() + note.len(), opts.max_bytes) {
             return Err(io::Error::other(format!(
                 "the state and the line that says where the details stop take {} bytes, more than the {} the report is capped at",
@@ -143,8 +140,9 @@ impl Report {
         )
     }
 
-    /// The report's first lines: its title, its state, the link to the
-    /// view, where there is one, and the revisions. Go: mdHead.
+    /// The report's head: its title, its state, the line that says why it
+    /// shows no change, where it says so, the link to the view, where there
+    /// is one, and the revisions. Go: mdHead.
     fn md_head(&self, view_url: &str) -> Vec<u8> {
         let mut b = b"### hypercase report\n\n".to_vec();
         let mut parts: Vec<Vec<u8>> = Vec::new();

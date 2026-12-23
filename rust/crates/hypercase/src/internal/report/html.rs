@@ -14,6 +14,7 @@ use super::{
     Change, Cut, ExcerptLine, FileChange, Flaw, MAX_FILE_LINES, MAX_RANGE_LINES, OutputDescribed,
     Problem, RANGES_ONLY, RangeLine, Rank, Report, Text, class,
 };
+use crate::internal::brand::ICON_LINK;
 use crate::internal::{diff, registry};
 
 mod escape;
@@ -22,16 +23,17 @@ mod html_test;
 
 impl Report {
     /// Writes the report as one static HTML page, which loads nothing: its
-    /// style sheet is inline, and it has no scripts. It holds the problems the
-    /// report found, the corpus checks whose findings changed, the ranked
-    /// changes with each changed file's line diff, what changed in its reverse
-    /// map and the input lines it comes from, and each change's gap, labelled a
-    /// closed gap where the case's test passed and a misplaced gap where the
-    /// case ran nothing, or the known gap it closed, then the matrix of each
-    /// corpus at B, each input with the flaws it states, each known gap on the
-    /// case it marks, and each case marked where the run fails it or it is a
-    /// known gap, then the descriptions of what the registries declare. Where
-    /// the report read nothing at A ([`Report::unread`]), what it says of A
+    /// style sheet and its icon, hypercase's mark, are inline, and it has no
+    /// scripts. It holds the problems the report found, the corpus checks
+    /// whose findings changed, the ranked changes with each changed file's
+    /// line diff, what changed in its reverse map and the input lines it
+    /// comes from, and each change's gap, labelled a closed gap where the
+    /// case's test passed and a misplaced gap where the case ran nothing, or
+    /// the known gap it closed, then the matrix of each corpus at B, each
+    /// input with the flaws it states, each known gap on the case it marks,
+    /// and each case marked where the run fails it or it is a known gap,
+    /// then the descriptions of what the registries declare. Where the
+    /// report read nothing at A ([`Report::unread`]), what it says of A
     /// takes the changes' place. Text that names an issue links to it.
     ///
     /// Go's template writes the page to `w` as it runs; this writes it
@@ -50,7 +52,9 @@ impl Report {
         p.rcdata(a_name);
         p.lit(" to ");
         p.rcdata(self.b.name.as_bytes());
-        p.lit("</title>\n<style>");
+        p.lit("</title>\n");
+        p.lit(&ICON_LINK);
+        p.lit("\n<style>");
         p.lit(PAGE_STYLE);
         p.lit("</style>\n</head>\n<body>\n<header>\n<h1>hypercase report</h1>\n<p class=\"revs\"><span class=\"rev\">");
         p.html(a_name);

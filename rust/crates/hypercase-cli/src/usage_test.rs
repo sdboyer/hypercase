@@ -36,8 +36,8 @@ fn test_usage() {
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), module(&[])]);
     let (c0, c1) = (c[0].as_str(), c[1].as_str());
-    const USAGE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n";
-    const COBRA_USAGE: &str = "Usage:\n  hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n";
+    const USAGE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>\n";
+    const COBRA_USAGE: &str = "Usage:\n  hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>\n";
     let root = usage_of(&[]);
     let help = usage_of(&["help"]);
     // A line that names no command and asks for no help writes the usage
@@ -233,11 +233,12 @@ fn test_usage() {
 }
 
 /// Go: TestMarkdownUsage. --format takes html, text or markdown,
-/// --view-url and --max-bytes are given only with --format markdown,
-/// --max-bytes is above 0 and --view-url is an absolute http or https URL;
-/// each is a usage error otherwise, checked before the revisions are read.
-/// A cap too small for the state and the line saying where the details
-/// stop fails the report, writing nothing.
+/// --view-url and --max-bytes are given only with --format markdown, and
+/// never together, --max-bytes is above 0 and --view-url is an absolute
+/// http or https URL; each is a usage error otherwise, checked before the
+/// revisions are read. --max-bytes is refused beside --view-url even at its
+/// default. A cap too small for the state and the line saying where the
+/// details stop fails the report, writing nothing.
 #[test]
 fn test_markdown_usage() {
     let g = Repo::new();
@@ -248,8 +249,9 @@ fn test_markdown_usage() {
             module(&[("x", "An input.\n-- out/evaluate/outcome --\npassed\n")]),
         ],
     );
-    const USAGE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>";
+    const USAGE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>";
     const MARKDOWN_ONLY: &str = "hypercase report: --view-url and --max-bytes shape the Markdown report, and are given only with --format markdown.";
+    const NOT_TOGETHER: &str = "hypercase report: --view-url leaves the details out of the Markdown report, and --max-bytes caps them, so the two are not given together.";
     let table: &[(&[&str], &str)] = &[
         (
             &["--format", "md"],
@@ -269,6 +271,28 @@ fn test_markdown_usage() {
         (
             &["--format", "text", "--view-url", "https://example.com/v"],
             MARKDOWN_ONLY,
+        ),
+        (
+            &[
+                "--format",
+                "markdown",
+                "--view-url",
+                "https://example.com/v",
+                "--max-bytes",
+                "100",
+            ],
+            NOT_TOGETHER,
+        ),
+        (
+            &[
+                "--format",
+                "markdown",
+                "--max-bytes",
+                "60000",
+                "--view-url",
+                "https://example.com/v",
+            ],
+            NOT_TOGETHER,
         ),
         (
             &["--format", "markdown", "--max-bytes", "0"],
@@ -368,7 +392,7 @@ fn test_command_lines() {
     let report = usage_of(&["report"]);
     let strip = usage_of(&["strip"]);
     let help = usage_of(&["help"]);
-    const REPORT_USE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url] [--max-bytes n]] <a> <b>\n";
+    const REPORT_USE: &str = "usage: hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>\n";
     let table: Vec<(Vec<&str>, i32, String)> = vec![
         (
             vec!["-é"],
@@ -515,7 +539,7 @@ fn test_command_lines() {
 /// does --help before the command's name. The goldens record each
 /// command's.
 #[test]
-#[ignore = "catch-up: C15"]
+#[ignore = "catch-up: C9"]
 fn test_help() {
     let all: [&[&str]; 4] = [&[], &["report"], &["strip"], &["view"]];
     cases(all.into_iter().map(|words| {

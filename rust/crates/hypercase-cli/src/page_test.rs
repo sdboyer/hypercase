@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use hypercase::internal::brand::ICON_LINK;
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{Flaw, IssueLink, Perturbation, Registry, Type};
 use regex::Regex;
@@ -87,7 +88,8 @@ pub(crate) fn groups<'s>(re: &str, s: &'s str) -> Vec<&'s str> {
 }
 
 /// Go: TestPage. With no --format, the report is one HTML page on stdout,
-/// which loads nothing.
+/// which loads nothing: its one link is its icon, hypercase's mark as a data
+/// URL.
 #[test]
 fn test_page() {
     let (g, a, b) = sheets();
@@ -96,15 +98,18 @@ fn test_page() {
         page.starts_with("<!doctype html>\n") && page.ends_with("</html>\n"),
         "the page is not one HTML document:\n{page}"
     );
+    let n = page.matches(ICON_LINK.as_str()).count();
+    assert!(n == 1, "the page has its icon link {n} times, want once");
+    let rest = page.replacen(ICON_LINK.as_str(), "", 1);
     lacks(
         "the page",
-        &page,
+        &rest,
         &[
             "<script", "<link", "<img", "<iframe", "<object", "<embed", " src=", "@import", "url(",
         ],
     );
     let re = Regex::new(r#"href="([^"]*)""#).expect("a regexp");
-    for m in re.captures_iter(&page) {
+    for m in re.captures_iter(&rest) {
         assert!(
             m[1].starts_with("https://example.com/sheets/issues/"),
             "the page links to {}, which is no issue",
