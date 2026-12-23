@@ -896,8 +896,8 @@ func TestStripCorpusEntries(t *testing.T) {
 // corpus may be a file converter's product, so hypercase strip and the
 // report both take it as part of gone's case, as cases.Part has it. The
 // report places it in the case, and drops no section, and its problem is
-// that no registry names gone; strip --test gone/go removes it with the
-// case's outcome.
+// that no go registry claims a test named gone over it; strip --test
+// gone/go removes it with the case's outcome.
 func TestViaOfUnnamedTest(t *testing.T) {
 	t.Parallel()
 	files := module(map[string]string{"x": "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/gone/go/outcome --\npassed\n-- via/gone/go/sheet/A1 --\n1\n"})

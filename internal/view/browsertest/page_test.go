@@ -2384,7 +2384,7 @@ func TestStageWords(t *testing.T) {
 	} {
 		open(ctx, page, m, tt.input, tt.test)
 		if got := eval[[][2]string](t, ctx, rail); !slices.Equal(got, tt.want) {
-			t.Errorf("%s#%s's rail names its stages %q, want %q", tt.input, tt.test, got, tt.want)
+			t.Errorf("%s's rail names its stages %q, want %q", address(tt.input, tt.test), got, tt.want)
 		}
 	}
 
@@ -2405,6 +2405,6 @@ func TestStageWords(t *testing.T) {
 	open(ctx, page, m, "csv/wrapped", "evaluate")
 	outcome := eval[string](t, ctx, `(() => { const d = [...document.querySelectorAll('#case .dim')].find(x => x.querySelector('.lab').textContent === 'outcome'); return d ? d.querySelector('.val').textContent : ''; })()`)
 	if want := "stopped converting stopped at parse, so it ran nothing"; !strings.HasPrefix(outcome, want) {
-		t.Errorf("csv/wrapped#evaluate's outcome reads %q, want it to start %q", outcome, want)
+		t.Errorf("%s's outcome reads %q, want it to start %q", address("csv/wrapped", "evaluate"), outcome, want)
 	}
 }
