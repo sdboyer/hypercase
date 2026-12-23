@@ -10,7 +10,7 @@ use hypercase::internal::registry::{
 };
 use hypercase::toolchain::MANIFEST;
 
-use crate::main_test::mapped;
+use crate::main_test::{mapped, must_root};
 
 // The sheets fixture: a workspace whose corpus root is step09, with three
 // packages over it, as the walkthrough's sheets toy has, and the change of
@@ -163,7 +163,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             "step09/testdata/hypercase.json".to_owned(),
             registry(Registry {
                 update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
-                corpus_root: "step09".to_owned(),
+                corpus_root: must_root("step09"),
                 root_package: true,
                 codes: true,
                 positions: true,
@@ -190,7 +190,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             "step09/format/testdata/hypercase.json".to_owned(),
             registry(Registry {
                 update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
-                corpus_root: "step09".to_owned(),
+                corpus_root: must_root("step09"),
                 codes: true,
                 positions: true,
                 issue_links: links.clone(),
@@ -205,7 +205,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
             "step09/cli/testdata/hypercase.json".to_owned(),
             registry(Registry {
                 update_var: "SHEETS_UPDATE_GOLDEN".to_owned(),
-                corpus_root: "step09".to_owned(),
+                corpus_root: must_root("step09"),
                 codes: true,
                 positions: true,
                 issue_links: links,

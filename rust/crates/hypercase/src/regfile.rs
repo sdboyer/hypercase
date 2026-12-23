@@ -18,7 +18,7 @@ impl Runner {
     pub(crate) fn own_registry(&self) -> registry::Registry {
         let mut g = registry::Registry {
             update_var: self.update_var.clone(),
-            corpus_root: self.root_rel.clone(),
+            corpus_root: self.root.clone(),
             root_package: self.root_package,
             codes: self.hooks.codes.is_some(),
             positions: self.hooks.positions.is_some(),
@@ -159,7 +159,7 @@ impl Runner {
     /// beside it, left by a write that was cut short, fails every run. Go:
     /// checkRegistry.
     pub(crate) fn check_registry(&self, t: &mut NodeRun<'_>) {
-        let dir = jenny::fs::join(&[self.pkg_dir.as_str(), "testdata"]);
+        let dir = self.abs(&self.pkg.testdata());
         let entries = match osfs::read_dir(&dir) {
             Ok(entries) => entries,
             Err(err) => {
@@ -177,7 +177,7 @@ impl Runner {
                 ));
             }
         }
-        let p = jenny::fs::join(&[dir.as_str(), registry::NAME]);
+        let p = self.abs(&registry::path_of(&self.pkg));
         let want = self.own_registry().marshal();
         let got = match osfs::read_file(&p) {
             Ok(got) => Some(got),

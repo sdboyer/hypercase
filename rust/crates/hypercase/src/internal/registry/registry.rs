@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::error::Error as StdError;
 use std::fmt;
 
-use jenny::fs::{DirEntry, Fs, Step, walk_dir};
+use jenny::fs::Fs;
 use jenny::quote::quote;
 use serde::{Deserialize, Serialize};
 
@@ -13,8 +13,8 @@ use crate::archive::valid_name;
 use crate::internal::crosscheck;
 use crate::internal::json::{self, Encoder};
 use crate::internal::osfs;
-use crate::internal::root::has_workspace_table;
-use crate::toolchain::{IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, TEST_SOURCE, TESTS_DIR};
+use crate::internal::root::{self, CorpusRoot, Pkg, SkippedError, parse_corpus_root};
+use crate::toolchain::{MANIFEST, TEST_SOURCE, TESTS_DIR};
 
 // Each field's doc gives its JSON key, which Marshal writes and Parse
 // reads: the registry's bytes keep Go's keys, Go's key order (the order of
@@ -31,6 +31,33 @@ pub const FORMAT: i64 = 16;
 /// Name.
 pub const NAME: &str = "hypercase.json";
 
+/// The path of a package's registry, a slash path from the workspace root.
+/// Go: PathOf.
+pub fn path_of(p: &Pkg) -> String {
+    jenny::fs::join(&[&p.testdata(), NAME])
+}
+
+/// The path a registry file would have in the directory `e` refuses as a
+/// package's, a slash path from the root of the workspace `fsys` is, and
+/// whether a registry file is there, as [`find_fs`] tells one, or the
+/// error that keeps it from telling. No run writes such a file, and no
+/// reader reads it. Go: Stray.
+pub fn stray(fsys: &dyn Fs, e: &SkippedError) -> (String, Result<bool, jenny::Error>) {
+    let p = jenny::fs::join(&[&e.testdata(), NAME]);
+    let ok = is_file(fsys, &p);
+    (p, ok)
+}
+
+/// Whether `p`, a slash path in `fsys`, is a registry file: a regular
+/// file. Go: isFile.
+fn is_file(fsys: &dyn Fs, p: &str) -> Result<bool, jenny::Error> {
+    match fsys.stat(p) {
+        Ok(fi) => Ok(fi.mode().is_regular()),
+        Err(err) if err.is_not_exist() => Ok(false),
+        Err(err) => Err(err),
+    }
+}
+
 /// What one package registers.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
@@ -40,9 +67,9 @@ pub struct Registry {
     /// The project's update variable, so a tool can print the update
     /// command. JSON: `updateVar`.
     pub update_var: String,
-    /// The package's corpus root, as a slash path relative to the workspace
-    /// root: `.` for the workspace root itself. JSON: `corpusRoot`.
-    pub corpus_root: String,
+    /// The package's corpus root, relative to the workspace root: `.` for
+    /// the workspace root itself. JSON: `corpusRoot`.
+    pub corpus_root: CorpusRoot,
     /// The package runs the root-package check for its corpus root. JSON:
     /// `rootPackage`.
     pub root_package: bool,
@@ -550,19 +577,14 @@ fn not_a_registry(err: serde_json::Error) -> jenny::Error {
     jenny::Error::wrap(format!("it is not a registry: {err}"), err)
 }
 
-/// What Parse and ParseAny read of a registry first, its format. Go: the
-/// anonymous struct of their `head`.
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct FormatHead {
-    format: i64,
-}
-
-/// The format of the registry `data`, decoded as Go's Parse and ParseAny
-/// decode their `head`.
-fn head_format(data: &[u8]) -> Result<i64, jenny::Error> {
-    let head: FormatHead = serde_json::from_slice(data).map_err(not_a_registry)?;
-    Ok(head.format)
+/// The corpus root `s` that a registry names, or, where
+/// [`parse_corpus_root`] refuses it, why the registry is none. Go: the
+/// refusal that decoding a Registry gives, through CorpusRoot's
+/// UnmarshalText, which [`decode`] reads here only once this has accepted
+/// the corpus root, so the refusal carries no position in the JSON.
+fn named_root(s: &str) -> Result<CorpusRoot, jenny::Error> {
+    parse_corpus_root(s)
+        .map_err(|err| jenny::Error::wrap(format!("it is not a registry: {err}"), err))
 }
 
 /// Parses a registry. One of another format version is a [`FormatError`].
@@ -575,13 +597,15 @@ fn head_format(data: &[u8]) -> Result<i64, jenny::Error> {
 /// declaration records one of the statements of inputs, in a place
 /// registration admits it; it lists its corpus checks, an empty list for
 /// none, each under a name of its own; and it records whether each suite
-/// has a probe.
+/// has a probe. One that names no corpus root, or names one that
+/// [`parse_corpus_root`] refuses, is refused as no registry.
 ///
 /// What doesn't decode as a registry is refused with serde_json's text
 /// after `it is not a registry: `, such as ``it is not a registry: unknown
 /// field `nope`, expected one of …``, where Go's is encoding/json's.
 pub fn parse(data: &[u8]) -> Result<Registry, jenny::Error> {
-    let format = head_format(data)?;
+    let head: AnyHead = serde_json::from_slice(data).map_err(not_a_registry)?;
+    let format = head.format;
     if format < 1 {
         return Err(jenny::Error::new(
             "it is not a registry: it holds no format version",
@@ -590,7 +614,15 @@ pub fn parse(data: &[u8]) -> Result<Registry, jenny::Error> {
     if format != FORMAT {
         return Err(format_error(format));
     }
+    if let Some(root) = &head.corpus_root {
+        named_root(root)?;
+    }
     let r = decode(data)?;
+    if r.corpus_root == CorpusRoot::default() {
+        return Err(jenny::Error::new(
+            "it is not a registry: it names no corpus root",
+        ));
+    }
     r.check()?;
     Ok(r)
 }
@@ -1105,7 +1137,8 @@ pub const OLDEST: i64 = 16;
 /// as a tool reads the registries that other revisions committed. One of an
 /// older format is given in today's form, with its own format, and is
 /// refused as no registry if it holds a key a later format added. One that
-/// names no corpus root is refused as no registry, as [`peek`] refuses it.
+/// names no corpus root, or names one that [`parse_corpus_root`] refuses,
+/// is refused as no registry, as [`peek`] refuses it.
 /// It refuses what [`parse`] refuses of what a registry records: each of
 /// parse's checks applies. A format older than [`OLDEST`] or newer than
 /// [`FORMAT`] is a [`FormatError`].
@@ -1120,11 +1153,11 @@ pub fn parse_any(data: &[u8]) -> Result<Registry, jenny::Error> {
     if !(OLDEST..=FORMAT).contains(&format) {
         return Err(format_error(format));
     }
-    if head.corpus_root.is_none() {
+    let Some(root) = &head.corpus_root else {
         return Err(jenny::Error::new(
             "it is not a registry: it names no corpus root",
         ));
-    }
+    };
     let p: Presence = serde_json::from_slice(data).map_err(not_a_registry)?;
     for a in ADDED {
         if format < a.format && (a.holds)(&p) {
@@ -1134,14 +1167,16 @@ pub fn parse_any(data: &[u8]) -> Result<Registry, jenny::Error> {
             )));
         }
     }
+    named_root(root)?;
     let r = decode(data)?;
     r.check()?;
     Ok(r)
 }
 
-/// What [`parse_any`] reads of a registry first: its format, and whether it
-/// names a corpus root, which it doesn't where the key is absent or null.
-/// Go: the anonymous struct of ParseAny's `head`.
+/// What [`parse`] and [`parse_any`] read of a registry first: its format,
+/// and the corpus root it names, which it names none of where the key is
+/// absent or null. Go: the anonymous struct of ParseAny's `head`, and of
+/// Parse's, which reads the format alone.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct AnyHead {
@@ -1196,7 +1231,7 @@ pub struct Head {
     /// JSON: `format`.
     pub format: i64,
     /// JSON: `corpusRoot`.
-    pub corpus_root: String,
+    pub corpus_root: CorpusRoot,
     /// JSON: `rootPackage`.
     pub root_package: bool,
     /// The project's update variable. It is empty for a registry that holds
@@ -1205,24 +1240,33 @@ pub struct Head {
 }
 
 /// Reads a registry's head, whatever its format, so a reader can tell
-/// which corpus root a registry is of before it can read the rest. A
-/// registry of a newer format that names no corpus root is a
-/// [`FormatError`].
+/// which corpus root a registry is of before it can read the rest. One
+/// that names no corpus root, or names one that [`parse_corpus_root`]
+/// refuses, is refused as no registry, but one of a newer format is a
+/// [`FormatError`], since its format may record the corpus root otherwise.
 pub fn peek(data: &[u8]) -> Result<Head, jenny::Error> {
     let h: PeekHead = serde_json::from_slice(data).map_err(not_a_registry)?;
     let format = h.format;
-    match h.corpus_root {
-        None if format > FORMAT => Err(format_error(format)),
-        None => Err(jenny::Error::new(
-            "it is not a registry: it names no corpus root",
-        )),
-        Some(corpus_root) => Ok(Head {
-            format,
-            corpus_root,
-            root_package: h.root_package,
-            update_var: h.update_var,
-        }),
-    }
+    let root = match h.corpus_root {
+        None if format > FORMAT => return Err(format_error(format)),
+        None => {
+            return Err(jenny::Error::new(
+                "it is not a registry: it names no corpus root",
+            ));
+        }
+        Some(root) => root,
+    };
+    let corpus_root = match named_root(&root) {
+        Err(_) if format > FORMAT => return Err(format_error(format)),
+        Err(err) => return Err(err),
+        Ok(c) => c,
+    };
+    Ok(Head {
+        format,
+        corpus_root,
+        root_package: h.root_package,
+        update_var: h.update_var,
+    })
 }
 
 /// What [`peek`] reads of a registry. Go: the anonymous struct of Peek's
@@ -1237,32 +1281,30 @@ struct PeekHead {
 }
 
 /// A registry file under a workspace root.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Found {
     /// The registry file.
     pub path: String,
     /// The directory of the package it belongs to.
     pub pkg: String,
+    /// That package, from the workspace root.
+    pub package: Pkg,
 }
 
-/// The registries under a workspace root, sorted by path, and the walk's error,
-/// which ends it. It looks in every directory under the root that a package may
-/// be in, whether or not one is, except those its package walk skips: those
-/// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, those whose names
-/// start with one of [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES),
-/// and nested workspaces. Go: Find, which returns what it found before an error
+/// The registries under a workspace root, sorted by path, and the walk's
+/// error, which ends it: one at the registry's path, [`path_of`], of each
+/// package directory [`root::packages`] gives, whether or not the package
+/// has a manifest. Go: Find, which returns what it found before an error
 /// with the error.
 pub fn find(workspace_root: &str) -> (Vec<Found>, Option<jenny::Error>) {
     let (pkgs, err) = find_fs(&osfs::dir_fs(workspace_root));
     let found = pkgs
-        .iter()
-        .map(|p| {
+        .into_iter()
+        .map(|p| Found {
             // Go's filepath.FromSlash, the identity on Unix.
-            let dir = jenny::fs::join(&[workspace_root, p.as_str()]);
-            Found {
-                path: jenny::fs::join(&[dir.as_str(), "testdata", NAME]),
-                pkg: dir,
-            }
+            path: jenny::fs::join(&[workspace_root, &path_of(&p)]),
+            pkg: jenny::fs::join(&[workspace_root, p.dir()]),
+            package: p,
         })
         .collect();
     (found, err)
@@ -1271,8 +1313,9 @@ pub fn find(workspace_root: &str) -> (Vec<Found>, Option<jenny::Error>) {
 /// Whether `dir` is a package with tests: it holds a
 /// [`MANIFEST`](crate::toolchain::MANIFEST), and its
 /// [`TESTS_DIR`](crate::toolchain::TESTS_DIR) holds a file whose name ends in
-/// [`TEST_SOURCE`](crate::toolchain::TEST_SOURCE). A registry in a package with
-/// no tests records what no test runs. Go: HasTestFile.
+/// [`TEST_SOURCE`](crate::toolchain::TEST_SOURCE), and isn't one the
+/// toolchain ignores, by [`root::ignored`]. A registry in a package with no
+/// tests records what no test runs. Go: HasTestFile.
 pub fn has_test_file(dir: &str) -> bool {
     let manifest = jenny::fs::join(&[dir, MANIFEST.rust]);
     if !osfs::stat(&manifest).is_ok_and(|fi| fi.mode().is_regular()) {
@@ -1283,59 +1326,24 @@ pub fn has_test_file(dir: &str) -> bool {
     };
     entries.iter().any(|e| {
         let name = e.name();
-        !e.is_dir() && name.ends_with(TEST_SOURCE.rust) && !ignored_name(name)
+        !e.is_dir() && name.ends_with(TEST_SOURCE.rust) && !root::ignored(name)
     })
 }
 
-/// Whether a name starts with one of
-/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES).
-fn ignored_name(name: &str) -> bool {
-    IGNORED_PREFIXES.rust.iter().any(|p| name.starts_with(p))
-}
-
 /// [`find`] over a file system whose root is the workspace root, such as a
-/// revision's tree. It returns the directory of each registry's package, as a
-/// slash path: `.` for the workspace root, and the walk's error. Go: FindFS.
-pub fn find_fs(fsys: &dyn Fs) -> (Vec<String>, Option<jenny::Error>) {
+/// revision's tree. It returns each registry's package, and the walk's
+/// error. Go: FindFS.
+pub fn find_fs(fsys: &dyn Fs) -> (Vec<Pkg>, Option<jenny::Error>) {
+    let (all, walk_err) = root::packages(fsys);
     let mut pkgs = Vec::new();
-    let mut visit = |p: &str, d: Option<&DirEntry>, err: Option<jenny::Error>| {
-        if let Some(err) = err {
-            return Err(err);
+    for p in all {
+        match is_file(fsys, &path_of(&p)) {
+            Ok(true) => pkgs.push(p),
+            Ok(false) => {}
+            Err(err) => return (pkgs, Some(err)),
         }
-        let d = d.expect("an entry the walk read");
-        if !d.is_dir() {
-            return Ok(Step::Continue);
-        }
-        if p != "." {
-            let name = d.name();
-            if IGNORED_DIRS.rust.contains(&name) || ignored_name(name) {
-                return Ok(Step::SkipDir);
-            }
-            if nested_workspace(fsys, p) {
-                return Ok(Step::SkipDir);
-            }
-        }
-        let reg = jenny::fs::join(&[p, "testdata", NAME]);
-        match fsys.stat(&reg) {
-            Ok(fi) if fi.mode().is_regular() => pkgs.push(p.to_owned()),
-            Ok(_) => {}
-            Err(err) if !err.is_not_exist() => return Err(err),
-            Err(_) => {}
-        }
-        Ok(Step::Continue)
-    };
-    let err = walk_dir(fsys, ".", &mut visit).err();
-    (pkgs, err)
-}
-
-/// Whether the directory `p` of `fsys` is the root of a nested workspace:
-/// its manifest reads, with a workspace table, as
-/// [`toolchain::MANIFEST`](crate::toolchain::MANIFEST) describes it. Go:
-/// whether fs.Stat finds the directory's go.mod, as every go.mod is a
-/// module's root.
-fn nested_workspace(fsys: &dyn Fs, p: &str) -> bool {
-    fsys.read_file(&jenny::fs::join(&[p, MANIFEST.rust]))
-        .is_ok_and(|data| has_workspace_table(&data))
+    }
+    (pkgs, walk_err)
 }
 
 #[cfg(test)]

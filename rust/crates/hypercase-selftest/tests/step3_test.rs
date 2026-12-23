@@ -976,29 +976,3 @@ fn test_registration_refusals() {
         s.done();
     });
 }
-
-#[test]
-#[ignore = "catch-up: C11"]
-fn test_fixtures_are_never_corpora() {
-    // A fixture fails on purpose, so it sits under
-    // testdata/fixtures/<fixture>/, never directly in a directory under
-    // testdata/, where a run reads archives.
-    let testdata = hypercase_selftest::go_tree().join("testdata");
-    let mut bad = Vec::new();
-    for e in std::fs::read_dir(&testdata).expect("the Go tree's testdata/") {
-        let e = e.expect("an entry");
-        if !e.file_type().expect("a file type").is_dir() {
-            continue;
-        }
-        for f in std::fs::read_dir(e.path()).expect("a directory") {
-            let p = f.expect("an entry").path();
-            if p.extension().is_some_and(|x| x == "txtar") {
-                bad.push(format!(
-                    "{} is an archive directly in a directory under testdata/; move it under testdata/fixtures/<fixture>/",
-                    p.display()
-                ));
-            }
-        }
-    }
-    assert!(bad.is_empty(), "{}", bad.join("\n"));
-}

@@ -6,11 +6,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use jenny::quote::quote;
 
 use crate::archive::{
-    Archive, CheckedArchive, InputKind, LOCK_FILE, NAME_RULE, hand_written, modify, split_input,
-    valid_name,
+    Archive, CheckedArchive, InputKind, NAME_RULE, hand_written, modify, split_input, valid_name,
 };
 use crate::internal::cases::{self, Case};
-use crate::internal::walk;
+use crate::internal::{root, walk};
 
 /// Which update-written sections [`archive`] removes. The default Selection
 /// is every one, but those of cases a gap marks.
@@ -287,8 +286,8 @@ fn checked_form(a: &Archive) -> Result<CheckedArchive, jenny::Error> {
 
 /// The corpus root's lock file, which every update under the root takes
 /// around each read-modify-write of an archive.
-fn lock_path(root: &str) -> String {
-    jenny::fs::join(&[root, "testdata", LOCK_FILE])
+fn lock_path(dir: &str) -> String {
+    root::lock_in(dir)
 }
 
 /// Why `path` is no archive of the corpus root, if it isn't one: a file of

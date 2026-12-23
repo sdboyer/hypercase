@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use super::links::Linker;
 use super::load::{Found, Revision, Snapshot, path_join};
 use super::{Problem, Text};
-use crate::archive::CHECKS_DIR;
 use crate::internal::{bytepath, diff};
 
 /// What changed in one corpus check's findings between the revisions.
@@ -65,12 +64,8 @@ impl Snapshot {
         regs: &[Found],
     ) -> Result<(), jenny::Error> {
         for f in regs {
-            let pkg = bytepath::dir(&bytepath::dir(f.path.as_bytes()));
-            let dir = bytepath::join(&[&pkg, b"testdata", CHECKS_DIR.as_bytes()]);
-            // The registry's path is UTF-8, and so are the paths under it.
-            let pkg = String::from_utf8(pkg).expect("a registry's path is UTF-8");
-            let dir = String::from_utf8(dir).expect("a registry's path is UTF-8");
-            let entries = match tree.read_dir(&dir) {
+            let (pkg, dir) = (&f.pkg, &f.findings);
+            let entries = match tree.read_dir(dir) {
                 Ok(entries) => entries,
                 Err(err) if err.is_not_exist() => Vec::new(),
                 Err(err) => {
@@ -151,7 +146,7 @@ impl Snapshot {
                 });
                 if !irregular.contains(&c.name) {
                     problem(
-                        path_join(&[&dir, &format!("{}.txt", c.name)]),
+                        path_join(&[dir, &format!("{}.txt", c.name)]),
                         format!(
                             "{} lists the corpus check {}, and the package has no findings file for it, which an update writes for each check it lists. So the {} shows {} here.",
                             f.path,
@@ -163,7 +158,7 @@ impl Snapshot {
                 }
             }
             for name in files {
-                let p = path_join(&[&dir, &format!("{name}.txt")]);
+                let p = path_join(&[dir, &format!("{name}.txt")]);
                 let k = CheckKey {
                     pkg: pkg.clone(),
                     name,

@@ -159,6 +159,7 @@
 . TestRegistry C9
 . TestRenderError C9
 . TestRootCheckArchives C13
+. TestRootCheckBadCorpusRoot C9
 . TestRootCheckConverterOwnerUntested C16
 . TestRootCheckConverterSuiteName C9
 . TestRootCheckConverterSuiteNameMany C12
@@ -182,6 +183,7 @@
 . TestRootCheckUsedPath C9
 . TestRootCheckViaMarked C9
 . TestRunCantSkip form
+. TestRunPackageOwnModule C9
 . TestRunSelectsOneCase C9
 . TestSameViewUnownedPerturbation C12
 . TestSectionOrder C9

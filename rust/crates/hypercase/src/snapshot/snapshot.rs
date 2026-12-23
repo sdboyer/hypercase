@@ -8,12 +8,12 @@ use jenny::fs::{FileMode, Fs, valid_path};
 use jenny::quote::quote;
 
 use crate::archive::{
-    self, Archive, CHECKS_DIR, CheckedArchive, DECLINED, IN, InputKind, LOCK_FILE, NAME_RULE,
-    PARAMS_TREE, PERTURBATION, Problem, Section, TreeError, VARIANT, VariantInput, View, holds,
-    holds_name, placed, valid_name,
+    self, Archive, CHECKS_DIR, CheckedArchive, DECLINED, IN, InputKind, NAME_RULE, PARAMS_TREE,
+    PERTURBATION, Problem, Section, TreeError, VARIANT, VariantInput, View, holds, holds_name,
+    placed, valid_name,
 };
 use crate::decl::{CorpusType, Project, Type, new_corpus};
-use crate::internal::{hooks, osfs, registry, walk};
+use crate::internal::{hooks, osfs, registry, root as introot, walk};
 use crate::root::Corpus;
 use crate::toolchain::{ROOT, TEST_COMMAND, TEST_FILE};
 
@@ -234,7 +234,7 @@ pub fn create<T: CorpusType>(
             "the sections for the input {name} can't be written: {err}.\nFix the section, or leave it out."
         ))
     })?;
-    let corpus_dir = jenny::fs::join(&[dir.as_str(), "testdata", typ.dir.as_str()]);
+    let corpus_dir = under(c, &c.corpus_root().corpus(typ.dir.as_str()));
     if let Err(err) = osfs::mkdir_all(&corpus_dir, FileMode(0o755)) {
         return Err(jenny::Error::new(format!(
             "creating {corpus_dir}: {err}.\nFix what stopped it, and create the input again."
@@ -244,8 +244,8 @@ pub fn create<T: CorpusType>(
     if let Some(after_mkdir) = after_mkdir {
         after_mkdir(&corpus_dir);
     }
-    let file = jenny::fs::join(&[corpus_dir.as_str(), &format!("{name}.txtar")]);
-    if let Err(err) = archive::create_file(&lock_path(&dir), &file, &data) {
+    let file = under(c, &c.corpus_root().archive(typ.dir.as_str(), name));
+    if let Err(err) = archive::create_file(&lock_path(c), &file, &data) {
         if err.is_exist() {
             return Err(jenny::Error::new(format!(
                 "{file} exists, and Create never replaces an input.\nName the new input otherwise, or remove the archive first."
@@ -258,10 +258,16 @@ pub fn create<T: CorpusType>(
     Ok(file)
 }
 
-/// The path of the lock of the corpus root `dir`, which [`create`],
+/// The path of the lock of the corpus root `c`, which [`create`],
 /// [`rewrite_inputs`] and every update take.
-fn lock_path(dir: &str) -> String {
-    jenny::fs::join(&[dir, "testdata", LOCK_FILE])
+fn lock_path(c: &Corpus) -> String {
+    under(c, &c.corpus_root().lock())
+}
+
+/// `rel`, a slash path from `c`'s workspace root, on disk.
+fn under(c: &Corpus, rel: &str) -> String {
+    // Go's filepath.FromSlash, the identity on Unix.
+    jenny::fs::join(&[c.workspace(), rel])
 }
 
 /// Refuses a corpus root that no registry under its workspace root, in a
@@ -339,9 +345,9 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
         let tested = registry::has_test_file(&f.pkg);
         let h = registry::peek(&data).map_err(|err| unreadable(&reg, tested, &err))?;
         if tested {
-            roots.insert(h.corpus_root.clone());
+            roots.insert(h.corpus_root.as_str().to_owned());
         }
-        if h.corpus_root != c.rel() {
+        if h.corpus_root != *c.corpus_root() {
             continue;
         }
         let g = registry::parse(&data).map_err(|err| unreadable(&reg, tested, &err))?;
@@ -359,9 +365,8 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
         }
     }
     // Names a corpus directory as the root-package check's refusal of an
-    // undeclared directory does, by its path from the workspace root. Go:
-    // path.Join, which is filepath.Join on unix.
-    let dir_path = |d: &str| format!("{}/", jenny::fs::join(&[c.rel(), "testdata", d]));
+    // undeclared directory does, by its path from the workspace root.
+    let dir_path = |d: &str| format!("{}/", c.corpus_root().corpus(d));
     let mut tested_declare = "the registries in packages with tests declare none".to_owned();
     if !declared.is_empty() {
         let ds: Vec<String> = declared.iter().map(|d| dir_path(d)).collect();
@@ -522,9 +527,9 @@ fn check_path(path: &str) -> Result<String, jenny::Error> {
     let parts: Vec<&str> = slashed.split('/').collect();
     let n = parts.len();
     let mut rel = parts[n - 1].to_owned();
-    if n >= 3 && parts[n - 3] == "testdata" {
+    if n >= 3 && introot::is_testdata(parts[n - 3]) {
         rel = parts[n - 3..].join("/");
-    } else if let Some(i) = parts.iter().rposition(|&p| p == "testdata") {
+    } else if let Some(i) = parts.iter().rposition(|&p| introot::is_testdata(p)) {
         rel = parts[i..].join("/");
     }
     if let Some(e) = walk::archive_path(&rel) {
@@ -786,8 +791,7 @@ pub fn rewrite_inputs(
             )));
         }
     }
-    let dir = c.dir();
-    check_under(&dir, path)?;
+    check_under(c, path)?;
     let prefix = if variant.is_empty() {
         String::new()
     } else {
@@ -800,7 +804,7 @@ pub fn rewrite_inputs(
         refused = Some(err.clone());
         Err(err)
     };
-    let err = archive::modify(&lock_path(&dir), path, |current, read| {
+    let err = archive::modify(&lock_path(c), path, |current, read| {
         let checked = match current.check() {
             Ok(checked) => checked,
             Err(ps) => return refuse(form_error(path, &ps)),
@@ -847,16 +851,17 @@ pub fn rewrite_inputs(
 }
 
 /// Refuses an archive that isn't in a corpus directory of the corpus root
-/// `dir`, `dir/testdata/<corpus>/`, since `dir`'s lock covers no other, and
-/// a path where no archive can be read.
-fn check_under(dir: &str, path: &str) -> Result<(), jenny::Error> {
+/// `c`, `testdata/<corpus>/` under it, since `c`'s lock covers no other,
+/// and a path where no archive can be read.
+fn check_under(c: &Corpus, path: &str) -> Result<(), jenny::Error> {
     let abs = check_path(path)?;
     if !same_file(
-        &jenny::fs::join(&[dir, "testdata"]),
+        &under(c, &c.corpus_root().testdata()),
         &jenny::fs::dir(&jenny::fs::dir(&abs)),
     ) {
         return Err(jenny::Error::new(format!(
-            "{path} isn't in a corpus's directory under {dir}, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under."
+            "{path} isn't in a corpus's directory under {}, testdata/<dir>/, so the corpus root's lock doesn't cover it.\nPass the corpus root the archive is under.",
+            c.dir()
         )));
     }
     match osfs::stat(&abs) {

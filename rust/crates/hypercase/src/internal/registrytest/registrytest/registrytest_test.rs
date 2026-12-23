@@ -62,6 +62,20 @@ struct Entry {
     uintptr: usize,
     f32: f32,
     f64: f64,
+    text: Text,
+}
+
+/// Go: TestKeyPaths' text, a value encoding/json reads and writes as text,
+/// whose field is unexported. Here its encoding is a string, whatever its
+/// fields.
+struct Text {
+    s: String,
+}
+
+impl Serialize for Text {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.s)
+    }
 }
 
 impl Populated for Entry {
@@ -89,6 +103,7 @@ impl Populated for Entry {
             uintptr: 1,
             f32: 1.0,
             f64: 1.0,
+            text: Text { s: "x".to_owned() },
         }
     }
 }
@@ -96,6 +111,7 @@ impl Populated for Entry {
 /// TestKeyPaths: KeyPaths reads each key as the encoding writes it,
 /// through nested structs, pointers, lists and maps. A map of empty structs
 /// holds its key, and a number of each kind holds one.
+/// A value the encoding writes as a string, whatever its fields, is one key.
 ///
 /// Go's test also checks that KeyPaths reads an embedded struct's keys
 /// among its parent's, a field with no tag, or a tag of only options, by
@@ -108,7 +124,7 @@ fn test_key_paths() {
     let want = [
         "-", "Opts", "Plain", "count", "e", "f32", "f64", "i16", "i32", "i64", "i8", "list",
         "list[].a", "map", "map.*", "map.*.a", "nested", "nested.a", "ptr", "ptr.a", "set",
-        "set.*", "u", "u16", "u32", "u64", "u8", "uintptr",
+        "set.*", "text", "u", "u16", "u32", "u64", "u8", "uintptr",
     ];
     assert_eq!(key_paths::<Entry>(), want, "KeyPaths");
 }

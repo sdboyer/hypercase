@@ -7,6 +7,7 @@ use std::fmt;
 use jenny::fs::{DirEntry, FileInfo, FileMode, Fs, Invalid, PathError, valid_path};
 
 use super::findings::CheckKey;
+use super::report::Located;
 use super::{Problem, Rev};
 use crate::archive::{
     self, Archive, DECLINED, DELETE, FAILURE_FILE, FLAWS, GAPS, IN, InputKind, OUT, OUTCOME_FILE,
@@ -34,6 +35,7 @@ pub(super) struct Snapshot {
     /// The corpus root, as a slash path from the top of the repository. It
     /// is bytes, as git gives the names of the directories it is under.
     pub(super) root: Vec<u8>,
+    pub(super) loc: Located,
     pub(super) links: Vec<IssueLink>,
     /// The registries that give each link pattern, by path.
     pub(super) link_regs: BTreeMap<String, Vec<String>>,
@@ -390,11 +392,15 @@ pub(super) struct Verdict {
     pub(super) misplaced: bool,
 }
 
-/// One of the corpus root's registries, as a revision commits it. Go:
-/// found.
+/// One of the corpus root's registries, as a revision commits it. Its paths
+/// are from the top of the repository. Go: found.
 pub(super) struct Found {
-    /// From the top of the repository.
+    /// The registry.
     pub(super) path: String,
+    /// Its package's directory.
+    pub(super) pkg: String,
+    /// Its package's findings directory.
+    pub(super) findings: String,
     pub(super) reg: Registry,
 }
 
@@ -644,18 +650,14 @@ impl Fs for SubTree<'_> {
 /// [`UnreadRegistry`], but only once it has read the rest, so a registry
 /// it refuses for any other reason is refused so, whatever their order.
 /// Another corpus root's registry it leaves unread, whatever its format.
-/// `module` is the workspace root and `root` the corpus root, as slash
-/// paths from the top of the repository. Go: readRegistries, whose module
-/// is a Go module.
+/// Go: readRegistries, whose module is a Go module.
 pub(super) fn read_registries(
     cmd: &str,
     rev: &Rev,
     tree: &dyn SubFs,
-    module: &[u8],
-    root: &[u8],
+    loc: &Located,
 ) -> Result<Vec<Found>, jenny::Error> {
-    let sub = sub(tree, module)?;
-    let module = std::str::from_utf8(module).expect("a subtree's directory is UTF-8");
+    let sub = sub(tree, loc.module.as_bytes())?;
     let (pkgs, err) = registry::find_fs(sub.as_fs());
     if let Some(err) = err {
         return Err(jenny::Error::wrap(
@@ -663,17 +665,16 @@ pub(super) fn read_registries(
             err,
         ));
     }
-    let rel = rel_to(module.as_bytes(), root);
     let mut out = Vec::new();
     let mut unread: Option<UnreadRegistry> = None;
     for pkg in pkgs {
-        let p = path_join(&[module, &pkg, "testdata", registry::NAME]);
+        let p = loc.at(&registry::path_of(&pkg));
         let data = Fs::read_file(tree, &p).map_err(|err| {
             jenny::Error::wrap(format!("reading {p} at {}: {err}", rev.name), err)
         })?;
         let head = registry::peek(&data);
         if let Ok(h) = &head
-            && h.corpus_root.as_bytes() != rel
+            && h.corpus_root != loc.root
         {
             continue;
         }
@@ -691,7 +692,12 @@ pub(super) fn read_registries(
             // What it can't tell of its head is why it is refused.
             (Err(perr), _) => return Err(unreadable(cmd, &p, rev, perr)),
             (Ok(_), Err(err)) => return Err(unreadable(cmd, &p, rev, err)),
-            (Ok(_), Ok(g)) => out.push(Found { path: p, reg: g }),
+            (Ok(_), Ok(g)) => out.push(Found {
+                path: p,
+                pkg: loc.at(pkg.dir()),
+                findings: loc.at(&pkg.findings()),
+                reg: g,
+            }),
         }
     }
     if let Some(u) = unread {
@@ -779,21 +785,21 @@ pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, err: jenny::Error) -> je
 /// Reads the corpus root at a revision, from the registries that record
 /// it, for `cmd`, the command, which compares the revision with another
 /// where `compares` says so: every archive in the corpora they declare,
-/// and each of their packages' findings files. `root` is the corpus root,
-/// as a slash path from the top of the repository. Go: load.
+/// and each of their packages' findings files. Go: load.
 pub(super) fn load(
     cmd: &'static str,
     compares: bool,
     rev: &Rev,
     tree: &dyn Revision,
-    root: &[u8],
+    loc: &Located,
     regs: &[Found],
 ) -> Result<Snapshot, jenny::Error> {
     let mut s = Snapshot {
         cmd,
         compares,
         rev: rev.clone(),
-        root: root.to_vec(),
+        root: loc.path.clone(),
+        loc: loc.clone(),
         links: Vec::new(),
         link_regs: BTreeMap::new(),
         types: BTreeMap::new(),
@@ -932,7 +938,7 @@ pub(super) fn load(
         s.problem("", msg);
     }
     for corpus in &declared {
-        let dir = bytepath::join(&[root, b"testdata", corpus.as_bytes()]);
+        let dir = loc.at(&loc.root.corpus(corpus)).into_bytes();
         let entries = match fs_name("readdir", &dir).and_then(|d| tree.read_dir(d)) {
             Err(err) if err.is_not_exist() => continue, // a declared directory that doesn't exist yet
             Err(err) => {
@@ -1572,11 +1578,11 @@ impl Snapshot {
             } else {
                 "1 case".to_owned()
             };
-            let dir = bytepath::join(&[&self.root, b"testdata", corpus.as_bytes()]);
+            let dir = self.loc.at(&self.loc.root.corpus(&corpus));
             let msg = format!(
                 "the directory holds {cases} of the test {test}, and no registry claims a test of that name over it."
             );
-            self.problem(&format!("{}/", String::from_utf8_lossy(&dir)), msg);
+            self.problem(&format!("{dir}/"), msg);
         }
     }
 

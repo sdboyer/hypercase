@@ -2991,8 +2991,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{err}: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the workspace it lies in, so none of them would find the package's registry. Move the corpus root out of the workspace at {}, or move the package into that workspace.",
+                "a corpus root inside a workspace nested in the package's",
+            ),
+            (
+                "error",
                 "finding the workspace root: {}",
                 "the workspace root, which can't be found",
+            ),
+            (
+                "error",
+                "{err}, and the report, the view, hypercase strip and the root-package check read registries only where cargo test --workspace looks, so none of them would find the package's registry. The run writes nothing. Move the package to a directory cargo test --workspace looks in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.",
+                "a package in a directory cargo test --workspace skips",
             ),
             (
                 "error",

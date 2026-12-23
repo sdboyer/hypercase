@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::super::html::diff_line;
 use super::super::load::{Found, load};
-use super::super::report::Rev;
+use super::super::report::{Located, Rev};
 use super::super::view::{VIEW_COMMAND, new_model};
 use super::super::{FileChange, RANGES_ONLY, Rank};
 use super::{view_changes, view_file};
@@ -99,8 +99,15 @@ fn at(regs: &[Found], name: &str, negative: &str, findings: &str) -> super::supe
         name: name.to_owned(),
         ..Rev::default()
     };
-    load(VIEW_COMMAND, true, &rev, &View::new(files), b".", regs)
-        .unwrap_or_else(|err| panic!("{err}"))
+    load(
+        VIEW_COMMAND,
+        true,
+        &rev,
+        &View::new(files),
+        &Located::at_workspace_root(),
+        regs,
+    )
+    .unwrap_or_else(|err| panic!("{err}"))
 }
 
 /// A segment of text, linked to the URL, or to none where it is empty.
@@ -159,6 +166,8 @@ fn test_view_changes() {
     };
     let regs = [Found {
         path: "testdata/hypercase.json".to_owned(),
+        pkg: ".".to_owned(),
+        findings: "testdata/checks".to_owned(),
         reg,
     }];
     let a = at(
@@ -325,6 +334,8 @@ fn test_view_compares() {
     };
     let regs = [Found {
         path: "testdata/hypercase.json".to_owned(),
+        pkg: ".".to_owned(),
+        findings: "testdata/checks".to_owned(),
         reg,
     }];
     let tree = View::new(BTreeMap::from([(
@@ -351,8 +362,15 @@ fn test_view_compares() {
             name: "a".to_owned(),
             ..Rev::default()
         };
-        let s = load(VIEW_COMMAND, compares, &rev, &tree, b".", &regs)
-            .unwrap_or_else(|err| panic!("{err}"));
+        let s = load(
+            VIEW_COMMAND,
+            compares,
+            &rev,
+            &tree,
+            &Located::at_workspace_root(),
+            &regs,
+        )
+        .unwrap_or_else(|err| panic!("{err}"));
         let msgs: Vec<&str> = s.problems.iter().map(|p| p.msg.as_str()).collect();
         for w in want {
             assert!(

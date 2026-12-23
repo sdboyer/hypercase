@@ -26,7 +26,8 @@ use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Property, Range, Render
 use crate::harness::{self, CaseRun, NodeRun, Plan, Selection};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
-use crate::internal::{cases, diff, osfs, registry, root as introot, shell, walk};
+use crate::internal::root::{self as introot, CorpusRoot, NestedError, Pkg};
+use crate::internal::{cases, diff, osfs, registry, shell, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
 use crate::stages::{
@@ -36,8 +37,8 @@ use crate::stages::{
 use crate::suite::{RegisteredConverter, RegisteredType, Test};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
-    REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, TEST_FILE,
-    TOOLCHAIN_TEST,
+    OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, TEST_FILE,
+    TOOLCHAIN_TEST, WORKSPACE,
 };
 use crate::{Registration, RunResult, records};
 
@@ -77,6 +78,16 @@ use crate::{Registration, RunResult, records};
 /// it set to 1, it writes them. It exits the process with the harness's
 /// status. Go: Test, which runs the cases as subtests of a testing.T, of
 /// what the package's init functions registered.
+///
+/// The package's registry is `testdata/hypercase.json` in its directory,
+/// and the report, the view, hypercase strip and the root-package check
+/// look for one only in a package
+/// [`TEST_COMMAND`](crate::toolchain::TEST_COMMAND) looks in. So it
+/// refuses, and writes nothing for, a package in a directory the command
+/// skips: in or below a directory that
+/// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, inside the
+/// package's workspace. It refuses a corpus root inside a workspace nested
+/// in the package's too, as [`root`](crate::root()) says.
 pub fn main(registration: impl FnOnce() -> Registration) -> ! {
     #[cfg(feature = "testkit")]
     crate::testkit::init();
@@ -203,9 +214,11 @@ pub(crate) struct Runner {
     pub(crate) issue_links: Vec<IssueLink>,
     /// The workspace root. Go: moduleRoot.
     pub(crate) workspace_root: String,
+    pub(crate) pkg: Pkg,
+    /// The package's directory, on disk.
     pub(crate) pkg_dir: String,
-    /// The corpus root, relative to the workspace root.
-    pub(crate) root_rel: String,
+    pub(crate) root: CorpusRoot,
+    /// The corpus root's directory, on disk.
     pub(crate) corpus_root: String,
     pub(crate) root_package: bool,
     pub(crate) flaws: Vec<Flaw>,
@@ -351,7 +364,7 @@ impl Runner {
     /// among them: one in another corpus root's directory, outside that
     /// root's own testdata/. Go: refuseLinks.
     fn refuse_links(&self, t: &mut NodeRun<'_>) -> bool {
-        let td = jenny::fs::join(&[self.corpus_root.as_str(), "testdata"]);
+        let td = self.abs(&self.root.testdata());
         if osfs::lstat(&td).is_err_and(|err| err.is_not_exist()) {
             return false;
         }
@@ -410,7 +423,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
             positions: project.positions,
         },
         issue_links: project.issue_links,
-        root_rel: root,
+        root,
         root_package,
         flaws,
         properties,
@@ -440,23 +453,41 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
             return None;
         }
     }
-    match osfs::getwd() {
-        Ok(wd) => r.pkg_dir = wd,
+    let wd = match osfs::getwd() {
+        Ok(wd) => wd,
         Err(err) => {
             t.error(format_args!("finding the package's directory: {}", err));
             return None;
         }
-    }
-    let corpus = match crate::root::find(&r.pkg_dir, &r.root_rel) {
-        Ok(c) => c,
+    };
+    r.workspace_root = match introot::find(&wd, &r.root) {
+        Ok(w) => w,
         Err(err) => {
+            if let Some(nested) = err.find::<NestedError>() {
+                t.error(format_args!(
+                    "{err}: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the {w} it lies in, so none of them would find the package's registry.\nMove the corpus root out of the {w} at {}, or move the package into that {w}.",
+                    nested.nested,
+                    w = WORKSPACE.rust
+                ));
+                return None;
+            }
             t.error(format_args!("finding the {}: {}", ROOT.rust, err));
             return None;
         }
     };
-    r.workspace_root = corpus.workspace().to_owned();
-    r.corpus_root = corpus.dir();
-    if r.root_package && r.root_rel == "." && r.pkg_dir != r.workspace_root {
+    r.corpus_root = r.abs(r.root.as_str());
+    r.pkg = match introot::package_of(&osfs::dir_fs(&r.workspace_root), &r.rel(&wd)) {
+        Ok(p) => p,
+        Err(err) => {
+            t.error(format_args!(
+                "{err}, and the report, the view, hypercase strip and the root-package check read registries only where {} looks, so none of them would find the package's registry. The run writes nothing.\nMove the package to a directory {} looks in, or make its directory {}.",
+                TEST_COMMAND.rust, TEST_COMMAND.rust, OWN_ROOT.rust
+            ));
+            return None;
+        }
+    };
+    r.pkg_dir = r.abs(r.pkg.dir());
+    if r.root_package && r.root == CorpusRoot::workspace_root() && r.pkg.dir() != "." {
         t.error(format_args!(
             "the package registers the root-package check for the {} corpus, and is not the {} root package, {}.\nRegister hypercase.RootPackage() in the {} root package, or pass this package's corpus root with hypercase.Root.",
             ROOT_MODIFIER.rust, ROOT_POSSESSIVE.rust, r.workspace_root, ROOT_POSSESSIVE.rust
@@ -557,7 +588,10 @@ impl Runner {
     /// may record otherwise. It quotes the root's path for a shell where
     /// the path needs it. Go: stripCmd.
     pub(crate) fn strip_cmd(&self, flag: &str) -> String {
-        let mut cmd = format!("hypercase strip --root {}", shell::quote(&self.root_rel));
+        let mut cmd = format!(
+            "hypercase strip --root {}",
+            shell::quote(self.root.as_str())
+        );
         if !flag.is_empty() {
             cmd += " ";
             cmd += flag;
@@ -571,16 +605,22 @@ impl Runner {
         introot::rel(&self.workspace_root, p)
     }
 
+    /// `rel`, a slash path from the workspace root, on disk. Go: abs.
+    pub(crate) fn abs(&self, rel: &str) -> String {
+        // Go's filepath.FromSlash, the identity on Unix.
+        jenny::fs::join(&[self.workspace_root.as_str(), rel])
+    }
+
     /// The corpus root, in a message. Go: rootName.
     pub(crate) fn root_name(&self) -> String {
-        if self.root_rel == "." {
+        if self.root == CorpusRoot::workspace_root() {
             return format!("the {} corpus", ROOT_MODIFIER.rust);
         }
-        format!("the corpus root {}", self.root_rel)
+        format!("the corpus root {}", self.root)
     }
 
     pub(crate) fn lock_path(&self) -> String {
-        jenny::fs::join(&[self.corpus_root.as_str(), "testdata", archive::LOCK_FILE])
+        self.abs(&self.root.lock())
     }
 
     fn check_descriptions(&self, t: &mut NodeRun<'_>) {
@@ -705,7 +745,7 @@ impl Runner {
                 continue;
             };
             if let Ok(h) = registry::peek(&data)
-                && h.corpus_root == self.root_rel
+                && h.corpus_root == self.root
                 && h.root_package
             {
                 if registry::has_test_file(&f.pkg) {
@@ -794,7 +834,7 @@ impl Runner {
     /// with a line in the log: the root-package check reports it. Go:
     /// planCorpus, whose messages go to the run's root as it reads.
     fn plan_corpus(&self, msgs: &mut Vec<RootMsg>, p: &CorpusPlan) -> Vec<PlannedArchive> {
-        let dir = jenny::fs::join(&[self.corpus_root.as_str(), "testdata", &p.root.dir]);
+        let dir = self.abs(&self.root.corpus(&p.root.dir));
         let entries = match osfs::read_dir(&dir) {
             Ok(entries) => entries,
             Err(err) if err.is_not_exist() => Vec::new(),
@@ -3424,10 +3464,7 @@ impl Runner {
             } else if st.total == 0 {
                 let dirs: Vec<String> = corpora
                     .iter()
-                    .map(|d| {
-                        let dir = jenny::fs::join(&[self.corpus_root.as_str(), "testdata", d]);
-                        format!("{}/", self.rel(&dir))
-                    })
+                    .map(|d| format!("{}/", self.root.corpus(d)))
                     .collect();
                 let what = if dirs.len() > 1 {
                     format!("its corpora, {}, hold", and_list(&dirs))

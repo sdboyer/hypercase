@@ -27,6 +27,7 @@ pub mod converters;
 pub mod crosschecks;
 pub mod hypotheses;
 pub mod inputs;
+pub mod layout;
 pub mod outcomes;
 pub mod perturbations;
 pub mod raw;
@@ -1154,6 +1155,7 @@ pub fn registration(name: &str) -> Option<Box<dyn FnOnce() -> Registration>> {
         topology::CYCLE_REGISTRATIONS,
         hypotheses::REGISTRATIONS,
         crosschecks::REGISTRATIONS,
+        layout::REGISTRATIONS,
     ]
     .into_iter()
     .flatten()
@@ -1286,6 +1288,7 @@ mod tests {
             .chain(topology::CYCLE_REGISTRATIONS)
             .chain(hypotheses::REGISTRATIONS)
             .chain(crosschecks::REGISTRATIONS)
+            .chain(layout::REGISTRATIONS)
         {
             assert!(seen.insert(*n), "two registrations are named {n}");
         }

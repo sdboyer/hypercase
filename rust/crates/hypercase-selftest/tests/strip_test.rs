@@ -17,6 +17,7 @@ mod common;
 use common::*;
 use hypercase::archive;
 use hypercase::internal::registry;
+use hypercase::internal::root::{CorpusRoot, parse_corpus_root};
 use hypercase_selftest::sandbox::{drop_sections, insert, r#move, set};
 
 const PRICES: &str = "testdata/export/prices.txtar";
@@ -534,7 +535,7 @@ fn test_strip_root_check_names_root() {
         let step09 = format!("step09/{PRICES}");
         let section = "out/nobody/outcome";
         let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
-        g.corpus_root = "step09".to_owned();
+        g.corpus_root = must_root("step09");
         s.write(
             reg,
             &g.marshal(),
@@ -1017,7 +1018,7 @@ fn test_update_link_other_root() {
         let mut s = sandbox("TestUpdateLinkOtherRoot", "strip");
         s.settle(&STRIP_MODULE);
         let other = registry::Registry {
-            corpus_root: "testdata/export".to_owned(),
+            corpus_root: must_root("testdata/export"),
             ..registry::Registry::default()
         };
         s.write(
@@ -1160,4 +1161,9 @@ fn test_update_unread_testdata() {
         s.unchanged(&before);
         s.done();
     });
+}
+
+/// The corpus root `s`, which the test states. Go: mustRoot.
+fn must_root(s: &str) -> CorpusRoot {
+    parse_corpus_root(s).expect("the test states a corpus root")
 }

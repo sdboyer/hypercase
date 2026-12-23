@@ -5,10 +5,11 @@ use std::collections::BTreeMap;
 
 use super::super::load::{CaseKey, Found, InputKey, Kind, Snapshot, load};
 use super::super::{Inputs, Map, Segment, Text, describe, new_linker};
-use super::{COMMAND, Change, FileChange, Rank, Rev, changes};
+use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
 use crate::archive::View;
 use crate::internal::diff;
 use crate::internal::registry::{self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type};
+use crate::internal::root::CorpusRoot;
 
 /// Go: TestChangeClosedGap. A changed case that a gap marks at A, and that
 /// no gap marks at B, whose outcome there says passed, shows A's gap as the
@@ -197,13 +198,23 @@ fn closing_at(name: &str, negative: &str) -> Snapshot {
     )]));
     let regs = [Found {
         path: "testdata/hypercase.json".to_owned(),
+        pkg: ".".to_owned(),
+        findings: "testdata/checks".to_owned(),
         reg,
     }];
     let rev = Rev {
         name: name.to_owned(),
         ..Rev::default()
     };
-    let s = load(COMMAND, true, &rev, &tree, b".", &regs).unwrap_or_else(|err| panic!("{err}"));
+    let s = load(
+        COMMAND,
+        true,
+        &rev,
+        &tree,
+        &Located::at_workspace_root(),
+        &regs,
+    )
+    .unwrap_or_else(|err| panic!("{err}"));
     assert!(s.problems.is_empty(), "at {name}: {:?}", s.problems);
     s
 }
@@ -233,6 +244,7 @@ fn test_describe_outputs_of_one_pattern() {
         }
         let reg = registry::parse(
             &Registry {
+                corpus_root: CorpusRoot::workspace_root(),
                 types: vec![Type {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),
@@ -257,6 +269,8 @@ fn test_describe_outputs_of_one_pattern() {
         .unwrap_or_else(|err| panic!("{err}"));
         let regs = [Found {
             path: "testdata/hypercase.json".to_owned(),
+            pkg: ".".to_owned(),
+            findings: "testdata/checks".to_owned(),
             reg,
         }];
         let rev = Rev {
@@ -268,7 +282,7 @@ fn test_describe_outputs_of_one_pattern() {
             true,
             &rev,
             &View::new(BTreeMap::new()),
-            b".",
+            &Located::at_workspace_root(),
             &regs,
         )
         .unwrap_or_else(|err| panic!("{err}"));

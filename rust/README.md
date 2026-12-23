@@ -111,10 +111,8 @@ Go's toy no longer has, so that its line is removed. The parts are:
 - `C8`: the view.
 - `C9`: the language of the hypercase that runs a test, which Go writes
   in the names of a case's sections, in gaps and addresses, and in its
-  registries, format 17.
-- `C11`: one definition of each place where hypercase reads or writes a
-  file, registries written only where readers look for them, and
-  hypercase's own corpus.
+  registries, format 17; and hypercase's own corpus, whose archives a Rust
+  run can share with Go's only once their sections carry the language.
 - `C12`: an outcome's reads that list only the flaws its input states.
 - `C13`: one grammar for each kind of name inside an archive, and one rule
   for listing a corpus's inputs.

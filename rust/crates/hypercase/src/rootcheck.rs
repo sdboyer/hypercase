@@ -44,14 +44,9 @@ impl Runner {
             // Another corpus root's registry is left to that root's check,
             // whatever its format.
             if let Ok(h) = registry::peek(&data)
-                && h.corpus_root != self.root_rel
+                && h.corpus_root != self.root
             {
-                // Go's filepath.FromSlash, the identity on Unix, the one
-                // system this port runs on.
-                other_roots.insert(jenny::fs::join(&[
-                    self.workspace_root.as_str(),
-                    h.corpus_root.as_str(),
-                ]));
+                other_roots.insert(self.abs(h.corpus_root.as_str()));
                 continue;
             }
             let g = registry::parse(&data);
@@ -484,7 +479,7 @@ impl Runner {
 
         // The archives, and the directories that hold them, as hypercase
         // strip walks them. A corpus root with no testdata/ holds none.
-        let td = jenny::fs::join(&[self.corpus_root.as_str(), "testdata"]);
+        let td = self.abs(&self.root.testdata());
         // corpus → archive file names
         let mut archives: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // directories, relative to td

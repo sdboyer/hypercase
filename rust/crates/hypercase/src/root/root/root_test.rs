@@ -50,3 +50,26 @@ fn test_find() {
         "find found a corpus root outside any workspace"
     );
 }
+
+/// A corpus root that lies inside a workspace nested in the package's is
+/// refused, with the workspace it lies in, and so is one below that
+/// workspace's root. Go: TestFindNested, with a workspace's manifest for
+/// each go.mod.
+#[test]
+fn test_find_nested() {
+    let dir = TempDir::new();
+    write(&dir.join("Cargo.toml"), b"[workspace]\n");
+    write(&dir.join("a/tests/corpus.rs"), b"");
+    write(&dir.join("sub/Cargo.toml"), b"[workspace]\n");
+    write(&dir.join("sub/c/testdata/sheet/x.txtar"), b"");
+    for rel in ["sub", "sub/c"] {
+        let err = find(&dir.join("a"), rel).expect_err("a refusal");
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "the corpus root {rel} lies inside the workspace at sub, nested in the workspace the corpus root is relative to"
+            ),
+            "find(a, {rel})"
+        );
+    }
+}

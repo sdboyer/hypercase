@@ -10,16 +10,18 @@ use super::findings::{findings_changes, only};
 use super::inputs::{inputs_of, line_diff, once_diffs};
 use super::links::{Linker, new_linker};
 use super::load::{
-    CaseAt, CaseKey, Found, InputKey, InputsFile, Snapshot, UnreadRegistry, and_list, load,
-    read_registries, unread_base, unreadable,
+    CaseAt, CaseKey, Found, InputKey, InputsFile, Snapshot, SubFs, UnreadRegistry, and_list, load,
+    path_join, read_registries, rel_to, sub, unread_base, unreadable,
 };
 use super::view::misplaced_gaps;
 use super::{Corpus, Described, FindingsChange, Inputs, Matrix, Text, describe, matrices};
 use crate::archive::{PASSED, VIA};
 use crate::internal::gitfs::{Repo, Tree};
-use crate::internal::root::has_workspace_table;
+use crate::internal::root::{
+    self as introot, CorpusRoot, NestedError, SkippedError, parse_corpus_root,
+};
 use crate::internal::{bytepath, diff, registry, revmap};
-use crate::toolchain::MANIFEST;
+use crate::toolchain::{MANIFEST, WORKSPACE};
 
 #[cfg(test)]
 mod report_test;
@@ -264,10 +266,12 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
     let trees = [&ta, &tb];
     let root = corpus_root(COMMAND, &opts.root, repo.prefix(), &revs, &[&ta, &tb])?;
     let mut regs: [Vec<Found>; 2] = Default::default();
+    let mut locs: [Located; 2] = Default::default();
     let mut unread: Option<UnreadRegistry> = None;
     for i in 0..2 {
-        if let Some(module) = find_module(trees[i], &root) {
-            match read_registries(COMMAND, &revs[i], trees[i], &module, &root) {
+        locs[i] = locate(trees[i], &root);
+        if locs[i].ok {
+            match read_registries(COMMAND, &revs[i], trees[i], &locs[i]) {
                 Ok(found) => regs[i] = found,
                 Err(err) if i == 0 && err.find::<UnreadRegistry>().is_some() => {
                     unread = err.find::<UnreadRegistry>().cloned();
@@ -291,8 +295,8 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
         )));
     }
     let compares = unread.is_none();
-    let a = load(COMMAND, compares, &revs[0], trees[0], &root, &regs[0])?;
-    let mut b = load(COMMAND, compares, &revs[1], trees[1], &root, &regs[1])?;
+    let a = load(COMMAND, compares, &revs[0], trees[0], &locs[0], &regs[0])?;
+    let mut b = load(COMMAND, compares, &revs[1], trees[1], &locs[1], &regs[1])?;
     let links = b.linker();
     let mut r = Report {
         a: a.rev.clone(),
@@ -357,15 +361,19 @@ impl Snapshot {
 /// from the top is `prefix`. Without one, it is found as a test finds it,
 /// at the last of `revs` that has a workspace there, each read from its
 /// tree in `trees`: the corpus root that the registry of the package in
-/// that directory records, or else the workspace root. `cmd` names the
-/// command, in what it says. The paths are bytes, as git names
-/// directories. Go: corpusRoot, whose root is the module root.
+/// that directory records, or else the workspace root. A directory that
+/// the test command skips is no package's, and has no registry: one with a
+/// registry file in it is refused, as strip refuses it. A corpus root that
+/// lies inside a workspace nested in the package's is refused, by
+/// [`CorpusRoot::within`]. `cmd` names the command, in what it says. The
+/// paths are bytes, as git names directories. Go: corpusRoot, whose root
+/// is the module root.
 pub(super) fn corpus_root(
     cmd: &str,
     given: &str,
     prefix: &[u8],
     revs: &[Rev],
-    trees: &[&dyn Fs],
+    trees: &[&dyn SubFs],
 ) -> Result<Vec<u8>, jenny::Error> {
     if !given.is_empty() {
         if jenny::fs::is_abs(given) {
@@ -386,18 +394,55 @@ pub(super) fn corpus_root(
         let Some(module) = find_module(trees[i], prefix) else {
             continue;
         };
-        let p = bytepath::join(&[prefix, b"testdata", registry::NAME.as_bytes()]);
-        if stat_not_exist(trees[i], &p) {
-            return Ok(module);
+        let sub = sub(trees[i], module.as_bytes())?;
+        let rel = rel_to(module.as_bytes(), prefix);
+        let pkg = std::str::from_utf8(&rel)
+            .map_err(|_| introot::no_package_path(&rel))
+            .and_then(|rel| introot::package_of(sub.as_fs(), rel));
+        let pkg = match pkg {
+            Ok(pkg) => pkg,
+            Err(err) => {
+                let Some(skipped) = err.find::<SkippedError>() else {
+                    return Err(err);
+                };
+                let (stray, ok) = registry::stray(sub.as_fs(), skipped);
+                let stray = path_join(&[&module, &stray]);
+                match ok {
+                    Err(err) => {
+                        return Err(jenny::Error::wrap(
+                            format!("reading {stray} at {}: {err}", revs[i].name),
+                            err,
+                        ));
+                    }
+                    Ok(true) => {
+                        return Err(jenny::Error::new(format!(
+                            "{skipped}, so the current directory is no package's, and {stray} at {} is no registry a run writes or the {cmd} reads.\nName the corpus root with --root, relative to the current directory, or run the {cmd} from the directory of a package that registers it.",
+                            revs[i].name
+                        )));
+                    }
+                    Ok(false) => return Ok(module.into_bytes()),
+                }
+            }
+        };
+        let p = path_join(&[&module, &registry::path_of(&pkg)]);
+        if Fs::stat(trees[i], &p).is_err_and(|err| err.is_not_exist()) {
+            return Ok(module.into_bytes());
         }
-        let shown = String::from_utf8_lossy(&p).into_owned();
-        let data = super::load::fs_name("readfile", &p)
-            .and_then(|p| Fs::read_file(trees[i], p))
-            .map_err(|err| {
-                jenny::Error::wrap(format!("reading {shown} at {}: {err}", revs[i].name), err)
-            })?;
-        let h = registry::peek(&data).map_err(|err| unreadable(cmd, &shown, &revs[i], err))?;
-        return Ok(bytepath::join(&[&module, h.corpus_root.as_bytes()]));
+        let data = Fs::read_file(trees[i], &p).map_err(|err| {
+            jenny::Error::wrap(format!("reading {p} at {}: {err}", revs[i].name), err)
+        })?;
+        let h = registry::peek(&data).map_err(|err| unreadable(cmd, &p, &revs[i], err))?;
+        if let Err(err) = h.corpus_root.within(sub.as_fs())
+            && let Some(nested) = err.find::<NestedError>()
+        {
+            let m = path_join(&[&module, &nested.nested]);
+            let w = WORKSPACE.rust;
+            return Err(jenny::Error::new(format!(
+                "{p} at {} records the corpus root {}, which lies inside the {w} at {m}, and not in the {w} at {module}, the package's, and the {cmd} reads a corpus root's registries in the {w} it lies in.\nMove the corpus root out of the {w} at {m}, or name it with --root, relative to the current directory, to show it as a corpus root of that {w}.",
+                revs[i].name, h.corpus_root
+            )));
+        }
+        return Ok(path_join(&[&module, h.corpus_root.as_str()]).into_bytes());
     }
     let names: Vec<&str> = revs.iter().map(|r| r.name.as_str()).collect();
     Err(jenny::Error::new(format!(
@@ -408,41 +453,80 @@ pub(super) fn corpus_root(
     )))
 }
 
-/// Whether stating the name in a tree fails because nothing has it. Go:
-/// errors.Is(err, fs.ErrNotExist) of fs.Stat, which a tree refuses with
-/// fs.ErrInvalid on a name that isn't UTF-8.
-fn stat_not_exist(tree: &dyn Fs, name: &[u8]) -> bool {
-    match std::str::from_utf8(name) {
-        Ok(name) => Fs::stat(tree, name).is_err_and(|err| err.is_not_exist()),
-        Err(_) => false,
+/// The workspace root of a directory in a tree, a slash path from the top
+/// of the repository, by [`introot::find_workspace`], from the nearest
+/// directory at or above `dir` whose path is UTF-8: a tree states no other
+/// path, so no directory whose path isn't is a workspace root. Go:
+/// root.FindModule, whose fs.Stat refuses a path that isn't UTF-8.
+fn find_module(tree: &dyn Fs, dir: &[u8]) -> Option<String> {
+    let mut d = dir.to_vec();
+    loop {
+        if let Ok(s) = std::str::from_utf8(&d) {
+            return introot::find_workspace(tree, s);
+        }
+        d = bytepath::dir(&d);
     }
 }
 
-/// The workspace root of a directory in a tree, as
-/// [`toolchain::MANIFEST`](crate::toolchain::MANIFEST) describes it: the
-/// nearest directory, from `dir` upward, whose manifest is a regular file
-/// with a [`WORKSPACE_TABLE`](crate::toolchain::WORKSPACE_TABLE), or else
-/// the nearest whose manifest is a regular file. A manifest that can't be
-/// stated or read marks no root. Go: findModule, the nearest directory that
-/// holds a go.mod, which is always a module's root.
-pub(super) fn find_module(tree: &dyn Fs, dir: &[u8]) -> Option<Vec<u8>> {
-    let mut nearest = None;
-    let mut d = dir.to_vec();
-    loop {
-        let manifest = bytepath::join(&[&d, MANIFEST.rust.as_bytes()]);
-        // A tree states no name that isn't UTF-8.
-        if let Ok(manifest) = std::str::from_utf8(&manifest)
-            && Fs::stat(tree, manifest).is_ok_and(|fi| fi.mode().is_regular())
-        {
-            if Fs::read_file(tree, manifest).is_ok_and(|data| has_workspace_table(&data)) {
-                return Some(d);
-            }
-            nearest.get_or_insert_with(|| d.clone());
+/// A corpus root of one revision, in the workspace that revision has
+/// there. Go: located.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Located {
+    /// The corpus root, a slash path from the top of the repository. It is
+    /// bytes, as git gives the names of the directories it is under.
+    pub(super) path: Vec<u8>,
+    /// Whether the revision has a workspace there.
+    pub(super) ok: bool,
+    /// The workspace root, a slash path from the top of the repository.
+    pub(super) module: String,
+    /// The corpus root, relative to the workspace root.
+    pub(super) root: CorpusRoot,
+}
+
+/// Locates the corpus root at `p`, a slash path from the top of the
+/// repository, in `tree`: in the workspace found from it, as a test finds
+/// it. Go: locate.
+pub(super) fn locate(tree: &dyn Fs, p: &[u8]) -> Located {
+    let none = Located {
+        path: p.to_vec(),
+        ..Located::default()
+    };
+    let Some(module) = find_module(tree, p) else {
+        return none;
+    };
+    let rel = rel_to(module.as_bytes(), p);
+    let Some(root) = std::str::from_utf8(&rel)
+        .ok()
+        .and_then(|rel| parse_corpus_root(rel).ok())
+    else {
+        return none;
+    };
+    Located {
+        path: p.to_vec(),
+        ok: true,
+        module,
+        root,
+    }
+}
+
+impl Located {
+    /// `rel`, a slash path from the workspace root, from the top of the
+    /// repository. Go: at.
+    pub(super) fn at(&self, rel: &str) -> String {
+        path_join(&[&self.module, rel])
+    }
+
+    /// The workspace-root corpus of a workspace at the top of the
+    /// repository, which the tests that load a snapshot load. Go:
+    /// atModuleRoot, of view_test.go.
+    #[cfg(test)]
+    pub(super) fn at_workspace_root() -> Located {
+        Located {
+            path: b".".to_vec(),
+            ok: true,
+            module: ".".to_owned(),
+            root: CorpusRoot::workspace_root(),
         }
-        if d == b"." {
-            return nearest;
-        }
-        d = bytepath::dir(&d);
     }
 }
 

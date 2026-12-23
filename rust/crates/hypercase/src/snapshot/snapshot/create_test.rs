@@ -26,6 +26,7 @@ use super::helpers_test::{
 use crate::archive::{self, LOCK_FILE, Name, Section, View, is_temp};
 use crate::decl::{CorpusType, CorpusView, Type};
 use crate::internal::registry::{self, Registry};
+use crate::internal::testutil::must_root;
 use crate::internal::{hooks, osfs};
 use crate::root::Corpus;
 
@@ -401,7 +402,7 @@ fn test_create_stale_registry() {
     write_registry_of(
         &join(&module, "old"),
         &Registry {
-            corpus_root: "corp".to_owned(),
+            corpus_root: must_root("corp"),
             ..Registry::default()
         },
         false,
@@ -423,7 +424,9 @@ fn test_create_stale_registry() {
 /// that isn't valid JSON, even another corpus root's whose head's fields
 /// are whole, and one of the corpus root whose head reads and whose body
 /// doesn't, as one of the previous format, whether or not its package has
-/// tests. The refusal of a registry in a package with no tests says so. Of
+/// tests, and one whose corpus root is no slash path relative to the
+/// workspace root, such as sheets/, which is no registry. The refusal of a
+/// registry in a package with no tests says so. Of
 /// another corpus root's registry, only the head's fields are read, so one
 /// of the previous format, in a package with or without tests, leaves
 /// create to write. Go: TestCreateUnreadableRegistry.
@@ -467,6 +470,13 @@ fn test_create_unreadable_registry() {
                 " can't be read: it is not a registry: ".to_owned(),
                 format!("{refused}{untested}"),
             ],
+        ),
+        (
+            old("sheets/"),
+            true,
+            vec![format!(
+                " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05{refused}{update}"
+            )],
         ),
         (old("other"), true, Vec::new()),
         (old("other"), false, Vec::new()),
@@ -568,7 +578,7 @@ fn raw_suite(name: &str, dir: &str) -> registry::Suite {
 /// the directories `dirs`.
 fn types_registry(rel: &str, dirs: &[&str]) -> Registry {
     Registry {
-        corpus_root: rel.to_owned(),
+        corpus_root: must_root(rel),
         types: dirs
             .iter()
             .map(|d| registry::Type {
@@ -611,7 +621,7 @@ fn test_create_undeclared_dir() {
     write_registry_of(
         &join(&module, "raw"),
         &Registry {
-            corpus_root: "corp".to_owned(),
+            corpus_root: must_root("corp"),
             suites: vec![raw_suite("count", "undeclared")],
             ..Registry::default()
         },
@@ -638,7 +648,7 @@ fn test_create_undeclared_dir() {
     write_registry_of(
         &join(&module, "tally"),
         &Registry {
-            corpus_root: "corp".to_owned(),
+            corpus_root: must_root("corp"),
             suites: vec![raw_suite("count", "loose"), raw_suite("tally", "loose")],
             ..Registry::default()
         },
@@ -677,7 +687,7 @@ fn test_create_none_declared() {
     write_registry_of(
         &module,
         &Registry {
-            corpus_root: "corp".to_owned(),
+            corpus_root: must_root("corp"),
             root_package: true,
             ..Registry::default()
         },
@@ -734,7 +744,7 @@ fn test_create_checks_the_directory_alone() {
     write_registry_of(
         &module,
         &Registry {
-            corpus_root: "corp".to_owned(),
+            corpus_root: must_root("corp"),
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),
                 go_type: "example.com/m.Sheet".to_owned(),

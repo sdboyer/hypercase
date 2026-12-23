@@ -12,8 +12,8 @@ use hypercase::toolchain::MANIFEST;
 
 use crate::fixture_test::sheets;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, fails, golden, mapped, marshal, module, module_registry, ok, revisions,
-    suite,
+    WORKSPACE_MANIFEST, fails, golden, mapped, marshal, module, module_registry, must_root, ok,
+    revisions, suite,
 };
 use crate::page_test::{
     change, corpus_type, flaw, groups, holds, lacks, matrix_row, perturbation, section,
@@ -175,7 +175,7 @@ fn test_two_corpora() {
 fn test_two_roots() {
     let root = |dir: &str, archive: &str, desc: &str| {
         let mut reg = module_registry();
-        reg.corpus_root = dir.to_owned();
+        reg.corpus_root = must_root(dir);
         reg.suites = vec![suite("calc", desc, "sheet")];
         BTreeMap::from([
             (format!("{dir}/testdata/hypercase.json"), marshal(&reg)),
@@ -333,7 +333,7 @@ fn test_problems() {
     }];
     let other = Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: must_root("."),
         types: reg.types.clone(),
         suites: vec![suite(
             "evaluate",
@@ -826,7 +826,7 @@ fn test_page_describe_conflict() {
     ra.suites[0].classifier = classifier("slow", "Adds slow, at a.");
     let other = Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: must_root("."),
         suites: vec![suite(
             "calc",
             "Runs calc, as another package says.",

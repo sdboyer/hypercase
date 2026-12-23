@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use hypercase::archive::{self, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite};
+use hypercase::internal::root::{CorpusRoot, parse_corpus_root};
 use hypercase::internal::{diff, osfs, revmap};
 use hypercase::toolchain::MANIFEST;
 use jenny::fs;
@@ -200,7 +201,7 @@ pub(crate) fn suite(name: &str, description: &str, corpus: &str) -> Suite {
 pub(crate) fn module_registry() -> Registry {
     Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: must_root("."),
         root_package: true,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -473,4 +474,9 @@ fn test_markdown_misplaced_gap() {
             ),
         ],
     );
+}
+
+/// The corpus root `s`, which the test states. Go: mustRoot.
+pub(crate) fn must_root(s: &str) -> CorpusRoot {
+    parse_corpus_root(s).expect("the test states a corpus root")
 }

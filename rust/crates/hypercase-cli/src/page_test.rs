@@ -8,7 +8,7 @@ use hypercase::internal::registry::{Flaw, IssueLink, Perturbation, Registry, Typ
 use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
-use crate::main_test::{cases, marshal, module, module_registry, ok, revisions};
+use crate::main_test::{cases, marshal, module, module_registry, must_root, ok, revisions};
 
 /// The part of a page from the first occurrence of `start` to the next
 /// occurrence of `end` after it. Go: section.
@@ -690,7 +690,7 @@ fn test_page_bad_link() {
     ];
     let other = Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: must_root("."),
         issue_links: reg.issue_links[1..].to_vec(),
         ..Registry::default()
     };

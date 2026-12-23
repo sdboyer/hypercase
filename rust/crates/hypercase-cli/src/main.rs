@@ -111,7 +111,10 @@
 //! Without `--root`, the corpus root is the one the registry of the package
 //! in the current directory records, at `<b>`, or at `<a>` where `<b>` has
 //! no workspace there, or, with no registry there, the workspace root, from
-//! any directory of the workspace.
+//! any directory of the workspace. A directory `cargo test --workspace`
+//! skips is no package's, and has no registry. A registry's corpus root that
+//! lies inside a workspace nested in the package's is refused: report reads
+//! a corpus root's registries in the workspace it lies in.
 //!
 //! # strip
 //!
@@ -167,9 +170,11 @@
 //! strip's `--root` names the corpus root, relative to the current directory,
 //! or by an absolute path. Without `--root`, the corpus root is the one the
 //! registry of the package in the current directory records, or, at the
-//! workspace root with no registry there, the workspace root. Anywhere else
-//! with no registry, strip asks for `--root`, and so it does for a registry's
-//! corpus root that lies inside a workspace nested in the package's. Before
+//! workspace root with no registry there, the workspace root. A directory
+//! `cargo test --workspace` skips is no package's, and has no registry.
+//! Anywhere else with no registry, strip asks for `--root`, and so it does
+//! for a registry's corpus root that lies inside a workspace nested in the
+//! package's. Before
 //! it reads anything, strip fails when the `testdata/` it reads first is a
 //! symbolic link: `--root`'s, or else the current directory's. Its line that
 //! says to run strip again then gives `--root` where it was given, naming the

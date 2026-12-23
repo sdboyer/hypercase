@@ -10,7 +10,9 @@ use hypercase::internal::registry::{
 use hypercase::toolchain::MANIFEST;
 
 use crate::fixture_test::strings;
-use crate::main_test::{WORKSPACE_MANIFEST, cases, mapped, marshal, module, ok, revisions};
+use crate::main_test::{
+    WORKSPACE_MANIFEST, cases, mapped, marshal, module, must_root, ok, revisions,
+};
 use crate::page_test::{corpus_type, holds, lacks, section};
 
 const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
@@ -260,7 +262,7 @@ pub(crate) fn product_registry() -> Registry {
     };
     Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: must_root("."),
         root_package: true,
         codes: true,
         converters: vec![Converter {
