@@ -456,6 +456,39 @@ func TestPeek(t *testing.T) {
 	}
 }
 
+// TestPeekHandEdited records how Peek reads four heads a person might
+// write by hand, which Go and Rust read differently, until hypercase#243
+// settles how both read them. Go reads "lang": null as no language, a key
+// that differs from a field's name only in case, "Harness", as that
+// field, and the last of two keys of one field. A value of another type
+// than a field's is no registry, though the registry's format is newer
+// than this hypercase's, whose fields may have other types.
+func TestPeekHandEdited(t *testing.T) {
+	const files = `"testFiles": ["[^._]*_test.go"], "corpusRoot": "."`
+	head := func(lang, harness string) Head {
+		return Head{Format: Format, Lang: lang, Harness: pkgAt(harness), TestFiles: []string{root.TestFiles}, CorpusRoot: root.ModuleRoot()}
+	}
+	for _, tt := range []struct {
+		name, data string
+		want       Head
+		err        string
+	}{
+		{"a null language", fmt.Sprintf(`{"format": %d, "lang": null, "harness": "p", %s}`, Format, files), head("", "p"), ""},
+		{"a key in another case", fmt.Sprintf(`{"format": %d, "lang": "go", "Harness": "p", %s}`, Format, files), head("go", "p"), ""},
+		{"a key twice", fmt.Sprintf(`{"format": %d, "lang": "go", "harness": "p", "harness": "q", %s}`, Format, files), head("go", "q"), ""},
+		{"a value of another type in a newer format", fmt.Sprintf(`{"format": %d, "lang": "go", "harness": 7, "corpusRoot": "."}`, Format+1), Head{}, "it is not a registry: json: cannot unmarshal number into Go struct field .harness of type string"},
+	} {
+		got, err := Peek([]byte(tt.data))
+		var gotErr string
+		if err != nil {
+			gotErr = err.Error()
+		}
+		if gotErr != tt.err || !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: Peek(%s) = %+v, %q; want %+v, %q", tt.name, tt.data, got, gotErr, tt.want, tt.err)
+		}
+	}
+}
+
 // TestCorpusRoot: a registry whose corpus root isn't a slash path
 // relative to the module root that fs.ValidPath accepts, "" or "./" or
 // "sheets/", is refused as no registry by Parse and Peek, so no reader

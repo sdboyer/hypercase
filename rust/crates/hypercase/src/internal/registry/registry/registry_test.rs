@@ -11,7 +11,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::{
-    Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
+    Check, Converter, CrossCheck, FORMAT, FormatError, Head, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
     INPUTS_NONE, INPUTS_POSITIONS, IssueLink, Output, PARSE_CHECKS, Path, Perturbation, Predicate,
     Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, Type, find_fs,
     has_test_file, one_match, parse, path_of, peek, read_set, variant_flaws,
@@ -1023,6 +1023,61 @@ fn test_peek() {
                 got.map_err(|e| e.to_string())
             ),
         }
+    }
+}
+
+/// TestPeekHandEdited records how [`peek`] reads four heads a person might
+/// write by hand, which Go and Rust read differently, until hypercase#243
+/// settles how both read them. Rust refuses `"lang": null` and a key given
+/// twice as no registry, and reads a key that differs from a field's name
+/// only in case, `"Harness"`, as no field of the head. A value of another
+/// type than a field's is no registry, though the registry's format is
+/// newer than this hypercase's, whose fields may have other types.
+#[test]
+fn test_peek_hand_edited() {
+    let files = r#""testFiles": ["tests/[^.]*.rs"], "corpusRoot": ".""#;
+    let head = |lang: &str, harness: Pkg| Head {
+        format: FORMAT,
+        lang: lang.to_owned(),
+        harness,
+        test_files: Some(strs(&["tests/[^.]*.rs"])),
+        corpus_root: CorpusRoot::workspace_root(),
+        ..Head::default()
+    };
+    for (name, data, want) in [
+        (
+            "a null language",
+            format!(r#"{{"format": {FORMAT}, "lang": null, "harness": "p", {files}}}"#),
+            Err("it is not a registry: invalid type: null, expected a string at line 1 column 27"),
+        ),
+        (
+            "a key in another case",
+            format!(r#"{{"format": {FORMAT}, "lang": "rust", "Harness": "p", {files}}}"#),
+            Ok(head("rust", Pkg::default())),
+        ),
+        (
+            "a key twice",
+            format!(
+                r#"{{"format": {FORMAT}, "lang": "rust", "harness": "p", "harness": "q", {files}}}"#
+            ),
+            Err("it is not a registry: duplicate field `harness` at line 1 column 56"),
+        ),
+        (
+            "a value of another type in a newer format",
+            format!(
+                r#"{{"format": {}, "lang": "rust", "harness": 7, "corpusRoot": "."}}"#,
+                FORMAT + 1
+            ),
+            Err(
+                "it is not a registry: invalid type: integer `7`, expected a string at line 1 column 43",
+            ),
+        ),
+    ] {
+        let got = peek(data.as_bytes()).map_err(|err| err.to_string());
+        assert!(
+            got == want.map_err(str::to_owned),
+            "{name}: peek({data}) = {got:?}"
+        );
     }
 }
 
