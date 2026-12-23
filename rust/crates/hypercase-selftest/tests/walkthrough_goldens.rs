@@ -31,7 +31,8 @@ const TOY: &str = "walkthrough/sheets";
 /// under it: the toy's own, and the tutorial's.
 const STEP_DIRS: &[&str] = &["", "tutorial"];
 
-fn workspace() -> PathBuf {
+/// The Rust tree, `rust/`, whose `crates/` has hypercase's crates.
+fn rust_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
@@ -99,7 +100,7 @@ fn the_toys_goldens_are_gos() {
 /// removed, as a line of pending.txt is once its test passes.
 #[test]
 fn every_waiting_golden_still_differs() {
-    let toy = workspace().join("crates/hypercase").join(TOY);
+    let toy = rust_dir().join("crates/hypercase").join(TOY);
     let gos = go_tree().join(TOY);
     let mut fired = vec![0; RULES.len()];
     let mut problems = Vec::new();
@@ -224,7 +225,7 @@ fn a_step_only_one_toy_has_fails() {
 /// Compares the toy's goldens that wait on `part`, every golden that waits
 /// on none where `part` is "", with Go's.
 fn compare(part: &str) {
-    let toy = workspace().join("crates/hypercase").join(TOY);
+    let toy = rust_dir().join("crates/hypercase").join(TOY);
     let gos = go_tree().join(TOY);
     let (steps, mut problems) = steps(&toy, &gos);
     let mut fired = vec![0; RULES.len()];

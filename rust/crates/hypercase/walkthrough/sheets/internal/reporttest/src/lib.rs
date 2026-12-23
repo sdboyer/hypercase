@@ -368,11 +368,12 @@ impl Step {
         osfs::abs(&up).unwrap_or_else(|err| panic!("{err}"))
     }
 
-    /// The directory of the workspace of hypercase's crates, which the
-    /// toy's manifest takes hypercase from. Go: hypercaseRoot, hypercase's
-    /// own module.
+    /// The workspace root of hypercase's crates, the repository's root,
+    /// where [`Step::build_hypercase`] builds the command. Go:
+    /// hypercaseRoot, hypercase's own module, which the toy's go.mod
+    /// replaces hypercase by.
     fn hypercase_workspace(&self) -> String {
-        join(&[&self.toy(), "..", "..", "..", ".."])
+        join(&[&self.toy(), "..", "..", "..", "..", ".."])
     }
 
     /// Copies the toy into `repo`, a new git repository on the branch main:
@@ -441,9 +442,9 @@ impl Step {
     }
 }
 
-/// The toy's directory, by path from the workspace of hypercase's crates,
-/// in which the workspace's update runs.
-const TOY: &str = "crates/hypercase/walkthrough/sheets";
+/// The toy's directory, by path from the repository's root, the workspace
+/// root of hypercase's crates. The toy's update runs in it.
+const TOY: &str = "rust/crates/hypercase/walkthrough/sheets";
 
 /// The update of the whole toy, the slow tier among it, which rewrites
 /// every golden the tests of this crate compare. Go: go test -count=1
