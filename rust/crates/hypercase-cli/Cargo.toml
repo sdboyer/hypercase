@@ -1,6 +1,6 @@
 [package]
 name = "hypercase-cli"
-description = "The hypercase command: reports and views of what changed in a corpus between two revisions, and stripping what an update writes. Go: github.com/sdboyer/hypercase/cmd/hypercase."
+description = "The hypercase command: reports and views of what changed in a corpus between two revisions, finding its gaps and inputs, and stripping what an update writes. Go: github.com/sdboyer/hypercase/cmd/hypercase."
 version.workspace = true
 edition.workspace = true
 rust-version = "1.89"

@@ -14,17 +14,17 @@
 //! command is refused, with the commands whose names are near it. The
 //! words around the command's name are its flags, then its arguments.
 //!
-//! A command's flags end at its first argument, at `--`, which is no
-//! argument, or at `-` or an empty word, which are. A flag is `--name`,
-//! with its value after `=`, as `--root=dir`, or as the next word, as
-//! `--root dir`. A boolean flag takes a value only after `=`, and is true
-//! given alone. `-h` is the help flag's shorthand, and is read as pflag
-//! reads a run of shorthands: `-hx` is `-h`, then `-x`. Every command takes
-//! the help flag, which asks for its help, as long as every flag parses. A
-//! word that starts with `-test.` is a go test flag, which pflag passes
-//! over, as it does here. A string flag given twice takes the second
-//! value, and so does an int or a boolean flag; strip's flags refuse a
-//! second.
+//! A command's flags end at its first argument, at `--`, which is no argument,
+//! or at `-` or an empty word, which are; the command can tell whether `--`
+//! ended them. A flag is `--name`, with its value after `=`, as `--root=dir`,
+//! or as the next word, as `--root dir`. A boolean flag takes a value only
+//! after `=`, and is true given alone. `-h` is the help flag's shorthand, and
+//! is read as pflag reads a run of shorthands: `-hx` is `-h`, then `-x`. Every
+//! command takes the help flag, which asks for its help, as long as every flag
+//! parses. A word that starts with `-test.` is a go test flag, which pflag
+//! passes over, as it does here. A string flag given twice takes the second
+//! value, and so does an int or a boolean flag; a flag that may be given once
+//! refuses a second, and a string array flag takes each value given, in turn.
 //!
 //! # Help and usage
 //!
@@ -70,6 +70,9 @@ pub(crate) enum Kind {
     /// A boolean, given at most once, and false unless given; given alone,
     /// true. Go: strip's onceBool.
     OnceBool,
+    /// Any values, each given in turn, and none unless given. Go: pflag's
+    /// StringArray.
+    StringArray,
 }
 
 impl Kind {
@@ -80,6 +83,7 @@ impl Kind {
             Kind::String(_) | Kind::Once => "string",
             Kind::Int(_) => "int",
             Kind::Bool | Kind::OnceBool => "bool",
+            Kind::StringArray => "stringArray",
         }
     }
 
@@ -507,8 +511,9 @@ impl<R: Copy> Tree<R> {
     pub(crate) fn parse_flags(&self, cmd: Cmd, args: &[String]) -> Result<Parsed, Refusal> {
         let specs = &self.nodes[cmd.0].flags;
         let mut parsed = Parsed {
-            flags: specs.iter().map(|f| (f.name, f.kind, None)).collect(),
+            flags: specs.iter().map(|f| (f.name, f.kind, Vec::new())).collect(),
             args: Vec::new(),
+            after_dash: false,
         };
         let mut rest = args;
         while let Some((s, after)) = rest.split_first() {
@@ -523,6 +528,7 @@ impl<R: Copy> Tree<R> {
             };
             if long.is_empty() {
                 parsed.args = rest.to_vec();
+                parsed.after_dash = true;
                 return Ok(parsed);
             }
             if long.starts_with(['-', '=']) {
@@ -646,18 +652,18 @@ fn shorthand_rune(c: u8) -> char {
     }
 }
 
-/// Sets a flag's value, `value` its value so far, from the value given,
-/// or refuses it as pflag words it. Go: FlagSet.Set, and the Set of each
-/// value's type.
-fn set(spec: &Spec, value: &mut Option<String>, given: &str) -> Result<(), Refusal> {
+/// Sets a flag's value, `values` the values given so far, from the value
+/// given, or refuses it as pflag words it. Go: FlagSet.Set, and the Set of
+/// each value's type.
+fn set(spec: &Spec, values: &mut Vec<String>, given: &str) -> Result<(), Refusal> {
     let refused = match spec.kind {
-        Kind::String(_) => None,
+        Kind::String(_) | Kind::StringArray => None,
         Kind::Int(_) => parse_int(given).err(),
         Kind::Bool => parse_bool(given).err(),
-        Kind::Once => value.is_some().then(|| GIVEN_TWICE.to_owned()),
+        Kind::Once => (!values.is_empty()).then(|| GIVEN_TWICE.to_owned()),
         Kind::OnceBool => parse_bool(given)
             .err()
-            .or_else(|| value.is_some().then(|| GIVEN_TWICE.to_owned())),
+            .or_else(|| (!values.is_empty()).then(|| GIVEN_TWICE.to_owned())),
     };
     match refused {
         // hypercase words a flag given twice with the flag's name, where
@@ -677,7 +683,7 @@ fn set(spec: &Spec, value: &mut Option<String>, given: &str) -> Result<(), Refus
             )))
         }
         None => {
-            *value = Some(given.to_owned());
+            values.push(given.to_owned());
             Ok(())
         }
     }
@@ -691,21 +697,32 @@ const GIVEN_TWICE: &str = "is given twice, and each flag may be given once";
 /// Go: the command's pflag.FlagSet once parsed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Parsed {
-    /// Each flag's name, kind and the value given last, if any.
-    flags: Vec<(&'static str, Kind, Option<String>)>,
+    /// Each flag's name, kind and the values given, in turn.
+    flags: Vec<(&'static str, Kind, Vec<String>)>,
     /// The arguments after the flags.
     pub(crate) args: Vec<String>,
+    /// `--` ended the flags, so that the arguments follow it. Go:
+    /// ArgsLenAtDash, which is 0 then, as the flags end at the first
+    /// argument, and -1 otherwise.
+    pub(crate) after_dash: bool,
 }
 
 impl Parsed {
-    /// The flag `name`, which the command declares.
-    fn flag(&self, name: &str) -> (Kind, Option<&str>) {
-        let (_, kind, value) = self
+    /// The flag `name`, which the command declares, and the values given.
+    fn values(&self, name: &str) -> (Kind, &[String]) {
+        let (_, kind, values) = self
             .flags
             .iter()
             .find(|(n, _, _)| *n == name)
             .unwrap_or_else(|| panic!("no flag --{name}"));
-        (*kind, value.as_deref())
+        (*kind, values)
+    }
+
+    /// The flag `name`, which the command declares, and the value given
+    /// last, if any.
+    fn flag(&self, name: &str) -> (Kind, Option<&str>) {
+        let (kind, values) = self.values(name);
+        (kind, values.last().map(String::as_str))
     }
 
     /// Whether the line gave the flag `name`. Go: Changed.
@@ -727,6 +744,11 @@ impl Parsed {
         self.flag(name)
             .1
             .is_some_and(|v| parse_bool(v).unwrap_or(false))
+    }
+
+    /// The values of the string array flag `name`, each given in turn.
+    pub(crate) fn strings(&self, name: &str) -> &[String] {
+        self.values(name).1
     }
 
     /// The value of the number flag `name`. A value given is one [`set`]

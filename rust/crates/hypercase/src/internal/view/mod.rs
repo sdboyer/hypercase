@@ -4,9 +4,10 @@
 //! The model of hypercase view: one revision of a corpus root, as its
 //! registries and archives commit it, in a form that any page or tool can
 //! read without the report's loader. The report module builds a [`Model`],
-//! and the view's page renders one as a static page; a Model's JSON is the
-//! whole of what the page reads, but the highlighting of its sections,
-//! which the page derives from it.
+//! the view's page renders one as a static page, and [`Model::find`]
+//! answers `hypercase find` from one; a Model's JSON is the whole of what
+//! the page reads, but the highlighting of its sections, which the page
+//! derives from it.
 //!
 //! Every field is derived from registries and cases: one revision's, and,
 //! for [`Model::changes`], a base revision's as well. Nothing in a Model is
@@ -24,6 +25,7 @@
 //! character itself, where Go writes the escape `\ufffd`.
 
 mod changes;
+mod find;
 mod hypercase;
 mod model;
 pub mod page;
@@ -31,6 +33,7 @@ mod stages;
 mod todo;
 
 pub use changes::*;
+pub use find::*;
 pub use hypercase::*;
 pub use model::*;
 pub use stages::*;
