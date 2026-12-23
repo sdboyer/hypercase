@@ -1495,13 +1495,13 @@ fn test_strip_corpus_entries() {
     }
 }
 
-/// Go: TestViaOfUnnamedTest. A via/gone/… of a test no registry names over
-/// the corpus may be a file converter's product, so hypercase strip and the
-/// report both take it as part of gone's case, as
-/// [`cases::part`](hypercase::internal::cases::part) has it. The report
+/// Go: TestViaOfUnnamedTest. A via/gone/go/… of a test no registry names
+/// over the corpus may be a file converter's product, so hypercase strip
+/// and the view both take it as part of gone's case, as
+/// [`cases::part`](hypercase::internal::cases::part) has it. The view
 /// places it in the case, and drops no section, and its problem is that no
-/// registry claims gone; strip --test gone removes it with the case's
-/// outcome.
+/// go registry claims a test named gone over it; strip --test gone/go
+/// removes it with the case's outcome.
 #[test]
 fn test_via_of_unnamed_test() {
     let files = crate::main_test::module(&[(

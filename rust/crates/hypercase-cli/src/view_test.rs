@@ -19,6 +19,7 @@ use hypercase::internal::registry::{self, Converter, INPUTS_ALL, Output, Path, R
 use hypercase::internal::view::{self, Model, Rev, page};
 use hypercase::internal::{base64, revmap};
 use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_SOURCE, WORKSPACE};
+use jenny::fs::OsError;
 use jenny::quote::quote;
 use regex::Regex;
 
@@ -321,7 +322,7 @@ fn test_view_base() {
     assert!(
         page.contains("<title>hypercase view: HEAD to the working tree</title>"),
         "the page's title doesn't name both revisions:\n{}",
-        &page[..page.len().min(400)]
+        head(&page, 400)
     );
 }
 
@@ -1147,7 +1148,7 @@ fn test_view_page() {
             assert!(
                 page.starts_with("<!doctype html>\n") && page.ends_with("</html>\n"),
                 "the page is not one HTML document:\n{}",
-                &page[..page.len().min(300)]
+                head(&page, 300)
             );
             let (n, m) = (
                 page.matches("</script>").count(),
@@ -1272,7 +1273,7 @@ fn check_elements(page: &str) {
         let end = tag_end(rest).unwrap_or_else(|| {
             panic!(
                 "the page doesn't parse: a tag doesn't end: {}",
-                &rest[..rest.len().min(80)]
+                head(rest, 80)
             )
         });
         let tag = &rest[..end];
@@ -1297,9 +1298,16 @@ fn check_elements(page: &str) {
                 ids.insert(v.to_owned());
             }
         }
-        // <x/> opens and closes x, as encoding/xml reads it.
-        if !VOID.contains(&name) && !tag.ends_with('/') {
+        if !VOID.contains(&name) {
             stack.push(name);
+        }
+        // <x/> opens and closes x, as encoding/xml reads it, so a void
+        // element written so closes what it never opened.
+        if tag.ends_with('/') {
+            if stack.last() != Some(&name) {
+                panic!("the page closes {name} where {stack:?} is open");
+            }
+            stack.pop();
         }
     }
     assert!(stack.is_empty(), "the page leaves {stack:?} open");
@@ -1321,6 +1329,23 @@ fn check_elements(page: &str) {
         missing.is_empty(),
         "the page has no element with the ids {missing:?}"
     );
+}
+
+/// check_elements fails a void element written `<link/>`, as Go's
+/// encoding/xml check does: the slash closes an element the page never
+/// opened.
+#[test]
+#[should_panic(expected = "the page closes link where [\"html\", \"head\"] is open")]
+fn test_check_elements_void_closed() {
+    check_elements("<html><head><link rel=\"icon\"/></head></html>");
+}
+
+/// check_elements names a tag that doesn't end by the 80 characters after
+/// its `<`, though the 80th byte falls inside a character.
+#[test]
+#[should_panic(expected = "the page doesn't parse: a tag doesn't end: div aaa")]
+fn test_check_elements_tag_unended() {
+    check_elements(&format!("<div {}\u{b7}", "a".repeat(75)));
 }
 
 /// Go: TestViewChecks. A package's checks are those its registry lists,
@@ -2015,13 +2040,22 @@ fn test_view_write_fails() {
         let (env, mut stderr) = (gittest::env(), Vec::new());
         let code = crate::run(&g.dir, Some(&env), &line, &mut Closed, &mut stderr);
         let stderr = String::from_utf8(stderr).expect("stderr is UTF-8");
-        const WANT: &str = "hypercase view: writing the view: bad file descriptor\n";
+        let want = format!(
+            "hypercase view: writing the view: {}\n",
+            OsError(io::Error::from_raw_os_error(9))
+        );
         assert!(
-            code == 1 && stderr == WANT,
-            "hypercase {}: exit {code}, stderr {stderr:?}, want exit 1 and stderr {WANT:?}",
+            code == 1 && stderr == want,
+            "hypercase {}: exit {code}, stderr {stderr:?}, want exit 1 and stderr {want:?}",
             args.join(" ")
         );
     }
+}
+
+/// The first `n` characters of `s`, as Go's `%.ns` prints them, for a
+/// message.
+fn head(s: &str, n: usize) -> &str {
+    s.char_indices().nth(n).map_or(s, |(i, _)| &s[..i])
 }
 
 /// The page's text from the first match of `at`, or from its start where
