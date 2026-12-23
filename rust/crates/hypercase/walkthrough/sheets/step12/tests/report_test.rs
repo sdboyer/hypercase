@@ -22,6 +22,8 @@ fn step() -> Step {
         update_var: step12::project().update_var.as_str().to_owned(),
         read: &[
             ":(glob)step12/**/testdata/hypercase.json",
+            ":(glob)step12/**/Cargo.toml",
+            ":(glob)step12/**/tests/*.rs",
             ":(glob)step12/testdata/*/*.txtar",
             ":(glob)step12/**/testdata/checks/*",
         ],
@@ -164,10 +166,10 @@ const WARNED: &str = r#"        classifier: Some(hypercase::Classifier {
         }),
 "#;
 
-/// Go: TestCommit. A commit contains Cargo.toml, the registries, the
-/// archives and the corpus check's findings, and none of the rest of the
-/// toy: its Rust source, the Cargo.lock beside Cargo.toml, and the report's
-/// own goldens.
+/// Go: TestCommit. A commit contains Cargo.toml, the registries, their
+/// packages' Cargo.toml and tests/*.rs files, the archives and the corpus
+/// check's findings, and none of the rest of the toy: its other Rust
+/// source, the Cargo.lock beside Cargo.toml, and the report's own goldens.
 #[test]
 fn test_commit() {
     step().commit(
@@ -176,7 +178,10 @@ fn test_commit() {
             "Cargo.lock",
             "sheet/src/lib.rs",
             "internal/reporttest/src/lib.rs",
+            "step12/Cargo.toml",
             "step12/tests/corpus_test.rs",
+            "step12/cli/Cargo.toml",
+            "step12/cli/tests/corpus_test.rs",
             "step12/cli/testdata/hypercase.json",
             "step12/testdata/hypercase.json",
             "step12/testdata/checks/circular.txt",
@@ -184,6 +189,6 @@ fn test_commit() {
             "step12/testdata/report.txt",
             "step12/testdata/sheet/notes.txtar",
         ],
-        "Cargo.toml\nstep12/cli/testdata/hypercase.json\nstep12/testdata/checks/circular.txt\nstep12/testdata/checks/codes.txt\nstep12/testdata/hypercase.json\nstep12/testdata/sheet/notes.txtar\n",
+        "Cargo.toml\nstep12/Cargo.toml\nstep12/cli/Cargo.toml\nstep12/cli/testdata/hypercase.json\nstep12/cli/tests/corpus_test.rs\nstep12/testdata/checks/circular.txt\nstep12/testdata/checks/codes.txt\nstep12/testdata/hypercase.json\nstep12/testdata/sheet/notes.txtar\nstep12/tests/corpus_test.rs\n",
     );
 }

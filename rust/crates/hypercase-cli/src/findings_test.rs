@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::Check;
 
-use crate::main_test::{marshal, module, module_registry, ok, revisions};
+use crate::main_test::{marshal, module, module_registry, ok, revisions, with_tests};
 use crate::page_test::{holds, lacks, section};
 
 /// A workspace as [`module`] makes one, with a registry listing the checks
@@ -206,6 +206,7 @@ fn test_findings_problems() {
     pkg.suites = Vec::new();
     pkg.checks = Some(vec![check("shared")]);
     for (i, files) in [&mut a, &mut b].into_iter().enumerate() {
+        with_tests(files, "p");
         files.insert("p/testdata/hypercase.json".to_owned(), marshal(&pkg));
         files.insert(
             "p/testdata/checks/shared.txt".to_owned(),

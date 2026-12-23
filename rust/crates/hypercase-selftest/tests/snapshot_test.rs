@@ -396,10 +396,9 @@ fn test_snapshot_failed_create() {
 /// no suite, passes its first update with no input yet, and the update
 /// writes its registry, so create then writes an input into the type's
 /// directory, testdata/grid/. Once b holds no tests/*.rs file, create
-/// refuses that directory, naming b's registry, and writes nothing. The
-/// root-package check still counts the directory as declared: it fails on
-/// b's registry, and not on the archive in testdata/grid/, as it does once
-/// b's registry is gone.
+/// refuses b's registry, and writes nothing, and so does the run, before
+/// the root-package check, which would fail on the archive in
+/// testdata/grid/, as it does once b's registry is gone.
 #[test]
 fn test_snapshot_untested_registry() {
     run("TestSnapshotUntestedRegistry", || {
@@ -439,9 +438,7 @@ fn test_snapshot_untested_registry() {
             "seven",
             &serialize(&trees),
         ) {
-            Ok(_) => panic!(
-                "create wrote into testdata/grid/, which only a registry in a package with no tests/*.rs file declares"
-            ),
+            Ok(_) => panic!("create wrote, beside a registry in a package with no tests/*.rs file"),
             Err(e) => {
                 let text = shown(&s, &e);
                 s.note(&format!(
@@ -452,10 +449,7 @@ fn test_snapshot_untested_registry() {
         s.unchanged(&before);
         let undeclared = "testdata/grid/ holds archives, and no registry declares the directory";
         let r = s.normal("ladder", &[]);
-        s.fails(
-            &r,
-            &["b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file"],
-        );
+        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
         s.lacks(&r, &[undeclared]);
         s.remove("b/testdata/hypercase.json", "delete b's registry");
         let r = s.normal("ladder", &[]);

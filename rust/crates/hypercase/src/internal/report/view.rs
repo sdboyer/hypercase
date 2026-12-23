@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::links::{Linker, Text};
 use super::load::{
-    CaseKey, Found, InputKey, RefusedEntry, Revision, Snapshot, SubFs, UnreadRegistry, load,
+    CaseKey, Found, InputKey, RefusedEntry, Revision, Snapshot, SubFs, UnreadSet, load,
     read_registries, unlisted_base, unread_base,
 };
 use super::report::{Located, corpus_root, locate};
@@ -133,7 +133,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     let mut head = revs.len() - 1;
     let mut regs: Vec<Vec<Found>> = revs.iter().map(|_| Vec::new()).collect();
     let mut locs: Vec<Located> = revs.iter().map(|_| Located::default()).collect();
-    let mut unread: Option<UnreadRegistry> = None;
+    let mut unread: Option<UnreadSet> = None;
     for i in 0..revs.len() {
         locs[i] = locate(fss[i], &revs[i], &root)?;
         if !locs[i].ok {
@@ -141,8 +141,8 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
         }
         match read_registries(VIEW_COMMAND, &revs[i], fss[i], &locs[i]) {
             Ok(found) => regs[i] = found,
-            Err(err) if i < head && err.find::<UnreadRegistry>().is_some() => {
-                unread = err.find::<UnreadRegistry>().cloned();
+            Err(err) if i < head && err.find::<UnreadSet>().is_some() => {
+                unread = err.find::<UnreadSet>().cloned();
             }
             Err(err) => return Err(err),
         }
@@ -218,15 +218,11 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     let mut m = new_model(hs, &regs[head], &links);
     m.rev.subject = subjects[head].clone();
     if let Some(unread) = &unread {
-        let base = Rev {
-            name: opts.base.clone(),
-            ..Rev::default()
-        };
         m.problems.insert(
             0,
             view::Problem {
-                r#where: unread.path.clone(),
-                msg: unread_base(VIEW_COMMAND, unread, &base, &rev),
+                r#where: unread.path(),
+                msg: unread_base(unread, &rev),
                 ..view::Problem::default()
             },
         );

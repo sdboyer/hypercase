@@ -438,14 +438,12 @@ fn test_strip_root_check_via_file_disagree() {
 /// c, a package with no tests, holds a registry that records parse as a
 /// file converter ([`via_disputed`]), and the hand-written variant doubled
 /// holds a via/parse/… too, in its parse case, which its own gap marks. The
-/// root-package check doesn't compare c's entries, and fails on the
-/// registry itself, saying to delete it. Strip reads every registry, c's
-/// too, and leaves both via/parse/…, and so does the check, so the message
-/// for them names no strip: it says to settle the registries first, naming
-/// both gaps. With c's registry deleted, the message says to strip, and no
-/// gap keeps strip from the sections. Strip removes them and leaves both
-/// known gaps and their entries in gaps, and the update then leaves the
-/// check passing.
+/// run refuses c's registry, saying to delete it, and the root-package
+/// check, which would report the via/ sections, doesn't run. Strip reads
+/// every registry, refuses c's too, and removes nothing. With c's registry
+/// deleted, the check's message says to strip, and no gap keeps strip from
+/// the sections. Strip removes them and leaves both known gaps and their
+/// entries in gaps, and the update then leaves the check passing.
 #[test]
 fn test_strip_root_check_via_untested() {
     run("TestStripRootCheckViaUntested", || {
@@ -471,17 +469,18 @@ fn test_strip_root_check_via_untested() {
             ("variant/doubled/gaps", VIA_GAP),
         ];
         let r = s.normal("strip-a", &[]);
+        s.fails(&r, &[&untested_refusal("c/testdata/hypercase.json")]);
+        s.lacks(
+            &r,
+            &["no registry claims", "differ in file", "remove the gap"],
+        );
+        let r = s.strip(&["--test", "parse"]);
         s.fails(
             &r,
-            &[
-                "c/testdata/hypercase.json is a registry, and c holds no tests/*.rs file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.",
-                &format!("{claims}first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps and the gap on line 1 of variant/doubled/gaps, which mark cases of theirs, keep strip from removing them."),
-            ],
+            &[&format!(
+                "c/testdata/hypercase.json is a registry, and {UNTESTED_WHY}. Nothing was removed."
+            )],
         );
-        s.lacks(&r, &["differ in file", "remove the gap"]);
-        let r = s.strip(&["--test", "parse"]);
-        s.passes(&r);
-        s.contains(&r, &[VIA_LEFT, variant_left]);
         s.has_sections(
             PRICES,
             &[

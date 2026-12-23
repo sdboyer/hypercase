@@ -11,7 +11,7 @@ use hypercase::toolchain::MANIFEST;
 
 use crate::fixture_test::strings;
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, mapped, marshal, module, must_root, ok, revisions,
+    WORKSPACE_MANIFEST, cases, mapped, marshal, module, must_root, ok, revisions, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, section};
 
@@ -229,8 +229,9 @@ fn test_ranks() {
 }
 
 /// A workspace whose corpus root is its root, with the registry
-/// [`product_registry`], and the archives of the corpus csv given by name,
-/// each with the inputs files of [`mapped`]. Go: productModule.
+/// [`product_registry`], in a package with tests, by [`with_tests`], and
+/// the archives of the corpus csv given by name, each with the inputs files
+/// of [`mapped`]. Go: productModule.
 pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
@@ -239,6 +240,7 @@ pub(crate) fn product_module(archives: &[(&str, &str)]) -> BTreeMap<String, Stri
             marshal(&product_registry()),
         ),
     ]);
+    with_tests(&mut files, ".");
     for (name, data) in archives {
         files.insert(format!("testdata/csv/{name}.txtar"), mapped(data));
     }

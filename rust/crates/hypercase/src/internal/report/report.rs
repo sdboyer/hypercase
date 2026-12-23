@@ -10,7 +10,7 @@ use super::findings::{findings_changes, only};
 use super::inputs::{inputs_of, line_diff, once_diffs};
 use super::links::{Linker, new_linker};
 use super::load::{
-    CaseAt, CaseKey, Found, InputKey, InputsFile, RefusedEntry, Snapshot, SubFs, UnreadRegistry,
+    CaseAt, CaseKey, Found, InputKey, InputsFile, RefusedEntry, Snapshot, SubFs, UnreadSet,
     and_list, load, path_join, read_registries, rel_to, sub, unlisted_base, unread_base,
     unreadable,
 };
@@ -272,14 +272,14 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
     let root = corpus_root(COMMAND, &opts.root, repo.prefix(), &revs, &[&ta, &tb])?;
     let mut regs: [Vec<Found>; 2] = Default::default();
     let mut locs: [Located; 2] = Default::default();
-    let mut unread: Option<UnreadRegistry> = None;
+    let mut unread: Option<UnreadSet> = None;
     for i in 0..2 {
         locs[i] = locate(trees[i], &revs[i], &root)?;
         if locs[i].ok {
             match read_registries(COMMAND, &revs[i], trees[i], &locs[i]) {
                 Ok(found) => regs[i] = found,
-                Err(err) if i == 0 && err.find::<UnreadRegistry>().is_some() => {
-                    unread = err.find::<UnreadRegistry>().cloned();
+                Err(err) if i == 0 && err.find::<UnreadSet>().is_some() => {
+                    unread = err.find::<UnreadSet>().cloned();
                 }
                 Err(err) => return Err(err),
             }
@@ -328,7 +328,7 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
     };
     if unread.is_some() || refused.is_some() {
         r.unread = match (&unread, &refused) {
-            (Some(unread), _) => unread_base(COMMAND, unread, &a.rev, &b.rev),
+            (Some(unread), _) => unread_base(unread, &b.rev),
             (None, Some(refused)) => unlisted_base(COMMAND, refused, &b.rev),
             (None, None) => unreachable!("one of them is set"),
         };
@@ -457,7 +457,8 @@ pub(super) fn corpus_root(
         let data = Fs::read_file(trees[i], &p).map_err(|err| {
             jenny::Error::wrap(format!("reading {p} at {}: {err}", revs[i].name), err)
         })?;
-        let h = registry::peek(&data).map_err(|err| unreadable(cmd, &p, &revs[i], err))?;
+        let h = registry::peek(&data)
+            .map_err(|err| unreadable(cmd, &p, &revs[i], &registry::Refusal::Head(err)))?;
         if let Err(err) = h.corpus_root.within(sub.as_fs())
             && let Some(nested) = err.find::<NestedError>()
         {

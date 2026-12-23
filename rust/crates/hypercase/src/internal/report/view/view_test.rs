@@ -17,8 +17,8 @@ use super::{
 use crate::archive::{Detail, FAILED, Outcome, PANICKED, PASSED, SKIPPED, STATES, STOPPED, View};
 use crate::internal::gittest;
 use crate::internal::registry::{
-    self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Registry, Suite,
-    Type,
+    self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
+    Suite, Type,
 };
 use crate::internal::root::{CorpusRoot, parse_corpus_root};
 use crate::internal::view::{
@@ -27,7 +27,7 @@ use crate::internal::view::{
     UNPREDICTED,
 };
 use crate::internal::{json, osfs};
-use crate::toolchain::{MANIFEST, RUN_HYPERCASE, WORKSPACE};
+use crate::toolchain::{MANIFEST, RUN_HYPERCASE, TEST_FILE, WORKSPACE};
 
 /// The registry both misplaced-gaps tests load: a corpus type, sheet, and a
 /// converter, parse, that the package owns, from it.
@@ -1195,18 +1195,28 @@ fn test_unreadable_advice() {
         let newer = jenny::Error::from(FormatError {
             format: registry::FORMAT + 1,
         });
-        let err = unreadable(VIEW_COMMAND, "step11/testdata/hypercase.json", &rev, newer);
+        let err = unreadable(
+            VIEW_COMMAND,
+            "step11/testdata/hypercase.json",
+            &rev,
+            &Refusal::Parse(newer),
+        );
         let msg = err.to_string();
         let advice = msg.split_once('\n').map_or("", |(_, advice)| advice);
         assert_eq!(advice, want, "at {}: the advice", rev.name);
     }
 }
 
-/// The files of a workspace whose root is the top of the repository. Go
-/// writes a go.mod; a Cargo.toml with a workspace table marks the root
-/// here.
+/// The files of a workspace whose root is the top of the repository, its
+/// root package one with tests, as the update writes a registry only in
+/// one. Go writes a go.mod, and m_test.go; a Cargo.toml with a workspace
+/// table marks the root here, and a file in its tests directory gives the
+/// root package tests.
 fn workspace(files: &[(&str, String)]) -> BTreeMap<String, String> {
-    let mut out = BTreeMap::from([(MANIFEST.rust.to_owned(), "[workspace]\n".to_owned())]);
+    let mut out = BTreeMap::from([
+        (MANIFEST.rust.to_owned(), "[workspace]\n".to_owned()),
+        ("tests/m.rs".to_owned(), String::new()),
+    ]);
     for (p, data) in files {
         out.insert(p.to_string(), data.clone());
     }
@@ -1427,6 +1437,42 @@ fn test_view_layout_refusals() {
     let got = read(&g, "");
     let want = "testdata/hypercase.json at the working tree can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05";
     assert_eq!(got, want, "the view");
+}
+
+/// A registry of the corpus root in a package with no tests fails the view
+/// of the working tree, naming it, as any registry it refuses does. Go: the
+/// view's half of TestUntestedRegistry, of cmd/hypercase, whose view
+/// command the port doesn't have yet (catch-up C8), so this reads the
+/// view's model.
+#[test]
+fn test_view_untested_registry() {
+    let z = Registry {
+        update_var: "M_UPDATE_GOLDEN".to_owned(),
+        corpus_root: CorpusRoot::workspace_root(),
+        ..Registry::default()
+    };
+    let g = gittest::Repo::new();
+    g.write(&workspace(&[
+        ("testdata/hypercase.json", root_registry(vec![])),
+        (
+            "z/testdata/hypercase.json",
+            String::from_utf8(z.marshal()).expect("a registry's JSON is UTF-8"),
+        ),
+    ]));
+    g.commit("a registry in a package with no tests");
+    let opts = ViewOptions {
+        dir: g.dir.clone(),
+        env: Some(gittest::env()),
+        ..ViewOptions::default()
+    };
+    let want = format!(
+        "z/testdata/hypercase.json at the working tree is a registry, and its package holds no {}, so no test compares it with what the package registers.",
+        TEST_FILE.rust
+    );
+    match build_view(&opts) {
+        Err(err) => assert_eq!(err.to_string(), want, "the view"),
+        Ok(_) => panic!("the view: got no error, want {want:?}"),
+    }
 }
 
 /// Gives a directory back its permissions when it is dropped, so that the

@@ -18,7 +18,7 @@ use jenny::fs::Step;
 
 use super::create;
 use super::helpers_test::{
-    Sheet, TEST_FILE, Temps, UPDATE_VAR, absent, begins, cells, corpus, corpus_in, fails, format,
+    Sheet, TEST_FILE, Temps, UPDATE_VAR, absent, cells, corpus, corpus_in, fails, format, is,
     is_child, is_root, join, new_bare_module, new_corpus, new_module, project, read_file, rerun,
     same, serialized, sheet_type, sheet_type_in, write_file, write_registry, write_registry_of,
     write_test_file,
@@ -333,7 +333,7 @@ fn test_create_unrecorded_root() {
             &ss,
         ),
         &[
-            r#"records the corpus root ".", so no package's tests would read the input: no registry of a package with tests is under it."#,
+            r#"records the corpus root ".", so no package's tests would read the input: no registry is under it."#,
             &format!(
                 "A new package's first update, {UPDATE_VAR}=1 cargo test --workspace, writes its registry: with no input yet, it fails for each suite the package registers, which applies to no input, and writes the registry still."
             ),
@@ -363,25 +363,24 @@ fn test_create_unrecorded_root() {
         "twice",
         &ss,
     );
-    begins(&r, "pkg/testdata/hypercase.json can't be read");
-    fails(
-        r,
-        &[
-            "pkg/testdata/hypercase.json can't be read: it is not a registry",
-            &format!(
-                ", and Create writes nothing while a registry under the workspace root can't be read. Each path is from the workspace root, {module}.\nRun the update, {UPDATE_VAR}=1 cargo test --workspace, to write it again."
-            ),
-        ],
+    // The decoder's text is serde_json's, where Go's is encoding/json's
+    // (unexpected end of JSON input).
+    is(
+        &r,
+        &format!(
+            "pkg/testdata/hypercase.json can't be read: it is not a registry: EOF while parsing an object at line 1 column 1, so Create can't tell which corpus root it records.\nCreate writes nothing until each is fixed. Each path is from the workspace root, {module}.\nFix or delete each registry whose corpus root can't be told."
+        ),
     );
 }
 
-/// A registry in a package with no tests records what no test runs, so a
-/// corpus root that only such a registry records is refused, naming it by
-/// its path from the workspace root, and nothing is written; with two such
-/// registries, the refusal names both, and says to restore one package's
-/// tests and restore or delete the other's registry. Once a tested
-/// package's registry records the root, create writes. Go:
-/// TestCreateStaleRegistry.
+/// A registry of the corpus root in a package with no tests records what no
+/// test runs, so it fails create, naming it by its path from the workspace
+/// root, and nothing is written; with two such registries, the refusal
+/// names both. A tested package's registry of the root beside them changes
+/// nothing. Once each such package's tests are restored, or its registry
+/// deleted, create writes. Create of another corpus root names the root
+/// such a registry records, as it names any other registry's: a create of
+/// that root says why it refuses it. Go: TestCreateStaleRegistry.
 #[test]
 fn test_create_stale_registry() {
     let t = Temps::default();
@@ -389,14 +388,27 @@ fn test_create_stale_registry() {
     std::fs::remove_file(join(&module, TEST_FILE)).expect("remove the test file");
     std::fs::create_dir(join(&module, "corp")).expect("make corp");
     let before = dirs(&module);
-    let from_module = format!(" Each path is from the workspace root, {module}.\n");
+    let stale = " is a registry, and its package holds no tests/*.rs file, so no test compares it with what the package registers.\n";
+    let refused = format!(
+        "Create writes nothing until each is fixed. Each path is from the workspace root, {module}.\nDelete each registry in a package with no tests/*.rs file, or restore the package's tests."
+    );
     let ss = cells_sections();
     let corp = corpus_in(&module, "corp");
+    is(
+        &create(&corp, &project(), &sheet_type(), "twice", &ss),
+        &format!("testdata/hypercase.json{stale}{refused}"),
+    );
     fails(
-        create(&corp, &project(), &sheet_type(), "twice", &ss),
-        &[&format!(
-            r#"the corpus root "corp" is recorded only by a registry in a package with no tests/*.rs file, testdata/hypercase.json, so no test reads inputs under it.{from_module}Restore the package's tests, or pass root.Find the corpus root of a package that has them."#
-        )],
+        create(
+            &corpus_in(&module, "."),
+            &project(),
+            &sheet_type(),
+            "twice",
+            &ss,
+        ),
+        &[
+            r#"records the corpus root ".", so no package's tests would read the input: its registries record "corp"."#,
+        ],
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
     write_registry_of(
@@ -407,29 +419,32 @@ fn test_create_stale_registry() {
         },
         false,
     );
-    fails(
-        create(&corp, &project(), &sheet_type(), "twice", &ss),
-        &[&format!(
-            r#"the corpus root "corp" is recorded only by registries in packages with no tests/*.rs file, testdata/hypercase.json, old/testdata/hypercase.json, so no test reads inputs under it.{from_module}Restore the tests of one of those packages and restore or delete the others' registries, or pass root.Find the corpus root of a package that has them."#
-        )],
-    );
     write_registry(&join(&module, "pkg"), "corp");
+    is(
+        &create(&corp, &project(), &sheet_type(), "twice", &ss),
+        &format!("testdata/hypercase.json{stale}old/testdata/hypercase.json{stale}{refused}"),
+    );
+    write_test_file(&module);
+    std::fs::remove_file(join(&module, &format!("old/testdata/{}", registry::NAME)))
+        .expect("remove old's registry");
     if let Err(err) = create(&corp, &project(), &sheet_type(), "twice", &ss) {
-        panic!("create refused a root a tested package's registry records: {err}");
+        panic!("create refused a root whose registries' packages all have tests: {err}");
     }
 }
 
 /// A registry create can't read fails it, naming the registry by its path
 /// from the workspace root, and why, and nothing is written. That is one
 /// that isn't valid JSON, even another corpus root's whose head's fields
-/// are whole, and one of the corpus root whose head reads and whose body
-/// doesn't, as one of the previous format, whether or not its package has
-/// tests, and one whose corpus root is no slash path relative to the
-/// workspace root, such as sheets/, which is no registry. The refusal of a
-/// registry in a package with no tests says so. Of
-/// another corpus root's registry, only the head's fields are read, so one
-/// of the previous format, in a package with or without tests, leaves
-/// create to write. Go: TestCreateUnreadableRegistry.
+/// are whole, whether or not its package has tests; one of the corpus root
+/// of another format; and one whose corpus root is no slash path relative
+/// to the workspace root, such as sheets/, which is no registry, of this
+/// format or an older one. Create can't tell which corpus root a registry
+/// whose head it can't read records, so it names no update for one, as it
+/// does for one of the corpus root. One of the corpus root in a package
+/// with no tests is refused as that, whatever its body. Of another corpus
+/// root's registry, only the head's fields are read, so one of the
+/// previous format, in a package with or without tests, leaves create to
+/// write. Go: TestCreateUnreadableRegistry.
 #[test]
 fn test_create_unreadable_registry() {
     let t = Temps::default();
@@ -444,51 +459,67 @@ fn test_create_unreadable_registry() {
         registry::FORMAT - 1,
         registry::FORMAT
     );
-    let refused = ", and Create writes nothing while a registry under the workspace root can't be read. Each path is from the workspace root, $MODULE.\n";
-    let update =
-        format!("Run the update, {UPDATE_VAR}=1 cargo test --workspace, to write it again.");
-    let untested = format!(
-        "Its package holds no tests/*.rs file: delete it, or restore the package's tests and run the update, {UPDATE_VAR}=1 cargo test --workspace, to write it again."
+    let refused = ".\nCreate writes nothing until each is fixed. Each path is from the workspace root, $MODULE.\n";
+    let update = format!(
+        "Run the update, {UPDATE_VAR}=1 cargo test --workspace, to write again each registry of the corpus root that can't be read."
     );
-    // The first of want follows the registry's path, and $MODULE is the
-    // workspace root; none when create writes.
-    let cases: Vec<(String, bool, Vec<String>)> = vec![
-        (
-            old("corp"),
-            true,
-            vec![format!("{old_why}{refused}{update}")],
-        ),
+    let rootless = format!(
+        ", so Create can't tell which corpus root it records{refused}Fix or delete each registry whose corpus root can't be told."
+    );
+    let untested = "Delete each registry in a package with no tests/*.rs file, or restore the package's tests.";
+    let bad_root = " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05";
+    // The decoder's text is serde_json's, where Go's is encoding/json's
+    // (unexpected end of JSON input). It ends at the last column.
+    let truncated = format!(
+        r#"{{"format": {}, "corpusRoot": "other", "types": ["#,
+        registry::FORMAT - 1
+    );
+    // What follows the registry's path, with $MODULE the workspace root;
+    // none when create writes.
+    let cases: Vec<(String, bool, String)> = vec![
+        (old("corp"), true, format!("{old_why}{refused}{update}")),
         (
             old("corp"),
             false,
-            vec![format!("{old_why}{refused}{untested}")],
+            format!(
+                " is a registry, and its package holds no tests/*.rs file, so no test compares it with what the package registers{refused}{untested}"
+            ),
         ),
         (
             "{".to_owned(),
             false,
-            vec![
-                " can't be read: it is not a registry: ".to_owned(),
-                format!("{refused}{untested}"),
-            ],
+            format!(
+                " can't be read: it is not a registry: EOF while parsing an object at line 1 column 1{rootless}"
+            ),
         ),
         (
-            old("sheets/"),
+            truncated.clone(),
             true,
-            vec![format!(
-                " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05{refused}{update}"
-            )],
+            format!(
+                " can't be read: it is not a registry: EOF while parsing a list at line 1 column {}{rootless}",
+                truncated.len()
+            ),
         ),
-        (old("other"), true, Vec::new()),
-        (old("other"), false, Vec::new()),
+        (
+            format!(
+                r#"{{"format": {}, "corpusRoot": "sheets/"}}"#,
+                registry::FORMAT
+            ),
+            true,
+            format!("{bad_root}{rootless}"),
+        ),
+        (old("sheets/"), true, format!("{bad_root}{rootless}")),
+        (old("other"), true, String::new()),
+        (old("other"), false, String::new()),
     ];
-    let check = |data: &str, tested: bool, want: &[String]| {
+    for (data, tested, want) in &cases {
         let corp = new_corpus(&t);
         let pkg = join(corp.workspace(), "pkg");
         write_file(
             &join(&pkg, &format!("testdata/{}", registry::NAME)),
             data.as_bytes(),
         );
-        if tested {
+        if *tested {
             write_test_file(&pkg);
         }
         let before = dirs(corp.workspace());
@@ -497,43 +528,26 @@ fn test_create_unreadable_registry() {
             if let Err(err) = r {
                 panic!("with the registry {data}, create failed: {err}");
             }
-            return;
+            continue;
         }
-        let mut wants = vec![format!("pkg/testdata/hypercase.json{}", want[0])];
-        wants.extend(want[1..].iter().cloned());
-        let wants: Vec<String> = wants
-            .iter()
-            .map(|w| w.replace("$MODULE", corp.workspace()))
-            .collect();
-        begins(&r, "pkg/testdata/hypercase.json can't be read");
-        fails(r, &wants.iter().map(String::as_str).collect::<Vec<_>>());
+        is(
+            &r,
+            &format!(
+                "pkg/testdata/hypercase.json{}",
+                want.replace("$MODULE", corp.workspace())
+            ),
+        );
         assert_eq!(
             dirs(corp.workspace()),
             before,
             "with the registry {data}, what a refused create left"
         );
-    };
-    for (data, tested, want) in &cases {
-        check(data, *tested, want);
     }
-    // The decoder's text is serde_json's, where Go's is encoding/json's
-    // (`unexpected end of JSON input`). It ends at the last column.
-    let truncated = format!(
-        r#"{{"format": {}, "corpusRoot": "other", "types": ["#,
-        registry::FORMAT - 1
-    );
-    check(
-        &truncated,
-        true,
-        &[format!(
-            " can't be read: it is not a registry: EOF while parsing a list at line 1 column {}{refused}{update}",
-            truncated.len()
-        )],
-    );
 }
 
 /// A registry the file system won't read fails create, naming it by its
-/// path from the workspace root, and the cause, and nothing is written. Go:
+/// path from the workspace root, and the cause, as what stopped create's
+/// finding the registries, and nothing is written. Go:
 /// TestCreateRegistryReadFails.
 #[test]
 fn test_create_registry_read_fails() {
@@ -549,12 +563,12 @@ fn test_create_registry_read_fails() {
     let before = dirs(corp.workspace());
     let r = create(&corp, &project(), &sheet_type(), "twice", &cells_sections());
     std::fs::set_permissions(&reg, std::fs::Permissions::from_mode(0o644)).expect("chmod");
-    fails(
-        r,
-        &[&format!(
-            "reading testdata/hypercase.json: open testdata/hypercase.json: permission denied. Each path is from the workspace root, {}.\nFix what stopped the read, and create the input again.",
+    is(
+        &r,
+        &format!(
+            "finding the registries under the workspace root {}: reading testdata/hypercase.json: open testdata/hypercase.json: permission denied.\nFix what stopped it, and create the input again.",
             corp.workspace()
-        )],
+        ),
     );
     assert_eq!(dirs(corp.workspace()), before, "what a refused create left");
 }
@@ -590,16 +604,11 @@ fn types_registry(rel: &str, dirs: &[&str]) -> Registry {
     }
 }
 
-/// A corpus type's directory that no tested registry of the corpus root
-/// declares is refused, naming the directories they declare by their paths
-/// from the workspace root, and saying so, and nothing is written. A suite
-/// over the raw input declares its corpus, as a corpus type declares its
-/// directory. A registry in a package with no tests declares nothing, and
-/// a directory only such registries declare is refused, naming each once
-/// by its path from the workspace root, though two of one registry's
-/// suites declare it, and saying, when there are several, to restore one
-/// package's tests and restore or delete the others' registries. Nor does
-/// a registry of another corpus root declare anything. Go:
+/// A corpus type's directory that no registry of the corpus root declares
+/// is refused, naming the directories they declare by their paths from the
+/// workspace root, and saying so, and nothing is written. A suite over the
+/// raw input declares its corpus, as a corpus type declares its directory.
+/// A registry of another corpus root declares nothing. Go:
 /// TestCreateUndeclaredDir.
 #[test]
 fn test_create_undeclared_dir() {
@@ -609,11 +618,11 @@ fn test_create_undeclared_dir() {
     let ss = cells_sections();
     let from_module = format!(" Each path is from the workspace root, {module}.\n");
     let of = |dir: &'static str| sheet_type_in(Name::new(dir));
-    fails(
-        create(&corp, &project(), &of("undeclared"), "twice", &ss),
-        &[&format!(
-            r#"no registry of the corpus root "corp" declares the directory corp/testdata/undeclared/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries in packages with tests declare corp/testdata/sheet/.{from_module}Pass the corpus type a package of the corpus root registers."#
-        )],
+    is(
+        &create(&corp, &project(), &of("undeclared"), "twice", &ss),
+        &format!(
+            r#"no registry of the corpus root "corp" declares the directory corp/testdata/undeclared/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare corp/testdata/sheet/.{from_module}Pass the corpus type a package of the corpus root registers."#
+        ),
     );
     let got = dirs(&corp.dir());
     assert!(got.is_empty(), "a refused create wrote {got:?}");
@@ -632,54 +641,23 @@ fn test_create_undeclared_dir() {
     }
 
     write_registry_of(
-        &join(&module, "stale"),
-        &types_registry("corp", &["loose"]),
-        false,
-    );
-    let declare = format!(
-        "so no test would read the input: the registries in packages with tests declare corp/testdata/sheet/, corp/testdata/undeclared/.{from_module}"
-    );
-    fails(
-        create(&corp, &project(), &of("loose"), "twice", &ss),
-        &[&format!(
-            r#"the directory corp/testdata/loose/, of the corpus root "corp", is declared only by a registry in a package with no tests/*.rs file, stale/testdata/hypercase.json, {declare}Restore the package's tests, or pass the corpus type a package with tests registers."#
-        )],
-    );
-    write_registry_of(
-        &join(&module, "tally"),
-        &Registry {
-            corpus_root: must_root("corp"),
-            suites: vec![raw_suite("count", "loose"), raw_suite("tally", "loose")],
-            ..Registry::default()
-        },
-        false,
-    );
-    fails(
-        create(&corp, &project(), &of("loose"), "twice", &ss),
-        &[&format!(
-            r#"the directory corp/testdata/loose/, of the corpus root "corp", is declared only by registries in packages with no tests/*.rs file, stale/testdata/hypercase.json, tally/testdata/hypercase.json, {declare}Restore the tests of one of those packages and restore or delete the others' registries, or pass the corpus type a package with tests registers."#
-        )],
-    );
-    absent(&join(&corp.dir(), "testdata/loose"));
-    write_registry_of(
         &join(&module, "elsewhere"),
         &types_registry("other", &["away"]),
         true,
     );
-    fails(
-        create(&corp, &project(), &of("away"), "twice", &ss),
-        &[
-            r#"no registry of the corpus root "corp" declares the directory corp/testdata/away/"#,
-            "the registries in packages with tests declare corp/testdata/sheet/, corp/testdata/undeclared/.",
-        ],
+    is(
+        &create(&corp, &project(), &of("away"), "twice", &ss),
+        &format!(
+            r#"no registry of the corpus root "corp" declares the directory corp/testdata/away/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare corp/testdata/sheet/, corp/testdata/undeclared/.{from_module}Pass the corpus type a package of the corpus root registers."#
+        ),
     );
+    absent(&join(&corp.dir(), "testdata/away"));
 }
 
-/// Under a corpus root whose one tested registry declares no directory, as
-/// one that registers only the root-package check, create refuses, saying
-/// the registries in packages with tests declare none, beside a registry
-/// in a package with no tests that declares the directory too. Nothing is
-/// written. Go: TestCreateNoneDeclared.
+/// Under a corpus root whose one registry declares no directory, as one
+/// that registers only the root-package check, create refuses, saying the
+/// registries declare none. Nothing is written. Go:
+/// TestCreateNoneDeclared.
 #[test]
 fn test_create_none_declared() {
     let t = Temps::default();
@@ -698,24 +676,11 @@ fn test_create_none_declared() {
     let before = dirs(&module);
     let from_module = format!(" Each path is from the workspace root, {module}.\n");
     let ss = cells_sections();
-    fails(
-        create(&corp, &project(), &sheet_type(), "twice", &ss),
-        &[&format!(
-            r#"no registry of the corpus root "corp" declares the directory corp/testdata/sheet/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries in packages with tests declare none.{from_module}Pass the corpus type a package of the corpus root registers."#
-        )],
-    );
-    assert_eq!(dirs(&module), before, "what a refused create left");
-    write_registry_of(
-        &join(&module, "stale"),
-        &types_registry("corp", &["sheet"]),
-        false,
-    );
-    let before = dirs(&module);
-    fails(
-        create(&corp, &project(), &sheet_type(), "twice", &ss),
-        &[&format!(
-            r#"the directory corp/testdata/sheet/, of the corpus root "corp", is declared only by a registry in a package with no tests/*.rs file, stale/testdata/hypercase.json, so no test would read the input: the registries in packages with tests declare none.{from_module}Restore the package's tests, or pass the corpus type a package with tests registers."#
-        )],
+    is(
+        &create(&corp, &project(), &sheet_type(), "twice", &ss),
+        &format!(
+            r#"no registry of the corpus root "corp" declares the directory corp/testdata/sheet/, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: the registries declare none.{from_module}Pass the corpus type a package of the corpus root registers."#
+        ),
     );
     assert_eq!(dirs(&module), before, "what a refused create left");
 }
@@ -784,7 +749,7 @@ fn test_create_mkdir_fails() {
         ),
         (
             "testdata",
-            "finding the registries under the workspace root $MODULE: stat corp/testdata/hypercase.json: not a directory.\nFix what stopped the walk, and create the input again.",
+            "finding the registries under the workspace root $MODULE: stat corp/testdata/hypercase.json: not a directory.\nFix what stopped it, and create the input again.",
         ),
     ] {
         let corp = new_corpus(&t);

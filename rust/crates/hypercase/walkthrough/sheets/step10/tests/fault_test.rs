@@ -19,7 +19,9 @@ const CHILD: &str = env!("CARGO_BIN_EXE_step10-throwaway");
 /// case, not a failure of its test: import ends its run through T::fatal
 /// on an error that isn't the importer's own, and an update writes nothing
 /// for the case. The test runs an update over a throwaway root, whose one
-/// archive is that one, in the child.
+/// archive is that one, in the child. The throwaway's package has a
+/// tests/*.rs file, as a package whose tests run has, since a run refuses a
+/// registry in a package with none.
 #[test]
 fn test_import_fault() {
     let tmp = TempDir::new();
@@ -30,6 +32,7 @@ fn test_import_fault() {
             "Cargo.toml",
             "[package]\nname = \"throwaway\"\nedition = \"2024\"\n\n[workspace]\n",
         ),
+        ("tests/throwaway.rs", ""),
         ("testdata/csv/two.txtar", two),
     ] {
         let p = join(&[&root, name]);

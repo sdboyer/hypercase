@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use hypercase::internal::gittest::Repo;
 use hypercase::toolchain::MANIFEST;
 
-use crate::main_test::{WORKSPACE_MANIFEST, cases, marshal, module_registry, ok, revisions};
+use crate::main_test::{
+    WORKSPACE_MANIFEST, cases, marshal, module_registry, ok, revisions, with_tests,
+};
 use crate::page_test::{change, holds, lacks, matrix_row, section};
 use crate::ranks_test::problems_text;
 
@@ -21,6 +23,7 @@ pub(crate) fn ranges_module(archives: &[(&str, &str)]) -> BTreeMap<String, Strin
             marshal(&module_registry()),
         ),
     ]);
+    with_tests(&mut files, ".");
     for (name, data) in archives {
         files.insert(format!("testdata/sheet/{name}.txtar"), (*data).to_owned());
     }

@@ -88,13 +88,6 @@ pub const TEST_FILE: Fact = Fact {
     rust: "tests/*.rs file",
 };
 
-/// A test as the toolchain runs it, apart from the tests a package
-/// registers with hypercase: the root-package check runs in one.
-pub const TOOLCHAIN_TEST: Fact = Fact {
-    go: "Go test",
-    rust: "Rust test",
-};
-
 /// The directory of a package whose files hold its tests. Go has none: a
 /// test file sits beside the package's other files.
 pub const TESTS_DIR: &str = "tests";
@@ -176,4 +169,13 @@ pub const REGISTRATION_SITE: Fact = Fact {
 pub const UPDATE_ORDER: Fact = Fact {
     go: "runs packages at once, so another package's update may yet write",
     rust: "runs packages one after another, so a later package's update may yet write",
+};
+
+/// How the root's update runs its packages, as a message gives it for why
+/// other packages' updates may yet write the registries a run refuses, or
+/// that keep a corpus check from its cases: [`UPDATE_ORDER`] without what
+/// follows from it.
+pub const UPDATE_RUNS: Fact = Fact {
+    go: "runs packages at once",
+    rust: "runs packages one after another",
 };

@@ -22,7 +22,7 @@ use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
 use crate::rootcheck::must_rel;
 use crate::run::{Called, Runner, and_list, call, committed_under, problem_list};
-use crate::toolchain::{ROOT_POSSESSIVE, TEST_FILE, UPDATE_ORDER};
+use crate::toolchain::{ROOT_POSSESSIVE, UPDATE_ORDER, UPDATE_RUNS};
 
 /// A corpus check: an assertion about a group of cases, read from their
 /// committed files. It never runs a suite, a converter or a perturbation.
@@ -268,7 +268,10 @@ struct ReadCases {
 /// them, and, before them, the work on the run's root that fails each
 /// findings file no check of the package owns, and that reads the cases,
 /// whichever checks the harness's filter selects. Go: runChecks.
-pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
+pub(crate) fn run_checks(
+    plan: &mut Plan<Runner>,
+    set: Result<registry::Set, registry::SetFailure>,
+) {
     plan.work(|r, t| r.orphan_findings(t));
     let checks = plan.state().checks.clone();
     if checks.is_empty() {
@@ -278,10 +281,12 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
     {
         let cases = cases.clone();
         plan.work(move |r, _| {
-            *cases.borrow_mut() = Some(
-                r.read_cases(&found)
-                    .map(|(cases, others)| ReadCases { cases, others }),
-            )
+            let read = match &set {
+                Ok(set) => r.read_cases(set),
+                Err(registry::SetFailure::Refused(_)) => Err(CasesError::Refused),
+                Err(registry::SetFailure::Reading(err)) => Err(CasesError::Other(err.clone())),
+            };
+            *cases.borrow_mut() = Some(read.map(|(cases, others)| ReadCases { cases, others }))
         });
     }
     plan.checks();
@@ -290,21 +295,17 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
         plan.check(name.as_str(), move |r, t| {
             let cases = cases.borrow();
             match cases.as_ref().expect("the cases, read before any check runs") {
-                Err(CasesError::Registry(reg)) if reg.tested => t.error(format_args!(
-                    "{} can't read its cases: {} can't be read: {}. No check runs, and an update writes no findings.\nRun {} to write it.",
+                Err(CasesError::Refused) if r.update => t.skip(format_args!(
+                    "{} can't read its cases yet: the run refuses registries of {}, and says why of each.\nThe {} update {}, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
                     c.what(),
-                    reg.path,
-                    reg.err,
-                    r.update_cmd()
+                    r.root_name(),
+                    ROOT_POSSESSIVE.rust,
+                    UPDATE_RUNS.rust
                 )),
-                Err(CasesError::Registry(reg)) => t.error(format_args!(
-                    "{} can't read its cases: {} can't be read: {}, and {} holds no {}, so no update writes it. No check runs, and an update writes no findings.\nDelete {}.",
+                Err(CasesError::Refused) => t.error(format_args!(
+                    "{} can't read its cases: the run refuses registries of {}, and says why of each. No check runs, and an update writes no findings.",
                     c.what(),
-                    reg.path,
-                    reg.err,
-                    reg.dir,
-                    TEST_FILE.rust,
-                    reg.path
+                    r.root_name()
                 )),
                 Err(CasesError::Other(err)) => match err.find::<walk::EntryError>() {
                     Some(entry) => t.error(format_args!(
@@ -555,22 +556,18 @@ impl Runner {
     /// each corpus a registry under the corpus root has tests over, and
     /// each such test. They are sorted by corpus, then archive, then
     /// input, the base first, then its hand-written variants in the order
-    /// written, then its perturbations' by name, then test. A registry or an
-    /// archive that can't be read, or a case's outcome, is an error, and so
-    /// is a perturbation's variant whose flaws can't be known: one no
-    /// corpus type lists, or one its perturbation declines by the flaws
-    /// the base states, unless the archive records the decline, holding the
+    /// written, then its perturbations' by name, then test. An archive that
+    /// can't be read, or a case's outcome, is an error, and so is a
+    /// perturbation's variant whose flaws can't be known: one no corpus
+    /// type lists, or one its perturbation declines by the flaws the base
+    /// states, unless the archive records the decline, holding the
     /// variant's declined section and none of its inputs. A variant whose
-    /// decline the archive records has no cases. A registry that
-    /// [`registry::parse`] refuses is a [`CasesError::Registry`], and an
-    /// entry of a corpus's directory that [`walk::inputs`] refuses is a
-    /// [`walk::EntryError`]. It gives too the other corpus roots below this
-    /// one, by path, which registries name. Go: readCases.
+    /// decline the archive records has no cases. An entry of a corpus's
+    /// directory that [`walk::inputs`] refuses is a [`walk::EntryError`].
+    /// It gives too the other corpus roots below this one, by path, which
+    /// `set`'s registries name. Go: readCases.
     #[allow(clippy::type_complexity)]
-    fn read_cases(
-        &self,
-        found: &[registry::Found],
-    ) -> Result<(Vec<Case>, BTreeSet<String>), CasesError> {
+    fn read_cases(&self, set: &registry::Set) -> Result<(Vec<Case>, BTreeSet<String>), CasesError> {
         /// A test over one corpus, and its path from the corpus.
         struct CorpusTest {
             entry: Entry,
@@ -585,23 +582,12 @@ impl Runner {
             HashMap::new();
         // the other corpus roots below this one, by path
         let mut others: BTreeSet<String> = BTreeSet::new();
-        for f in found {
-            let data = osfs::read_file(&f.path)?;
-            if let Ok(h) = registry::peek(&data)
-                && h.corpus_root != self.root
-            {
-                others.insert(self.abs(h.corpus_root.as_str()));
-                continue;
-            }
-            let g = registry::parse(&data).map_err(|err| {
-                CasesError::Registry(UnreadableRegistry {
-                    path: self.rel(&f.path),
-                    dir: self.rel(&f.pkg),
-                    tested: registry::has_test_file(&f.pkg),
-                    err,
-                })
-            })?;
-            let pkg = self.pkg_name(&f.pkg);
+        for c in &set.others {
+            others.insert(self.abs(c.as_str()));
+        }
+        for sr in &set.regs {
+            let g = &sr.registry;
+            let pkg = self.pkg_name(&self.abs(sr.package.dir()));
             // Parse refuses paths that aren't one from each corpus, so each
             // corpus has its path at its index.
             let mut add = |e: Entry, corpora: &[String], paths: &[registry::Path]| {
@@ -830,12 +816,13 @@ impl Runner {
     }
 }
 
-/// Why [`Runner::read_cases`] can't read the cases. Go: readCases' error,
-/// which runChecks tells apart with errors.As.
+/// Why the checks can't read the cases. Go: the error runChecks reads,
+/// the set's or readCases', which it tells apart with errors.As.
 enum CasesError {
-    /// A registry that [`registry::parse`] refuses. Go: an
-    /// `*unreadableRegistry`.
-    Registry(UnreadableRegistry),
+    /// The run refuses registries of the corpus root, as
+    /// [`registry::SetFailure::Refused`] gives them, and the run's root
+    /// says why of each. Go: registry.SetErrors.
+    Refused,
     /// Any other error.
     Other(jenny::Error),
 }
@@ -844,16 +831,4 @@ impl From<jenny::Error> for CasesError {
     fn from(err: jenny::Error) -> CasesError {
         CasesError::Other(err)
     }
-}
-
-/// A registry [`Runner::read_cases`] can't read, by its path and its
-/// package's directory, relative to the workspace root, whether the
-/// directory holds a test file, as [`registry::has_test_file`] reports it,
-/// and why. Go: unreadableRegistry, whose Error method no message gives,
-/// since runChecks words each field of it.
-struct UnreadableRegistry {
-    path: String,
-    dir: String,
-    tested: bool,
-    err: jenny::Error,
 }

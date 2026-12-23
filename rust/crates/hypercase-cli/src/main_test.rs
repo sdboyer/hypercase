@@ -79,8 +79,20 @@ pub(crate) fn revisions(g: &Repo, revs: &[BTreeMap<String, String>]) -> Vec<Stri
 /// module example.com/m.
 pub(crate) const WORKSPACE_MANIFEST: &str = "[workspace]\n";
 
+/// Makes the directory `dir` of `files`, a slash path from the workspace
+/// root, a package with tests, as the update writes a registry only in one:
+/// gives it a file in its tests directory, and a manifest, if it has none.
+/// Go: the package's _test.go file, such as m_test.go.
+pub(crate) fn with_tests(files: &mut BTreeMap<String, String>, dir: &str) {
+    files
+        .entry(fs::join(&[dir, MANIFEST.rust]))
+        .or_insert_with(|| "[package]\n".to_owned());
+    files.insert(fs::join(&[dir, "tests/x.rs"]), String::new());
+}
+
 /// A workspace whose corpus root is its root, with one registry, over the
-/// corpus sheet, and the archives given by name, each with the inputs files
+/// corpus sheet, in a package with tests, by [`with_tests`], as the update
+/// writes one, and the archives given by name, each with the inputs files
 /// of [`mapped`]. Go: module.
 pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
     let mut files = BTreeMap::from([
@@ -90,6 +102,7 @@ pub(crate) fn module(archives: &[(&str, &str)]) -> BTreeMap<String, String> {
             marshal(&module_registry()),
         ),
     ]);
+    with_tests(&mut files, ".");
     for (name, data) in archives {
         files.insert(format!("testdata/sheet/{name}.txtar"), mapped(data));
     }

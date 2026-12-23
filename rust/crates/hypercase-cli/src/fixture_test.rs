@@ -10,7 +10,7 @@ use hypercase::internal::registry::{
 };
 use hypercase::toolchain::MANIFEST;
 
-use crate::main_test::{mapped, must_root};
+use crate::main_test::{mapped, must_root, with_tests};
 
 // The sheets fixture: a workspace whose corpus root is step09, with three
 // packages over it, as the walkthrough's sheets toy has, and the change of
@@ -20,8 +20,10 @@ use crate::main_test::{mapped, must_root};
 // together, an archive removed, and a hand-written variant whose cases
 // panicked and were skipped, so the matrix shows every state; and the
 // toy's corpus check codes, whose findings gain the code the changed
-// division reaches. It holds no source: the report reads registries,
-// archives and findings files only.
+// division reaches. Its one source is an empty tests/*.rs file in each
+// package with a registry, beside the package's manifest: the report reads
+// registries, archives and findings files, and refuses a registry whose
+// package has no tests.
 
 pub(crate) const SHEETS_LINK: &str = "https://example.com/sheets/issues/$1";
 
@@ -29,9 +31,10 @@ pub(crate) fn strings(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| (*s).to_owned()).collect()
 }
 
-/// The fixture's manifest and registries, with `link` as its issue link
-/// pattern's URL, and the findings of its corpus check codes. Go:
-/// sheetsRegistries, whose module's go.mod is the workspace's manifest.
+/// The fixture's manifest, registries and tests files, with `link` as its
+/// issue link pattern's URL, and the findings of its corpus check codes.
+/// Go: sheetsRegistries, whose module's go.mod is the workspace's
+/// manifest.
 fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     let links = vec![IssueLink {
         pattern: r"sheets#(\d+)".to_owned(),
@@ -157,7 +160,7 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
     );
     format.probe = Some(true);
     let registry = |r: Registry| String::from_utf8(r.marshal()).expect("a registry is UTF-8");
-    BTreeMap::from([
+    let mut files = BTreeMap::from([
         (MANIFEST.rust.to_owned(), "[workspace]\n".to_owned()),
         (
             "step09/testdata/hypercase.json".to_owned(),
@@ -225,7 +228,11 @@ fn sheets_registries(link: &str, codes: &str) -> BTreeMap<String, String> {
                 ..Registry::default()
             }),
         ),
-    ])
+    ]);
+    for dir in ["step09", "step09/format", "step09/cli"] {
+        with_tests(&mut files, dir);
+    }
+    files
 }
 
 pub(crate) const SHEET_DIR: &str = "step09/testdata/sheet/";

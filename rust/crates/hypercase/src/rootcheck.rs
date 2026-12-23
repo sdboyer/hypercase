@@ -12,78 +12,30 @@ use crate::archive::{
 use crate::harness::NodeRun;
 use crate::internal::{cases, osfs, registry, walk};
 use crate::run::{Runner, and_list, problem_lines, problem_list};
-use crate::toolchain::{ROOT, TEST_FILE};
+use crate::toolchain::ROOT;
 
 impl Runner {
-    /// The root-package check: it reads every registry over the corpus root
-    /// and every archive in the directories they declare, and reports what
+    /// The root-package check: from `set`, the corpus root's registries,
+    /// and every archive in the directories they declare, it reports what
     /// no test owns, and the problems of an archive as a whole. It reads
     /// only files on disk and runs nothing, so its result doesn't depend on
     /// which packages ran, or in what order. Go: rootCheck.
-    pub(crate) fn root_check(&self, t: &mut NodeRun<'_>, found: &[registry::Found]) {
+    pub(crate) fn root_check(&self, t: &mut NodeRun<'_>, set: &registry::Set) {
         /// A registry, and its package.
-        struct PkgReg {
+        struct PkgReg<'s> {
             pkg: String,
-            reg: registry::Registry,
-            /// The package's directory holds a test file, as
-            /// [`registry::has_test_file`] reports it. Any such file counts,
-            /// even one with no test that runs what the registry records.
-            tested: bool,
+            reg: &'s registry::Registry,
         }
-        let mut regs = Vec::new();
-        let mut other_roots = BTreeSet::new();
-        for f in found {
-            let rel = self.rel(&f.path);
-            let data = match osfs::read_file(&f.path) {
-                Ok(data) => data,
-                Err(err) => {
-                    t.error(format_args!("reading {rel}: {}", err));
-                    continue;
-                }
-            };
-            // Another corpus root's registry is left to that root's check,
-            // whatever its format.
-            if let Ok(h) = registry::peek(&data)
-                && h.corpus_root != self.root
-            {
-                other_roots.insert(self.abs(h.corpus_root.as_str()));
-                continue;
-            }
-            let g = registry::parse(&data);
-            let tested = registry::has_test_file(&f.pkg);
-            let g = match g {
-                Err(err) if tested => {
-                    t.error(format_args!(
-                        "{rel} can't be read: {}.\nRun {} to write it.",
-                        err,
-                        self.update_cmd()
-                    ));
-                    continue;
-                }
-                Err(err) => {
-                    t.error(format_args!(
-                        "{rel} can't be read: {}, and {} holds no {}, so no update writes it.\nDelete it.",
-                        err,
-                        self.rel(&f.pkg),
-                        TEST_FILE.rust
-                    ));
-                    continue;
-                }
-                Ok(g) => g,
-            };
-            regs.push(PkgReg {
-                pkg: self.pkg_name(&f.pkg),
-                reg: g,
-                tested,
-            });
-            if !tested {
-                t.error(format_args!(
-                    "{rel} is a registry, and {} holds no {}, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.",
-                    self.rel(&f.pkg),
-                    TEST_FILE.rust
-                ));
-            }
-        }
+        let regs: Vec<PkgReg<'_>> = set
+            .regs
+            .iter()
+            .map(|g| PkgReg {
+                pkg: self.pkg_name(&self.abs(g.package.dir())),
+                reg: &g.registry,
+            })
+            .collect();
+        let other_roots: BTreeSet<String> =
+            set.others.iter().map(|c| self.abs(c.as_str())).collect();
 
         // Tests, converters, types, flaws and root-package checks, merged
         // across packages. A map whose keys Go sorts before it reads them
@@ -92,9 +44,6 @@ impl Runner {
         let mut suite_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // converter → the packages that own it
         let mut converter_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        // converter → the packages with no test file whose registries own
-        // it
-        let mut untested_converters: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // corpus → the tests over it
         let mut claimed: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         // corpus → the file converters whose tests are over it
@@ -118,18 +67,13 @@ impl Runner {
         // property → the hypotheses whose predicates classify it, each as
         // "the hypothesis <name> in <package>"
         let mut predicates: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        // converter → the entries of the registries with tests that own or
-        // use it, in the order of the packages
+        // converter → the entries of the registries that own or use it, in
+        // the order of the packages
         let mut converter_entries: BTreeMap<String, Vec<ConverterEntry>> = BTreeMap::new();
         // directory → the perturbations its corpus types list
         let mut perturbations: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        // directory → the perturbations its corpus types list in packages with
-        // tests
-        let mut need_owner: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         // perturbation → the packages that own it
         let mut tr_pkgs: BTreeMap<TrKey, Vec<String>> = BTreeMap::new();
-        // perturbation → the packages with no test file whose registries own it
-        let mut untested_trs: BTreeMap<TrKey, Vec<String>> = BTreeMap::new();
         let mut root_pkgs = Vec::new();
         let mut claim = |name: &str, corpora: &[String]| {
             for corpus in corpora {
@@ -140,19 +84,6 @@ impl Runner {
             }
         };
         for g in &regs {
-            // A registry in a package with no test file records what no
-            // test runs, so its package owns and uses nothing: no test,
-            // converter or perturbation. Nor does a perturbation it lists
-            // need an owner, nor is its entry of a converter compared with
-            // the others', which are compared for what each package's runs
-            // do with the converter. Its sections stay claimed, since the
-            // registry's own error reports them, and the converters and
-            // perturbations it owns are kept apart, so a message that finds
-            // no owner names it. What still counts where registries are
-            // compared is its root-package check, its corpus types and its
-            // flaws, the stricter choice: a second root-package check, or a
-            // corpus type or flaw another package declares differently,
-            // still fails.
             if g.reg.root_package {
                 root_pkgs.push(g.pkg.clone());
             }
@@ -177,30 +108,24 @@ impl Runner {
             }
             for s in &g.reg.suites {
                 claim(&s.name, &s.corpora);
-                if g.tested {
-                    suite_pkgs
-                        .entry(s.name.clone())
-                        .or_default()
-                        .push(g.pkg.clone());
-                }
+                suite_pkgs
+                    .entry(s.name.clone())
+                    .or_default()
+                    .push(g.pkg.clone());
             }
             for l in &g.reg.converters {
-                if g.tested {
-                    converter_entries
+                converter_entries
+                    .entry(l.name.clone())
+                    .or_default()
+                    .push(ConverterEntry {
+                        pkg: g.pkg.clone(),
+                        converter: l.clone(),
+                    });
+                if !l.owned {
+                    used_pkgs
                         .entry(l.name.clone())
                         .or_default()
-                        .push(ConverterEntry {
-                            pkg: g.pkg.clone(),
-                            converter: l.clone(),
-                        });
-                }
-                if !l.owned {
-                    if g.tested {
-                        used_pkgs
-                            .entry(l.name.clone())
-                            .or_default()
-                            .push(g.pkg.clone());
-                    }
+                        .push(g.pkg.clone());
                     continue;
                 }
                 claim(&l.name, &l.corpora);
@@ -212,12 +137,7 @@ impl Runner {
                             .insert(l.name.clone());
                     }
                 }
-                let owners = if g.tested {
-                    &mut converter_pkgs
-                } else {
-                    &mut untested_converters
-                };
-                owners
+                converter_pkgs
                     .entry(l.name.clone())
                     .or_default()
                     .push(g.pkg.clone());
@@ -226,12 +146,6 @@ impl Runner {
                 let listed = perturbations.entry(ct.dir.clone()).or_default();
                 for tr in &ct.perturbations {
                     listed.insert(tr.name.clone());
-                    if g.tested {
-                        need_owner
-                            .entry(ct.dir.clone())
-                            .or_default()
-                            .insert(tr.name.clone());
-                    }
                     if !tr.owned {
                         continue;
                     }
@@ -239,12 +153,7 @@ impl Runner {
                         dir: ct.dir.clone(),
                         name: tr.name.clone(),
                     };
-                    let owners = if g.tested {
-                        &mut tr_pkgs
-                    } else {
-                        &mut untested_trs
-                    };
-                    owners.entry(k).or_default().push(g.pkg.clone());
+                    tr_pkgs.entry(k).or_default().push(g.pkg.clone());
                 }
             }
             for p in &g.reg.flaws {
@@ -314,20 +223,9 @@ impl Runner {
             {
                 continue;
             }
-            let mut untested = String::new();
             let mut fix =
                 "Own the converter in one of them: give it to hypercase.Own in place of hypercase.Use."
                     .to_owned();
-            if let Some(pkgs) = untested_converters
-                .get(name)
-                .filter(|pkgs| !pkgs.is_empty())
-            {
-                let (why, restore) = untested_owners("converter", pkgs);
-                untested = format!(" {why}");
-                fix = format!(
-                    "{restore} own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use."
-                );
-            }
             // Owning the converter while a suite holds its name would make
             // the test owned twice, so the fix waits on the collision's,
             // which the duplicate-test check reports.
@@ -338,7 +236,7 @@ impl Runner {
                 );
             }
             t.error(format_args!(
-                "the converter {name} is used by {}, and no package owns it, so its error is recorded nowhere.{untested}\n{fix}",
+                "the converter {name} is used by {}, and no package owns it, so its error is recorded nowhere.\n{fix}",
                 and_list(users)
             ));
         }
@@ -373,7 +271,7 @@ impl Runner {
                 lines.join("\n")
             ));
         }
-        for (dir, names) in &need_owner {
+        for (dir, names) in &perturbations {
             for name in names {
                 let k = TrKey {
                     dir: dir.clone(),
@@ -381,19 +279,8 @@ impl Runner {
                 };
                 let pkgs = tr_pkgs.get(&k).unwrap_or(&none);
                 if pkgs.is_empty() {
-                    let mut untested = String::new();
-                    let mut fix =
-                        "Give it to hypercase.Own in one package that registers its corpus type."
-                            .to_owned();
-                    if let Some(u) = untested_trs.get(&k).filter(|u| !u.is_empty()) {
-                        let (why, restore) = untested_owners("perturbation", u);
-                        untested = format!(" {why}");
-                        fix = format!(
-                            "{restore} give the perturbation to hypercase.Own in another package that registers its corpus type."
-                        );
-                    }
                     t.error(format_args!(
-                        "the perturbation {name}, of testdata/{dir}/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.{untested}\n{fix}"
+                        "the perturbation {name}, of testdata/{dir}/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.\nGive it to hypercase.Own in one package that registers its corpus type."
                     ));
                 } else if pkgs.len() > 1 {
                     t.error(format_args!(
@@ -547,18 +434,16 @@ impl Runner {
 
         let flaws = |name: &str| flaw_entries.contains_key(name);
         let properties = |name: &str| prop_entries.contains_key(name);
-        // What the registries say of the file converters over each corpus, read
-        // as strip reads them, to say which gaps keep it from removing a
-        // section. And the converters whose entries in them, owned or used, in
-        // a package with tests or not, differ on whether the converter is a
-        // file converter. The check fails on the registries that make them
-        // differ, by the converter's entries, which it compares across the
-        // packages with tests, or by a registry's own failure, in a package
-        // with none. Their fix may change what strip reads, so the check's
-        // advice on which gaps keep strip from a converter's via/ waits on them
-        // agreeing.
-        let parsed: Vec<registry::Registry> = regs.into_iter().map(|g| g.reg).collect();
-        let file_converters = registry::file_converters(&parsed);
+        // What the registries say of the file converters over each corpus,
+        // read as strip reads them, to say which gaps keep it from removing
+        // a section. And the converters whose entries in them, owned or
+        // used, differ on whether the converter is a file converter. The
+        // check fails on the registries that make them differ, by the
+        // converter's entries, which it compares across the packages. Their
+        // fix may change what strip reads, so the check's advice on which
+        // gaps keep strip from a converter's via/ waits on them agreeing.
+        let parsed: Vec<&registry::Registry> = regs.iter().map(|g| g.reg).collect();
+        let file_converters = registry::file_converters(parsed.iter().copied());
         // converter → what its entries say of whether it is a file
         // converter
         let mut says: HashMap<&str, BTreeSet<bool>> = HashMap::new();
@@ -861,31 +746,6 @@ fn outputs_entry(outs: &[registry::Output]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-/// Words what the root-package check knows of a converter or perturbation
-/// that no package owns, and that the registries of `pkgs`, which hold no
-/// test file, record their packages own: why no test runs it, and the first
-/// half of the fix, which the caller ends. Go: untestedOwners, returning
-/// `(why, restore)`.
-fn untested_owners(what: &str, pkgs: &[String]) -> (String, String) {
-    if let [pkg] = pkgs {
-        return (
-            format!(
-                "The registry of {pkg} records that its package owns the {what}, and {pkg} holds no {}, so no test runs the {what} there.",
-                TEST_FILE.rust
-            ),
-            format!("Restore the tests of {pkg}, or delete its registry and"),
-        );
-    }
-    (
-        format!(
-            "The registries of {} record that their packages own the {what}, and they hold no {}, so no test runs the {what} there.",
-            and_list(pkgs),
-            TEST_FILE.rust
-        ),
-        "Restore the tests of one of them and delete the others' registries, or delete all their registries and".to_owned(),
-    )
 }
 
 /// How the root-package check names the raw input view, which a suite

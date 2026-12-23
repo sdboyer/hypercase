@@ -130,10 +130,10 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// `testdata/<typ.dir>/<name>.txtar` under the corpus root `c`, and returns
 /// its path. `c` is as [`root::find`](crate::root::find) finds it, and its
 /// directory exists; create makes `testdata/<typ.dir>/` under it if it is
-/// missing. A registry under the workspace root, in a package with tests,
-/// records `c` as its package's corpus root and declares `typ.dir`, as a
-/// corpus type's directory or the corpus of a suite over the raw input, so
-/// that package's tests read the archive: the path a package passes to
+/// missing. A registry under the workspace root records `c` as its
+/// package's corpus root and declares `typ.dir`, as a corpus type's
+/// directory or the corpus of a suite over the raw input, so that
+/// package's tests read the archive: the path a package passes to
 /// [`root`](crate::root()) and the one a command passes to `root::find` are
 /// written apart, and create checks one against the other. Of `typ`, it
 /// checks the directory alone, not the Rust type: the package's tests read
@@ -141,14 +141,14 @@ fn no_corpus(func: &str) -> jenny::Error {
 /// update writes the package's registry, so create works once the
 /// package's first update has run. With no archive yet, that update fails
 /// for each suite the package registers, since the suite applies to no
-/// input, and writes the registry still. Create reads every registry under
-/// the workspace root, and each must be valid JSON. Of another corpus
-/// root's registry it uses only the head's fields, which name the corpus
-/// root; each registry of `c` it parses whole, in a package with tests or
-/// not. While one of those reads fails, create writes nothing. `project` is
-/// the project's declaration, as the project registers it: no update
-/// creates an archive, so while the variable its update variable names is
-/// set, create fails, naming it, and writes nothing.
+/// input, and writes the registry still. Create reads `c`'s registries as a
+/// [`registry::Set`]: every registry under the workspace root must be valid
+/// JSON, and of another corpus root's it uses only the head's fields, which
+/// name the corpus root; each registry of `c` it parses whole, and its
+/// package has tests. While the set refuses one, create writes nothing.
+/// `project` is the project's declaration, as the project registers it: no
+/// update creates an archive, so while the variable its update variable
+/// names is set, create fails, naming it, and writes nothing.
 ///
 /// `name` is the archive's name, without .txtar, and follows the naming
 /// rule, which no path does. A new archive has only its base's in/ files,
@@ -283,123 +283,87 @@ fn under(c: &Corpus, rel: &str) -> String {
     jenny::fs::join(&[c.workspace(), rel])
 }
 
-/// Refuses a corpus root that no registry under its workspace root, in a
-/// package with tests, records as its package's corpus root, and a corpus
-/// directory, `dir`, that none of those registries declares, as a corpus
-/// type's directory or the corpus of a suite over the raw input, by
-/// [`Registry::declarations`](registry::Registry::declarations). A registry
-/// in a package with no tests records what no test runs, so it counts for
-/// neither. Those are the kinds of declaration the root-package check
-/// counts, by the same rule, and create is the stricter: the check counts
-/// what every registry of the corpus root declares, those in packages with
-/// no tests included, and create counts only what those in packages with
-/// tests declare. Each refusal names what the registries do record, or
-/// declare, and the registries in packages with no tests that alone record
-/// the root, or declare `dir`. It names each registry and each directory
-/// by its path from the workspace root, and says the paths are from there:
-/// the root-package check names a registry so, and a directory so in its
-/// refusal of an undeclared directory.
+/// Refuses a corpus root that no registry under its workspace root records
+/// as its package's corpus root, and a corpus directory, `dir`, that none
+/// of those registries declares, as a corpus type's directory or the corpus
+/// of a suite over the raw input, by
+/// [`Registry::declarations`](registry::Registry::declarations): the kinds
+/// of declaration the root-package check counts, by the same rule. Each
+/// refusal names what the registries do record, or declare. It names each
+/// registry and each directory by its path from the workspace root, and
+/// says the paths are from there: the root-package check names a registry
+/// so, and a directory so in its refusal of an undeclared directory.
 ///
-/// It reads every registry under the workspace root, each of which must be
-/// valid JSON: of another corpus root's, only the head's fields, which name
-/// the registry's corpus root, and each registry of `c` whole, whether its
-/// package has tests or not. One it can't read fails create before it
-/// writes anything.
+/// It reads the corpus root's registries as a [`registry::Set`], and each
+/// registry the set refuses fails create before it writes anything: one
+/// whose head can't be read, and, of the corpus root's, one
+/// [`registry::parse`] refuses, and one in a package with no tests. So does
+/// a registry, or a directory, that can't be read.
 fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error> {
     let workspace = c.workspace();
-    let (found, err) = registry::find(workspace);
-    if let Some(err) = err {
-        return Err(jenny::Error::new(format!(
-            "finding the registries under the {} {workspace}: {err}.\nFix what stopped the walk, and create the input again.",
-            ROOT.rust
-        )));
-    }
-    // Names a registry by its slash path from the workspace root. Find
-    // joins each registry's path under the workspace root, so Rel can't
-    // fail. Go's filepath.ToSlash is the identity on Unix.
-    let rel = |p: &str| osfs::rel(workspace, p).unwrap_or_default();
     // Says the paths a refusal names are from the workspace root.
     let from_module = format!(" Each path is from the {}, {workspace}.", ROOT.rust);
-    let unreadable = |reg: &str, tested: bool, err: &jenny::Error| {
-        let fix = if tested {
-            format!(
-                "Run the update, {update_var}=1 {}, to write it again.",
-                TEST_COMMAND.rust
-            )
-        } else {
-            format!(
-                "Its package holds no {}: delete it, or restore the package's tests and run the update, {update_var}=1 {}, to write it again.",
-                TEST_FILE.rust, TEST_COMMAND.rust
-            )
-        };
-        jenny::Error::new(format!(
-            "{reg} can't be read: {err}, and Create writes nothing while a registry under the {} can't be read.{from_module}\n{fix}",
-            ROOT.rust
-        ))
-    };
-    // The corpus roots tested packages' registries record.
-    let mut roots = BTreeSet::new();
-    // The directories the root's tested registries declare.
-    let mut declared = BTreeSet::new();
-    // The root's registries in packages with no tests.
-    let mut stale = Vec::new();
-    // Each directory, with those of stale that declare it.
-    let mut stale_dirs: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    // Each registry is read by its path from the workspace root, so a
-    // read's error names it as the refusal does.
-    let module = osfs::dir_fs(workspace);
-    for f in &found {
-        let reg = rel(&f.path);
-        let data = module.read_file(&reg).map_err(|err| {
-            jenny::Error::new(format!(
-                "reading {reg}: {err}.{from_module}\nFix what stopped the read, and create the input again."
-            ))
-        })?;
-        let tested = registry::has_test_file(&f.pkg);
-        let h = registry::peek(&data).map_err(|err| unreadable(&reg, tested, &err))?;
-        if tested {
-            roots.insert(h.corpus_root.as_str().to_owned());
-        }
-        if h.corpus_root != *c.corpus_root() {
-            continue;
-        }
-        let g = registry::parse(&data).map_err(|err| unreadable(&reg, tested, &err))?;
-        // A set: two suites over the raw input may share a corpus.
-        let dirs: BTreeSet<String> = g.declarations().into_iter().map(|d| d.dir).collect();
-        if !tested {
-            stale.push(reg.clone());
-        }
-        for d in dirs {
-            if tested {
-                declared.insert(d);
-            } else {
-                stale_dirs.entry(d).or_default().push(reg.clone());
+    let set = match registry::read_set(&osfs::dir_fs(workspace), c.corpus_root()) {
+        Ok(set) => set,
+        Err(registry::SetFailure::Refused(errs)) => {
+            let mut lines = Vec::new();
+            let (mut unread, mut rootless, mut untested) = (false, false, false);
+            for e in &errs {
+                let p = e.path();
+                match &e.why {
+                    registry::Refusal::NoTests => {
+                        lines.push(format!("{p} is a registry, and {}.", e.why));
+                        untested = true;
+                    }
+                    registry::Refusal::Head(err) => {
+                        lines.push(format!(
+                            "{p} can't be read: {err}, so Create can't tell which corpus root it records."
+                        ));
+                        rootless = true;
+                    }
+                    registry::Refusal::Parse(err) => {
+                        lines.push(format!("{p} can't be read: {err}."));
+                        unread = true;
+                    }
+                }
             }
+            let mut fixes = Vec::new();
+            if unread {
+                fixes.push(format!(
+                    "Run the update, {update_var}=1 {}, to write again each registry of the corpus root that can't be read.",
+                    TEST_COMMAND.rust
+                ));
+            }
+            if rootless {
+                fixes.push(
+                    "Fix or delete each registry whose corpus root can't be told.".to_owned(),
+                );
+            }
+            if untested {
+                fixes.push(format!(
+                    "Delete each registry in a package with no {}, or restore the package's tests.",
+                    TEST_FILE.rust
+                ));
+            }
+            return Err(jenny::Error::new(format!(
+                "{}\nCreate writes nothing until each is fixed.{from_module}\n{}",
+                lines.join("\n"),
+                fixes.join(" ")
+            )));
         }
-    }
-    // Names a corpus directory as the root-package check's refusal of an
-    // undeclared directory does, by its path from the workspace root.
-    let dir_path = |d: &str| format!("{}/", c.corpus_root().corpus(d));
-    let mut tested_declare = "the registries in packages with tests declare none".to_owned();
-    if !declared.is_empty() {
-        let ds: Vec<String> = declared.iter().map(|d| dir_path(d)).collect();
-        tested_declare = format!(
-            "the registries in packages with tests declare {}",
-            ds.join(", ")
-        );
-    }
-    let stale_here = stale_dirs.get(dir).map_or(&[][..], Vec::as_slice);
-    if !roots.contains(c.rel()) && !stale.is_empty() {
-        let (who, restore) = stale_only(&stale);
-        return Err(jenny::Error::new(format!(
-            "the corpus root {} is recorded only by {who}, so no test reads inputs under it.{from_module}\n{restore}, or pass root.Find the corpus root of a package that has them.",
-            quote(c.rel())
-        )));
-    }
-    if !roots.contains(c.rel()) {
-        let have = if roots.is_empty() {
-            "no registry of a package with tests is under it".to_owned()
+        Err(registry::SetFailure::Reading(err)) => {
+            return Err(jenny::Error::new(format!(
+                "finding the registries under the {} {workspace}: {err}.\nFix what stopped it, and create the input again.",
+                ROOT.rust
+            )));
+        }
+    };
+    if set.regs.is_empty() {
+        let have = if set.others.is_empty() {
+            "no registry is under it".to_owned()
         } else {
+            let roots: BTreeSet<String> =
+                set.others.iter().map(|o| o.as_str().to_owned()).collect();
             format!("its registries record {}", quoted_list(&roots))
         };
         return Err(jenny::Error::new(format!(
@@ -409,47 +373,30 @@ fn recorded(c: &Corpus, dir: &str, update_var: &str) -> Result<(), jenny::Error>
             TEST_COMMAND.rust
         )));
     }
-    if !declared.contains(dir) && !stale_here.is_empty() {
-        let (who, restore) = stale_only(stale_here);
-        return Err(jenny::Error::new(format!(
-            "the directory {}, of the corpus root {}, is declared only by {who}, so no test would read the input: {tested_declare}.{from_module}\n{restore}, or pass the corpus type a package with tests registers.",
-            dir_path(dir),
-            quote(c.rel())
-        )));
-    }
+    // The directories the root's registries declare.
+    let declared: BTreeSet<String> = set
+        .regs
+        .iter()
+        .flat_map(|g| g.registry.declarations().into_iter().map(|d| d.dir))
+        .collect();
     if !declared.contains(dir) {
+        // Names a corpus directory as the root-package check's refusal of
+        // an undeclared directory does, by its path from the workspace
+        // root.
+        let dir_path = |d: &str| format!("{}/", c.corpus_root().corpus(d));
+        let have = if declared.is_empty() {
+            "the registries declare none".to_owned()
+        } else {
+            let ds: Vec<String> = declared.iter().map(|d| dir_path(d)).collect();
+            format!("the registries declare {}", ds.join(", "))
+        };
         return Err(jenny::Error::new(format!(
-            "no registry of the corpus root {} declares the directory {}, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: {tested_declare}.{from_module}\nPass the corpus type a package of the corpus root registers.",
+            "no registry of the corpus root {} declares the directory {}, as a corpus type's directory or the corpus of a suite over the raw input, so no package's tests would read the input: {have}.{from_module}\nPass the corpus type a package of the corpus root registers.",
             quote(c.rel()),
             dir_path(dir)
         )));
     }
     Ok(())
-}
-
-/// Names the registries in packages with no tests that alone record a
-/// corpus root, or declare a directory, and says what restoring their
-/// tests takes: one registry's package's, or, of several packages, one's,
-/// with the others' registries restored or deleted. Go: staleOnly,
-/// returning `(who, restore string)`.
-fn stale_only(paths: &[String]) -> (String, &'static str) {
-    if paths.len() == 1 {
-        return (
-            format!(
-                "a registry in a package with no {}, {}",
-                TEST_FILE.rust, paths[0]
-            ),
-            "Restore the package's tests",
-        );
-    }
-    (
-        format!(
-            "registries in packages with no {}, {}",
-            TEST_FILE.rust,
-            paths.join(", ")
-        ),
-        "Restore the tests of one of those packages and restore or delete the others' registries",
-    )
 }
 
 /// A set's members, sorted and quoted.

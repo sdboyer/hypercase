@@ -13,7 +13,7 @@ use hypercase::toolchain::MANIFEST;
 use crate::fixture_test::sheets;
 use crate::main_test::{
     WORKSPACE_MANIFEST, fails, golden, mapped, marshal, module, module_registry, must_root, ok,
-    revisions, suite,
+    revisions, suite, with_tests,
 };
 use crate::page_test::{
     change, corpus_type, flaw, groups, holds, lacks, matrix_row, perturbation, section,
@@ -177,13 +177,15 @@ fn test_two_roots() {
         let mut reg = module_registry();
         reg.corpus_root = must_root(dir);
         reg.suites = vec![suite("calc", desc, "sheet")];
-        BTreeMap::from([
+        let mut files = BTreeMap::from([
             (format!("{dir}/testdata/hypercase.json"), marshal(&reg)),
             (
                 format!("{dir}/testdata/sheet/{archive}"),
                 mapped("An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n"),
             ),
-        ])
+        ]);
+        with_tests(&mut files, dir);
+        files
     };
     let manifest = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
     let mut files = manifest.clone();
@@ -354,6 +356,7 @@ fn test_problems() {
         ),
     )]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    with_tests(&mut files, "pkg");
     files.insert("pkg/testdata/hypercase.json".to_owned(), marshal(&other));
     let g = Repo::new();
     let mut c = revisions(&g, &[module(&[]), files]);
@@ -838,6 +841,7 @@ fn test_page_describe_conflict() {
     let mut a = module(&[("x", X)]);
     a.insert("testdata/hypercase.json".to_owned(), marshal(&ra));
     let mut b = module(&[("x", X)]);
+    with_tests(&mut b, "pkg");
     b.insert("pkg/testdata/hypercase.json".to_owned(), marshal(&other));
     let g = Repo::new();
     let c = revisions(&g, &[a, b]);

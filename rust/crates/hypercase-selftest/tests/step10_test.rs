@@ -2451,9 +2451,12 @@ fn converter_of<'g>(g: &'g mut registry::Registry, name: &str) -> &'g mut regist
 /// doesn't list, or the test itself, whether the test is the package's or a
 /// converter it uses, and so can't one whose inputs, for an output, name no
 /// statement of Inputs, or one registration refuses there, or one that
-/// lists a corpus check twice, or gives no list of them: every check fails,
-/// and so does the root-package check. Each hand edit is written as the
-/// JSON it makes, not by marshal, which would sort the paths.
+/// lists a corpus check twice, or gives no list of them: a normal run
+/// refuses the registry, so no check reads cases, and the root-package
+/// check doesn't run. An update fails on the registry not at all: it logs
+/// it, and the check skips, and writes no findings. Each hand edit is
+/// written as the JSON it makes, not by marshal, which would sort the
+/// paths.
 #[test]
 fn test_chain_shared_check_paths() {
     run("TestChainSharedCheckPaths", || {
@@ -2494,16 +2497,16 @@ fn test_chain_shared_check_paths() {
         );
 
         let clean = s.read(reg);
-        // refused checks that the root package's normal run fails on b's
-        // registry, which neither the corpus check nor the root-package check
-        // can read, for why, and that the findings stay as they were.
+        // refused checks that the root package's normal run refuses b's
+        // registry, for why, so the corpus check reads no cases, and that the
+        // findings stay as they were.
         let refused = |s: &mut Sandbox, why: &str| {
             let r = s.normal("chain-a-paths", &[]);
             s.fails(
                 &r,
                 &[
-                    &format!("the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: {why}. No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."),
                     &format!("b/testdata/hypercase.json can't be read: {why}.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."),
+                    &refused_check("paths"),
                 ],
             );
             s.same(findings, want.as_bytes());
@@ -2520,10 +2523,16 @@ fn test_chain_shared_check_paths() {
             },
         );
         refused(&mut s, &format!("{evaluate_runs}testdata/script/{rule}"));
-        let r = s.update("chain-a-paths", &[]);
-        s.fails(
-            &r,
-            &[&format!("the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: {evaluate_runs}testdata/script/{rule}. No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.")],
+        let up = s.update("chain-a-paths", &[]);
+        s.passes(&up);
+        s.contains(
+            &up,
+            &[
+                &update_refusal(&[&format!(
+                    "b/testdata/hypercase.json: {evaluate_runs}testdata/script/{rule}"
+                )]),
+                &skipped_check("paths"),
+            ],
         );
         s.same(findings, want.as_bytes());
         edit_by_hand(
@@ -2795,14 +2804,15 @@ fn test_chain_root_check_used_unowned() {
 }
 
 /// ./b's tests are removed, and its registry, edited by hand, gives its
-/// converters no paths, so it can't be read. The root package's corpus
-/// check fails on it, in the update and in a normal run, and so does its
-/// root-package check, in a normal run, and each failure says that b holds
-/// no tests/*.rs file, so no update writes the registry, and to delete it:
-/// the update fails alike, twice. Once the registry is deleted, the failure
-/// left is over ./b's cases, which no registry claims then, and once they
-/// are deleted too, every run passes. Where the package has tests, the
-/// failures say to run the update, as TestUpdateMalformedPaths shows.
+/// converters no paths, so it can't be read. A normal run refuses it as a
+/// registry in a package with no tests/*.rs file, which it tells before it
+/// parses the registry, and says to delete it, and the root package's
+/// corpus check reads no cases. An update fails on it not at all, twice:
+/// it logs it, and the corpus check skips. Once the registry is deleted,
+/// the failure left is over ./b's cases, which no registry claims then,
+/// and once they are deleted too, every run passes. Where the package has
+/// tests, the refusal gives the parse's failure and says to run the
+/// update, as TestChainSharedCheckPaths shows.
 #[test]
 fn test_update_unreadable_untested() {
     run("TestUpdateUnreadableUntested", || {
@@ -2827,22 +2837,24 @@ fn test_update_unreadable_untested() {
             &g.marshal(),
             "drop the paths of b's converters, by hand",
         );
-        let why = "the converter parse runs over testdata/script/, and has paths from none, where a registry gives each test one path from each corpus it runs over, in the same order";
-        let check = format!(
-            "the corpus check paths can't read its cases: b/testdata/hypercase.json can't be read: {why}, and b holds no tests/*.rs file, so no update writes it. No check runs, and an update writes no findings.\nDelete b/testdata/hypercase.json."
+        let (refused, check) = (
+            untested_refusal("b/testdata/hypercase.json"),
+            refused_check("paths"),
         );
         let r = s.normal("ladder-a-paths", &[]);
-        s.fails(
-            &r,
-            &[
-                &check,
-                &format!("b/testdata/hypercase.json can't be read: {why}, and b holds no tests/*.rs file, so no update writes it.\nDelete it."),
-            ],
-        );
-        let r = s.update("ladder-a-paths", &[]);
-        s.fails(&r, &[&check]);
-        let r = s.update("ladder-a-paths", &[]);
-        s.fails(&r, &[&check]);
+        s.fails(&r, &[&refused, &check]);
+        s.lacks(&r, &["has paths from none"]);
+        for _ in 0..2 {
+            let up = s.update("ladder-a-paths", &[]);
+            s.passes(&up);
+            s.contains(
+                &up,
+                &[
+                    &update_refusal(&[&format!("b/testdata/hypercase.json: {UNTESTED_WHY}")]),
+                    &skipped_check("paths"),
+                ],
+            );
+        }
         s.remove(
             "b/testdata/hypercase.json",
             "delete b's registry, which no update writes",
@@ -2878,8 +2890,11 @@ const STRIP_MODULE: [ChildRun<'static>; 2] = [child("", "strip-a"), child("b", "
 /// corpus check reads a registry, so with a link in place of
 /// testdata/export it refuses the link and leaves both registries as they
 /// were. Without the link, the root package's update rewrites its own
-/// registry, and its corpus check cases can't read ./b's, which only ./b's
-/// update rewrites. Then every run passes.
+/// registry, and logs ./b's, which only ./b's update rewrites, and passes,
+/// as its corpus check cases skips. After ./b's update it passes too: the
+/// root package's update passes whether ./b's runs before it or after, as
+/// the workspace's update, which runs them one after another, may order
+/// them. Then every run passes.
 ///
 /// Go skips the test where a symbolic link can't be made; this one ends
 /// there and passes, as libtest has no skip a test can take once it runs.
@@ -2914,10 +2929,14 @@ fn test_update_malformed_paths() {
         s.unlink("testdata/export");
         s.unchanged(&before);
 
-        let r = s.update("strip-a", &[]);
-        s.fails(
-            &r,
-            &[&format!("the corpus check cases can't read its cases: b/testdata/hypercase.json can't be read: {why}. No check runs, and an update writes no findings.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.")],
+        let up = s.update("strip-a", &[]);
+        s.passes(&up);
+        s.contains(
+            &up,
+            &[
+                &update_refusal(&[&format!("{reg_b}: {why}")]),
+                &skipped_check("cases"),
+            ],
         );
         s.same(reg_a, &clean_a);
         let r = s.run("b", "strip-b", true, &[]);
@@ -3594,9 +3613,9 @@ fn test_chain_converter_entries_each_field() {
 }
 
 /// ./b has no tests/*.rs file, so no test runs what its registry records:
-/// the registry fails on its own, and its entry of import isn't compared
-/// with the owner's. Go: TestChainConverterEntries, its subtest an untested
-/// package.
+/// the run refuses the registry, and the root-package check, which would
+/// compare its entry of import with the owner's, doesn't run. Go:
+/// TestChainConverterEntries, its subtest an untested package.
 #[test]
 fn test_chain_converter_entries_an_untested_package() {
     run("TestChainConverterEntries/an_untested_package", || {
@@ -3618,10 +3637,7 @@ fn test_chain_converter_entries_an_untested_package() {
             "remove b's tests, and leave its registry",
         );
         let r = s.normal("chain-a", &[]);
-        s.fails(
-            &r,
-            &["b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests."],
-        );
+        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
         s.lacks(&r, &["the registries that own or use the converter"]);
         s.done();
     });
