@@ -55,7 +55,7 @@ func TestMain(m *testing.M) {
 	if limit := runLimit(); limit > 0 {
 		base, cancelRun = context.WithTimeout(base, limit-limit/10)
 	}
-	ctx, stop, err := startChrome(base)
+	ctx, stop, err := startChrome(base, new(startOutput))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "browsertest: starting Chrome: %v\nThese tests drive the view's page in Chrome or Chromium, installed where chromedp looks for it.\n", err)
 		cancelRun()
@@ -76,11 +76,10 @@ func runLimit() time.Duration {
 // startChrome starts a headless Chrome in base, with opts after its own,
 // and returns its context, and a func that stops it. Its sandbox is off, as
 // a CI runner's kernel can refuse it, and every page it opens is one a
-// test wrote. A Chrome that never answers fails when base ends, and then
-// the error says what Chrome printed until then, which chromedp's leaves
-// out.
-func startChrome(base context.Context, opts ...chromedp.ExecAllocatorOption) (context.Context, func(), error) {
-	out := &startOutput{}
+// test wrote. What Chrome prints until it has started goes to out. A
+// Chrome that never answers fails when base ends, and then the error says
+// what out has, which chromedp's leaves out.
+func startChrome(base context.Context, out *startOutput, opts ...chromedp.ExecAllocatorOption) (context.Context, func(), error) {
 	all := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.NoSandbox, chromedp.StartTimeout(0), chromedp.CombinedOutput(out))
 	actx, cancelAlloc := chromedp.NewExecAllocator(base, append(all, opts...)...)
 	ctx, cancel := chromedp.NewContext(actx)
@@ -147,35 +146,34 @@ func TestDeadline(t *testing.T) {
 
 // TestStartOutput: a Chrome that never answers fails startChrome when its
 // context ends, and the error says what it printed until then. A shell
-// script stands in for Chrome: it prints a line, then makes a file to say
-// it has, and waits.
+// script stands in for Chrome: it prints a line, and waits.
 func TestStartOutput(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	printed, fake := filepath.Join(dir, "printed"), filepath.Join(dir, "chrome")
+	fake := filepath.Join(t.TempDir(), "chrome")
 	const line = "a stand-in for Chrome, which never answers"
-	script := "#!/bin/sh\necho '" + line + "' >&2\n: > \"$PRINTED\"\nexec sleep 3600\n"
+	script := "#!/bin/sh\necho '" + line + "' >&2\nexec sleep 3600\n"
 	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	base, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	out := new(startOutput)
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := startChrome(base, chromedp.ExecPath(fake), chromedp.Env("PRINTED="+printed))
+		_, _, err := startChrome(base, out, chromedp.ExecPath(fake))
 		done <- err
 	}()
-	// Once the stand-in has printed, end the context, as the run's deadline
-	// would. The ticker only spaces the looks at the file.
+	// Once out has the stand-in's line, end the context, as the run's
+	// deadline would. chromedp starts to read what Chrome prints only after
+	// it has started Chrome, and doesn't if the context has ended by then,
+	// so the context can't end sooner. The ticker only spaces the looks at
+	// out.
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
-	for {
-		if _, err := os.Stat(printed); err == nil {
-			break
-		}
+	for !strings.Contains(out.String(), line) {
 		select {
 		case err := <-done:
-			t.Fatalf("startChrome ended before the stand-in printed: %v", err)
+			t.Fatalf("startChrome ended before out had the stand-in's line: %v", err)
 		case <-tick.C:
 		}
 	}
