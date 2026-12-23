@@ -159,10 +159,12 @@ fn go_type_name(t: Ty) -> String {
 
 impl Runner {
     /// Whether the package's registry, testdata/hypercase.json, is another
-    /// language's hypercase's, and fails the run if so: a directory has one
-    /// language's registry, so the run writes nothing. A registry that
-    /// is missing, or that can't be read, is [`check_registry`]'s to
-    /// report. Go: refuseOther.
+    /// language's hypercase's, or may be, and fails the run if so: a
+    /// directory has one language's registry, so the run writes nothing. A
+    /// registry whose head [`registry::peek`] can't read may be another
+    /// language's, so the run refuses it too. A registry that is missing, or
+    /// whose file can't be read, is [`check_registry`]'s to report. Go:
+    /// refuseOther.
     ///
     /// [`check_registry`]: Runner::check_registry
     pub(crate) fn refuse_other(&self, t: &mut NodeRun<'_>) -> bool {
@@ -170,8 +172,16 @@ impl Runner {
         let Ok(data) = osfs::read_file(&p) else {
             return false;
         };
-        let Ok(h) = registry::peek(&data) else {
-            return false;
+        let h = match registry::peek(&data) {
+            Ok(h) => h,
+            Err(err) => {
+                t.error(format_args!(
+                    "{} can't be read: {err}. The run can't tell which language's hypercase wrote it, so it writes nothing.\nIf it is the package's own registry, damaged, delete it, then run {} to write it again.",
+                    self.rel(&p),
+                    self.update_cmd()
+                ));
+                return true;
+            }
         };
         if h.lang.is_empty() || h.lang == LANG.rust {
             return false;

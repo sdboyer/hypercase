@@ -251,8 +251,10 @@ fn test_langs_walk() {
 
 /// A directory has one language's registry. A run whose package's
 /// directory has the registry of another language's hypercase refuses
-/// it, saying whose it is, and writes nothing, update or not. Go:
-/// TestLangsWriteRefused.
+/// it, saying whose it is, and writes nothing, update or not. A registry
+/// whose head the run can't read may be another language's too, so the
+/// run refuses it the same way, and says to delete it if it is the
+/// package's own, damaged. Go: TestLangsWriteRefused.
 #[test]
 fn test_langs_write_refused() {
     run("TestLangsWriteRefused", || {
@@ -271,6 +273,18 @@ fn test_langs_write_refused() {
         s.unchanged(&before);
         let r = s.run("r", "raw-pkg-b", false, &[]);
         s.fails(&r, &[REFUSAL]);
+        s.write(
+            "r/testdata/hypercase.json",
+            b"{}\n",
+            "a damaged registry in r, which names no corpus root",
+        );
+        const DAMAGED: &str = "r/testdata/hypercase.json can't be read: it is not a registry: it names no corpus root. The run can't tell which language's hypercase wrote it, so it writes nothing.\nIf it is the package's own registry, damaged, delete it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it again.";
+        let before = s.snapshot();
+        let r = s.run("r", "raw-pkg-b", true, &[]);
+        s.fails(&r, &[DAMAGED]);
+        s.unchanged(&before);
+        let r = s.run("r", "raw-pkg-b", false, &[]);
+        s.fails(&r, &[DAMAGED]);
         s.done();
     });
 }

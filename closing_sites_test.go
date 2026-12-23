@@ -673,6 +673,7 @@ var messageSites = map[string][]messageSite{
 		{"Errorf", "the hypothesis %s's predicate has no description. Add one: it says how the predicate classifies an input, in prose.", "a predicate with no description"},
 	},
 	"runner.refuseOther": {
+		{"Errorf", "%s can't be read: %v. The run can't tell which language's hypercase wrote it, so it writes nothing. If it is the package's own registry, damaged, delete it, then run %s to write it again.", "a registry, where the package's would go, whose head can't be read"},
 		{"Errorf", "%s is a %s registry, and a directory has one language's registry, so the run writes nothing. Move the package, or the %s harness, to a directory of its own.", "a registry another language wrote, where the package's would go"},
 	},
 	"runner.checkRegistry": {

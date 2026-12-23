@@ -142,10 +142,11 @@ func goTypeName(t reflect.Type) string {
 }
 
 // refuseOther reports whether the package's registry, testdata/
-// hypercase.json, is another language's hypercase's, and fails the run if
-// so: a directory has one language's registry, so the run writes
-// nothing. A registry that is missing, or that can't be read, is
-// checkRegistry's to report.
+// hypercase.json, is another language's hypercase's, or may be, and fails
+// the run if so: a directory has one language's registry, so the run
+// writes nothing. A registry whose head Peek can't read may be another
+// language's, so the run refuses it too. A registry that is missing, or
+// whose file can't be read, is checkRegistry's to report.
 func (r *runner) refuseOther(t *testing.T) bool {
 	t.Helper()
 	p := r.abs(registry.PathOf(r.pkg))
@@ -154,7 +155,11 @@ func (r *runner) refuseOther(t *testing.T) bool {
 		return false
 	}
 	h, err := registry.Peek(data)
-	if err != nil || h.Lang == "" || h.Lang == lang.Go {
+	switch {
+	case err != nil:
+		t.Errorf("%s can't be read: %v. The run can't tell which language's hypercase wrote it, so it writes nothing.\nIf it is the package's own registry, damaged, delete it, then run %s to write it again.", r.rel(p), err, r.updateCmd())
+		return true
+	case h.Lang == "" || h.Lang == lang.Go:
 		return false
 	}
 	t.Errorf("%s is a %s registry, and a directory has one language's registry, so the run writes nothing.\nMove the package, or the %s harness, to a directory of its own.", r.rel(p), h.Lang, h.Lang)

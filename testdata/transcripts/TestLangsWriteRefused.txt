@@ -20,3 +20,16 @@ $ go test ./r  # raw-pkg-b
 --- FAIL: TestCorpus
 FAIL
 [exit 1]
+$ edit r/testdata/hypercase.json  # a damaged registry in r, which names no corpus root
+$ FIXTURE_UPDATE_GOLDEN=1 go test ./r  # raw-pkg-b
+    r/testdata/hypercase.json can't be read: it is not a registry: it names no corpus root. The run can't tell which language's hypercase wrote it, so it writes nothing.
+        If it is the package's own registry, damaged, delete it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it again.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]
+$ go test ./r  # raw-pkg-b
+    r/testdata/hypercase.json can't be read: it is not a registry: it names no corpus root. The run can't tell which language's hypercase wrote it, so it writes nothing.
+        If it is the package's own registry, damaged, delete it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it again.
+--- FAIL: TestCorpus
+FAIL
+[exit 1]

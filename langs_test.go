@@ -144,7 +144,9 @@ func TestLangsWalk(t *testing.T) {
 // TestLangsWriteRefused: a directory has one language's registry. A run
 // whose package's directory has the registry of another language's
 // hypercase refuses it, saying whose it is, and writes nothing, update or
-// not.
+// not. A registry whose head the run can't read may be another language's
+// too, so the run refuses it the same way, and says to delete it if it is
+// the package's own, damaged.
 func TestLangsWriteRefused(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "langs")
@@ -156,6 +158,12 @@ func TestLangsWriteRefused(t *testing.T) {
 	s.fails(s.run("r", "raw-pkg-b", true), refusal)
 	s.unchanged(before)
 	s.fails(s.run("r", "raw-pkg-b", false), refusal)
+	s.write("r/testdata/hypercase.json", []byte("{}\n"), "a damaged registry in r, which names no corpus root")
+	const damaged = "r/testdata/hypercase.json can't be read: it is not a registry: it names no corpus root. The run can't tell which language's hypercase wrote it, so it writes nothing.\nIf it is the package's own registry, damaged, delete it, then run FIXTURE_UPDATE_GOLDEN=1 go test ./... to write it again."
+	before = s.snapshot()
+	s.fails(s.run("r", "raw-pkg-b", true), damaged)
+	s.unchanged(before)
+	s.fails(s.run("r", "raw-pkg-b", false), damaged)
 	s.done()
 }
 

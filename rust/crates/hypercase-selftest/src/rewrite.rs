@@ -548,7 +548,7 @@ pub const RULES: &[Rule] = &[
         "testdata/transcripts/",
         toolchain::TEST_COMMAND,
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
-        1826,
+        1828,
     ),
     Rule::fact(
         "testdata/transcripts/",
