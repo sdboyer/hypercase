@@ -59,7 +59,22 @@ cargo test
 ```
 
 The self-tests build the `hypercase` command, and some run it, so the first
-run takes a while.
+run takes a while. Every run at the root also builds the sheets toy twice:
+`test_strip_toys` and `test_strip_toys_report_first`, of `hypercase-cli`,
+each copy the toy into a new temp directory, and build it there in a target
+directory of their own, and the report tests in each copy build the
+`hypercase` command in another. The two take turns, so that one copy is on
+disk at a time. On a Linux machine with 12 CPUs, they take about 3 minutes
+in all, and up to about 10 GB of temp disk. A run stopped before they end,
+as with Ctrl-C, leaves its copy behind, in a directory named
+`hypercase-cli-test-<pid>-<n>` in the temp directory, `$TMPDIR` or `/tmp`,
+for you to remove.
+
+In the toy, the report tests build the `hypercase` command and their
+scratch packages in `tmp/report-scratch` under the target directory, about
+3.3 GB, which later runs reuse. Each makes its scratch repository in a temp
+directory named `reporttest-<pid>-<n>`, which a stopped run leaves behind
+too.
 
 ## Tests that can't pass
 
