@@ -10,7 +10,8 @@ use regex::Regex;
 
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, cases, fails, hypercase, marshal, module, module_registry, ok, revisions,
+    WORKSPACE_MANIFEST, cases, fails, hypercase, mapped, marshal, module, module_registry,
+    must_root, ok, revisions,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 
@@ -152,6 +153,130 @@ fn test_nested_module() {
         &["report", &c[0], &c[1]],
         &["no registry records the corpus root .,"],
     );
+}
+
+/// Go: TestSkippedDirectory. A directory hypercase skips is
+/// no package's, so a registry file there is none the report reads. Run
+/// there, it refuses it, saying why, as strip does. With no registry file
+/// there, the report shows the workspace-root corpus, as from any directory
+/// with no registry. Go's directory _x, which go test ./... skips by the
+/// name's first character, is target here. Go's test also runs the view,
+/// which the command doesn't have yet (catch-up C8); the view's half is
+/// test_view_layout_refusals, of the view's model.
+#[test]
+fn test_skipped_directory() {
+    let g = Repo::new();
+    let mut stray = module_registry();
+    stray.corpus_root = must_root("elsewhere");
+    let mut files = module(&[("x", "An input.\n-- out/calc/outcome --\npassed\n")]);
+    files.insert("target/testdata/hypercase.json".to_owned(), marshal(&stray));
+    files.insert(
+        "testdata/p/testdata/hypercase.json".to_owned(),
+        marshal(&stray),
+    );
+    let c = revisions(&g, &[module(&[]), files]);
+    for (dir, skips) in [
+        (
+            "target",
+            "hypercase reads no registry in target: it skips each directory named target",
+        ),
+        (
+            "testdata/p",
+            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
+        ),
+    ] {
+        let refused = format!(
+            "hypercase report: {skips}, so the current directory is no package's, and {dir}/testdata/hypercase.json at {} is no registry a run writes or the report reads.\nName the corpus root with --root, relative to the current directory, or run the report from the directory of a package that registers it.\n",
+            c[1]
+        );
+        fails(&g, dir, 1, &["report", &c[0], &c[1]], &[&refused]);
+    }
+    // A skipped directory with no registry file, or with a directory named
+    // as one, is like any other with no registry: the report shows the
+    // workspace-root corpus.
+    let g = Repo::new();
+    let mut files = module(&[("x", "An input.\n-- out/calc/outcome --\npassed\n")]);
+    files.insert("target/x.txt".to_owned(), "not a package\n".to_owned());
+    files.insert(
+        "testdata/p/testdata/hypercase.json/x".to_owned(),
+        "not a registry\n".to_owned(),
+    );
+    let c = revisions(&g, &[module(&[]), files]);
+    let want = "appeared\n  sheet/x calc: passed\n";
+    for dir in ["target", "testdata/p"] {
+        let got = ok(&g, dir, &["report", "--format", "text", &c[0], &c[1]]);
+        assert!(
+            got == want,
+            "in {dir:?}, the report is:\n{got}\nwant:\n{want}"
+        );
+    }
+}
+
+/// Go: TestNestedCorpusRoot. A registry whose corpus root lies inside a
+/// workspace nested in its package's is refused by the report, run in that
+/// package, as strip refuses it: it reads a corpus root's registries in the
+/// workspace it lies in, and the registry is in another. Named with --root,
+/// the corpus root is one of the nested workspace, whose corpus no registry
+/// records. Go's test also runs the view, which the command doesn't have
+/// yet (catch-up C8); the view's half is test_view_layout_refusals, of the
+/// view's model.
+#[test]
+fn test_nested_corpus_root() {
+    let g = Repo::new();
+    let mut reg = module_registry();
+    reg.corpus_root = must_root("sub/corp");
+    let sub_manifest = format!("sub/{}", MANIFEST.rust);
+    let a_manifest = format!("a/{}", MANIFEST.rust);
+    let files = BTreeMap::from([
+        (MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned()),
+        (a_manifest, "[package]\nname = \"a\"\n".to_owned()),
+        ("a/tests/corpus.rs".to_owned(), String::new()),
+        ("a/testdata/hypercase.json".to_owned(), marshal(&reg)),
+        (sub_manifest, WORKSPACE_MANIFEST.to_owned()),
+        (
+            "sub/corp/testdata/sheet/x.txtar".to_owned(),
+            mapped("An input.\n-- out/calc/outcome --\npassed\n"),
+        ),
+    ]);
+    let c = revisions(&g, &[files.clone(), files]);
+    let refused = format!(
+        "hypercase report: a/testdata/hypercase.json at {} records the corpus root sub/corp, which lies inside the workspace at sub, and not in the workspace at ., the package's, and the report reads a corpus root's registries in the workspace it lies in.\nMove the corpus root out of the workspace at sub, or name it with --root, relative to the current directory, to show it as a corpus root of that workspace.\n",
+        c[1]
+    );
+    fails(&g, "a", 1, &["report", &c[0], &c[1]], &[&refused]);
+    fails(
+        &g,
+        "",
+        1,
+        &["report", "--root", "sub/corp", &c[0], &c[1]],
+        &[&format!(
+            "no registry records the corpus root sub/corp, at {} or at {}.",
+            c[0], c[1]
+        )],
+    );
+}
+
+/// Go: TestBadCorpusRoot. A registry whose corpus root is no slash path
+/// relative to the workspace root, such as sheets/, is no registry: the
+/// report, run in its package, can't read it, and says why. Go's test also
+/// runs the view, which the command doesn't have yet (catch-up C8); the
+/// view's half is test_view_layout_refusals, of the view's model.
+#[test]
+fn test_bad_corpus_root() {
+    let g = Repo::new();
+    let mut files = module(&[("x", "An input.\n-- out/calc/outcome --\npassed\n")]);
+    let reg = files["testdata/hypercase.json"].replacen(
+        r#""corpusRoot": ".""#,
+        r#""corpusRoot": "sheets/""#,
+        1,
+    );
+    files.insert("testdata/hypercase.json".to_owned(), reg);
+    let c = revisions(&g, &[files.clone(), files]);
+    let refused = format!(
+        "hypercase report: testdata/hypercase.json at {} can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05",
+        c[1]
+    );
+    fails(&g, "", 1, &["report", &c[0], &c[1]], &[&refused]);
 }
 
 /// Go: TestUnreadBase. Where a registry at <a> is of a format this

@@ -16,7 +16,7 @@ use super::serialize;
 use crate::archive::{Archive, Name, Section, View};
 use crate::decl::{CorpusType, CorpusView, Project, Type, UpdateVar};
 use crate::internal::registry::{self, Registry};
-use crate::internal::testutil::TempDir;
+use crate::internal::testutil::{TempDir, must_root};
 use crate::internal::txtar;
 use crate::root::{self, Corpus};
 
@@ -131,7 +131,7 @@ pub(super) fn write_registry(pkg: &str, rel: &str) {
     write_registry_of(
         pkg,
         &Registry {
-            corpus_root: rel.to_owned(),
+            corpus_root: must_root(rel),
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),
                 ..registry::Type::default()

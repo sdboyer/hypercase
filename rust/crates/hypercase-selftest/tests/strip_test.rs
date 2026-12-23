@@ -17,6 +17,7 @@ mod common;
 use common::*;
 use hypercase::archive;
 use hypercase::internal::registry;
+use hypercase::internal::root::{CorpusRoot, parse_corpus_root};
 use hypercase_selftest::sandbox::{drop_sections, insert, r#move, set};
 
 const PRICES: &str = "testdata/export/prices.txtar";
@@ -118,13 +119,12 @@ fn test_strip_regenerates() {
     });
 }
 
-/// list's test fails on prices, where a gaps line marks its case, which the
-/// update writes as a known gap. A known gap whose committed files differ
-/// from what the code now produces keeps them through strip and the update,
-/// and fails as a known gap. With --gaps, strip removes them, and the
-/// update writes what the code produces, as in the fresh copy. The gaps
-/// line stays, and the case it still marks, whose test still fails, is a
-/// known gap again, with files that match.
+/// list's test fails on prices, where a gap marks its case, which the update
+/// writes as a known gap. A known gap whose committed files differ from what
+/// the code now produces keeps them through strip and the update, and fails as
+/// a known gap. With --gaps, strip removes them, and the update writes what the
+/// code produces, as in the fresh copy. The gap stays, and the case it still
+/// marks, whose test still fails, is a known gap again, with files that match.
 #[test]
 fn test_strip_gaps() {
     run("TestStripGaps", || {
@@ -183,7 +183,7 @@ fn test_strip_gaps() {
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/export/prices.txtar: left the case list, which gaps line 1 marks; hypercase strip --test list --gaps strips it, and list's other marked cases\n"],
+            &["testdata/export/prices.txtar: left the case list, which the gap on line 1 of gaps marks; hypercase strip --test list --gaps strips it, and list's other marked cases\n"],
         );
         s.settle(&STRIP_MODULE);
         s.has_sections(PRICES, &[("out/list/files.txt", "2 files\n")], &[]);
@@ -238,7 +238,7 @@ fn test_strip_root_check() {
 
 /// via/ sections no file converter claims, as in TestChainRootCheck:
 /// via/nobody/…, of no test, and via/parse/…, of parse, a converter whose
-/// product is a stage, whose case a gaps line marks. The root-package
+/// product is a stage, whose case a gap marks. The root-package
 /// check's messages name hypercase strip --test nobody and --test parse,
 /// then the update. Running them leaves the check passing: via/parse/… is
 /// part of no case, so strip removes it, and leaves the out/parse/… of
@@ -279,7 +279,7 @@ fn test_strip_root_check_via() {
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"],
+            &["testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"],
         );
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
@@ -306,7 +306,7 @@ fn test_strip_root_check_via() {
 
 /// Sets up TestStripRootCheckViaFileDisagree and
 /// TestStripRootCheckViaUntested: a via/parse/… in parse's case, which a
-/// gaps line marks, as in TestStripRootCheckVia, and a registry at `reg`, a
+/// gap marks, as in TestStripRootCheckVia, and a registry at `reg`, a
 /// copy of ./b's, that records parse, which ./b uses, as a file converter,
 /// where the root package, its owner, records none. One registry that says
 /// parse is a file converter is enough for strip to read the via/ as part
@@ -336,7 +336,7 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     );
     s.edit(
         PRICES,
-        "a product parse doesn't make, in parse's case, which a gaps line marks",
+        "a product parse doesn't make, in parse's case, which a gap marks",
         insert("via/parse/quote/A1", "3\n", "out/"),
     );
     s
@@ -369,20 +369,20 @@ fn mark_parse(a: &mut archive::Archive, variant: bool) {
     }
 }
 
-/// The gaps line that marks parse's case. Go: viaGap.
+/// The gap that marks parse's case. Go: viaGap.
 const VIA_GAP: &str = "parse Parses every quote. Waits on sheets#2.\n";
 
 /// Strip's line for parse's known gap, which it leaves, with its via/
 /// while a registry says parse is a file converter. Go: viaLeft.
-const VIA_LEFT: &str = "testdata/export/prices.txtar: left the case parse, which gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
+const VIA_LEFT: &str = "testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
 
 /// ./b's registry records parse as a file converter ([`via_disputed`]). The
 /// root-package check fails on the converter's entries, which differ, and
 /// says to run the update. Strip, run then, leaves via/parse/…, so the
 /// message for it names no strip: it says to settle the registries first.
-/// The update does, and then the message says to strip, and no gaps line
+/// The update does, and then the message says to strip, and no gap
 /// keeps strip from the section, since parse is no file converter. Strip
-/// removes it and leaves parse's known gap, gaps line and all, and the
+/// removes it and leaves parse's known gap, gap and all, and the
 /// update then leaves the check passing.
 #[test]
 fn test_strip_root_check_via_file_disagree() {
@@ -398,10 +398,10 @@ fn test_strip_root_check_via_file_disagree() {
             &r,
             &[
                 "the registries that own or use the converter parse differ in file:\n  file:\n    .: false\n    ./b: true\n",
-                &format!("{claims}first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1, which marks a case of theirs, keeps strip from removing them."),
+                &format!("{claims}first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps, which marks a case of theirs, keeps strip from removing them."),
             ],
         );
-        s.lacks(&r, &["remove gaps line"]);
+        s.lacks(&r, &["remove the gap"]);
         let r = s.strip(&["--test", "parse"]);
         s.passes(&r);
         s.contains(&r, &[VIA_LEFT]);
@@ -416,7 +416,7 @@ fn test_strip_root_check_via_file_disagree() {
                 "{claims}run hypercase strip --root . --test parse at the workspace root."
             )],
         );
-        s.lacks(&r, &["differ in file", "first settle", "remove gaps line"]);
+        s.lacks(&r, &["differ in file", "first settle", "remove the gap"]);
         let args = s.printed_strip(&r, &["--test", "parse"]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
@@ -437,15 +437,15 @@ fn test_strip_root_check_via_file_disagree() {
 
 /// c, a package with no tests, holds a registry that records parse as a
 /// file converter ([`via_disputed`]), and the hand-written variant doubled
-/// holds a via/parse/… too, in its parse case, which its own gaps line
-/// marks. The root-package check doesn't compare c's entries, and fails on
-/// the registry itself, saying to delete it. Strip reads every registry,
-/// c's too, and leaves both via/parse/…, and so does the check, so the
-/// message for them names no strip: it says to settle the registries
-/// first, naming both lines. With c's registry deleted, the message says to
-/// strip, and no gaps line keeps strip from the sections. Strip removes
-/// them and leaves both known gaps, gaps lines and all, and the update
-/// then leaves the check passing.
+/// holds a via/parse/… too, in its parse case, which its own gap marks. The
+/// root-package check doesn't compare c's entries, and fails on the
+/// registry itself, saying to delete it. Strip reads every registry, c's
+/// too, and leaves both via/parse/…, and so does the check, so the message
+/// for them names no strip: it says to settle the registries first, naming
+/// both gaps. With c's registry deleted, the message says to strip, and no
+/// gap keeps strip from the sections. Strip removes them and leaves both
+/// known gaps and their entries in gaps, and the update then leaves the
+/// check passing.
 #[test]
 fn test_strip_root_check_via_untested() {
     run("TestStripRootCheckViaUntested", || {
@@ -456,7 +456,7 @@ fn test_strip_root_check_via_untested() {
         );
         s.edit(
             PRICES,
-            "a product parse doesn't make, in the variant's parse case, which its gaps line marks",
+            "a product parse doesn't make, in the variant's parse case, which its gap marks",
             insert(
                 "variant/doubled/via/parse/quote/A1",
                 "6\n",
@@ -464,7 +464,7 @@ fn test_strip_root_check_via_untested() {
             ),
         );
         let claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
-        let variant_left = "testdata/export/prices.txtar: left the case variant/doubled/parse, which variant/doubled/gaps line 1 marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
+        let variant_left = "testdata/export/prices.txtar: left the case variant/doubled/parse, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
         let root_gaps = format!("{VIA_GAP}perturbation/louder {VIA_GAP}");
         let gaps = [
             ("gaps", root_gaps.as_str()),
@@ -475,10 +475,10 @@ fn test_strip_root_check_via_untested() {
             &r,
             &[
                 "c/testdata/hypercase.json is a registry, and c holds no tests/*.rs file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.",
-                &format!("{claims}first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether gaps line 1 and variant/doubled/gaps line 1, which mark cases of theirs, keep strip from removing them."),
+                &format!("{claims}first settle whether parse is a file converter, on which the registries differ, as the check's failures on them say, then run the check again: until they agree, it can't tell whether the gap on line 1 of gaps and the gap on line 1 of variant/doubled/gaps, which mark cases of theirs, keep strip from removing them."),
             ],
         );
-        s.lacks(&r, &["differ in file", "remove gaps line"]);
+        s.lacks(&r, &["differ in file", "remove the gap"]);
         let r = s.strip(&["--test", "parse"]);
         s.passes(&r);
         s.contains(&r, &[VIA_LEFT, variant_left]);
@@ -502,7 +502,7 @@ fn test_strip_root_check_via_untested() {
                 "{claims}run hypercase strip --root . --test parse at the workspace root."
             )],
         );
-        s.lacks(&r, &["first settle", "remove gaps line"]);
+        s.lacks(&r, &["first settle", "remove the gap"]);
         let args = s.printed_strip(&r, &["--test", "parse"]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
@@ -535,7 +535,7 @@ fn test_strip_root_check_names_root() {
         let step09 = format!("step09/{PRICES}");
         let section = "out/nobody/outcome";
         let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
-        g.corpus_root = "step09".to_owned();
+        g.corpus_root = must_root("step09");
         s.write(
             reg,
             &g.marshal(),
@@ -594,7 +594,7 @@ fn strip_root_check_refused_name(how: &str) {
         },
     );
     let none = ", and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.\n";
-    let advice = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves them in place. Delete them by hand, or run hypercase strip --root . at the workspace root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under the workspace-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
+    let advice = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves them in place. Delete them by hand, or run hypercase strip --root . at the workspace root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the workspace-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
     let r = s.normal("strip-a", &[]);
     s.fails(
         &r,
@@ -1018,7 +1018,7 @@ fn test_update_link_other_root() {
         let mut s = sandbox("TestUpdateLinkOtherRoot", "strip");
         s.settle(&STRIP_MODULE);
         let other = registry::Registry {
-            corpus_root: "testdata/export".to_owned(),
+            corpus_root: must_root("testdata/export"),
             ..registry::Registry::default()
         };
         s.write(
@@ -1161,4 +1161,9 @@ fn test_update_unread_testdata() {
         s.unchanged(&before);
         s.done();
     });
+}
+
+/// The corpus root `s`, which the test states. Go: mustRoot.
+fn must_root(s: &str) -> CorpusRoot {
+    parse_corpus_root(s).expect("the test states a corpus root")
 }

@@ -140,7 +140,7 @@ fn test_update_rereads() {
     run("TestUpdateRereads", || {
         let mut s = sandbox("TestUpdateRereads", "shared");
         let bare = text(stripped(&s));
-        // A gaps line names a test, so the edit keeps the section well
+        // A gap names a test, so the edit keeps the section well
         // formed.
         for edit in [
             "in/note/text",

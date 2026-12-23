@@ -10,8 +10,8 @@ use jenny::quote::quote;
 
 use crate::Error;
 use crate::archive::{
-    self, CHECKS_DIR, DECLINED, InputKind, Name, OUT, OUTCOME_FILE, Outcome, PROPERTIES, Statement,
-    VIA, parse_outcome, parse_properties, valid_name, variants,
+    self, DECLINED, InputKind, Name, OUT, OUTCOME_FILE, Outcome, PROPERTIES, Statement, VIA,
+    parse_outcome, parse_properties, valid_name, variants,
 };
 use crate::crosschecks::{CrossCheckError, RegisteredCrossCheck, evaluate_cross_check};
 use crate::harness::{NodeRun, Plan};
@@ -150,13 +150,13 @@ pub struct Case {
     /// `via/<test>/`, and empty when the input commits none. It is `None`
     /// for every other test.
     pub product: Option<BTreeMap<String, Vec<u8>>>,
-    /// The text of the gaps line that marks the case, which no update
-    /// writes while it has committed files: what is right, and the issue it waits
-    /// on. It is "" when no line marks the case. A hand-written variant's
-    /// lines are its own gaps'; a perturbation's variant's are the base's that
+    /// The text of the gap that marks the case, which no update writes
+    /// while it has committed files: what is right, and the issue it waits
+    /// on. It is "" when no gap marks the case. A hand-written variant's
+    /// gaps are its own; a perturbation's variant's are the base's that
     /// start `perturbation/<name>`. The framework exempts no known gap from
     /// a check: each check decides whether a known gap excuses a case. The
-    /// line's bytes are read as UTF-8, each invalid sequence as U+FFFD,
+    /// gap's bytes are read as UTF-8, each invalid sequence as U+FFFD,
     /// where Go's string holds them as they are.
     pub gap: String,
     /// What the input states of properties, which hypotheses read, and no
@@ -235,7 +235,7 @@ impl Registrations {
 impl Runner {
     /// The directory of the package's findings. Go: findingsDir.
     fn findings_dir(&self) -> String {
-        jenny::fs::join(&[self.pkg_dir.as_str(), "testdata", CHECKS_DIR])
+        self.abs(&self.pkg.findings())
     }
 }
 
@@ -551,13 +551,9 @@ impl Runner {
         for f in found {
             let data = osfs::read_file(&f.path)?;
             if let Ok(h) = registry::peek(&data)
-                && h.corpus_root != self.root_rel
+                && h.corpus_root != self.root
             {
-                // Go's filepath.FromSlash, the identity on Unix.
-                others.insert(jenny::fs::join(&[
-                    self.workspace_root.as_str(),
-                    &h.corpus_root,
-                ]));
+                others.insert(self.abs(h.corpus_root.as_str()));
                 continue;
             }
             let g = registry::parse(&data).map_err(|err| {
@@ -613,7 +609,7 @@ impl Runner {
         let mut cases = Vec::new();
         for (corpus, tests) in &mut tests {
             tests.sort_by(|a, b| a.entry.name.cmp(&b.entry.name));
-            let dir = jenny::fs::join(&[self.corpus_root.as_str(), "testdata", corpus]);
+            let dir = self.abs(&self.root.corpus(corpus));
             let entries = match osfs::read_dir(&dir) {
                 Ok(entries) => entries,
                 // A declared directory with no archive yet.
@@ -781,7 +777,7 @@ impl Runner {
         property: &str,
     ) -> Uncovered {
         let covered: BTreeSet<&str> = cases.iter().map(|c| c.r#type.as_str()).collect();
-        let td = jenny::fs::join(&[self.corpus_root.as_str(), "testdata"]);
+        let td = self.abs(&self.root.testdata());
         let mut found: BTreeSet<String> = BTreeSet::new();
         let mut archives = Vec::new();
         let (_, err) = walk::testdata(&td, others, &mut |p, d| {

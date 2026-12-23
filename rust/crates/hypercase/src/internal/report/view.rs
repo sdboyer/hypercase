@@ -3,14 +3,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use jenny::fs::Fs;
-
 use super::links::{Linker, Text};
 use super::load::{
     CaseKey, Found, InputKey, Kind, Revision, Snapshot, SubFs, UnreadRegistry, load,
     read_registries, unread_base,
 };
-use super::report::{corpus_root, find_module};
+use super::report::{Located, corpus_root, locate};
 use super::{Problem, Rev, bad_range};
 use crate::archive::{FAILED, OUTCOME_FILE, PANICKED, PASSED, SKIPPED, STATES, STOPPED, Section};
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
@@ -57,17 +55,13 @@ enum RevTree {
 }
 
 impl RevTree {
-    /// The tree, as [`read_registries`] reads it.
+    /// The tree, as [`corpus_root`], [`locate`] and [`read_registries`]
+    /// read it.
     fn sub_fs(&self) -> &dyn SubFs {
         match self {
             RevTree::Commit(tree) => tree,
             RevTree::Work(tree) => tree,
         }
-    }
-
-    /// The tree, as [`corpus_root`] and [`find_module`] read it.
-    fn fs(&self) -> &dyn Fs {
-        self.sub_fs()
     }
 
     /// The tree, as [`load`] reads it.
@@ -129,16 +123,18 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     };
     revs.push(rev.clone());
     trees.push(tree);
-    let fss: Vec<&dyn Fs> = trees.iter().map(RevTree::fs).collect();
+    let fss: Vec<&dyn SubFs> = trees.iter().map(RevTree::sub_fs).collect();
     let root = corpus_root(VIEW_COMMAND, &opts.root, repo.prefix(), &revs, &fss)?;
     let mut head = revs.len() - 1;
     let mut regs: Vec<Vec<Found>> = revs.iter().map(|_| Vec::new()).collect();
+    let mut locs: Vec<Located> = revs.iter().map(|_| Located::default()).collect();
     let mut unread: Option<UnreadRegistry> = None;
     for i in 0..revs.len() {
-        let Some(module) = find_module(fss[i], &root) else {
+        locs[i] = locate(fss[i], &revs[i], &root)?;
+        if !locs[i].ok {
             continue;
-        };
-        match read_registries(VIEW_COMMAND, &revs[i], trees[i].sub_fs(), &module, &root) {
+        }
+        match read_registries(VIEW_COMMAND, &revs[i], fss[i], &locs[i]) {
             Ok(found) => regs[i] = found,
             Err(err) if i < head && err.find::<UnreadRegistry>().is_some() => {
                 unread = err.find::<UnreadRegistry>().cloned();
@@ -165,6 +161,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
         revs.drain(..head);
         trees.drain(..head);
         regs.drain(..head);
+        locs.drain(..head);
         head = 0;
     }
     let mut snaps = Vec::new();
@@ -174,7 +171,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
             head > 0,
             &revs[i],
             trees[i].revision(),
-            &root,
+            &locs[i],
             &regs[i],
         )?);
     }
@@ -300,12 +297,6 @@ pub(super) fn view_text(t: Text) -> view::Text {
     )
 }
 
-/// The directory of a registry's package, from the top of the repository.
-/// Go: pkgOf.
-fn pkg_of(f: &Found) -> String {
-    jenny::fs::dir(&jenny::fs::dir(&f.path))
-}
-
 /// The packages whose registries record the corpus root, by directory,
 /// each with its corpus checks: those its registry lists, and, before
 /// registries listed them, those whose findings files the loader read by
@@ -317,7 +308,7 @@ fn view_packages(
 ) -> Vec<view::Package> {
     let mut out = Vec::new();
     for f in regs {
-        let pkg = pkg_of(f);
+        let pkg = f.pkg.clone();
         let mut p = view::Package {
             dir: pkg.clone(),
             registry: f.path.clone(),
@@ -405,7 +396,7 @@ fn view_cross_checks(
             let mut cl = view::CrossCheck {
                 name: c.name.clone(),
                 description: text(c.description.as_bytes()),
-                package: pkg_of(f),
+                package: f.pkg.clone(),
                 tests: cc.tests.clone(),
                 files: cc.files.clone(),
                 groups: Vec::new(),
@@ -447,7 +438,7 @@ fn view_flaws(
     for f in regs {
         for p in &f.reg.flaws {
             let ps = pkgs.entry(&p.name).or_default();
-            let pkg = pkg_of(f);
+            let pkg = f.pkg.clone();
             if !ps.contains(&pkg) {
                 ps.push(pkg);
             }
@@ -488,7 +479,7 @@ fn raw_id(corpus: &str) -> String {
 }
 
 /// Every test the registries list, a converter that packages only use among
-/// them, and every test a case or a gaps line names that none lists, by
+/// them, and every test a case or a gap names that none lists, by
 /// name, with whether the project of the registry that declares each
 /// supplies Codes, and each suite that consumes the raw input view of its
 /// one corpus, with that corpus. A test that more than one registry claims
@@ -521,7 +512,7 @@ fn view_tests(
             });
         }
     }
-    // The corpora whose cases or gaps lines name a test.
+    // The corpora whose cases or gaps name a test.
     let mut named: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for k in s.cases.keys().chain(s.gaps.keys()) {
         named.entry(&k.test).or_default().insert(&k.c.corpus);
@@ -563,9 +554,9 @@ fn view_tests(
                 continue;
             };
             if l.owned {
-                owners.push(pkg_of(d.f));
-            } else if !c.users.contains(&pkg_of(d.f)) {
-                c.users.push(pkg_of(d.f));
+                owners.push(d.f.pkg.clone());
+            } else if !c.users.contains(&d.f.pkg) {
+                c.users.push(d.f.pkg.clone());
             }
         }
         c.users.sort();
@@ -609,7 +600,7 @@ fn view_tests(
         codes.insert(n.to_owned(), d.f.reg.codes);
         if let Some(su) = d.suite {
             c.kind = view::SUITE.to_owned();
-            c.owner = pkg_of(d.f);
+            c.owner = d.f.pkg.clone();
             c.registries = vec![d.f.path.clone()];
             c.description = text(su.description.as_bytes());
             c.go_type = su.consumes.clone();
@@ -722,7 +713,7 @@ fn view_types(
         for ty in &f.reg.types {
             let t = add(&mut types, &ty.go_type, &ty.go_type, &ty.dir, false);
             t.description = text(s.types.get(&ty.dir).map_or(b"", |d| d.as_bytes()));
-            let pkg = pkg_of(f);
+            let pkg = f.pkg.clone();
             if !t.packages.contains(&pkg) {
                 t.packages.push(pkg);
             }
@@ -789,7 +780,7 @@ fn view_corpora(
             for tr in &ty.perturbations {
                 let k = (ty.dir.as_str(), tr.name.as_str());
                 if tr.owned && !owners.contains_key(&k) {
-                    owners.insert(k, pkg_of(f));
+                    owners.insert(k, f.pkg.clone());
                 }
             }
         }
@@ -858,12 +849,12 @@ fn view_corpora(
     out
 }
 
-/// A problem for each case that a gaps line marks and that ran nothing,
-/// which the run refuses ([`Verdict::misplaced`](super::load::Verdict)):
-/// one the probe skipped, or where converting stopped. They come by where
-/// the line is, then by the case's address, since a `variant/*` line marks
-/// the cases of several variants. The report and the view each list them
-/// with the snapshot's problems. Go: misplacedGaps.
+/// A problem for each case that a gap marks and that ran nothing, which the
+/// run refuses ([`Verdict::misplaced`](super::load::Verdict)): one the
+/// probe skipped, or where converting stopped. They come by where the gap
+/// is, then by the case's address, since a `variant/*` gap marks the cases
+/// of several variants. The report and the view each list them with the
+/// snapshot's problems. Go: misplacedGaps.
 pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
     let mut out = Vec::new();
     for (ck, r#where) in &s.gap_at {
@@ -889,7 +880,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
             at: s.rev.name.clone(),
             r#where: r#where.clone(),
             msg: format!(
-                "the line marks {} under {}, and {why}, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.",
+                "the line marks {} under {}, and {why}, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.",
                 ck.c, ck.test
             ),
             case: format!("{}#{}", ck.c, ck.test),
@@ -903,7 +894,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
 }
 
 /// An input's row of its corpus's matrix, with a case for each of the
-/// tests `names` that exists or that a gaps line marks. Go: viewRow.
+/// tests `names` that exists or that a gap marks. Go: viewRow.
 fn view_row(
     s: &Snapshot,
     k: &InputKey,

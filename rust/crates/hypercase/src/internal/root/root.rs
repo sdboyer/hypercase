@@ -1,41 +1,88 @@
 // Ported from github.com/sdboyer/hypercase/internal/root/root.go (368a072).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use crate::internal::osfs;
-use crate::toolchain::{MANIFEST, WORKSPACE_TABLE};
+use std::error::Error as StdError;
+use std::fmt;
 
-/// The workspace root of `dir`, as
-/// [`toolchain::MANIFEST`](crate::toolchain::MANIFEST) describes it: the
-/// nearest directory, from `dir` upward, whose manifest has a
-/// [`WORKSPACE_TABLE`](crate::toolchain::WORKSPACE_TABLE), or else the
-/// nearest that holds a manifest. Go: Module, the nearest directory that
-/// holds a go.mod, which is always a module's root.
+use jenny::fs::{Fs, valid_path};
+use jenny::quote::{quote, quote_bytes};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+use crate::archive::{CHECKS_DIR, LOCK_FILE};
+use crate::internal::osfs;
+use crate::toolchain::{
+    IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY, ROOT, WORKSPACE, WORKSPACE_TABLE,
+};
+
+/// The directory, in a package's directory and in a corpus root, of
+/// hypercase's files there.
+const TESTDATA: &str = "testdata";
+
+/// Whether `dir`, a slash path in `fsys`, has a manifest: its
+/// [`MANIFEST`](crate::toolchain::MANIFEST) exists and is no directory.
+fn has_manifest(fsys: &dyn Fs, dir: &str) -> bool {
+    fsys.stat(&jenny::fs::join(&[dir, MANIFEST.rust]))
+        .is_ok_and(|fi| !fi.is_dir())
+}
+
+/// Whether `dir`, a slash path in `fsys`, is a workspace's root: it has a
+/// manifest, by [`has_manifest`], and the manifest has a
+/// [`WORKSPACE_TABLE`](crate::toolchain::WORKSPACE_TABLE). Below the
+/// workspace root, such a directory is a nested workspace. A manifest that
+/// exists and can't be read is an error. Go: IsModule, whose go.mod need
+/// only exist and be no directory, as every go.mod is a module's root, so
+/// it reads none.
+pub fn is_workspace(fsys: &dyn Fs, dir: &str) -> Result<bool, jenny::Error> {
+    if !has_manifest(fsys, dir) {
+        return Ok(false);
+    }
+    let data = fsys.read_file(&jenny::fs::join(&[dir, MANIFEST.rust]))?;
+    Ok(has_workspace_table(&data))
+}
+
+/// Whether `dir`, on disk, is a workspace's root, by [`is_workspace`]. Go:
+/// IsModuleDir.
+pub fn is_workspace_dir(dir: &str) -> Result<bool, jenny::Error> {
+    is_workspace(&osfs::dir_fs(dir), ".")
+}
+
+/// The workspace root of `dir`, a slash path in `fsys`: the nearest
+/// directory, from `dir` upward, that is a workspace's root, by
+/// [`is_workspace`], or else the nearest that has a manifest that exists
+/// and is no directory. It is `None` where there is neither, and an error
+/// where [`is_workspace`] gives one. Go: FindModule, the nearest directory
+/// whose go.mod exists and is no directory.
+pub fn find_workspace(fsys: &dyn Fs, dir: &str) -> Result<Option<String>, jenny::Error> {
+    let mut nearest = None;
+    let mut d = dir.to_owned();
+    loop {
+        if has_manifest(fsys, &d) {
+            if is_workspace(fsys, &d)? {
+                return Ok(Some(d));
+            }
+            nearest.get_or_insert_with(|| d.clone());
+        }
+        if d == "." {
+            return Ok(nearest);
+        }
+        d = jenny::fs::dir(&d);
+    }
+}
+
+/// The workspace root of `dir`, on disk: [`find_workspace`] over the
+/// volume's root, so the disk and a tree share it. The workspace root is
+/// an absolute path. Go: Module.
 pub fn workspace(dir: &str) -> Result<String, jenny::Error> {
     let dir = osfs::abs(dir)?;
-    let mut nearest = None;
-    let mut d = dir.clone();
-    loop {
-        let manifest = jenny::fs::join(&[d.as_str(), MANIFEST.rust]);
-        match osfs::stat(&manifest) {
-            Ok(_) => {
-                if has_workspace_table(&osfs::read_file(&manifest)?) {
-                    return Ok(d);
-                }
-                nearest.get_or_insert_with(|| d.clone());
-            }
-            Err(err) if !err.is_not_exist() => return Err(err),
-            Err(_) => {}
-        }
-        let parent = jenny::fs::dir(&d);
-        if parent == d {
-            return nearest.ok_or_else(|| {
-                jenny::Error::new(format!(
-                    "no {} in {dir} or any directory above it",
-                    MANIFEST.rust
-                ))
-            });
-        }
-        d = parent;
+    // Go's filepath.VolumeName is empty on Unix.
+    let top = "/";
+    let rel = osfs::rel(top, &dir)?;
+    match find_workspace(&osfs::dir_fs(top), &rel)? {
+        Some(m) => Ok(jenny::fs::join(&[top, &m])),
+        None => Err(jenny::Error::new(format!(
+            "no {} in {dir} or any directory above it",
+            MANIFEST.rust
+        ))),
     }
 }
 
@@ -108,6 +155,362 @@ pub fn rel(base: &str, target: &str) -> String {
         Ok(r) => r,
         Err(_) => target.to_owned(),
     }
+}
+
+/// Whether the toolchain ignores a file or directory of this name: one
+/// whose name starts with one of
+/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES). Go: Ignored,
+/// of a name that starts with . or _.
+pub fn ignored(name: &str) -> bool {
+    IGNORED_PREFIXES.rust.iter().any(|p| name.starts_with(p))
+}
+
+/// Why hypercase, looking for packages under the workspace root, skips a
+/// directory of this name below it, or `None` where it doesn't: one that
+/// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, or one whose
+/// name starts with one of
+/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES). Go: skipped,
+/// where go test ./... is what skips it.
+fn skipped(name: &str) -> Option<String> {
+    if IGNORED_DIRS.rust.contains(&name) {
+        return Some(format!("it skips each directory named {name}"));
+    }
+    if ignored(name) {
+        return Some(format!(
+            "it skips each directory whose name starts with {}",
+            IGNORED_PREFIXES.rust.join(" or ")
+        ));
+    }
+    None
+}
+
+/// Whether `name` is that of the directory, in a package's directory and
+/// in a corpus root, of hypercase's files there. Go: IsTestdata.
+pub fn is_testdata(name: &str) -> bool {
+    name == TESTDATA
+}
+
+/// `rel`, a slash path relative to a package's directory or a corpus root,
+/// below its `testdata/`, or `None` where it isn't below it. Go:
+/// CutTestdata.
+pub fn cut_testdata(rel: &str) -> Option<&str> {
+    rel.strip_prefix(TESTDATA)?.strip_prefix('/')
+}
+
+/// The `testdata/` of `dir`, on disk: what [`Pkg::testdata`] and
+/// [`CorpusRoot::testdata`] give, below `dir` itself. It is for a caller
+/// that has a corpus root's directory, or a package's, and not yet its
+/// workspace. Go: TestdataIn.
+pub fn testdata_in(dir: &str) -> String {
+    jenny::fs::join(&[dir, TESTDATA])
+}
+
+/// The lock of the corpus root `dir`, on disk: what [`CorpusRoot::lock`]
+/// gives, below `dir` itself. It is for a caller that has a corpus root's
+/// directory and not its workspace. Go: LockIn.
+pub fn lock_in(dir: &str) -> String {
+    jenny::fs::join(&[dir, TESTDATA, LOCK_FILE])
+}
+
+/// A package's directory: one that hypercase, looking for packages under
+/// the workspace root, reads registries in, whether or not it has a
+/// manifest. Only [`packages`] and
+/// [`package_of`] make one. Go: Pkg.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pkg {
+    /// A slash path from the workspace root, `.` for the root package.
+    dir: String,
+}
+
+impl Pkg {
+    /// The package's directory, a slash path from the workspace root: `.`
+    /// for the workspace's root package.
+    pub fn dir(&self) -> &str {
+        &self.dir
+    }
+
+    /// The package's `testdata/`, a slash path from the workspace root.
+    pub fn testdata(&self) -> String {
+        jenny::fs::join(&[&self.dir, TESTDATA])
+    }
+
+    /// The directory of the package's findings, its `testdata/checks/`, a
+    /// slash path from the workspace root.
+    pub fn findings(&self) -> String {
+        jenny::fs::join(&[&self.dir, TESTDATA, CHECKS_DIR])
+    }
+}
+
+/// The package directories of the workspace whose root is `fsys`'s root,
+/// in lexical order, and the walk's error, which ends it: every directory
+/// under the workspace root but those that
+/// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, those whose
+/// names start with one of
+/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES), and nested
+/// workspaces, by [`is_workspace`]. It follows no symbolic link. Go:
+/// Packages, which returns the packages found before an error with the
+/// error.
+pub fn packages(fsys: &dyn Fs) -> (Vec<Pkg>, Option<jenny::Error>) {
+    let mut pkgs = Vec::new();
+    let err = jenny::fs::walk_dir(fsys, ".", &mut |p, d, err| {
+        if let Some(err) = err {
+            return Err(err);
+        }
+        let d = d.expect("an entry the walk read");
+        if !d.is_dir() {
+            return Ok(jenny::fs::Step::Continue);
+        }
+        if p != "." && (skipped(d.name()).is_some() || is_workspace(fsys, p)?) {
+            return Ok(jenny::fs::Step::SkipDir);
+        }
+        pkgs.push(Pkg { dir: p.to_owned() });
+        Ok(jenny::fs::Step::Continue)
+    })
+    .err();
+    (pkgs, err)
+}
+
+/// A directory that hypercase, looking for packages under the workspace
+/// root, skips, so [`packages`] leaves it out and no reader of registries
+/// reads one there. Go: SkippedError, which says go test ./... skips it:
+/// cargo test --workspace runs a member wherever it is, so here hypercase
+/// is what skips it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SkippedError {
+    /// The directory, a slash path from the workspace root.
+    pub dir: String,
+    /// The directory hypercase skips: `dir`, or one above it.
+    pub skip: String,
+    /// Why it skips `skip`.
+    pub why: String,
+}
+
+impl SkippedError {
+    /// The `testdata/` a package in the directory would have, a slash path
+    /// from the workspace root.
+    pub fn testdata(&self) -> String {
+        jenny::fs::join(&[&self.dir, TESTDATA])
+    }
+}
+
+/// Go: `*SkippedError`'s Error method.
+impl fmt::Display for SkippedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.skip == self.dir {
+            return write!(
+                f,
+                "hypercase reads no registry in {}: {}",
+                self.dir, self.why
+            );
+        }
+        write!(
+            f,
+            "hypercase reads no registry in {}, or in {} below it: {}",
+            self.skip, self.dir, self.why
+        )
+    }
+}
+
+impl StdError for SkippedError {}
+
+impl From<SkippedError> for jenny::Error {
+    fn from(e: SkippedError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// The package directory `dir`, a slash path from the root of the
+/// workspace whose root is `fsys`'s root, or a [`SkippedError`] where
+/// hypercase skips it, by the rule [`packages`] follows. Go:
+/// PackageOf.
+pub fn package_of(fsys: &dyn Fs, dir: &str) -> Result<Pkg, jenny::Error> {
+    if !valid_path(dir) {
+        return Err(no_package_path(dir.as_bytes()));
+    }
+    if dir == "." {
+        return Ok(Pkg {
+            dir: dir.to_owned(),
+        });
+    }
+    let elems: Vec<&str> = dir.split('/').collect();
+    for (i, name) in elems.iter().enumerate() {
+        let p = elems[..=i].join("/");
+        if let Some(why) = skipped(name) {
+            return Err(SkippedError {
+                dir: dir.to_owned(),
+                skip: p,
+                why,
+            }
+            .into());
+        }
+        if is_workspace(fsys, &p)? {
+            return Err(SkippedError {
+                dir: dir.to_owned(),
+                skip: p,
+                why: NESTED_WHY.rust.to_owned(),
+            }
+            .into());
+        }
+    }
+    Ok(Pkg {
+        dir: dir.to_owned(),
+    })
+}
+
+/// Why `dir` is no package directory: it is no slash path from the
+/// workspace root that [`valid_path`](jenny::fs::valid_path) accepts, or,
+/// for a caller that has a directory's path as bytes, as git gives it,
+/// no UTF-8, as Go's fs.ValidPath refuses. Go: PackageOf's refusal.
+pub fn no_package_path(dir: &[u8]) -> jenny::Error {
+    jenny::Error::new(format!(
+        "{} is no slash path from the {}",
+        quote_bytes(dir),
+        ROOT.rust
+    ))
+}
+
+/// A corpus root: the directory a package's tests read their inputs under,
+/// as a slash path relative to the workspace root that
+/// [`valid_path`](jenny::fs::valid_path) accepts, `.` for the workspace
+/// root itself. Only [`parse_corpus_root`], [`CorpusRoot::workspace_root`]
+/// and decoding make one. The default CorpusRoot is none. Go: CorpusRoot.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CorpusRoot {
+    dir: String,
+}
+
+/// The corpus root `s`, a slash path relative to the workspace root, or
+/// why it is none. Go: ParseCorpusRoot.
+pub fn parse_corpus_root(s: &str) -> Result<CorpusRoot, jenny::Error> {
+    if !valid_path(s) {
+        return Err(jenny::Error::new(format!(
+            "the corpus root {} isn't a slash path relative to the {}, such as walkthrough/step05",
+            quote(s),
+            ROOT.rust
+        )));
+    }
+    Ok(CorpusRoot { dir: s.to_owned() })
+}
+
+impl CorpusRoot {
+    /// The corpus root that is the workspace root itself, `.`: a package's
+    /// when it passes none to [`root`](crate::root()). Go: ModuleRoot.
+    pub fn workspace_root() -> CorpusRoot {
+        CorpusRoot {
+            dir: ".".to_owned(),
+        }
+    }
+
+    /// The corpus root's path relative to the workspace root, as a package
+    /// passes it to [`root`](crate::root()): `.` for the workspace root
+    /// itself. Go: String.
+    pub fn as_str(&self) -> &str {
+        &self.dir
+    }
+
+    /// The corpus root's `testdata/`, a slash path from the workspace root.
+    pub fn testdata(&self) -> String {
+        jenny::fs::join(&[&self.dir, TESTDATA])
+    }
+
+    /// The corpus root's lock, a slash path from the workspace root.
+    pub fn lock(&self) -> String {
+        jenny::fs::join(&[&self.dir, TESTDATA, LOCK_FILE])
+    }
+
+    /// The directory of a corpus, `testdata/<dir>/` under the corpus root,
+    /// a slash path from the workspace root.
+    pub fn corpus(&self, dir: &str) -> String {
+        jenny::fs::join(&[&self.dir, TESTDATA, dir])
+    }
+
+    /// The path of an archive, `testdata/<corpus>/<name>.txtar` under the
+    /// corpus root, a slash path from the workspace root.
+    pub fn archive(&self, corpus: &str, name: &str) -> String {
+        jenny::fs::join(&[&self.dir, TESTDATA, corpus, &format!("{name}.txtar")])
+    }
+
+    /// Joins the corpus root to its workspace, whose root is `fsys`'s root.
+    /// It refuses, with a [`NestedError`], a corpus root that lies inside a
+    /// workspace nested in that one: the nearest workspace root from the
+    /// corpus root upward, by [`find_workspace`], is a nested workspace's,
+    /// by [`is_workspace`]. The report, the view and strip read a corpus
+    /// root's registries in the workspace it lies in, and the registries
+    /// that record it are in another. Go: In.
+    pub fn within(&self, fsys: &dyn Fs) -> Result<(), jenny::Error> {
+        match find_workspace(fsys, &self.dir)? {
+            Some(m) if m != "." && is_workspace(fsys, &m)? => Err(NestedError {
+                root: self.clone(),
+                nested: m,
+            }
+            .into()),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Go: String.
+impl fmt::Display for CorpusRoot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.dir)
+    }
+}
+
+/// The corpus root's path relative to the workspace root. Go: MarshalText.
+impl Serialize for CorpusRoot {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.dir)
+    }
+}
+
+/// The corpus root a string names, by [`parse_corpus_root`]; a string that
+/// names none is refused. Null decodes as none, the default CorpusRoot, as
+/// Go's decoding leaves a CorpusRoot it reads null into. Go: UnmarshalText.
+impl<'de> Deserialize<'de> for CorpusRoot {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<CorpusRoot, D::Error> {
+        match Option::<String>::deserialize(d)? {
+            None => Ok(CorpusRoot::default()),
+            Some(s) => parse_corpus_root(&s).map_err(serde::de::Error::custom),
+        }
+    }
+}
+
+/// A corpus root that lies inside a workspace nested in the workspace it is
+/// relative to. Go: NestedError.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NestedError {
+    pub root: CorpusRoot,
+    /// The nested workspace's root, a slash path from the workspace root.
+    pub nested: String,
+}
+
+/// Go: `*NestedError`'s Error method.
+impl fmt::Display for NestedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let w = WORKSPACE.rust;
+        write!(
+            f,
+            "the corpus root {} lies inside the {w} at {}, nested in the {w} the corpus root is relative to",
+            self.root, self.nested
+        )
+    }
+}
+
+impl StdError for NestedError {}
+
+impl From<NestedError> for jenny::Error {
+    fn from(e: NestedError) -> jenny::Error {
+        jenny::Error::typed(e)
+    }
+}
+
+/// The workspace root of a package in `dir`, on disk, whose corpus root is
+/// `c`: the workspace root of `dir`, by [`workspace`]. It refuses `c`
+/// where [`CorpusRoot::within`] does. Go: Find.
+pub fn find(dir: &str, c: &CorpusRoot) -> Result<String, jenny::Error> {
+    let m = workspace(dir)?;
+    c.within(&osfs::dir_fs(&m))?;
+    Ok(m)
 }
 
 #[cfg(test)]

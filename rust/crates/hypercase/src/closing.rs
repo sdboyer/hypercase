@@ -50,15 +50,15 @@ pub(crate) enum NoteKind {
     /// A file of a file converter's committed product that this run of the
     /// converter doesn't make. Go: aboutProductOrphan.
     ProductOrphan = 4,
-    /// A gaps line that marks a case that ran nothing. Go: aboutGap.
+    /// A gap that marks a case that ran nothing. Go: aboutGap.
     Gap = 5,
-    /// A gaps line that marks a case whose test passes. Go: aboutClosed.
+    /// A gap that marks a case whose test passes. Go: aboutClosed.
     Closed = 6,
     /// A probe's fault in a case that ran nothing: it said the input isn't
     /// for it with no reason, or with one an outcome can't hold, so the
     /// case has no outcome. Go: aboutProbeFault.
     ProbeFault = 7,
-    /// A case a gaps line marks, other than a closed gap, whose run
+    /// A case a gap marks, other than a closed gap, whose run
     /// differs from its committed files, or that lacks an outcome. Go:
     /// aboutKnownGap.
     KnownGap = 8,
@@ -249,7 +249,7 @@ pub struct Claims {
     /// The update writes nothing for the case.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub nothing: bool,
-    /// A gaps line marks the case.
+    /// A gap marks the case.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub marked_with_files: bool,
     /// A section the update writes.
@@ -299,7 +299,7 @@ pub(crate) struct Staging<'a> {
     /// This run ran the case on a value, so that the update does what this
     /// run does only when it runs the case on that value too.
     pub(crate) ran: bool,
-    /// A gaps line marks the case, which no update writes.
+    /// A gap marks the case, which no update writes.
     pub(crate) marked_with_files: bool,
     /// The case's outcome in this run, as its file holds it, or none.
     pub(crate) outcome: Option<Vec<u8>>,
@@ -351,7 +351,7 @@ impl<'a> Staging<'a> {
 impl Runner {
     /// A case's staging, untold: `this` is the case's fate in this run,
     /// `ran` whether this run ran it on a value, `marked_with_files` whether
-    /// a gaps line marks it and it has committed files, and `outcome` its
+    /// a gap marks it and it has committed files, and `outcome` its
     /// outcome in this run, if it has one.
     pub(crate) fn staging<'a>(
         &'a self,
@@ -591,7 +591,7 @@ impl Staging<'_> {
     }
 
     /// What the update writes for a case whose probe has a fault there: for
-    /// a panic on a case a gaps line marks, the outcome panicked, and the
+    /// a panic on a case a gap marks, the outcome panicked, and the
     /// panic in error.txt; for a panic on any other case, and for any other
     /// fault, nothing.
     fn fault_writes(&self) -> Claims {
@@ -725,7 +725,7 @@ impl Staging<'_> {
                 );
             }
             if cl.marked_with_files {
-                s = s.then(", as a gaps line marks it while it has committed files");
+                s = s.then(", as a gap marks it while it has committed files");
             }
             says.push(s.then("."));
         }

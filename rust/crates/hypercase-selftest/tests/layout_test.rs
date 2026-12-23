@@ -1,0 +1,142 @@
+// Ported from github.com/sdboyer/hypercase/layout_test.go (160facc3).
+// Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
+
+//! Where a run looks: the package's directory, which hypercase must read
+//! registries in, and the corpus root, which must lie in the package's
+//! workspace. These tests have no transcripts: each fails on any error it
+//! notes.
+
+mod common;
+
+use common::*;
+
+/// The refusal of a package in a directory hypercase skips, after why it
+/// skips it.
+const SKIPPED: &str = ", so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing.\nMove the package to a directory hypercase reads registries in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.";
+
+/// A run refuses a package in a directory hypercase skips,
+/// below testdata/ or target/, since no reader finds a registry there: an
+/// update writes no registry, and a normal run fails the same way, saying
+/// which directory hypercase skips, and why. Go:
+/// TestRunSkippedPackage, whose directories whose names start with _ or .,
+/// and vendor/, are target/ here.
+#[test]
+fn test_run_skipped_package() {
+    run("TestRunSkippedPackage", || {
+        for (pkg, why) in [
+            (
+                "testdata/p",
+                "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
+            ),
+            (
+                "target",
+                "hypercase reads no registry in target: it skips each directory named target",
+            ),
+            (
+                "a/target/p",
+                "hypercase reads no registry in a/target, or in a/target/p below it: it skips each directory named target",
+            ),
+            (
+                "target/v",
+                "hypercase reads no registry in target, or in target/v below it: it skips each directory named target",
+            ),
+        ] {
+            let mut s = sandbox(&format!("TestRunSkippedPackage/{pkg}"), "basic");
+            s.write_package_tests(pkg, "a package with tests, in a directory hypercase skips");
+            let want = format!("{why}{SKIPPED}");
+            let before = s.snapshot();
+            let r = s.run(pkg, "layout-echo", true, &[]);
+            s.fails(&r, &[&want]);
+            s.unchanged(&before);
+            let r = s.run(pkg, "layout-echo", false, &[]);
+            s.fails(&r, &[&want]);
+            s.finish();
+        }
+    });
+}
+
+/// A package in a directory hypercase skips runs once its
+/// directory is a workspace of its own, as the refusal of it says, and its
+/// update writes its registry where the readers of its workspace find it.
+/// Go: TestRunPackageOwnModule.
+#[test]
+fn test_run_package_own_module() {
+    run("TestRunPackageOwnModule", || {
+        let mut s = sandbox("TestRunPackageOwnModule", "basic");
+        s.write(
+            "testdata/p/Cargo.toml",
+            b"[workspace]\n\n[package]\nname = \"p\"\nversion = \"0.0.0\"\nedition = \"2024\"\n",
+            "the package's directory, a workspace of its own",
+        );
+        s.write_package_tests("testdata/p", "a package with tests, below testdata/");
+        let twice = s.read("testdata/script/twice.txtar");
+        s.write(
+            "testdata/p/testdata/script/twice.txtar",
+            &twice,
+            "an archive of the package's workspace",
+        );
+        let r = s.run("testdata/p", "echo", true, &[]);
+        s.passes(&r);
+        if !s.exists("testdata/p/testdata/hypercase.json") {
+            s.error("the update wrote no registry in the package's workspace");
+        }
+        s.finish();
+    });
+}
+
+/// A run refuses a corpus root that lies inside a workspace nested in the
+/// package's, since the report, the view and strip read a corpus root's
+/// registries in the workspace it lies in, and the package's is another:
+/// an update writes nothing, and a normal run fails the same way. Go:
+/// TestRunNestedCorpusRoot.
+#[test]
+fn test_run_nested_corpus_root() {
+    run("TestRunNestedCorpusRoot", || {
+        let mut s = sandbox("TestRunNestedCorpusRoot", "basic");
+        s.write(
+            "sub/Cargo.toml",
+            b"[workspace]\n",
+            "a workspace nested in the fixture's",
+        );
+        let twice = s.read("testdata/script/twice.txtar");
+        s.write(
+            "sub/testdata/script/twice.txtar",
+            &twice,
+            "an archive under the corpus root sub",
+        );
+        let refusal = "the corpus root sub lies inside the workspace at sub, nested in the workspace the corpus root is relative to: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the workspace it lies in, so none of them would find the package's registry.\nMove the corpus root out of the workspace at sub, or move the package into that workspace.";
+        let before = s.snapshot();
+        let r = s.update("layout-nested", &[]);
+        s.fails(&r, &[refusal]);
+        s.unchanged(&before);
+        let r = s.normal("layout-nested", &[]);
+        s.fails(&r, &[refusal]);
+        s.finish();
+    });
+}
+
+/// The root-package check reads a registry whose corpus root is no slash
+/// path relative to the workspace root, such as sheets/, as no registry,
+/// and fails on it as on any registry it can't read. Go:
+/// TestRootCheckBadCorpusRoot.
+#[test]
+fn test_root_check_bad_corpus_root() {
+    run("TestRootCheckBadCorpusRoot", || {
+        let mut s = sandbox("TestRootCheckBadCorpusRoot", "basic");
+        s.write_package_tests("c", "a package with tests");
+        let reg = String::from_utf8(s.read("testdata/hypercase.json"))
+            .expect("a UTF-8 registry")
+            .replacen(r#""corpusRoot": ".""#, r#""corpusRoot": "sheets/""#, 1);
+        s.write(
+            "c/testdata/hypercase.json",
+            reg.as_bytes(),
+            "a registry whose corpus root is no slash path relative to the workspace root",
+        );
+        let r = s.normal("echo", &[]);
+        s.fails(
+            &r,
+            &["c/testdata/hypercase.json can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."],
+        );
+        s.finish();
+    });
+}

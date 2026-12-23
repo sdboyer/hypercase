@@ -26,7 +26,8 @@ use crate::decl::{CodesFn, Flaw, IssueLink, PositionsFn, Property, Range, Render
 use crate::harness::{self, CaseRun, NodeRun, Plan, Selection};
 use crate::hypotheses::Classified;
 use crate::inputs::{Origin, base_origin};
-use crate::internal::{cases, diff, osfs, registry, root as introot, shell, walk};
+use crate::internal::root::{self as introot, CorpusRoot, NestedError, Pkg};
+use crate::internal::{cases, diff, osfs, registry, shell, walk};
 use crate::perturbations::{Perturbation, PlannedVariant, emit_variant, trim_newline};
 use crate::register::Registrations;
 use crate::stages::{
@@ -36,8 +37,8 @@ use crate::stages::{
 use crate::suite::{RegisteredConverter, RegisteredType, Test};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
-    REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, TEST_FILE,
-    TOOLCHAIN_TEST,
+    OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, TEST_FILE,
+    TOOLCHAIN_TEST, WORKSPACE,
 };
 use crate::{Registration, RunResult, records};
 
@@ -77,6 +78,15 @@ use crate::{Registration, RunResult, records};
 /// it set to 1, it writes them. It exits the process with the harness's
 /// status. Go: Test, which runs the cases as subtests of a testing.T, of
 /// what the package's init functions registered.
+///
+/// The package's registry is `testdata/hypercase.json` in its directory,
+/// and the report, the view, hypercase strip and the root-package check
+/// skip some directories when they look for one. So it refuses, and writes
+/// nothing for, a package in a directory they skip: in or below a
+/// directory that [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names,
+/// inside the package's workspace. It refuses a corpus root inside a
+/// workspace nested in the package's too, as [`root`](crate::root())
+/// says.
 pub fn main(registration: impl FnOnce() -> Registration) -> ! {
     #[cfg(feature = "testkit")]
     crate::testkit::init();
@@ -203,9 +213,11 @@ pub(crate) struct Runner {
     pub(crate) issue_links: Vec<IssueLink>,
     /// The workspace root. Go: moduleRoot.
     pub(crate) workspace_root: String,
+    pub(crate) pkg: Pkg,
+    /// The package's directory, on disk.
     pub(crate) pkg_dir: String,
-    /// The corpus root, relative to the workspace root.
-    pub(crate) root_rel: String,
+    pub(crate) root: CorpusRoot,
+    /// The corpus root's directory, on disk.
     pub(crate) corpus_root: String,
     pub(crate) root_package: bool,
     pub(crate) flaws: Vec<Flaw>,
@@ -351,7 +363,7 @@ impl Runner {
     /// among them: one in another corpus root's directory, outside that
     /// root's own testdata/. Go: refuseLinks.
     fn refuse_links(&self, t: &mut NodeRun<'_>) -> bool {
-        let td = jenny::fs::join(&[self.corpus_root.as_str(), "testdata"]);
+        let td = self.abs(&self.root.testdata());
         if osfs::lstat(&td).is_err_and(|err| err.is_not_exist()) {
             return false;
         }
@@ -410,7 +422,7 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
             positions: project.positions,
         },
         issue_links: project.issue_links,
-        root_rel: root,
+        root,
         root_package,
         flaws,
         properties,
@@ -440,23 +452,41 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
             return None;
         }
     }
-    match osfs::getwd() {
-        Ok(wd) => r.pkg_dir = wd,
+    let wd = match osfs::getwd() {
+        Ok(wd) => wd,
         Err(err) => {
             t.error(format_args!("finding the package's directory: {}", err));
             return None;
         }
-    }
-    let corpus = match crate::root::find(&r.pkg_dir, &r.root_rel) {
-        Ok(c) => c,
+    };
+    r.workspace_root = match introot::find(&wd, &r.root) {
+        Ok(w) => w,
         Err(err) => {
+            if let Some(nested) = err.find::<NestedError>() {
+                t.error(format_args!(
+                    "{err}: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the {w} it lies in, so none of them would find the package's registry.\nMove the corpus root out of the {w} at {}, or move the package into that {w}.",
+                    nested.nested,
+                    w = WORKSPACE.rust
+                ));
+                return None;
+            }
             t.error(format_args!("finding the {}: {}", ROOT.rust, err));
             return None;
         }
     };
-    r.workspace_root = corpus.workspace().to_owned();
-    r.corpus_root = corpus.dir();
-    if r.root_package && r.root_rel == "." && r.pkg_dir != r.workspace_root {
+    r.corpus_root = r.abs(r.root.as_str());
+    r.pkg = match introot::package_of(&osfs::dir_fs(&r.workspace_root), &r.rel(&wd)) {
+        Ok(p) => p,
+        Err(err) => {
+            t.error(format_args!(
+                "{err}, so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing.\nMove the package to a directory hypercase reads registries in, or make its directory {}.",
+                OWN_ROOT.rust
+            ));
+            return None;
+        }
+    };
+    r.pkg_dir = r.abs(r.pkg.dir());
+    if r.root_package && r.root == CorpusRoot::workspace_root() && r.pkg.dir() != "." {
         t.error(format_args!(
             "the package registers the root-package check for the {} corpus, and is not the {} root package, {}.\nRegister hypercase.RootPackage() in the {} root package, or pass this package's corpus root with hypercase.Root.",
             ROOT_MODIFIER.rust, ROOT_POSSESSIVE.rust, r.workspace_root, ROOT_POSSESSIVE.rust
@@ -557,7 +587,10 @@ impl Runner {
     /// may record otherwise. It quotes the root's path for a shell where
     /// the path needs it. Go: stripCmd.
     pub(crate) fn strip_cmd(&self, flag: &str) -> String {
-        let mut cmd = format!("hypercase strip --root {}", shell::quote(&self.root_rel));
+        let mut cmd = format!(
+            "hypercase strip --root {}",
+            shell::quote(self.root.as_str())
+        );
         if !flag.is_empty() {
             cmd += " ";
             cmd += flag;
@@ -571,16 +604,22 @@ impl Runner {
         introot::rel(&self.workspace_root, p)
     }
 
+    /// `rel`, a slash path from the workspace root, on disk. Go: abs.
+    pub(crate) fn abs(&self, rel: &str) -> String {
+        // Go's filepath.FromSlash, the identity on Unix.
+        jenny::fs::join(&[self.workspace_root.as_str(), rel])
+    }
+
     /// The corpus root, in a message. Go: rootName.
     pub(crate) fn root_name(&self) -> String {
-        if self.root_rel == "." {
+        if self.root == CorpusRoot::workspace_root() {
             return format!("the {} corpus", ROOT_MODIFIER.rust);
         }
-        format!("the corpus root {}", self.root_rel)
+        format!("the corpus root {}", self.root)
     }
 
     pub(crate) fn lock_path(&self) -> String {
-        jenny::fs::join(&[self.corpus_root.as_str(), "testdata", archive::LOCK_FILE])
+        self.abs(&self.root.lock())
     }
 
     fn check_descriptions(&self, t: &mut NodeRun<'_>) {
@@ -705,7 +744,7 @@ impl Runner {
                 continue;
             };
             if let Ok(h) = registry::peek(&data)
-                && h.corpus_root == self.root_rel
+                && h.corpus_root == self.root
                 && h.root_package
             {
                 if registry::has_test_file(&f.pkg) {
@@ -794,7 +833,7 @@ impl Runner {
     /// with a line in the log: the root-package check reports it. Go:
     /// planCorpus, whose messages go to the run's root as it reads.
     fn plan_corpus(&self, msgs: &mut Vec<RootMsg>, p: &CorpusPlan) -> Vec<PlannedArchive> {
-        let dir = jenny::fs::join(&[self.corpus_root.as_str(), "testdata", &p.root.dir]);
+        let dir = self.abs(&self.root.corpus(&p.root.dir));
         let entries = match osfs::read_dir(&dir) {
             Ok(entries) => entries,
             Err(err) if err.is_not_exist() => Vec::new(),
@@ -883,7 +922,7 @@ pub(crate) struct AnInput {
     pub(crate) prefix: String,
     /// The input's description.
     pub(crate) about: Vec<u8>,
-    /// The section that holds the input's gaps lines.
+    /// The section that holds the input's gaps.
     pub(crate) gaps_at: String,
     pub(crate) a: Rc<CheckedArchive>,
     pub(crate) flaws: Vec<String>,
@@ -1132,14 +1171,14 @@ impl AnInput {
             .map(<[u8]>::to_vec)
     }
 
-    /// The section that has a gaps line that marks the input's cases: the
+    /// The section that has a gap that marks the input's cases: the
     /// base's gaps for a `variant/*` line, and the input's own otherwise.
     /// Go: gapsOf.
     pub(crate) fn gaps_of(&self, g: &Gap) -> &str {
         if g.variants { GAPS } else { &self.gaps_at }
     }
 
-    /// A gaps line, in a message.
+    /// A gap, in a message.
     pub(crate) fn gap_at(&self, g: &Gap) -> String {
         format!("{}, line {},", self.gaps_of(g), g.line)
     }
@@ -1311,7 +1350,7 @@ impl Runner {
                     format!(
                         "each hand-written variant's case of {test} that fails with the base's failure panicked too, and the line marks no case that panicked"
                     ),
-                    "Fix what panics, or give each such variant a gaps line of its own, and remove this one.",
+                    "Fix what panics, or give each such variant a gap of its own, and remove this one.",
                 )
             } else if failed {
                 (
@@ -1337,7 +1376,7 @@ impl Runner {
                     format!(
                         "the base's case of {test} panicked without failing, and the line matches only a failure"
                     ),
-                    "Give each variant that panics as the base does a gaps line of its own, and remove this one.",
+                    "Give each variant that panics as the base does a gap of its own, and remove this one.",
                 )
             } else {
                 (
@@ -1892,16 +1931,16 @@ impl Runner {
             _ => (BTreeMap::new(), true),
         };
 
-        // A gaps line on a case whose test passes is closed, which its note
+        // A gap on a case whose test passes is closed, which its note
         // says, and no update writes the case.
         let closed = marked && outcome_state(&files) == Some(archive::PASSED);
         if marked_with_files {
-            // A gaps line marks the case, which has committed files: they
+            // A gap marks the case, which has committed files: they
             // record today's behavior, and no update writes to the case, but
             // to add the framework's files of a case marked before they were
             // written, when nothing else keeps an update from writing it.
             // could_write is true when nothing else does.
-            let gap = gap.expect("a gaps line that marks the case");
+            let gap = gap.expect("a gap that marks the case");
             let could_write = writable;
             writable = false;
             let goldens = &cf.goldens;
@@ -2019,7 +2058,7 @@ impl Runner {
 
     /// A case's files, what it made and what the framework writes for it,
     /// with its outcome and its inputs file, the files left unjudged, and
-    /// whether an update may write the case, its gaps line aside. It adds what
+    /// whether an update may write the case, its gap aside. It adds what
     /// is wrong to `ns`. `from` is the case's input view, `lr` the run of a
     /// file converter's case, none for any other test, and `hooks` the
     /// project's, or a bare Project's. Go: verdict, of the runner or of its
@@ -2065,12 +2104,11 @@ impl Runner {
     }
 
     /// Judges a case by its outcome, the test's verdict: a case whose test
-    /// failed or panicked fails, and no update writes it, unless a gaps
-    /// line marks it, and a case a gaps line marks whose test passes says
-    /// its gap is closed, and no update writes it either. It returns
-    /// whether an update may write the case. A case that fails leaves its
-    /// outcome and failure unjudged: its note says what they hold. Go:
-    /// judge.
+    /// failed or panicked fails, and no update writes it, unless a gap marks
+    /// it, and a case a gap marks whose test passes says its gap is closed, and
+    /// no update writes it either. It returns whether an update may write the
+    /// case. A case that fails leaves its outcome and failure unjudged: its
+    /// note says what they hold. Go: judge.
     fn judge(
         &self,
         ns: &mut Notes,
@@ -2164,8 +2202,8 @@ impl Runner {
                         c.gap_at(g)
                     )),
                 }
-                advice = "Fix the code or the test, or give the variant a gaps line of its own."
-                    .to_owned();
+                advice =
+                    "Fix the code or the test, or give the variant a gap of its own.".to_owned();
             }
             ns.add(NoteKind::Fault, msg, Closing::new(advice, nothing()));
         } else {
@@ -2195,7 +2233,7 @@ pub(crate) struct CaseFiles {
 }
 
 impl CaseFiles {
-    /// Whether a gaps line marks the case: `marked` says whether one marks
+    /// Whether a gap marks the case: `marked` says whether one marks
     /// it, and the case has committed files, a file converter's product
     /// included.
     pub(crate) fn marked_with_files(&self, marked: bool) -> bool {
@@ -2688,8 +2726,8 @@ impl Stoppage {
 impl Runner {
     /// Records the outcome of a case that ran nothing, its one file: a
     /// normal run compares it with its golden, and an update writes it. A
-    /// known gap, a case a gaps line marks that has committed files, keeps
-    /// them as they are: its line fails it already, and since the run made
+    /// known gap, a case a gap marks that has committed files, keeps
+    /// them as they are: its gap fails it already, and since the run made
     /// none of its files but the outcome, the upgrade that adds a missing
     /// outcome to a known gap whose files match the run's doesn't apply.
     /// Go: ranNothing.
@@ -2748,7 +2786,7 @@ impl Runner {
     /// read. It reports a misuse of T, a code, a classifier or a detail
     /// that fails, and a converter whose run ended through fail_now; the
     /// case then has no outcome, and an update writes nothing for it. Each
-    /// fails the case whether or not a gaps line marks it: the line marks
+    /// fails the case whether or not a gap marks it: the gap marks
     /// the test's verdict, and such a case has none. The test's panic and
     /// its failure, if it panicked or failed, are then reported too, which
     /// no other note shows. Go: outcome, whose report of a converter that
@@ -3425,10 +3463,7 @@ impl Runner {
             } else if st.total == 0 {
                 let dirs: Vec<String> = corpora
                     .iter()
-                    .map(|d| {
-                        let dir = jenny::fs::join(&[self.corpus_root.as_str(), "testdata", d]);
-                        format!("{}/", self.rel(&dir))
-                    })
+                    .map(|d| format!("{}/", self.root.corpus(d)))
                     .collect();
                 let what = if dirs.len() > 1 {
                     format!("its corpora, {}, hold", and_list(&dirs))

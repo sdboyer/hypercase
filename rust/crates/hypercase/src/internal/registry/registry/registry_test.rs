@@ -13,10 +13,11 @@ use super::{
     ADDED, Check, Classifier, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL,
     INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, IssueLink, OLDEST, Output, PARSE_CHECKS, Path,
     Perturbation, Predicate, Prediction, Property, RAW_INPUT, Registry, Suite, Type, find, find_fs,
-    has_test_file, one_match, parse, parse_any, peek, variant_flaws,
+    has_test_file, one_match, parse, parse_any, path_of, peek, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
+use crate::internal::root::CorpusRoot;
 use crate::internal::testutil::{TempDir, mkdir_all, write};
 use crate::internal::{diff, json};
 
@@ -174,9 +175,19 @@ fn test_parse() {
         "a registry without checks"
     );
 
+    // The format is read alone, first: a registry of another format is a
+    // FormatError though it gives its corpus root another type, as another
+    // format may, and one with no format is refused as having none.
     for (data, want) in [
         (OLDER_DATA.to_owned(), 1),
         (format!(r#"{{"format": {}}}"#, FORMAT + 1), FORMAT + 1),
+        (
+            format!(
+                r#"{{"format": {}, "corpusRoot": {{"go": "."}}}}"#,
+                FORMAT + 1
+            ),
+            FORMAT + 1,
+        ),
     ] {
         let err = parse(data.as_bytes()).expect_err("another format is refused");
         assert_eq!(
@@ -186,6 +197,14 @@ fn test_parse() {
             err
         );
     }
+    assert_eq!(
+        parse(br#"{"format": 0, "corpusRoot": {"go": "."}}"#)
+            .err()
+            .map(|e| e.to_string())
+            .as_deref(),
+        Some("it is not a registry: it holds no format version"),
+        "no format, and a corpus root of another type"
+    );
 
     for bad in [
         r#"{"format": 0}"#.to_owned(),
@@ -254,7 +273,7 @@ fn parse_now() -> Registry {
     };
     Registry {
         update_var: "X".to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: CorpusRoot::workspace_root(),
         positions: true,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -654,7 +673,7 @@ fn replace1(s: &str, old: &str, new: &str) -> String {
 #[test]
 fn test_parse_any() {
     let now = Registry {
-        corpus_root: ".".to_owned(),
+        corpus_root: CorpusRoot::workspace_root(),
         codes: true,
         positions: true,
         suites: vec![Suite {
@@ -731,6 +750,10 @@ fn test_parse_any() {
             r#"{"format": 0}"#.to_owned(),
             "it is not a registry: it holds no format version",
         ),
+        (
+            r#"{"format": 0, "corpusRoot": {"go": "."}}"#.to_owned(),
+            "it is not a registry: it holds no format version",
+        ),
         ("[]".to_owned(), "it is not a registry"),
     ] {
         match parse_any(data.as_bytes()) {
@@ -743,14 +766,19 @@ fn test_parse_any() {
         }
     }
     // A format outside those ParseAny reads is a FormatError, whatever
-    // else the registry has, a format one below Oldest included.
+    // else the registry has, a corpus root of another type included, and a
+    // format one below Oldest included.
     for format in [1, OLDEST - 1, FORMAT + 1] {
         let data = replace1(
             &now_data,
             &format!(r#""format": {FORMAT}"#),
             &format!(r#""format": {format}"#),
         );
-        for data in [data, format!(r#"{{"format": {format}}}"#)] {
+        for data in [
+            data,
+            format!(r#"{{"format": {format}}}"#),
+            format!(r#"{{"format": {format}, "corpusRoot": {{"go": "."}}}}"#),
+        ] {
             let err = parse_any(data.as_bytes()).expect_err("a format ParseAny doesn't read");
             assert_eq!(
                 format_error_of(&err),
@@ -1065,7 +1093,7 @@ fn test_peek() {
         FORMAT + 1
     );
     let today = Registry {
-        corpus_root: ".".to_owned(),
+        corpus_root: CorpusRoot::workspace_root(),
         update_var: "Y".to_owned(),
         ..Registry::default()
     }
@@ -1078,7 +1106,7 @@ fn test_peek() {
         let shown = String::from_utf8_lossy(data);
         let h = peek(data).unwrap_or_else(|err| panic!("Peek({shown:.40}…): {}", err));
         assert!(
-            h.corpus_root == root && h.update_var == update_var,
+            h.corpus_root.as_str() == root && h.update_var == update_var,
             "Peek({shown:.40}…) = {h:?}; want the corpus root {root} and the update variable {update_var:?}"
         );
     }
@@ -1116,49 +1144,70 @@ fn test_peek() {
 /// [`parse`] or [`parse_any`].
 type ParseFn = fn(&[u8]) -> Result<Registry, jenny::Error>;
 
-/// TestCorpusRootKnownGaps records today's behavior with a corpus root the
-/// update never writes. Parse and ParseAny read one that isn't clean, "" or
-/// "./" or "sheets/", which waits on sdboyer/hypercase#105, and Parse reads
-/// a registry with no corpusRoot key, which ParseAny refuses, which waits
-/// on sdboyer/hypercase#106.
+/// TestCorpusRoot: a registry whose corpus root isn't a slash path relative
+/// to the workspace root that [`valid_path`](jenny::fs::valid_path) accepts,
+/// "" or "./" or "sheets/", is refused as no registry by Parse, ParseAny
+/// and Peek, so no reader takes it for another corpus root's
+/// (sdboyer/hypercase#105). So is one that names no corpus root
+/// (sdboyer/hypercase#106), and one of a newer format whose corpus root
+/// Peek can't read is a FormatError, as one that names none is.
 #[test]
-fn test_corpus_root_known_gaps() {
+fn test_corpus_root() {
     let now = String::from_utf8(parse_now().marshal()).expect("a registry is UTF-8");
-    for root in ["", "./", "sheets/"] {
+    for bad in ["", "./", "sheets/"] {
         let data = replace1(
             &now,
             r#""corpusRoot": ".""#,
-            &format!(r#""corpusRoot": {}"#, quote(root)),
+            &format!(r#""corpusRoot": {}"#, quote(bad)),
+        );
+        let want = format!(
+            "it is not a registry: the corpus root {} isn't a slash path relative to the workspace root, such as walkthrough/step05",
+            quote(bad)
         );
         let parsers: [(&str, ParseFn); 2] = [("Parse", parse), ("ParseAny", parse_any)];
         for (name, parse) in parsers {
             match parse(data.as_bytes()) {
-                Ok(g) if g.corpus_root == root => {}
+                Err(err) if err.to_string() == want => {}
                 got => panic!(
-                    "{name} with the corpus root {root:?}: got {:?}, want it read, as today (sdboyer/hypercase#105)",
+                    "{name} with the corpus root {bad:?}: got {:?}, want it refused: {want}",
                     got.map(|g| g.corpus_root).map_err(|e| e.to_string())
                 ),
             }
         }
+        match peek(data.as_bytes()) {
+            Err(err) if err.to_string() == want => {}
+            got => panic!(
+                "Peek with the corpus root {bad:?}: got {:?}, want it refused: {want}",
+                got.map(|h| h.corpus_root).map_err(|e| e.to_string())
+            ),
+        }
+        let newer = format!(
+            r#"{{"format": {}, "corpusRoot": {}}}"#,
+            FORMAT + 1,
+            quote(bad)
+        );
+        let got = peek(newer.as_bytes());
+        assert!(
+            got.as_ref()
+                .is_err_and(|err| format_error_of(err) == Some(FORMAT + 1)),
+            "Peek of a newer format with the corpus root {bad:?}: got {:?}, want a FormatError",
+            got.map(|h| h.corpus_root).map_err(|e| e.to_string())
+        );
     }
     let rootless = replace1(&now, r#""corpusRoot": ".","#, "");
     assert!(
         rootless != now,
         "the registry names no corpus root to remove"
     );
-    match parse(rootless.as_bytes()) {
-        Ok(g) if g.corpus_root.is_empty() => {}
-        got => panic!(
-            "Parse with no corpusRoot: got {:?}, want it read with no corpus root, as today (sdboyer/hypercase#106)",
-            got.map(|g| g.corpus_root).map_err(|e| e.to_string())
-        ),
-    }
-    match parse_any(rootless.as_bytes()) {
-        Err(err) if err.to_string() == "it is not a registry: it names no corpus root" => {}
-        got => panic!(
-            "ParseAny with no corpusRoot: got {:?}, want it refused",
-            got.map(|g| g.corpus_root).map_err(|e| e.to_string())
-        ),
+    let parsers: [(&str, ParseFn); 2] = [("Parse", parse), ("ParseAny", parse_any)];
+    for (name, parse) in parsers {
+        match parse(rootless.as_bytes()) {
+            Err(err) if err.to_string() == "it is not a registry: it names no corpus root" => {}
+            got => panic!(
+                "{name} with no corpusRoot: got {:?}, want it refused",
+                got.map(|g| g.corpus_root).map_err(|e| e.to_string())
+            ),
+        }
     }
 }
 
@@ -1248,11 +1297,25 @@ fn test_find_fs() {
             .map(|(p, d)| ((*p).to_owned(), d.as_bytes().to_vec()))
             .collect(),
     );
-    let (got, err) = find_fs(&fsys);
+    let (pkgs, err) = find_fs(&fsys);
     if let Some(err) = err {
         panic!("{}", err.to_string());
     }
+    let got: Vec<&str> = pkgs.iter().map(|p| p.dir()).collect();
     assert_eq!(got, [".", ".hidden", "_skip", "a", "a/b", "member"]);
+    let paths: Vec<String> = pkgs.iter().map(path_of).collect();
+    assert_eq!(
+        paths,
+        [
+            "testdata/hypercase.json",
+            ".hidden/testdata/hypercase.json",
+            "_skip/testdata/hypercase.json",
+            "a/testdata/hypercase.json",
+            "a/b/testdata/hypercase.json",
+            "member/testdata/hypercase.json",
+        ],
+        "the registries' paths"
+    );
 }
 
 /// [`find`] gives each registry's file and package directory under the

@@ -16,8 +16,10 @@ use crate::internal::registry::{
     Check, Classifier, Converter, CrossCheck, Flaw, Hypothesis, IssueLink, Output, Path,
     Perturbation, Predicate, Prediction, Property, Registry, Suite, Type,
 };
+use crate::internal::root::parse_corpus_root;
 
 /// A registry type with a value whose every field is set: each string
+/// `"x"`, each value the encoding reads and writes as a string read from
 /// `"x"`, each map's one key `"*"`, each bool true and each number 1, each
 /// list and map holding one element, and each optional value present. What
 /// the registry's encoding writes for it is its `Serialize`. Go: Populated,
@@ -70,7 +72,7 @@ impl Populated for Registry {
         Registry {
             format: 1,
             update_var: "x".to_owned(),
-            corpus_root: "x".to_owned(),
+            corpus_root: parse_corpus_root("x").expect("x is a corpus root"),
             root_package: true,
             codes: true,
             positions: true,

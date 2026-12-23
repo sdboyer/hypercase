@@ -11,6 +11,7 @@ use crate::checks::RegisteredCheck;
 use crate::decl::{CorpusType, Flaw, Output, Perturbation, Project, Property, Type};
 use crate::inputs::{check_inputs, check_product_inputs};
 use crate::internal::erase;
+use crate::internal::root::{CorpusRoot, parse_corpus_root};
 use crate::perturbations::{self, check_perturbations};
 use crate::run::STDOUT_FILE;
 use crate::suite::{RegisteredConverter, RegisteredType, Test, Ty, converter_test, fs_type};
@@ -333,12 +334,18 @@ pub fn r#use(converters: impl IntoIterator<Item = Used>) -> RegisterOption {
 }
 
 /// The option that passes the package's corpus root, as a slash path
-/// relative to the workspace root. Without it, the corpus root is the
-/// workspace root. Corpora live under the corpus root, at
-/// `testdata/<corpus>/`, and every package over one corpus root shares its
-/// archives. Registering it panics with hypercase's refusal when `dir` is
-/// not a slash path relative to the workspace root, or when the
-/// registration already has a corpus root. Go: Root.
+/// relative to the workspace root that
+/// [`valid_path`](jenny::fs::valid_path) accepts, such as tutorial/step03:
+/// no element of it is empty, `.` or `..`, so it has no slash at either
+/// end. Without it, the corpus root is the workspace root. Corpora live
+/// under the corpus root, at `testdata/<corpus>/`, and every package over
+/// one corpus root shares its archives. The corpus root lies in the
+/// package's workspace: [`main`](crate::main) refuses one inside a
+/// workspace nested in it, as the report, the view and hypercase strip
+/// read a corpus root's registries in the workspace it lies in.
+/// Registering it panics with hypercase's refusal when `dir` is not a
+/// slash path relative to the workspace root, or when the registration
+/// already has a corpus root. Go: Root.
 pub fn root(dir: &str) -> RegisterOption {
     let dir = dir.to_owned();
     RegisterOption {
@@ -349,14 +356,14 @@ pub fn root(dir: &str) -> RegisterOption {
                     quote(&dir)
                 ));
             }
-            if !valid_path(&dir) {
+            let Ok(c) = parse_corpus_root(&dir) else {
                 refuse(&format!(
                     "hypercase.Root was given {}, which is not a slash path relative to the {}, such as walkthrough/step05. Pass the corpus root's path.",
                     quote(&dir),
                     ROOT.rust
                 ));
-            }
-            r.root = dir;
+            };
+            r.root = c;
             r.root_set = true;
         }),
     }
@@ -398,7 +405,7 @@ pub(crate) struct Registrations {
     /// The corpus checks, the hypotheses and the cross-checks.
     pub(crate) checks: Vec<RegisteredCheck>,
     /// The corpus root, relative to the workspace root.
-    pub(crate) root: String,
+    pub(crate) root: CorpusRoot,
     pub(crate) root_set: bool,
     pub(crate) root_package: bool,
 }
@@ -414,7 +421,7 @@ impl Default for Registrations {
             tests: Vec::new(),
             owned_perturbations: Vec::new(),
             checks: Vec::new(),
-            root: ".".to_owned(),
+            root: CorpusRoot::workspace_root(),
             root_set: false,
             root_package: false,
         }

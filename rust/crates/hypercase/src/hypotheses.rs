@@ -959,7 +959,7 @@ fn committed(c: &Case) -> String {
     }
 }
 
-/// The known gap behind a case: its own gaps line, or, for a case where
+/// The known gap behind a case: its own gap, or, for a case where
 /// converting stopped, the line on the case of the converter where it
 /// stopped. Go: gapNote.
 fn gap_note(input: &HypothesisInput<'_>, c: &Case) -> String {

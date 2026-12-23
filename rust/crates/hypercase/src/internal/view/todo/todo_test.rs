@@ -80,7 +80,7 @@ fn todo_case<'t>(td: &'t Todo, address: &str) -> &'t TodoCase {
         .unwrap_or_else(|| panic!("the to-do lists have no case {address}"))
 }
 
-/// The text of a gaps line that names an issue, linked.
+/// The text of a gap that names an issue, linked.
 fn link(words: &str, issue: &str) -> Text {
     let number = issue.strip_prefix('#').unwrap_or(issue);
     Text(vec![
@@ -100,11 +100,11 @@ fn link(words: &str, issue: &str) -> Text {
 }
 
 /// The sheets model with a case of each list: csv/prices's calc passed, and
-/// a gaps line marks it, a closed gap; divide's broken variant's resolve,
-/// where converting stopped, has a gaps line, which is misplaced; and known
+/// a gap marks it, a closed gap; divide's broken variant's resolve,
+/// where converting stopped, has a gap, which is misplaced; and known
 /// gaps on divide's evaluate, of #12, on empty's calc, of #3, and, as the
 /// model has it, on divide's looped variant's resolve, which links to no
-/// issue. Two problems: the misplaced line's, and one of no case. Go:
+/// issue. Two problems: the misplaced gap's, and one of no case. Go:
 /// sheetsTodo.
 fn sheets_todo() -> Model {
     let mut m = sheets();
@@ -137,15 +137,14 @@ fn sheets_todo() -> Model {
     m
 }
 
-/// Go: TestTodoLists. Without a base, the lists are the cases the run
-/// fails, grouped by state; the closed gaps; the misplaced gaps lines, each
-/// with where its line is; the cases with no outcome, then the
-/// perturbations whose variant is missing, each once; the problems that
-/// aren't a misplaced line's; and the known gaps by issue, in natural
-/// order, those that link to none last. Each list is in the matrix's order,
-/// and a list with nothing in it is left out. A case with no outcome has no
-/// address, even where a gaps line marks it, as grid/wide's evaluate, since
-/// a page opens no case its member doesn't.
+/// Go: TestTodoLists. Without a base, the lists are the cases the run fails,
+/// grouped by state; the closed gaps; the misplaced gaps, each with where its
+/// gap is; the cases with no outcome, then the perturbations whose variant is
+/// missing, each once; the problems that aren't a misplaced gap's; and the
+/// known gaps by issue, in natural order, those that link to none last. Each
+/// list is in the matrix's order, and a list with nothing in it is left out. A
+/// case with no outcome has no address, even where a gap marks it, as
+/// grid/wide's evaluate, since a page opens no case its member doesn't.
 #[test]
 fn test_todo_lists() {
     let td = todo_of(sheets_todo());
@@ -185,7 +184,7 @@ fn test_todo_lists() {
         c.r#where == "testdata/sheet/divide.txtar, gaps, line 1"
             && c.issue.as_ref().is_some_and(|i| i.text == "#5")
             && c.standing == STAND_STOPPED,
-        "the misplaced line's case {c:?}, want its line's place, its issue #5 and its standing stopped"
+        "the misplaced gap's case {c:?}, want its gap's place, its issue #5 and its standing stopped"
     );
     let c = todo_case(&td, "csv/prices#calc");
     assert!(
@@ -451,7 +450,7 @@ fn addresses_in(td: &Todo, kind: &str) -> BTreeSet<String> {
 }
 
 /// Go: TestTodoApproveTaken. Given a base, a case that changed and that a
-/// list before approve takes is only in that list: a gaps line added to a
+/// list before approve takes is only in that list: a gap added to a
 /// case that passed is a closed gap, and one added to a case that ran
 /// nothing is misplaced.
 #[test]
@@ -495,7 +494,7 @@ fn test_todo_unplaced() {
 }
 
 /// Go: TestTodoProblemsKept. The problems list leaves out only the problems
-/// of the gaps lines the misplaced list takes: a problem that names a case
+/// of the gaps the misplaced list takes: a problem that names a case
 /// no list takes, as one in no hypercase, stays.
 #[test]
 fn test_todo_problems_kept() {
@@ -663,7 +662,7 @@ fn test_todo_gone_input_name() {
     assert_eq!(got, want, "csv/prices's changes, by address, and names");
 }
 
-/// A misplaced gaps line that no problem names has no place: broken ×
+/// A misplaced gap that no problem names has no place: broken ×
 /// resolve, with the model's problems gone, is misplaced, with its issue
 /// and no place. Not in Go's tests.
 #[test]
@@ -674,7 +673,7 @@ fn test_todo_misplaced_no_problem() {
     let c = todo_case(&td, "sheet/divide/variant/broken#resolve");
     assert!(
         c.r#where.is_empty() && c.issue.as_ref().is_some_and(|i| i.text == "#5"),
-        "the misplaced line's case {c:?}, want its issue #5 and no place"
+        "the misplaced gap's case {c:?}, want its issue #5 and no place"
     );
 }
 

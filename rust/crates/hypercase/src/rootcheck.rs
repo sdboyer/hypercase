@@ -44,14 +44,9 @@ impl Runner {
             // Another corpus root's registry is left to that root's check,
             // whatever its format.
             if let Ok(h) = registry::peek(&data)
-                && h.corpus_root != self.root_rel
+                && h.corpus_root != self.root
             {
-                // Go's filepath.FromSlash, the identity on Unix, the one
-                // system this port runs on.
-                other_roots.insert(jenny::fs::join(&[
-                    self.workspace_root.as_str(),
-                    h.corpus_root.as_str(),
-                ]));
+                other_roots.insert(self.abs(h.corpus_root.as_str()));
                 continue;
             }
             let g = registry::parse(&data);
@@ -484,7 +479,7 @@ impl Runner {
 
         // The archives, and the directories that hold them, as hypercase
         // strip walks them. A corpus root with no testdata/ holds none.
-        let td = jenny::fs::join(&[self.corpus_root.as_str(), "testdata"]);
+        let td = self.abs(&self.root.testdata());
         // corpus → archive file names
         let mut archives: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // directories, relative to td
@@ -534,16 +529,16 @@ impl Runner {
 
         let flaws = |name: &str| flaw_entries.contains_key(name);
         let properties = |name: &str| prop_entries.contains_key(name);
-        // What the registries say of the file converters over each corpus,
-        // read as strip reads them, to say which gaps lines keep it from
-        // removing a section. And the converters whose entries in them,
-        // owned or used, in a package with tests or not, differ on whether
-        // the converter is a file converter. The check fails on the
-        // registries that make them differ, by the converter's entries,
-        // which it compares across the packages with tests, or by a
-        // registry's own failure, in a package with none. Their fix may
-        // change what strip reads, so the check's advice on which gaps
-        // lines keep strip from a converter's via/ waits on them agreeing.
+        // What the registries say of the file converters over each corpus, read
+        // as strip reads them, to say which gaps keep it from removing a
+        // section. And the converters whose entries in them, owned or used, in
+        // a package with tests or not, differ on whether the converter is a
+        // file converter. The check fails on the registries that make them
+        // differ, by the converter's entries, which it compares across the
+        // packages with tests, or by a registry's own failure, in a package
+        // with none. Their fix may change what strip reads, so the check's
+        // advice on which gaps keep strip from a converter's via/ waits on them
+        // agreeing.
         let parsed: Vec<registry::Registry> = regs.into_iter().map(|g| g.reg).collect();
         let file_converters = registry::file_converters(&parsed);
         // converter → what its entries say of whether it is a file
@@ -1073,7 +1068,7 @@ impl Runner {
         }
 
         let mut unclaimed: HashMap<Claim, Vec<String>> = HashMap::new();
-        // The gaps lines that keep strip from removing a claim's sections,
+        // The gaps that keep strip from removing a claim's sections,
         // as strip reads the archive's cases, knowing what the registries
         // say of the tests over the corpus.
         let mut kept: HashMap<Claim, Vec<String>> = HashMap::new();
@@ -1146,7 +1141,7 @@ impl Runner {
             let ls = kept.get(c).unwrap_or(&none);
             if c.strip.is_empty() {
                 t.error(format_args!(
-                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                    "{rel}: no registry claims {sections}: {}.\n{} leaves them in place. Delete them by hand, or run {} at the {}: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                     c.why,
                     self.update_cmd(),
                     self.strip_cmd(""),
@@ -1156,7 +1151,7 @@ impl Runner {
                 ));
                 continue;
             }
-            // Whether a gaps line keeps strip from removing a converter's
+            // Whether a gap keeps strip from removing a converter's
             // product turns on whether the converter is a file converter,
             // so while the registries differ on that, the advice waits on
             // them.
@@ -1183,7 +1178,7 @@ impl Runner {
                 ),
             };
             t.error(format_args!(
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases a gaps line marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the {}. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                 c.why,
                 self.strip_cmd(&c.strip),
                 ROOT.rust,
@@ -1195,10 +1190,10 @@ impl Runner {
     }
 }
 
-/// The gaps line that keeps hypercase strip, run without --gaps, from
+/// The gap that keeps hypercase strip, run without --gaps, from
 /// removing an archive's section, as strip reads the archive's cases: the
 /// line that marks the case the section is part of, or `None` when none
-/// does. `marks` are the cases the archive's gaps lines mark, and
+/// does. `marks` are the cases the archive's gaps mark, and
 /// `file_converters` says which tests over its corpus are file converters.
 /// Go: stripKeeps, returning `(string, bool)`.
 fn strip_keeps(
@@ -1211,7 +1206,7 @@ fn strip_keeps(
         return None;
     }
     let m = marks.get(&c)?;
-    Some(format!("{} line {}", m.gaps, m.line))
+    Some(format!("the gap on line {} of {}", m.line, m.gaps))
 }
 
 impl Runner {

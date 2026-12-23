@@ -58,11 +58,11 @@ pub const TODO_FINDINGS: &str = "findings";
 /// their outcome's state, failed, panicked, or skipped under a test with no
 /// probe. Go: TodoFailed.
 pub const TODO_FAILED: &str = "failed";
-/// The cases a gaps line marks whose test passed
+/// The cases a gap marks whose test passed
 /// ([`Case::closed`](super::Case::closed)): a gap that is closed, which the
-/// run fails until the line goes. Go: TodoClosed.
+/// run fails until the gap is removed. Go: TodoClosed.
 pub const TODO_CLOSED: &str = "closed";
-/// The cases a gaps line marks that ran nothing
+/// The cases a gap marks that ran nothing
 /// ([`Case::misplaced`](super::Case::misplaced)), which the run refuses.
 /// Go: TodoMisplaced.
 pub const TODO_MISPLACED: &str = "misplaced";
@@ -72,10 +72,10 @@ pub const TODO_MISPLACED: &str = "misplaced";
 /// with no test. Go: TodoNoOutcome.
 pub const TODO_NO_OUTCOME: &str = "nooutcome";
 /// What the loader found that it can't show as it is, at the head, but for
-/// the misplaced gaps lines [`TODO_MISPLACED`] shows. Go: TodoProblems.
+/// the misplaced gaps [`TODO_MISPLACED`] shows. Go: TodoProblems.
 pub const TODO_PROBLEMS: &str = "problems";
-/// The known gaps no list before it takes, grouped by the issue each gaps
-/// line names. Go: TodoGaps.
+/// The known gaps no list before it takes, grouped by the issue each gap names.
+/// Go: TodoGaps.
 pub const TODO_GAPS: &str = "gaps";
 
 /// The kinds of change, as [`TODO_APPROVE`] groups its cases: the new cases
@@ -131,9 +131,9 @@ pub struct TodoGroup {
     /// other list.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub kind: String,
-    /// In [`TODO_GAPS`], the issue the group's gaps lines name: the first
-    /// link of each line's text. It is `None` for the group of lines that
-    /// link to none, which comes last, and in any other list.
+    /// In [`TODO_GAPS`], the issue the group's gaps name: the first link of
+    /// each gap's text. It is `None` for the group of gaps that link to
+    /// none, which comes last, and in any other list.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub issue: Option<Segment>,
     pub cases: Vec<TodoCase>,
@@ -203,11 +203,11 @@ pub struct TodoCase {
     /// [`STAND_NONE`](super::STAND_NONE) where the head lacks the case's
     /// variant or its hypercase.
     pub standing: String,
-    /// In [`TODO_MISPLACED`], where its gaps line is, as the loader's
+    /// In [`TODO_MISPLACED`], where its gap is, as the loader's
     /// problem names it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub r#where: String,
-    /// In [`TODO_CLOSED`] and [`TODO_MISPLACED`], the issue its gaps line
+    /// In [`TODO_CLOSED`] and [`TODO_MISPLACED`], the issue its gap
     /// names, the first link of its text, or `None` where it links to none.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub issue: Option<Segment>,
@@ -464,7 +464,7 @@ impl<'m> Todoer<'m> {
         }
     }
 
-    /// Where the gaps line that marks a case is, as the problem the loader
+    /// Where the gap that marks a case is, as the problem the loader
     /// found with it names it, or empty. Go: todoer.where.
     fn where_of(&self, address: &str) -> String {
         let p = self.m.problems.iter().find(|p| p.case == address);
@@ -578,14 +578,14 @@ fn issue_url(s: Option<&Segment>) -> &str {
     s.map_or("", |s| &s.url)
 }
 
-/// The first link of a gaps line's text, or `None` where it has none. Go:
+/// The first link of a gap's text, or `None` where it has none. Go:
 /// issueOf.
 fn issue_of(gap: &Text) -> Option<Segment> {
     gap.0.iter().find(|s| !s.url.is_empty()).cloned()
 }
 
 /// Sorts the groups of known gaps by their issue's text in natural order,
-/// numbers by value, then by URL, the group of gaps lines that link to none
+/// numbers by value, then by URL, the group of gaps that link to none
 /// last. Go: sortIssues.
 fn sort_issues(groups: &mut [TodoGroup]) {
     // Go: slices.SortStableFunc.

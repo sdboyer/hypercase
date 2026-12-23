@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use hypercase::archive::{self, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite};
+use hypercase::internal::root::{CorpusRoot, parse_corpus_root};
 use hypercase::internal::{diff, osfs, revmap};
 use hypercase::toolchain::MANIFEST;
 use jenny::fs;
@@ -200,7 +201,7 @@ pub(crate) fn suite(name: &str, description: &str, corpus: &str) -> Suite {
 pub(crate) fn module_registry() -> Registry {
     Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: must_root("."),
         root_package: true,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -442,11 +443,10 @@ fn test_markdown_same_name() {
     );
 }
 
-/// Go: TestMarkdownMisplacedGap. A gaps line on a case that ran nothing,
-/// here one the probe skipped, which the run refuses, is a problem of the
-/// report, which the state counts and the details list, as the view lists
-/// it; the case, which appeared, is listed with the line, labelled a
-/// misplaced gaps line.
+/// Go: TestMarkdownMisplacedGap. A gap on a case that ran nothing, here one
+/// the probe skipped, which the run refuses, is a problem of the report,
+/// which the state counts and the details list, as the view lists it; the
+/// case, which appeared, is listed with the gap, labelled a misplaced gap.
 #[test]
 fn test_markdown_misplaced_gap() {
     let g = Repo::new();
@@ -466,12 +466,17 @@ fn test_markdown_misplaced_gap() {
         &md,
         &[
             "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
-            "- `sheet/x` `calc`: `skipped no formulas`, misplaced gaps line: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
+            "- `sheet/x` `calc`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
             concat!(
                 "- `testdata/sheet/x.txtar, gaps, line 1`: ",
-                r"the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gaps line marks a case whose test fails\, so the run refuses this one\.",
+                r"the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.",
                 "\n",
             ),
         ],
     );
+}
+
+/// The corpus root `s`, which the test states. Go: mustRoot.
+pub(crate) fn must_root(s: &str) -> CorpusRoot {
+    parse_corpus_root(s).expect("the test states a corpus root")
 }

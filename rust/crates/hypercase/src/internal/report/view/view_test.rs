@@ -9,7 +9,7 @@ use super::super::load::{
     CaseAt, CaseKey, ClaimedTest, Found, InputKey, Kind, Snapshot, load, unreadable,
 };
 use super::super::matrix::matrices;
-use super::super::report::{COMMAND, Rev};
+use super::super::report::{COMMAND, Located, Rev};
 use super::{
     VIEW_COMMAND, ViewOptions, WORKING_TREE, build_view, end_states, misplaced_gaps, new_model,
     view_tests,
@@ -20,6 +20,7 @@ use crate::internal::registry::{
     self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Registry, Suite,
     Type,
 };
+use crate::internal::root::{CorpusRoot, parse_corpus_root};
 use crate::internal::view::{
     self, CONVERTER, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff,
     MARK_FAILED, MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
@@ -121,9 +122,13 @@ fn strs(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| s.to_string()).collect()
 }
 
-fn found(path: &str, reg: Registry) -> Found {
+/// The registry `reg` of the package in `pkg`, in a workspace at the top of
+/// the repository. Go: a found literal.
+fn found(pkg: &str, reg: Registry) -> Found {
     Found {
-        path: path.to_owned(),
+        path: jenny::fs::join(&[pkg, "testdata/hypercase.json"]),
+        pkg: pkg.to_owned(),
+        findings: jenny::fs::join(&[pkg, "testdata/checks"]),
         reg,
     }
 }
@@ -141,12 +146,20 @@ fn load_at(cmd: &'static str, compares: bool, regs: &[Found], files: &[(&str, &s
         name: "a".to_owned(),
         ..Rev::default()
     };
-    load(cmd, compares, &rev, &tree, b".", regs).unwrap_or_else(|err| panic!("{err}"))
+    load(
+        cmd,
+        compares,
+        &rev,
+        &tree,
+        &Located::at_workspace_root(),
+        regs,
+    )
+    .unwrap_or_else(|err| panic!("{err}"))
 }
 
 /// Loads a revision, a, whose one archive is `testdata/sheet/x.txtar`.
 fn load_x(reg: Registry, x: &str) -> Snapshot {
-    let regs = [found("testdata/hypercase.json", reg)];
+    let regs = [found(".", reg)];
     load_at(VIEW_COMMAND, false, &regs, &[("testdata/sheet/x.txtar", x)])
 }
 
@@ -399,10 +412,7 @@ fn test_conflict_kind() {
         suites: vec![suite("converted")],
         ..Registry::default()
     };
-    let regs = [
-        found("a/testdata/hypercase.json", a),
-        found("b/testdata/hypercase.json", b),
-    ];
+    let regs = [found("a", a), found("b", b)];
     let s = load_at(
         COMMAND,
         true,
@@ -421,17 +431,17 @@ fn test_conflict_kind() {
     }
 }
 
-/// Go: TestViewMisplacedGaps. A gaps line that marks a case that ran
-/// nothing, one the probe skipped or one where converting stopped, is
-/// misplaced, not a known gap: its case is misplaced and no known gap, and
-/// the model has a problem of it, at the line, saying why the case ran
-/// nothing, which names the case by its address. One that marks a case its
-/// test failed on makes it a known gap.
+/// Go: TestViewMisplacedGaps. A gap that marks a case that ran nothing, one
+/// the probe skipped or one where converting stopped, is misplaced, not a
+/// known gap: its case is misplaced and no known gap, and the model has a
+/// problem of it, at the gap, saying why the case ran nothing, which names
+/// the case by its address. One that marks a case its test failed on makes
+/// it a known gap.
 #[test]
 fn test_view_misplaced_gaps() {
     let suite = |name: &str| runs(name, "a.Parsed", &["parse"], Some(true));
     let reg = sheet_registry(vec![suite("calc"), suite("format"), suite("evaluate")]);
-    let regs = [found("testdata/hypercase.json", reg)];
+    let regs = [found(".", reg)];
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
         + "-- gaps --\ncalc calc should take a sheet with no formulas\nformat format should run where parse fails\nevaluate evaluate is wrong\n"
         + "-- out/calc/outcome --\nskipped no formulas\n"
@@ -463,12 +473,12 @@ fn test_view_misplaced_gaps() {
     for p in [
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 1".to_owned(),
-            msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.".to_owned(),
+            msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
             case: "sheet/x#calc".to_owned(),
         },
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 2".to_owned(),
-            msg: "the line marks sheet/x under format, and converting stopped at parse, so the case ran nothing. A gaps line marks a case whose test fails, so the run refuses this one.".to_owned(),
+            msg: "the line marks sheet/x under format, and converting stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
             case: "sheet/x#format".to_owned(),
         },
     ] {
@@ -541,7 +551,7 @@ fn test_view_cross_checks() {
         ]),
         ..Registry::default()
     };
-    let regs = [found("testdata/hypercase.json", reg)];
+    let regs = [found(".", reg)];
     let kase = |prefix: &str, test: &str, outcome: &str, values: &str| {
         format!(
             "-- {prefix}out/{test}/outcome --\n{outcome}\n-- {prefix}out/{test}/values.txt --\n{values}\n"
@@ -780,10 +790,7 @@ fn test_no_probe_agrees() {
         suites: vec![suite("both", false), suite("claimed", false)],
         ..Registry::default()
     };
-    let regs = [
-        found("a/testdata/hypercase.json", a),
-        found("b/testdata/hypercase.json", b),
-    ];
+    let regs = [found("a", a), found("b", b)];
     let s = load_at(
         COMMAND,
         true,
@@ -824,12 +831,12 @@ fn test_no_probe_agrees() {
     }
 }
 
-/// Go: TestViewClosedGap. A gaps line on a case whose test passed marks a
-/// gap that is closed, which the run fails until the line goes, so the case
+/// Go: TestViewClosedGap. A gap on a case whose test passed marks a
+/// gap that is closed, which the run fails until the gap is removed, so the case
 /// is closed, fails and is no known gap, and its hypercase is marked
 /// failed; so does a case that says skipped under a test with no probe,
-/// which the run runs, with a gaps line or without, though it isn't
-/// closed; a gaps line on a case whose test failed makes it a known gap.
+/// which the run runs, with a gap or without, though it isn't
+/// closed; a gap on a case whose test failed makes it a known gap.
 /// The report's matrix has the same known gaps.
 #[test]
 fn test_view_closed_gap() {
@@ -847,7 +854,7 @@ fn test_view_closed_gap() {
         ],
         ..Registry::default()
     };
-    let regs = [found("testdata/hypercase.json", reg)];
+    let regs = [found(".", reg)];
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
         + "-- gaps --\ncalc calc should fail here\nevaluate evaluate is wrong\nlint lint has no probe\n"
         + "-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n"
@@ -902,7 +909,7 @@ fn test_view_closed_gap() {
 /// The files of a revision of TestViewBaseLinks' repository: a project
 /// whose root package records the corpus root, with the link patterns and
 /// the corpus checks given, each check with a findings file, and an archive
-/// whose case under calc failed with a gaps line of the text given. Go:
+/// whose case under calc failed with a gap of the text given. Go:
 /// TestViewBaseLinks' rev.
 fn base_links_rev(
     links: Vec<IssueLink>,
@@ -911,7 +918,7 @@ fn base_links_rev(
 ) -> BTreeMap<String, String> {
     let reg = Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: CorpusRoot::workspace_root(),
         root_package: true,
         issue_links: links,
         checks: Some(checks.clone()),
@@ -949,7 +956,7 @@ fn base_links_rev(
 }
 
 /// Go: TestViewBaseLinks. Given a base, the base's model links its text
-/// with the base's issue link patterns, not the head's, so a gaps line that
+/// with the base's issue link patterns, not the head's, so a gap that
 /// changed links as each revision's patterns say; and a base's pattern that
 /// isn't a regular expression is a problem among the base's, which the
 /// head, without it, doesn't have. The description of a corpus check only
@@ -1000,7 +1007,7 @@ fn test_view_base_links() {
         .last()
         .unwrap_or_else(|| {
             panic!(
-                "x × calc has no change, and the test needs its gaps line's: {:?}",
+                "x × calc has no change, and the test needs its gap's: {:?}",
                 changes.hypercases
             )
         });
@@ -1014,7 +1021,7 @@ fn test_view_base_links() {
     ];
     assert_eq!(
         mc.from_gap, want,
-        "the base's gaps line, want it linked by the base's pattern"
+        "the base's gap, want it linked by the base's pattern"
     );
     let want = vec![
         segment("calc should pass, ", ""),
@@ -1022,7 +1029,7 @@ fn test_view_base_links() {
     ];
     assert_eq!(
         mc.to_gap, want,
-        "the head's gaps line, want it linked by the head's pattern"
+        "the head's gap, want it linked by the head's pattern"
     );
     let bad = |ps: &[view::Problem]| {
         ps.iter().any(|p| {
@@ -1121,7 +1128,7 @@ fn test_view_since() {
 }
 
 /// The model has its to-do lists, as BuildView gives it them with
-/// Model.AddTodo: x × calc, which failed with no gaps line, is the one case
+/// Model.AddTodo: x × calc, which failed with no gap, is the one case
 /// to do, a failure, which opens at its input and calc's outputs. Not in
 /// Go's tests.
 #[test]
@@ -1216,7 +1223,7 @@ fn workspace(files: &[(&str, String)]) -> BTreeMap<String, String> {
 fn root_registry(suites: Vec<Suite>) -> String {
     let reg = Registry {
         update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: CorpusRoot::workspace_root(),
         root_package: true,
         suites,
         ..Registry::default()
@@ -1347,6 +1354,86 @@ fn test_view_work_tree_name_not_utf8() {
     assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
 }
 
+/// The view refuses, as the report does, a registry file in a directory
+/// hypercase skips, run there; a registry whose corpus root
+/// lies inside a workspace nested in its package's, run in that package;
+/// and a registry whose corpus root is no slash path relative to the
+/// workspace root. Go: the view's halves of TestSkippedDirectory,
+/// TestNestedCorpusRoot and TestBadCorpusRoot, of cmd/hypercase, whose
+/// view command the port doesn't have yet (catch-up C8), so this reads the
+/// view's model.
+#[test]
+fn test_view_layout_refusals() {
+    // read gives the view's error, run in `dir` over the working tree.
+    let read = |g: &gittest::Repo, dir: &str| {
+        let opts = ViewOptions {
+            dir: jenny::fs::join(&[g.dir.as_str(), dir]),
+            env: Some(gittest::env()),
+            ..ViewOptions::default()
+        };
+        match build_view(&opts) {
+            Err(err) => err.to_string(),
+            Ok(_) => panic!("the view in {dir:?}: got no error"),
+        }
+    };
+    let stray = |root: &str| {
+        let reg = Registry {
+            update_var: "M_UPDATE_GOLDEN".to_owned(),
+            corpus_root: parse_corpus_root(root).unwrap_or_else(|err| panic!("{err}")),
+            ..Registry::default()
+        };
+        String::from_utf8(reg.marshal()).expect("a registry's JSON is UTF-8")
+    };
+
+    let g = gittest::Repo::new();
+    g.write(&workspace(&[
+        ("testdata/hypercase.json", root_registry(vec![])),
+        ("target/testdata/hypercase.json", stray("elsewhere")),
+        ("testdata/p/testdata/hypercase.json", stray("elsewhere")),
+    ]));
+    g.commit("registries where cargo test --workspace looks for none");
+    for (dir, skips) in [
+        (
+            "target",
+            "hypercase reads no registry in target: it skips each directory named target",
+        ),
+        (
+            "testdata/p",
+            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
+        ),
+    ] {
+        assert_eq!(
+            read(&g, dir),
+            format!(
+                "{skips}, so the current directory is no package's, and {dir}/testdata/hypercase.json at the working tree is no registry a run writes or the view reads.\nName the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it."
+            ),
+            "the view in {dir}"
+        );
+    }
+
+    let g = gittest::Repo::new();
+    g.write(&workspace(&[
+        ("a/testdata/hypercase.json", stray("sub/corp")),
+        ("sub/Cargo.toml", "[workspace]\n".to_owned()),
+    ]));
+    g.commit("a corpus root inside a nested workspace");
+    assert_eq!(
+        read(&g, "a"),
+        "a/testdata/hypercase.json at the working tree records the corpus root sub/corp, which lies inside the workspace at sub, and not in the workspace at ., the package's, and the view reads a corpus root's registries in the workspace it lies in.\nMove the corpus root out of the workspace at sub, or name it with --root, relative to the current directory, to show it as a corpus root of that workspace.",
+        "the view in a"
+    );
+
+    let g = gittest::Repo::new();
+    g.write(&workspace(&[(
+        "testdata/hypercase.json",
+        root_registry(vec![]).replacen(r#""corpusRoot": ".""#, r#""corpusRoot": "sheets/""#, 1),
+    )]));
+    g.commit("a registry whose corpus root is sheets/");
+    let got = read(&g, "");
+    let want = "testdata/hypercase.json at the working tree can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05";
+    assert_eq!(got, want, "the view");
+}
+
 /// Gives a directory back its permissions when it is dropped, so that the
 /// repository it is in can be removed. Go: the test's t.Cleanup.
 struct Unlock(String);
@@ -1412,7 +1499,7 @@ fn test_view_archives() {
         suites: vec![runs("calc", "a.Sheet", &[], Some(false))],
         ..Registry::default()
     };
-    let regs = [found("testdata/hypercase.json", reg)];
+    let regs = [found(".", reg)];
     let tree = View::new(BTreeMap::from([(
         "testdata/sheet/x.txtar".to_owned(),
         [
@@ -1426,8 +1513,15 @@ fn test_view_archives() {
         name: "a".to_owned(),
         ..Rev::default()
     };
-    let mut s =
-        load(VIEW_COMMAND, false, &rev, &tree, b".", &regs).unwrap_or_else(|err| panic!("{err}"));
+    let mut s = load(
+        VIEW_COMMAND,
+        false,
+        &rev,
+        &tree,
+        &Located::at_workspace_root(),
+        &regs,
+    )
+    .unwrap_or_else(|err| panic!("{err}"));
     let links = s.linker();
     let m = new_model(&s, &regs, &links);
     let section = |name: &str, data: &str, base64: bool, dropped: bool| view::Section {
@@ -1527,7 +1621,7 @@ fn raw_path_model(corpora: &[&str]) -> view::Model {
         }],
         ..Registry::default()
     };
-    let regs = [found("testdata/hypercase.json", reg)];
+    let regs = [found(".", reg)];
     let mut s = load_at(VIEW_COMMAND, false, &regs, &[]);
     let links = s.linker();
     new_model(&s, &regs, &links)
@@ -1615,9 +1709,9 @@ fn test_misplaced_shared_gaps_order() {
 }
 
 /// Go: TestMisplacedGapsLineOrder. The problems of an archive's misplaced
-/// gaps lines come in the text order of where each line is, so line 10
-/// comes before line 2. That is wrong: they should come by line number,
-/// which waits on hypercase#181. The test records today's order.
+/// gaps come in the text order of where each gap is, so line 10 comes
+/// before line 2. That is wrong: they should come by line number, which
+/// waits on hypercase#181. The test records today's order.
 #[test]
 fn test_misplaced_gaps_line_order() {
     let mut suites = Vec::new();

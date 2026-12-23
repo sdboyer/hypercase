@@ -13,7 +13,9 @@ use hypercase::toolchain::MANIFEST;
 
 use crate::fixture_test::strings;
 use crate::inputs_test::{case_of, file_map, lines};
-use crate::main_test::{WORKSPACE_MANIFEST, marshal, module, module_registry, ok, revisions};
+use crate::main_test::{
+    WORKSPACE_MANIFEST, marshal, module, module_registry, must_root, ok, revisions,
+};
 use crate::page_test::{change, corpus_type, holds, lacks, section};
 use crate::ranks_test::product_registry;
 
@@ -131,7 +133,7 @@ fn test_page_statements() {
         }
         let reg = Registry {
             update_var: "M_UPDATE_GOLDEN".to_owned(),
-            corpus_root: ".".to_owned(),
+            corpus_root: must_root("."),
             root_package: supplied,
             positions: supplied,
             types: vec![csv.clone(), sheet.clone()],
@@ -147,7 +149,7 @@ fn test_page_statements() {
     let moved = |positions: bool, outputs: Vec<Output>| {
         marshal(&Registry {
             update_var: "M_UPDATE_GOLDEN".to_owned(),
-            corpus_root: ".".to_owned(),
+            corpus_root: must_root("."),
             positions,
             types: vec![sheet.clone()],
             suites: vec![sheet_suite(

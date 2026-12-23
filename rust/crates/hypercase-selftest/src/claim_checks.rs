@@ -433,7 +433,7 @@ fn nothing(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     u.holds()
 }
 
-/// A case a gaps line marks, as the judge reads the gaps itself, that has
+/// A case a gap marks, as the judge reads the gaps itself, that has
 /// committed files: the update leaves each of them as it was.
 fn marked_with_files(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     if !c.cl.marked_with_files {
@@ -441,13 +441,13 @@ fn marked_with_files(c: &NoteCheck<'_>, u: &Updated) -> Verdict {
     }
     let was = case_sections(&c.before, &c.n.prefix, &c.n.test);
     let msg = if !c.case {
-        "a variant's note about no one case says a gaps line marks a case"
+        "a variant's note about no one case says a gap marks a case"
     } else if !marked(&c.before, &c.n.prefix, &c.n.test) {
-        "the closing says a gaps line marks the case, and none marks it"
+        "the closing says a gap marks the case, and none marks it"
     } else if was.is_empty() {
-        "the closing says a gaps line marks the case, which has committed files, and it has none"
+        "the closing says a gap marks the case, which has committed files, and it has none"
     } else if was != case_sections(&u.after, &c.n.prefix, &c.n.test) {
-        "the closing says a gaps line marks the case, which has committed files, and the update changed them"
+        "the closing says a gap marks the case, which has committed files, and the update changed them"
     } else {
         ""
     };

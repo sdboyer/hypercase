@@ -25,7 +25,7 @@ use jenny::fs::{self, FileMode, Step};
 use regex::Regex;
 
 use crate::fixture_test::strings;
-use crate::main_test::{Output, WORKSPACE_MANIFEST, cases, marshal, run_in, temp_dir};
+use crate::main_test::{Output, WORKSPACE_MANIFEST, cases, marshal, must_root, run_in, temp_dir};
 use crate::usage_test::usage_of;
 
 // The strip fixture: a workspace whose corpus root is its root, with three
@@ -154,9 +154,20 @@ const GOLDEN_VAR: &str = "HYPERCASE_UPDATE_GOLDEN";
 fn strip_registry(root: &str, update_var: &str) -> String {
     marshal(&Registry {
         update_var: update_var.to_owned(),
-        corpus_root: root.to_owned(),
+        corpus_root: must_root(root),
         ..Registry::default()
     })
+}
+
+/// A registry that records the corpus root `root`, which
+/// [`parse_corpus_root`](hypercase::internal::root::parse_corpus_root)
+/// refuses, so no update writes it. Go: badRootRegistry.
+fn bad_root_registry(root: &str) -> String {
+    strip_registry(".", SHEETS_VAR).replacen(
+        r#""corpusRoot": ".""#,
+        &format!(r#""corpusRoot": {}"#, jenny::quote::quote(root)),
+        1,
+    )
 }
 
 /// A map of slash paths to file contents, from pairs.
@@ -836,7 +847,7 @@ fn test_strip_usage() {
     same_tree(&top.path, &files);
 }
 
-// The gaps fixture: the strip fixture with four cases a gaps line marks,
+// The gaps fixture: the strip fixture with four cases a gap marks,
 // evaluate's and perturbation/looped/resolve's in twice's gaps,
 // variant/cycle/resolve's in its variant's, and import's in prices's.
 const TWICE_GAPS: &str = "evaluate Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped resolve Names the cycle's cells. Waits on sheets#5.\n";
@@ -869,11 +880,11 @@ fn gaps_module() -> BTreeMap<String, String> {
     )
 }
 
-/// Go: TestStripGaps. Strip leaves the sections of a case a gaps line marks
-/// in place, a file converter's via/ among them, and lists the case; --gaps
+/// Go: TestStripGaps. Strip leaves the sections of a case a gap marks in
+/// place, a file converter's via/ among them, and lists the case; --gaps
 /// strips them too. Only the marked case's sections are left: a
-/// perturbation's inputs and the cases the line doesn't mark are stripped.
-/// Every gaps section keeps its bytes.
+/// perturbation's inputs and the cases no gap marks are stripped. Every
+/// gaps section keeps its bytes.
 #[test]
 fn test_strip_gaps() {
     let files = gaps_module();
@@ -882,11 +893,11 @@ fn test_strip_gaps() {
         &top.path,
         "",
         &(r#"testdata/csv/prices.txtar: removed 11 sections
-testdata/csv/prices.txtar: left the case import, which gaps line 1 marks; hypercase strip --test import --gaps strips it, and import's other marked cases
+testdata/csv/prices.txtar: left the case import, which the gap on line 1 of gaps marks; hypercase strip --test import --gaps strips it, and import's other marked cases
 testdata/sheet/twice.txtar: removed 10 sections
-testdata/sheet/twice.txtar: left the case evaluate, which gaps line 1 marks; hypercase strip --test evaluate --gaps strips it, and evaluate's other marked cases
-testdata/sheet/twice.txtar: left the case variant/cycle/resolve, which variant/cycle/gaps line 1 marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases
-testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, which gaps line 2 marks; hypercase strip --test resolve --perturbation looped --gaps strips it, and resolve's other marked cases under perturbation/looped/
+testdata/sheet/twice.txtar: left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip --test evaluate --gaps strips it, and evaluate's other marked cases
+testdata/sheet/twice.txtar: left the case variant/cycle/resolve, which the gap on line 1 of variant/cycle/gaps marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases
+testdata/sheet/twice.txtar: left the case perturbation/looped/resolve, which the gap on line 2 of gaps marks; hypercase strip --test resolve --perturbation looped --gaps strips it, and resolve's other marked cases under perturbation/looped/
 "#
         .to_owned()
             + NEXT_LINE),
@@ -1070,7 +1081,7 @@ fn test_strip_gap_command() {
     }));
 }
 
-/// Twice with a via/resolve/… in a case a gaps line marks, resolve's, where
+/// Twice with a via/resolve/… in a case a gap marks, resolve's, where
 /// resolve is a converter. Go: resolveViaTwice.
 fn resolve_via_twice() -> String {
     TWICE_FULL.replacen(
@@ -1100,7 +1111,7 @@ fn converter(name: &str, file: bool, corpus: &str) -> Converter {
 fn converters_registry() -> String {
     marshal(&Registry {
         update_var: SHEETS_VAR.to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: must_root("."),
         converters: vec![
             converter("resolve", false, "sheet"),
             converter("import", true, "csv"),
@@ -1136,11 +1147,11 @@ fn test_strip_gaps_via() {
     );
     let bytes_resolve = marshal(&Registry {
         update_var: SHEETS_VAR.to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: must_root("."),
         converters: vec![converter("resolve", true, "sheet")],
         ..Registry::default()
     });
-    const LEFT: &str = "testdata/sheet/twice.txtar: left the case resolve, which gaps line 1 marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases\n";
+    const LEFT: &str = "testdata/sheet/twice.txtar: left the case resolve, which the gap on line 1 of gaps marks; hypercase strip --test resolve --gaps strips it, and resolve's other marked cases\n";
     let unknown = strip_registry(".", SHEETS_VAR);
     let six = format!("testdata/sheet/twice.txtar: removed 6 sections\n{LEFT}{NEXT_LINE}");
     let five = format!("testdata/sheet/twice.txtar: removed 5 sections\n{LEFT}{NEXT_LINE}");
@@ -1233,7 +1244,7 @@ fn test_strip_gaps_via() {
 
     let no_paths = marshal(&Registry {
         update_var: SHEETS_VAR.to_owned(),
-        corpus_root: ".".to_owned(),
+        corpus_root: must_root("."),
         converters: vec![Converter {
             name: "resolve".to_owned(),
             corpora: strings(&["sheet"]),
@@ -1324,16 +1335,18 @@ testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, te
 
 /// Go: TestStripRegistries. Strip reads every registry under the workspace
 /// before it removes anything. Registries that record different update
-/// variables for the corpus root, or one that can't be read, fail it,
-/// naming them, and nothing is written.
+/// variables for the corpus root, or one that can't be read, such as one
+/// whose corpus root is no slash path relative to the workspace root, fail
+/// it, naming them, and nothing is written.
 #[test]
 fn test_strip_registries() {
     let format_var = strip_registry(".", "FORMAT_UPDATE_GOLDEN");
-    let table: [(&str, (&str, &str), [&str; 2]); 2] = [
+    let no_root = bad_root_registry("sheets/");
+    let table: [(&str, (&str, &str), &[&str]); 3] = [
         (
             "two variables",
             ("format/testdata/hypercase.json", &format_var),
-            [
+            &[
                 "hypercase strip: the registries that record the workspace-root corpus record different update variables: FORMAT_UPDATE_GOLDEN, in format/testdata/hypercase.json; SHEETS_UPDATE_GOLDEN, in testdata/hypercase.json and a/b/c/testdata/hypercase.json. Nothing was removed.\n",
                 "give every package over the corpus root the same decl.Project, run its update, then run hypercase strip again.",
             ],
@@ -1341,9 +1354,16 @@ fn test_strip_registries() {
         (
             "unreadable",
             ("a/b/c/testdata/hypercase.json", "{\n"),
-            [
+            &[
                 "hypercase strip: a/b/c/testdata/hypercase.json can't be read as a registry: ",
                 "Fix the file or delete it, then run hypercase strip again.",
+            ],
+        ),
+        (
+            "no corpus root",
+            ("a/b/c/testdata/hypercase.json", &no_root),
+            &[
+                "hypercase strip: a/b/c/testdata/hypercase.json can't be read as a registry: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05. So strip can't tell which corpus root it records, or the update to run. Nothing was removed.\n",
             ],
         ),
     ];
@@ -1351,7 +1371,7 @@ fn test_strip_registries() {
         let f: Box<dyn FnOnce() + '_> = Box::new(move || {
             let files = with(&strip_module(), &[change]);
             let top = write_tree(&files);
-            strip_fails(&top.path, "", 1, &[], &want);
+            strip_fails(&top.path, "", 1, &[], want);
             same_tree(&top.path, &files);
         });
         (name.to_owned(), f)
@@ -1458,7 +1478,7 @@ fn test_strip_root() {
 
     // The registry of the package strip runs in, when it can't say which
     // root it records.
-    let outside = strip_registry("../x", SHEETS_VAR);
+    let outside = bad_root_registry("../x");
     let check = |reg: &str, want: &str| {
         let files = with(&strip_module(), &[("step09/testdata/hypercase.json", reg)]);
         let top = write_tree(&files);
@@ -1475,7 +1495,7 @@ fn test_strip_root() {
     }
     check(
         &outside,
-        "hypercase strip: testdata/hypercase.json records the corpus root \"../x\", which isn't a slash path relative to the workspace root.\nName the corpus root with --root, relative to the current directory or by an absolute path.\n",
+        "hypercase strip: testdata/hypercase.json can't be read as a registry: it is not a registry: the corpus root \"../x\" isn't a slash path relative to the workspace root, such as walkthrough/step05, so strip can't tell which corpus root it records.\nName the corpus root with --root, relative to the current directory or by an absolute path.\n",
     );
     // One that can't be read at all: a directory in its place.
     let files = with(
@@ -1519,6 +1539,49 @@ fn test_strip_root() {
         &[],
         &[
             "hypercase strip: testdata/hypercase.json records the corpus root sub/corp, which lies inside the workspace at ../sub, and not in the workspace at .., the package's.\nMove the corpus root out of the workspace at ../sub, or name it with --root, relative to the current directory or by an absolute path, to strip it as a corpus root of that workspace.\n",
+        ],
+    );
+    same_tree(&top.path, &files);
+
+    // A registry file in a directory hypercase skips, which no run writes
+    // and no reader reads: strip doesn't take its corpus root.
+    let step09_registry = strip_registry("step09", SHEETS_VAR);
+    for (dir, want) in [
+        (
+            "target",
+            "hypercase strip: hypercase reads no registry in target: it skips each directory named target, so the current directory is no package's, and testdata/hypercase.json in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the workspace root.\n",
+        ),
+        (
+            "testdata/p",
+            "hypercase strip: hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata, so the current directory is no package's, and testdata/hypercase.json in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the workspace root.\n",
+        ),
+    ] {
+        let registry = format!("{dir}/testdata/hypercase.json");
+        let files = with(
+            &strip_module(),
+            &[
+                (&registry, &step09_registry),
+                ("step09/testdata/sheet/twice.txtar", TWICE_FULL),
+            ],
+        );
+        let top = write_tree(&files);
+        strip_fails(&top.path, dir, 1, &[], &[want]);
+        same_tree(&top.path, &files);
+    }
+    // A directory there named as a registry is no registry file, as the
+    // readers tell one, so strip says only that there is no registry.
+    let files = with(
+        &strip_module(),
+        &[("target/testdata/hypercase.json/x", "not a registry\n")],
+    );
+    let top = write_tree(&files);
+    strip_fails(
+        &top.path,
+        "target",
+        1,
+        &[],
+        &[
+            "hypercase strip: the current directory holds no registry, testdata/hypercase.json, to say which corpus root its package's tests read, and it isn't the workspace root, .., where strip finds the workspace-root corpus.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the workspace root.\n",
         ],
     );
     same_tree(&top.path, &files);
@@ -1632,7 +1695,7 @@ fn test_strip_rerun() {
                     let top = write_tree(&with(&files, changes));
                     let r = strip_in(&top.path, dir, args);
                     let line = format!(
-                        "testdata/sheet/twice.txtar: left the case evaluate, which gaps line 1 marks; hypercase strip {cmd} strips it, and evaluate's other marked cases\n"
+                        "testdata/sheet/twice.txtar: left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip {cmd} strips it, and evaluate's other marked cases\n"
                     );
                     assert!(
                         r.code == 0 && r.stderr.is_empty() && r.stdout.contains(&line),
@@ -1719,7 +1782,7 @@ fn test_strip_rerun_quoted() {
     let top = write_tree(&files);
     let r = strip_in(&top.path, "", &["--root", "my corp"]);
     let re = Regex::new(
-        r"left the case evaluate, which gaps line 1 marks; hypercase strip (.*) strips it, ",
+        r"left the case evaluate, which the gap on line 1 of gaps marks; hypercase strip (.*) strips it, ",
     )
     .expect("a regexp");
     let m = re.captures(&r.stdout);
@@ -2944,8 +3007,8 @@ fn recorded_roots(dir: &str, files: &BTreeMap<String, String>) -> Vec<String> {
     for f in &found {
         let h = registry::peek(at(files, &root::rel(dir, &f.path)).as_bytes())
             .unwrap_or_else(|err| panic!("{err}"));
-        if !roots.contains(&h.corpus_root) {
-            roots.push(h.corpus_root);
+        if !roots.iter().any(|r| r == h.corpus_root.as_str()) {
+            roots.push(h.corpus_root.as_str().to_owned());
         }
     }
     roots.sort();

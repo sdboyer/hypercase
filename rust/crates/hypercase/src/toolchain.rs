@@ -106,9 +106,12 @@ pub const TEST_SOURCE: Fact = Fact {
     rust: ".rs",
 };
 
-/// The names of the directories that a walk for a workspace's registries
-/// skips, beside nested workspaces: those that hold no package. Go's are
-/// the directories go list ./... skips.
+/// The names of the directories that hypercase skips, beside nested
+/// workspaces, when it looks for packages under the root: no package is in
+/// one or below one, so none has a registry there. Go's are the
+/// directories go test ./... skips. cargo test --workspace runs a member
+/// wherever it is, so Rust's are the directories of hypercase's own files
+/// and of Cargo's build output.
 pub const IGNORED_DIRS: ListFact = ListFact {
     go: &["testdata", "vendor"],
     rust: &["testdata", "target"],
@@ -119,6 +122,24 @@ pub const IGNORED_DIRS: ListFact = ListFact {
 pub const IGNORED_PREFIXES: ListFact = ListFact {
     go: &[".", "_"],
     rust: &[],
+};
+
+/// Why [`TEST_COMMAND`], run at the root, skips a nested workspace below
+/// it, as a refusal of a directory there says it. No transcript of Go's
+/// has a message that names it, so the rewrite table has no rule for
+/// it.
+pub const NESTED_WHY: Fact = Fact {
+    go: "it has a go.mod, so it is a module of its own",
+    rust: "its Cargo.toml has a workspace table, so it is a workspace of its own",
+};
+
+/// What a directory below the root needs to be the root of its own, so
+/// that a package in it is no longer below a directory that the readers of
+/// registries skip, as a refusal of such a package tells a person. No transcript
+/// of Go's names it.
+pub const OWN_ROOT: Fact = Fact {
+    go: "a module of its own, with a go.mod",
+    rust: "a workspace of its own, with a workspace table in its Cargo.toml",
 };
 
 /// The command, run at the root, that runs every test of the workspace.

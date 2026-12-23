@@ -9,16 +9,13 @@ use jenny::fs::{DirEntry, FileMode, Step};
 use jenny::quote::quote;
 
 use crate::archive::{CHECKS_DIR, NAME_RULE, valid_name};
-use crate::internal::osfs;
-use crate::internal::root::has_workspace_table;
-use crate::toolchain::MANIFEST;
+use crate::internal::{osfs, root};
 
 /// Calls `file` with each file under `td`, a corpus root's `testdata/`, in
 /// lexical order. It skips each directory below `td` that is another corpus
-/// root, as `others` holds it by its path, or whose manifest has a workspace
-/// table, the root of a nested workspace, as
-/// [`toolchain::MANIFEST`](crate::toolchain::MANIFEST) describes them. It
-/// returns the walk's error, which ends it.
+/// root, as `others` has it by its path, or the root of a nested
+/// workspace, by [`root::is_workspace_dir`]. It returns the walk's error,
+/// which ends it.
 ///
 /// No file under a corpus root's `testdata/`, `td` included, is a symbolic
 /// link. It follows none: it returns, in the links, each one it reaches,
@@ -41,7 +38,7 @@ pub fn testdata(
             return Ok(Step::Continue);
         }
         if d.is_dir() {
-            if p != td && (others.contains(p) || nested_workspace(p)) {
+            if p != td && (others.contains(p) || root::is_workspace_dir(p)?) {
                 return Ok(Step::SkipDir);
             }
             return Ok(Step::Continue);
@@ -51,14 +48,6 @@ pub fn testdata(
     })
     .err();
     (links, err)
-}
-
-/// Whether the directory `p` is the root of a nested workspace: its
-/// manifest is a regular file, with a workspace table. Go: IsFile of the
-/// directory's go.mod, as every go.mod is a module's root.
-fn nested_workspace(p: &str) -> bool {
-    let manifest = jenny::fs::join(&[p, MANIFEST.rust]);
-    is_file(&manifest) && osfs::read_file(&manifest).is_ok_and(|data| has_workspace_table(&data))
 }
 
 /// The fix for the symbolic links [`link_reason`] words: a Go format, with
@@ -154,9 +143,10 @@ impl From<PathError> for jenny::Error {
 /// root: `None` when it names an archive. Go: ArchivePath, returning a nil
 /// `*PathError` for one.
 pub fn archive_path(rel: &str) -> Option<PathError> {
-    let parts: Vec<&str> = rel.split('/').collect();
-    let file = parts[parts.len() - 1];
+    let file = &rel[rel.rfind('/').map_or(0, |i| i + 1)..];
     let name = file.strip_suffix(".txtar");
+    let below = root::cut_testdata(rel);
+    let parts: Vec<&str> = below.unwrap_or_default().split('/').collect();
     const NAME_ONE: &str =
         "Name an archive of the corpus root, testdata/<corpus>/<archive>.txtar under it";
     let e = |reason: String, fix: &str| {
@@ -165,7 +155,7 @@ pub fn archive_path(rel: &str) -> Option<PathError> {
             fix: fix.to_owned(),
         })
     };
-    if parts[0] == ".." || parts[0] != "testdata" || parts.len() < 2 {
+    if below.is_none_or(str::is_empty) {
         return e(
             "it is not under the corpus root's testdata/, where a corpus's archives are".to_owned(),
             NAME_ONE,
@@ -177,22 +167,22 @@ pub fn archive_path(rel: &str) -> Option<PathError> {
             NAME_ONE,
         );
     };
-    if parts.len() == 2 {
+    if parts.len() == 1 {
         return e(
             "an archive belongs in a corpus's directory, testdata/<corpus>/, and this one is directly in testdata/".to_owned(),
             "Move it into one, or delete it",
         );
     }
-    if parts.len() > 3 {
+    if parts.len() > 2 {
         return e(
             format!(
                 "an archive belongs directly in a corpus's directory, testdata/<corpus>/, and this one is below testdata/{}/, so it is no input",
-                parts[1]
+                parts[0]
             ),
             "Move it into a corpus's directory, or delete it",
         );
     }
-    if parts[1] == CHECKS_DIR {
+    if parts[0] == CHECKS_DIR {
         return e(
             format!(
                 "testdata/{CHECKS_DIR}/ holds corpus checks' findings, so no corpus has the directory"
@@ -200,11 +190,11 @@ pub fn archive_path(rel: &str) -> Option<PathError> {
             "Move the archive into a corpus's directory, or delete it",
         );
     }
-    if !valid_name(parts[1]) {
+    if !valid_name(parts[0]) {
         return e(
             format!(
                 "the directory's name, {}, breaks the naming rule: {NAME_RULE}, so no corpus has it",
-                quote(parts[1])
+                quote(parts[0])
             ),
             "Rename the directory",
         );

@@ -17,6 +17,7 @@ use super::{create, extract, load, rewrite_inputs};
 use crate::archive::{self, Name};
 use crate::decl::{CorpusType, Type};
 use crate::internal::registry::{self, Registry};
+use crate::internal::testutil::must_root;
 use crate::internal::{hooks, osfs};
 
 /// Every file of a tree, by path. Go: files.
@@ -142,7 +143,7 @@ fn test_testdata_corpus() {
     write_registry_of(
         &module,
         &Registry {
-            corpus_root: "corp".to_owned(),
+            corpus_root: must_root("corp"),
             types: vec![registry::Type {
                 dir: typ.dir.as_str().to_owned(),
                 ..registry::Type::default()

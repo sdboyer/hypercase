@@ -150,7 +150,7 @@ fn test_recognition() {
     }
     if !r.gaps.is_empty() {
         problems.push(format!(
-            "archive left cases as marked, and no gaps line marks one: {:?}",
+            "archive left cases as marked, and no gap marks one: {:?}",
             r.gaps
         ));
     }
@@ -662,14 +662,14 @@ accepted
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// A case's inputs file is one of its update-written sections: a marked
-/// case keeps it with its other sections, and lists it among them, and a
-/// selection that strips marked cases removes it, as one of a case no gaps
-/// line marks is removed. Go: TestGapInputs.
+/// A case's inputs file is one of its update-written sections: a marked case
+/// keeps it with its other sections, and lists it among them, and a selection
+/// that strips marked cases removes it, as one of a case no gap marks is
+/// removed. Go: TestGapInputs.
 #[test]
 fn test_gap_inputs() {
     let a = parse(
-        b"A sheet whose evaluate case a gaps line marks.
+        b"A sheet whose evaluate case a gap marks.
 -- in/sheet/A1 --
 3
 -- gaps --

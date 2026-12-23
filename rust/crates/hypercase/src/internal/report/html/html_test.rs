@@ -5,8 +5,8 @@ use super::super::{Change, Rank, Report, Segment, Text};
 use super::diff_line;
 use crate::internal::diff;
 
-/// Go: TestHTMLChangeGap. A changed case that a gaps line marks shows the
-/// line under the change, marked as a known gap, with its issue linked.
+/// Go: TestHTMLChangeGap. A changed case that a gap marks shows the gap
+/// under the change, marked as a known gap, with its issue linked.
 #[test]
 fn test_html_change_gap() {
     let seg = |text: &str, url: &str| Segment {
@@ -120,15 +120,15 @@ fn test_diff_line() {
     }
 }
 
-/// Go: TestHTMLChangeGapLabel. A changed case's gaps line is labelled as
+/// Go: TestHTMLChangeGapLabel. A changed case's gap is labelled as
 /// the view labels it: a closed gap where the case's test passed, which the
-/// run fails until the line goes; a misplaced gaps line where the case ran
+/// run fails until the gap is removed; a misplaced gap where the case ran
 /// nothing, which the run refuses; and a known gap otherwise.
 #[test]
 fn test_html_change_gap_label() {
     for (label, after, closed, misplaced) in [
         ("closed gap", "passed", true, false),
-        ("misplaced gaps line", "stopped import", false, true),
+        ("misplaced gap", "stopped import", false, true),
         ("known gap", "failed; codes S102", false, false),
     ] {
         let r = Report {

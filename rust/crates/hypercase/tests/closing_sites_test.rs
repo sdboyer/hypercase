@@ -2347,16 +2347,16 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             (
                 "error",
                 "{rel}: {section}, line {}, names perturbation/{}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name. List the perturbation, or remove the line.",
-                "a gaps line naming no perturbation, in the root-package check",
+                "a gap naming no perturbation, in the root-package check",
             ),
             (
                 "error",
                 "{rel}: {section}, line {}, names {}, and no registry has a test of that name over the corpus {corpus}. Register the test, or remove the line.",
-                "a gaps line naming no test, in the root-package check",
+                "a gap naming no test, in the root-package check",
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases a gaps line marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. {} leaves them in place. Delete them by hand, or run {} at the workspace root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under {}, and the registries and findings files of the root, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                 "sections no registry claims, of a test whose name hypercase strip refuses, in the root-package check",
             ),
             (
@@ -2366,7 +2366,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gaps line marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
+                "{rel}: no registry claims {sections}: {}. If not, {first}run {} at the workspace root. It removes {} from every archive under {}, but those of cases a gap marks, and lists what it leaves. Then run {} until it changes nothing, and read what it reports.",
                 "sections no registry claims, in the root-package check",
             ),
         ],
@@ -2991,8 +2991,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{err}: the package passes it to hypercase.Root, and the report, the view and hypercase strip read a corpus root's registries in the workspace it lies in, so none of them would find the package's registry. Move the corpus root out of the workspace at {}, or move the package into that workspace.",
+                "a corpus root inside a workspace nested in the package's",
+            ),
+            (
+                "error",
                 "finding the workspace root: {}",
                 "the workspace root, which can't be found",
+            ),
+            (
+                "error",
+                "{err}, so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing. Move the package to a directory hypercase reads registries in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.",
+                "a package in a directory hypercase skips",
             ),
             (
                 "error",

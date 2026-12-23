@@ -16,12 +16,11 @@ use crate::decl::{Error, Flaw};
 ///
 /// A test fails through [`T::error`], [`T::fail`], [`T::fatal`] or
 /// [`T::fail_now`], and the framework decides what a failure means: a case
-/// whose test fails is a failed case, which fails its case unless a gaps
-/// line marks it, and on a known gap is recorded and compared with what
-/// the case commits. Each message given to `error` or `fatal` is the
-/// failure's text, in order. `fail_now`, and so `fatal`, ends the test's
-/// run: it unwinds to the framework with a payload of its own, which no
-/// panic hook sees.
+/// whose test fails is a failed case, which fails its case unless a gap marks
+/// it, and on a known gap is recorded and compared with what the case commits.
+/// Each message given to `error` or `fatal` is the failure's text, in order.
+/// `fail_now`, and so `fatal`, ends the test's run: it unwinds to the framework
+/// with a payload of its own, which no panic hook sees.
 ///
 /// A test may call T's methods from threads it starts, which it scopes to
 /// its run, since T is borrowed for the run alone. Failures and writes from
@@ -323,7 +322,7 @@ impl T {
     /// file converter's run passes it to generate_with, as the observer of
     /// the pipeline that makes its product. A call of kind
     /// [`Kind::Check`](jenny::Kind::Check), a check of jenny's own that
-    /// failed, fails the case whether or not a gaps line marks it. A test
+    /// failed, fails the case whether or not a gap marks it. A test
     /// that observes one call itself wraps calls:
     ///
     /// ```
@@ -446,8 +445,8 @@ impl T {
         self.st().returned = true;
     }
 
-    /// Records a misuse of T, which fails the case whether or not a gaps
-    /// line marks it. Go: fault, for a caller that hasn't locked T.
+    /// Records a misuse of T, which fails the case whether or not a gap marks
+    /// it. Go: fault, for a caller that hasn't locked T.
     pub(crate) fn add_fault(&self, body: String, advice: &str) {
         self.st().fault(body, advice);
     }
@@ -463,9 +462,9 @@ impl T {
 }
 
 impl TState {
-    /// Records a misuse of T, which fails the case whether or not a gaps
-    /// line marks it: the case has no outcome, and an update writes nothing
-    /// for it. Each fault is recorded once. Go: fault.
+    /// Records a misuse of T, which fails the case whether or not a gap marks
+    /// it: the case has no outcome, and an update writes nothing for it. Each
+    /// fault is recorded once. Go: fault.
     fn fault(&mut self, body: String, advice: &str) {
         let f = TFault {
             body,

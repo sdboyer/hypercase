@@ -30,7 +30,7 @@ pub struct Model {
     /// The nodes of the type graph, by depth, then ID.
     pub types: Vec<Type>,
     /// Every suite and converter the registries list, and every test a case
-    /// or a gaps line names that none lists, by name.
+    /// or a gap names that none lists, by name.
     pub tests: Vec<Test>,
     /// The corpora the registries declare, by directory, each with its
     /// matrix.
@@ -69,7 +69,7 @@ pub struct Rev {
 /// A problem the report's loader found: where, as a file, then the section
 /// and line in it, from the top of the repository, or empty for the corpus
 /// root as a whole; and what it is. `case` is the address of the case a
-/// gaps line marks that ran nothing ([`Case::misplaced`]), where that is
+/// gap marks that ran nothing ([`Case::misplaced`]), where that is
 /// the problem, and otherwise empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -257,7 +257,7 @@ pub const SUITE: &str = "suite";
 pub struct Test {
     pub name: String,
     /// [`CONVERTER`] or [`SUITE`], or empty for a test no registry lists,
-    /// which a case or a gaps line names.
+    /// which a case or a gap names.
     pub kind: String,
     pub description: Text,
     /// The directory of the package that owns the test, or empty where none
@@ -291,7 +291,7 @@ pub struct Test {
     #[serde(skip_serializing_if = "json::is_empty")]
     pub product_dir: String,
     /// The corpus directories the test runs over, or, for a test no
-    /// registry lists, which runs over none, those its cases and gaps lines
+    /// registry lists, which runs over none, those its cases and gaps
     /// name. Go: nil for a test that two registries claim over no corpus.
     pub corpora: Option<Vec<String>>,
     /// The converters the test's input passes through from each of its
@@ -459,7 +459,7 @@ pub struct Stated {
     pub how: String,
 }
 
-/// A case that exists, or that a gaps line marks.
+/// A case that exists, or that a gap marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Case {
@@ -476,32 +476,31 @@ pub struct Case {
     pub reads: Vec<String>,
     /// The state's detail.
     pub detail: String,
-    /// The text of the gaps line that marks the case.
+    /// The text of the gap that marks the case.
     pub gap: Text,
-    /// The line marks one that exists and ran, which the run doesn't fail
-    /// as committed: a known gap.
+    /// The gap marks one that exists and ran, which the run doesn't fail as
+    /// committed: a known gap.
     pub known_gap: bool,
-    /// The line marks one that ran nothing: one the probe skipped, or where
-    /// converting stopped. A gaps line marks a case whose test fails, so
-    /// the run refuses such a line, and it is a problem with the archive,
-    /// not a known gap, which [`Model::problems`] names.
+    /// The gap marks one that ran nothing: one the probe skipped, or where
+    /// converting stopped. A gap marks a case whose test fails, so the run
+    /// refuses such a gap, and it is a problem with the archive, not a
+    /// known gap, which [`Model::problems`] names.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub misplaced: bool,
-    /// The gaps line is a `variant/*` line of the base's, which marks the
-    /// case of a hand-written variant whose committed failure file is the
-    /// base's case's.
+    /// The gap is a `variant/*` gap of the base's, which marks the case of
+    /// a hand-written variant whose committed failure file is the base's
+    /// case's.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub shared: bool,
-    /// A gaps line marks a case whose test passed: a gap that is closed,
-    /// which the run fails until the line goes.
+    /// A gap marks a case whose test passed: a gap that is closed,
+    /// which the run fails until the gap is removed.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub closed: bool,
-    /// The run fails the case as it is committed: its outcome says failed
-    /// or panicked, the test's own verdict, and no gaps line marks it; it
-    /// says skipped under a test with no probe ([`Test::no_probe`]), which
-    /// the run runs, whether or not a gaps line marks it; or a gaps line
-    /// marks it and it says passed, a gap that is closed, until the line
-    /// goes.
+    /// The run fails the case as it is committed: its outcome says failed or
+    /// panicked, the test's own verdict, and no gap marks it; it says skipped
+    /// under a test with no probe ([`Test::no_probe`]), which the run runs,
+    /// whether or not a gap marks it; or a gap marks it and it says passed, a
+    /// gap that is closed, until the gap is removed.
     pub fails: bool,
     /// Its files under `out/<test>/`, by path, less outcome and, for a case
     /// that ran, inputs, which a case that didn't run has none of. A known

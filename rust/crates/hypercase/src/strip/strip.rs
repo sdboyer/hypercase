@@ -6,14 +6,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use jenny::quote::quote;
 
 use crate::archive::{
-    Archive, CheckedArchive, InputKind, LOCK_FILE, NAME_RULE, hand_written, modify, split_input,
-    valid_name,
+    Archive, CheckedArchive, InputKind, NAME_RULE, hand_written, modify, split_input, valid_name,
 };
 use crate::internal::cases::{self, Case};
-use crate::internal::walk;
+use crate::internal::{root, walk};
 
 /// Which update-written sections [`archive`] removes. The default Selection
-/// is every one, but those of cases a gaps line marks.
+/// is every one, but those of cases a gap marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selection {
     /// Limits it to the test's sections, at every level: `out/<test>/…`
@@ -25,24 +24,22 @@ pub struct Selection {
     /// `test`, it limits it to the test's sections under that
     /// perturbation's variant. "" is no limit by perturbation.
     pub perturbation: String,
-    /// Strips the sections of cases a gaps line marks too.
+    /// Strips the sections of cases a gap marks too.
     pub gaps: bool,
-    /// Of the tests over the archive's corpus that the caller knows, which
-    /// are file converters: true for a file converter, false for any other
-    /// test. A `via/<test>/…` section is a file converter's product, part
-    /// of the converter's case, and of no other test's. So a case a gaps
-    /// line marks keeps its `via/<test>/…` unless file_converters gives its
-    /// test false, and then that section is removed like one of no case. A
-    /// test file_converters doesn't name may be a file converter, so its
-    /// case keeps its `via/<test>/…` when a gaps line marks it. `None`
-    /// knows no test.
+    /// Of the tests over the archive's corpus that the caller knows, which are
+    /// file converters: true for a file converter, false for any other test. A
+    /// `via/<test>/…` section is a file converter's product, part of the
+    /// converter's case, and of no other test's. So a case a gap marks keeps
+    /// its `via/<test>/…` unless file_converters gives its test false, and then
+    /// that section is removed like one of no case. A test file_converters
+    /// doesn't name may be a file converter, so its case keeps its
+    /// `via/<test>/…` when a gap marks it. `None` knows no test.
     pub file_converters: Option<BTreeMap<String, bool>>,
 }
 
 impl Selection {
     /// Whether the selection selects the named section: an update-written
-    /// one within its limits, whether or not it is part of a case a gaps
-    /// line marks.
+    /// one within its limits, whether or not it is part of a case a gap marks.
     pub fn selects(&self, section: &str) -> bool {
         selected(section, self)
     }
@@ -67,17 +64,17 @@ impl Selection {
 }
 
 /// What [`archive`] did to one archive: the sections it removed, and the
-/// cases a gaps line marks that it left. Go: Result.
+/// cases a gap marks that it left. Go: Result.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StripResult {
     /// The sections removed, in archive order.
     pub removed: Vec<String>,
-    /// The cases a gaps line marks that it left in place, in the order of
+    /// The cases a gap marks that it left in place, in the order of
     /// their first sections.
     pub gaps: Vec<Gap>,
 }
 
-/// A case a gaps line marks, left in place: one whose sections the
+/// A case a gap marks, left in place: one whose sections the
 /// selection would otherwise remove.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Gap {
@@ -85,12 +82,12 @@ pub struct Gap {
     /// its variants.
     pub input: String,
     pub test: String,
-    /// The section of the line that marks the case: gaps, for the base's
+    /// The section of the gap that marks the case: gaps, for the base's
     /// cases, a perturbation's variant's, and a hand-written variant's that
-    /// a variant/* line marks, or `variant/<name>/gaps`, for a hand-written
-    /// variant's that its own line marks.
+    /// a variant/* gap marks, or `variant/<name>/gaps`, for a hand-written
+    /// variant's that its own gap marks.
     pub gaps: String,
-    /// The line's number in `gaps`.
+    /// The gap's line number in `gaps`.
     pub line: usize,
     /// The case's sections left, in archive order: its `out/<test>/…`, and
     /// its `via/<test>/…` unless the selection's file_converters says the
@@ -98,7 +95,7 @@ pub struct Gap {
     pub sections: Vec<String>,
 }
 
-/// What [`archive`] removes from `a`, and the cases a gaps line marks that
+/// What [`archive`] removes from `a`, and the cases a gap marks that
 /// it leaves. It writes nothing. It takes an archive whose form passed the
 /// check, the one kind `archive` strips.
 pub fn plan(a: &CheckedArchive, sel: &Selection) -> StripResult {
@@ -159,12 +156,12 @@ fn selected(name: &str, sel: &Selection) -> bool {
 }
 
 /// Removes from the archive at `path` every update-written section `sel`
-/// selects, under the corpus root's lock, and returns what it removed and
-/// the cases a gaps line marks that it left. It takes the lock, reads the archive, writes
-/// what is left to a temp file in the archive's directory, through the
-/// archive module's read-back check, renames it over the archive, and only
-/// then releases the lock. The sections left keep their bytes and their
-/// order. An archive with nothing to remove isn't rewritten.
+/// selects, under the corpus root's lock, and returns what it removed and the
+/// cases a gap marks that it left. It takes the lock, reads the archive, writes
+/// what is left to a temp file in the archive's directory, through the archive
+/// module's read-back check, renames it over the archive, and only then
+/// releases the lock. The sections left keep their bytes and their order. An
+/// archive with nothing to remove isn't rewritten.
 ///
 /// It refuses, and writes nothing to, a path that isn't an archive of the
 /// corpus root (see [`check_path`]), and an archive with problems of form,
@@ -211,7 +208,7 @@ fn failed(err: jenny::Error, refused: Option<&jenny::Error>) -> jenny::Error {
 /// root's lock, as [`archive`] writes. Each must be update-written by
 /// name: a hand-written name, one the archive lacks, and one named twice
 /// are each refused, naming it, and nothing is written. A section of a
-/// case a gaps line marks is removed like any other, since naming it is
+/// case a gap marks is removed like any other, since naming it is
 /// the choice. Like
 /// `archive`, it refuses a path that isn't an archive of the corpus root,
 /// and an archive with problems of form.
@@ -289,8 +286,8 @@ fn checked_form(a: &Archive) -> Result<CheckedArchive, jenny::Error> {
 
 /// The corpus root's lock file, which every update under the root takes
 /// around each read-modify-write of an archive.
-fn lock_path(root: &str) -> String {
-    jenny::fs::join(&[root, "testdata", LOCK_FILE])
+fn lock_path(dir: &str) -> String {
+    root::lock_in(dir)
 }
 
 /// Why `path` is no archive of the corpus root, if it isn't one: a file of

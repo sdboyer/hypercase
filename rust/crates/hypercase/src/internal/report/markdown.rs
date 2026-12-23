@@ -47,27 +47,27 @@ impl Report {
     /// given, then the revisions and the corpus root.
     ///
     /// The details come next, each section folded in a details element: the
-    /// cases the run fails at B, each with its outcome and the gaps line
-    /// that marks it, labelled a closed gap where its test passed; the known
-    /// gaps closed, each with its case and its line at A, both lists naming
+    /// cases the run fails at B, each with its outcome and the gap that
+    /// marks it, labelled a closed gap where its test passed; the known
+    /// gaps closed, each with its case and its gap at A, both lists naming
     /// the base's `variant/*` line where it marks the case; the corpus
     /// checks whose findings changed, each with its findings only at A,
-    /// marked `-`, then those only at B, marked `+`; the problems at B, then
-    /// those at A; the ranked changes to the cases at A, under a heading for
-    /// each rank, each case a list item with its outcomes, and under it its
-    /// flaws, its gaps line at the revision its change is read at, labelled
-    /// a closed gap where its test passed there and a misplaced gaps line
-    /// where the case ran nothing there, and named the base's `variant/*`
-    /// line where that line marks it, the line of a gap it closed, named so
-    /// too, each of its files that changed, by path, with how it changed and
-    /// how many lines it adds and removes, or that it is partly unaligned,
-    /// and whether its reverse map changed too, or that its reverse map
-    /// alone changed, and how its inputs file changed; and last, the cases
-    /// that appeared, a line for each input naming the tests of its cases
-    /// that no gaps line marks, each with its outcome's state where that
-    /// isn't passed, and a line for each case a gaps line marks, with its
-    /// outcome and its line, labelled and named as a change's. It shows no
-    /// line of a case's files or of their reverse maps, since the change
+    /// marked `-`, then those only at B, marked `+`; the problems at B,
+    /// then those at A; the ranked changes to the cases at A, under a
+    /// heading for each rank, each case a list item with its outcomes, and
+    /// under it its flaws, its gap at the revision its change is read at,
+    /// labelled a closed gap where its test passed there and a misplaced
+    /// gap where the case ran nothing there, and named the base's
+    /// `variant/*` line where that line marks it, the known gap it closed,
+    /// named so too, each of its files that changed, by path, with how it
+    /// changed and how many lines it adds and removes, or that it is partly
+    /// unaligned, and whether its reverse map changed too, or that its
+    /// reverse map alone changed, and how its inputs file changed; and
+    /// last, the cases that appeared, a line for each input naming the
+    /// tests of its cases that no gap marks, each with its outcome's state
+    /// where that isn't passed, and a line for each case a gap marks, with
+    /// its outcome and its gap, labelled and named as a change's. It shows
+    /// no line of a case's files or of their reverse maps, since the change
     /// commits them, and leaves out the flaws and the files of the cases
     /// that appeared, the input lines each file comes from, the matrices
     /// and the descriptions, which the HTML page shows.
@@ -485,11 +485,11 @@ fn md_findings(fc: &FindingsChange) -> Vec<u8> {
 }
 
 /// The cases of one input that appeared as an entry: a line naming the
-/// input and the tests of its cases that no gaps line marks, where there
-/// are any, each with its outcome's state where that isn't passed, then a
-/// line for each case a gaps line marks, with its outcome and the line,
-/// labelled as a change labels it. It leaves out the cases' flaws and
-/// files, which the change commits. Go: mdAppeared.
+/// input and the tests of its cases that no gap marks, where there are any,
+/// each with its outcome's state where that isn't passed, then a line for
+/// each case a gap marks, with its outcome and its gap, labelled as a
+/// change labels it. It leaves out the cases' flaws and files, which the
+/// change commits. Go: mdAppeared.
 fn md_appeared(chs: &[&Change]) -> Vec<u8> {
     let mut b = Vec::new();
     let mut tests: Vec<Vec<u8>> = Vec::new();
@@ -517,7 +517,7 @@ fn md_appeared(chs: &[&Change]) -> Vec<u8> {
             continue;
         }
         let mut label: Vec<u8> = if ch.gap_misplaced {
-            b"misplaced gaps line".to_vec()
+            b"misplaced gap".to_vec()
         } else if ch.gap_closed {
             b"closed gap".to_vec()
         } else {
@@ -543,13 +543,13 @@ fn md_appeared(chs: &[&Change]) -> Vec<u8> {
     b
 }
 
-/// A change as an entry: a list item naming its case and its outcomes,
-/// with an item under it for each of its flaws, its gaps line, the line of
-/// a gap it closed, each of its files that changed, with how it changed,
-/// how many lines it adds and removes and whether its reverse map changed
-/// too, and how its inputs file changed. It shows no file's lines, nor what
-/// changed in a file's reverse map, since each is a file the change
-/// commits, and the page and the view show them. Go: mdChange.
+/// A change as an entry: a list item naming its case and its outcomes, with
+/// an item under it for each of its flaws, its gap, the known gap it
+/// closed, each of its files that changed, with how it changed, how many
+/// lines it adds and removes and whether its reverse map changed too, and
+/// how its inputs file changed. It shows no file's lines, nor what changed
+/// in a file's reverse map, since each is a file the change commits, and
+/// the page and the view show them. Go: mdChange.
 fn md_change(ch: &Change) -> Vec<u8> {
     let mut b = cat(&[
         b"- ",
@@ -582,12 +582,7 @@ fn md_change(ch: &Change) -> Vec<u8> {
     }
     let shared: &[u8] = if ch.gap_shared { SHARED } else { b"" };
     if ch.gap_misplaced {
-        item(&cat(&[
-            b"Misplaced gaps line",
-            shared,
-            b": ",
-            &md_text(&ch.gap),
-        ]));
+        item(&cat(&[b"Misplaced gap", shared, b": ", &md_text(&ch.gap)]));
     } else if ch.gap_closed {
         item(&cat(&[b"Closed gap", shared, b": ", &md_text(&ch.gap)]));
     } else if !ch.gap.is_empty() {

@@ -248,14 +248,14 @@ fn test_shared_gaps() {
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the case where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gaps line of its own."],
+            &["script/negative/variant/summed: C1 sums A1 and B1, and echo errs on A1 as on the base.\n    echo: Does what the input's do/ tree says.\n    echo failed:\n      an error, and the input states none of circular, dangling: A1: bad number\n    gaps, line 2, marks the case where it fails with the base's failure, which is:\n      an error, and the input states none of circular, dangling: A1: unexpected \"-\"\n    Fix the code or the test, or give the variant a gap of its own."],
         );
         not_failed(&mut s, &r, "script/negative/variant/doubled/echo");
         let before = s.read(negative);
         let r = s.update("variants", &[]);
         s.fails(
             &r,
-            &["Fix the code or the test, or give the variant a gaps line of its own."],
+            &["Fix the code or the test, or give the variant a gap of its own."],
         );
         s.same(negative, &before);
         s.write(negative, &written, "put it back");
@@ -349,7 +349,7 @@ b1 is twice a1
 ",
             "a base whose case panics, as its variant's does",
         );
-        let panics_none = "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gaps line of its own, and remove this one.";
+        let panics_none = "script/panics: A1 is a negative number, on which echo panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: the base's case of echo panicked without failing, and the line matches only a failure.\n    Give each variant that panics as the base does a gap of its own, and remove this one.";
         let r = s.update("variants", &["script/panics/"]);
         s.fails(&r, &[panics_none]);
         let r = s.normal("variants", &["script/panics/"]);
@@ -397,7 +397,7 @@ b1 is twice a1
         let r = s.normal("variants", &["script/boom/"]);
         s.fails(
             &r,
-            &["script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.\n    Fix what panics, or give each such variant a gaps line of its own, and remove this one."],
+            &["script/boom: A1 is a negative number, on which echo fails, then panics.\n    gaps, line 2, marks the case of echo in each hand-written variant whose failure is the base's, and it marks none: each hand-written variant's case of echo that fails with the base's failure panicked too, and the line marks no case that panicked.\n    Fix what panics, or give each such variant a gap of its own, and remove this one."],
         );
         s.lacks(
             &r,
@@ -454,7 +454,7 @@ do/fail
         let r = s.normal("variants", &[]);
         s.fails(
             &r,
-            &["testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove gaps line 3 and gaps line 4, which mark cases of theirs, so that strip removes them;"],
+            &["testdata/script/negative.txtar: no registry claims out/shout/failure and variant/doubled/out/shout/failure: no test named shout runs over the corpus script.\nIf a test should write them, register the test. If not, remove the gap on line 3 of gaps and the gap on line 4 of gaps, which mark cases of theirs, so that strip removes them;"],
         );
         s.done();
     });
@@ -557,7 +557,7 @@ fn test_variant_root_check() {
                 "testdata/script/twice.txtar: variant/more/gaps, line 1, names format, and no registry has a test of that name over the corpus script.",
                 "testdata/script/twice.txtar: gaps, line 1, names perturbation/nope, and no corpus type of testdata/script/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
                 "testdata/script/twice.txtar: no registry claims variant/more/out/shout/values.txt: no test named shout runs over the corpus script.",
-                "testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove gaps line 1, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope at the workspace root.",
+                "testdata/script/twice.txtar: no registry claims perturbation/nope/in/do/out/values.txt and perturbation/nope/out/echo/values.txt: no corpus type of testdata/script/ lists a perturbation named nope.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, remove the gap on line 1 of gaps, which marks a case of theirs, so that strip removes them; then run hypercase strip --root . --perturbation nope at the workspace root.",
             ],
         );
         s.done();
@@ -1414,19 +1414,18 @@ fn test_perturbation_jenny_changes() {
     });
 }
 
-/// TestPerturbationJennyKnownGap: a known gap is the exception to one pass
-/// of the workspace's update settling a jenny's change. No update writes
-/// it, so when the change moves its output, every update of the package
-/// that owns its test fails on it, and so does each of that package's
-/// normal runs once the perturbation's owner has rewritten the inputs.
-/// Before that, the case reads the old inputs, and that package's run of
-/// the known gap passes, while the perturbation owner's normal run fails
-/// on the inputs, which differ from what the perturbation makes. It fails
-/// until a person deletes its files, or fixes its test and removes its gaps
-/// line, and then the package that owns its test runs its update, which
-/// writes the case, and removes the failure file of one whose test passes.
-/// Until then, that package's normal run still fails on it, since no other
-/// package's update writes it.
+/// TestPerturbationJennyKnownGap: a known gap is the exception to one pass of
+/// the workspace's update settling a jenny's change. No update writes it, so
+/// when the change moves its output, every update of the package that owns its
+/// test fails on it, and so does each of that package's normal runs once the
+/// perturbation's owner has rewritten the inputs. Before that, the case reads
+/// the old inputs, and that package's run of the known gap passes, while the
+/// perturbation owner's normal run fails on the inputs, which differ from what
+/// the perturbation makes. It fails until a person deletes its files, or fixes
+/// its test and removes its gap, and then the package that owns its test runs
+/// its update, which writes the case, and removes the failure file of one whose
+/// test passes. Until then, that package's normal run still fails on it, since
+/// no other package's update writes it.
 #[test]
 fn test_perturbation_jenny_known_gap() {
     run("TestPerturbationJennyKnownGap", || {
@@ -1538,7 +1537,7 @@ fn test_perturbation_jenny_known_gap() {
         s.write(TWICE, &both_gaps, "restore echo's known gap");
 
         // A person deletes echo's known gap, and fixes copy's test and
-        // removes its gaps line, so no package's update fails on a known
+        // removes its gap, so no package's update fails on a known
         // gap. Each package's normal run fails on its own case until its
         // update writes it, and the other package's update, which passes,
         // leaves that case as it is: first with the root package's update
@@ -1620,7 +1619,7 @@ fn test_perturbation_jenny_known_gap() {
 /// probe that says no with no reason, and a known gap. The variant's note
 /// says what an update does with the inputs, and each case's own note what
 /// it does with the case, which it runs on what the perturbation makes,
-/// whether or not a gaps line marks it, so the variant's note names no
+/// whether or not a gap marks it, so the variant's note names no
 /// case.
 #[test]
 fn test_perturbation_stale_inputs() {
@@ -2273,7 +2272,7 @@ fn test_perturbation_relations() {
 /// TestSharedGapsRanNothing: a hand-written variant's case that a variant/*
 /// line marks by its committed failure stays marked when its test no
 /// longer runs, as everything that reads the archive sees it: where its
-/// probe skips it, the run fails the case as one a gaps line marks and
+/// probe skips it, the run fails the case as one a gap marks and
 /// that ran nothing, and an update leaves its files as they are.
 #[test]
 fn test_shared_gaps_ran_nothing() {

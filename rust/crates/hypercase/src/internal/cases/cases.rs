@@ -60,28 +60,28 @@ pub fn part(section: &str, file_converters: &BTreeMap<String, bool>) -> bool {
     file_converters.get(test).copied().unwrap_or(true)
 }
 
-/// The gaps line that marks a case.
+/// The gap that marks a case.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Mark {
     /// Empty for the base, or `variant/<name>` or `perturbation/<name>` for
     /// one of its variants.
     pub input: String,
-    /// The section that holds the line: `gaps`, for the base's cases, a
+    /// The section that holds the gap: `gaps`, for the base's cases, a
     /// perturbation's variant's, and a hand-written variant's that a
-    /// `variant/*` line marks, or `variant/<name>/gaps`, for a hand-written
-    /// variant's that its own line marks.
+    /// `variant/*` gap marks, or `variant/<name>/gaps`, for a hand-written
+    /// variant's that its own gap marks.
     pub gaps: String,
-    /// The line's number in `gaps`.
+    /// The gap's line number in `gaps`.
     pub line: usize,
-    /// The line's text: what is right, and the issue it waits on, as the
-    /// line's bytes, which need not be UTF-8, as a Go string's needn't.
+    /// The gap's text: what is right, and the issue it waits on, as the
+    /// gap's bytes, which need not be UTF-8, as a Go string's needn't.
     pub text: Vec<u8>,
 }
 
-/// The cases the archive's gaps lines mark, with the line that marks each:
-/// the base's gaps mark the base's cases and, by lines that name a
+/// The cases the archive's gaps mark, with the gap that marks each: the
+/// base's gaps mark the base's cases and, by entries that name a
 /// perturbation, its variant's; a hand-written variant's gaps mark its own.
-/// A `variant/*` line of the base's marks each hand-written variant's case
+/// A `variant/*` gap of the base's marks each hand-written variant's case
 /// of its test that the variant's own gaps don't mark, and whose committed
 /// failure file is the base's case's, byte for byte, as the run judges it
 /// where the case's committed files are its run's, but for a case whose
