@@ -55,8 +55,8 @@ fn test_cross_checks() {
         s.has_sections(
             "testdata/script/differs.txtar",
             &[
-                ("out/echo/values.txt", "A1 6\n"),
-                ("out/shout/values.txt", "A1 7\n"),
+                ("out/echo/rust/values.txt", "A1 6\n"),
+                ("out/shout/rust/values.txt", "A1 7\n"),
             ],
             &[],
         );
@@ -110,7 +110,7 @@ fn test_cross_checks() {
         s.edit(
             "testdata/script/agrees.txtar",
             "shout's case of the input is not committed",
-            drop_sections("out/shout/"),
+            drop_sections("out/shout/rust/"),
         );
         let r = s.normal("cross-checks", &[]);
         s.fails(
@@ -367,7 +367,7 @@ fn test_cross_check_refusals() {
             ),
             (
                 "cross-check-empty-file",
-                "hypercase: the cross-check same-values lists a file with no name. Give each file it compares by its path under out/<test>/.",
+                "hypercase: the cross-check same-values lists a file with no name. Give each file it compares by its path under out/<test>/<lang>/.",
             ),
             (
                 "cross-check-file-twice",

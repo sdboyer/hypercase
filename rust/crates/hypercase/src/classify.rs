@@ -53,10 +53,10 @@ pub struct RunResult {
 }
 
 impl RunResult {
-    /// The case's file at a path under `out/<test>/`, such as values.txt or
-    /// stdout.txt, or `None` when the run produced none there. Go returns a
-    /// copy; here the classifier reads the result's own bytes, which are a
-    /// copy of the case's.
+    /// The case's file at a path under `out/<test>/<lang>/`, such as values.txt
+    /// or stdout.txt, or `None` when the run produced none there. Go returns a
+    /// copy; here the classifier reads the result's own bytes, which are a copy
+    /// of the case's.
     pub fn file(&self, path: &str) -> Option<&[u8]> {
         self.files.get(path).map(Vec::as_slice)
     }

@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use jenny::quote::quote;
 
 use crate::archive::{
-    Archive, CheckedArchive, InputId, Member, NAME_RULE, hand_written, modify, parse_member,
-    valid_name,
+    Archive, CheckedArchive, InputId, InputKind, Member, NAME_RULE, PERTURBATION, TestId,
+    hand_written, modify, parse_member, valid_name,
 };
 use crate::internal::cases::{self, Case};
 use crate::internal::{root, walk};
@@ -16,26 +16,29 @@ use crate::internal::{root, walk};
 /// is every one, but those of cases a gap marks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selection {
-    /// Limits it to the test's sections, at every level: `out/<test>/…`
-    /// and `via/<test>/…`, and the same under each `variant/<name>/` and
-    /// `perturbation/<name>/`. "" is every test.
-    pub test: String,
-    /// Limits it to the sections under `perturbation/<perturbation>/`: its
-    /// in/…, its delete, its declined, and its cases' sections. Given with
-    /// `test`, it limits it to the test's sections under that
-    /// perturbation's variant. "" is no limit by perturbation.
-    pub perturbation: String,
+    /// Limits it to the test's sections, in its language, at every level:
+    /// `out/<test>/<lang>/…` and `via/<test>/<lang>/…`, and the same under
+    /// each `variant/<name>/` and `perturbation/<name>/<lang>/`. The zero
+    /// TestId is every test.
+    pub test: TestId,
+    /// Limits it to the sections under a perturbation's variant,
+    /// `perturbation/<name>/<lang>/`: its in/…, its delete, its declined,
+    /// and its cases' sections. Given with `test`, it limits it to the
+    /// test's sections under that variant. The base, [`InputId::BASE`], is
+    /// no limit by perturbation.
+    pub perturbation: InputId,
     /// Strips the sections of cases a gap marks too.
     pub gaps: bool,
-    /// Of the tests over the archive's corpus that the caller knows, which are
-    /// file converters: true for a file converter, false for any other test. A
-    /// `via/<test>/…` section is a file converter's product, part of the
-    /// converter's case, and of no other test's. So a case a gap marks keeps
-    /// its `via/<test>/…` unless file_converters gives its test false, and then
-    /// that section is removed like one of no case. A test file_converters
-    /// doesn't name may be a file converter, so its case keeps its
-    /// `via/<test>/…` when a gap marks it. `None` knows no test.
-    pub file_converters: Option<BTreeMap<String, bool>>,
+    /// Of the tests over the archive's corpus that the caller knows, in
+    /// each language, which are file converters: true for a file converter,
+    /// false for any other test. A `via/<test>/<lang>/…` section is a file
+    /// converter's product, part of the converter's case, and of no other
+    /// test's. So a case a gap marks keeps its `via/<test>/<lang>/…` unless
+    /// file_converters gives its test false, and then that section is
+    /// removed like one of no case. A test file_converters doesn't name may
+    /// be a file converter, so its case keeps its `via/<test>/<lang>/…` when
+    /// a gap marks it. `None` knows no test.
+    pub file_converters: Option<BTreeMap<TestId, bool>>,
 }
 
 impl Selection {
@@ -45,19 +48,25 @@ impl Selection {
         parse_member(section).is_ok_and(|m| selected(&m, self))
     }
 
-    /// A selection whose test or perturbation is no name, by the naming
-    /// rule.
+    /// A selection whose test has a name or a language that breaks the
+    /// naming rule, or whose perturbation limit is no perturbation's
+    /// variant.
     fn check(&self) -> Result<(), jenny::Error> {
-        if !self.test.is_empty() && !valid_name(&self.test) {
+        if !self.test.is_zero() && !self.test.valid() {
             return Err(jenny::Error::new(format!(
-                "the test {} is no test's name, which is {NAME_RULE}. Give a test's name",
-                quote(&self.test)
+                "the test {} is no test, which is a test's name and the language of the hypercase that runs it, <name>/<lang>, each {NAME_RULE}. Give a test",
+                quote(&self.test.to_string())
             )));
         }
-        if !self.perturbation.is_empty() && !valid_name(&self.perturbation) {
+        let p = &self.perturbation;
+        if !p.is_base()
+            && (p.kind() != Some(InputKind::Perturbation)
+                || !valid_name(p.name())
+                || !valid_name(p.lang()))
+        {
             return Err(jenny::Error::new(format!(
-                "the perturbation {} is no perturbation's name, which is {NAME_RULE}. Give a perturbation's name",
-                quote(&self.perturbation)
+                "the input {} is no perturbation's variant, which is the perturbation's name and the language of the hypercase that made it, {PERTURBATION}/<name>/<lang>, each {NAME_RULE}. Give a perturbation's variant",
+                quote(&p.to_string())
             )));
         }
         Ok(())
@@ -81,7 +90,7 @@ pub struct StripResult {
 pub struct Gap {
     /// The input whose case it is.
     pub input: InputId,
-    pub test: String,
+    pub test: TestId,
     /// The section of the gap that marks the case: gaps, for the base's
     /// cases, a perturbation's variant's, and a hand-written variant's that
     /// a variant/* gap marks, or `variant/<name>/gaps`, for a hand-written
@@ -89,9 +98,9 @@ pub struct Gap {
     pub gaps: String,
     /// The gap's line number in `gaps`.
     pub line: usize,
-    /// The case's sections left, in archive order: its `out/<test>/…`, and
-    /// its `via/<test>/…` unless the selection's file_converters says the
-    /// test is no file converter.
+    /// The case's sections left, in archive order: its
+    /// `out/<test>/<lang>/…`, and its `via/<test>/<lang>/…` unless the
+    /// selection's file_converters says the test is no file converter.
     pub sections: Vec<String>,
 }
 
@@ -146,10 +155,10 @@ fn selected(m: &Member, sel: &Selection) -> bool {
     if m.hand_written() {
         return false;
     }
-    if !sel.perturbation.is_empty() && *m.input() != InputId::perturbation(&sel.perturbation) {
+    if !sel.perturbation.is_base() && *m.input() != sel.perturbation {
         return false;
     }
-    if !sel.test.is_empty() && !cases::of(m).is_some_and(|c| c.test == sel.test) {
+    if !sel.test.is_zero() && !cases::of(m).is_some_and(|c| c.test == sel.test) {
         return false;
     }
     true

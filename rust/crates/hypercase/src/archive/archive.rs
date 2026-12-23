@@ -9,7 +9,8 @@ use jenny::quote::{quote, quote_bytes};
 use super::sections::{line_string, lines, parse_flaws_in, parse_gaps_in, parse_properties_in};
 use super::variants::variant_order;
 use super::{
-    DECLINED, DELETE, InputId, InputKind, NameError, View, parse_member, split_input, valid_name,
+    DECLINED, DELETE, InputId, InputKind, NameError, TestId, View, parse_member, split_input,
+    valid_name,
 };
 use crate::internal::{txtar, utf8};
 
@@ -226,10 +227,10 @@ pub(super) fn problem(section: &str, msg: String) -> Problem {
 
 /// The problems of form that the sections of a file converter's product
 /// would have: the product's files are at paths in its input view, and its
-/// sections are `via/<converter>/<path>`, in the input `id`. It reports a
-/// file outside any tree or in the tree params, and one that is also the
-/// directory of another. Go: CheckVia.
-pub fn check_via(id: &InputId, converter: &str, paths: &[String]) -> Vec<Problem> {
+/// sections are `via/<converter>/<lang>/<path>`, in the input `id`. It
+/// reports a file outside any tree or in the tree params, and one that is
+/// also the directory of another. Go: CheckVia.
+pub fn check_via(id: &InputId, converter: &TestId, paths: &[String]) -> Vec<Problem> {
     let mut ps = Vec::new();
     let mut names = Vec::new();
     for p in paths {

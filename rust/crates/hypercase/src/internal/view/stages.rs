@@ -9,7 +9,7 @@ use super::{
     CONVERTER, Case, Input, InputFile, Model, Output, Range, Row, Section, Test, Text, case_at,
     new_variant, rows_by_input, sections_of, variant_of,
 };
-use crate::archive::{CaseId, IN, InputId};
+use crate::archive::{CaseId, IN, InputId, TestId};
 use crate::internal::{diff, json, registry};
 
 #[cfg(test)]
@@ -21,14 +21,15 @@ pub const STAGE_INPUT: &str = "input";
 /// The kind of a variant's input view: the base's with the variant's own
 /// `in/` sections laid over it, less what it deletes. Go: StageVariant.
 pub const STAGE_VARIANT: &str = "variant";
-/// The kind of a file converter's product, under `via/<converter>/`. Go:
-/// StageProduct.
+/// The kind of a file converter's product, under `via/<converter>/<lang>/`.
+/// Go: StageProduct.
 pub const STAGE_PRODUCT: &str = "product";
-/// The kind of a converter's own files, under `out/<converter>/`: what its
-/// case wrote, a value converter's rendering of its product among them, and
-/// its error. Go: StageConverter.
+/// The kind of a converter's own files, under `out/<converter>/<lang>/`:
+/// what its case wrote, a value converter's rendering of its product among
+/// them, and its error. Go: StageConverter.
 pub const STAGE_CONVERTER: &str = "converter";
-/// The kind of a suite's outputs, under `out/<suite>/`. Go: StageTest.
+/// The kind of a suite's outputs, under `out/<suite>/<lang>/`. Go:
+/// StageTest.
 pub const STAGE_TEST: &str = "test";
 
 /// One place a case's input passes through on its way to its test's
@@ -40,9 +41,9 @@ pub const STAGE_TEST: &str = "test";
 #[serde(default, rename_all = "camelCase")]
 pub struct Stage {
     /// Names the stage among its row's: `in` for the input, the variant's
-    /// prefix less its slash (`variant/<name>` or `perturbation/<name>`),
-    /// `via/<converter>` for a file converter's product, and `out/<test>`
-    /// for a test's own files.
+    /// prefix less its slash (`variant/<name>` or
+    /// `perturbation/<name>/<lang>`), `via/<converter>/<lang>` for a file
+    /// converter's product, and `out/<test>/<lang>` for a test's own files.
     pub id: String,
     pub kind: String,
     /// The variant's name, or the test's, or empty for the input.
@@ -276,7 +277,8 @@ impl Model {
                 let id = &r.id;
                 for (kase, p) in r.cases.iter_mut().zip(paths) {
                     kase.address =
-                        CaseId::new(id.corpus(), id.archive(), id.input(), &kase.test).to_string();
+                        CaseId::new(id.corpus(), id.archive(), id.input(), &kase.test_id)
+                            .to_string();
                     kase.paths = p;
                 }
                 r.stages = stages;
@@ -416,17 +418,17 @@ fn paths_of<'t>(decl: &'t Test, corpus: &str) -> Vec<&'t [String]> {
 /// the archive. Go: inputStage.
 const INPUT_STAGE: &str = IN;
 
-/// The ID of a file converter's product's stage: `via/<converter>`. Go:
-/// productStage.
-pub(super) fn product_stage(converter: &str) -> String {
+/// The ID of a file converter's product's stage: `via/<converter>/<lang>`.
+/// Go: productStage.
+pub(super) fn product_stage(converter: &TestId) -> String {
     InputId::BASE
         .via_dir(converter)
         .trim_end_matches('/')
         .to_owned()
 }
 
-/// The ID of a test's own files' stage: `out/<test>`. Go: ownStage.
-pub(super) fn own_stage(test: &str) -> String {
+/// The ID of a test's own files' stage: `out/<test>/<lang>`. Go: ownStage.
+pub(super) fn own_stage(test: &TestId) -> String {
     InputId::BASE.out_dir(test).trim_end_matches('/').to_owned()
 }
 
@@ -543,7 +545,8 @@ impl<'a> Stager<'a> {
 
     /// A file converter's product's stage. Go: stager.product.
     fn product(&mut self, converter: &str) -> String {
-        self.add(product_stage(converter), |b| {
+        let id = self.decl(converter).id.clone();
+        self.add(product_stage(&id), |b| {
             let mut s = Stage {
                 kind: STAGE_PRODUCT.to_owned(),
                 name: converter.to_owned(),
@@ -554,13 +557,13 @@ impl<'a> Stager<'a> {
             for p in kase.iter().flat_map(|k| &k.product) {
                 s.files.push(StageFile {
                     path: p.clone(),
-                    section: b.input.via(converter, p).to_string(),
+                    section: b.input.via(&id, p).to_string(),
                     description: describe(&b.decl(converter).product_files, p),
                     ..StageFile::default()
                 });
             }
             if kase.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
-                s.error = b.input.out(converter, "error.txt").to_string();
+                s.error = b.input.out(&id, "error.txt").to_string();
             }
             s
         })
@@ -569,7 +572,8 @@ impl<'a> Stager<'a> {
     /// A test's own files' stage: a converter's or a suite's. Go:
     /// stager.own.
     fn own(&mut self, test: &str) -> String {
-        self.add(own_stage(test), |b| {
+        let id = self.decl(test).id.clone();
+        self.add(own_stage(&id), |b| {
             let mut s = Stage {
                 kind: STAGE_TEST.to_owned(),
                 name: test.to_owned(),
@@ -585,7 +589,7 @@ impl<'a> Stager<'a> {
             for p in kase.iter().flat_map(|k| &k.files) {
                 s.files.push(StageFile {
                     path: p.clone(),
-                    section: b.input.out(test, p).to_string(),
+                    section: b.input.out(&id, p).to_string(),
                     description: describe(&decl.outputs, p),
                     ..StageFile::default()
                 });
@@ -594,7 +598,7 @@ impl<'a> Stager<'a> {
                 }
             }
             if kase.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
-                s.error = b.input.out(test, "error.txt").to_string();
+                s.error = b.input.out(&id, "error.txt").to_string();
             }
             s
         })
@@ -677,7 +681,9 @@ impl<'a> Stager<'a> {
         let key = if s.kind == STAGE_PRODUCT {
             // An inputs file maps a product's files by the base's via/
             // names.
-            InputId::BASE.via(&s.test, &f.path).to_string()
+            InputId::BASE
+                .via(&self.decl(&s.test).id, &f.path)
+                .to_string()
         } else {
             f.path.clone()
         };

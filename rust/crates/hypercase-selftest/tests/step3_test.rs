@@ -44,7 +44,7 @@ fn test_missing_golden() {
         s.fails(
             &r,
             &[
-                "out/echo/values.txt has no golden.",
+                "out/echo/rust/values.txt has no golden.",
                 "Run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it",
             ],
         );
@@ -67,7 +67,7 @@ fn test_changed_output() {
         s.fails(
             &r,
             &[
-                "out/echo/values.txt differs (-golden +got):",
+                "out/echo/rust/values.txt differs (-golden +got):",
                 "- B1 3\n",
                 "+ B1 3.0\n",
                 "If the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing.",
@@ -117,8 +117,8 @@ fn test_error_is_written() {
         s.fails(
             &r,
             &[
-                "out/echo/values.txt differs",
-                "out/echo/error.txt has no golden.",
+                "out/echo/rust/values.txt differs",
+                "out/echo/rust/error.txt has no golden.",
             ],
         );
         let r = s.update("echo", &[]);
@@ -126,7 +126,7 @@ fn test_error_is_written() {
         s.cat("testdata/script/negative.txtar");
         if !holds(
             &s.read("testdata/script/negative.txtar"),
-            "-- out/echo/error.txt --\nA1: unexpected \"-\"\n",
+            "-- out/echo/rust/error.txt --\nA1: unexpected \"-\"\n",
         ) {
             s.error("the update didn't write error.txt with the error's text and a final newline");
         }
@@ -154,7 +154,9 @@ fn test_panic_fails_its_case() {
         // Marked as a known gap, the case is written: its error.txt is the
         // panic's value, with no stack, the same from any process.
         let mut marked = boom;
-        marked.extend_from_slice(b"-- gaps --\necho Panics on a panic tree. Waits on sheets#9.\n");
+        marked.extend_from_slice(
+            b"-- gaps --\necho/rust Panics on a panic tree. Waits on sheets#9.\n",
+        );
         s.write(
             "testdata/script/boom.txtar",
             &marked,
@@ -166,7 +168,7 @@ fn test_panic_fails_its_case() {
         let got = s.read("testdata/script/boom.txtar");
         // The stack hypercase captures is a std::backtrace::Backtrace's, whose
         // frames name it, as a Go stack names a goroutine.
-        if !holds(&got, "-- out/echo/error.txt --\nindex out of range\n")
+        if !holds(&got, "-- out/echo/rust/error.txt --\nindex out of range\n")
             || holds(&got, "backtrace")
         {
             s.error("error.txt should hold the panic value and no stack");
@@ -203,7 +205,7 @@ fn test_framework_names_fail() {
             s.contains(
                 &r,
                 &[&format!(
-                    "The test wrote a file at {name}, a name the framework owns under out/echo/."
+                    "The test wrote a file at {name}, a name the framework owns under out/echo/rust/."
                 )],
             );
         }
@@ -234,7 +236,7 @@ fn test_unwritable_case() {
                 "framework",
                 "The run returns an output at a name the framework owns.",
                 "-- in/do/out/outcome --\nx\n",
-                "The test wrote a file at outcome, a name the framework owns under out/echo/.",
+                "The test wrote a file at outcome, a name the framework owns under out/echo/rust/.",
             ),
             (
                 "doubled",
@@ -246,7 +248,7 @@ fn test_unwritable_case() {
                 "up",
                 "The run returns an output outside its case's directory.",
                 "-- in/do/up/b.txt --\nx\n",
-                r#"The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/."#,
+                r#"The test wrote a file at "../b.txt", which is not a valid slash path under out/echo/rust/."#,
             ),
             (
                 "render",
@@ -264,25 +266,25 @@ fn test_unwritable_case() {
                 "conflict",
                 "The run returns c.txt, and c.txt/d below it.",
                 "-- in/do/extranl/c.txt/d --\nx\n-- in/do/out/c.txt --\nx\n",
-                "out/echo/c.txt can't be held in an archive: the section is also the directory of out/echo/c.txt/d.",
+                "out/echo/rust/c.txt can't be held in an archive: the section is also the directory of out/echo/rust/c.txt/d.",
             ),
             (
                 "undeclared",
                 "The run returns an output no declaration matches.",
                 "-- in/do/out/notes.txt --\nx\n",
-                "out/echo/notes.txt is not declared.",
+                "out/echo/rust/notes.txt is not declared.",
             ),
             (
                 "matched",
                 "The run returns an output two declarations match.",
                 "-- in/do/out/a.txt --\nx\n",
-                "out/echo/a.txt matches two of echo's output declarations, ?.txt and a.txt.",
+                "out/echo/rust/a.txt matches two of echo's output declarations, ?.txt and a.txt.",
             ),
             (
                 "unheld",
                 "The run returns an output with no final newline.",
                 "-- in/do/nonl/b.txt --\nx\n",
-                "out/echo/b.txt can't be held in an archive: it has no final newline, which an archive adds.",
+                "out/echo/rust/b.txt can't be held in an archive: it has no final newline, which an archive adds.",
             ),
         ];
         let mut want = Vec::new();
@@ -321,11 +323,11 @@ fn test_unwritable_case() {
             s.edit(
                 &format!("testdata/script/{name}.txtar"),
                 "commit a values.txt the run no longer gives",
-                set("out/echo/values.txt", "A1 7\n"),
+                set("out/echo/rust/values.txt", "A1 7\n"),
             );
         }
         kept = committed(&s);
-        let differs = "out/echo/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this case.";
+        let differs = "out/echo/rust/values.txt differs (-golden +got):\n- A1 7\n+ A1 6\nFix the problems above first. An update writes nothing for this case.";
         let r = s.normal("unwritable", &[]);
         s.fails(&r, &want);
         let n = r.count(differs);
@@ -346,11 +348,11 @@ fn test_unwritable_case() {
             s.edit(
                 &format!("testdata/script/{name}.txtar"),
                 "commit a file the run doesn't give",
-                insert("out/echo/g.txt", "x\n", "out/echo/values.txt"),
+                insert("out/echo/rust/g.txt", "x\n", "out/echo/rust/values.txt"),
             );
         }
         kept = committed(&s);
-        let orphan = "out/echo/g.txt is an output the run no longer produces.";
+        let orphan = "out/echo/rust/g.txt is an output the run no longer produces.";
         for update in [false, true] {
             let r = s.run(".", "unwritable", update, &[]);
             s.fails(&r, &want);
@@ -391,7 +393,7 @@ fn test_nothing_scrubs_output() {
     let r = s.update("echo", &[]);
     s.passes(&r);
     let r = s.normal("echo", &[]);
-    s.fails(&r, &["out/echo/dir.txt differs"]);
+    s.fails(&r, &["out/echo/rust/dir.txt differs"]);
     // The transcript can't hold the temp paths, which change on every run.
     s.reset();
     s.note("an update, then a normal run that fails on dir.txt");
@@ -405,15 +407,15 @@ fn test_orphans() {
         let gone = s.read("testdata/script/gone.txtar");
         let quiet = s.read("testdata/script/quiet.txtar");
         let want = [
-            "out/echo/old.txt is an output the run no longer produces.",
-            "out/echo/error.txt records an error, but the run has none.",
-            "out/echo/stdout.txt records output, but the run wrote nothing to stdout.",
-            "out/echo/stderr.txt records output, but the run wrote nothing to stderr.",
+            "out/echo/rust/old.txt is an output the run no longer produces.",
+            "out/echo/rust/error.txt records an error, but the run has none.",
+            "out/echo/rust/stdout.txt records output, but the run wrote nothing to stdout.",
+            "out/echo/rust/stderr.txt records output, but the run wrote nothing to stderr.",
             "If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.",
         ];
         // A section under a test nothing registers is the root-package
         // check's to report, in a normal run.
-        let unclaimed = "testdata/script/gone.txtar: no registry claims out/other/values.txt: no test named other runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test other at the workspace root.";
+        let unclaimed = "testdata/script/gone.txtar: no registry claims out/other/rust/values.txt: no rust test named other runs over the corpus script.\nIf a test should write them, register the test. If not, run hypercase strip --root . --test other/rust at the workspace root.";
         let r = s.normal("echo", &[]);
         let mut all = want.to_vec();
         all.push(unclaimed);
@@ -509,7 +511,7 @@ fn test_descriptions() {
         for name in ["empty", "blank", "key-value"] {
             if !holds(
                 &s.read(&format!("testdata/script/{name}.txtar")),
-                "-- out/echo/values.txt --\nA1 6\n",
+                "-- out/echo/rust/values.txt --\nA1 6\n",
             ) {
                 s.error(format!("the update didn't write {name}'s outputs"));
             }
@@ -543,9 +545,9 @@ fn test_problems_of_form() {
         let want = [
             "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n",
             "ni/do/out/values.txt: ni is not one of the framework's top-level names",
-            "via/A1: a product belongs under its converter, as via/<converter>/<tree>/<file>",
-            "via/import/A1: a product's file belongs in a tree, as via/import/<tree>/<file>",
-            "via/import/params/x: the tree name params is reserved in every input view, a product's included",
+            "via/A1: a product belongs under its converter and the language of the hypercase that ran it, as via/<converter>/<lang>/<tree>/<file>",
+            "via/import/rust/A1: a product's file belongs in a tree, as via/import/rust/<tree>/<file>",
+            "via/import/rust/params/x: the tree name params is reserved in every input view, a product's included",
             "in/do/out/values.txt: the section appears twice",
             "in/../x: the name is not a valid slash path",
             "in//x: the name is not a valid slash path",
@@ -579,8 +581,8 @@ fn test_outputs_an_archive_cant_hold() {
         let no_newline = s.read("testdata/script/no-newline.txtar");
         let marker = s.read("testdata/script/marker.txtar");
         let want = [
-            "out/echo/values.txt can't be held in an archive: it has no final newline, which an archive adds.",
-            "out/echo/values.txt can't be held in an archive: its line 2 is shaped like a section marker",
+            "out/echo/rust/values.txt can't be held in an archive: it has no final newline, which an archive adds.",
+            "out/echo/rust/values.txt can't be held in an archive: its line 2 is shaped like a section marker",
         ];
         let r = s.normal("echo", &[]);
         s.fails(&r, &want);
@@ -602,8 +604,8 @@ fn test_outputs_file_and_directory() {
         let stream = s.read("testdata/script/stream.txtar");
         let outputs = s.read("testdata/script/outputs.txtar");
         let want = [
-            "out/echo/stdout.txt can't be held in an archive: the section is also the directory of out/echo/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
-            "out/echo/a.txt can't be held in an archive: the section is also the directory of out/echo/a.txt/b.\nFix the code. An update writes nothing for this case.",
+            "out/echo/rust/stdout.txt can't be held in an archive: the section is also the directory of out/echo/rust/stdout.txt/a.\nFix the code. An update writes nothing for this case.",
+            "out/echo/rust/a.txt can't be held in an archive: the section is also the directory of out/echo/rust/a.txt/b.\nFix the code. An update writes nothing for this case.",
         ];
         let r = s.normal("nested", &[]);
         s.fails(&r, &want);
@@ -731,7 +733,7 @@ fn test_t_concurrent() {
         let fanout = "testdata/script/fanout.txtar";
         s.write(
             fanout,
-            b"A test that fans out to goroutines.\n-- gaps --\necho Fails from goroutines of its own, as it should.\n-- in/do/concurrent --\nraced\n",
+            b"A test that fans out to goroutines.\n-- gaps --\necho/rust Fails from goroutines of its own, as it should.\n-- in/do/concurrent --\nraced\n",
             "a case whose test fails from goroutines",
         );
         let r = s.update("judged", &[]);
@@ -739,9 +741,9 @@ fn test_t_concurrent() {
         s.has_sections(
             fanout,
             &[
-                ("out/echo/failure", &"raced\n".repeat(1024)),
-                ("out/echo/stderr.txt", &".\n".repeat(1024)),
-                ("out/echo/outcome", "failed\n"),
+                ("out/echo/rust/failure", &"raced\n".repeat(1024)),
+                ("out/echo/rust/stderr.txt", &".\n".repeat(1024)),
+                ("out/echo/rust/outcome", "failed\n"),
             ],
             &[],
         );
@@ -781,17 +783,17 @@ fn test_t_cleanup() {
             ),
             (
                 "fatal",
-                "A test that calls Fatal after it registers a cleanup.\n-- gaps --\necho Fails, as it should.",
+                "A test that calls Fatal after it registers a cleanup.\n-- gaps --\necho/rust Fails, as it should.",
                 "-- in/do/cleanup-fatal --\nbroke\n",
             ),
             (
                 "panicky",
-                "A test that panics after it registers a cleanup.\n-- gaps --\necho Panics, as it should.",
+                "A test that panics after it registers a cleanup.\n-- gaps --\necho/rust Panics, as it should.",
                 "-- in/do/cleanup-panic --\nboom\n",
             ),
             (
                 "stopper",
-                "A test whose cleanup calls Fatal, before another cleanup.\n-- gaps --\necho Fails, as it should.",
+                "A test whose cleanup calls Fatal, before another cleanup.\n-- gaps --\necho/rust Fails, as it should.",
                 "-- in/do/cleanup-failnow --\nbroke in cleanup\n",
             ),
             (
@@ -821,35 +823,38 @@ fn test_t_cleanup() {
         s.has_sections(
             "testdata/script/ordered.txtar",
             &[
-                ("out/echo/stderr.txt", "cleanup 3\ncleanup 2\ncleanup 1\n"),
-                ("out/echo/outcome", "passed\n"),
+                (
+                    "out/echo/rust/stderr.txt",
+                    "cleanup 3\ncleanup 2\ncleanup 1\n",
+                ),
+                ("out/echo/rust/outcome", "passed\n"),
             ],
             &[],
         );
         s.has_sections(
             "testdata/script/fatal.txtar",
             &[
-                ("out/echo/stderr.txt", "cleaned up\n"),
-                ("out/echo/failure", "broke\n"),
-                ("out/echo/outcome", "failed\n"),
+                ("out/echo/rust/stderr.txt", "cleaned up\n"),
+                ("out/echo/rust/failure", "broke\n"),
+                ("out/echo/rust/outcome", "failed\n"),
             ],
             &[],
         );
         s.has_sections(
             "testdata/script/panicky.txtar",
             &[
-                ("out/echo/stderr.txt", "cleaned up\n"),
-                ("out/echo/error.txt", "boom\n"),
-                ("out/echo/outcome", "panicked\n"),
+                ("out/echo/rust/stderr.txt", "cleaned up\n"),
+                ("out/echo/rust/error.txt", "boom\n"),
+                ("out/echo/rust/outcome", "panicked\n"),
             ],
             &[],
         );
         s.has_sections(
             "testdata/script/stopper.txtar",
             &[
-                ("out/echo/stderr.txt", "the next cleanup ran\n"),
-                ("out/echo/failure", "broke in cleanup\n"),
-                ("out/echo/outcome", "failed\n"),
+                ("out/echo/rust/stderr.txt", "the next cleanup ran\n"),
+                ("out/echo/rust/failure", "broke in cleanup\n"),
+                ("out/echo/rust/outcome", "failed\n"),
             ],
             &[],
         );

@@ -36,8 +36,8 @@ fn test_shared_corpus() {
         // Each package judges only its own sections.
         let edited = text(s.read(TWICE))
             .replacen(
-                "-- out/shout/values.txt --\nA1 SIX\n",
-                "-- out/shout/values.txt --\nA1 SIX?\n",
+                "-- out/shout/rust/values.txt --\nA1 SIX\n",
+                "-- out/shout/rust/values.txt --\nA1 SIX?\n",
                 1,
             )
             .replacen(
@@ -51,12 +51,12 @@ fn test_shared_corpus() {
             "edit b's section by hand, and change what echo prints",
         );
         let r = s.run("b", "pkg-b", false, &[]);
-        s.fails(&r, &["out/shout/values.txt differs"]);
+        s.fails(&r, &["out/shout/rust/values.txt differs"]);
         let r = s.update("pkg-a", &[]);
         s.passes(&r);
         let got = s.read(TWICE);
-        if !holds(&got, "-- out/echo/values.txt --\nA1 7\n")
-            || !holds(&got, "-- out/shout/values.txt --\nA1 SIX?\n")
+        if !holds(&got, "-- out/echo/rust/values.txt --\nA1 7\n")
+            || !holds(&got, "-- out/shout/rust/values.txt --\nA1 SIX?\n")
         {
             s.error(format!(
                 "a's update should write its own section and leave b's as edited:\n{}",
@@ -108,12 +108,12 @@ fn test_shared_corpus() {
 
         // One package's update puts another's section in its place, and never
         // changes its bytes.
-        let mut moved = text(ab.clone()).replacen("-- out/echo/values.txt --\nA1 7\n", "", 1)
-            + "-- out/echo/values.txt --\nA1 7\n";
-        moved = moved.replacen("-- out/shout/values.txt --\nA1 SIX\n", "", 1);
+        let mut moved = text(ab.clone()).replacen("-- out/echo/rust/values.txt --\nA1 7\n", "", 1)
+            + "-- out/echo/rust/values.txt --\nA1 7\n";
+        moved = moved.replacen("-- out/shout/rust/values.txt --\nA1 SIX\n", "", 1);
         moved = moved.replacen(
             "-- out/echo/",
-            "-- out/shout/values.txt --\nA1 SIX\n-- out/echo/",
+            "-- out/shout/rust/values.txt --\nA1 SIX\n-- out/echo/",
             1,
         );
         s.write(TWICE, moved.as_bytes(), "move b's section before a's");
@@ -146,12 +146,12 @@ fn test_update_rereads() {
             "in/note/text",
             "comment",
             "flaws",
-            "gaps\nformat A1 prints as =6. Waits on sheets#8.",
+            "gaps\nformat/rust A1 prints as =6. Waits on sheets#8.",
         ] {
             let section = edit.split_once('\n').map_or(edit, |(a, _)| a);
             let archive = format!("{bare}-- in/do/edit --\n{edit}\n").replacen(
                 "-- in/do/out/",
-                "-- in/note/text --\nA note.\n-- flaws --\ncircular\n-- gaps --\nshout A1 is SIX. Waits on sheets#14.\n-- in/do/out/",
+                "-- in/note/text --\nA note.\n-- flaws --\ncircular\n-- gaps --\nshout/rust A1 is SIX. Waits on sheets#14.\n-- in/do/out/",
                 1,
             );
             s.write(
@@ -181,7 +181,7 @@ fn test_update_rereads() {
         s.write(
             TWICE,
             format!(
-                "{bare}-- in/do/edit --\nout/shout/values.txt\n-- out/shout/values.txt --\nA1 SIX\n"
+                "{bare}-- in/do/edit --\nout/shout/rust/values.txt\n-- out/shout/rust/values.txt --\nA1 SIX\n"
             )
             .as_bytes(),
             "echo's run adds a line to b's section",
@@ -190,8 +190,8 @@ fn test_update_rereads() {
         s.passes(&r);
         s.cat(TWICE);
         let got = s.read(TWICE);
-        if !holds(&got, "-- out/echo/values.txt --\nA1 6\n")
-            || !holds(&got, "-- out/shout/values.txt --\nA1 SIX\nedited\n")
+        if !holds(&got, "-- out/echo/rust/values.txt --\nA1 6\n")
+            || !holds(&got, "-- out/shout/rust/values.txt --\nA1 SIX\nedited\n")
         {
             s.error(format!(
                 "the update should write a's section, and keep b's as edited:\n{}",

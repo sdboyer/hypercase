@@ -8,9 +8,10 @@ use std::fmt;
 use jenny::quote::quote_bytes;
 
 use super::{
-    CheckedArchive, FLAWS, GAPS, InputId, InputKind, PERTURBATION, PROPERTIES, Problem, VARIANT,
-    parse_input, split_input,
+    CheckedArchive, FLAWS, GAPS, InputId, InputKind, PERTURBATION, PROPERTIES, Problem, TestId,
+    VARIANT, parse_input, parse_test_id, split_input,
 };
+use crate::toolchain::LANG;
 
 /// The naming rule in words, as a literal, so that [`Name::new`]'s
 /// compile-time refusal can say it.
@@ -309,21 +310,21 @@ fn problem(section: &str, line: usize, msg: String) -> Problem {
 /// base's hand-written variants share the base's gap in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Gap {
-    /// The perturbation whose variant is the input of the case the line
+    /// The perturbation's variant that is the input of the case the line
     /// marks, for a line of the base's gaps that starts
-    /// `perturbation/<name>`. It is "" for a line that marks a case of the
-    /// section's own input.
-    pub perturbation: String,
+    /// `perturbation/<name>/<lang>`. It is the base, [`InputId::BASE`], for
+    /// a line that marks a case of the section's own input.
+    pub perturbation: InputId,
     /// The line is one of the base's gaps that starts `variant/*`: it marks
     /// each hand-written variant's case of its test whose failure file is
     /// the base's case's, byte for byte, where the variant's own gaps don't
     /// mark the case.
     pub variants: bool,
     /// The test whose case the line marks.
-    pub test: String,
+    pub test: TestId,
     /// What is right, and the issue it waits on: the line's bytes after
-    /// the test's name and its space, which need not be UTF-8, as a Go
-    /// string's needn't.
+    /// the test and its space, which need not be UTF-8, as a Go string's
+    /// needn't.
     pub text: Vec<u8>,
     /// The line's number in the section.
     pub line: usize,
@@ -333,43 +334,35 @@ pub struct Gap {
 
 /// What starts a line of the base's gaps that marks the case of its test
 /// in each hand-written variant that shares the base's gap, after which
-/// one space, the test's name, one space and the text follow. Go:
-/// VariantsMark.
+/// one space, the test, one space and the text follow. Go: VariantsMark.
 pub const VARIANTS_MARK: &str = "variant/*";
 
 impl Gap {
     /// The case the line marks, in a message: the test, after
-    /// `perturbation/<name>` for a case of a perturbation's variant, or
-    /// after `variant/*` for the cases of the hand-written variants that
-    /// share the base's gap.
+    /// `perturbation/<name>/<lang>` for a case of a perturbation's variant,
+    /// or after `variant/*` for the cases of the hand-written variants that
+    /// share the base's gap. Go: Gap.Case.
     pub fn case(&self) -> String {
-        case(&self.perturbation, self.variants, self.test.as_bytes())
+        if !self.perturbation.is_base() {
+            return format!("{} {}", self.perturbation, self.test);
+        }
+        if self.variants {
+            return format!("{VARIANTS_MARK} {}", self.test);
+        }
+        self.test.to_string()
     }
 }
 
-/// Go: Gap.Case, of a line's perturbation and test as written.
-fn case(perturbation: &str, variants: bool, test: &[u8]) -> String {
-    if !perturbation.is_empty() {
-        return format!(
-            "{} {}",
-            InputId::perturbation(perturbation),
-            line_string(test)
-        );
-    }
-    if variants {
-        return format!("{VARIANTS_MARK} {}", line_string(test));
-    }
-    line_string(test)
-}
-
-/// Parses the base's gaps section. Each line is a test's name, one space,
-/// then the text, to the end of the line; a line that marks a case of a
-/// perturbation's variant starts with `perturbation/<name>` and one space,
-/// and one that marks the cases of the hand-written variants that share
-/// the base's gap starts with `variant/*` and one space. Text that is
-/// empty or starts with a space, a blank line, two lines for one case, a
-/// `variant/*` line for a test whose base's case no line marks, and an
-/// empty section are each a problem of form.
+/// Parses the base's gaps section. Each line is a test, written
+/// `<name>/<lang>` as [`parse_test_id`] takes it, one space, then the text,
+/// to the end of the line; a line that marks a case of a perturbation's
+/// variant starts with `perturbation/<name>/<lang>` and one space, and
+/// names a test in that language, and one that marks the cases of the
+/// hand-written variants that share the base's gap starts with `variant/*`
+/// and one space. Text that is empty or starts with a space, a blank line,
+/// two lines for one case, a perturbation's line that names a test of
+/// another language, a `variant/*` line for a test whose base's case no
+/// line marks, and an empty section are each a problem of form.
 pub fn parse_gaps(data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
     parse_gaps_in(GAPS, data)
 }
@@ -393,7 +386,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
     let mut ps = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
     // The tests the base's own lines name.
-    let mut named: HashSet<Vec<u8>> = HashSet::new();
+    let mut named: HashSet<TestId> = HashSet::new();
     let ls = lines(data);
     if ls.is_empty() {
         return (
@@ -410,8 +403,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
         let (head, mut text) = cut_space(l);
         // A head under perturbation/ names a perturbation's variant by its
         // input's name, and one under variant/ is variant/*; any other is
-        // the test's name, the bare words variant and perturbation among
-        // them.
+        // the test, the bare words variant and perturbation among them.
         // The head's bytes need not be UTF-8; the replacement characters of
         // the lossy string make no slash and no input's kind, and its name
         // only words a message.
@@ -423,14 +415,32 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
             id.kind() == Some(InputKind::Perturbation) && head != PERTURBATION.as_bytes();
         let under_variant = id.kind() == Some(InputKind::Variant) && head != VARIANT.as_bytes();
         let is_variants = head == VARIANTS_MARK.as_bytes();
-        let mut test = head;
+        let mut written = head;
         if is_perturbation || is_variants {
-            (test, text) = cut_space(text);
+            (written, text) = cut_space(text);
         }
-        let tr = if is_perturbation { id.name() } else { "" };
-        let g_case = case(tr, is_variants, test);
-        if base && !is_perturbation && !under_variant && valid_name_bytes(test) {
-            named.insert(test.to_vec());
+        // A test that isn't UTF-8 is none.
+        let test = std::str::from_utf8(written)
+            .ok()
+            .and_then(|w| parse_test_id(w).ok());
+        let g = Gap {
+            perturbation: if is_perturbation {
+                id.clone()
+            } else {
+                InputId::BASE
+            },
+            variants: is_variants,
+            test: test.clone().unwrap_or_default(),
+            text: text.to_vec(),
+            line: n,
+            raw: l.to_vec(),
+        };
+        if base
+            && !is_perturbation
+            && !under_variant
+            && let Some(test) = &test
+        {
+            named.insert(test.clone());
         }
         if l.is_empty() {
             ps.push(problem(section, n, "the line is blank".to_owned()));
@@ -457,7 +467,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                 section,
                 n,
                 format!(
-                    "the line starts with {}, which is not perturbation/<name> for a perturbation's name",
+                    "the line starts with {}, which is not perturbation/<name>/<lang> for a perturbation's name and the language of the hypercase that made its variant",
                     quote_bytes(head)
                 ),
             ));
@@ -470,14 +480,26 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                     quote_bytes(head)
                 ),
             ));
-        } else if !valid_name_bytes(test) {
+        } else if test.is_none() {
             ps.push(problem(
                 section,
                 n,
                 format!(
-                    "the line {} {}, which is not a test's name",
+                    "the line {} {}, which is not a test: one is written <name>/<lang>, a test's name and the language of the hypercase that runs it, as evaluate/{}",
                     gap_lead(is_perturbation || is_variants, head),
-                    quote_bytes(test)
+                    quote_bytes(written),
+                    LANG.rust
+                ),
+            ));
+        } else if is_perturbation && g.test.lang() != id.lang() {
+            ps.push(problem(
+                section,
+                n,
+                format!(
+                    "the line names {}, then {}, a test of another language: the hypercase that makes a perturbation's variant runs its cases, so the test is {}",
+                    line_string(head),
+                    g.test,
+                    TestId::new(g.test.name(), id.lang())
                 ),
             ));
         } else if text.is_empty() {
@@ -485,39 +507,33 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                 section,
                 n,
                 format!(
-                    "the line names {g_case} and has no text: say what is right, and the issue it waits on"
+                    "the line names {} and has no text: say what is right, and the issue it waits on",
+                    g.case()
                 ),
             ));
         } else if text[0] == b' ' {
             ps.push(problem(
                 section,
                 n,
-                "the test's name is followed by more than one space".to_owned(),
+                "the test is followed by more than one space".to_owned(),
             ));
-        } else if let Some(&first) = seen.get(&g_case) {
+        } else if let Some(&first) = seen.get(&g.case()) {
             let msg = if is_variants {
-                format!("lines {first} and {n} are both {g_case}")
+                format!("lines {first} and {n} are both {}", g.case())
             } else {
-                format!("lines {first} and {n} both mark the case of {g_case}")
+                format!("lines {first} and {n} both mark the case of {}", g.case())
             };
             ps.push(problem(section, n, msg));
         } else {
-            seen.insert(g_case, n);
-            gaps.push(Gap {
-                perturbation: tr.to_owned(),
-                variants: is_variants,
-                test: line_string(test),
-                text: text.to_vec(),
-                line: n,
-                raw: l.to_vec(),
-            });
+            seen.insert(g.case(), n);
+            gaps.push(g);
         }
     }
     // A variant/* line matches the base's failure, so it needs the base's
     // own line for its test, wherever that line is, and whatever problems
     // that line has of its own.
     for g in &gaps {
-        if g.variants && !named.contains(g.test.as_bytes()) {
+        if g.variants && !named.contains(&g.test) {
             ps.push(problem(
                 section,
                 g.line,

@@ -5,140 +5,140 @@ A1 and B1 refer to each other.
 =A1
 -- flaws --
 circular
--- out/calc/error.txt --
+-- out/calc/rust/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/calc/inputs --
+-- out/calc/rust/inputs --
 error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
--- out/calc/outcome --
+-- out/calc/rust/outcome --
 passed
 codes S201
 reads circular
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/rust/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/inputs --
+-- out/format/rust/inputs --
 formulas.txt
   in/sheet/A1
   in/sheet/B1
--- out/format/outcome --
+-- out/format/rust/outcome --
 passed
--- out/parse/inputs --
+-- out/parse/rust/inputs --
 parsed.txt
   in/sheet/A1
   in/sheet/B1
--- out/parse/outcome --
+-- out/parse/rust/outcome --
 passed
--- out/parse/parsed.txt --
+-- out/parse/rust/parsed.txt --
 A1 =B1
 B1 =A1
--- out/resolve/error.txt --
+-- out/resolve/rust/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/resolve/inputs --
+-- out/resolve/rust/inputs --
 error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
--- out/resolve/outcome --
+-- out/resolve/rust/outcome --
 passed
 codes S201
 reads circular
--- perturbation/looped/in/sheet/A1 --
+-- perturbation/looped/rust/in/sheet/A1 --
 =A1
--- perturbation/looped/out/calc/error.txt --
+-- perturbation/looped/rust/out/calc/rust/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/calc/inputs --
+-- perturbation/looped/rust/out/calc/rust/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/calc/outcome --
+  perturbation/looped/rust/in/sheet/A1:1-1
+-- perturbation/looped/rust/out/calc/rust/outcome --
 passed
 codes S201
 reads circular
--- perturbation/looped/out/evaluate/outcome --
+-- perturbation/looped/rust/out/evaluate/rust/outcome --
 stopped resolve
--- perturbation/looped/out/format/formulas.txt --
+-- perturbation/looped/rust/out/format/rust/formulas.txt --
 A1 =A1
 B1 =A1
--- perturbation/looped/out/format/inputs --
+-- perturbation/looped/rust/out/format/rust/inputs --
 formulas.txt
   in/sheet/B1
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/out/format/outcome --
+  perturbation/looped/rust/in/sheet/A1
+-- perturbation/looped/rust/out/format/rust/outcome --
 passed
--- perturbation/looped/out/parse/inputs --
+-- perturbation/looped/rust/out/parse/rust/inputs --
 parsed.txt
   in/sheet/B1
-  perturbation/looped/in/sheet/A1
--- perturbation/looped/out/parse/outcome --
+  perturbation/looped/rust/in/sheet/A1
+-- perturbation/looped/rust/out/parse/rust/outcome --
 passed
--- perturbation/looped/out/parse/parsed.txt --
+-- perturbation/looped/rust/out/parse/rust/parsed.txt --
 A1 =A1
 B1 =A1
--- perturbation/looped/out/resolve/error.txt --
+-- perturbation/looped/rust/out/resolve/rust/error.txt --
 A1 -> A1: cycle
   sheet/A1:1: =A1
--- perturbation/looped/out/resolve/inputs --
+-- perturbation/looped/rust/out/resolve/rust/inputs --
 error.txt
-  perturbation/looped/in/sheet/A1:1-1
--- perturbation/looped/out/resolve/outcome --
+  perturbation/looped/rust/in/sheet/A1:1-1
+-- perturbation/looped/rust/out/resolve/rust/outcome --
 passed
 codes S201
 reads circular
--- perturbation/renamed/in/sheet/A2 --
+-- perturbation/renamed/rust/in/sheet/A2 --
 =B2
--- perturbation/renamed/in/sheet/B2 --
+-- perturbation/renamed/rust/in/sheet/B2 --
 =A2
--- perturbation/renamed/delete --
+-- perturbation/renamed/rust/delete --
 sheet/A1
 sheet/B1
--- perturbation/renamed/out/calc/error.txt --
+-- perturbation/renamed/rust/out/calc/rust/error.txt --
 A2 -> B2 -> A2: cycle
   sheet/A2:1: =B2
   sheet/B2:1: =A2
--- perturbation/renamed/out/calc/inputs --
+-- perturbation/renamed/rust/out/calc/rust/inputs --
 error.txt
-  perturbation/renamed/in/sheet/A2:1-1
-  perturbation/renamed/in/sheet/B2:1-1
--- perturbation/renamed/out/calc/outcome --
+  perturbation/renamed/rust/in/sheet/A2:1-1
+  perturbation/renamed/rust/in/sheet/B2:1-1
+-- perturbation/renamed/rust/out/calc/rust/outcome --
 passed
 codes S201
 reads circular
--- perturbation/renamed/out/evaluate/outcome --
+-- perturbation/renamed/rust/out/evaluate/rust/outcome --
 stopped resolve
--- perturbation/renamed/out/format/formulas.txt --
+-- perturbation/renamed/rust/out/format/rust/formulas.txt --
 A2 =B2
 B2 =A2
--- perturbation/renamed/out/format/inputs --
+-- perturbation/renamed/rust/out/format/rust/inputs --
 formulas.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
--- perturbation/renamed/out/format/outcome --
+  perturbation/renamed/rust/in/sheet/A2
+  perturbation/renamed/rust/in/sheet/B2
+-- perturbation/renamed/rust/out/format/rust/outcome --
 passed
--- perturbation/renamed/out/parse/inputs --
+-- perturbation/renamed/rust/out/parse/rust/inputs --
 parsed.txt
-  perturbation/renamed/in/sheet/A2
-  perturbation/renamed/in/sheet/B2
--- perturbation/renamed/out/parse/outcome --
+  perturbation/renamed/rust/in/sheet/A2
+  perturbation/renamed/rust/in/sheet/B2
+-- perturbation/renamed/rust/out/parse/rust/outcome --
 passed
--- perturbation/renamed/out/parse/parsed.txt --
+-- perturbation/renamed/rust/out/parse/rust/parsed.txt --
 A2 =B2
 B2 =A2
--- perturbation/renamed/out/resolve/error.txt --
+-- perturbation/renamed/rust/out/resolve/rust/error.txt --
 A2 -> B2 -> A2: cycle
   sheet/A2:1: =B2
   sheet/B2:1: =A2
--- perturbation/renamed/out/resolve/inputs --
+-- perturbation/renamed/rust/out/resolve/rust/inputs --
 error.txt
-  perturbation/renamed/in/sheet/A2:1-1
-  perturbation/renamed/in/sheet/B2:1-1
--- perturbation/renamed/out/resolve/outcome --
+  perturbation/renamed/rust/in/sheet/A2:1-1
+  perturbation/renamed/rust/in/sheet/B2:1-1
+-- perturbation/renamed/rust/out/resolve/rust/outcome --
 passed
 codes S201
 reads circular

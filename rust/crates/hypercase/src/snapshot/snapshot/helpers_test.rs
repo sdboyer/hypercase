@@ -19,6 +19,7 @@ use crate::internal::registry::{self, Registry};
 use crate::internal::testutil::{TempDir, must_root};
 use crate::internal::txtar;
 use crate::root::{self, Corpus};
+use crate::toolchain::LANG;
 
 /// The tests' update variable, which none of them sets but
 /// test_create_during_update and test_rewrite_during_update, each in a
@@ -131,6 +132,7 @@ pub(super) fn write_registry(pkg: &str, rel: &str) {
     write_registry_of(
         pkg,
         &Registry {
+            lang: LANG.rust.to_owned(),
             corpus_root: must_root(rel),
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),

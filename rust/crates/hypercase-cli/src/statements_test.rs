@@ -3,13 +3,14 @@
 
 use std::collections::BTreeMap;
 
+use hypercase::archive::{InputId, TestId};
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{
     Converter, INPUTS_ALL, INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, Output, Path, Registry,
     Suite,
 };
 use hypercase::internal::revmap::File;
-use hypercase::toolchain::MANIFEST;
+use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::fixture_test::strings;
 use crate::inputs_test::{case_of, file_map, lines};
@@ -124,17 +125,21 @@ fn test_page_statements() {
             if s == INPUTS_POSITIONS {
                 continue; // a product file never takes its ranges from Positions
             }
+            let product = format!("sheet/{s}-*");
             converter
                 .product_files
-                .push(output(&format!("sheet/{s}-*"), "A product file.", s));
+                .push(output(&product, "A product file.", s));
             wants.push(Want {
                 corpus: "csv",
                 test: converter.name.clone(),
-                pattern: format!("via/{}/sheet/{s}-*", converter.name),
+                pattern: InputId::BASE
+                    .via(&TestId::new(&converter.name, LANG.go), &product)
+                    .to_string(),
                 sentence: statement_sentence(s, supplied),
             });
         }
         let reg = Registry {
+            lang: LANG.go.to_owned(),
             update_var: "M_UPDATE_GOLDEN".to_owned(),
             corpus_root: must_root("."),
             root_package: supplied,
@@ -151,6 +156,7 @@ fn test_page_statements() {
     // records Positions supplied.
     let moved = |positions: bool, outputs: Vec<Output>| {
         marshal(&Registry {
+            lang: LANG.go.to_owned(),
             update_var: "M_UPDATE_GOLDEN".to_owned(),
             corpus_root: must_root("."),
             positions,
@@ -204,7 +210,11 @@ fn test_page_statements() {
             "</section>",
         );
         let item = section(
-            section(desc, &format!("<dt>{}</dt>", w.test), "</dd>"),
+            section(
+                desc,
+                &format!("<dt>{}</dt>", TestId::new(&w.test, LANG.go)),
+                "</dd>",
+            ),
             &format!("<li><code>{}</code>", w.pattern),
             "</li>",
         );
@@ -368,13 +378,13 @@ fn test_input_lines_kept() {
             (
                 "testdata/csv/product.txtar".to_owned(),
                 format!(
-                    "A CSV.\n-- in/csv/data --\na\n{}-- via/import/sheet/A1 --\n{v}",
+                    "A CSV.\n-- in/csv/data --\na\n{}-- via/import/go/sheet/A1 --\n{v}",
                     case_of(
                         "",
                         "import",
                         "passed",
                         &[],
-                        &[file_map("via/import/sheet/A1", vec![])]
+                        &[file_map("via/import/go/sheet/A1", vec![])]
                     )
                 ),
             ),
@@ -418,7 +428,7 @@ fn test_input_lines_kept() {
         "product import's change",
         change(&page, "csv/product", "import"),
         &[&format!(
-            "<p class=\"map\">At <span class=\"rev\">{}</span>: no ranges.</p>\n{at}via/import/sheet/A1&#39;s declaration states no source of ranges{TAIL}",
+            "<p class=\"map\">At <span class=\"rev\">{}</span>: no ranges.</p>\n{at}via/import/go/sheet/A1&#39;s declaration states no source of ranges{TAIL}",
             c[1]
         )],
     );

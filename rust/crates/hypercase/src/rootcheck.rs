@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use jenny::quote::quote;
 
 use crate::archive::{
-    self, FLAWS, GAPS, Gap, InputId, InputKind, Member, NAME_RULE, OUT, PROPERTIES, Statement, VIA,
-    parse_member, valid_name,
+    self, FLAWS, GAPS, Gap, InputId, InputKind, Member, NAME_RULE, OUT, PERTURBATION, PROPERTIES,
+    Statement, TestId, VARIANT, VIA, parse_member, valid_name,
 };
 use crate::harness::NodeRun;
 use crate::internal::{cases, osfs, registry, walk};
@@ -45,9 +45,9 @@ impl Runner {
         // converter → the packages that own it
         let mut converter_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // corpus → the tests over it
-        let mut claimed: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut claimed: BTreeMap<String, BTreeSet<TestId>> = BTreeMap::new();
         // corpus → the file converters whose tests are over it
-        let mut products: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut products: BTreeMap<String, BTreeSet<TestId>> = BTreeMap::new();
         // converter → the packages that only use it
         let mut used_pkgs: BTreeMap<String, Vec<String>> = BTreeMap::new();
         // the corpus types' directories, and the suites' Corpus
@@ -72,15 +72,18 @@ impl Runner {
         let mut converter_entries: BTreeMap<String, Vec<ConverterEntry>> = BTreeMap::new();
         // directory → the perturbations its corpus types list
         let mut perturbations: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        // directory → the perturbations' variants, one per perturbation its
+        // corpus types list in each language
+        let mut variants: BTreeMap<String, BTreeSet<InputId>> = BTreeMap::new();
         // perturbation → the packages that own it
         let mut tr_pkgs: BTreeMap<TrKey, Vec<String>> = BTreeMap::new();
         let mut root_pkgs = Vec::new();
-        let mut claim = |name: &str, corpora: &[String]| {
+        let mut claim = |test: TestId, corpora: &[String]| {
             for corpus in corpora {
                 claimed
                     .entry(corpus.clone())
                     .or_default()
-                    .insert(name.to_owned());
+                    .insert(test.clone());
             }
         };
         for g in &regs {
@@ -107,7 +110,7 @@ impl Runner {
                 }
             }
             for s in &g.reg.suites {
-                claim(&s.name, &s.corpora);
+                claim(TestId::new(&s.name, &g.reg.lang), &s.corpora);
                 suite_pkgs
                     .entry(s.name.clone())
                     .or_default()
@@ -128,13 +131,13 @@ impl Runner {
                         .push(g.pkg.clone());
                     continue;
                 }
-                claim(&l.name, &l.corpora);
+                claim(TestId::new(&l.name, &g.reg.lang), &l.corpora);
                 if l.file {
                     for corpus in &l.corpora {
                         products
                             .entry(corpus.clone())
                             .or_default()
-                            .insert(l.name.clone());
+                            .insert(TestId::new(&l.name, &g.reg.lang));
                     }
                 }
                 converter_pkgs
@@ -144,8 +147,10 @@ impl Runner {
             }
             for ct in &g.reg.types {
                 let listed = perturbations.entry(ct.dir.clone()).or_default();
+                let made = variants.entry(ct.dir.clone()).or_default();
                 for tr in &ct.perturbations {
                     listed.insert(tr.name.clone());
+                    made.insert(InputId::perturbation(&tr.name, &g.reg.lang));
                     if !tr.owned {
                         continue;
                     }
@@ -457,7 +462,8 @@ impl Runner {
             .filter(|(_, s)| s.len() > 1)
             .map(|(name, _)| name)
             .collect();
-        let (no_names, no_converters) = (BTreeSet::new(), BTreeMap::new());
+        let (no_tests, no_variants, no_converters) =
+            (BTreeSet::new(), BTreeSet::new(), BTreeMap::new());
         for (corpus, inputs) in &archives {
             for input in inputs {
                 self.check_archive(
@@ -465,11 +471,11 @@ impl Runner {
                     &self.abs(&input.path),
                     &ArchiveContext {
                         corpus,
-                        tests: claimed.get(corpus).unwrap_or(&no_names),
-                        products: products.get(corpus).unwrap_or(&no_names),
+                        tests: claimed.get(corpus).unwrap_or(&no_tests),
+                        products: products.get(corpus).unwrap_or(&no_tests),
                         file_converters: file_converters.get(corpus).unwrap_or(&no_converters),
                         disputed: &disputed,
-                        perturbations: perturbations.get(corpus).unwrap_or(&no_names),
+                        variants: variants.get(corpus).unwrap_or(&no_variants),
                         flaws: &flaws,
                         properties: &properties,
                     },
@@ -776,19 +782,21 @@ pub(crate) fn type_entry(ct: &registry::Type) -> String {
 /// checkArchive's parameters but the archive's path.
 struct ArchiveContext<'a> {
     corpus: &'a str,
-    /// The tests over the corpus.
-    tests: &'a BTreeSet<String>,
+    /// The tests over the corpus, each in the language of the registry
+    /// that records it.
+    tests: &'a BTreeSet<TestId>,
     /// The file converters among `tests` that a registry owns, in a package
     /// with tests or not.
-    products: &'a BTreeSet<String>,
+    products: &'a BTreeSet<TestId>,
     /// What the registries say of the tests over the corpus as strip
     /// reads them (see [`registry::file_converters`]).
-    file_converters: &'a BTreeMap<String, bool>,
-    /// The converters whose entries in the registries differ on whether
-    /// they are file converters.
+    file_converters: &'a BTreeMap<TestId, bool>,
+    /// The converters, by name, whose entries in the registries differ on
+    /// whether they are file converters.
     disputed: &'a BTreeSet<&'a str>,
-    /// The corpus type's perturbations.
-    perturbations: &'a BTreeSet<String>,
+    /// The variants of the corpus type's perturbations, one per
+    /// perturbation in the language of each registry that lists it.
+    variants: &'a BTreeSet<InputId>,
     /// Whether a registry lists a flaw of the name.
     flaws: &'a dyn Fn(&str) -> bool,
     /// Whether a registry lists a property of the name.
@@ -813,25 +821,32 @@ struct Claim {
     converter: String,
 }
 
-/// A claim of the sections of the test named test, of which `fact` says why
-/// no registry claims them, and `register` what to do if one should. A name
-/// that breaks the naming rule, by [`valid_name`], no test or converter can
-/// have, and hypercase strip refuses it as --test, so such a claim has no
+/// A claim of the sections of `test`, of which `fact` says why no registry
+/// claims them, and `register` what to do if one should. A test
+/// [`parse_test_id`](archive::parse_test_id) refuses no test or converter
+/// can be, and hypercase strip refuses it as --test, so such a claim has no
 /// register and no strip. Go: checkArchive's testClaim.
 fn test_claim(
     what: String,
     fact: String,
     register: &str,
-    test: &str,
+    test: &TestId,
     whose: String,
     converter: &str,
 ) -> Claim {
-    if !valid_name(test) {
+    if !test.valid() {
+        let mut why = format!("the name breaks the naming rule: {NAME_RULE}");
+        // The archive's check refuses a language that breaks the naming
+        // rule, so a name the rule accepts is a reserved one.
+        if valid_name(test.name()) {
+            why = format!(
+                "the name {} is reserved: an input's subtests name its variants {VARIANT}/<name> and {PERTURBATION}/<name>/<lang>",
+                test.name()
+            );
+        }
         return Claim {
             what,
-            why: format!(
-                "{fact}, and none can, since the name breaks the naming rule: {NAME_RULE}"
-            ),
+            why: format!("{fact}, and none can, since {why}"),
             strip: String::new(),
             whose,
             converter: converter.to_owned(),
@@ -912,16 +927,21 @@ impl Runner {
         };
         let marked = |t: &mut NodeRun<'_>, section: &str, gaps: &[Gap]| {
             for g in gaps {
-                if !g.perturbation.is_empty() && !cx.perturbations.contains(&g.perturbation) {
+                if !g.perturbation.is_base() && !cx.variants.contains(&g.perturbation) {
                     t.error(format_args!(
-                        "{rel}: {section}, line {}, names {}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
+                        "{rel}: {section}, line {}, names {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}.\nList the perturbation, or remove the line.",
                         g.line,
-                        InputId::perturbation(&g.perturbation)
+                        g.perturbation,
+                        g.perturbation.lang(),
+                        g.perturbation.name()
                     ));
                 } else if !cx.tests.contains(&g.test) {
                     t.error(format_args!(
-                        "{rel}: {section}, line {}, names {}, and no registry has a test of that name over the corpus {corpus}.\nRegister the test, or remove the line.",
-                        g.line, g.test
+                        "{rel}: {section}, line {}, names {}, and no {} registry has a test named {} over the corpus {corpus}.\nRegister the test, or remove the line.",
+                        g.line,
+                        g.test,
+                        g.test.lang(),
+                        g.test.name()
                     ));
                 }
             }
@@ -955,18 +975,18 @@ impl Runner {
             // The archive's check passed, so every section's name parses.
             let m = parse_member(&s.name).expect("a checked archive's section names parse");
             let input = m.input();
-            if input.kind() == Some(InputKind::Perturbation)
-                && !cx.perturbations.contains(input.name())
-            {
-                let name = input.name();
-                // archive::check refuses a perturbation's name that breaks the
-                // naming rule, so strip takes this one as --perturbation.
+            if input.kind() == Some(InputKind::Perturbation) && !cx.variants.contains(input) {
+                // archive::check refuses a perturbation's name, or language,
+                // that breaks the naming rule, so strip takes this one as
+                // --perturbation.
                 let c = Claim {
                     what: input.to_string(),
                     why: format!(
-                        "no corpus type of testdata/{corpus}/ lists a perturbation named {name}.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations"
+                        "no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations",
+                        input.lang(),
+                        input.name()
                     ),
-                    strip: format!("--perturbation {name}"),
+                    strip: format!("--perturbation {}", input.name_and_lang()),
                     whose: format!("the sections under {}", input.prefix()),
                     converter: String::new(),
                 };
@@ -976,8 +996,12 @@ impl Runner {
             let test = m.test();
             if m.top() == OUT && !cx.tests.contains(test) {
                 let c = test_claim(
-                    test.to_owned(),
-                    format!("no test named {test} runs over the corpus {corpus}"),
+                    test.to_string(),
+                    format!(
+                        "no {} test named {} runs over the corpus {corpus}",
+                        test.lang(),
+                        test.name()
+                    ),
                     "If a test should write them, register the test",
                     test,
                     format!("{test}'s sections"),
@@ -985,15 +1009,20 @@ impl Runner {
                 );
                 add(c, &m);
             } else if m.top() == VIA && !cx.products.contains(test) {
-                // A claim of a converter's product sorts by via/<converter>.
+                // A claim of a converter's product sorts by
+                // via/<converter>/<lang>.
                 let what = InputId::BASE.via_dir(test);
                 let c = test_claim(
                     what.trim_end_matches('/').to_owned(),
-                    format!("no file converter named {test} runs over the corpus {corpus}"),
+                    format!(
+                        "no {} file converter named {} runs over the corpus {corpus}",
+                        test.lang(),
+                        test.name()
+                    ),
                     "If a file converter should write them, register it",
                     test,
                     format!("{test}'s sections"),
-                    test,
+                    test.name(),
                 );
                 add(c, &m);
             }
@@ -1066,7 +1095,7 @@ impl Runner {
 fn strip_keeps(
     marks: &BTreeMap<cases::Case, cases::Mark>,
     m: &Member,
-    file_converters: &BTreeMap<String, bool>,
+    file_converters: &BTreeMap<TestId, bool>,
 ) -> Option<String> {
     let c = cases::of(m)?;
     if !cases::part(m, file_converters) {

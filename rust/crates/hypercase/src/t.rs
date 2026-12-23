@@ -131,7 +131,7 @@ pub(crate) struct TFault {
 }
 
 /// One file a case's test wrote: its path under the test's directory,
-/// `out/<test>/`, and its bytes. Go: wrote.
+/// `out/<test>/<lang>/`, and its bytes. Go: wrote.
 pub(crate) struct Wrote {
     pub(crate) path: String,
     pub(crate) data: Vec<u8>,
@@ -189,7 +189,7 @@ impl T {
     }
 
     /// Writes a file of the case, at a slash path under the test's
-    /// directory, `out/<test>/`. The test's outputs declare it, and an
+    /// directory, `out/<test>/<lang>/`. The test's outputs declare it, and an
     /// update writes it as the case's golden. A converter writes its files
     /// as a suite's test does, a rendering of its product among them: they
     /// are its own case's, and never part of its product, which is what its

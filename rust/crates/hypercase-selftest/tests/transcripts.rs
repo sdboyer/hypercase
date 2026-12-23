@@ -7,6 +7,7 @@
 
 use std::fs;
 
+use hypercase::archive;
 use hypercase_selftest::go_tree;
 use hypercase_selftest::rewrite::RULES;
 use hypercase_selftest::transcript::{self, GoRun, Step, Transcript};
@@ -69,9 +70,7 @@ enum Kind {
 
 fn kind(parent: Kind, seg: &str) -> Option<Kind> {
     let plain = !seg.contains('/');
-    let variant = seg.split_once('/').is_some_and(|(k, n)| {
-        (k == "variant" || k == "perturbation") && !n.is_empty() && !n.contains('/')
-    });
+    let variant = archive::parse_input(seg).is_ok_and(|id| !id.is_base());
     match parent {
         Kind::Root if seg == "checks" => Some(Kind::Checks),
         Kind::Root if plain => Some(Kind::Corpus),
@@ -84,7 +83,6 @@ fn kind(parent: Kind, seg: &str) -> Option<Kind> {
 }
 
 #[test]
-#[ignore = "catch-up: C9"]
 fn every_run_names_its_tests_as_the_harness_does() {
     let mut bad = Vec::new();
     let mut seen = Vec::new();

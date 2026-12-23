@@ -6,10 +6,11 @@ use std::collections::BTreeMap;
 use super::super::load::{CaseKey, Found, InputKey, Snapshot, load};
 use super::super::{Inputs, Map, Segment, Text, describe, new_linker};
 use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
-use crate::archive::View;
+use crate::archive::{TestId, View};
 use crate::internal::diff;
 use crate::internal::registry::{self, INPUTS_ALL, IssueLink, Output, Path, Registry, Suite, Type};
 use crate::internal::root::CorpusRoot;
+use crate::toolchain::LANG;
 
 /// Go: TestChangeClosedGap. A changed case that a gap marks at A, and that
 /// no gap marks at B, whose outcome there says passed, shows A's gap as the
@@ -19,15 +20,15 @@ use crate::internal::root::CorpusRoot;
 fn test_change_closed_gap() {
     let a = closing_at(
         "a",
-        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse A negative number is valid. Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n",
+        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse/go A negative number is valid. Waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n",
     );
     let b = closing_at(
         "b",
-        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n",
+        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n",
     );
     let marked = CaseKey {
         c: InputKey::base("sheet", "negative"),
-        test: "parse".to_owned(),
+        test: TestId::new("parse", LANG.go),
     };
     assert!(
         a.gaps.len() == 1 && a.gaps.contains_key(&marked),
@@ -44,7 +45,8 @@ fn test_change_closed_gap() {
     let want = vec![Change {
         rank: Rank::OutcomeChanged,
         input: "sheet/negative".to_owned(),
-        test: "parse".to_owned(),
+        test: "parse/go".to_owned(),
+        test_id: TestId::new("parse", LANG.go),
         before: b"failed; codes S101".to_vec(),
         after: b"passed".to_vec(),
         files: vec![FileChange {
@@ -89,34 +91,34 @@ fn test_change_closed_gap() {
 fn test_change_no_closed_gap() {
     const HEAD: &str = "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n";
     let failed_a = format!(
-        "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
+        "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n"
     );
     for (name, a, b) in [
         (
             "the line reworded, the case passing",
             failed_a.clone(),
             format!(
-                "{HEAD}-- gaps --\nparse Still waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"
+                "{HEAD}-- gaps --\nparse/go Still waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"
             ),
         ),
         (
             "the line reworded, the case failing",
             failed_a.clone(),
             format!(
-                "{HEAD}-- gaps --\nparse Still waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S102\n"
+                "{HEAD}-- gaps --\nparse/go Still waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S102\n"
             ),
         ),
         (
             "the line gone, the case failing",
             failed_a.clone(),
             format!(
-                "{HEAD}-- out/parse/error.txt --\nA1: no\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
+                "{HEAD}-- out/parse/go/error.txt --\nA1: no\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n"
             ),
         ),
         (
             "the line gone, the case panicking",
             failed_a.clone(),
-            format!("{HEAD}-- out/parse/inputs --\n-- out/parse/outcome --\npanicked\n"),
+            format!("{HEAD}-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npanicked\n"),
         ),
         (
             "the case gone",
@@ -126,21 +128,23 @@ fn test_change_no_closed_gap() {
         (
             "a line on a case where converting stopped",
             format!(
-                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/outcome --\nstopped import\n"
+                "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/outcome --\nstopped import\n"
             ),
-            format!("{HEAD}-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"),
+            format!("{HEAD}-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"),
         ),
         (
             "a line on a case whose test passed",
             format!(
-                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"
+                "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"
             ),
-            format!("{HEAD}-- out/parse/inputs --\n-- out/parse/outcome --\npassed\ncodes S1\n"),
+            format!(
+                "{HEAD}-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\ncodes S1\n"
+            ),
         ),
         (
             "a line on no case",
-            format!("{HEAD}-- gaps --\nparse Waits on sheets#3.\n"),
-            format!("{HEAD}-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"),
+            format!("{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n"),
+            format!("{HEAD}-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"),
         ),
     ] {
         let (a, b) = (closing_at("a", &a), closing_at("b", &b));
@@ -164,6 +168,7 @@ fn test_change_no_closed_gap() {
 /// with a test, parse, over it, and fails the test on a problem.
 fn closing_at(name: &str, negative: &str) -> Snapshot {
     let reg = Registry {
+        lang: LANG.go.to_owned(),
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
             url: "https://example.com/sheets/issues/$1".to_owned(),
@@ -240,6 +245,7 @@ fn test_describe_outputs_of_one_pattern() {
         let reg = registry::parse(
             &Registry {
                 corpus_root: CorpusRoot::workspace_root(),
+                lang: LANG.go.to_owned(),
                 types: vec![Type {
                     dir: "sheet".to_owned(),
                     description: "A sheet.".to_owned(),
@@ -318,14 +324,14 @@ fn test_change_gap_closed() {
     let a = closing_at(
         "a",
         &format!(
-            "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
+            "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n"
         ),
     );
     for (name, b, closed, misplaced) in [
         (
             "passing",
             format!(
-                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n"
+                "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n"
             ),
             true,
             false,
@@ -333,7 +339,7 @@ fn test_change_gap_closed() {
         (
             "stopped",
             format!(
-                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/outcome --\nstopped import\n"
+                "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/outcome --\nstopped import\n"
             ),
             false,
             true,
@@ -341,7 +347,7 @@ fn test_change_gap_closed() {
         (
             "skipped, no probe",
             format!(
-                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/inputs --\n-- out/parse/outcome --\nskipped no formulas\n"
+                "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\nskipped no formulas\n"
             ),
             false,
             false,
@@ -349,7 +355,7 @@ fn test_change_gap_closed() {
         (
             "failing",
             format!(
-                "{HEAD}-- gaps --\nparse Waits on sheets#3.\n-- out/parse/error.txt --\nA1: no\n-- out/parse/inputs --\nerror.txt\n-- out/parse/outcome --\nfailed\ncodes S101\n"
+                "{HEAD}-- gaps --\nparse/go Waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: no\n-- out/parse/go/inputs --\nerror.txt\n-- out/parse/go/outcome --\nfailed\ncodes S101\n"
             ),
             false,
             false,

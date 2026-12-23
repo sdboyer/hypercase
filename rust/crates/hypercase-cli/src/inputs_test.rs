@@ -3,16 +3,19 @@
 
 use std::collections::BTreeMap;
 
+use hypercase::archive::{OUTCOME_FILE, TestId, split_input};
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::revmap::{self, File, Range};
-use hypercase::toolchain::MANIFEST;
+use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::main_test::{WORKSPACE_MANIFEST, marshal, ok, revisions, with_tests};
 use crate::page_test::{change, holds, lacks, perturbation};
 use crate::ranks_test::product_registry;
+use crate::strip_test::go_test;
 
-/// A case's sections, under the input prefix given: its inputs file, with
-/// the maps given, its outcome, and its files. Go: caseOf.
+/// The sections of a case of the Go test named `test`, under the input
+/// prefix given: its inputs file, with the maps given, its outcome, and its
+/// files. Go: caseOf.
 pub(crate) fn case_of(
     prefix: &str,
     test: &str,
@@ -20,14 +23,16 @@ pub(crate) fn case_of(
     files: &[(&str, &str)],
     maps: &[File],
 ) -> String {
-    let dir = format!("-- {prefix}out/{test}/");
+    let (input, _) = split_input(prefix);
+    let id = TestId::new(test, LANG.go);
     let mut s = format!(
-        "{dir}{} --\n{}{dir}outcome --\n{outcome}\n",
-        revmap::NAME,
-        String::from_utf8(revmap::format(maps)).expect("UTF-8 paths")
+        "-- {} --\n{}-- {} --\n{outcome}\n",
+        input.out(&id, revmap::NAME),
+        String::from_utf8(revmap::format(maps)).expect("UTF-8 paths"),
+        input.out(&id, OUTCOME_FILE)
     );
     for (name, data) in files {
-        s += &format!("{dir}{name} --\n{data}");
+        s += &format!("-- {} --\n{data}", input.out(&id, name));
     }
     s
 }
@@ -206,28 +211,28 @@ fn test_input_lines() {
         (
             "owned",
             both(format!(
-                "An input.\n-- in/sheet/A1 --\n1\n{}-- perturbation/t/in/sheet/A1 --\n=A1\n{}",
+                "An input.\n-- in/sheet/A1 --\n1\n{}-- perturbation/t/go/in/sheet/A1 --\n=A1\n{}",
                 case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
                 case_of(
-                    "perturbation/t/",
+                    "perturbation/t/go/",
                     "calc",
                     "passed",
                     &out("V\n"),
-                    &[std(vec![lines("perturbation/t/in/sheet/A1", 0, 0)])]
+                    &[std(vec![lines("perturbation/t/go/in/sheet/A1", 0, 0)])]
                 )
             )),
         ),
         (
             "unowned",
             both(format!(
-                "An input.\n-- in/sheet/A1 --\n1\n{}-- perturbation/u/in/sheet/A1 --\n=A1\n{}",
+                "An input.\n-- in/sheet/A1 --\n1\n{}-- perturbation/u/go/in/sheet/A1 --\n=A1\n{}",
                 case_of("", "calc", "passed", &out("1\n"), &[std(vec![a1(0, 0)])]),
                 case_of(
-                    "perturbation/u/",
+                    "perturbation/u/go/",
                     "calc",
                     "passed",
                     &out("V\n"),
-                    &[std(vec![lines("perturbation/u/in/sheet/A1", 0, 0)])]
+                    &[std(vec![lines("perturbation/u/go/in/sheet/A1", 0, 0)])]
                 )
             )),
         ),
@@ -253,7 +258,7 @@ fn test_input_lines() {
     ];
     // A CSV's case past its import reads the product import makes.
     let csv = |prefix: &str, gap: &str| {
-        let via = format!("{prefix}via/import/sheet/A1");
+        let via = format!("{prefix}via/import/go/sheet/A1");
         format!(
             "-- {prefix}in/csv/data --\na\n{gap}{}-- {via} --\n4\n{}",
             case_of(
@@ -261,7 +266,7 @@ fn test_input_lines() {
                 "import",
                 "passed",
                 &[],
-                &[file_map("via/import/sheet/A1", vec![])]
+                &[file_map("via/import/go/sheet/A1", vec![])]
             ),
             case_of(
                 prefix,
@@ -279,7 +284,7 @@ fn test_input_lines() {
             "gapped",
             both(format!(
                 "A CSV.\n{}",
-                csv("", "-- gaps --\nimport Waits on sheets#4.\n")
+                csv("", "-- gaps --\nimport/go Waits on sheets#4.\n")
             )),
         ),
         (
@@ -289,7 +294,7 @@ fn test_input_lines() {
                 csv("", ""),
                 csv(
                     "variant/v/",
-                    "-- variant/v/gaps --\nimport Waits on sheets#4.\n"
+                    "-- variant/v/gaps --\nimport/go Waits on sheets#4.\n"
                 )
             )),
         ),
@@ -306,8 +311,11 @@ fn test_input_lines() {
             "tgapped",
             both(format!(
                 "A CSV.\n{}{}",
-                csv("", "-- gaps --\nperturbation/t import Waits on sheets#4.\n"),
-                csv("perturbation/t/", "")
+                csv(
+                    "",
+                    "-- gaps --\nperturbation/t/go import/go Waits on sheets#4.\n"
+                ),
+                csv("perturbation/t/go/", "")
             )),
         ),
         // A gap marks import's case, and the archive has its product
@@ -315,13 +323,13 @@ fn test_input_lines() {
         (
             "unborn",
             both(format!(
-                "A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport Waits on sheets#4.\n-- via/import/sheet/A1 --\n4\n{}",
+                "A CSV.\n-- in/csv/data --\na\n-- gaps --\nimport/go Waits on sheets#4.\n-- via/import/go/sheet/A1 --\n4\n{}",
                 case_of(
                     "",
                     "calc",
                     "passed",
                     &out("V\n"),
-                    &[std(vec![lines("via/import/sheet/A1", 0, 0)])]
+                    &[std(vec![lines("via/import/go/sheet/A1", 0, 0)])]
                 )
             )),
         ),
@@ -332,9 +340,13 @@ fn test_input_lines() {
                 both(format!("A CSV.\n{}", csv("", "")))[0].clone(),
                 both(format!(
                     "A CSV.\n{}",
-                    csv("", "-- gaps --\nimport Waits on sheets#4.\n")
+                    csv("", "-- gaps --\nimport/go Waits on sheets#4.\n")
                 ))[1]
-                    .replacen("  via/import/sheet/A1\n", "  via/import/sheet/A1:1-1\n", 1),
+                    .replacen(
+                        "  via/import/go/sheet/A1\n",
+                        "  via/import/go/sheet/A1:1-1\n",
+                        1,
+                    ),
             ],
         ),
     ];
@@ -469,25 +481,28 @@ fn test_input_lines() {
             r#"<span class="ctx">   1  2</span></pre></div>"#
         )],
     );
-    let owned = change(&page, "sheet/owned/perturbation/t", "calc");
+    let owned = change(&page, "sheet/owned/perturbation/t/go", "calc");
     holds(
         "owned calc's change",
         owned,
         &[&format!(
             "{}{}",
-            excerpt("perturbation/t/in/sheet/A1", &[1]),
+            excerpt("perturbation/t/go/in/sheet/A1", &[1]),
             r#"<span class="ctx">   1  =A1</span></pre></div>"#
         )],
     );
     lacks("owned calc's change", owned, &[r#"<p class="note">"#]);
     holds(
         "unowned calc's change",
-        change(&page, "sheet/unowned/perturbation/u", "calc"),
+        change(&page, "sheet/unowned/perturbation/u/go", "calc"),
         &[&format!(
             "{}{}\n{}",
-            excerpt("perturbation/u/in/sheet/A1", &[1]),
+            excerpt("perturbation/u/go/in/sheet/A1", &[1]),
             r#"<span class="ctx">   1  =A1</span></pre>"#,
-            r#"<p class="note">No registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the case read.</p></div>"#
+            format!(
+                r#"<p class="note">No {} registry owns the perturbation u, so no update writes its variant&#39;s own inputs, and these may not be the lines the case read.</p></div>"#,
+                LANG.go
+            )
         )],
     );
 
@@ -503,7 +518,7 @@ fn test_input_lines() {
         via,
         &[&format!(
             "{}{one4}</div>",
-            excerpt("via/import/sheet/A1", &[1])
+            excerpt("via/import/go/sheet/A1", &[1])
         )],
     );
     lacks("via calc's change", via, &[r#"<p class="note">"#]);
@@ -512,8 +527,8 @@ fn test_input_lines() {
         change(&page, "csv/gapped", "calc"),
         &[&format!(
             "{}{one4}\n{}",
-            excerpt("via/import/sheet/A1", &[1]),
-            gap_note("import")
+            excerpt("via/import/go/sheet/A1", &[1]),
+            gap_note(&go_test("import"))
         )],
     );
     let vproduct = change(&page, "csv/vproduct/variant/v", "calc");
@@ -522,7 +537,7 @@ fn test_input_lines() {
         vproduct,
         &[&format!(
             "{}{one4}</div>",
-            excerpt("variant/v/via/import/sheet/A1", &[1])
+            excerpt("variant/v/via/import/go/sheet/A1", &[1])
         )],
     );
     lacks(
@@ -535,8 +550,8 @@ fn test_input_lines() {
         change(&page, "csv/vgapped/variant/v", "calc"),
         &[&format!(
             "{}{one4}\n{}",
-            excerpt("variant/v/via/import/sheet/A1", &[1]),
-            gap_note("import")
+            excerpt("variant/v/via/import/go/sheet/A1", &[1]),
+            gap_note(&go_test("import"))
         )],
     );
     lacks(
@@ -546,11 +561,11 @@ fn test_input_lines() {
     );
     holds(
         "tgapped's perturbation's calc's change",
-        change(&page, "csv/tgapped/perturbation/t", "calc"),
+        change(&page, "csv/tgapped/perturbation/t/go", "calc"),
         &[&format!(
             "{}{one4}\n{}",
-            excerpt("perturbation/t/via/import/sheet/A1", &[1]),
-            gap_note("import")
+            excerpt("perturbation/t/go/via/import/go/sheet/A1", &[1]),
+            gap_note(&go_test("import"))
         )],
     );
     lacks(
@@ -564,7 +579,7 @@ fn test_input_lines() {
         unborn,
         &[&format!(
             "{}{one4}</div>",
-            excerpt("via/import/sheet/A1", &[1])
+            excerpt("via/import/go/sheet/A1", &[1])
         )],
     );
     lacks("unborn calc's change", unborn, &[r#"<p class="note">"#]);
@@ -573,9 +588,9 @@ fn test_input_lines() {
         change(&page, "csv/newgap", "calc"),
         &[&format!(
             "{}{one4}</div>\n{}{one4}\n{}",
-            excerpt("via/import/sheet/A1", &[0]),
-            excerpt("via/import/sheet/A1", &[1]),
-            gap_note("import")
+            excerpt("via/import/go/sheet/A1", &[0]),
+            excerpt("via/import/go/sheet/A1", &[1]),
+            gap_note(&go_test("import"))
         )],
     );
 
@@ -596,8 +611,8 @@ fn test_input_lines() {
     );
     let text = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
     const X: &str =
-        "testdata/sheet/bad.txtar, out/calc/inputs: the inputs file maps stdout.txt to ";
-    const UNBORN_CASE: &str = "    testdata/csv/unborn.txtar, via/import/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n";
+        "testdata/sheet/bad.txtar, out/calc/go/inputs: the inputs file maps stdout.txt to ";
+    const UNBORN_CASE: &str = "    testdata/csv/unborn.txtar, via/import/go/: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.\n";
     let want = format!(
         "problems\n  at {}\n{UNBORN_CASE}    {X}in/sheet/A1:3-9, and in/sheet/A1 has 4 lines, so the report shows no lines of the range.\n    {X}in/sheet/Z9, and the archive holds no section in/sheet/Z9, so the report shows no lines of the range.\n  at {}\n{UNBORN_CASE}",
         c[1], c[0]

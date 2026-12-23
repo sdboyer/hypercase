@@ -12,6 +12,7 @@ use super::{
     ABOUT, CHECKS_DIR, DECLINED, DELETE, FLAWS, GAPS, IN, NAME_RULE, OUT, PARAMS_TREE,
     PERTURBATION, PROPERTIES, VARIANT, VIA, valid_corpus_dir, valid_name, valid_test_name,
 };
+use crate::toolchain::LANG;
 
 /// The kind of an input an archive has beside its base. Go: the strings
 /// archive.Variant and archive.Perturbation.
@@ -19,7 +20,7 @@ use super::{
 pub enum InputKind {
     /// A hand-written variant, under `variant/<name>/`.
     Variant,
-    /// A perturbation's variant, under `perturbation/<name>/`.
+    /// A perturbation's variant, under `perturbation/<name>/<lang>/`.
     Perturbation,
 }
 
@@ -39,14 +40,17 @@ impl InputKind {
 /// one other than [`InputId::BASE`].
 ///
 /// Inputs order as an archive's are shown: the base first, then its
-/// hand-written variants, then its perturbations' variants, each by name:
-/// the fields' order, which the derived Ord compares in. Go: InputID, and
-/// InputID.Compare.
+/// hand-written variants, then its perturbations' variants, each by name,
+/// and a perturbation's by language after its name: the fields' order,
+/// which the derived Ord compares in. Go: InputID, and InputID.Compare.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InputId {
     /// `None` for the base.
     kind: Option<InputKind>,
     name: String,
+    /// A perturbation's variant's: the language of the hypercase that made
+    /// it. "" for any other input.
+    lang: String,
 }
 
 impl InputId {
@@ -54,6 +58,7 @@ impl InputId {
     pub const BASE: InputId = InputId {
         kind: None,
         name: String::new(),
+        lang: String::new(),
     };
 
     /// The hand-written variant of the given name, whose sections are under
@@ -63,17 +68,20 @@ impl InputId {
         InputId {
             kind: Some(InputKind::Variant),
             name: name.to_owned(),
+            lang: String::new(),
         }
     }
 
-    /// The variant the perturbation of the given name makes, whose sections
-    /// are under `perturbation/<name>/`. The name is one the naming rule
-    /// accepts; [`parse_input`] checks one written in text. Go:
-    /// PerturbationID.
-    pub fn perturbation(name: &str) -> InputId {
+    /// The variant the perturbation of the given name makes, as the
+    /// hypercase of the given language runs the perturbation, whose
+    /// sections are under `perturbation/<name>/<lang>/`. The name and the
+    /// language are ones the naming rule accepts; [`parse_input`] checks
+    /// ones written in text. Go: PerturbationID.
+    pub fn perturbation(name: &str, lang: &str) -> InputId {
         InputId {
             kind: Some(InputKind::Perturbation),
             name: name.to_owned(),
+            lang: lang.to_owned(),
         }
     }
 
@@ -87,13 +95,32 @@ impl InputId {
         &self.name
     }
 
+    /// The language of the hypercase whose perturbation made a
+    /// perturbation's variant, and "" for the base and a hand-written
+    /// variant, which a person writes. Go: InputID.Lang.
+    pub fn lang(&self) -> &str {
+        &self.lang
+    }
+
+    /// A perturbation's variant by the perturbation's name and the language
+    /// of the hypercase that made it, `<name>/<lang>`, as a flag and a list
+    /// of perturbations give it; [`parse_perturbation_id`] parses it. It is
+    /// "" for any other input. Go: InputID.NameAndLang.
+    pub fn name_and_lang(&self) -> String {
+        if self.kind != Some(InputKind::Perturbation) {
+            return String::new();
+        }
+        format!("{}/{}", self.name, self.lang)
+    }
+
     /// Whether the input is the base. Go: InputID.IsBase.
     pub fn is_base(&self) -> bool {
         self.kind.is_none()
     }
 
     /// What the names of the input's sections start with: "" for the base,
-    /// or `variant/<name>/` or `perturbation/<name>/`. Go: InputID.Prefix.
+    /// `variant/<name>/`, or `perturbation/<name>/<lang>/`. Go:
+    /// InputID.Prefix.
     pub fn prefix(&self) -> String {
         if self.is_base() {
             return String::new();
@@ -108,35 +135,35 @@ impl InputId {
     }
 
     /// What the names of the input's sections of a test's case start with:
-    /// `out/<test>/`, after the input's prefix. Go: InputID.OutDir.
-    pub fn out_dir(&self, test: &str) -> String {
+    /// `out/<test>/<lang>/`, after the input's prefix. Go: InputID.OutDir.
+    pub fn out_dir(&self, test: &TestId) -> String {
         format!("{}{OUT}/{test}/", self.prefix())
     }
 
     /// What the names of the sections of a file converter's product in the
-    /// input start with: `via/<converter>/`, after the input's prefix. Go:
-    /// InputID.ViaDir.
-    pub fn via_dir(&self, converter: &str) -> String {
+    /// input start with: `via/<converter>/<lang>/`, after the input's
+    /// prefix. Go: InputID.ViaDir.
+    pub fn via_dir(&self, converter: &TestId) -> String {
         format!("{}{VIA}/{converter}/", self.prefix())
     }
 
     /// The member of the input's in/ that records the file at `p`, a path
     /// in its input view: `in/<tree>/<file>`. Go: InputID.In.
     pub fn r#in(&self, p: &str) -> Member {
-        self.member(IN, "", p)
+        self.member(IN, &TestId::ZERO, p)
     }
 
     /// The member of the input that records the file at `p`, a path below a
-    /// test's directory, of the test's case: `out/<test>/<p>`. Go:
+    /// test's directory, of the test's case: `out/<test>/<lang>/<p>`. Go:
     /// InputID.Out.
-    pub fn out(&self, test: &str, p: &str) -> Member {
+    pub fn out(&self, test: &TestId, p: &str) -> Member {
         self.member(OUT, test, p)
     }
 
     /// The member of the input that records the file at `p`, a path in the
     /// file converter's product, of the converter's case:
-    /// `via/<converter>/<tree>/<file>`. Go: InputID.Via.
-    pub fn via(&self, converter: &str, p: &str) -> Member {
+    /// `via/<converter>/<lang>/<tree>/<file>`. Go: InputID.Via.
+    pub fn via(&self, converter: &TestId, p: &str) -> Member {
         self.member(VIA, converter, p)
     }
 
@@ -145,27 +172,30 @@ impl InputId {
     /// hand-written variant's [`ABOUT`], or a perturbation's [`DECLINED`].
     /// Go: InputID.Section.
     pub fn section(&self, top: &'static str) -> Member {
-        self.member(top, "", "")
+        self.member(top, &TestId::ZERO, "")
     }
 
-    fn member(&self, top: &'static str, test: &str, path: &str) -> Member {
+    fn member(&self, top: &'static str, test: &TestId, path: &str) -> Member {
         Member {
             input: self.clone(),
             top,
-            test: test.to_owned(),
+            test: test.clone(),
             path: path.to_owned(),
         }
     }
 }
 
 /// The input's name, as a case's name and the report write it after its
-/// archive's name: "" for the base, or `variant/<name>` or
-/// `perturbation/<name>`. Go: InputID.String.
+/// archive's name: "" for the base, `variant/<name>`, or
+/// `perturbation/<name>/<lang>`. Go: InputID.String.
 impl fmt::Display for InputId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.kind {
             None => Ok(()),
-            Some(kind) => write!(f, "{}/{}", kind.as_str(), self.name),
+            Some(InputKind::Variant) => write!(f, "{VARIANT}/{}", self.name),
+            Some(InputKind::Perturbation) => {
+                write!(f, "{PERTURBATION}/{}/{}", self.name, self.lang)
+            }
         }
     }
 }
@@ -212,54 +242,78 @@ fn bad_variant_name(name: &str) -> NameError {
 }
 
 /// Splits a name into the input its first elements name and the rest: a
-/// name under `variant/<name>/` or `perturbation/<name>/` is that variant's,
-/// and any other name is the base's, whole. It checks no part of the name:
-/// [`parse_member`] and [`parse_input`] do. Go: SplitInput.
+/// name under `variant/<name>/` or `perturbation/<name>/<lang>/` is that
+/// variant's, and any other name is the base's, whole. It checks no part of
+/// the name: [`parse_member`] and [`parse_input`] do. Go: SplitInput.
 pub fn split_input(name: &str) -> (InputId, &str) {
     let (top, r) = cut(name, "/");
-    let kind = match top {
-        VARIANT => InputKind::Variant,
-        PERTURBATION => InputKind::Perturbation,
-        _ => return (InputId::BASE, name),
-    };
-    let (n, rest) = cut(r, "/");
-    (
-        InputId {
-            kind: Some(kind),
-            name: n.to_owned(),
-        },
-        rest,
-    )
+    match top {
+        VARIANT => {
+            let (n, rest) = cut(r, "/");
+            (InputId::variant(n), rest)
+        }
+        PERTURBATION => {
+            let (n, r) = cut(r, "/");
+            let (lang, rest) = cut(r, "/");
+            (InputId::perturbation(n, lang), rest)
+        }
+        _ => (InputId::BASE, name),
+    }
 }
 
 /// Parses an input's name, as [`InputId`]'s Display writes it: "" for the
-/// base, or `variant/<name>` or `perturbation/<name>`, with a name the
-/// naming rule accepts. Go: ParseInput.
+/// base, `variant/<name>`, or `perturbation/<name>/<lang>`, with a name and
+/// a language the naming rule accepts. Go: ParseInput.
 pub fn parse_input(s: &str) -> Result<InputId, NameError> {
     let (id, _) = split_input(s);
     if id.to_string() != s {
         return Err(grammar(format!(
-            "{} names no input: an input is the base, named \"\", or a variant, named {VARIANT}/<name> or {PERTURBATION}/<name>",
+            "{} names no input: an input is the base, named \"\", a hand-written variant, named {VARIANT}/<name>, or a perturbation's variant, named {PERTURBATION}/<name>/<lang>",
             quote(s)
         )));
     }
     if !id.is_base() && !valid_name(&id.name) {
         return Err(bad_variant_name(&id.name));
     }
+    if id.kind == Some(InputKind::Perturbation) && !valid_name(&id.lang) {
+        return Err(grammar(format!(
+            "the variant's language, {}, breaks the naming rule: {NAME_RULE}",
+            quote(&id.lang)
+        )));
+    }
     Ok(id)
+}
+
+/// Parses a perturbation's variant as [`InputId::name_and_lang`] writes
+/// it: `<name>/<lang>`, each a name the naming rule accepts. Go:
+/// ParsePerturbationID.
+pub fn parse_perturbation_id(s: &str) -> Result<InputId, NameError> {
+    match s.split_once('/') {
+        Some((name, lang)) if valid_name(name) && valid_name(lang) => {
+            Ok(InputId::perturbation(name, lang))
+        }
+        _ => Err(grammar(format!(
+            "{} names no perturbation's variant: one is written <name>/<lang>, the perturbation's name and the language of the hypercase that made it, as looped/{}, each {NAME_RULE}",
+            quote(s),
+            LANG.rust
+        ))),
+    }
 }
 
 /// A section's name, taken apart by the grammar of an archive's names: the
 /// input whose section it is, its top-level name among the input's
-/// sections, the test or converter whose case it is part of, and the path
-/// below that. Only [`parse_member`] and [`InputId`]'s methods make one.
+/// sections, the test or converter whose case it is part of, with the
+/// language that ran it, and the path below that. Only [`parse_member`] and
+/// [`InputId`]'s methods make one.
 ///
-/// The grammar is `in/<tree>/<file>`, `out/<test>/<file>`,
-/// `via/<converter>/<tree>/<file>`, flaws, properties and gaps, each
-/// optionally after `variant/<name>/` or `perturbation/<name>/`. A
+/// The grammar is `in/<tree>/<file>`, `out/<test>/<lang>/<file>`,
+/// `via/<converter>/<lang>/<tree>/<file>`, flaws, properties and gaps, each
+/// optionally after `variant/<name>/` or `perturbation/<name>/<lang>/`. A
 /// hand-written variant has about and delete too, and a perturbation's
 /// variant has delete and declined, but none of flaws, properties and
-/// gaps. Go: Member.
+/// gaps. The hypercase that makes a perturbation's variant runs its cases,
+/// so the out/ and via/ sections under `perturbation/<name>/<lang>/` are of
+/// tests in that language. Go: Member.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Member {
     input: InputId,
@@ -267,8 +321,9 @@ pub struct Member {
     /// [`ABOUT`], [`DELETE`] or [`DECLINED`].
     top: &'static str,
     /// The test of an out/, or the converter of a via/.
-    test: String,
-    /// The path below in/, `out/<test>/` or `via/<converter>/`.
+    test: TestId,
+    /// The path below in/, `out/<test>/<lang>/` or
+    /// `via/<converter>/<lang>/`.
     path: String,
 }
 
@@ -291,6 +346,18 @@ pub fn parse_member(name: &str) -> Result<Member, NameError> {
         if !valid_name(&id.name) {
             return Err(bad_variant_name(&id.name));
         }
+        let under = format!(
+            "a perturbation's variant's section belongs under its name and the language of the hypercase that made it, as {PERTURBATION}/<name>/<lang>/<section>"
+        );
+        if kind == InputKind::Perturbation && !valid_name(&id.lang) {
+            return Err(grammar(format!(
+                "{under}, and the language, {}, breaks the naming rule: {NAME_RULE}",
+                quote(&id.lang)
+            )));
+        }
+        if rest.is_empty() && kind == InputKind::Perturbation {
+            return Err(grammar(under));
+        }
         if rest.is_empty() {
             return Err(grammar(format!(
                 "a variant's section belongs under its name, as {}/<name>/<section>",
@@ -299,12 +366,27 @@ pub fn parse_member(name: &str) -> Result<Member, NameError> {
         }
     }
     let (top, below) = cut(rest, "/");
-    match top {
+    let m = match top {
         IN => return parse_in(id, name, below),
-        OUT => return parse_out(id, name, below),
-        VIA => return parse_via(id, name, below),
-        _ => {}
+        OUT => parse_out(id, name, below)?,
+        VIA => parse_via(id, name, below)?,
+        _ => return parse_one(id, top, below),
+    };
+    if m.input.kind == Some(InputKind::Perturbation) && m.test.lang != m.input.lang {
+        return Err(grammar(format!(
+            "the hypercase that makes a perturbation's variant runs its cases, so a section under {} belongs to a test of {}, not of {}",
+            m.input.prefix(),
+            m.input.lang,
+            m.test.lang
+        )));
     }
+    Ok(m)
+}
+
+/// Takes a name's part that is one section: `top` is its first element
+/// below the input's prefix, and `below` what follows it. Go: the end of
+/// ParseMember.
+fn parse_one(id: InputId, top: &str, below: &str) -> Result<Member, NameError> {
     // The rest are one section each: the base's flaws, properties and gaps,
     // which its first element's check left, and a variant's own.
     let one: &[&'static str] = match id.kind {
@@ -358,14 +440,26 @@ fn parse_in(id: InputId, name: &str, rest: &str) -> Result<Member, NameError> {
 /// Takes out/'s part of a name: `name` is the whole name, and `rest` its
 /// part below out/. Go: Member.parseOut.
 fn parse_out(id: InputId, name: &str, rest: &str) -> Result<Member, NameError> {
-    let (test, file) = cut(rest, "/");
-    if test.is_empty() || file.is_empty() {
+    let (test, r) = cut(rest, "/");
+    let (lang, file) = cut(r, "/");
+    if test.is_empty() || lang.is_empty() || file.is_empty() {
         return Err(grammar(format!(
-            "an output belongs under its test, as {}<test>/<file>",
+            "an output belongs under its test and the language of the hypercase that ran it, as {}<test>/<lang>/<file>",
             dir_of(name, rest)
         )));
     }
-    Ok(id.out(test, file))
+    if !valid_name(lang) {
+        return Err(bad_lang(lang));
+    }
+    Ok(id.out(&TestId::new(test, lang), file))
+}
+
+/// The refusal of a test's language that breaks the naming rule.
+fn bad_lang(lang: &str) -> NameError {
+    grammar(format!(
+        "the language, {}, breaks the naming rule: {NAME_RULE}",
+        quote(lang)
+    ))
 }
 
 /// Takes via/'s part of a name, one file of a file converter's product:
@@ -374,16 +468,20 @@ fn parse_out(id: InputId, name: &str, rest: &str) -> Result<Member, NameError> {
 /// archive's in/ is. Go: Member.parseVia.
 fn parse_via(id: InputId, name: &str, rest: &str) -> Result<Member, NameError> {
     let prefix = dir_of(name, rest);
-    let (converter, file) = cut(rest, "/");
+    let (converter, r) = cut(rest, "/");
+    let (lang, file) = cut(r, "/");
     let (tree, below) = cut(file, "/");
-    if converter.is_empty() || file.is_empty() {
+    if converter.is_empty() || lang.is_empty() || file.is_empty() {
         return Err(grammar(format!(
-            "a product belongs under its converter, as {prefix}<converter>/<tree>/<file>"
+            "a product belongs under its converter and the language of the hypercase that ran it, as {prefix}<converter>/<lang>/<tree>/<file>"
         )));
+    }
+    if !valid_name(lang) {
+        return Err(bad_lang(lang));
     }
     if below.is_empty() {
         return Err(grammar(format!(
-            "a product's file belongs in a tree, as {prefix}{converter}/<tree>/<file>"
+            "a product's file belongs in a tree, as {prefix}{converter}/{lang}/<tree>/<file>"
         )));
     }
     if tree == PARAMS_TREE {
@@ -391,7 +489,7 @@ fn parse_via(id: InputId, name: &str, rest: &str) -> Result<Member, NameError> {
             "the tree name params is reserved in every input view, a product's included".to_owned(),
         ));
     }
-    Ok(id.via(converter, file))
+    Ok(id.via(&TestId::new(converter, lang), file))
 }
 
 impl Member {
@@ -408,17 +506,17 @@ impl Member {
         self.top
     }
 
-    /// The test whose case an `out/<test>/…` member is part of, or the
-    /// converter whose product a `via/<converter>/…` member is a file of,
-    /// and "" for any other member. Go: Member.Test.
-    pub fn test(&self) -> &str {
+    /// The test whose case an `out/<test>/<lang>/…` member is part of, or
+    /// the converter whose product a `via/<converter>/<lang>/…` member is a
+    /// file of, and the zero TestId for any other member. Go: Member.Test.
+    pub fn test(&self) -> &TestId {
         &self.test
     }
 
-    /// The path of the file the member records, below in/, `out/<test>/`
-    /// or `via/<converter>/`: a path in the input view for in/ and in the
-    /// product for via/. It is "" for a member that is one section. Go:
-    /// Member.Path.
+    /// The path of the file the member records, below in/,
+    /// `out/<test>/<lang>/` or `via/<converter>/<lang>/`: a path in the
+    /// input view for in/ and in the product for via/. It is "" for a
+    /// member that is one section. Go: Member.Path.
     pub fn path(&self) -> &str {
         &self.path
     }
@@ -443,33 +541,126 @@ impl fmt::Display for Member {
     }
 }
 
+/// A test as one language's hypercase ran it: the test's name and the
+/// language, written `<name>/<lang>`, as `evaluate/rust`. The same name in
+/// two languages is one test, which each language's hypercase runs. The
+/// zero TestId, [`TestId::ZERO`], names no test. Only [`TestId::new`],
+/// [`parse_test_id`] and [`parse_member`] make another.
+///
+/// Tests order by name, then by language: the fields' order, which the
+/// derived Ord compares in. Go: TestID, and TestID.Compare.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct TestId {
+    name: String,
+    lang: String,
+}
+
+impl TestId {
+    /// The zero TestId, which names no test. Go: the zero TestID.
+    pub const ZERO: TestId = TestId {
+        name: String::new(),
+        lang: String::new(),
+    };
+
+    /// The test of the given name, as the hypercase of the given language
+    /// runs it. The name is one [`valid_test_name`] accepts, and the
+    /// language one the naming rule does; [`parse_test_id`] checks ones
+    /// written in text. Go: NewTestID.
+    pub fn new(name: &str, lang: &str) -> TestId {
+        TestId {
+            name: name.to_owned(),
+            lang: lang.to_owned(),
+        }
+    }
+
+    /// The test's name. Go: TestID.Name.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The language of the hypercase that runs the test. Go: TestID.Lang.
+    pub fn lang(&self) -> &str {
+        &self.lang
+    }
+
+    /// Whether the TestId names no test. Go: TestID.IsZero.
+    pub fn is_zero(&self) -> bool {
+        self.name.is_empty() && self.lang.is_empty()
+    }
+
+    /// Whether [`parse_test_id`] takes the test as its Display writes it:
+    /// whether its name is one [`valid_test_name`] accepts, and its
+    /// language one the naming rule accepts. Go: TestID.Valid.
+    pub fn valid(&self) -> bool {
+        valid_test_name(&self.name) && valid_name(&self.lang)
+    }
+}
+
+/// The test as an archive's names and a case's address write it:
+/// `<name>/<lang>`, or "" for the zero TestId. Go: TestID.String.
+impl fmt::Display for TestId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_zero() {
+            return Ok(());
+        }
+        write!(f, "{}/{}", self.name, self.lang)
+    }
+}
+
+/// Parses a test as [`TestId`]'s Display writes it: its name, a name
+/// [`valid_test_name`] accepts, then `/` and the language, a name the
+/// naming rule accepts. Go: ParseTestID.
+pub fn parse_test_id(s: &str) -> Result<TestId, NameError> {
+    let Some((name, lang)) = s.split_once('/') else {
+        return Err(grammar(format!(
+            "{} names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/{}",
+            quote(s),
+            LANG.rust
+        )));
+    };
+    if !valid_test_name(name) {
+        return Err(grammar(format!(
+            "{} names no test: a test's name is {NAME_RULE}, other than {VARIANT} and {PERTURBATION}",
+            quote(s)
+        )));
+    }
+    if !valid_name(lang) {
+        return Err(grammar(format!(
+            "{} names no test: the language after its name is {NAME_RULE}",
+            quote(s)
+        )));
+    }
+    Ok(TestId::new(name, lang))
+}
+
 /// A case's address, as a page's link names it: its input's corpus,
-/// archive and name within the archive, then `#`, then its test, as
-/// `sheet/twice/variant/cycle#resolve`. One with no test addresses the
-/// input itself, `sheet/twice/variant/cycle`, as a case's name and a page's
-/// link to the input's view do. Only [`CaseId::new`] and [`parse_case_id`]
-/// make one.
+/// archive and name within the archive, then `#`, then its test and the
+/// language that ran it, as `sheet/twice/variant/cycle#resolve/rust`. One
+/// with no test addresses the input itself, `sheet/twice/variant/cycle`, as
+/// a case's name and a page's link to the input's view do. Only
+/// [`CaseId::new`] and [`parse_case_id`] make one.
 ///
 /// Addresses order by corpus, then archive, then input as [`InputId`]
-/// orders them, then test: the fields' order. Go: CaseID.
+/// orders them, then test as [`TestId`] orders them: the fields' order. Go:
+/// CaseID.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CaseId {
     corpus: String,
     archive: String,
     input: InputId,
-    test: String,
+    test: TestId,
 }
 
 impl CaseId {
     /// The address of the case of `input` and `test` in the archive of the
-    /// given name in the corpus, or, with no test, of the input. Go:
+    /// given name in the corpus, or, with the zero TestId, of the input. Go:
     /// NewCaseID.
-    pub fn new(corpus: &str, archive: &str, input: &InputId, test: &str) -> CaseId {
+    pub fn new(corpus: &str, archive: &str, input: &InputId, test: &TestId) -> CaseId {
         CaseId {
             corpus: corpus.to_owned(),
             archive: archive.to_owned(),
             input: input.clone(),
-            test: test.to_owned(),
+            test: test.clone(),
         }
     }
 
@@ -489,22 +680,23 @@ impl CaseId {
         &self.input
     }
 
-    /// The case's test, or "" for an address of the input itself. Go:
-    /// CaseID.Test.
-    pub fn test(&self) -> &str {
+    /// The case's test, or the zero TestId for an address of the input
+    /// itself. Go: CaseID.Test.
+    pub fn test(&self) -> &TestId {
         &self.test
     }
 }
 
 /// The address: `<corpus>/<archive>`, then `/<input>` for a variant, then
-/// `#<test>` unless it addresses the input itself. Go: CaseID.String.
+/// `#<test>/<lang>` unless it addresses the input itself. Go:
+/// CaseID.String.
 impl fmt::Display for CaseId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}/{}", self.corpus, self.archive)?;
         if !self.input.is_base() {
             write!(f, "/{}", self.input)?;
         }
-        if !self.test.is_empty() {
+        if !self.test.is_zero() {
             write!(f, "#{}", self.test)?;
         }
         Ok(())
@@ -514,13 +706,13 @@ impl fmt::Display for CaseId {
 /// Parses a case's address, as [`CaseId`]'s Display writes it: a corpus's
 /// directory, a name [`valid_corpus_dir`] accepts, and an archive's name,
 /// one the naming rule accepts, the input's name within the archive, if not
-/// the base's, then `#` and the test, a name [`valid_test_name`] accepts,
-/// unless it addresses the input itself. It refuses any other way of
-/// writing an address. Go: ParseCaseID.
+/// the base's, then `#` and the test, as [`parse_test_id`] takes it, unless
+/// it addresses the input itself. It refuses any other way of writing an
+/// address. Go: ParseCaseID.
 pub fn parse_case_id(s: &str) -> Result<CaseId, NameError> {
-    let (input, test, has_test) = match s.split_once('#') {
-        Some((input, test)) => (input, test, true),
-        None => (s, "", false),
+    let (input, test_name) = match s.split_once('#') {
+        Some((input, test)) => (input, Some(test)),
+        None => (s, None),
     };
     let (corpus, rest) = cut(input, "/");
     let (name, input) = cut(rest, "/");
@@ -530,15 +722,18 @@ pub fn parse_case_id(s: &str) -> Result<CaseId, NameError> {
             quote(s)
         )));
     }
-    if has_test && !valid_test_name(test) {
-        return Err(grammar(format!(
-            "{} is no case's address: a test's name follows #, and a test's name is {NAME_RULE}, other than {VARIANT} and {PERTURBATION}",
-            quote(s)
-        )));
-    }
+    let test = match test_name {
+        Some(t) => parse_test_id(t).map_err(|err| {
+            grammar(format!(
+                "{} is no case's address: a test follows #, and {err}",
+                quote(s)
+            ))
+        })?,
+        None => TestId::ZERO,
+    };
     let id = parse_input(input)
         .map_err(|err| grammar(format!("{} is no case's address: {err}", quote(s))))?;
-    let c = CaseId::new(corpus, name, &id, test);
+    let c = CaseId::new(corpus, name, &id, &test);
     let written = c.to_string();
     if written != s {
         return Err(grammar(format!(

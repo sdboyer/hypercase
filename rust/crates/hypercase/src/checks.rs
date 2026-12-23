@@ -11,7 +11,7 @@ use jenny::quote::quote;
 use crate::Error;
 use crate::archive::{
     self, CaseId, DECLINED, InputId, InputKind, Name, OUTCOME_FILE, Outcome, PROPERTIES, Statement,
-    parse_outcome, parse_properties, variants,
+    TestId, parse_outcome, parse_properties, variants,
 };
 use crate::crosschecks::{CrossCheckError, RegisteredCrossCheck, evaluate_cross_check};
 use crate::harness::{NodeRun, Plan};
@@ -22,7 +22,7 @@ use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
 use crate::rootcheck::must_rel;
 use crate::run::{Called, Runner, and_list, call, committed_under, problem_list};
-use crate::toolchain::{LATER_UPDATES, ROOT_POSSESSIVE, UPDATE_ORDER, UPDATE_RUNS};
+use crate::toolchain::{LANG, LATER_UPDATES, ROOT_POSSESSIVE, UPDATE_ORDER, UPDATE_RUNS};
 
 /// A corpus check: an assertion about a group of cases, read from their
 /// committed files. It never runs a suite, a converter or a perturbation.
@@ -119,8 +119,10 @@ pub struct Case {
     pub archive: String,
     /// The input within the archive: its base, or one of its variants.
     pub input: InputId,
-    /// The test's name.
-    pub test: String,
+    /// The case's test: its name, and the language of the hypercase that
+    /// ran it, which wrote the registry that records it. A test of one name
+    /// in two languages has a case in each.
+    pub test: TestId,
     /// The case's committed outcome, or `None` when the case has no outcome
     /// file. Go: the zero Outcome.
     pub outcome: Option<Outcome>,
@@ -131,32 +133,32 @@ pub struct Case {
     /// package records them: resolve, then parse, for evaluate's case of a
     /// sheet, and past a file converter, resolve, parse, then import, for
     /// its case of a CSV that import makes a sheet of. Each is a
-    /// converter's test. Where the root-package check passes, each
-    /// converter's case of the input is the one the case is built through:
-    /// a package that uses a converter reaches it from each corpus by the
-    /// path the converter's owner records. It is empty for a test that
-    /// consumes its corpus type, and for a suite that runs over its
-    /// corpus's raw input views.
-    pub path: Vec<String>,
+    /// converter's test, in the test's language. Where the root-package
+    /// check passes, each converter's case of the input is the one the case
+    /// is built through: a package that uses a converter reaches it from
+    /// each corpus by the path the converter's owner records. It is empty
+    /// for a test that consumes its corpus type, and for a suite that runs
+    /// over its corpus's raw input views.
+    pub path: Vec<TestId>,
     /// What the input states: the base's flaws, a hand-written
     /// variant's own, or what a perturbation gives and each flaw it keeps
     /// that the base states.
     pub flaws: Vec<String>,
     /// The case's committed files, the outcome among them, by their paths
-    /// under `out/<test>/`.
+    /// under `out/<test>/<lang>/`.
     pub files: BTreeMap<String, Vec<u8>>,
     /// A file converter's committed product, by its files' paths under
-    /// `via/<test>/`, and empty when the input commits none. It is `None`
-    /// for every other test.
+    /// `via/<test>/<lang>/`, and empty when the input commits none. It is
+    /// `None` for every other test.
     pub product: Option<BTreeMap<String, Vec<u8>>>,
     /// The text of the gap that marks the case, which no update writes
     /// while it has committed files: what is right, and the issue it waits
     /// on. It is "" when no gap marks the case. A hand-written variant's
     /// gaps are its own; a perturbation's variant's are the base's that
-    /// start `perturbation/<name>`. The framework exempts no known gap from
-    /// a check: each check decides whether a known gap excuses a case. The
-    /// gap's bytes are read as UTF-8, each invalid sequence as U+FFFD,
-    /// where Go's string holds them as they are.
+    /// start `perturbation/<name>/<lang>`. The framework exempts no known
+    /// gap from a check: each check decides whether a known gap excuses a
+    /// case. The gap's bytes are read as UTF-8, each invalid sequence as
+    /// U+FFFD, where Go's string holds them as they are.
     pub gap: String,
     /// What the input states of properties, which hypotheses read, and no
     /// corpus check.
@@ -165,7 +167,7 @@ pub struct Case {
 
 impl Case {
     /// The case's address, as a page's link names it: `<type>/<archive>`,
-    /// then `/<input>` for a variant, then `#<test>`. Go: Case.ID.
+    /// then `/<input>` for a variant, then `#<test>/<lang>`. Go: Case.ID.
     pub fn id(&self) -> CaseId {
         CaseId::new(&self.r#type, &self.archive, &self.input, &self.test)
     }
@@ -173,7 +175,7 @@ impl Case {
     /// The case's input, as its node names it: `<type>/<archive>`, then
     /// `/<input>` for a variant. Go: Case.inputName.
     pub(crate) fn input_name(&self) -> String {
-        CaseId::new(&self.r#type, &self.archive, &self.input, "").to_string()
+        CaseId::new(&self.r#type, &self.archive, &self.input, &TestId::ZERO).to_string()
     }
 }
 
@@ -350,7 +352,8 @@ impl Runner {
                 let uncovered =
                     |property: &str| self.uncovered_corpora(&read.others, &read.cases, property);
                 let mut got = None;
-                let p = call(|_| got = Some(self.evaluate_hypothesis(h, &read.cases, &uncovered)));
+                let own = own_cases(&read.cases);
+                let p = call(|_| got = Some(self.evaluate_hypothesis(h, &own, &uncovered)));
                 // The workspace's update runs packages one after another,
                 // so a package whose update runs later writes its registry
                 // after this one reads it.
@@ -377,7 +380,8 @@ impl Runner {
             CheckOf::CrossCheck(cl) => {
                 let own: Vec<String> = self.tests.iter().map(|t| t.name.clone()).collect();
                 let mut got = None;
-                let p = call(|_| got = Some(evaluate_cross_check(cl, &read.cases, &own)));
+                let cases = own_cases(&read.cases);
+                let p = call(|_| got = Some(evaluate_cross_check(cl, &cases, &own)));
                 // The workspace's update runs packages one after another,
                 // so a package whose update runs later writes the files the
                 // cross-check compares after this one reads them.
@@ -572,14 +576,15 @@ impl Runner {
         /// A test over one corpus, and its path from the corpus.
         struct CorpusTest {
             entry: Entry,
-            path: Vec<String>,
+            id: TestId,
+            path: Vec<TestId>,
         }
         // corpus → its tests
         let mut tests: BTreeMap<String, Vec<CorpusTest>> = BTreeMap::new();
-        // the file converters, by name
-        let mut products: HashMap<String, bool> = HashMap::new();
-        // corpus → perturbation → its declaration
-        let mut perturbations: HashMap<String, HashMap<String, registry::Perturbation>> =
+        // the file converters
+        let mut products: HashMap<TestId, bool> = HashMap::new();
+        // corpus → perturbation's variant → its declaration
+        let mut perturbations: HashMap<String, HashMap<InputId, registry::Perturbation>> =
             HashMap::new();
         // the other corpus roots below this one, by path
         let mut others: BTreeSet<String> = BTreeSet::new();
@@ -594,8 +599,13 @@ impl Runner {
             let mut add = |e: Entry, corpora: &[String], paths: &[registry::Path]| {
                 for (i, corpus) in corpora.iter().enumerate() {
                     tests.entry(corpus.clone()).or_default().push(CorpusTest {
+                        id: TestId::new(&e.name, &g.lang),
                         entry: e.clone(),
-                        path: paths[i].converters.clone(),
+                        path: paths[i]
+                            .converters
+                            .iter()
+                            .map(|l| TestId::new(l, &g.lang))
+                            .collect(),
                     });
                 }
             };
@@ -613,7 +623,7 @@ impl Runner {
                 if !l.owned {
                     continue;
                 }
-                products.insert(l.name.clone(), l.file);
+                products.insert(TestId::new(&l.name, &g.lang), l.file);
                 let e = Entry {
                     kind: TestKind::Converter,
                     name: l.name.clone(),
@@ -626,13 +636,14 @@ impl Runner {
             for ct in &g.types {
                 let trs = perturbations.entry(ct.dir.clone()).or_default();
                 for tr in &ct.perturbations {
-                    trs.entry(tr.name.clone()).or_insert_with(|| tr.clone());
+                    trs.entry(InputId::perturbation(&tr.name, &g.lang))
+                        .or_insert_with(|| tr.clone());
                 }
             }
         }
         let mut cases = Vec::new();
         for (corpus, tests) in &mut tests {
-            tests.sort_by(|a, b| a.entry.name.cmp(&b.entry.name));
+            tests.sort_by(|a, b| a.id.cmp(&b.id));
             let listed = walk::inputs(
                 &walk::OsDir(&self.workspace_root),
                 &self.root.corpus(corpus),
@@ -672,12 +683,13 @@ impl Runner {
                     };
                     let tr_name = v.id.name();
                     if v.id.kind() == Some(InputKind::Perturbation) {
-                        let Some(tr) = perturbations.get(corpus).and_then(|trs| trs.get(tr_name))
+                        let Some(tr) = perturbations.get(corpus).and_then(|trs| trs.get(&v.id))
                         else {
                             return Err(jenny::Error::new(format!(
-                                "{} holds {}, and no corpus type of testdata/{corpus}/ lists a perturbation named {tr_name}",
+                                "{} holds {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {tr_name}",
                                 self.rel(&p),
-                                v.id
+                                v.id,
+                                v.id.lang()
                             ))
                             .into());
                         };
@@ -709,18 +721,25 @@ impl Runner {
                 }
                 for c in &inputs {
                     for test in tests.iter() {
+                        // A perturbation's variant is made, and its cases
+                        // run, by the hypercase of its language.
+                        if c.id.kind() == Some(InputKind::Perturbation)
+                            && c.id.lang() != test.id.lang()
+                        {
+                            continue;
+                        }
                         let e = &test.entry;
-                        let files = committed_under(a.archive(), &c.id.out_dir(&e.name));
+                        let files = committed_under(a.archive(), &c.id.out_dir(&test.id));
                         let product = (e.kind == TestKind::Converter
-                            && products.get(&e.name).copied().unwrap_or(false))
-                        .then(|| committed_under(a.archive(), &c.id.via_dir(&e.name)));
+                            && products.get(&test.id).copied().unwrap_or(false))
+                        .then(|| committed_under(a.archive(), &c.id.via_dir(&test.id)));
                         let outcome = match files.get(OUTCOME_FILE) {
                             None => None,
                             Some(data) => Some(parse_outcome(data).map_err(|err| {
                                 jenny::Error::new(format!(
                                     "{}, {}: {}",
                                     self.rel(&p),
-                                    c.id.out(&e.name, OUTCOME_FILE),
+                                    c.id.out(&test.id, OUTCOME_FILE),
                                     err
                                 ))
                             })?),
@@ -729,7 +748,7 @@ impl Runner {
                             r#type: corpus.clone(),
                             archive: name.to_owned(),
                             input: c.id.clone(),
-                            test: e.name.clone(),
+                            test: test.id.clone(),
                             outcome,
                             entry: e.clone(),
                             path: test.path.clone(),
@@ -739,7 +758,7 @@ impl Runner {
                             gap: marks
                                 .get(&casemarks::Case {
                                     input: c.id.clone(),
-                                    test: e.name.clone(),
+                                    test: test.id.clone(),
                                 })
                                 .map(|m| String::from_utf8_lossy(&m.text).into_owned())
                                 .unwrap_or_default(),
@@ -800,14 +819,15 @@ impl Runner {
                 if states(&properties) {
                     stating.push(UncoveredInput {
                         dir: dir.clone(),
-                        name: CaseId::new(dir, &input.name, &InputId::BASE, "").to_string(),
+                        name: CaseId::new(dir, &input.name, &InputId::BASE, &TestId::ZERO)
+                            .to_string(),
                     });
                 }
                 for v in variants(&a) {
                     if v.id.kind() == Some(InputKind::Variant) && states(&v.properties) {
                         stating.push(UncoveredInput {
                             dir: dir.clone(),
-                            name: CaseId::new(dir, &input.name, &v.id, "").to_string(),
+                            name: CaseId::new(dir, &input.name, &v.id, &TestId::ZERO).to_string(),
                         });
                     }
                 }
@@ -815,6 +835,16 @@ impl Runner {
         }
         Ok((dirs, stating))
     }
+}
+
+/// The cases of this hypercase's tests: those whose test is in its
+/// language, which hypotheses and cross-checks compare. Go: ownCases.
+fn own_cases(cases: &[Case]) -> Vec<Case> {
+    cases
+        .iter()
+        .filter(|c| c.test.lang() == LANG.rust)
+        .cloned()
+        .collect()
 }
 
 /// Why the checks can't read the cases. Go: the error runChecks reads,

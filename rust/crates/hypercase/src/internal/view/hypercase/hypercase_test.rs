@@ -15,9 +15,10 @@ use super::super::{
     Segment, Stated, Test, Text, Type, Variant, compare, new_matrix, plain_text,
 };
 use super::merge_key;
-use crate::archive::{CaseId, InputId, parse_case_id};
+use crate::archive::{CaseId, InputId, TestId, parse_case_id};
 use crate::internal::registry::RAW_INPUT;
 use crate::internal::{base64, json};
+use crate::toolchain::LANG;
 
 /// The archives of the sheets model.
 pub(crate) const PRICES_A: &str = "testdata/csv/prices.txtar";
@@ -37,6 +38,42 @@ pub(crate) fn strs(s: &[&str]) -> Vec<String> {
     s.iter().map(|s| (*s).to_owned()).collect()
 }
 
+/// The id the loader gives a test of the Go registries' name. Go: goID.
+pub(crate) fn go_id(name: &str) -> TestId {
+    TestId::new(name, LANG.go)
+}
+
+/// The name of a test of the Go registries' name, its id written out. Go:
+/// goName.
+pub(crate) fn go_name(name: &str) -> String {
+    go_id(name).to_string()
+}
+
+/// The names of tests of the Go registries' names. Go: goNames.
+pub(crate) fn go_names(names: &[&str]) -> Vec<String> {
+    names.iter().map(|n| go_name(n)).collect()
+}
+
+/// A test a test writes by hand, by its name, as the loader builds it
+/// from the Go registries: by its name and id, and with its paths'
+/// converters by theirs. Go: goTest.
+pub(crate) fn go_test(mut c: Test) -> Test {
+    c.id = go_id(&c.name);
+    c.name = go_name(&c.name);
+    for p in c.paths.iter_mut().flatten() {
+        p.converters = p.converters.iter().map(|c| go_name(c)).collect();
+    }
+    c
+}
+
+/// A case a test writes by hand, by its test's name, as the loader builds
+/// it for a test of the Go registries. Go: goCase.
+pub(crate) fn go_case(mut c: Case) -> Case {
+    c.test_id = go_id(&c.test);
+    c.test = go_name(&c.test);
+    c
+}
+
 /// Plain text of one segment.
 pub(crate) fn text(s: &str) -> Text {
     Text(vec![Segment {
@@ -53,21 +90,22 @@ pub(crate) fn path(corpus: &str, converters: &[&str]) -> Path {
     }
 }
 
-/// A case that exists, of a state and its detail, with no files.
+/// A case of a test of the Go registries' name that exists, of a state and
+/// its detail, with no files, as the loader builds it.
 pub(crate) fn kase(test: &str, state: &str, detail: &str) -> Case {
     let mut outcome = state.to_owned();
     if !detail.is_empty() {
         outcome += " ";
         outcome += detail;
     }
-    Case {
+    go_case(Case {
         test: test.to_owned(),
         present: true,
         outcome,
         state: state.to_owned(),
         detail: detail.to_owned(),
         ..Case::default()
-    }
+    })
 }
 
 /// The case, which the run fails.
@@ -89,15 +127,17 @@ fn with_files(mut c: Case, files: &[&str]) -> Case {
     c
 }
 
-/// A test of a kind, over corpora, with paths.
+/// A test of the Go registries' name, of a kind, over corpora, with paths,
+/// as the loader builds it: by its name and id, and with its paths'
+/// converters by theirs. Go: goTest.
 fn test(name: &str, kind: &str, corpora: &[&str], paths: Vec<Path>) -> Test {
-    Test {
+    go_test(Test {
         name: name.to_owned(),
         kind: kind.to_owned(),
         corpora: Some(strs(corpora)),
         paths: Some(paths),
         ..Test::default()
-    }
+    })
 }
 
 /// A suite that consumes a type.
@@ -162,6 +202,7 @@ fn perturbation(
         keeps: strs(keeps),
         probe,
         owner: owner.to_owned(),
+        lang: LANG.go.to_owned(),
         ..Perturbation::default()
     }
 }
@@ -185,12 +226,13 @@ pub(crate) fn type_node(id: &str, corpus: &str, raw: bool) -> Type {
     }
 }
 
-/// A corpus of a type, with its tests and rows.
+/// A corpus of a type, with its tests, of the Go registries' names, and
+/// rows.
 pub(crate) fn corpus(name: &str, r#type: &str, tests: &[&str], rows: Vec<Row>) -> Corpus {
     Corpus {
         name: name.to_owned(),
         r#type: r#type.to_owned(),
-        tests: strs(tests),
+        tests: go_names(tests),
         rows,
         ..Corpus::default()
     }
@@ -305,11 +347,11 @@ pub(crate) fn sheets() -> Model {
                     vec![
                         kase("gridparse", "passed", ""),
                         kase("count", "passed", ""),
-                        Case {
+                        go_case(Case {
                             test: "evaluate".to_owned(),
                             gap: text("evaluate should run on wide (#4)"),
                             ..Case::default()
-                        },
+                        }),
                     ],
                 )],
             ),
@@ -355,9 +397,9 @@ pub(crate) fn sheets() -> Model {
                             ],
                         ),
                         row(
-                            "sheet/divide/perturbation/looped",
+                            "sheet/divide/perturbation/looped/go",
                             DIVIDE_A,
-                            "perturbation/looped/",
+                            "perturbation/looped/go/",
                             PERTURBATION_VARIANT,
                             "looped",
                             vec![stated("circular", "given")],
@@ -413,11 +455,14 @@ pub(crate) fn sheets() -> Model {
                     section("in/sheet/A1", "=B1/C1\n"),
                     section("in/sheet/B1", "4\n"),
                     section("variant/broken/in/sheet/C1", "=\n"),
-                    section("perturbation/looped/in/sheet/A1", "=A1\n"),
-                    section("perturbation/looped/delete", "sheet/B1\n"),
-                    section("perturbation/looped/out/format/formulas.txt", "A1 =A1\n"),
+                    section("perturbation/looped/go/in/sheet/A1", "=A1\n"),
+                    section("perturbation/looped/go/delete", "sheet/B1\n"),
                     section(
-                        "perturbation/renamed/declined",
+                        "perturbation/looped/go/out/format/go/formulas.txt",
+                        "A1 =A1\n",
+                    ),
+                    section(
+                        "perturbation/renamed/go/declined",
                         "A1048576 is on the last row, so it can't move down\n",
                     ),
                 ],
@@ -428,7 +473,7 @@ pub(crate) fn sheets() -> Model {
                 sections: vec![
                     section("in/sheet/A1", "=A1\n"),
                     section(
-                        "perturbation/looped/declined",
+                        "perturbation/looped/go/declined",
                         "the base states dangling, which looped neither gives nor keeps\n",
                     ),
                 ],
@@ -437,8 +482,14 @@ pub(crate) fn sheets() -> Model {
             Archive {
                 path: EMPTY_A.to_owned(),
                 sections: vec![
-                    section("perturbation/looped/declined", "the sheet has no cells\n"),
-                    section("perturbation/renamed/declined", "the sheet has no cells\n"),
+                    section(
+                        "perturbation/looped/go/declined",
+                        "the sheet has no cells\n",
+                    ),
+                    section(
+                        "perturbation/renamed/go/declined",
+                        "the sheet has no cells\n",
+                    ),
                 ],
                 ..Archive::default()
             },
@@ -473,19 +524,19 @@ pub(crate) fn hypercase(m: &Matrix, archive: &str, test: &str) -> Hypercase {
     }
 }
 
-/// The model's test of the name.
+/// The model's test of the Go registries' name.
 fn test_of<'a>(m: &'a mut Model, name: &str) -> &'a mut Test {
     m.tests
         .iter_mut()
-        .find(|c| c.name == name)
+        .find(|c| c.id == go_id(name))
         .unwrap_or_else(|| panic!("no test {name}"))
 }
 
-/// The row's case under a test.
+/// The row's case under a test of the Go registries' name.
 fn case_of<'a>(r: &'a mut Row, test: &str) -> &'a mut Case {
     r.cases
         .iter_mut()
-        .find(|c| c.test == test)
+        .find(|c| c.test_id == go_id(test))
         .unwrap_or_else(|| panic!("no case of {test} in {}", r.input))
 }
 
@@ -527,25 +578,25 @@ fn test_new_matrix_order() {
         groups.push(g);
     }
     let want = vec![
-        strs(&["CSV", "import"]),
-        strs(&["Sheet", "calc", "parse"]),
-        strs(&["Parsed", "format", "resolve"]),
-        strs(&["raw:grid", "count"]),
-        strs(&["Grid", "gridparse"]),
-        strs(&["Graph", "evaluate"]),
+        strs(&["CSV", "import/go"]),
+        strs(&["Sheet", "calc/go", "parse/go"]),
+        strs(&["Parsed", "format/go", "resolve/go"]),
+        strs(&["raw:grid", "count/go"]),
+        strs(&["Grid", "gridparse/go"]),
+        strs(&["Graph", "evaluate/go"]),
     ];
     assert_eq!(groups, want, "test groups");
     assert_eq!(
         m.tests,
         strs(&[
-            "import",
-            "calc",
-            "parse",
-            "format",
-            "resolve",
-            "count",
-            "gridparse",
-            "evaluate"
+            "import/go",
+            "calc/go",
+            "parse/go",
+            "format/go",
+            "resolve/go",
+            "count/go",
+            "gridparse/go",
+            "evaluate/go"
         ]),
         "tests"
     );
@@ -578,27 +629,27 @@ fn test_new_matrix_order_cycle() {
             type_node("S", "", false),
         ],
         tests: vec![
-            Test {
+            go_test(Test {
                 name: "ab".to_owned(),
                 kind: CONVERTER.to_owned(),
                 from: "A".to_owned(),
                 to: "B".to_owned(),
                 ..Test::default()
-            },
-            Test {
+            }),
+            go_test(Test {
                 name: "ba".to_owned(),
                 kind: CONVERTER.to_owned(),
                 from: "B".to_owned(),
                 to: "A".to_owned(),
                 ..Test::default()
-            },
-            Test {
+            }),
+            go_test(Test {
                 name: "rs".to_owned(),
                 kind: CONVERTER.to_owned(),
                 from: "R".to_owned(),
                 to: "S".to_owned(),
                 ..Test::default()
-            },
+            }),
         ],
         ..Model::default()
     };
@@ -631,7 +682,7 @@ fn test_new_matrix_reach() {
             "CSV".to_owned(),
             vec![
                 r(true, &[&[]]),
-                r(true, &[&["import"]]),
+                r(true, &[&["import/go"]]),
                 r(true, none),
                 r(false, none),
                 r(false, none),
@@ -643,10 +694,10 @@ fn test_new_matrix_reach() {
             vec![
                 r(false, none),
                 r(true, &[&[]]),
-                r(true, &[&["parse"]]),
+                r(true, &[&["parse/go"]]),
                 r(false, none),
                 r(false, none),
-                r(true, &[&["resolve", "parse"]]),
+                r(true, &[&["resolve/go", "parse/go"]]),
             ],
         ),
         (
@@ -657,7 +708,7 @@ fn test_new_matrix_reach() {
                 r(false, none),
                 r(true, &[&[]]),
                 r(true, &[&[]]),
-                r(true, &[&["gridparse"]]),
+                r(true, &[&["gridparse/go"]]),
             ],
         ),
     ]);
@@ -675,7 +726,10 @@ fn two_paths() -> Model {
         .paths
         .as_mut()
         .expect("format's paths")
-        .push(path("sheet2", &["reparse"]));
+        .push(Path {
+            corpus: "sheet2".to_owned(),
+            converters: go_names(&["reparse"]),
+        });
     model
 }
 
@@ -694,7 +748,7 @@ fn test_new_matrix_two_paths() {
         assert_eq!(g.corpora, strs(&["sheet", "sheet2"]), "Sheet's corpora");
         assert_eq!(
             g.reach[2].paths,
-            Some(vec![strs(&["parse"]), strs(&["reparse"])]),
+            Some(vec![strs(&["parse/go"]), strs(&["reparse/go"])]),
             "Sheet's paths to Parsed"
         );
     }
@@ -742,8 +796,8 @@ fn test_new_matrix_expands() {
     let mut mutant = new_matrix(&sheets());
     for cg in &mut mutant.test_groups {
         for tt in &mut cg.tests {
-            if tt.name == "calc" {
-                tt.variants.push("calc-mutant".to_owned());
+            if tt.name == go_name("calc") {
+                tt.variants.push(go_name("calc-mutant"));
             }
         }
     }
@@ -754,19 +808,19 @@ fn test_new_matrix_expands() {
             new_matrix(&sheets()),
             vec![
                 ("", v),
-                ("calc", none),
-                ("format", none),
+                ("calc/go", none),
+                ("format/go", none),
                 ("prices", none),
-                ("prices × calc", none),
-                ("prices × import", none),
+                ("prices × calc/go", none),
+                ("prices × import/go", none),
                 ("wide", none),
-                ("wide × count", none),
+                ("wide × count/go", none),
                 ("divide", v),
-                ("divide × calc", v),
-                ("divide × format", v),
-                ("divide × import", v),
+                ("divide × calc/go", v),
+                ("divide × format/go", v),
+                ("divide × import/go", v),
                 ("loop", v),
-                ("loop × format", v),
+                ("loop × format/go", v),
             ],
         ),
         (
@@ -774,15 +828,15 @@ fn test_new_matrix_expands() {
             new_matrix(&two_paths()),
             vec![
                 ("", vp),
-                ("format", none),
+                ("format/go", none),
                 ("prices", none),
-                ("prices × format", none),
-                ("prices × calc", none),
+                ("prices × format/go", none),
+                ("prices × calc/go", none),
                 ("divide", vp),
-                ("divide × calc", v),
-                ("divide × format", vp),
-                ("divide × resolve", vp),
-                ("divide × evaluate", v),
+                ("divide × calc/go", v),
+                ("divide × format/go", vp),
+                ("divide × resolve/go", vp),
+                ("divide × evaluate/go", v),
             ],
         ),
         (
@@ -791,9 +845,9 @@ fn test_new_matrix_expands() {
             vec![
                 ("", none),
                 ("prices", none),
-                ("prices × calc", none),
+                ("prices × calc/go", none),
                 ("wide", none),
-                ("wide × evaluate", none),
+                ("wide × evaluate/go", none),
             ],
         ),
         (
@@ -801,14 +855,14 @@ fn test_new_matrix_expands() {
             mutant,
             vec![
                 ("", &[AXIS_VARIANTS, AXIS_TEST_VARIANTS]),
-                ("calc", &[AXIS_TEST_VARIANTS]),
-                ("format", none),
+                ("calc/go", &[AXIS_TEST_VARIANTS]),
+                ("format/go", none),
                 ("prices", none),
-                ("prices × calc", &[AXIS_TEST_VARIANTS]),
-                ("prices × parse", none),
+                ("prices × calc/go", &[AXIS_TEST_VARIANTS]),
+                ("prices × parse/go", none),
                 ("divide", v),
-                ("divide × calc", &[AXIS_VARIANTS, AXIS_TEST_VARIANTS]),
-                ("divide × format", v),
+                ("divide × calc/go", &[AXIS_VARIANTS, AXIS_TEST_VARIANTS]),
+                ("divide × format/go", v),
             ],
         ),
     ];
@@ -867,7 +921,7 @@ fn test_new_matrix_no_paths() {
         }
     }
     assert_eq!(
-        hypercase(&m, DIVIDE_A, "evaluate").paths,
+        hypercase(&m, DIVIDE_A, "evaluate/go").paths,
         None,
         "divide × evaluate's paths without recorded paths"
     );
@@ -882,14 +936,8 @@ fn test_new_matrix_no_paths() {
 #[test]
 fn test_new_matrix_reads_ids() {
     const A: &str = "testdata/Sheet/x.txtar";
-    let at = |id: InputId| CaseId::new("Sheet", "x", &id, "");
-    let calc = Case {
-        test: "calc".to_owned(),
-        present: true,
-        outcome: "passed".to_owned(),
-        state: "passed".to_owned(),
-        ..Case::default()
-    };
+    let at = |id: InputId| CaseId::new("Sheet", "x", &id, &TestId::ZERO);
+    let calc = kase("calc", "passed", "");
     let mut m = Model {
         types: vec![Type {
             id: "Sheet".to_owned(),
@@ -900,12 +948,8 @@ fn test_new_matrix_reads_ids() {
         corpora: vec![Corpus {
             name: "Sheet".to_owned(),
             r#type: "Sheet".to_owned(),
-            perturbations: vec![Perturbation {
-                name: "looped".to_owned(),
-                owner: "sheets".to_owned(),
-                ..Perturbation::default()
-            }],
-            tests: strs(&["calc"]),
+            perturbations: vec![perturbation("looped", &[], &[], false, "sheets")],
+            tests: go_names(&["calc"]),
             description: Text::default(),
             rows: vec![
                 Row {
@@ -956,7 +1000,7 @@ fn test_new_matrix_reads_ids() {
     let want = strs(&[
         "Sheet/x ",
         "Sheet/x/variant/v variant/v",
-        "Sheet/x/perturbation/looped perturbation/looped",
+        "Sheet/x/perturbation/looped/go perturbation/looped/go",
     ]);
     assert_eq!(
         (input.name.as_str(), input.address.as_str(), got),
@@ -964,7 +1008,7 @@ fn test_new_matrix_reads_ids() {
         "the input's name, address and variants"
     );
     assert_eq!(
-        m.corpora[0].rows[1].cases[0].address, "Sheet/x/variant/v#calc",
+        m.corpora[0].rows[1].cases[0].address, "Sheet/x/variant/v#calc/go",
         "the variant's case's address"
     );
 }
@@ -995,11 +1039,8 @@ fn test_new_matrix_variants() {
         |input: &str, kind: &str, name: &str, files: Vec<InputFile>, deleted: &[&str]| Variant {
             input: input.to_owned(),
             case_id: address(input),
-            id: if name.is_empty() {
-                String::new()
-            } else {
-                format!("{kind}/{name}")
-            },
+            // The variant's ID is its input past the corpus and archive.
+            id: input.splitn(3, '/').nth(2).unwrap_or_default().to_owned(),
             kind: kind.to_owned(),
             name: name.to_owned(),
             files,
@@ -1018,10 +1059,10 @@ fn test_new_matrix_variants() {
             &[],
         ),
         variant(
-            "sheet/divide/perturbation/looped",
+            "sheet/divide/perturbation/looped/go",
             PERTURBATION_VARIANT,
             "looped",
-            vec![file("sheet/A1", "perturbation/looped/in/sheet/A1")],
+            vec![file("sheet/A1", "perturbation/looped/go/in/sheet/A1")],
             &["sheet/B1"],
         ),
         Variant {
@@ -1029,7 +1070,7 @@ fn test_new_matrix_variants() {
                 reason: "A1048576 is on the last row, so it can't move down".to_owned(),
             }),
             ..variant(
-                "sheet/divide/perturbation/renamed",
+                "sheet/divide/perturbation/renamed/go",
                 PERTURBATION_VARIANT,
                 "renamed",
                 vec![],
@@ -1039,7 +1080,7 @@ fn test_new_matrix_variants() {
         Variant {
             missing: true,
             ..variant(
-                "sheet/divide/perturbation/spill",
+                "sheet/divide/perturbation/spill/go",
                 PERTURBATION_VARIANT,
                 "spill",
                 vec![],
@@ -1066,9 +1107,9 @@ fn test_new_matrix_variants() {
     }
     let want = strs(&[
         "sheet/loop ",
-        "sheet/loop/perturbation/looped declined: the base states dangling, which looped neither gives nor keeps",
-        "sheet/loop/perturbation/renamed missing",
-        "sheet/loop/perturbation/spill missing",
+        "sheet/loop/perturbation/looped/go declined: the base states dangling, which looped neither gives nor keeps",
+        "sheet/loop/perturbation/renamed/go missing",
+        "sheet/loop/perturbation/spill/go missing",
     ]);
     assert_eq!(got, want, "loop's variants");
 }
@@ -1138,9 +1179,9 @@ fn test_new_matrix_hypercases() {
     let cases = vec![
         (
             DIVIDE_A,
-            "format",
+            "format/go",
             Hypercase {
-                paths: sheet_path(&["parse"]),
+                paths: sheet_path(&["parse/go"]),
                 members: [
                     vec![
                         opens(STAND_NA, "no formulas"),
@@ -1157,14 +1198,14 @@ fn test_new_matrix_hypercases() {
                 cases: 1,
                 na: 1,
                 mark: MARK_PASSED.to_owned(),
-                ..h("format")
+                ..h("format/go")
             },
         ),
         (
             DIVIDE_A,
-            "resolve",
+            "resolve/go",
             Hypercase {
-                paths: sheet_path(&["parse"]),
+                paths: sheet_path(&["parse/go"]),
                 cases: 2,
                 mark: MARK_GAP.to_owned(),
                 gaps: 1,
@@ -1181,23 +1222,23 @@ fn test_new_matrix_hypercases() {
                     declined_at(DIVIDE_A),
                 ]
                 .concat(),
-                ..h("resolve")
+                ..h("resolve/go")
             },
         ),
         (
             DIVIDE_A,
-            "import",
+            "import/go",
             Hypercase {
                 unreached: BY_TYPE.to_owned(),
                 paths: Some(vec![]),
                 members: unreached(BY_TYPE, "Sheet", 5),
                 key: merge_key(&[STAND_UNREACHED, BY_TYPE, "Sheet"]),
-                ..h("import")
+                ..h("import/go")
             },
         ),
         (
             LOOP_A,
-            "calc",
+            "calc/go",
             Hypercase {
                 paths: sheet_path(&[]),
                 members: vec![
@@ -1213,14 +1254,14 @@ fn test_new_matrix_hypercases() {
                 cases: 1,
                 mark: MARK_FAILED.to_owned(),
                 failed: 1,
-                ..h("calc")
+                ..h("calc/go")
             },
         ),
         (
             LOOP_A,
-            "format",
+            "format/go",
             Hypercase {
-                paths: sheet_path(&["parse"]),
+                paths: sheet_path(&["parse/go"]),
                 members: vec![
                     opens(STAND_CASE, ""),
                     member(
@@ -1234,14 +1275,14 @@ fn test_new_matrix_hypercases() {
                 cases: 1,
                 mark: MARK_FAILED.to_owned(),
                 failed: 1,
-                ..h("format")
+                ..h("format/go")
             },
         ),
         (
             EMPTY_A,
-            "evaluate",
+            "evaluate/go",
             Hypercase {
-                paths: sheet_path(&["resolve", "parse"]),
+                paths: sheet_path(&["resolve/go", "parse/go"]),
                 members: vec![
                     member(
                         STAND_STOPPED,
@@ -1263,39 +1304,39 @@ fn test_new_matrix_hypercases() {
                 standing: STAND_STOPPED.to_owned(),
                 reason: "parse".to_owned(),
                 key: merge_key(&[STAND_STOPPED, "parse", EMPTY_A]),
-                ..h("evaluate")
+                ..h("evaluate/go")
             },
         ),
         (
             PRICES_A,
-            "format",
+            "format/go",
             Hypercase {
                 expands: vec![],
                 unreached: NOT_RUN.to_owned(),
                 paths: Some(vec![]),
                 members: unreached(NOT_RUN, "csv", 1),
                 key: merge_key(&[STAND_UNREACHED, NOT_RUN, "csv"]),
-                ..h("format")
+                ..h("format/go")
             },
         ),
         (
             PRICES_A,
-            "count",
+            "count/go",
             Hypercase {
                 expands: vec![],
                 unreached: BY_TYPE.to_owned(),
                 paths: Some(vec![]),
                 members: unreached(BY_TYPE, "CSV", 1),
                 key: merge_key(&[STAND_UNREACHED, BY_TYPE, "CSV"]),
-                ..h("count")
+                ..h("count/go")
             },
         ),
         (
             WIDE_A,
-            "evaluate",
+            "evaluate/go",
             Hypercase {
                 expands: vec![],
-                paths: Some(vec![path("grid", &["gridparse"])]),
+                paths: Some(vec![path("grid", &["gridparse/go"])]),
                 members: vec![member(
                     STAND_NO_OUTCOME,
                     "evaluate should run on wide (#4)",
@@ -1304,7 +1345,7 @@ fn test_new_matrix_hypercases() {
                 standing: STAND_NO_OUTCOME.to_owned(),
                 reason: "evaluate should run on wide (#4)".to_owned(),
                 key: merge_key(&[STAND_NO_OUTCOME, "evaluate should run on wide (#4)", WIDE_A]),
-                ..h("evaluate")
+                ..h("evaluate/go")
             },
         ),
     ];
@@ -1313,14 +1354,14 @@ fn test_new_matrix_hypercases() {
     }
 }
 
-/// The report's changes of an input's cases under tests, each of one rank
-/// and with no files. Go: ranked.
+/// The report's changes of an input's cases under tests of the Go
+/// registries' names, each of one rank and with no files. Go: ranked.
 pub(crate) fn ranked(rank: &str, c: &str, tests: &[&str]) -> Vec<CaseChange> {
     tests
         .iter()
         .map(|test| CaseChange {
             input: c.to_owned(),
-            test: (*test).to_owned(),
+            test: go_name(test),
             rank: rank.to_owned(),
             ..CaseChange::default()
         })
@@ -1341,11 +1382,8 @@ fn gone_variant(archive: &str, input: &str, kind: &str, name: &str) -> GoneVaria
     GoneVariant {
         archive: archive.to_owned(),
         input: input.to_owned(),
-        id: if name.is_empty() {
-            String::new()
-        } else {
-            format!("{kind}/{name}")
-        },
+        // The variant's ID is its input past the corpus and archive.
+        id: input.splitn(3, '/').nth(2).unwrap_or_default().to_owned(),
         kind: kind.to_owned(),
         name: name.to_owned(),
     }
@@ -1392,11 +1430,11 @@ fn test_compare() {
     sheet.rows.truncate(4);
     head.corpora = vec![head.corpora[0].clone(), head.corpora[2].clone()];
     head.tests
-        .retain(|c| c.name != "count" && c.name != "gridparse");
+        .retain(|c| c.id != go_id("count") && c.id != go_id("gridparse"));
     // At the base, divide's looped variant doesn't exist: looped declined it.
     base.corpora[2].rows.remove(2);
     base.archives[0].sections.push(section(
-        "perturbation/looped/declined",
+        "perturbation/looped/go/declined",
         "A1 already refers to itself\n",
     ));
     // At the base, resolve ran on divide's base, with a known gap; at the
@@ -1406,7 +1444,7 @@ fn test_compare() {
     let changes = [
         ranked(KIND_OUTCOME, "sheet/divide", &["resolve"]),
         ranked(KIND_APPEARED, "sheet/divide/variant/wide", &all),
-        ranked(KIND_APPEARED, "sheet/divide/perturbation/looped", &all),
+        ranked(KIND_APPEARED, "sheet/divide/perturbation/looped/go", &all),
         ranked(KIND_DISAPPEARED, "sheet/divide/variant/broken", &all),
         ranked(KIND_DISAPPEARED, "sheet/empty", &all),
         ranked(KIND_DISAPPEARED, "grid/wide", &["gridparse", "count"]),
@@ -1434,19 +1472,19 @@ fn test_compare() {
                 gone_variant(EMPTY_A, "sheet/empty", BASE, ""),
                 gone_variant(
                     EMPTY_A,
-                    "sheet/empty/perturbation/looped",
+                    "sheet/empty/perturbation/looped/go",
                     PERTURBATION_VARIANT,
                     "looped",
                 ),
                 gone_variant(
                     EMPTY_A,
-                    "sheet/empty/perturbation/renamed",
+                    "sheet/empty/perturbation/renamed/go",
                     PERTURBATION_VARIANT,
                     "renamed",
                 ),
                 gone_variant(
                     EMPTY_A,
-                    "sheet/empty/perturbation/spill",
+                    "sheet/empty/perturbation/spill/go",
                     PERTURBATION_VARIANT,
                     "spill",
                 ),
@@ -1455,8 +1493,8 @@ fn test_compare() {
     ];
     assert_eq!(ch.inputs, want, "inputs only the base has");
     let want = vec![
-        gone_test("count", "raw:grid"),
-        gone_test("gridparse", "Grid"),
+        gone_test("count/go", "raw:grid"),
+        gone_test("gridparse/go", "Grid"),
     ];
     assert_eq!(ch.tests, want, "tests only the base has");
     let want = vec![gone_variant(
@@ -1487,7 +1525,7 @@ fn test_compare() {
     };
     let kinds = |m: &MemberChange, want: &[&str]| m.kinds == strs(want);
     let g = got(&ch);
-    let m = member(&g, DIVIDE_A, "evaluate", "sheet/divide/variant/wide");
+    let m = member(&g, DIVIDE_A, "evaluate/go", "sheet/divide/variant/wide");
     assert!(
         m.as_ref().is_some_and(|m| m.from == STAND_NONE
             && m.to == STAND_CASE
@@ -1495,7 +1533,7 @@ fn test_compare() {
             && kinds(m, &[KIND_APPEARED])),
         "the new variant under evaluate: {m:?}, want none → case, passed, appeared"
     );
-    let m = member(&g, DIVIDE_A, "evaluate", "sheet/divide/variant/broken");
+    let m = member(&g, DIVIDE_A, "evaluate/go", "sheet/divide/variant/broken");
     assert!(
         m.as_ref().is_some_and(|m| m.from == STAND_STOPPED
             && m.to == STAND_NONE
@@ -1503,7 +1541,12 @@ fn test_compare() {
             && kinds(m, &[KIND_DISAPPEARED])),
         "the gone variant under evaluate: {m:?}, want stopped → none, disappeared"
     );
-    let m = member(&g, DIVIDE_A, "resolve", "sheet/divide/perturbation/looped");
+    let m = member(
+        &g,
+        DIVIDE_A,
+        "resolve/go",
+        "sheet/divide/perturbation/looped/go",
+    );
     assert!(
         m.as_ref().is_some_and(|m| m.from == STAND_DECLINED
             && m.to == STAND_STOPPED
@@ -1512,7 +1555,7 @@ fn test_compare() {
             && kinds(m, &[KIND_APPEARED])),
         "looped under resolve: {m:?}, want declined → stopped, appeared"
     );
-    let m = member(&g, DIVIDE_A, "resolve", "sheet/divide");
+    let m = member(&g, DIVIDE_A, "resolve/go", "sheet/divide");
     assert!(
         m.as_ref().is_some_and(|m| m.from == STAND_CASE
             && m.to == STAND_STOPPED
@@ -1523,34 +1566,39 @@ fn test_compare() {
             && m.mark == MARK_GAP),
         "divide under resolve: {m:?}, want case → stopped, outcome changed and its known gap gone, marked gap"
     );
-    let m = member(&g, EMPTY_A, "parse", "sheet/empty");
+    let m = member(&g, EMPTY_A, "parse/go", "sheet/empty");
     assert!(
         m.as_ref().is_some_and(|m| m.from == STAND_CASE
             && m.to == STAND_NONE
             && kinds(m, &[KIND_DISAPPEARED])),
         "empty under parse: {m:?}, want case → none, disappeared"
     );
-    let m = member(&g, LOOP_A, "parse", "sheet/loop");
+    let m = member(&g, LOOP_A, "parse/go", "sheet/loop");
     assert!(
         m.as_ref()
             .is_some_and(|m| m.from_outcome == m.to_outcome && kinds(m, &[KIND_RANGES])),
         "loop under parse: {m:?}, want only its ranges changed"
     );
-    let m = member(&g, DIVIDE_A, "parse", "sheet/divide/perturbation/looped");
+    let m = member(
+        &g,
+        DIVIDE_A,
+        "parse/go",
+        "sheet/divide/perturbation/looped/go",
+    );
     assert!(
         m.as_ref().is_some_and(|m| m.from_outcome.is_empty()
             && m.to_outcome == "passed; codes P1"
             && kinds(m, &[KIND_APPEARED])),
         "looped under parse: {m:?}, want declined → passed with codes P1, appeared"
     );
-    let k = (LOOP_A.to_owned(), "format".to_owned());
+    let k = (LOOP_A.to_owned(), "format/go".to_owned());
     assert!(
         !g.contains_key(&k),
         "loop × format is listed, though nothing in it changed: {:?}",
         g.get(&k)
     );
     assert!(
-        !g.contains_key(&(DIVIDE_A.to_owned(), "import".to_owned())),
+        !g.contains_key(&(DIVIDE_A.to_owned(), "import/go".to_owned())),
         "divide × import is listed, though sheet reaches import at neither revision"
     );
 
@@ -1570,7 +1618,7 @@ fn test_compare() {
     };
     let files = vec![FileChange {
         path: "formulas.txt".to_owned(),
-        section: "perturbation/looped/out/format/formulas.txt".to_owned(),
+        section: "perturbation/looped/go/out/format/go/formulas.txt".to_owned(),
         how: "changed".to_owned(),
         diff: vec![line(LINE_DEL, "- A1 =A1"), line(LINE_ADD, "+ A1 =A1 ")],
         added: 1,
@@ -1582,28 +1630,38 @@ fn test_compare() {
         &moved,
         &[
             CaseChange {
-                input: "sheet/divide/perturbation/looped".to_owned(),
-                test: "format".to_owned(),
+                input: "sheet/divide/perturbation/looped/go".to_owned(),
+                test: go_name("format"),
                 rank: KIND_BYTES.to_owned(),
                 files: files.clone(),
                 ..CaseChange::default()
             },
             CaseChange {
-                input: "sheet/divide/perturbation/looped".to_owned(),
-                test: "parse".to_owned(),
+                input: "sheet/divide/perturbation/looped/go".to_owned(),
+                test: go_name("parse"),
                 rank: KIND_OUTCOME.to_owned(),
                 ..CaseChange::default()
             },
         ],
     );
     let g = got(&ch);
-    let m = member(&g, DIVIDE_A, "format", "sheet/divide/perturbation/looped");
+    let m = member(
+        &g,
+        DIVIDE_A,
+        "format/go",
+        "sheet/divide/perturbation/looped/go",
+    );
     assert!(
         m.as_ref()
             .is_some_and(|m| m.files == files && kinds(m, &[KIND_BYTES])),
         "looped under format: {m:?}, want its formulas.txt changed, bytes changed"
     );
-    let m = member(&g, DIVIDE_A, "parse", "sheet/divide/perturbation/looped");
+    let m = member(
+        &g,
+        DIVIDE_A,
+        "parse/go",
+        "sheet/divide/perturbation/looped/go",
+    );
     assert!(
         m.as_ref().is_some_and(|m| m.from_outcome == "passed"
             && m.to_outcome == "passed; codes P1"
@@ -1612,7 +1670,7 @@ fn test_compare() {
             && kinds(m, &[KIND_OUTCOME])),
         "looped under parse: {m:?}, want passed → passed with codes P1, outcome changed"
     );
-    let m = member(&g, DIVIDE_A, "parse", "sheet/divide");
+    let m = member(&g, DIVIDE_A, "parse/go", "sheet/divide");
     assert!(
         m.is_none(),
         "divide under parse: {m:?}, want no change where the report ranks none"
@@ -1636,23 +1694,27 @@ fn test_compare() {
 #[test]
 fn test_new_matrix_untyped_test() {
     let mut model = sheets();
-    model.tests.push(Test {
+    model.tests.push(go_test(Test {
         name: "orphan".to_owned(),
         corpora: Some(strs(&["sheet"])),
         ..Test::default()
-    });
-    model.corpora[2].tests.push("orphan".to_owned());
+    }));
+    model.corpora[2].tests.push(go_name("orphan"));
     let m = new_matrix(&model);
     let key = merge_key(&[STAND_UNREACHED, NOT_RUN, "csv"]);
     let want = Hypercase {
-        test: "orphan".to_owned(),
+        test: "orphan/go".to_owned(),
         unreached: NOT_RUN.to_owned(),
         paths: Some(vec![]),
         members: vec![member(STAND_UNREACHED, "", key.clone())],
         key,
         ..Hypercase::default()
     };
-    assert_eq!(hypercase(&m, PRICES_A, "orphan"), want, "prices × orphan");
+    assert_eq!(
+        hypercase(&m, PRICES_A, "orphan/go"),
+        want,
+        "prices × orphan/go"
+    );
 }
 
 /// Go: TestNewMatrixVariantView. A variant's input view is made as a run
@@ -1663,7 +1725,7 @@ fn test_new_matrix_untyped_test() {
 #[test]
 fn test_new_matrix_variant_view() {
     let mut model = sheets();
-    section_of(&mut model.archives[0], "perturbation/looped/delete").data =
+    section_of(&mut model.archives[0], "perturbation/looped/go/delete").data =
         "sheet/B1 \nsheet/A1\n".to_owned();
     let looped = input(&new_matrix(&model), DIVIDE_A).variants[2].clone();
     assert_eq!(
@@ -1674,8 +1736,8 @@ fn test_new_matrix_variant_view() {
     assert_eq!(looped.deleted, strs(&["sheet/A1"]), "looped deletes");
     // A delete section that isn't UTF-8, kept as base64, deletes the lines
     // that are.
-    *section_of(&mut model.archives[0], "perturbation/looped/delete") = Section {
-        name: "perturbation/looped/delete".to_owned(),
+    *section_of(&mut model.archives[0], "perturbation/looped/go/delete") = Section {
+        name: "perturbation/looped/go/delete".to_owned(),
         data: base64::encode(b"sheet/B1\n\xff\n"),
         base64: true,
         ..Section::default()
@@ -1696,10 +1758,10 @@ fn test_compare_declined_reason() {
     let mut head = sheets();
     head.archives[1].sections[1].data = "A1 already refers to itself\n".to_owned();
     let ch = compare(&sheets(), &head, &[]);
-    let got = members_of(&ch, LOOP_A, "calc");
+    let got = members_of(&ch, LOOP_A, "calc/go");
     assert!(
         got.len() == 1
-            && got[0].input == "sheet/loop/perturbation/looped"
+            && got[0].input == "sheet/loop/perturbation/looped/go"
             && got[0].from == STAND_DECLINED
             && got[0].to == STAND_DECLINED
             && got[0].from_declined
@@ -1723,8 +1785,8 @@ fn test_new_matrix_raw_input_suite() {
         &["csv", "sheet"],
         vec![path("csv", &[]), path("sheet", &[])],
     ));
-    model.corpora[0].tests.push("lint".to_owned());
-    model.corpora[2].tests.push("lint".to_owned());
+    model.corpora[0].tests.push(go_name("lint"));
+    model.corpora[2].tests.push(go_name("lint"));
     let m = new_matrix(&model);
     let ci = m
         .test_groups
@@ -1740,17 +1802,17 @@ fn test_new_matrix_raw_input_suite() {
     }
     let key = merge_key(&[STAND_UNREACHED, NOT_RUN, "grid"]);
     let want = Hypercase {
-        test: "lint".to_owned(),
+        test: "lint/go".to_owned(),
         unreached: NOT_RUN.to_owned(),
         paths: Some(vec![]),
         members: vec![member(STAND_UNREACHED, "", key.clone())],
         key,
         ..Hypercase::default()
     };
-    assert_eq!(hypercase(&m, WIDE_A, "lint"), want, "wide × lint");
+    assert_eq!(hypercase(&m, WIDE_A, "lint/go"), want, "wide × lint/go");
     for a in [PRICES_A, DIVIDE_A] {
         assert_eq!(
-            hypercase(&m, a, "lint").unreached,
+            hypercase(&m, a, "lint/go").unreached,
             "",
             "{a} × lint: want reached"
         );
@@ -1765,7 +1827,7 @@ fn without_renamed(mut m: Model, all: bool) -> Model {
     let n = if all { m.archives.len() } else { 1 };
     for a in &mut m.archives[..n] {
         a.sections
-            .retain(|s| s.name != "perturbation/renamed/declined");
+            .retain(|s| s.name != "perturbation/renamed/go/declined");
     }
     m
 }
@@ -1779,7 +1841,7 @@ fn test_compare_gone_declined() {
     let gone: Vec<&GoneVariant> = ch.gone.iter().filter(|g| g.archive == DIVIDE_A).collect();
     let want = gone_variant(
         DIVIDE_A,
-        "sheet/divide/perturbation/renamed",
+        "sheet/divide/perturbation/renamed/go",
         PERTURBATION_VARIANT,
         "renamed",
     );
@@ -1793,13 +1855,13 @@ fn test_compare_gone_declined() {
 #[test]
 fn test_compare_decline_added_removed() {
     let without = without_renamed(sheets(), true);
-    const RENAMED: &str = "sheet/divide/perturbation/renamed";
+    const RENAMED: &str = "sheet/divide/perturbation/renamed/go";
     for (base, head, from, to) in [
         (without.clone(), sheets(), STAND_NONE, STAND_DECLINED),
         (sheets(), without.clone(), STAND_DECLINED, STAND_NONE),
     ] {
         let ch = compare(&base, &head, &[]);
-        for test in ["parse", "calc", "evaluate"] {
+        for test in ["parse/go", "calc/go", "evaluate/go"] {
             let m = member_of(&ch, DIVIDE_A, test, RENAMED);
             assert!(
                 m.is_some_and(|m| m.from == from
@@ -1831,7 +1893,7 @@ fn test_compare_gone_unchanged() {
     let ch = compare(&sheets(), &head, &[]);
     let renamed = gone_variant(
         DIVIDE_A,
-        "sheet/divide/perturbation/renamed",
+        "sheet/divide/perturbation/renamed/go",
         PERTURBATION_VARIANT,
         "renamed",
     );
@@ -1867,7 +1929,7 @@ fn test_compare_gone_no_variant() {
         let ch = compare(&base, &head, &[]);
         let spill = gone_variant(
             DIVIDE_A,
-            "sheet/divide/perturbation/spill",
+            "sheet/divide/perturbation/spill/go",
             PERTURBATION_VARIANT,
             "spill",
         );
@@ -1950,8 +2012,8 @@ fn test_new_matrix_no_owner() {
 #[test]
 fn test_new_matrix_declined_not_utf8() {
     let mut model = sheets();
-    *section_of(&mut model.archives[0], "perturbation/renamed/declined") = Section {
-        name: "perturbation/renamed/declined".to_owned(),
+    *section_of(&mut model.archives[0], "perturbation/renamed/go/declined") = Section {
+        name: "perturbation/renamed/go/declined".to_owned(),
         data: "bWFnaWMgiVBORwo=".to_owned(), // "magic \x89PNG\n"
         base64: true,
         ..Section::default()
@@ -1968,8 +2030,8 @@ fn test_new_matrix_declined_not_utf8() {
     );
     // A run of two bytes that aren't UTF-8 is one U+FFFD, as Go's
     // strings.ToValidUTF8 gives it, and a U+FFFD the section has stays one.
-    *section_of(&mut model.archives[0], "perturbation/renamed/declined") = Section {
-        name: "perturbation/renamed/declined".to_owned(),
+    *section_of(&mut model.archives[0], "perturbation/renamed/go/declined") = Section {
+        name: "perturbation/renamed/go/declined".to_owned(),
         data: base64::encode(
             &[
                 "a\u{fffd}\u{fffd}b\u{fffd}".as_bytes(),
@@ -2002,19 +2064,19 @@ fn test_new_matrix_order_raw() {
             type_node("raw:sheet", "sheet", true),
         ],
         tests: vec![
-            Test {
+            go_test(Test {
                 name: "import".to_owned(),
                 kind: CONVERTER.to_owned(),
                 from: "x.CSV".to_owned(),
                 to: "x.Sheet".to_owned(),
                 ..Test::default()
-            },
-            Test {
+            }),
+            go_test(Test {
                 name: "lint".to_owned(),
                 kind: SUITE.to_owned(),
                 consumes: "raw:sheet".to_owned(),
                 ..Test::default()
-            },
+            }),
         ],
         corpora: vec![
             corpus("csv", "x.CSV", &[], vec![]),
@@ -2036,12 +2098,12 @@ fn test_new_matrix_order_raw() {
             type_node("zz.Z", "z", false),
             type_node("raw:a", "a", true),
         ],
-        tests: vec![Test {
+        tests: vec![go_test(Test {
             name: "lint".to_owned(),
             kind: SUITE.to_owned(),
             consumes: "raw:a".to_owned(),
             ..Test::default()
-        }],
+        })],
         corpora: vec![
             corpus("a", "example.com/a.A", &[], vec![]),
             corpus("m", "m.M", &[], vec![]),
@@ -2078,24 +2140,24 @@ fn test_new_matrix_empty() {
 fn test_new_matrix_conflict() {
     let conflicted = |kind: &str| {
         let mut model = sheets();
-        *test_of(&mut model, "parse") = Test {
+        *test_of(&mut model, "parse") = go_test(Test {
             name: "parse".to_owned(),
             kind: kind.to_owned(),
             conflict: true,
             corpora: Some(strs(&["csv", "sheet"])),
             ..Test::default()
-        };
+        });
         model
     };
     for kind in [CONVERTER, SUITE] {
         let m = new_matrix(&conflicted(kind));
         assert_eq!(
-            hypercase(&m, PRICES_A, "format").unreached,
+            hypercase(&m, PRICES_A, "format/go").unreached,
             NOT_RUN,
             "parse a conflicted {kind}: prices × format"
         );
         assert_eq!(
-            hypercase(&m, DIVIDE_A, "parse").mark,
+            hypercase(&m, DIVIDE_A, "parse/go").mark,
             MARK_PASSED,
             "parse a conflicted {kind}: divide × parse"
         );
@@ -2115,7 +2177,7 @@ fn test_new_matrix_conflict() {
         }
     }
     assert_eq!(
-        hypercase(&m, WIDE_A, "calc").unreached,
+        hypercase(&m, WIDE_A, "calc/go").unreached,
         BY_TYPE,
         "wide × calc: parse doesn't run over grid"
     );
@@ -2127,8 +2189,8 @@ fn test_new_matrix_conflict() {
 fn test_compare_declined_bytes() {
     let model = |reason: &[u8]| {
         let mut m = sheets();
-        *section_of(&mut m.archives[0], "perturbation/renamed/declined") = Section {
-            name: "perturbation/renamed/declined".to_owned(),
+        *section_of(&mut m.archives[0], "perturbation/renamed/go/declined") = Section {
+            name: "perturbation/renamed/go/declined".to_owned(),
             data: base64::encode(reason),
             base64: true,
             ..Section::default()
@@ -2140,10 +2202,10 @@ fn test_compare_declined_bytes() {
         &model(b"starts with \xfe\n"),
         &[],
     );
-    let got = members_of(&ch, DIVIDE_A, "calc");
+    let got = members_of(&ch, DIVIDE_A, "calc/go");
     assert!(
         got.len() == 1
-            && got[0].input == "sheet/divide/perturbation/renamed"
+            && got[0].input == "sheet/divide/perturbation/renamed/go"
             && got[0].declined
             && got[0].from_declined == got[0].to_declined,
         "divide × calc's changes {got:?}, want renamed's declined section changed, its text alike"
@@ -2157,9 +2219,9 @@ fn test_compare_declined_bytes() {
 fn test_compare_now_declined() {
     let mut base = sheets();
     base.corpora[2].rows.push(row(
-        "sheet/loop/perturbation/looped",
+        "sheet/loop/perturbation/looped/go",
         LOOP_A,
-        "perturbation/looped/",
+        "perturbation/looped/go/",
         PERTURBATION_VARIANT,
         "looped",
         vec![],
@@ -2167,7 +2229,7 @@ fn test_compare_now_declined() {
     ));
     base.archives[1].sections.truncate(1);
     let ch = compare(&base, &sheets(), &[]);
-    let got = member_of(&ch, LOOP_A, "calc", "sheet/loop/perturbation/looped");
+    let got = member_of(&ch, LOOP_A, "calc/go", "sheet/loop/perturbation/looped/go");
     assert!(
         got.is_some_and(|m| m.from == STAND_CASE
             && m.to == STAND_DECLINED
@@ -2213,14 +2275,14 @@ fn test_compare_gaps() {
         .collect();
     for (k, want) in [
         (
-            "sheet/divide/perturbation/looped resolve",
+            "sheet/divide/perturbation/looped/go resolve/go",
             [
                 "resolve misses the cycle (#9)",
                 "resolve misses the cycle (#10)",
             ],
         ),
         (
-            "grid/wide evaluate",
+            "grid/wide evaluate/go",
             [
                 "evaluate should run on wide (#4)",
                 "evaluate should run on wide (#5)",
@@ -2237,7 +2299,7 @@ fn test_compare_gaps() {
             want[1]
         );
     }
-    let m = got.get("sheet/divide/perturbation/looped resolve");
+    let m = got.get("sheet/divide/perturbation/looped/go resolve/go");
     assert!(
         m.is_some_and(
             |m| m.to_gap.len() == 3 && m.to_gap[1].url == "https://example.com/sheets/issues/10"
@@ -2327,7 +2389,7 @@ fn test_new_matrix_no_probe_skipped() {
     let mut model = sheets();
     let c = case_of(&mut model.corpora[2].rows[0], "parse");
     (c.state, c.detail, c.fails) = ("skipped".to_owned(), "no formulas".to_owned(), true);
-    let h = hypercase(&new_matrix(&model), DIVIDE_A, "parse");
+    let h = hypercase(&new_matrix(&model), DIVIDE_A, "parse/go");
     let m = &h.members[0];
     assert!(
         m.standing == STAND_CASE && m.opens && h.na == 0 && h.failed == 1 && h.mark == MARK_FAILED,
@@ -2336,7 +2398,7 @@ fn test_new_matrix_no_probe_skipped() {
     let mut model = sheets();
     let c = case_of(&mut model.corpora[2].rows[0], "calc");
     (c.state, c.detail) = ("skipped".to_owned(), "no formulas".to_owned());
-    let h = hypercase(&new_matrix(&model), DIVIDE_A, "calc");
+    let h = hypercase(&new_matrix(&model), DIVIDE_A, "calc/go");
     assert!(
         h.members[0].standing == STAND_NA && h.na == 1,
         "divide × calc, its base skipped under a suite whose registry records no probe: {h:?}, want n/a"
@@ -2353,7 +2415,7 @@ fn test_new_matrix_mixed_paths() {
     let mut model = sheets();
     let resolve = test_of(&mut model, "resolve");
     (resolve.corpora, resolve.paths) = (Some(strs(&["csv", "sheet"])), None);
-    model.corpora[0].tests.push("resolve".to_owned());
+    model.corpora[0].tests.push(go_name("resolve"));
     let mx = new_matrix(&model);
     let parsed = mx
         .test_groups
@@ -2386,14 +2448,14 @@ fn test_new_matrix_mixed_paths() {
 fn test_new_matrix_stray_gap() {
     let mut model = sheets();
     let sheet = &mut model.corpora[2];
-    sheet.tests.push("import".to_owned());
-    sheet.rows[0].cases.push(Case {
+    sheet.tests.push(go_name("import"));
+    sheet.rows[0].cases.push(go_case(Case {
         test: "import".to_owned(),
         gap: text("import should read a sheet too (#7)"),
         ..Case::default()
-    });
+    }));
     let mx = new_matrix(&model);
-    let h = hypercase(&mx, DIVIDE_A, "import");
+    let h = hypercase(&mx, DIVIDE_A, "import/go");
     assert!(
         h.unreached.is_empty()
             && h.members[0].standing == STAND_NO_OUTCOME
@@ -2402,28 +2464,28 @@ fn test_new_matrix_stray_gap() {
     );
     for a in [LOOP_A, EMPTY_A] {
         assert_eq!(
-            hypercase(&mx, a, "import").unreached,
+            hypercase(&mx, a, "import/go").unreached,
             BY_TYPE,
             "{a} × import"
         );
     }
 
     let mut model = sheets();
-    model.tests.push(Test {
+    model.tests.push(go_test(Test {
         name: "evalute".to_owned(),
         corpora: Some(strs(&["sheet"])),
         ..Test::default()
-    });
+    }));
     let sheet = &mut model.corpora[2];
-    sheet.tests.push("evalute".to_owned());
-    sheet.rows[0].cases.push(Case {
+    sheet.tests.push(go_name("evalute"));
+    sheet.rows[0].cases.push(go_case(Case {
         test: "evalute".to_owned(),
         gap: text("a mistyped test"),
         ..Case::default()
-    });
+    }));
     let mx = new_matrix(&model);
     // It runs over no corpus, so it has no path from one, known or not.
-    let h = hypercase(&mx, DIVIDE_A, "evalute");
+    let h = hypercase(&mx, DIVIDE_A, "evalute/go");
     assert!(
         h.unreached.is_empty()
             && h.members[0].standing == STAND_NO_OUTCOME
@@ -2433,7 +2495,7 @@ fn test_new_matrix_stray_gap() {
     let gi = mx
         .test_groups
         .iter()
-        .position(|g| g.tests.iter().any(|t| t.name == "evalute"))
+        .position(|g| g.tests.iter().any(|t| t.name == go_name("evalute")))
         .expect("a test group of evalute");
     let ri = mx
         .rows
@@ -2448,7 +2510,7 @@ fn test_new_matrix_stray_gap() {
     );
     for a in [LOOP_A, EMPTY_A] {
         assert_eq!(
-            hypercase(&mx, a, "evalute").unreached,
+            hypercase(&mx, a, "evalute/go").unreached,
             NOT_RUN,
             "{a} × evalute"
         );
@@ -2474,12 +2536,12 @@ fn test_new_matrix_opens() {
     case_of(&mut sheet.rows[4], "evaluate").gap = text("evaluate should see the empty sheet (#9)");
     let mx = new_matrix(&model);
     for (test, i, want) in [
-        ("format", 0, true),
-        ("format", 1, true),
-        ("format", 2, true),
-        ("evaluate", 1, true),
-        ("resolve", 1, true),
-        ("calc", 0, true),
+        ("format/go", 0, true),
+        ("format/go", 1, true),
+        ("format/go", 2, true),
+        ("evaluate/go", 1, true),
+        ("resolve/go", 1, true),
+        ("calc/go", 0, true),
     ] {
         let m = &hypercase(&mx, DIVIDE_A, test).members[i];
         assert!(
@@ -2487,14 +2549,14 @@ fn test_new_matrix_opens() {
             "divide × {test}, variant {i}: {m:?}, want opens {want}, with a key only where it doesn't"
         );
     }
-    let m = &hypercase(&mx, LOOP_A, "evaluate").members[0];
+    let m = &hypercase(&mx, LOOP_A, "evaluate/go").members[0];
     assert!(
         m.standing == STAND_STOPPED && !m.opens && !m.key.is_empty(),
         "loop × evaluate's base: {m:?}, want stopped, with a key"
     );
     // A hypercase of no case whose variants a page opens has no key, and the
     // standing they share, if they share one.
-    let h = hypercase(&mx, EMPTY_A, "evaluate");
+    let h = hypercase(&mx, EMPTY_A, "evaluate/go");
     assert!(
         h.members[0].opens
             && h.key.is_empty()
@@ -2502,12 +2564,12 @@ fn test_new_matrix_opens() {
             && h.reason == "parse",
         "empty × evaluate, its base stopped at parse with a gap: {h:?}, want no key, and stopped at parse"
     );
-    let h = hypercase(&mx, LOOP_A, "format");
+    let h = hypercase(&mx, LOOP_A, "format/go");
     assert!(
         h.key.is_empty() && h.standing == STAND_NA && h.reason == "no formulas",
         "loop × format, its one variant that exists skipped: {h:?}, want no key, and n/a for no formulas"
     );
-    let h = hypercase(&mx, DIVIDE_A, "format");
+    let h = hypercase(&mx, DIVIDE_A, "format/go");
     assert!(
         h.cases == 0 && h.key.is_empty() && h.standing.is_empty() && h.reason.is_empty(),
         "divide × format, of two variants skipped and one stopped: {h:?}, want no case, no key, and no standing"
@@ -2529,7 +2591,7 @@ fn test_new_matrix_unrecorded_key() {
     let mut model = no_declined(sheets());
     model.corpora[2].perturbations[1].owner = String::new();
     model.corpora[2].perturbations[2].owner = String::new();
-    let h = hypercase(&new_matrix(&model), DIVIDE_A, "parse");
+    let h = hypercase(&new_matrix(&model), DIVIDE_A, "parse/go");
     let (renamed, spill) = (&h.members[3], &h.members[4]);
     assert!(
         renamed.standing == STAND_UNRECORDED
@@ -2548,7 +2610,7 @@ fn test_new_matrix_partial_paths() {
     let resolve = test_of(&mut model, "resolve");
     resolve.corpora = Some(strs(&["csv", "sheet"]));
     resolve.paths = Some(vec![path("csv", &["parse", "import"])]);
-    model.corpora[0].tests.push("resolve".to_owned());
+    model.corpora[0].tests.push(go_name("resolve"));
     let mx = new_matrix(&model);
     let parsed = mx
         .test_groups
@@ -2564,11 +2626,11 @@ fn test_new_matrix_partial_paths() {
         }
     }
     assert_eq!(
-        hypercase(&mx, DIVIDE_A, "resolve").paths,
+        hypercase(&mx, DIVIDE_A, "resolve/go").paths,
         None,
         "divide × resolve's paths"
     );
-    let paths = hypercase(&mx, PRICES_A, "resolve").paths;
+    let paths = hypercase(&mx, PRICES_A, "resolve/go").paths;
     assert_eq!(
         paths.as_ref().map(Vec::len),
         Some(1),
@@ -2583,20 +2645,20 @@ fn test_new_matrix_conflict_typeless() {
     let m = Model {
         types: vec![type_node("Sheet", "sheet", false)],
         tests: vec![
-            Test {
+            go_test(Test {
                 name: "calc".to_owned(),
                 kind: SUITE.to_owned(),
                 consumes: "Sheet".to_owned(),
                 corpora: Some(strs(&["sheet"])),
                 ..Test::default()
-            },
-            Test {
+            }),
+            go_test(Test {
                 name: "dup".to_owned(),
                 kind: SUITE.to_owned(),
                 conflict: true,
                 corpora: Some(strs(&["z1"])),
                 ..Test::default()
-            },
+            }),
         ],
         corpora: vec![
             corpus(
@@ -2650,7 +2712,7 @@ fn test_new_matrix_conflict_typeless() {
         ("testdata/z2/c.txtar", BY_TYPE),
     ] {
         assert_eq!(
-            hypercase(&mx, archive, "calc").unreached,
+            hypercase(&mx, archive, "calc/go").unreached,
             want,
             "{archive} × calc"
         );
@@ -2664,13 +2726,14 @@ fn test_new_matrix_conflict_typeless() {
 fn test_compare_gone_tests() {
     let mut head = sheets();
     head.tests
-        .retain(|c| c.name != "gridparse" && c.name != "evaluate");
+        .retain(|c| c.id != go_id("gridparse") && c.id != go_id("evaluate"));
     for c in &mut head.corpora {
-        c.tests.retain(|t| t != "gridparse" && t != "evaluate");
+        c.tests
+            .retain(|t| *t != go_name("gridparse") && *t != go_name("evaluate"));
     }
     let want = vec![
-        gone_test("evaluate", "Graph"),
-        gone_test("gridparse", "Grid"),
+        gone_test("evaluate/go", "Graph"),
+        gone_test("gridparse/go", "Grid"),
     ];
     assert_eq!(
         compare(&sheets(), &head, &[]).tests,
@@ -2684,16 +2747,16 @@ fn test_compare_gone_tests() {
 #[test]
 fn test_new_matrix_undeclared_mark() {
     let mut model = sheets();
-    model.tests.push(Test {
+    model.tests.push(go_test(Test {
         name: "ghost".to_owned(),
         corpora: Some(strs(&["csv"])),
         ..Test::default()
-    });
-    model.corpora[0].tests.push("ghost".to_owned());
+    }));
+    model.corpora[0].tests.push(go_name("ghost"));
     model.corpora[0].rows[0]
         .cases
         .push(fails(kase("ghost", "failed", "")));
-    let h = hypercase(&new_matrix(&model), PRICES_A, "ghost");
+    let h = hypercase(&new_matrix(&model), PRICES_A, "ghost/go");
     assert!(
         h.cases == 1 && h.mark == MARK_FAILED,
         "prices × ghost: {} cases, marked {:?}, want 1, {MARK_FAILED:?}",

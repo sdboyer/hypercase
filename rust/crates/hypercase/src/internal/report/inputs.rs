@@ -434,12 +434,13 @@ impl Snapshot {
             && !self
                 .owned
                 .get(&c.corpus)
-                .and_then(|o| o.get(input.name()))
+                .and_then(|o| o.get(input))
                 .copied()
                 .unwrap_or(false)
         {
             return format!(
-                "No registry owns the perturbation {}, so no update writes its variant's own inputs, and these may not be the lines the case read.",
+                "No {} registry owns the perturbation {}, so no update writes its variant's own inputs, and these may not be the lines the case read.",
+                input.lang(),
                 input.name()
             );
         }

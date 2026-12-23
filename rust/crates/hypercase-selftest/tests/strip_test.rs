@@ -15,9 +15,11 @@
 mod common;
 
 use common::*;
-use hypercase::archive;
+use hypercase::archive::{self, InputId};
 use hypercase::internal::registry;
 use hypercase::internal::root::{CorpusRoot, parse_corpus_root};
+use hypercase::toolchain::LANG;
+use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::sandbox::{drop_sections, insert, r#move, set};
 
 const PRICES: &str = "testdata/export/prices.txtar";
@@ -39,23 +41,23 @@ const STRIP_MODULE: [ChildRun<'static>; 2] = [child("", "strip-a"), child("b", "
 /// longer produces, and a findings file no check writes. Go: stale.
 fn stale(s: &mut Sandbox) {
     s.edit(PRICES, "a removed test's sections", |a| {
-        set("out/nutrition/outcome", "passed\n")(a);
-        set("variant/doubled/out/nutrition/outcome", "passed\n")(a);
+        set("out/nutrition/rust/outcome", "passed\n")(a);
+        set("variant/doubled/out/nutrition/rust/outcome", "passed\n")(a);
     });
     s.edit(
         PRICES,
         "a dropped perturbation's sections",
-        set("perturbation/gone/in/import/out/quote/A1", "3\n"),
+        set("perturbation/gone/rust/in/import/out/quote/A1", "3\n"),
     );
     s.edit(
         PRICES,
         "a dropped file converter's product",
-        set("via/gone/quote/A1", "3\n"),
+        set("via/gone/rust/quote/A1", "3\n"),
     );
     s.edit(
         PRICES,
         "an output list no longer produces",
-        set("out/list/old.txt", "stale\n"),
+        set("out/list/rust/old.txt", "stale\n"),
     );
     s.write(
         "b/testdata/checks/old.txt",
@@ -66,11 +68,11 @@ fn stale(s: &mut Sandbox) {
 
 /// The sections [`stale`] leaves. Go: staleSections.
 const STALE_SECTIONS: &[(&str, &str)] = &[
-    ("out/nutrition/outcome", "passed\n"),
-    ("variant/doubled/out/nutrition/outcome", "passed\n"),
-    ("perturbation/gone/in/import/out/quote/A1", "3\n"),
-    ("via/gone/quote/A1", "3\n"),
-    ("out/list/old.txt", "stale\n"),
+    ("out/nutrition/rust/outcome", "passed\n"),
+    ("variant/doubled/out/nutrition/rust/outcome", "passed\n"),
+    ("perturbation/gone/rust/in/import/out/quote/A1", "3\n"),
+    ("via/gone/rust/quote/A1", "3\n"),
+    ("out/list/rust/old.txt", "stale\n"),
 ];
 
 /// Runs the hypercase strip command with `args`, given as owned strings,
@@ -135,7 +137,7 @@ fn test_strip_gaps() {
             |a| {
                 insert(
                     "gaps",
-                    "list Lists one file too few. Waits on sheets#1.\n",
+                    "list/rust Lists one file too few. Waits on sheets#1.\n",
                     "variant/",
                 )(a);
                 // list fails where another file of its view contains a1 3,
@@ -160,9 +162,9 @@ fn test_strip_gaps() {
         s.has_sections(
             PRICES,
             &[
-                ("out/list/outcome", "failed\n"),
+                ("out/list/rust/outcome", "failed\n"),
                 (
-                    "out/list/failure",
+                    "out/list/rust/failure",
                     "evaluate/out/values.txt contains a1 3\n",
                 ),
             ],
@@ -172,10 +174,9 @@ fn test_strip_gaps() {
         s.edit(
             PRICES,
             "the committed files of list's known gap record an older behavior",
-            set("out/list/files.txt", "2 files\n"),
+            set("out/list/rust/files.txt", "2 files\n"),
         );
-        let known =
-            "gaps, line 1, marks the case: \"list Lists one file too few. Waits on sheets#1.\"";
+        let known = "gaps, line 1, marks the case: \"list/rust Lists one file too few. Waits on sheets#1.\"";
         let r = s.run("b", "strip-b", false, &[]);
         s.fails(&r, &[known]);
 
@@ -183,10 +184,10 @@ fn test_strip_gaps() {
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/export/prices.txtar: left the case list, which the gap on line 1 of gaps marks; hypercase strip --test list --gaps strips it, and list's other marked cases\n"],
+            &["testdata/export/prices.txtar: left the case list/rust, which the gap on line 1 of gaps marks; hypercase strip --test list/rust --gaps strips it, and list/rust's other marked cases\n"],
         );
         s.settle(&STRIP_MODULE);
-        s.has_sections(PRICES, &[("out/list/files.txt", "2 files\n")], &[]);
+        s.has_sections(PRICES, &[("out/list/rust/files.txt", "2 files\n")], &[]);
         let r = s.run("b", "strip-b", false, &[]);
         s.fails(&r, &[known]);
 
@@ -219,15 +220,21 @@ fn test_strip_root_check() {
         s.fails(
             &r,
             &[
-                "testdata/export/prices.txtar: no registry claims perturbation/louder/in/import/out/evaluate/out/values.txt, ",
-                ": no corpus type of testdata/export/ lists a perturbation named louder.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip --root . --perturbation louder at the workspace root.",
+                "testdata/export/prices.txtar: no registry claims perturbation/louder/rust/in/import/out/evaluate/out/values.txt, ",
+                ": no corpus type of testdata/export/ in a rust registry lists a perturbation named louder.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations. If not, run hypercase strip --root . --perturbation louder/rust at the workspace root.",
             ],
         );
-        let args = s.printed_strip(&r, &["--perturbation", "louder"]);
+        let args = s.printed_strip(
+            &r,
+            &[
+                "--perturbation",
+                &InputId::perturbation("louder", LANG.rust).name_and_lang(),
+            ],
+        );
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         s.settle(&plain);
-        s.has_sections(PRICES, &[], &["perturbation/louder/"]);
+        s.has_sections(PRICES, &[], &["perturbation/louder/rust/"]);
         let r = s.normal("strip-a-plain", &[]);
         s.passes(&r);
         let r = s.run("b", "strip-b-plain", false, &[]);
@@ -254,10 +261,10 @@ fn test_strip_root_check_via() {
         );
         s.settle(&STRIP_MODULE);
         s.edit(PRICES, "products no file converter makes", |a| {
-            insert("via/nobody/quote/A1", "3\n", "out/")(a);
-            insert("via/parse/quote/A1", "3\n", "out/")(a);
+            insert("via/nobody/rust/quote/A1", "3\n", "out/")(a);
+            insert("via/parse/rust/quote/A1", "3\n", "out/")(a);
             insert(
-                "variant/doubled/via/nobody/quote/A1",
+                "variant/doubled/via/nobody/rust/quote/A1",
                 "3\n",
                 "variant/doubled/out/",
             )(a);
@@ -267,19 +274,19 @@ fn test_strip_root_check_via() {
         s.fails(
             &r,
             &[
-                &format!("testdata/export/prices.txtar: no registry claims via/nobody/quote/A1 and variant/doubled/via/nobody/quote/A1: no file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody{update}nobody's sections"),
-                &format!("testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test parse{update}parse's sections"),
+                &format!("testdata/export/prices.txtar: no registry claims via/nobody/rust/quote/A1 and variant/doubled/via/nobody/rust/quote/A1: no rust file converter named nobody runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test nobody/rust{update}nobody/rust's sections"),
+                &format!("testdata/export/prices.txtar: no registry claims via/parse/rust/quote/A1: no rust file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, run hypercase strip --root . --test parse/rust{update}parse/rust's sections"),
             ],
         );
-        let parse = s.printed_strip(&r, &["--test", "parse"]);
-        let nobody = s.printed_strip(&r, &["--test", "nobody"]);
+        let parse = s.printed_strip(&r, &["--test", &rust_test("parse").to_string()]);
+        let nobody = s.printed_strip(&r, &["--test", &rust_test("nobody").to_string()]);
         let r = strip_args(&mut s, &nobody);
         s.passes(&r);
         let r = strip_args(&mut s, &parse);
         s.passes(&r);
         s.contains(
             &r,
-            &["testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n"],
+            &["testdata/export/prices.txtar: left the case parse/rust, which the gap on line 1 of gaps marks; hypercase strip --test parse/rust --gaps strips it, and parse/rust's other marked cases\n"],
         );
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
@@ -287,10 +294,14 @@ fn test_strip_root_check_via() {
         s.has_sections(
             PRICES,
             &[],
-            &["via/nobody/", "via/parse/", "variant/doubled/via/nobody/"],
+            &[
+                "via/nobody/rust/",
+                "via/parse/rust/",
+                "variant/doubled/via/nobody/rust/",
+            ],
         );
         if archive::parse(&s.read(PRICES))
-            .section("out/parse/outcome")
+            .section("out/parse/rust/outcome")
             .is_none()
         {
             let text = String::from_utf8_lossy(&s.read(PRICES)).into_owned();
@@ -337,7 +348,7 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
     s.edit(
         PRICES,
         "a product parse doesn't make, in parse's case, which a gap marks",
-        insert("via/parse/quote/A1", "3\n", "out/"),
+        insert("via/parse/rust/quote/A1", "3\n", "out/"),
     );
     s
 }
@@ -348,11 +359,7 @@ fn via_disputed(test: &str, reg: &str, variant: bool) -> Sandbox {
 /// too, which inherits the instruction; without, doubled deletes it. Go:
 /// markParse.
 fn mark_parse(a: &mut archive::Archive, variant: bool) {
-    insert(
-        "gaps",
-        &format!("{VIA_GAP}perturbation/louder {VIA_GAP}"),
-        "variant/",
-    )(a);
+    insert("gaps", &via_gaps(), "variant/")(a);
     insert(
         "in/import/out/parse/errorf",
         "parse misses a quote\n",
@@ -370,11 +377,20 @@ fn mark_parse(a: &mut archive::Archive, variant: bool) {
 }
 
 /// The gap that marks parse's case. Go: viaGap.
-const VIA_GAP: &str = "parse Parses every quote. Waits on sheets#2.\n";
+const VIA_GAP: &str = "parse/rust Parses every quote. Waits on sheets#2.\n";
+
+/// The base's gaps section [`mark_parse`] writes: [`VIA_GAP`], and its line
+/// for louder's variant. Go: viaGaps.
+fn via_gaps() -> String {
+    format!(
+        "{VIA_GAP}{} {VIA_GAP}",
+        InputId::perturbation("louder", LANG.rust)
+    )
+}
 
 /// Strip's line for parse's known gap, which it leaves, with its via/
 /// while a registry says parse is a file converter. Go: viaLeft.
-const VIA_LEFT: &str = "testdata/export/prices.txtar: left the case parse, which the gap on line 1 of gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
+const VIA_LEFT: &str = "testdata/export/prices.txtar: left the case parse/rust, which the gap on line 1 of gaps marks; hypercase strip --test parse/rust --gaps strips it, and parse/rust's other marked cases\n";
 
 /// ./b's registry records parse as a file converter ([`via_disputed`]). The
 /// root-package check fails on the converter's entries, which differ, and
@@ -392,7 +408,7 @@ fn test_strip_root_check_via_file_disagree() {
             "b/testdata/hypercase.json",
             false,
         );
-        let claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
+        let claims = "testdata/export/prices.txtar: no registry claims via/parse/rust/quote/A1: no rust file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
@@ -402,10 +418,10 @@ fn test_strip_root_check_via_file_disagree() {
             ],
         );
         s.lacks(&r, &["remove the gap"]);
-        let r = s.strip(&["--test", "parse"]);
+        let r = s.strip(&["--test", &rust_test("parse").to_string()]);
         s.passes(&r);
         s.contains(&r, &[VIA_LEFT]);
-        s.has_sections(PRICES, &[("via/parse/quote/A1", "3\n")], &[]);
+        s.has_sections(PRICES, &[("via/parse/rust/quote/A1", "3\n")], &[]);
 
         s.note("run the update, as the converter's failure says");
         s.settle(&STRIP_MODULE);
@@ -413,20 +429,20 @@ fn test_strip_root_check_via_file_disagree() {
         s.fails(
             &r,
             &[&format!(
-                "{claims}run hypercase strip --root . --test parse at the workspace root."
+                "{claims}run hypercase strip --root . --test parse/rust at the workspace root."
             )],
         );
         s.lacks(&r, &["differ in file", "first settle", "remove the gap"]);
-        let args = s.printed_strip(&r, &["--test", "parse"]);
+        let args = s.printed_strip(&r, &["--test", &rust_test("parse").to_string()]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         s.contains(&r, &[VIA_LEFT]);
-        let gaps = format!("{VIA_GAP}perturbation/louder {VIA_GAP}");
-        s.has_sections(PRICES, &[("gaps", gaps.as_str())], &["via/parse/"]);
+        let gaps = via_gaps();
+        s.has_sections(PRICES, &[("gaps", gaps.as_str())], &["via/parse/rust/"]);
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
         }
-        s.has_sections(PRICES, &[("gaps", gaps.as_str())], &["via/parse/"]);
+        s.has_sections(PRICES, &[("gaps", gaps.as_str())], &["via/parse/rust/"]);
         let r = s.normal("strip-a", &[]);
         s.passes(&r);
         let r = s.run("b", "strip-b", false, &[]);
@@ -456,14 +472,14 @@ fn test_strip_root_check_via_untested() {
             PRICES,
             "a product parse doesn't make, in the variant's parse case, which its gap marks",
             insert(
-                "variant/doubled/via/parse/quote/A1",
+                "variant/doubled/via/parse/rust/quote/A1",
                 "6\n",
                 "variant/doubled/out/",
             ),
         );
-        let claims = "testdata/export/prices.txtar: no registry claims via/parse/quote/A1 and variant/doubled/via/parse/quote/A1: no file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
-        let variant_left = "testdata/export/prices.txtar: left the case variant/doubled/parse, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse --gaps strips it, and parse's other marked cases\n";
-        let root_gaps = format!("{VIA_GAP}perturbation/louder {VIA_GAP}");
+        let claims = "testdata/export/prices.txtar: no registry claims via/parse/rust/quote/A1 and variant/doubled/via/parse/rust/quote/A1: no rust file converter named parse runs over the corpus export.\nIf a file converter should write them, register it. If not, ";
+        let variant_left = "testdata/export/prices.txtar: left the case variant/doubled/parse/rust, which the gap on line 1 of variant/doubled/gaps marks; hypercase strip --test parse/rust --gaps strips it, and parse/rust's other marked cases\n";
+        let root_gaps = via_gaps();
         let gaps = [
             ("gaps", root_gaps.as_str()),
             ("variant/doubled/gaps", VIA_GAP),
@@ -474,7 +490,7 @@ fn test_strip_root_check_via_untested() {
             &r,
             &["no registry claims", "differ in file", "remove the gap"],
         );
-        let r = s.strip(&["--test", "parse"]);
+        let r = s.strip(&["--test", &rust_test("parse").to_string()]);
         s.fails(
             &r,
             &[&format!(
@@ -484,8 +500,8 @@ fn test_strip_root_check_via_untested() {
         s.has_sections(
             PRICES,
             &[
-                ("via/parse/quote/A1", "3\n"),
-                ("variant/doubled/via/parse/quote/A1", "6\n"),
+                ("via/parse/rust/quote/A1", "3\n"),
+                ("variant/doubled/via/parse/rust/quote/A1", "6\n"),
             ],
             &[],
         );
@@ -498,19 +514,27 @@ fn test_strip_root_check_via_untested() {
         s.fails(
             &r,
             &[&format!(
-                "{claims}run hypercase strip --root . --test parse at the workspace root."
+                "{claims}run hypercase strip --root . --test parse/rust at the workspace root."
             )],
         );
         s.lacks(&r, &["first settle", "remove the gap"]);
-        let args = s.printed_strip(&r, &["--test", "parse"]);
+        let args = s.printed_strip(&r, &["--test", &rust_test("parse").to_string()]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         s.contains(&r, &[VIA_LEFT, variant_left]);
-        s.has_sections(PRICES, &gaps, &["via/parse/", "variant/doubled/via/parse/"]);
+        s.has_sections(
+            PRICES,
+            &gaps,
+            &["via/parse/rust/", "variant/doubled/via/parse/rust/"],
+        );
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
         }
-        s.has_sections(PRICES, &gaps, &["via/parse/", "variant/doubled/via/parse/"]);
+        s.has_sections(
+            PRICES,
+            &gaps,
+            &["via/parse/rust/", "variant/doubled/via/parse/rust/"],
+        );
         let r = s.normal("strip-a", &[]);
         s.passes(&r);
         let r = s.run("b", "strip-b", false, &[]);
@@ -532,7 +556,7 @@ fn test_strip_root_check_names_root() {
         s.settle(&STRIP_MODULE);
         let reg = "testdata/hypercase.json";
         let step09 = format!("step09/{PRICES}");
-        let section = "out/nobody/outcome";
+        let section = "out/nobody/rust/outcome";
         let mut g = registry::parse(&s.read(reg)).unwrap_or_else(|e| panic!("{e}"));
         g.corpus_root = must_root("step09");
         s.write(
@@ -546,15 +570,15 @@ fn test_strip_root_check_names_root() {
             s.edit(
                 p,
                 "a removed test's outcome",
-                insert(section, "passed\n", "out/parse/"),
+                insert(section, "passed\n", "out/parse/rust/"),
             );
         }
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["testdata/export/prices.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export.\nIf a test should write them, register the test. If not, run hypercase strip "],
+            &["testdata/export/prices.txtar: no registry claims out/nobody/rust/outcome: no rust test named nobody runs over the corpus export.\nIf a test should write them, register the test. If not, run hypercase strip "],
         );
-        let args = s.printed_strip(&r, &["--test", "nobody"]);
+        let args = s.printed_strip(&r, &["--test", &rust_test("nobody").to_string()]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         if archive::parse(&s.read(PRICES)).section(section).is_some() {
@@ -572,11 +596,12 @@ fn test_strip_root_check_names_root() {
 }
 
 /// Sections of tests whose names break the naming rule, out/Old/…,
-/// out/my test/… and a product, via/Old/…, which an archive may hold and no
-/// test can have. hypercase strip refuses --test Old and --test my test,
-/// and the update leaves them. So the root-package check's messages for
-/// them say to delete them by hand, or to run strip with no flags, which
-/// removes every section an update writes. Either way, they leave the
+/// out/my test/… and a product, via/Old/…, and of tests with the reserved
+/// names, out/variant/… and a product, via/perturbation/…, which an
+/// archive may hold and no test can have. hypercase strip refuses them as
+/// --test, and the update leaves them. So the root-package check's messages
+/// for them say to delete them by hand, or to run strip with no flags,
+/// which removes every section an update writes. Either way, they leave the
 /// check passing. Go: TestStripRootCheckRefusedName, whose subtests are
 /// by-hand and strip.
 fn strip_root_check_refused_name(how: &str) {
@@ -585,30 +610,58 @@ fn strip_root_check_refused_name(how: &str) {
     s.settle(&STRIP_MODULE);
     s.edit(
         PRICES,
-        "outcomes and a product of tests whose names break the naming rule",
+        "outcomes and products of tests whose names break the naming rule, or are reserved",
         |a| {
-            insert("via/Old/quote/A1", "3\n", "via/")(a);
-            insert("out/Old/outcome", "passed\n", "out/")(a);
-            insert("out/my test/outcome", "passed\n", "out/parse/")(a);
+            insert("via/Old/rust/quote/A1", "3\n", "via/")(a);
+            insert("via/perturbation/rust/quote/A1", "3\n", "via/")(a);
+            insert("out/Old/rust/outcome", "passed\n", "out/")(a);
+            insert("out/my test/rust/outcome", "passed\n", "out/parse/rust/")(a);
+            insert("out/variant/rust/outcome", "passed\n", "out/parse/rust/")(a);
+            *a = a.place();
         },
     );
     let none = ", and none can, since the name breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter.\n";
+    let reserved = |name: &str| {
+        format!(
+            ", and none can, since the name {name} is reserved: an input's subtests name its variants {}/<name> and {}/<name>/<lang>.\n",
+            archive::VARIANT,
+            archive::PERTURBATION
+        )
+    };
     let advice = "FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves them in place. Delete them by hand, or run hypercase strip --root . at the workspace root: with no flags, it removes every section an update writes but those of cases a gap marks, from every archive under the workspace-root corpus, and the registries and findings files of the root, and lists what it leaves. Then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace until it changes nothing, and read what it reports.";
     let r = s.normal("strip-a", &[]);
     s.fails(
         &r,
         &[
-            &format!("testdata/export/prices.txtar: no registry claims out/Old/outcome: no test named Old runs over the corpus export{none}{advice}"),
-            &format!("testdata/export/prices.txtar: no registry claims out/my test/outcome: no test named my test runs over the corpus export{none}{advice}"),
-            &format!("testdata/export/prices.txtar: no registry claims via/Old/quote/A1: no file converter named Old runs over the corpus export{none}{advice}"),
+            &format!("testdata/export/prices.txtar: no registry claims out/Old/rust/outcome: no rust test named Old runs over the corpus export{none}{advice}"),
+            &format!("testdata/export/prices.txtar: no registry claims out/my test/rust/outcome: no rust test named my test runs over the corpus export{none}{advice}"),
+            &format!("testdata/export/prices.txtar: no registry claims via/Old/rust/quote/A1: no rust file converter named Old runs over the corpus export{none}{advice}"),
+            &format!(
+                "testdata/export/prices.txtar: no registry claims out/variant/rust/outcome: no rust test named variant runs over the corpus export{}{advice}",
+                reserved(archive::VARIANT)
+            ),
+            &format!(
+                "testdata/export/prices.txtar: no registry claims via/perturbation/rust/quote/A1: no rust file converter named perturbation runs over the corpus export{}{advice}",
+                reserved(archive::PERTURBATION)
+            ),
         ],
     );
-    s.lacks(&r, &["--test Old", "--test my test", "register"]);
-    for test in ["Old", "my test"] {
-        let got = s.strip(&["--root", ".", "--test", test]);
+    s.lacks(
+        &r,
+        &[
+            "--test Old",
+            "--test my test",
+            "--test variant",
+            "--test perturbation",
+            "register",
+        ],
+    );
+    for name in ["Old", "my test", archive::VARIANT, archive::PERTURBATION] {
+        let test = rust_test(name).to_string();
+        let got = s.strip(&["--root", ".", "--test", &test]);
         if got.code != 2 {
             s.error(format!(
-                "hypercase strip --test {test:?} exited {}, not 2, for a name that breaks the naming rule:\n{}",
+                "hypercase strip --test {test:?} exited {}, not 2, for a name no test can have:\n{}",
                 got.code, got.output
             ));
         }
@@ -617,18 +670,22 @@ fn strip_root_check_refused_name(how: &str) {
     s.has_sections(
         PRICES,
         &[
-            ("out/Old/outcome", "passed\n"),
-            ("out/my test/outcome", "passed\n"),
-            ("via/Old/quote/A1", "3\n"),
+            ("out/Old/rust/outcome", "passed\n"),
+            ("out/my test/rust/outcome", "passed\n"),
+            ("via/Old/rust/quote/A1", "3\n"),
+            ("out/variant/rust/outcome", "passed\n"),
+            ("via/perturbation/rust/quote/A1", "3\n"),
         ],
         &[],
     );
 
     if how == "by-hand" {
         s.edit(PRICES, "delete them by hand, as the messages say", |a| {
-            drop_sections("via/Old/")(a);
-            drop_sections("out/Old/")(a);
-            drop_sections("out/my test/")(a);
+            drop_sections("via/Old/rust/")(a);
+            drop_sections("via/perturbation/rust/")(a);
+            drop_sections("out/Old/rust/")(a);
+            drop_sections("out/my test/rust/")(a);
+            drop_sections("out/variant/rust/")(a);
         });
     } else {
         let r = s.normal("strip-a", &[]);
@@ -638,7 +695,13 @@ fn strip_root_check_refused_name(how: &str) {
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
         }
-        for sec in ["via/Old/quote/A1", "out/Old/outcome", "out/my test/outcome"] {
+        for sec in [
+            "via/Old/rust/quote/A1",
+            "via/perturbation/rust/quote/A1",
+            "out/Old/rust/outcome",
+            "out/my test/rust/outcome",
+            "out/variant/rust/outcome",
+        ] {
             if archive::parse(&s.read(PRICES)).section(sec).is_some() {
                 s.error(format!(
                     "the strip with no flags, then the update, left {sec} in {PRICES}"
@@ -687,7 +750,7 @@ fn test_strip_root_check_refused_archive() {
         s.edit(
             bad,
             "a removed test's outcome",
-            insert("out/nobody/outcome", "passed\n", "out/parse/"),
+            insert("out/nobody/rust/outcome", "passed\n", "out/parse/rust/"),
         );
         let r = s.normal("strip-a", &[]);
         s.fails(
@@ -696,10 +759,10 @@ fn test_strip_root_check_refused_archive() {
         );
         s.lacks(&r, &["no registry claims", "hypercase strip"]);
         let before = s.read(bad);
-        let got = s.strip(&["--root", ".", "--test", "nobody"]);
+        let got = s.strip(&["--root", ".", "--test", &rust_test("nobody").to_string()]);
         if got.code != 1 {
             s.error(format!(
-                "hypercase strip --test nobody exited {}, not 1, where a corpus has an archive it refuses:\n{}",
+                "hypercase strip --test nobody/rust exited {}, not 1, where a corpus has an archive it refuses:\n{}",
                 got.code, got.output
             ));
         }
@@ -711,15 +774,15 @@ fn test_strip_root_check_refused_archive() {
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["testdata/export/copy.txtar: no registry claims out/nobody/outcome: no test named nobody runs over the corpus export."],
+            &["testdata/export/copy.txtar: no registry claims out/nobody/rust/outcome: no rust test named nobody runs over the corpus export."],
         );
-        let args = s.printed_strip(&r, &["--test", "nobody"]);
+        let args = s.printed_strip(&r, &["--test", &rust_test("nobody").to_string()]);
         let r = strip_args(&mut s, &args);
         s.passes(&r);
         for r in s.settle(&STRIP_MODULE) {
             s.passes(&r);
         }
-        s.has_sections(renamed, &[], &["out/nobody/"]);
+        s.has_sections(renamed, &[], &["out/nobody/rust/"]);
         let r = s.normal("strip-a", &[]);
         s.passes(&r);
         s.done();
@@ -730,7 +793,7 @@ fn test_strip_root_check_refused_archive() {
 /// flaw import reads, so import's test fails the case, and the case
 /// still holds the files it wrote when its test passed. No update writes a
 /// case whose test fails, so the update leaves them. hypercase strip
-/// --test import removes them, and the update then writes nothing for
+/// --test import/rust removes them, and the update then writes nothing for
 /// import's case: its outcome and product are gone. The cases past it, whose
 /// committed outcomes the strip left, fail: parse's in the update, which
 /// writes nothing for them either, and evaluate's and list's in ./b; a
@@ -748,17 +811,17 @@ fn test_strip_failing_converter() {
             insert("in/import/fail", "the generator's error\n", "variant/"),
         );
         let stale = [
-            ("out/import/outcome", "passed\n"),
-            ("via/import/quote/A1", "3\n"),
+            ("out/import/rust/outcome", "passed\n"),
+            ("via/import/rust/quote/A1", "3\n"),
         ];
         s.settle(&STRIP_MODULE);
         s.has_sections(PRICES, &stale, &[]);
 
-        let r = s.strip(&["--test", "import"]);
+        let r = s.strip(&["--test", &rust_test("import").to_string()]);
         s.passes(&r);
         let rs = s.settle(&STRIP_MODULE);
         let a = archive::parse(&s.read(PRICES));
-        for name in ["out/import/outcome", "via/import/quote/A1"] {
+        for name in ["out/import/rust/outcome", "via/import/rust/quote/A1"] {
             if a.section(name).is_some() {
                 let text = String::from_utf8_lossy(&s.read(PRICES)).into_owned();
                 s.error(format!(
@@ -783,15 +846,15 @@ fn test_strip_failing_converter() {
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["out/parse/outcome differs (-golden +got):\n- passed\n+ stopped import\n"],
+            &["out/parse/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n"],
         );
         let r = s.run("b", "strip-b", false, &[]);
         s.fails(
             &r,
             &[
-                "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-                "out/list/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
-                "converting stopped at import, on list's path, where the converter has no committed outcome, out/import/outcome, which a normal run reads.",
+                "out/evaluate/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
+                "out/list/rust/outcome differs (-golden +got):\n- passed\n+ stopped import\n",
+                "converting stopped at import, on list's path, where the converter has no committed outcome, out/import/rust/outcome, which a normal run reads.",
             ],
         );
         s.done();
@@ -923,8 +986,8 @@ fn test_update_links() {
         let reg = "testdata/hypercase.json";
         let (settled, settled_reg) = (s.read(PRICES), s.read(reg));
         let (mut stale_a, mut stale_b) = (archive::parse(&settled), archive::parse(&settled));
-        r#move("out/parse/outcome", "out/import/")(&mut stale_a);
-        set("out/evaluate/values.txt", "a1 0\nb1 0\n")(&mut stale_b);
+        r#move("out/parse/rust/outcome", "out/import/rust/")(&mut stale_a);
+        set("out/evaluate/rust/values.txt", "a1 0\nb1 0\n")(&mut stale_b);
         let archive_a = File {
             data: stale_a.format(),
             why: "parse's outcome, out of its place, where the root package's update puts it back",
@@ -1018,6 +1081,7 @@ fn test_update_link_other_root() {
         let mut s = sandbox("TestUpdateLinkOtherRoot", "strip");
         s.settle(&STRIP_MODULE);
         let other = registry::Registry {
+            lang: LANG.rust.to_owned(),
             corpus_root: must_root("testdata/export"),
             ..registry::Registry::default()
         };
@@ -1029,7 +1093,7 @@ fn test_update_link_other_root() {
         s.edit(
             PRICES,
             "parse's outcome, out of its place, where the update puts it back",
-            r#move("out/parse/outcome", "out/import/"),
+            r#move("out/parse/rust/outcome", "out/import/rust/"),
         );
         s.remove(
             "testdata/.hypercase.lock",
@@ -1139,7 +1203,7 @@ fn test_update_unread_testdata() {
         s.edit(
             PRICES,
             "parse's outcome, out of its place, where the update puts it back",
-            r#move("out/parse/outcome", "out/import/"),
+            r#move("out/parse/rust/outcome", "out/import/rust/"),
         );
         let before = s.snapshot();
         let locked = s.path("testdata/export/old");

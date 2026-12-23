@@ -9,13 +9,14 @@ use super::super::report::{Located, Rev};
 use super::super::view::{VIEW_COMMAND, new_model};
 use super::super::{FileChange, RANGES_ONLY, Rank};
 use super::{view_changes, view_file};
-use crate::archive::{InputId, View};
+use crate::archive::{InputId, TestId, View};
 use crate::internal::diff;
 use crate::internal::registry::{self, Check, IssueLink, Path, Registry, Suite, Type};
 use crate::internal::view::{
     self, Excerpt, FILE_RANGES_ONLY, FindingsChange, Inputs, InputsMap, KIND_GAP, KIND_OUTCOME,
     KINDS, LINE_ADD, LINE_CTX, LINE_DEL, LINE_SKIP, LINE_UNALIGNED, Line, MARK_GAP, Segment,
 };
+use crate::toolchain::LANG;
 
 /// Go: TestViewKinds. The view's kinds begin with every rank the report
 /// names, by the names the report gives them, in its order, so a member
@@ -92,7 +93,7 @@ fn at(regs: &[Found], name: &str, negative: &str, findings: &str) -> super::supe
     if name == "a" {
         files.insert(
             "testdata/sheet/stray.txtar".to_owned(),
-            b"A stray.\n-- in/sheet/A1 --\n1\n-- out/parse/stdout.txt --\n1\n".to_vec(),
+            b"A stray.\n-- in/sheet/A1 --\n1\n-- out/parse/go/stdout.txt --\n1\n".to_vec(),
         );
     }
     let rev = Rev {
@@ -134,6 +135,7 @@ fn line(kind: &str, text: &str) -> Line {
 #[test]
 fn test_view_changes() {
     let reg = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         issue_links: vec![IssueLink {
             pattern: r"sheets#(\d+)".to_owned(),
@@ -173,13 +175,13 @@ fn test_view_changes() {
     let a = at(
         &regs,
         "a",
-        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse A negative number is valid. Waits on sheets#3.\n-- out/parse/error.txt --\nA1: unexpected \"-\"\n-- out/parse/failure --\nparse refused a negative number\n-- out/parse/inputs --\nerror.txt\n  in/sheet/A1\n-- out/parse/outcome --\nfailed\ncodes S101\n",
+        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- gaps --\nparse/go A negative number is valid. Waits on sheets#3.\n-- out/parse/go/error.txt --\nA1: unexpected \"-\"\n-- out/parse/go/failure --\nparse refused a negative number\n-- out/parse/go/inputs --\nerror.txt\n  in/sheet/A1\n-- out/parse/go/outcome --\nfailed\ncodes S101\n",
         "sheet/negative is negative\n",
     );
     let mut b = at(
         &regs,
         "b",
-        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n",
+        "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/go/inputs --\n-- out/parse/go/outcome --\npassed\n",
         "",
     );
     let links = b.linker();
@@ -206,7 +208,7 @@ fn test_view_changes() {
     let want = vec![
         view::FileChange {
             path: "error.txt".to_owned(),
-            section: "out/parse/error.txt".to_owned(),
+            section: "out/parse/go/error.txt".to_owned(),
             how: "removed".to_owned(),
             diff: vec![line(LINE_DEL, r#"- A1: unexpected "-""#)],
             removed: 1,
@@ -231,7 +233,7 @@ fn test_view_changes() {
         },
         view::FileChange {
             path: "failure".to_owned(),
-            section: "out/parse/failure".to_owned(),
+            section: "out/parse/go/failure".to_owned(),
             how: "removed".to_owned(),
             diff: vec![line(LINE_DEL, "- parse refused a negative number")],
             removed: 1,
@@ -241,7 +243,7 @@ fn test_view_changes() {
     assert_eq!(m.files, want, "negative under parse's files");
     assert!(
         ch.problems.len() == 1
-            && ch.problems[0].r#where == "testdata/sheet/stray.txtar, out/parse/",
+            && ch.problems[0].r#where == "testdata/sheet/stray.txtar, out/parse/go/",
         "the base's problems {:?}, want stray's case with no outcome file",
         ch.problems
     );
@@ -267,36 +269,42 @@ fn test_view_file() {
             false,
             InputId::BASE,
             "parse",
-            "out/parse/error.txt",
+            "out/parse/go/error.txt",
         ),
         (
             "tables/a.csv",
             false,
             InputId::variant("two"),
             "calc",
-            "variant/two/out/calc/tables/a.csv",
+            "variant/two/out/calc/go/tables/a.csv",
         ),
         (
-            "via/import/sheet/A1",
+            "via/import/go/sheet/A1",
             true,
-            InputId::perturbation("t"),
+            InputId::perturbation("t", LANG.go),
             "import",
-            "perturbation/t/via/import/sheet/A1",
+            "perturbation/t/go/via/import/go/sheet/A1",
         ),
-        ("via.txt", false, InputId::BASE, "calc", "out/calc/via.txt"),
+        (
+            "via.txt",
+            false,
+            InputId::BASE,
+            "calc",
+            "out/calc/go/via.txt",
+        ),
         (
             "via/notes.txt",
             false,
             InputId::BASE,
             "calc",
-            "out/calc/via/notes.txt",
+            "out/calc/go/via/notes.txt",
         ),
         (
             "via/calc/x",
             false,
             InputId::BASE,
             "calc",
-            "out/calc/via/calc/x",
+            "out/calc/go/via/calc/x",
         ),
     ] {
         let f = FileChange {
@@ -305,7 +313,7 @@ fn test_view_file() {
             ..FileChange::default()
         };
         assert_eq!(
-            view_file(&f, &input, test).section,
+            view_file(&f, &input, &TestId::new(test, LANG.go)).section,
             section,
             "{path} of {:?} under {test}: section",
             input.to_string()
@@ -325,6 +333,7 @@ fn plain_text(t: &[Segment]) -> String {
 #[test]
 fn test_view_compares() {
     let reg = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             dir: "sheet".to_owned(),
@@ -359,7 +368,7 @@ fn test_view_compares() {
     }];
     let tree = View::new(BTreeMap::from([(
         "testdata/sheet/x.txtar".to_owned(),
-        b"A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/sheet/A1 --\n1\n".to_vec(),
+        b"A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/go/sheet/A1 --\n1\n".to_vec(),
     )]));
     for (compares, want) in [
         (

@@ -200,7 +200,7 @@ fn md_report() -> Report {
             },
             Change {
                 rank: Rank::Appeared,
-                input: "sheet/twice/perturbation/looped".to_owned(),
+                input: "sheet/twice/perturbation/looped/go".to_owned(),
                 test: "format".to_owned(),
                 after: b"passed".to_vec(),
                 inputs: "added".to_owned(),
@@ -212,7 +212,7 @@ fn md_report() -> Report {
                     ..Flaw::default()
                 }],
                 files: vec![FileChange {
-                    path: "via/import/sheet/A1".to_owned(),
+                    path: "via/import/go/sheet/A1".to_owned(),
                     product: true,
                     how: "added".to_owned(),
                     diff: vec![line(b'+', "=A1")],
@@ -237,7 +237,7 @@ fn md_report() -> Report {
                     ..Row::default()
                 },
                 Row {
-                    input: "sheet/twice/perturbation/looped".to_owned(),
+                    input: "sheet/twice/perturbation/looped/go".to_owned(),
                     cases: vec![Case {
                         gap: issue.clone(),
                         fails: true,
@@ -282,7 +282,7 @@ fn test_write_markdown() {
         "From `main` (`0123456789ab`) to `fedcba987654`, over the corpus root `step09`.\n\n",
         "<details><summary>3 cases fail at <code>fedcba987654</code></summary>\n\n",
         "- `sheet/div` `evaluate`: `panicked`\n",
-        "- `sheet/twice/perturbation/looped` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
+        "- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
         "- `sheet/twice/variant/skipped` `format`: `skipped no formulas`, known gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
         "\n</details>\n\n",
         "<details><summary>1 known gap closed</summary>\n\n",
@@ -319,7 +319,7 @@ fn test_write_markdown() {
         "  - Its inputs file changed\n",
         "\n</details>\n\n",
         "<details><summary>1 case appeared</summary>\n\n",
-        "- `sheet/twice/perturbation/looped` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
+        "- `sheet/twice/perturbation/looped/go` `format`: `passed`, closed gap: Waits on [sheets\\#3](<https://example.com/sheets/issues/3>)\\.\n",
         "\n</details>\n",
     );
     assert!(
@@ -743,7 +743,7 @@ fn test_write_markdown_no_file_lines() {
                 ..FileChange::default()
             },
             FileChange {
-                path: "via/import/sheet/A1".to_owned(),
+                path: "via/import/go/sheet/A1".to_owned(),
                 product: true,
                 how: how.to_owned(),
                 diff: lines.clone(),
@@ -791,7 +791,7 @@ fn test_write_markdown_no_file_lines() {
         concat!(
             "- `sheet/bytes-changed` `calc`: `passed warned`\n",
             "  - `error.txt` changed, +1 -1, and its reverse map changed\n",
-            "  - `via/import/sheet/A1` changed, +1 -1\n",
+            "  - `via/import/go/sheet/A1` changed, +1 -1\n",
             "  - `stdout.txt`: its reverse map changed\n",
             "  - Its inputs file changed\n",
         ),

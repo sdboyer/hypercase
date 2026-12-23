@@ -186,11 +186,11 @@ fn minimal_registration_runs() {
     }
     assert_eq!(
         sb.read("testdata/checks/outcomes.txt"),
-        "script/hello echo: passed\n"
+        "script/hello echo/rust: passed\n"
     );
     let archive = sb.read("testdata/script/hello.txtar");
     assert!(
-        archive.contains("-- out/echo/stdout.txt --\nhello\n"),
+        archive.contains("-- out/echo/rust/stdout.txt --\nhello\n"),
         "the update's archive:\n{archive}"
     );
 

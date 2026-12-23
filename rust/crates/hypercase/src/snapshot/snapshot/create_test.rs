@@ -29,6 +29,7 @@ use crate::internal::registry::{self, Registry};
 use crate::internal::testutil::must_root;
 use crate::internal::{hooks, osfs};
 use crate::root::Corpus;
+use crate::toolchain::LANG;
 
 /// The sections of the base of twice, serialized from [`cells`].
 fn cells_sections() -> Vec<Section> {
@@ -178,8 +179,8 @@ fn test_create_refuses() {
         (
             "twice",
             sheet_type(),
-            with(section("out/evaluate/values.txt", "A1 6\n")),
-            "the section out/evaluate/values.txt isn't under in/",
+            with(section("out/evaluate/go/values.txt", "A1 6\n")),
+            "the section out/evaluate/go/values.txt isn't under in/",
         ),
         (
             "twice",
@@ -414,6 +415,7 @@ fn test_create_stale_registry() {
     write_registry_of(
         &join(&module, "old"),
         &Registry {
+            lang: LANG.rust.to_owned(),
             corpus_root: must_root("corp"),
             ..Registry::default()
         },
@@ -592,6 +594,7 @@ fn raw_suite(name: &str, dir: &str) -> registry::Suite {
 /// the directories `dirs`.
 fn types_registry(rel: &str, dirs: &[&str]) -> Registry {
     Registry {
+        lang: LANG.rust.to_owned(),
         corpus_root: must_root(rel),
         types: dirs
             .iter()
@@ -630,6 +633,7 @@ fn test_create_undeclared_dir() {
     write_registry_of(
         &join(&module, "raw"),
         &Registry {
+            lang: LANG.rust.to_owned(),
             corpus_root: must_root("corp"),
             suites: vec![raw_suite("count", "undeclared")],
             ..Registry::default()
@@ -665,6 +669,7 @@ fn test_create_none_declared() {
     write_registry_of(
         &module,
         &Registry {
+            lang: LANG.rust.to_owned(),
             corpus_root: must_root("corp"),
             root_package: true,
             ..Registry::default()
@@ -709,6 +714,7 @@ fn test_create_checks_the_directory_alone() {
     write_registry_of(
         &module,
         &Registry {
+            lang: LANG.rust.to_owned(),
             corpus_root: must_root("corp"),
             types: vec![registry::Type {
                 dir: "sheet".to_owned(),

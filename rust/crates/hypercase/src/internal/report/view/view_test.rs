@@ -14,7 +14,10 @@ use super::{
     VIEW_COMMAND, ViewOptions, WORKING_TREE, build_view, end_states, misplaced_gaps, new_model,
     view_tests,
 };
-use crate::archive::{Detail, FAILED, Outcome, PANICKED, PASSED, SKIPPED, STATES, STOPPED, View};
+use crate::archive::{
+    Detail, FAILED, InputId, OUTCOME_FILE, Outcome, PANICKED, PASSED, SKIPPED, STATES, STOPPED,
+    TestId, View, split_input,
+};
 use crate::internal::gittest;
 use crate::internal::registry::{
     self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
@@ -27,12 +30,13 @@ use crate::internal::view::{
     UNPREDICTED,
 };
 use crate::internal::{json, osfs};
-use crate::toolchain::{MANIFEST, RUN_HYPERCASE, TEST_FILE, WORKSPACE};
+use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILE, WORKSPACE};
 
 /// The registry both misplaced-gaps tests load: a corpus type, sheet, and a
 /// converter, parse, that the package owns, from it.
 fn sheet_registry(suites: Vec<Suite>) -> Registry {
     Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             dir: "sheet".to_owned(),
@@ -207,7 +211,8 @@ fn end_state_tests() -> Vec<Test> {
                 };
                 for probe in probes {
                     tests.push(Test {
-                        name: "c".to_owned(),
+                        name: "c/go".to_owned(),
+                        id: TestId::new("c", LANG.go),
                         kind: kind.to_owned(),
                         conflict,
                         outputs: outputs
@@ -228,12 +233,14 @@ fn end_state_tests() -> Vec<Test> {
     tests
 }
 
-/// Go: endStateCases. One case of each outcome a test's cases take: each
-/// state, passed and failed with no code, one and two, stopped at a
-/// converter on a path and by one on none, and passed with no code and with
-/// one twice over.
+/// Go: endStateCases. One case of each outcome a test's cases take, each
+/// of end_state_tests' test: each state, passed and failed with no code,
+/// one and two, stopped at a converter on a path and by one on none, and
+/// passed with no code and with one twice over.
 fn end_state_cases() -> Vec<Case> {
     let kase = |state: &str, codes: &[&str], detail: &str| Case {
+        test: "c/go".to_owned(),
+        test_id: TestId::new("c", LANG.go),
         state: state.to_owned(),
         codes: strs(codes),
         detail: detail.to_owned(),
@@ -269,7 +276,8 @@ fn test_end_states_generated() {
     let reaches = |es: &EndState, kase: &Case| {
         es.state == kase.state
             && es.codes.join(" ") == kase.codes.join(" ")
-            && (kase.state != STOPPED || es.converter == kase.detail)
+            && (kase.state != STOPPED
+                || es.converter == TestId::new(&kase.detail, LANG.go).to_string())
     };
     let all_cases = end_state_cases();
     for c in end_state_tests() {
@@ -399,6 +407,7 @@ fn test_end_states_generated() {
 fn test_conflict_kind() {
     let suite = |name: &str| runs(name, RAW_INPUT, &[], Some(true));
     let a = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![sheet_type()],
         converters: vec![converter("mixed", false), converter("converted", true)],
@@ -406,6 +415,7 @@ fn test_conflict_kind() {
         ..Registry::default()
     };
     let b = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![sheet_type()],
         converters: vec![converter("mixed", true)],
@@ -421,7 +431,7 @@ fn test_conflict_kind() {
     );
     let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
     for (name, want) in [("mixed", SUITE), ("converted", CONVERTER)] {
-        let c = &tests[name];
+        let c = &tests[&TestId::new(name, LANG.go)];
         assert!(
             c.conflict && c.kind == want,
             "{name}: conflict {}, kind {}; want in conflict, a {want}",
@@ -443,10 +453,10 @@ fn test_view_misplaced_gaps() {
     let reg = sheet_registry(vec![suite("calc"), suite("format"), suite("evaluate")]);
     let regs = [found(".", reg)];
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + "-- gaps --\ncalc calc should take a sheet with no formulas\nformat format should run where parse fails\nevaluate evaluate is wrong\n"
-        + "-- out/calc/outcome --\nskipped no formulas\n"
-        + "-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n"
-        + "-- out/format/outcome --\nstopped parse\n";
+        + "-- gaps --\ncalc/go calc should take a sheet with no formulas\nformat/go format should run where parse fails\nevaluate/go evaluate is wrong\n"
+        + "-- out/calc/go/outcome --\nskipped no formulas\n"
+        + "-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n"
+        + "-- out/format/go/outcome --\nstopped parse\n";
     let mut s = load_at(
         VIEW_COMMAND,
         false,
@@ -457,9 +467,9 @@ fn test_view_misplaced_gaps() {
     let m = new_model(&s, &regs, &links);
     // misplaced, known gap
     let want = BTreeMap::from([
-        ("calc", (true, false)),
-        ("format", (true, false)),
-        ("evaluate", (false, true)),
+        ("calc/go", (true, false)),
+        ("format/go", (true, false)),
+        ("evaluate/go", (false, true)),
     ]);
     for c in &m.corpora[0].rows[0].cases {
         let w = want[c.test.as_str()];
@@ -473,13 +483,13 @@ fn test_view_misplaced_gaps() {
     for p in [
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 1".to_owned(),
-            msg: "the line marks sheet/x under calc, and calc's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
-            case: "sheet/x#calc".to_owned(),
+            msg: "the line marks sheet/x under calc/go, and the test's probe skipped it: no formulas, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
+            case: "sheet/x#calc/go".to_owned(),
         },
         view::Problem {
             r#where: "testdata/sheet/x.txtar, gaps, line 2".to_owned(),
-            msg: "the line marks sheet/x under format, and converting stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
-            case: "sheet/x#format".to_owned(),
+            msg: "the line marks sheet/x under format/go, and converting stopped at parse, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.".to_owned(),
+            case: "sheet/x#format/go".to_owned(),
         },
     ] {
         assert!(
@@ -520,6 +530,7 @@ fn test_view_cross_checks() {
         ..Check::default()
     };
     let reg = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a.Sheet".to_owned(),
@@ -553,8 +564,12 @@ fn test_view_cross_checks() {
     };
     let regs = [found(".", reg)];
     let kase = |prefix: &str, test: &str, outcome: &str, values: &str| {
+        let (input, _) = split_input(prefix);
+        let id = TestId::new(test, LANG.go);
         format!(
-            "-- {prefix}out/{test}/outcome --\n{outcome}\n-- {prefix}out/{test}/values.txt --\n{values}\n"
+            "-- {} --\n{outcome}\n-- {} --\n{values}\n",
+            input.out(&id, OUTCOME_FILE),
+            input.out(&id, "values.txt")
         )
     };
     let head = "A sheet.\n-- in/sheet/A1 --\n1\n";
@@ -599,7 +614,7 @@ fn test_view_cross_checks() {
         input("sheet/a", "agrees", &[]),
         input("sheet/a/variant/two", "differs", &["values.txt"]),
         input("sheet/b", "differs", &["outcome"]),
-        input("sheet/c", "unpaired", &["evaluate-iterative"]),
+        input("sheet/c", "unpaired", &["evaluate-iterative/go"]),
     ];
     let text = |s: &str| {
         Text(vec![Segment {
@@ -619,7 +634,7 @@ fn test_view_cross_checks() {
             tests: strs(&["evaluate-iterative", "evaluate"]),
             files: vec![],
             groups: vec![group(
-                &["evaluate-iterative", "evaluate"],
+                &["evaluate-iterative/go", "evaluate/go"],
                 evaluators.clone(),
             )],
         },
@@ -630,12 +645,12 @@ fn test_view_cross_checks() {
             tests: strs(&["evaluate", "evaluate-iterative"]),
             files: strs(&["values.txt"]),
             groups: vec![group(
-                &["evaluate", "evaluate-iterative"],
+                &["evaluate/go", "evaluate-iterative/go"],
                 vec![
                     input("sheet/a", "agrees", &[]),
                     input("sheet/a/variant/two", "differs", &["values.txt"]),
                     input("sheet/b", "agrees", &[]),
-                    input("sheet/c", "unpaired", &["evaluate-iterative"]),
+                    input("sheet/c", "unpaired", &["evaluate-iterative/go"]),
                 ],
             )],
         },
@@ -646,9 +661,9 @@ fn test_view_cross_checks() {
             tests: strs(&["*-iterative", "*"]),
             files: vec![],
             groups: vec![
-                group(&["evaluate-iterative", "evaluate"], evaluators),
+                group(&["evaluate-iterative/go", "evaluate/go"], evaluators),
                 group(
-                    &["format-iterative", "format"],
+                    &["format-iterative/go", "format/go"],
                     vec![input("sheet/d", "agrees", &[])],
                 ),
             ],
@@ -675,12 +690,218 @@ fn test_view_cross_checks() {
     assert_eq!(
         m.matrix.as_ref().expect("the model has a matrix").tests,
         [
-            "evaluate",
-            "evaluate-iterative",
-            "format",
-            "format-iterative"
+            "evaluate/go",
+            "evaluate-iterative/go",
+            "format/go",
+            "format-iterative/go"
         ],
         "the matrix's tests"
+    );
+}
+
+/// Go: TestViewCrossChecksByLanguage. A cross-check compares the cases of
+/// the tests in the language of its registry. Where the registries of two
+/// languages list the same cross-checks over tests of the same names, each
+/// pairs its own language's cases: here the Go cases agree, and the Rust
+/// ones differ. A cross-check by pattern pairs the tests of its own
+/// language alone: Rust's format and format-iterative, which only Rust
+/// has, make a group of Rust's twins, and none of Go's.
+#[test]
+fn test_view_cross_checks_by_language() {
+    let reg = |l: &str, tests: &[&str]| Registry {
+        lang: l.to_owned(),
+        format: registry::FORMAT,
+        types: vec![Type {
+            go_type: "a.Sheet".to_owned(),
+            ..sheet_type()
+        }],
+        suites: tests
+            .iter()
+            .map(|t| runs(t, "a.Sheet", &[], Some(false)))
+            .collect(),
+        checks: Some(vec![
+            Check {
+                name: "same-values".to_owned(),
+                description: "The evaluators print the same values.".to_owned(),
+                cross_check: Some(CrossCheck {
+                    tests: strs(&["evaluate", "evaluate-iterative"]),
+                    files: strs(&["values.txt"]),
+                }),
+                ..Check::default()
+            },
+            Check {
+                name: "twins".to_owned(),
+                description: "Each iterative test commits its twin's files.".to_owned(),
+                cross_check: Some(CrossCheck {
+                    tests: strs(&["*-iterative", "*"]),
+                    files: vec![],
+                }),
+                ..Check::default()
+            },
+        ]),
+        ..Registry::default()
+    };
+    let regs = [
+        found(".", reg(LANG.go, &["evaluate", "evaluate-iterative"])),
+        found(
+            "sheets",
+            reg(
+                LANG.rust,
+                &[
+                    "evaluate",
+                    "evaluate-iterative",
+                    "format",
+                    "format-iterative",
+                ],
+            ),
+        ),
+    ];
+    let kase = |l: &str, test: &str, values: &str| {
+        let id = TestId::new(test, l);
+        format!(
+            "-- {} --\npassed\n-- {} --\n{values}\n",
+            InputId::BASE.out(&id, OUTCOME_FILE),
+            InputId::BASE.out(&id, "values.txt")
+        )
+    };
+    let a = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
+        + &kase(LANG.go, "evaluate", "A1 1")
+        + &kase(LANG.go, "evaluate-iterative", "A1 1")
+        + &kase(LANG.rust, "evaluate", "A1 1")
+        + &kase(LANG.rust, "evaluate-iterative", "A1 2")
+        + &kase(LANG.rust, "format", "A1 1")
+        + &kase(LANG.rust, "format-iterative", "A1 1");
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &regs,
+        &[("testdata/sheet/a.txtar", &a)],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &regs, &links);
+    let group = |l: &str, standing: &str, detail: &[&str], tests: &[&str]| CrossCheckGroup {
+        tests: tests
+            .iter()
+            .map(|t| TestId::new(t, l).to_string())
+            .collect(),
+        inputs: vec![CrossCheckInput {
+            input: "sheet/a".to_owned(),
+            standing: standing.to_owned(),
+            detail: strs(detail),
+        }],
+    };
+    let text = |s: &str| {
+        Text(vec![Segment {
+            text: s.to_owned(),
+            ..Segment::default()
+        }])
+    };
+    let same_values = |pkg: &str, g: CrossCheckGroup| view::CrossCheck {
+        name: "same-values".to_owned(),
+        description: text("The evaluators print the same values."),
+        package: pkg.to_owned(),
+        tests: strs(&["evaluate", "evaluate-iterative"]),
+        files: strs(&["values.txt"]),
+        groups: vec![g],
+    };
+    let twins = |pkg: &str, groups: Vec<CrossCheckGroup>| view::CrossCheck {
+        name: "twins".to_owned(),
+        description: text("Each iterative test commits its twin's files."),
+        package: pkg.to_owned(),
+        tests: strs(&["*-iterative", "*"]),
+        files: vec![],
+        groups,
+    };
+    let want = vec![
+        same_values(
+            ".",
+            group(LANG.go, "agrees", &[], &["evaluate", "evaluate-iterative"]),
+        ),
+        twins(
+            ".",
+            vec![group(
+                LANG.go,
+                "agrees",
+                &[],
+                &["evaluate-iterative", "evaluate"],
+            )],
+        ),
+        same_values(
+            "sheets",
+            group(
+                LANG.rust,
+                "differs",
+                &["values.txt"],
+                &["evaluate", "evaluate-iterative"],
+            ),
+        ),
+        twins(
+            "sheets",
+            vec![
+                group(
+                    LANG.rust,
+                    "differs",
+                    &["values.txt"],
+                    &["evaluate-iterative", "evaluate"],
+                ),
+                group(LANG.rust, "agrees", &[], &["format-iterative", "format"]),
+            ],
+        ),
+    ];
+    assert_eq!(m.cross_checks, want, "the model's cross-checks");
+}
+
+/// Go: TestViewPerturbationsByLanguage. Where the registries of two
+/// languages list a perturbation of one name, the model has the
+/// perturbation of each, and writes both by name alone, with no language.
+/// Showing their languages waits on hypercase#212.
+#[test]
+fn test_view_perturbations_by_language() {
+    let reg = |l: &str| Registry {
+        lang: l.to_owned(),
+        format: registry::FORMAT,
+        types: vec![Type {
+            go_type: "a.Sheet".to_owned(),
+            perturbations: vec![registry::Perturbation {
+                name: "looped".to_owned(),
+                description: "Puts A1 on a cycle.".to_owned(),
+                owned: true,
+                ..registry::Perturbation::default()
+            }],
+            ..sheet_type()
+        }],
+        ..Registry::default()
+    };
+    let regs = [found(".", reg(LANG.go)), found("sheets", reg(LANG.rust))];
+    let mut s = load_at(
+        VIEW_COMMAND,
+        false,
+        &regs,
+        &[("testdata/sheet/a.txtar", "A sheet.\n-- in/sheet/A1 --\n1\n")],
+    );
+    let links = s.linker();
+    let m = new_model(&s, &regs, &links);
+    assert_eq!(m.corpora.len(), 1, "the model's corpora");
+    let langs: Vec<&str> = m.corpora[0]
+        .perturbations
+        .iter()
+        .map(|p| p.lang.as_str())
+        .collect();
+    assert_eq!(
+        langs,
+        [LANG.go, LANG.rust],
+        "the model's perturbations' languages"
+    );
+    let got = json::marshal(&m.corpora[0].perturbations).expect("the perturbations' JSON");
+    let one = |owner: &str| {
+        format!(
+            r#"{{"name":"looped","description":[{{"text":"Puts A1 on a cycle."}}],"gives":[],"keeps":[],"probe":false,"owner":"{owner}"}}"#
+        )
+    };
+    assert_eq!(
+        String::from_utf8_lossy(&got),
+        format!("[{},{}]", one("."), one("sheets")),
+        "the model writes the perturbations"
     );
 }
 
@@ -708,12 +929,13 @@ fn claimed(registries: &[&str], conflict: bool, no_probe: bool) -> ClaimedTest {
 #[test]
 fn test_snapshot_no_probe() {
     let mut s = load_at(COMMAND, true, &[], &[]);
+    let go = |name: &str| TestId::new(name, LANG.go);
     s.tests = BTreeMap::from([
-        ("converter".to_owned(), claimed(&["a"], false, true)),
-        ("probed".to_owned(), claimed(&["a"], false, false)),
-        ("conflict".to_owned(), claimed(&["a", "b"], true, true)),
+        (go("converter"), claimed(&["a"], false, true)),
+        (go("probed"), claimed(&["a"], false, false)),
+        (go("conflict"), claimed(&["a", "b"], true, true)),
     ]);
-    s.used_converters = BTreeSet::from(["used".to_owned()]);
+    s.used_converters = BTreeSet::from([go("used")]);
     for (name, want) in [
         ("converter", true),
         ("probed", false),
@@ -721,7 +943,7 @@ fn test_snapshot_no_probe() {
         ("used", true),
         ("nobody", false),
     ] {
-        assert_eq!(s.no_probe(name), want, "no_probe({name:?})");
+        assert_eq!(s.no_probe(&go(name)), want, "no_probe({name:?})");
     }
     let skipped = CaseAt {
         outcome: Some(Outcome::Skipped {
@@ -734,7 +956,7 @@ fn test_snapshot_no_probe() {
     };
     let key = |test: &str| CaseKey {
         c: InputKey::base("", ""),
-        test: test.to_owned(),
+        test: go(test),
     };
     assert!(
         s.runs(&key("converter"), &skipped) && !s.runs(&key("probed"), &skipped),
@@ -753,6 +975,7 @@ fn test_snapshot_no_probe() {
 fn test_no_probe_agrees() {
     let suite = |name: &str, probe: bool| runs(name, RAW_INPUT, &[], Some(probe));
     let a = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![sheet_type()],
         converters: vec![
@@ -773,6 +996,7 @@ fn test_no_probe_agrees() {
         ..Registry::default()
     };
     let b = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![sheet_type()],
         converters: vec![
@@ -792,7 +1016,7 @@ fn test_no_probe_agrees() {
         &regs,
         &[(
             "testdata/sheet/x.txtar",
-            "A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/outcome --\nskipped no formulas\n",
+            "A sheet.\n-- in/sheet/A1 --\n1\n-- out/stray/go/outcome --\nskipped no formulas\n",
         )],
     );
     let (tests, _, _) = view_tests(&s, &regs.iter().collect::<Vec<_>>(), &no_text);
@@ -811,17 +1035,22 @@ fn test_no_probe_agrees() {
         ("stray", false),
     ]);
     assert_eq!(
-        tests.keys().map(String::as_str).collect::<Vec<_>>(),
+        tests.keys().map(TestId::name).collect::<Vec<_>>(),
         want.keys().copied().collect::<Vec<_>>(),
         "the tests"
     );
-    for (name, c) in &tests {
-        let w = want[name.as_str()];
+    for (id, c) in &tests {
+        assert_eq!(
+            id.lang(),
+            LANG.go,
+            "{id}: the test's language, not that of the registries"
+        );
+        let w = want[id.name()];
         assert!(
-            c.no_probe() == s.no_probe(name) && c.no_probe() == w,
-            "{name}: the model's no_probe is {} and the loader's {}, want {w}",
+            c.no_probe() == s.no_probe(id) && c.no_probe() == w,
+            "{id}: the model's no_probe is {} and the loader's {}, want {w}",
             c.no_probe(),
-            s.no_probe(name)
+            s.no_probe(id)
         );
     }
 }
@@ -837,6 +1066,7 @@ fn test_no_probe_agrees() {
 fn test_view_closed_gap() {
     let suite = |name: &str, probe: bool| runs(name, "a.Sheet", &[], Some(probe));
     let reg = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a.Sheet".to_owned(),
@@ -851,10 +1081,10 @@ fn test_view_closed_gap() {
     };
     let regs = [found(".", reg)];
     let x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + "-- gaps --\ncalc calc should fail here\nevaluate evaluate is wrong\nlint lint has no probe\n"
-        + "-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n"
-        + "-- out/evaluate/failure --\nwrong\n-- out/evaluate/inputs --\n-- out/evaluate/outcome --\nfailed\n"
-        + "-- out/lint/outcome --\nskipped nothing to check\n";
+        + "-- gaps --\ncalc/go calc should fail here\nevaluate/go evaluate is wrong\nlint/go lint has no probe\n"
+        + "-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n"
+        + "-- out/evaluate/go/failure --\nwrong\n-- out/evaluate/go/inputs --\n-- out/evaluate/go/outcome --\nfailed\n"
+        + "-- out/lint/go/outcome --\nskipped nothing to check\n";
     let mut s = load_at(
         VIEW_COMMAND,
         false,
@@ -865,9 +1095,9 @@ fn test_view_closed_gap() {
     let m = new_model(&s, &regs, &links);
     // fails, known gap, closed
     let want = BTreeMap::from([
-        ("calc", (true, false, true)),
-        ("evaluate", (false, true, false)),
-        ("lint", (true, false, false)),
+        ("calc/go", (true, false, true)),
+        ("evaluate/go", (false, true, false)),
+        ("lint/go", (true, false, false)),
     ]);
     for c in &m.corpora[0].rows[0].cases {
         assert_eq!(
@@ -894,9 +1124,9 @@ fn test_view_closed_gap() {
         }
     }
     let want = BTreeMap::from([
-        ("calc".to_owned(), MARK_FAILED.to_owned()),
-        ("evaluate".to_owned(), MARK_GAP.to_owned()),
-        ("lint".to_owned(), MARK_FAILED.to_owned()),
+        ("calc/go".to_owned(), MARK_FAILED.to_owned()),
+        ("evaluate/go".to_owned(), MARK_GAP.to_owned()),
+        ("lint/go".to_owned(), MARK_FAILED.to_owned()),
     ]);
     assert_eq!(marks, want, "the hypercases' marks");
 }
@@ -912,6 +1142,7 @@ fn base_links_rev(
     checks: Vec<Check>,
 ) -> BTreeMap<String, String> {
     let reg = Registry {
+        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         corpus_root: CorpusRoot::workspace_root(),
         root_package: true,
@@ -939,7 +1170,7 @@ fn base_links_rev(
         (
             "testdata/sheet/x.txtar".to_owned(),
             format!(
-                "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc {gap}\n-- out/calc/failure --\nwrong\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n"
+                "A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go {gap}\n-- out/calc/go/failure --\nwrong\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n"
             ),
         ),
     ];
@@ -997,7 +1228,7 @@ fn test_view_base_links() {
     let mc = changes
         .hypercases
         .iter()
-        .filter(|h| h.test == "calc")
+        .filter(|h| h.test == "calc/go")
         .flat_map(|h| &h.members)
         .last()
         .unwrap_or_else(|| {
@@ -1072,7 +1303,7 @@ fn test_view_since() {
             (
                 "testdata/sheet/x.txtar",
                 format!(
-                    "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/failure --\n{failure}\n-- out/calc/inputs --\n-- out/calc/notes.txt --\nthe same\n-- out/calc/outcome --\nfailed\n"
+                    "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/failure --\n{failure}\n-- out/calc/go/inputs --\n-- out/calc/go/notes.txt --\nthe same\n-- out/calc/go/outcome --\nfailed\n"
                 ),
             ),
         ])
@@ -1094,8 +1325,8 @@ fn test_view_since() {
         .flat_map(|c| &c.rows)
         .filter(|r| r.input == "sheet/x")
         .flat_map(|r| &r.stages)
-        .find(|s| s.id == "out/calc")
-        .unwrap_or_else(|| panic!("sheet/x has no stage out/calc: {:?}", m.corpora));
+        .find(|s| s.id == "out/calc/go")
+        .unwrap_or_else(|| panic!("sheet/x has no stage out/calc/go: {:?}", m.corpora));
     let since: BTreeMap<&str, Option<&FileDiff>> = stage
         .files
         .iter()
@@ -1145,7 +1376,7 @@ fn test_view_todo() {
         ("testdata/hypercase.json", root_registry(vec![suite])),
         (
             "testdata/sheet/x.txtar",
-            "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/failure --\nwrong\n-- out/calc/inputs --\n-- out/calc/outcome --\nfailed\n".to_owned(),
+            "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/failure --\nwrong\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nfailed\n".to_owned(),
         ),
     ]));
     g.commit("the toy");
@@ -1156,7 +1387,7 @@ fn test_view_todo() {
     })
     .unwrap_or_else(|err| panic!("{err}"));
     let got = json::marshal(&m.todo).expect("the to-do lists encode");
-    let want = r#"{"lists":[{"kind":"failed","n":1,"groups":[{"kind":"failed","cases":[{"archive":"testdata/sheet/x.txtar","name":"sheet/x","input":"sheet/x","kind":"base","test":"calc","address":"sheet/x#calc","key":"sheet/x#calc","l":"in","r":"out/calc","standing":"case"}]}]}]}"#;
+    let want = r#"{"lists":[{"kind":"failed","n":1,"groups":[{"kind":"failed","cases":[{"archive":"testdata/sheet/x.txtar","name":"sheet/x","input":"sheet/x","kind":"base","test":"calc/go","address":"sheet/x#calc/go","key":"sheet/x#calc/go","l":"in","r":"out/calc/go","standing":"case"}]}]}]}"#;
     assert_eq!(
         String::from_utf8_lossy(&got),
         want,
@@ -1227,6 +1458,7 @@ fn workspace(files: &[(&str, String)]) -> BTreeMap<String, String> {
 /// `.`, with the suites given.
 fn root_registry(suites: Vec<Suite>) -> String {
     let reg = Registry {
+        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         corpus_root: CorpusRoot::workspace_root(),
         root_package: true,
@@ -1255,8 +1487,7 @@ fn test_view_work_tree_links() {
         probe: Some(false),
         ..Suite::default()
     }]);
-    let x =
-        "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n";
+    let x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n";
     // Each case's files, then its link and the link's target.
     let cases = [
         (
@@ -1328,8 +1559,7 @@ fn test_view_work_tree_name_not_utf8() {
         probe: Some(false),
         ..Suite::default()
     }]);
-    let x =
-        "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/inputs --\n-- out/calc/outcome --\npassed\n";
+    let x = "A sheet.\n-- in/sheet/A1 --\n1\n-- out/calc/go/inputs --\n-- out/calc/go/outcome --\npassed\n";
     let g = gittest::Repo::new();
     g.write(&workspace(&[
         ("testdata/hypercase.json", reg),
@@ -1383,6 +1613,7 @@ fn test_view_layout_refusals() {
     };
     let stray = |root: &str| {
         let reg = Registry {
+            lang: LANG.go.to_owned(),
             update_var: "M_UPDATE_GOLDEN".to_owned(),
             corpus_root: parse_corpus_root(root).unwrap_or_else(|err| panic!("{err}")),
             ..Registry::default()
@@ -1447,6 +1678,7 @@ fn test_view_layout_refusals() {
 #[test]
 fn test_view_untested_registry() {
     let z = Registry {
+        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         corpus_root: CorpusRoot::workspace_root(),
         ..Registry::default()
@@ -1532,6 +1764,7 @@ fn test_view_unreadable_dir() {
 #[test]
 fn test_view_archives() {
     let reg = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a.Sheet".to_owned(),
@@ -1545,8 +1778,8 @@ fn test_view_archives() {
         "testdata/sheet/x.txtar".to_owned(),
         [
             &b"A sheet.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n\xff\n-- stray --\nx\n"[..],
-            b"-- via/calc/sheet/out.txt --\nr\n-- out/ghost/values.txt --\nv\n",
-            b"-- out/calc/inputs --\n-- out/calc/outcome --\nstopped parse\n-- out/calc/values.txt --\nA1 1\n",
+            b"-- via/calc/go/sheet/out.txt --\nr\n-- out/ghost/go/values.txt --\nv\n",
+            b"-- out/calc/go/inputs --\n-- out/calc/go/outcome --\nstopped parse\n-- out/calc/go/values.txt --\nA1 1\n",
         ]
         .concat(),
     )]));
@@ -1579,11 +1812,11 @@ fn test_view_archives() {
             section("in/sheet/A1", "1\n", false, false),
             section("in/sheet/B1", "/wo=", true, false),
             section("stray", "x\n", false, true),
-            section("via/calc/sheet/out.txt", "r\n", false, true),
-            section("out/ghost/values.txt", "v\n", false, true),
-            section("out/calc/inputs", "", false, true),
-            section("out/calc/outcome", "stopped parse\n", false, false),
-            section("out/calc/values.txt", "A1 1\n", false, false),
+            section("via/calc/go/sheet/out.txt", "r\n", false, true),
+            section("out/ghost/go/values.txt", "v\n", false, true),
+            section("out/calc/go/inputs", "", false, true),
+            section("out/calc/go/outcome", "stopped parse\n", false, false),
+            section("out/calc/go/values.txt", "A1 1\n", false, false),
         ],
     }];
     assert_eq!(m.archives, want, "the model's archives");
@@ -1600,15 +1833,15 @@ fn test_view_archives() {
                 "the view can't place the section in an input or a case, and leaves it out."
             ),
             problem(
-                "via/calc/sheet/out.txt",
-                "the section is a product of calc, and no registry declares a file converter of that name over testdata/sheet/, so the view leaves it out."
+                "via/calc/go/sheet/out.txt",
+                "the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/sheet/, so the view leaves it out."
             ),
             problem(
-                "out/ghost/",
+                "out/ghost/go/",
                 "the case has files and no outcome file. A case exists where its outcome file does, so the view shows no case here."
             ),
             problem(
-                "out/calc/inputs",
+                "out/calc/go/inputs",
                 "the case is stopped, and a case that didn't run has no inputs file, so the view shows no ranges from it."
             ),
         ],
@@ -1628,6 +1861,7 @@ fn test_view_archives() {
 /// suite, calc, consumes over `corpora`.
 fn raw_path_model(corpora: &[&str]) -> view::Model {
     let reg = Registry {
+        lang: LANG.go.to_owned(),
         format: registry::FORMAT,
         types: vec![Type {
             go_type: "a::Sheet".to_owned(),
@@ -1691,7 +1925,11 @@ fn test_view_raw_path_type() {
         ],
         "the model's type nodes"
     );
-    let calc = m.tests.iter().find(|c| c.name == "calc").expect("calc");
+    let calc = m
+        .tests
+        .iter()
+        .find(|c| c.name == "calc/go")
+        .expect("calc/go");
     assert_eq!(calc.consumes, "raw::Sheet", "the type calc consumes");
     assert_eq!(
         m.matrix.expect("a matrix").order,
@@ -1723,15 +1961,15 @@ fn test_view_raw_path_type_no_corpus() {
 fn test_misplaced_shared_gaps_order() {
     let reg = sheet_registry(vec![format_suite("format")]);
     let mut x = "A sheet.\n-- in/sheet/A1 --\n1\n".to_owned()
-        + "-- gaps --\nformat format should take a sheet of one cell\nvariant/* format format should take a sheet of one cell\n"
-        + "-- out/format/failure --\nwrong\n-- out/format/inputs --\n-- out/format/outcome --\nfailed\n";
+        + "-- gaps --\nformat/go format should take a sheet of one cell\nvariant/* format/go format should take a sheet of one cell\n"
+        + "-- out/format/go/failure --\nwrong\n-- out/format/go/inputs --\n-- out/format/go/outcome --\nfailed\n";
     let mut want = Vec::new();
     for i in (1..=20).rev() {
         let v = format!("v{i:02}");
         x += &format!(
-            "-- variant/{v}/about --\nA1 is another number.\n-- variant/{v}/in/sheet/A1 --\n2\n-- variant/{v}/out/format/failure --\nwrong\n-- variant/{v}/out/format/outcome --\nstopped parse\n"
+            "-- variant/{v}/about --\nA1 is another number.\n-- variant/{v}/in/sheet/A1 --\n2\n-- variant/{v}/out/format/go/failure --\nwrong\n-- variant/{v}/out/format/go/outcome --\nstopped parse\n"
         );
-        want.push(format!("sheet/x/variant/{v}#format"));
+        want.push(format!("sheet/x/variant/{v}#format/go"));
     }
     want.sort();
     let s = load_x(reg, &x);
@@ -1761,8 +1999,12 @@ fn test_misplaced_gaps_line_order() {
     for i in 1..=10 {
         let name = format!("format{i}");
         suites.push(format_suite(&name));
-        gaps += &format!("{name} {name} should run where parse fails\n");
-        outs += &format!("-- out/{name}/outcome --\nstopped parse\n");
+        let id = TestId::new(&name, LANG.go);
+        gaps += &format!("{id} {name} should run where parse fails\n");
+        outs += &format!(
+            "-- {} --\nstopped parse\n",
+            InputId::BASE.out(&id, OUTCOME_FILE)
+        );
     }
     let reg = sheet_registry(suites);
     let x = format!("A sheet.\n-- in/sheet/A1 --\n1\n-- gaps --\n{gaps}{outs}");

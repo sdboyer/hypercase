@@ -12,6 +12,10 @@
 mod common;
 
 use common::*;
+use hypercase::archive::{InputId, OUTCOME_FILE};
+use hypercase::internal::revmap;
+use hypercase::toolchain::LANG;
+use hypercase_selftest::closings::rust_test;
 use hypercase_selftest::fixtures::SCRIPT_TYPE;
 use hypercase_selftest::fixtures::converters::GRID_TYPE;
 use hypercase_selftest::sandbox::{PACKAGE_TEST_PATH, drop_sections};
@@ -53,7 +57,7 @@ fn test_use() {
         );
         s.has_sections(
             "testdata/script/bad.txtar",
-            &[("out/outline/outcome", "stopped parse\n")],
+            &[("out/outline/rust/outcome", "stopped parse\n")],
             &["out/"],
         );
         let r = s.run("b", "ladder-b", false, &[]);
@@ -69,10 +73,10 @@ fn test_use() {
         s.has_sections(
             "testdata/script/bad.txtar",
             &[
-                ("out/evaluate/outcome", "stopped parse\n"),
-                ("out/resolve/outcome", "stopped parse\n"),
+                ("out/evaluate/rust/outcome", "stopped parse\n"),
+                ("out/resolve/rust/outcome", "stopped parse\n"),
             ],
-            &["out/parse/"],
+            &["out/parse/rust/"],
         );
         if find(&s.read("testdata/script/bad.txtar"), b"-- out/parse/").is_some() {
             s.error("the owner's update wrote parse's case, whose test fails");
@@ -137,18 +141,18 @@ fn test_root_check_converters() {
 #[test]
 fn test_root_check_used_path() {
     run("TestRootCheckUsedPath", || {
-        for (name, a, b, drop) in [
+        for (name, a, b, test) in [
             (
                 "b_gives_up_parse2",
                 "ladder-a-paths",
                 "ladder-b-shared-producer",
-                "out/parse2/",
+                "parse2",
             ),
             (
                 "a_gives_up_parse",
                 "ladder-a-uses-producer",
                 "ladder-b-producer",
-                "out/parse/",
+                "parse",
             ),
         ] {
             let mut s = sandbox(&format!("TestRootCheckUsedPath/{name}"), "shared-ladder");
@@ -159,7 +163,7 @@ fn test_root_check_used_path() {
             s.cat("testdata/checks/paths.txt");
             // A check that reads the cases sees the break, whatever the
             // root-package check says.
-            let built = "script evaluate: resolve's case of script/x is built through parse, and the case through parse2 past it\n";
+            let built = "script evaluate/rust: resolve/rust's case of script/x is built through parse/rust, and the case through parse2/rust past it\n";
             if !holds(&s.read("testdata/checks/paths.txt"), built) {
                 s.error("the paths check finds no case built otherwise than the case past it");
             }
@@ -179,19 +183,21 @@ fn test_root_check_used_path() {
             s.passes(&r);
             let r = s.update(a, &[]);
             s.passes(&r);
-            let test = drop
-                .strip_prefix("out/")
-                .and_then(|c| c.strip_suffix('/'))
-                .expect("a test's prefix");
+            let id = rust_test(test);
             let r = s.normal(a, &[]);
             s.fails(
                 &r,
-                &[&format!("testdata/script/x.txtar: no registry claims {drop}inputs and {drop}outcome: no test named {test} runs over the corpus script.")],
+                &[&format!(
+                    "testdata/script/x.txtar: no registry claims {} and {}: no {} test named {test} runs over the corpus script.",
+                    InputId::BASE.out(&id, revmap::NAME),
+                    InputId::BASE.out(&id, OUTCOME_FILE),
+                    LANG.rust
+                )],
             );
             s.edit(
                 "testdata/script/x.txtar",
                 "delete the cases no package writes now",
-                drop_sections(drop),
+                drop_sections(&InputId::BASE.out_dir(&id)),
             );
             let r = s.update(a, &[]);
             s.passes(&r);
@@ -346,7 +352,7 @@ fn test_root_check_converter_suite_name() {
         let r = s.update("ladder-a", &[]);
         s.fails(
             &r,
-            &["out/parse/values.txt is an output the run no longer produces."],
+            &["out/parse/rust/values.txt is an output the run no longer produces."],
         );
         let r = s.normal("ladder-a", &[]);
         s.fails(
@@ -416,7 +422,7 @@ fn test_root_check_converter_suite_name_many() {
         let r = s.run("c", "ladder-b-owns", true, &[]);
         s.fails(
             &r,
-            &["out/parse/values.txt is an output the run no longer produces."],
+            &["out/parse/rust/values.txt is an output the run no longer produces."],
         );
         let r = s.normal("ladder-a", &[]);
         s.fails(
@@ -467,12 +473,12 @@ fn test_root_check_converter_suite_name_many() {
         let r = s.run("d", "ladder-b-owns", true, &[]);
         s.fails(
             &r,
-            &["out/parse/values.txt is an output the run no longer produces."],
+            &["out/parse/rust/values.txt is an output the run no longer produces."],
         );
         let r = s.update("ladder-a", &[]);
         s.fails(
             &r,
-            &["out/parse/values.txt is an output the run no longer produces."],
+            &["out/parse/rust/values.txt is an output the run no longer produces."],
         );
         let r = s.normal("ladder-a", &[]);
         s.fails(

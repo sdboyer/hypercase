@@ -14,12 +14,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use hypercase::archive::{self, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
+use hypercase::archive::{self, InputId, Member, OUT, OUTCOME_FILE, SKIPPED, STOPPED, VIA};
 use hypercase::internal::gittest::{self, Repo};
 use hypercase::internal::registry::{Flaw, IssueLink, Path, RAW_INPUT, Registry, Suite};
 use hypercase::internal::root::{CorpusRoot, parse_corpus_root};
 use hypercase::internal::{diff, osfs, revmap};
-use hypercase::toolchain::MANIFEST;
+use hypercase::toolchain::{LANG, MANIFEST};
 use jenny::fs;
 
 use crate::fixture_test::{SHEETS_LINK, sheets, strings};
@@ -114,17 +114,17 @@ pub(crate) fn marshal(r: &Registry) -> String {
     String::from_utf8(r.marshal()).expect("a registry is UTF-8")
 }
 
-/// An archive with an inputs file for each case that ran and has none, as
-/// the update writes one for a case whose output declarations give no
-/// ranges: each of the case's files, its product's named
-/// via/<converter>/<path>, by its path line alone. So a fixture written
-/// without inputs files is what an update would commit, and the report
-/// finds no case that ran without one. Each inputs file is added after the
-/// archive's last section, and an archive that doesn't end with a newline
-/// is returned as it is. A skipped case gets none, as from the update,
-/// which writes skipped only where a probe skips the case: a fixture that
-/// commits one gives its test a probe, since the loader reads a skipped
-/// case in a test with none as one a run runs, which has an inputs file.
+/// An archive with an inputs file for each case that ran and has none, as the
+/// update writes one for a case whose output declarations give no ranges: each
+/// of the case's files, its product's named via/<converter>/<lang>/<path>, by
+/// its path line alone. So a fixture written without inputs files is what an
+/// update would commit, and the report finds no case that ran without one. Each
+/// inputs file is added after the archive's last section, and an archive that
+/// doesn't end with a newline is returned as it is. A skipped case gets none,
+/// as from the update, which writes skipped only where a probe skips the case:
+/// a fixture that commits one gives its test a probe, since the loader reads a
+/// skipped case in a test with none as one a run runs, which has an inputs
+/// file.
 /// Go: mapped.
 pub(crate) fn mapped(data: &str) -> String {
     if !data.ends_with('\n') {
@@ -136,46 +136,47 @@ pub(crate) fn mapped(data: &str) -> String {
         has: bool,
         files: Vec<revmap::File>,
     }
-    let mut cases: BTreeMap<String, Case> = BTreeMap::new(); // by the case's directory, <prefix>out/<test>/
+    // By the case's directory, <prefix>out/<test>/<lang>/.
+    let mut cases: BTreeMap<String, Case> = BTreeMap::new();
     let mut order: Vec<String> = Vec::new();
     fn case_of<'a>(
         cases: &'a mut BTreeMap<String, Case>,
         order: &mut Vec<String>,
-        dir: String,
+        m: &Member,
     ) -> &'a mut Case {
+        let dir = m.input().out_dir(m.test());
         if !cases.contains_key(&dir) {
             order.push(dir.clone());
         }
         cases.entry(dir).or_default()
     }
     for s in archive::parse(data.as_bytes()).sections {
-        let (id, rest) = archive::split_input(&s.name);
-        if !id.is_base() && id.name().is_empty() {
-            continue; // a section no input has
-        }
-        let prefix = id.prefix();
-        let (top, below) = rest.split_once('/').unwrap_or((rest, ""));
-        let (test, file) = below.split_once('/').unwrap_or((below, ""));
-        if test.is_empty() || file.is_empty() {
+        let Ok(m) = archive::parse_member(&s.name) else {
+            continue; // a section no case has
+        };
+        if m.path().is_empty() {
             continue;
         }
-        if top == OUT {
-            let c = case_of(&mut cases, &mut order, format!("{prefix}{OUT}/{test}/"));
-            if file == OUTCOME_FILE {
+        if m.top() == OUT {
+            let c = case_of(&mut cases, &mut order, &m);
+            if m.path() == OUTCOME_FILE {
                 c.ran = archive::parse_outcome(&s.data)
                     .is_ok_and(|o| o.state() != SKIPPED && o.state() != STOPPED);
-            } else if file == revmap::NAME {
+            } else if m.path() == revmap::NAME {
                 c.has = true;
             } else {
                 c.files.push(revmap::File {
-                    path: file.as_bytes().to_vec(),
+                    path: m.path().as_bytes().to_vec(),
                     ..revmap::File::default()
                 });
             }
-        } else if top == VIA {
-            let c = case_of(&mut cases, &mut order, format!("{prefix}{OUT}/{test}/"));
+        } else if m.top() == VIA {
+            let c = case_of(&mut cases, &mut order, &m);
             c.files.push(revmap::File {
-                path: rest.as_bytes().to_vec(),
+                path: InputId::BASE
+                    .via(m.test(), m.path())
+                    .to_string()
+                    .into_bytes(),
                 ..revmap::File::default()
             });
         }
@@ -212,6 +213,7 @@ pub(crate) fn suite(name: &str, description: &str, corpus: &str) -> Suite {
 /// The registry of [`module`]. Go: moduleRegistry.
 pub(crate) fn module_registry() -> Registry {
     Registry {
+        lang: LANG.go.to_owned(),
         update_var: "M_UPDATE_GOLDEN".to_owned(),
         corpus_root: must_root("."),
         root_package: true,
@@ -333,7 +335,6 @@ pub(crate) fn golden(name: &str, got: &str) {
 /// Go: TestText. The plain-text report of the sheets fixture, whose change
 /// is the walkthrough's, with one change of each rank.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_text() {
     let (g, a, b) = sheets();
     golden(
@@ -352,7 +353,6 @@ const SHEETS_VIEW: &str = "https://example.com/view/sheets.html";
 /// the report has its details. The goldens record both, with Go's commits
 /// (see [`normalized`]).
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_markdown() {
     let (g, a, b) = sheets();
     let args = [
@@ -386,7 +386,6 @@ fn test_markdown() {
 /// before the first entry that doesn't fit, with a line that says so and
 /// names the HTML page. It is no longer than the cap.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_markdown_cut() {
     let (g, a, b) = sheets();
     const LIMIT: usize = 1650;
@@ -415,11 +414,10 @@ fn test_markdown_cut() {
     golden("sheets-cut.md", &normalized(&md, &a, &b));
 }
 
-/// The command passes --view-url through: the Markdown report of two
-/// revisions with a view links to it and is the head of the report with
-/// none, before its details. test_markdown shows it of the sheets fixture,
-/// and waits on C9, so this shows it of a module of its own. Go has no
-/// such test, as its TestMarkdown waits on nothing.
+/// The command passes --view-url through: the Markdown report of two revisions
+/// with a view links to it and is the head of the report with none, before its
+/// details. test_markdown shows it of the sheets fixture; this shows it of a
+/// module of its own. Go has no such test.
 #[test]
 fn test_markdown_view_url() {
     const VIEW: &str = "https://example.com/view/x.html";
@@ -430,7 +428,7 @@ fn test_markdown_view_url() {
             module(&[]),
             module(&[(
                 "x",
-                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go Waits on sheets#1.\n-- out/calc/go/outcome --\nskipped no formulas\n",
             )]),
         ],
     );
@@ -465,13 +463,12 @@ fn test_markdown_view_url() {
 /// corpus is the same says that no case changed, and has no details but
 /// the cases the run fails, with no link where no view is given.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_markdown_no_change() {
     let same = module(&[
-        ("x", "An input.\n-- out/evaluate/outcome --\npassed\n"),
+        ("x", "An input.\n-- out/evaluate/go/outcome --\npassed\n"),
         (
             "y",
-            "Another input.\n-- out/evaluate/error.txt --\nboom\n-- out/evaluate/outcome --\nfailed\n",
+            "Another input.\n-- out/evaluate/go/error.txt --\nboom\n-- out/evaluate/go/outcome --\nfailed\n",
         ),
     ]);
     let g = Repo::new();
@@ -496,7 +493,7 @@ fn test_markdown_same_name() {
     let g = Repo::new();
     let same = module(&[(
         "x",
-        "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+        "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go Waits on sheets#1.\n-- out/calc/go/outcome --\nskipped no formulas\n",
     )]);
     let c = revisions(&g, &[same.clone(), same]);
     let md = ok(&g, "", &["report", "--format", "markdown", &c[1], &c[1]]);
@@ -523,7 +520,7 @@ fn test_markdown_misplaced_gap() {
             module(&[]),
             module(&[(
                 "x",
-                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc/go Waits on sheets#1.\n-- out/calc/go/outcome --\nskipped no formulas\n",
             )]),
         ],
     );
@@ -533,10 +530,10 @@ fn test_markdown_misplaced_gap() {
         &md,
         &[
             "0 cases fail · 0 cases changed · 1 case appeared · 1 problem\n",
-            "- `sheet/x` `calc`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
+            "- `sheet/x` `calc/go`: `skipped no formulas`, misplaced gap: Waits on [sheets\\#1](<https://example.com/sheets/issues/1>)\\.\n",
             concat!(
                 "- `testdata/sheet/x.txtar, gaps, line 1`: ",
-                r"the line marks sheet\/x under calc\, and calc\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.",
+                r"the line marks sheet\/x under calc\/go\, and the test\'s probe skipped it\: no formulas\, so the case ran nothing\. A gap marks a case whose test fails\, so the run refuses this one\.",
                 "\n",
             ),
         ],

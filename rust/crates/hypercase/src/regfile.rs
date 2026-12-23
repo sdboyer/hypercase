@@ -11,12 +11,14 @@ use crate::internal::{diff, osfs, registry};
 use crate::perturbations::trim_newline;
 use crate::run::Runner;
 use crate::suite::Ty;
+use crate::toolchain::LANG;
 
 impl Runner {
     /// What the package registered, as its registry records it. Go:
     /// ownRegistry.
     pub(crate) fn own_registry(&self) -> registry::Registry {
         let mut g = registry::Registry {
+            lang: LANG.rust.to_owned(),
             update_var: self.update_var.clone(),
             corpus_root: self.root.clone(),
             root_package: self.root_package,

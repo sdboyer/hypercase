@@ -23,7 +23,8 @@ pub const DELETE: &str = "delete";
 pub const DECLINED: &str = "declined";
 
 /// An input an archive has beside its base: a hand-written variant, under
-/// `variant/<name>/`, or a perturbation's, under `perturbation/<name>/`.
+/// `variant/<name>/`, or a perturbation's, under
+/// `perturbation/<name>/<lang>/`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VariantInput {
     pub id: InputId,

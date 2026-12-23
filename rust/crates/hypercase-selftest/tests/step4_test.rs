@@ -30,7 +30,7 @@ fn test_expected_error() {
         s.fails(
             &r,
             &[
-                "out/echo/error.txt differs (-golden +got):\n",
+                "out/echo/rust/error.txt differs (-golden +got):\n",
                 "- A1 -> A1: cycle\n",
                 "+ cycle: A1 -> A1\n",
             ],
@@ -71,7 +71,7 @@ fn test_unexpected_error() {
             &[
                 want,
                 "negative: A1 is a negative number",
-                "out/echo/values.txt differs",
+                "out/echo/rust/values.txt differs",
             ],
         );
         s.lacks(&r, &["gaps"]);
@@ -141,13 +141,13 @@ fn test_unknown_flaw() {
         let mut s = sandbox("TestUnknownFlaw", "unknown-flaw");
         let want = "testdata/script/loopy.txtar: flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.\nDeclare the flaw, or correct the line.";
         let r = s.normal("judged", &[]);
-        s.fails(&r, &[want, "out/echo/values.txt has no golden."]);
+        s.fails(&r, &[want, "out/echo/rust/values.txt has no golden."]);
         let r = s.update("judged", &[]);
         s.passes(&r);
         s.cat("testdata/script/loopy.txtar");
         if !holds(
             &s.read("testdata/script/loopy.txtar"),
-            "-- out/echo/values.txt --",
+            "-- out/echo/rust/values.txt --",
         ) {
             s.error("the update didn't write the case's outputs");
         }
@@ -191,12 +191,12 @@ fn test_gaps_form() {
         let mut s = sandbox("TestGapsForm", "gaps-form");
         let lines = s.read("testdata/script/lines.txtar");
         let want = [
-            "gaps, line 1: the line names echo and has no text: say what is right, and the issue it waits on",
-            "gaps, line 2: the test's name is followed by more than one space",
+            "gaps, line 1: the line names echo/rust and has no text: say what is right, and the issue it waits on",
+            "gaps, line 2: the test is followed by more than one space",
             "gaps, line 3: the line is blank",
-            "gaps, line 5: lines 4 and 5 both mark the case of echo",
-            r#"gaps, line 6: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name"#,
-            "gaps, line 7: the line names perturbation/looped echo and has no text",
+            "gaps, line 5: lines 4 and 5 both mark the case of echo/rust",
+            r#"gaps, line 6: the line starts with "perturbation/Looped/rust", which is not perturbation/<name>/<lang> for a perturbation's name"#,
+            "gaps, line 7: the line names perturbation/looped/rust echo/rust and has no text",
             "testdata/script/empty.txtar has problems of form",
             "gaps: the section is empty",
         ];
@@ -226,11 +226,11 @@ fn test_known_gaps() {
         s.fails(
             &r,
             &[
-                "testdata/script/other-test.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.\nRegister the test, or remove the line.",
+                "testdata/script/other-test.txtar: gaps, line 1, names format/rust, and no rust registry has a test named format over the corpus script.\nRegister the test, or remove the line.",
                 "testdata/script/out-of-place.txtar has update-written sections out of their place.",
                 // unwritten: a marked case with no files is written like any
                 // other.
-                "out/echo/values.txt has no golden.",
+                "out/echo/rust/values.txt has no golden.",
             ],
         );
         let negative = s.read("testdata/script/negative.txtar");
@@ -246,7 +246,7 @@ fn test_known_gaps() {
         s.cat("testdata/script/out-of-place.txtar");
         let got = s.read("testdata/script/out-of-place.txtar");
         if got == out_of_place
-            || !got.ends_with(b"-- out/echo/a.txt --\na\n-- out/echo/b.txt --\nb\n-- out/echo/failure --\nb.txt says b, and should say a.\n-- out/echo/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/outcome --\nfailed\n")
+            || !got.ends_with(b"-- out/echo/rust/a.txt --\na\n-- out/echo/rust/b.txt --\nb\n-- out/echo/rust/failure --\nb.txt says b, and should say a.\n-- out/echo/rust/inputs --\na.txt\n  in/do/out/a.txt\nb.txt\n  in/do/out/b.txt\n-- out/echo/rust/outcome --\nfailed\n")
         {
             s.error("the update didn't put the known gap's sections in place, as they were");
         }
@@ -254,10 +254,10 @@ fn test_known_gaps() {
         // test's failure with it.
         s.cat("testdata/script/unwritten.txtar");
         let got = s.read("testdata/script/unwritten.txtar");
-        if !holds(&got, "-- out/echo/values.txt --\nA1 0.3333\n")
+        if !holds(&got, "-- out/echo/rust/values.txt --\nA1 0.3333\n")
             || !holds(
                 &got,
-                "-- out/echo/failure --\nA1 is 0.3333, and should round to 0.33.\n",
+                "-- out/echo/rust/failure --\nA1 is 0.3333, and should round to 0.33.\n",
             )
         {
             s.error("the update didn't write the marked case that had no files");
@@ -301,10 +301,10 @@ fn test_known_gap_changes() {
             .map(|e| s.read(&format!("testdata/script/{}.txtar", e.0)))
             .collect();
         let want = [
-            r#"gaps, line 1, marks the case: "echo A negative number is valid, and evaluates to itself. Waits on sheets#3.""#,
-            "out/echo/error.txt differs (-committed +got):",
-            "out/echo/values.txt differs (-committed +got):",
-            "out/echo/c.txt is new",
+            r#"gaps, line 1, marks the case: "echo/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.""#,
+            "out/echo/rust/error.txt differs (-committed +got):",
+            "out/echo/rust/values.txt differs (-committed +got):",
+            "out/echo/rust/c.txt is new",
             "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files.",
         ];
         let failed = |s: &mut Sandbox, r: &Run| {
@@ -353,7 +353,7 @@ fn test_known_gap_changes() {
         // error.txt the code no longer writes to a person. The update writes
         // the case.
         let no_gap = String::from_utf8(stopped).expect("a UTF-8 archive").replacen(
-            "-- gaps --\necho A negative number is valid, and evaluates to itself. Waits on sheets#3.\n",
+            "-- gaps --\necho/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.\n",
             "",
             1,
         );
@@ -366,27 +366,27 @@ fn test_known_gap_changes() {
         s.fails(
             &r,
             &[
-                "out/echo/error.txt records an error, but the run has none.",
-                "out/echo/failure records a failure, and the test reported none.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.",
+                "out/echo/rust/error.txt records an error, but the run has none.",
+                "out/echo/rust/failure records a failure, and the test reported none.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which removes it, and read the diff before committing.",
             ],
         );
         let r = s.update("judged", &["script/negative/"]);
         s.fails(
             &r,
-            &["out/echo/error.txt records an error, but the run has none."],
+            &["out/echo/rust/error.txt records an error, but the run has none."],
         );
-        s.lacks(&r, &["out/echo/failure"]);
+        s.lacks(&r, &["out/echo/rust/failure"]);
         s.has_sections(
             "testdata/script/negative.txtar",
-            &[("out/echo/outcome", "passed\n")],
-            &["out/echo/failure"],
+            &[("out/echo/rust/outcome", "passed\n")],
+            &["out/echo/rust/failure"],
         );
         s.note("the orphaned error.txt is a person's to remove");
 
         // The wrong behavior changed shape: with the files deleted and the line
         // kept, the next update writes them, and the input is a known gap again.
         let div_zero = String::from_utf8(edited[1].clone()).expect("a UTF-8 archive").replacen(
-            "-- out/echo/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\nfailed\n-- out/echo/values.txt --\nA1 0\n",
+            "-- out/echo/rust/failure --\nA1 is 0, and should be #DIV/0!.\n-- out/echo/rust/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/rust/outcome --\nfailed\n-- out/echo/rust/values.txt --\nA1 0\n",
             "",
             1,
         );
@@ -419,7 +419,7 @@ fn test_undecided_case() {
         let ghost = "testdata/script/ghost.txtar";
         let comment = "A1 doubles B1, which the sheet doesn't have, and the code reads B1 as 0.\n";
         let input = "-- in/do/out/values.txt --\nA1 0\n";
-        let line = "-- gaps --\necho A reference to a missing cell is likely an error. Waits on sheets#5.\n";
+        let line = "-- gaps --\necho/rust A reference to a missing cell is likely an error. Waits on sheets#5.\n";
         // The root-package check fails on the fixture's other archives,
         // whatever the harness's filter selects, so each run selects
         // ghost's case and reads its verdict.
@@ -433,8 +433,8 @@ fn test_undecided_case() {
         s.result(&r, "script/ghost/echo", Status::Pass);
         s.has_sections(
             ghost,
-            &[("out/echo/outcome", "passed\n")],
-            &["out/echo/failure"],
+            &[("out/echo/rust/outcome", "passed\n")],
+            &["out/echo/rust/failure"],
         );
         let passed = String::from_utf8(s.read(ghost)).expect("a UTF-8 archive");
         let Some(files) = passed.strip_prefix(&format!("{comment}{input}")) else {
@@ -467,7 +467,7 @@ fn test_undecided_case() {
             format!("{stated}{files}").as_bytes(),
             "state the flaw the decision would most likely need",
         );
-        let known = r#"gaps, line 1, marks the case: "echo A reference to a missing cell is likely an error. Waits on sheets#5.""#;
+        let known = r#"gaps, line 1, marks the case: "echo/rust A reference to a missing cell is likely an error. Waits on sheets#5.""#;
         let r = s.normal("judged", only);
         s.fails(&r, &[known]);
         let before = s.read(ghost);
@@ -484,10 +484,10 @@ fn test_undecided_case() {
             ghost,
             &[
                 (
-                    "out/echo/failure",
+                    "out/echo/rust/failure",
                     "no error, and the input states one of circular, dangling\n",
                 ),
-                ("out/echo/outcome", "failed\nreads dangling\n"),
+                ("out/echo/rust/outcome", "failed\nreads dangling\n"),
             ],
             &[],
         );
@@ -518,8 +518,8 @@ fn test_undecided_case() {
         s.result(&r, "script/ghost/echo", Status::Pass);
         s.has_sections(
             ghost,
-            &[("out/echo/outcome", "passed\n")],
-            &["out/echo/failure"],
+            &[("out/echo/rust/outcome", "passed\n")],
+            &["out/echo/rust/failure"],
         );
         let r = s.normal("judged", only);
         s.result(&r, "script/ghost/echo", Status::Pass);
@@ -545,7 +545,7 @@ fn test_panic_is_never_expected() {
         // error.txt matches.
         let mut marked = looped;
         marked.extend_from_slice(
-            b"-- gaps --\necho A cycle is an error, not a crash. Waits on sheets#9.\n",
+            b"-- gaps --\necho/rust A cycle is an error, not a crash. Waits on sheets#9.\n",
         );
         s.write(
             "testdata/script/loop.txtar",
@@ -557,7 +557,7 @@ fn test_panic_is_never_expected() {
         s.cat("testdata/script/loop.txtar");
         if !holds(
             &s.read("testdata/script/loop.txtar"),
-            "-- out/echo/error.txt --\nstack overflow\n",
+            "-- out/echo/rust/error.txt --\nstack overflow\n",
         ) {
             s.error("the update didn't write the panic's value as error.txt");
         }
@@ -638,7 +638,7 @@ fn test_flaw_without_description() {
         s.fails(&r, &[want]);
         if !holds(
             &s.read("testdata/script/loopy.txtar"),
-            "-- out/echo/values.txt --",
+            "-- out/echo/rust/values.txt --",
         ) {
             s.error("the update didn't write outputs");
         }

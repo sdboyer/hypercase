@@ -19,6 +19,7 @@ use crate::decl::{CorpusType, Type};
 use crate::internal::registry::{self, Registry};
 use crate::internal::testutil::must_root;
 use crate::internal::{hooks, osfs};
+use crate::toolchain::LANG;
 
 /// Every file of a tree, by path. Go: files.
 #[track_caller]
@@ -77,7 +78,6 @@ fn test_load() {
 /// testdata/sheet/twice.txtar under a directory in no workspace, which no
 /// registry records and no package's tests read. Go: TestLoadAnyDirectory.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_load_any_directory() {
     let t = Temps::default();
     let path = join(&t.dir(), "testdata/sheet/twice.txtar");
@@ -93,7 +93,6 @@ fn test_load_any_directory() {
 /// working directory, so it runs in a process of its own. Go:
 /// TestRelativePath.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_relative_path() {
     if !is_child() {
         rerun(module_path!(), "test_relative_path", &[]);
@@ -131,7 +130,6 @@ fn test_relative_path() {
 /// relative ones. It changes the working directory, so it runs in a
 /// process of its own. Go: TestTestdataCorpus.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_testdata_corpus() {
     if !is_child() {
         rerun(module_path!(), "test_testdata_corpus", &[]);
@@ -143,6 +141,7 @@ fn test_testdata_corpus() {
     write_registry_of(
         &module,
         &Registry {
+            lang: LANG.rust.to_owned(),
             corpus_root: must_root("corp"),
             types: vec![registry::Type {
                 dir: typ.dir.as_str().to_owned(),
@@ -285,7 +284,6 @@ fn test_load_refuses() {
 /// extract of the base writes exactly the files and bytes load's tree
 /// holds, under <dir>/<tree>/. Go: TestExtractBase.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_extract_base() {
     let t = Temps::default();
     let (_, path) = corpus(&t);
@@ -309,7 +307,6 @@ fn test_extract_base() {
 /// deletions applied: the replaced B1 holds the overlay's bytes, the added
 /// C1 is there, and the deleted D1 isn't. Go: TestExtractVariant.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_extract_variant() {
     let t = Temps::default();
     let (_, path) = corpus(&t);
@@ -331,12 +328,12 @@ fn test_extract_variant() {
 /// dir; so does extract of looped, which only a perturbation's variant is,
 /// and the message says a perturbation's variant isn't extracted, and of a
 /// perturbation's variant whose decline the archive records, and the message
-/// says the perturbation declines the base. So does extract to a dir whose
-/// parent is missing, of an archive load refuses, of an empty path, named
-/// as such, and of an archive in testdata/checks/ or in a directory whose
-/// name breaks the naming rule. Go: TestExtractRefuses.
+/// says the perturbation declines the base, unless another language's
+/// hypercase made a variant, which the message names. So does extract to a
+/// dir whose parent is missing, of an archive load refuses, of an empty
+/// path, named as such, and of an archive in testdata/checks/ or in a
+/// directory whose name breaks the naming rule. Go: TestExtractRefuses.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_extract_refuses() {
     let t = Temps::default();
     let (_, path) = corpus(&t);
@@ -364,7 +361,7 @@ fn test_extract_refuses() {
         (
             "looped",
             format!(
-                "{path} has no variant/looped/, only perturbation/looped/, and a perturbation's variant isn't extracted"
+                "{path} has no variant/looped/, only perturbation/looped/go/, and a perturbation's variant isn't extracted"
             ),
         ),
     ] {
@@ -375,13 +372,37 @@ fn test_extract_refuses() {
     let declined = join(&t.dir(), "testdata/sheet/last-row.txtar");
     write_file(
         &declined,
-        b"A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/declined --\nA1048576 is on the last row, so it can't move down\n",
+        b"A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n",
     );
     let dir = join(&t.dir(), "x");
     fails(
         extract(&declined, "renamed", &dir),
         &[&format!(
-            "{declined} has no variant/renamed/, and perturbation/renamed/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant."
+            "{declined} has no variant/renamed/, and perturbation/renamed/go/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant."
+        )],
+    );
+    absent(&dir);
+    // Where one language's hypercase declines the base and another's made
+    // a variant, the archive holds that variant, and the message names it.
+    write_file(
+        &declined,
+        b"A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n-- perturbation/renamed/rust/in/sheet/A1 --\n1\n-- perturbation/renamed/rust/delete --\nsheet/A1048576\n",
+    );
+    fails(
+        extract(&declined, "renamed", &dir),
+        &[&format!(
+            "{declined} has no variant/renamed/, only perturbation/renamed/rust/, and a perturbation's variant isn't extracted"
+        )],
+    );
+    absent(&dir);
+    write_file(
+        &declined,
+        b"A1048576 is on the last row.\n-- in/sheet/A1048576 --\n1\n-- perturbation/renamed/go/declined --\nA1048576 is on the last row, so it can't move down\n-- perturbation/renamed/rust/declined --\nA1048576 is on the last row, so it can't move down\n",
+    );
+    fails(
+        extract(&declined, "renamed", &dir),
+        &[&format!(
+            "{declined} has no variant/renamed/, and perturbation/renamed/go/declined and perturbation/renamed/rust/declined record that the perturbation declines the base, so the archive holds no variant of it."
         )],
     );
     absent(&dir);
@@ -461,7 +482,6 @@ fn test_extract_undefined_variant() {
 
 /// A write made to fail part-way leaves no dir. Go: TestExtractFailsPartWay.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_extract_fails_part_way() {
     let t = Temps::default();
     let (_, path) = corpus(&t);
@@ -501,7 +521,6 @@ impl Drop for Writable {
 /// because the hook made dir's parent read-only, fails naming both
 /// failures, and says to remove the directory. Go: TestExtractRemoveFails.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_extract_remove_fails() {
     let t = Temps::default();
     if is_root(&t) {
@@ -534,7 +553,6 @@ fn test_extract_remove_fails() {
 /// Files that don't read back as the view, as on a filesystem that folds
 /// names, fail extract, and leave no dir. Go: TestExtractReadsBack.
 #[test]
-#[ignore = "catch-up: C9"]
 fn test_extract_reads_back() {
     let t = Temps::default();
     let (_, path) = corpus(&t);

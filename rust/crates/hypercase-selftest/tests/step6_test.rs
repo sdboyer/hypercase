@@ -26,51 +26,55 @@ fn test_ladder() {
             "testdata/script/stray.txtar",
             &[
                 (
-                    "out/parse/error.txt",
+                    "out/parse/rust/error.txt",
                     "D1: not a number or a formula: \"total\"\n",
                 ),
-                ("out/parse/outcome", "passed\nreads malformed\n"),
+                ("out/parse/rust/outcome", "passed\nreads malformed\n"),
                 (
-                    "out/calc/error.txt",
+                    "out/calc/rust/error.txt",
                     "D1: not a number or a formula: \"total\"\n",
                 ),
-                ("out/evaluate/outcome", "stopped parse\n"),
-                ("out/format/outcome", "stopped parse\n"),
-                ("out/resolve/outcome", "stopped parse\n"),
+                ("out/evaluate/rust/outcome", "stopped parse\n"),
+                ("out/format/rust/outcome", "stopped parse\n"),
+                ("out/resolve/rust/outcome", "stopped parse\n"),
             ],
-            &["out/evaluate/", "out/format/", "out/resolve/"],
+            &[
+                "out/evaluate/rust/",
+                "out/format/rust/",
+                "out/resolve/rust/",
+            ],
         );
         s.has_sections(
             "testdata/script/loop.txtar",
             &[
-                ("out/resolve/error.txt", "A1 -> A1: cycle\n"),
-                ("out/format/trail.txt", "parse\n"),
-                ("out/evaluate/outcome", "stopped resolve\n"),
-                ("out/parse/inputs", ""),
-                ("out/parse/outcome", "passed\n"),
+                ("out/resolve/rust/error.txt", "A1 -> A1: cycle\n"),
+                ("out/format/rust/trail.txt", "parse\n"),
+                ("out/evaluate/rust/outcome", "stopped resolve\n"),
+                ("out/parse/rust/inputs", ""),
+                ("out/parse/rust/outcome", "passed\n"),
             ],
-            &["out/evaluate/", "out/parse/"],
+            &["out/evaluate/rust/", "out/parse/rust/"],
         );
         s.has_sections(
             "testdata/script/both.txtar",
             &[
-                ("out/parse/error.txt", "D1: not a number\n"),
-                ("out/resolve/outcome", "stopped parse\n"),
+                ("out/parse/rust/error.txt", "D1: not a number\n"),
+                ("out/resolve/rust/outcome", "stopped parse\n"),
             ],
-            &["out/resolve/"],
+            &["out/resolve/rust/"],
         );
         s.has_sections(
             "testdata/script/noisy.txtar",
-            &[("out/parse/stderr.txt", "parse: a warning\n")],
-            &["out/parse/error.txt"],
+            &[("out/parse/rust/stderr.txt", "parse: a warning\n")],
+            &["out/parse/rust/error.txt"],
         );
         // A converter and a suite's run receive the archive's name.
         s.has_sections(
             "testdata/script/fine.txtar",
             &[
-                ("out/parse/stderr.txt", "archive: fine\n"),
-                ("out/evaluate/archive.txt", "fine\n"),
-                ("out/format/trail.txt", "parse\n"),
+                ("out/parse/rust/stderr.txt", "archive: fine\n"),
+                ("out/evaluate/rust/archive.txt", "fine\n"),
+                ("out/format/rust/trail.txt", "parse\n"),
             ],
             &[],
         );
@@ -83,10 +87,10 @@ fn test_ladder() {
         s.contains(
             &r,
             &[
-                "script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/error.txt, records the error.",
+                "script/stray: converting stopped at parse, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/stray.txtar, out/parse/rust/error.txt, records the error.",
                 "script/stray: converting stopped at parse, on format's path, where the converter returned an error",
                 "script/stray: converting stopped at parse, on resolve's path, where the converter returned an error",
-                "script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/error.txt, records the error.",
+                "script/loop: converting stopped at resolve, on evaluate's path, where the converter returned an error, so it has no product for the input, and testdata/script/loop.txtar, out/resolve/rust/error.txt, records the error.",
                 // Converting stopped before it, so resolve's case isn't
                 // checked for the error both states.
                 "script/both: converting stopped at parse, on resolve's path, where the converter returned an error",
@@ -208,7 +212,7 @@ fn test_two_orders() {
             );
         }
         let got = String::from_utf8_lossy(&reverse.read("testdata/script/fine.txtar")).into_owned();
-        if !got.contains("-- out/format/trail.txt --\nparse mutate\n") {
+        if !got.contains("-- out/format/rust/trail.txt --\nparse mutate\n") {
             errors.push(format!(
                 "in reverse, format should see mutate's change:\n{got}"
             ));
@@ -234,7 +238,7 @@ fn test_converter_errors() {
         let unstated = "script/unstated: parse errs on a script that states nothing.\nparse: Parses the script, as its parse/ tree says.\nparse failed:\n  an error, and the input states none of malformed: A1: not a number\nFix the code or the test. An update writes nothing for this case.";
         let quiet = "parse failed:\n  no error, and the input states one of malformed\nFix the code or the test. An update writes nothing for this case.";
         let stopped_gap = "gaps, line 1, marks the case, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input, so the case runs nothing.\nRemove the line, or fix the converter or the input.";
-        let stopped_orphan = "out/evaluate/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
+        let stopped_orphan = "out/evaluate/rust/values.txt is recorded, and converting stopped at resolve, on evaluate's path, where the converter has no product for the input.\nIf the case should run, fix the converter or the input. If not, delete the section by hand; FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace leaves it in place.";
         let panics =
             "parse panicked: parse: boom\nFix the code. An update writes nothing for this case.";
         for update in [false, true] {
@@ -311,7 +315,7 @@ fn test_render_error() {
         s.has_sections(
             "testdata/script/quoted.txtar",
             &[(
-                "out/parse/error.txt",
+                "out/parse/rust/error.txt",
                 "rendered: A1: not a number\n  quote: A1 holds one\n",
             )],
             &[],
@@ -319,7 +323,7 @@ fn test_render_error() {
         s.has_sections(
             "testdata/script/quoted-other.txtar",
             &[(
-                "out/parse/error.txt",
+                "out/parse/rust/error.txt",
                 "rendered: A1: not a number\n  quote: A1 holds two\n",
             )],
             &[],
@@ -327,8 +331,8 @@ fn test_render_error() {
         s.has_sections(
             "testdata/script/suite-error.txtar",
             &[
-                ("out/calc/error.txt", "rendered: D1: not a number\n"),
-                ("out/parse/error.txt", "parse: boom\n"),
+                ("out/calc/rust/error.txt", "rendered: D1: not a number\n"),
+                ("out/parse/rust/error.txt", "parse: boom\n"),
             ],
             &[],
         );
@@ -366,7 +370,7 @@ fn test_paths() {
             s.edit(
                 &format!("testdata/script/{a}.txtar"),
                 "delete the inputs of evaluate's case, before which converting stops under ladder",
-                drop_sections("out/evaluate/inputs"),
+                drop_sections("out/evaluate/rust/inputs"),
             );
         }
         let r = s.update("ladder", &[]);
@@ -411,7 +415,7 @@ fn test_two_corpus_types() {
         }
         s.has_sections(
             "testdata/grid/b.txtar",
-            &[("out/format/trail.txt", "grid-parse\n")],
+            &[("out/format/rust/trail.txt", "grid-parse\n")],
             &[],
         );
         s.cat("testdata/hypercase.json");
@@ -469,22 +473,22 @@ fn test_converter_no_product() {
         s.edit(
             "testdata/script/marked.txtar",
             "commit an outcome for the marked case",
-            insert("out/pick/outcome", "passed\n", "out/unpick/"),
+            insert("out/pick/rust/outcome", "passed\n", "out/unpick/rust/"),
         );
         let marked = s.read("testdata/script/marked.txtar");
         for update in [false, true] {
             let r = s.run(".", "picked", update, &[]);
             s.fails(&r, &[&marked_msg]);
-            s.lacks(&r, &["marks the case: \"", "out/pick/outcome is"]);
+            s.lacks(&r, &["marks the case: \"", "out/pick/rust/outcome is"]);
         }
         s.same("testdata/script/marked.txtar", &marked);
         s.done();
     });
 }
 
-/// A value converter writes files with t.write_file, a rendering of its
-/// product among them, as a suite's test does: they are its case's, under
-/// out/<converter>/, its outputs declare them, and a normal run compares
+/// A value converter writes files with t.write_file, a rendering of its product
+/// among them, as a suite's test does: they are its case's, under
+/// out/<converter>/<lang>/, its outputs declare them, and a normal run compares
 /// each with its golden, apart from the product the tests past it read.
 #[test]
 fn test_converter_write_file() {
@@ -501,19 +505,19 @@ fn test_converter_write_file() {
         let r = s.normal("ladder", &[]);
         s.fails(
             &r,
-            &["out/parse/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code."],
+            &["out/parse/rust/render/trail is not declared.\nDeclare it in parse's Outputs, with a description, or fix the code."],
         );
         let r = s.update("ladder-writes", &[]);
         s.passes(&r);
         s.has_sections(
             fine,
             &[
-                ("out/parse/render/trail", "parsed\n"),
+                ("out/parse/rust/render/trail", "parsed\n"),
                 (
-                    "out/parse/inputs",
+                    "out/parse/rust/inputs",
                     "render/trail\n  in/parse/write/render/trail\n",
                 ),
-                ("out/parse/outcome", "passed\n"),
+                ("out/parse/rust/outcome", "passed\n"),
             ],
             &[],
         );
@@ -527,7 +531,7 @@ fn test_converter_write_file() {
         let r = s.normal("ladder-writes", &[]);
         s.fails(
             &r,
-            &["out/parse/render/trail differs (-golden +got):\n- parsed\n+ reparsed"],
+            &["out/parse/rust/render/trail differs (-golden +got):\n- parsed\n+ reparsed"],
         );
         s.result(&r, "script/fine/parse", Status::Fail);
         s.result(&r, "script/fine/format", Status::Pass);
@@ -564,9 +568,9 @@ fn test_converter_fatal() {
         s.has_sections(
             fine,
             &[
-                ("out/parse/outcome", "passed\n"),
-                ("out/format/outcome", "stopped parse\n"),
-                ("out/resolve/outcome", "stopped parse\n"),
+                ("out/parse/rust/outcome", "passed\n"),
+                ("out/format/rust/outcome", "stopped parse\n"),
+                ("out/resolve/rust/outcome", "stopped parse\n"),
             ],
             &[],
         );
@@ -703,9 +707,9 @@ fn test_converter_t_misuse() {
         check(&mut s, &r);
         for (name, _, _) in misuses {
             let rel = format!("testdata/script/{name}.txtar");
-            s.has_sections(&rel, &[], &["out/parse/"]);
+            s.has_sections(&rel, &[], &["out/parse/rust/"]);
             if hypercase::archive::parse(&s.read(&rel))
-                .section("out/parse/outcome")
+                .section("out/parse/rust/outcome")
                 .is_some()
             {
                 s.error(format!(
@@ -850,7 +854,7 @@ fn test_converter_descriptions() {
         s.has_sections(
             "testdata/script/stray.txtar",
             &[(
-                "out/parse/error.txt",
+                "out/parse/rust/error.txt",
                 "D1: not a number or a formula: \"total\"\n",
             )],
             &[],

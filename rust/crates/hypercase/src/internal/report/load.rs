@@ -11,7 +11,7 @@ use super::report::Located;
 use super::{Problem, Rev};
 use crate::archive::{
     self, ABOUT, Archive, CaseId, DECLINED, DELETE, FAILURE_FILE, FLAWS, GAPS, IN, InputId,
-    InputKind, OUT, OUTCOME_FILE, Outcome, PASSED, PROPERTIES, SKIPPED, STOPPED, VIA,
+    InputKind, OUT, OUTCOME_FILE, Outcome, PASSED, PROPERTIES, SKIPPED, STOPPED, TestId, VIA,
 };
 use crate::internal::cases::{self, Case};
 use crate::internal::gitfs::{Tree, WorkTree, trim_space};
@@ -44,29 +44,30 @@ pub(super) struct Snapshot {
     pub(super) link_regs: BTreeMap<String, Vec<String>>,
     /// The description of each corpus type, by its directory.
     pub(super) types: BTreeMap<String, String>,
-    /// Each test the registries claim, by name, which is unique per corpus
-    /// root.
-    pub(super) tests: BTreeMap<String, ClaimedTest>,
+    /// Each test the registries claim, by name and language, which is
+    /// unique per corpus root.
+    pub(super) tests: BTreeMap<TestId, ClaimedTest>,
     /// Each flaw's description, by name.
     pub(super) flaws: BTreeMap<String, String>,
     /// The names of the properties the registries list.
     pub(super) properties: BTreeSet<String>,
-    /// Each corpus's perturbations, by name: corpus, then perturbation, to its
-    /// declaration.
-    pub(super) perturbations: BTreeMap<String, BTreeMap<String, registry::Perturbation>>,
-    /// The perturbations over each corpus that some registry owns, whose
-    /// package writes their variants' own inputs.
-    pub(super) owned: BTreeMap<String, BTreeMap<String, bool>>,
+    /// Each corpus's perturbations, by the variant each makes in the
+    /// language of the registries that list it: corpus, then variant, to
+    /// its perturbation's declaration.
+    pub(super) perturbations: BTreeMap<String, BTreeMap<InputId, registry::Perturbation>>,
+    /// The variants over each corpus whose perturbation some registry of
+    /// their language owns, whose package writes their own inputs.
+    pub(super) owned: BTreeMap<String, BTreeMap<InputId, bool>>,
     /// What the registries say of the tests over each corpus, as
     /// [`registry::file_converters`] reads them, as `hypercase strip` and
     /// the root-package check read them: whether each is a file converter,
-    /// whose case commits a product under `via/<converter>/`.
-    pub(super) file_converters: BTreeMap<String, BTreeMap<String, bool>>,
+    /// whose case commits a product under `via/<converter>/<lang>/`.
+    pub(super) file_converters: BTreeMap<String, BTreeMap<TestId, bool>>,
     pub(super) inputs: BTreeMap<InputKey, InputAt>,
     pub(super) cases: BTreeMap<CaseKey, CaseAt>,
-    /// The names of the converters some registry declares that no registry
-    /// owns, which skip nothing, as every converter.
-    pub(super) used_converters: BTreeSet<String>,
+    /// The converters some registry declares that no registry owns, which
+    /// skip nothing, as every converter.
+    pub(super) used_converters: BTreeSet<TestId>,
     /// The text of the gap that marks a case.
     pub(super) gaps: BTreeMap<CaseKey, Vec<u8>>,
     /// Where that line is, as a problem names it.
@@ -85,8 +86,8 @@ pub(super) struct Snapshot {
     pub(super) dropped: BTreeMap<ArchiveKey, BTreeSet<String>>,
     pub(super) problems: Vec<Problem>,
     /// The cases whose product the report leaves out: those with a
-    /// `via/<converter>/` section whose converter no registry declares as a
-    /// file converter over the corpus.
+    /// `via/<converter>/<lang>/` section whose converter no registry
+    /// declares as a file converter over the corpus.
     pub(super) left_out: BTreeSet<CaseKey>,
     /// The description of each corpus check a registry lists; `findings`
     /// each check's findings, as its findings file has them; and `unread`
@@ -109,7 +110,7 @@ pub(super) struct ArchiveKey {
 pub(super) struct ClaimedTest {
     pub(super) description: String,
     /// Its output declarations, and a file converter's product
-    /// declarations, each as `via/<converter>/<pattern>`.
+    /// declarations, each as `via/<converter>/<lang>/<pattern>`.
     pub(super) outputs: Vec<registry::Output>,
     pub(super) classifier: Option<registry::Classifier>,
     pub(super) corpora: BTreeSet<String>,
@@ -128,10 +129,10 @@ pub(super) struct ClaimedTest {
 }
 
 impl Snapshot {
-    /// The test of the name that the registries claim over the corpus, if
-    /// they do. Go: snapshot.test.
-    pub(super) fn test(&self, corpus: &str, name: &str) -> Option<&ClaimedTest> {
-        self.tests.get(name).filter(|c| c.corpora.contains(corpus))
+    /// The test that the registries claim over the corpus, if they do. Go:
+    /// snapshot.test.
+    pub(super) fn test(&self, corpus: &str, id: &TestId) -> Option<&ClaimedTest> {
+        self.tests.get(id).filter(|c| c.corpora.contains(corpus))
     }
 }
 
@@ -161,7 +162,7 @@ impl InputKey {
 
     /// The input's address. Go: inputKey.id.
     pub(super) fn id(&self) -> CaseId {
-        CaseId::new(&self.corpus, &self.archive, &self.input, "")
+        CaseId::new(&self.corpus, &self.archive, &self.input, &TestId::ZERO)
     }
 }
 
@@ -177,7 +178,7 @@ impl fmt::Display for InputKey {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct CaseKey {
     pub(super) c: InputKey,
-    pub(super) test: String,
+    pub(super) test: TestId,
 }
 
 impl CaseKey {
@@ -211,26 +212,26 @@ pub const GIVEN: &str = "given";
 pub const KEPT: &str = "kept";
 
 /// A case's committed files: its outcome, its inputs file, the rest of its
-/// files under `out/<test>/`, and, for a file converter's case, its product
-/// under `via/<test>/`. A case exists at a revision when its outcome file
-/// does. Go: caseAt.
+/// files under `out/<test>/<lang>/`, and, for a file converter's case, its
+/// product under `via/<test>/<lang>/`. A case exists at a revision when its
+/// outcome file does. Go: caseAt.
 pub(super) struct CaseAt {
     /// Its outcome, where its outcome file is read. add_archive leaves no
     /// case without one in the snapshot. Go: known and outcome.
     pub(super) outcome: Option<Outcome>,
     /// The outcome file, less its newline.
     pub(super) line: Vec<u8>,
-    /// By path under `out/<test>/`, less outcome and inputs.
+    /// By path under `out/<test>/<lang>/`, less outcome and inputs.
     pub(super) files: BTreeMap<String, Vec<u8>>,
-    /// By path under `via/<test>/`.
+    /// By path under `via/<test>/<lang>/`.
     pub(super) product: BTreeMap<String, Vec<u8>>,
     /// The case's inputs file, or `None` where it has none.
     pub(super) inputs: Option<InputsFile>,
 }
 
 /// A case's inputs file: its bytes, and the reverse maps it has, by the
-/// file each maps, a product's file as `via/<test>/<path>`. `maps` is
-/// `None` where the report shows none of them: where the file doesn't
+/// file each maps, a product's file as `via/<test>/<lang>/<path>`. `maps`
+/// is `None` where the report shows none of them: where the file doesn't
 /// parse, or the case didn't run. Go: inputsFile.
 pub(super) struct InputsFile {
     pub(super) data: Vec<u8>,
@@ -286,10 +287,11 @@ impl CaseAt {
     }
 
     /// The reverse map of one of the case's files, by its path under
-    /// `out/<test>/`, or as `via/<test>/<path>` for its product's, or
-    /// `None` where the case's inputs file gives none: where the case has
-    /// none, the report shows none of its maps, or it doesn't map the file.
-    /// Go: caseAt.mapOf, whose nil case is `case_map_of`'s `None`.
+    /// `out/<test>/<lang>/`, or as `via/<test>/<lang>/<path>` for its
+    /// product's, or `None` where the case's inputs file gives none: where
+    /// the case has none, the report shows none of its maps, or it doesn't
+    /// map the file. Go: caseAt.mapOf, whose nil case is `case_map_of`'s
+    /// `None`.
     pub(super) fn map_of(&self, path: &str) -> Option<&revmap::File> {
         self.inputs.as_ref()?.maps.as_ref()?.get(path.as_bytes())
     }
@@ -305,10 +307,10 @@ impl Snapshot {
     /// Whether a test skips nothing: one registry alone claims it, as a
     /// converter or as a suite whose registry records no probe, or it is a
     /// converter that no registry owns. Go: snapshot.noProbe.
-    pub(super) fn no_probe(&self, name: &str) -> bool {
-        match self.tests.get(name) {
+    pub(super) fn no_probe(&self, id: &TestId) -> bool {
+        match self.tests.get(id) {
             Some(c) => !c.conflict && c.no_probe,
-            None => self.used_converters.contains(name),
+            None => self.used_converters.contains(id),
         }
     }
 
@@ -880,10 +882,11 @@ pub(super) fn load(
             let perturbations = s.perturbations.entry(ty.dir.clone()).or_default();
             let owned = s.owned.entry(ty.dir.clone()).or_default();
             for tr in &ty.perturbations {
+                let id = InputId::perturbation(&tr.name, &g.lang);
                 perturbations
-                    .entry(tr.name.clone())
+                    .entry(id.clone())
                     .or_insert_with(|| tr.clone());
-                let o = owned.entry(tr.name.clone()).or_default();
+                let o = owned.entry(id).or_default();
                 *o = *o || tr.owned;
             }
         }
@@ -895,7 +898,7 @@ pub(super) fn load(
                          no_probe: bool| {
             let c = s
                 .tests
-                .entry(name.to_owned())
+                .entry(TestId::new(name, &g.lang))
                 .or_insert_with(|| ClaimedTest {
                     description: description.to_owned(),
                     outputs,
@@ -927,27 +930,30 @@ pub(super) fn load(
         for l in &g.converters {
             if l.owned {
                 // A file converter's product declarations are described
-                // with its outputs, each named via/<converter>/<pattern>,
-                // as its product's files are shown, and its map names them.
+                // with its outputs, each named
+                // via/<converter>/<lang>/<pattern>, as its product's files
+                // are shown, and its map names them.
                 let mut outputs = l.outputs.clone();
                 for o in &l.product_files {
                     outputs.push(registry::Output {
-                        pattern: InputId::BASE.via(&l.name, &o.pattern).to_string(),
+                        pattern: InputId::BASE
+                            .via(&TestId::new(&l.name, &g.lang), &o.pattern)
+                            .to_string(),
                         description: o.description.clone(),
                         inputs: o.inputs.clone(),
                     });
                 }
                 claim(&l.name, &l.description, outputs, None, &l.corpora, true);
             } else {
-                s.used_converters.insert(l.name.clone());
+                s.used_converters.insert(TestId::new(&l.name, &g.lang));
             }
         }
     }
     let mut conflicts = Vec::new();
-    for (name, c) in &mut s.tests {
+    for (id, c) in &mut s.tests {
         if c.registries.len() > 1 {
             conflicts.push(format!(
-                "{} each claim the test {name}, and a test's name is unique per corpus root, so the {cmd} shows neither one's description of it.",
+                "{} each claim the test {id}, and a test is unique per language per corpus root, so the {cmd} shows neither one's description of it.",
                 and_list(&c.registries)
             ));
             c.description = String::new();
@@ -1055,12 +1061,12 @@ impl Snapshot {
     /// Reads the inputs and cases of the archive at `p`. It places each
     /// section by its name: an input's in/ sections and its other
     /// hand-written sections, and a perturbation's in/ and delete, belong
-    /// to the input, its `out/<test>/` sections to its cases, and its
-    /// `via/<converter>/` sections, a file converter's product, to the
-    /// converter's case. A perturbation's declined section says why the
-    /// perturbation declines the base, and it places it in no input: the
-    /// report doesn't show it, and the section is a problem only where no
-    /// corpus type lists the perturbation and the archive has no other
+    /// to the input, its `out/<test>/<lang>/` sections to its cases, and
+    /// its `via/<converter>/<lang>/` sections, a file converter's product,
+    /// to the converter's case. A perturbation's declined section says why
+    /// the perturbation declines the base, and it places it in no input:
+    /// the report doesn't show it, and the section is a problem only where
+    /// no corpus type lists the perturbation and the archive has no other
     /// section of its variant. A section it can't place is a problem, and
     /// so is a case with no outcome file, which doesn't exist. It reads
     /// what an input states and what a case's outcome is with the archive
@@ -1107,7 +1113,7 @@ impl Snapshot {
                 self.place(&mut st, &k);
                 let ck = CaseKey {
                     c: k.clone(),
-                    test: m.test().to_owned(),
+                    test: m.test().clone(),
                 };
                 let file = m.path();
                 if file == revmap::NAME {
@@ -1150,12 +1156,14 @@ impl Snapshot {
                 let converter = m.test();
                 let ck = CaseKey {
                     c: k.clone(),
-                    test: converter.to_owned(),
+                    test: converter.clone(),
                 };
                 let none = BTreeMap::new();
                 if !cases::part(&m, self.file_converters.get(corpus).unwrap_or(&none)) {
                     let msg = format!(
-                        "the section is a product of {converter}, and no registry declares a file converter of that name over testdata/{corpus}/, so the {} leaves it out{}.",
+                        "the section is a product of {converter}, and no {} registry declares a file converter named {} over testdata/{corpus}/, so the {} leaves it out{}.",
+                        converter.lang(),
+                        converter.name(),
                         self.cmd,
                         self.also(", and doesn't compare its case's product")
                     );
@@ -1225,14 +1233,14 @@ impl Snapshot {
                         c: k.clone(),
                         test: g.test.clone(),
                     };
-                    if !g.perturbation.is_empty() {
+                    if !g.perturbation.is_base() {
                         // The line is the base's, and marks a case of the
                         // perturbation's variant, which is shown even where
                         // the variant has no sections.
                         ck.c = InputKey {
                             corpus: corpus.to_owned(),
                             archive: name.to_owned(),
-                            input: InputId::perturbation(&g.perturbation),
+                            input: g.perturbation.clone(),
                         };
                         self.input_of(&mut st, &ck.c);
                         if !self
@@ -1241,16 +1249,20 @@ impl Snapshot {
                             .is_some_and(|t| t.contains_key(&g.perturbation))
                         {
                             let msg = format!(
-                                "the line names {}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name.",
-                                ck.c.input
+                                "the line names {}, and no corpus type of testdata/{corpus}/ in a {} registry lists a perturbation named {}.",
+                                ck.c.input,
+                                g.perturbation.lang(),
+                                g.perturbation.name()
                             );
                             self.problem(&r#where, msg);
                         }
                     }
                     if self.test(corpus, &g.test).is_none() {
                         let msg = format!(
-                            "the line names the test {}, and no registry claims a test of that name over testdata/{corpus}/.",
-                            g.test
+                            "the line names the test {}, and no {} registry claims a test named {} over testdata/{corpus}/.",
+                            g.test,
+                            g.test.lang(),
+                            g.test.name()
                         );
                         self.problem(&r#where, msg);
                     }
@@ -1269,8 +1281,8 @@ impl Snapshot {
             if c.known() {
                 continue;
             }
-            // The case's files are under out/<test>/, and a file
-            // converter's product under via/<test>/.
+            // The case's files are under out/<test>/<lang>/, and a file
+            // converter's product under via/<test>/<lang>/.
             let mut dirs = Vec::new();
             let mut has = "files";
             if !c.files.is_empty() || c.inputs.is_some() {
@@ -1317,24 +1329,22 @@ impl Snapshot {
             let listed = self
                 .perturbations
                 .get(corpus)
-                .is_some_and(|t| t.contains_key(k.input.name()));
+                .is_some_and(|t| t.contains_key(&k.input));
             if !listed && !st.with_sections.contains(k) {
                 let msg = format!(
-                    "no corpus type of testdata/{corpus}/ lists the perturbation {}, and the archive records that it declines the base.",
+                    "no corpus type of testdata/{corpus}/ in a {} registry lists the perturbation {}, and the archive records that it declines the base.",
+                    k.input.lang(),
                     k.input.name()
                 );
                 self.problem(&format!("{p}, {}", k.input.prefix()), msg);
             }
         }
         for k in &st.perturbations {
-            let Some(tr) = self
-                .perturbations
-                .get(corpus)
-                .and_then(|t| t.get(k.input.name()))
-            else {
+            let Some(tr) = self.perturbations.get(corpus).and_then(|t| t.get(&k.input)) else {
                 if st.with_sections.contains(k) {
                     let msg = format!(
-                        "no corpus type of testdata/{corpus}/ lists the perturbation {}, so the {} can't say what its variant states.",
+                        "no corpus type of testdata/{corpus}/ in a {} registry lists the perturbation {}, so the {} can't say what its variant states.",
+                        k.input.lang(),
                         k.input.name(),
                         self.cmd
                     );
@@ -1438,9 +1448,9 @@ impl Snapshot {
     /// each of the case's files it doesn't map but its failure file, which
     /// no inputs file maps, and each range that names a section the archive
     /// doesn't have, or lines past its last. A product's files are mapped as
-    /// `via/<test>/<path>`, except where the report leaves the product out,
-    /// whose files it doesn't compare. `p` is the archive's path. Go:
-    /// snapshot.checkInputs.
+    /// `via/<test>/<lang>/<path>`, except where the report leaves the
+    /// product out, whose files it doesn't compare. `p` is the archive's
+    /// path. Go: snapshot.checkInputs.
     fn check_inputs(&mut self, p: &str, ck: &CaseKey) {
         let dir = format!("{p}, {}", ck.c.input.out_dir(&ck.test));
         let inputs_path = format!("{dir}{}", revmap::NAME);
@@ -1542,7 +1552,7 @@ impl Snapshot {
     /// corpus, and that no registry claims over it. Go:
     /// snapshot.unclaimedTests.
     fn unclaimed_tests(&mut self) {
-        let mut count: BTreeMap<(String, String), usize> = BTreeMap::new(); // corpus, test → cases
+        let mut count: BTreeMap<(String, TestId), usize> = BTreeMap::new(); // corpus, test → cases
         for k in self.cases.keys() {
             if self.test(&k.c.corpus, &k.test).is_none() {
                 *count
@@ -1558,7 +1568,9 @@ impl Snapshot {
             };
             let dir = self.loc.at(&self.loc.root.corpus(&corpus));
             let msg = format!(
-                "the directory holds {cases} of the test {test}, and no registry claims a test of that name over it."
+                "the directory holds {cases} of the test {test}, and no {} registry claims a test named {} over it.",
+                test.lang(),
+                test.name()
             );
             self.problem(&format!("{dir}/"), msg);
         }

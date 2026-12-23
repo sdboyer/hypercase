@@ -53,6 +53,48 @@ impl Rule {
     }
 }
 
+/// The bytes of `parts`, one after another, as an array of their length,
+/// `N`, for [`between!`].
+const fn join<const N: usize>(parts: [&str; 3]) -> [u8; N] {
+    let mut out = [0; N];
+    let (mut i, mut p) = (0, 0);
+    while p < parts.len() {
+        let bytes = parts[p].as_bytes();
+        let mut j = 0;
+        while j < bytes.len() {
+            out[i] = bytes[j];
+            i += 1;
+            j += 1;
+        }
+        p += 1;
+    }
+    out
+}
+
+/// The text `$before`, then `$fact`, then `$after`, as one string, which
+/// the table's compiling builds.
+macro_rules! between {
+    ($before:literal, $fact:expr, $after:literal) => {{
+        const PARTS: [&str; 3] = [$before, $fact, $after];
+        const BYTES: [u8; PARTS[0].len() + PARTS[1].len() + PARTS[2].len()] = join(PARTS);
+        match std::str::from_utf8(&BYTES) {
+            Ok(s) => s,
+            Err(_) => panic!("the parts are text"),
+        }
+    }};
+}
+
+/// [`toolchain::LANG`] between `$before` and `$after`, as a [`Fact`]: Go's
+/// language in Go's text, and Rust's in Rust's.
+macro_rules! lang {
+    ($before:literal, $after:literal) => {
+        Fact {
+            go: between!($before, toolchain::LANG.go, $after),
+            rust: between!($before, toolchain::LANG.rust, $after),
+        }
+    };
+}
+
 /// The rewrite table.
 pub const RULES: &[Rule] = &[
     // The rules of single transcripts, which match Go's text, as they
@@ -1226,7 +1268,322 @@ pub const RULES: &[Rule] = &[
         "cargo test --workspace runs every test of a workspace, as go test ./... runs every package's of a module",
         3,
     ),
+    // The language of the hypercase that runs a test, after a test's name
+    // and a perturbation's, and in the messages that name a test or a
+    // registry by it. These rules come after every other of their files,
+    // whose texts are Go's as it names its own language, so that each
+    // rule matches the text the others leave.
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_SLASH.go,
+        to: LANG_SLASH.rust,
+        why: LANG_WHY,
+        fires: 6172,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_LINE.go,
+        to: LANG_LINE.rust,
+        why: LANG_WHY,
+        fires: 2256,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_COLON.go,
+        to: LANG_COLON.rust,
+        why: LANG_WHY,
+        fires: 1674,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_SPACE.go,
+        to: LANG_SPACE.rust,
+        why: LANG_WHY,
+        fires: 330,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_COMMA.go,
+        to: LANG_COMMA.rust,
+        why: LANG_WHY,
+        fires: 151,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_QUOTE.go,
+        to: LANG_QUOTE.rust,
+        why: LANG_WHY,
+        fires: 66,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_DOUBLE_QUOTE.go,
+        to: LANG_DOUBLE_QUOTE.rust,
+        why: LANG_WHY,
+        fires: 9,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_JSON.go,
+        to: LANG_JSON.rust,
+        why: LANG_WHY,
+        fires: 11,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_NO_TEST.go,
+        to: LANG_NO_TEST.rust,
+        why: LANG_WHY,
+        fires: 54,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_NO_REGISTRY.go,
+        to: LANG_NO_REGISTRY.rust,
+        why: LANG_WHY,
+        fires: 24,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_NO_FILE_CONVERTER.go,
+        to: LANG_NO_FILE_CONVERTER.rust,
+        why: LANG_WHY,
+        fires: 15,
+    },
+    Rule {
+        scope: "testdata/transcripts/",
+        from: LANG_IN_REGISTRY.go,
+        to: LANG_IN_REGISTRY.rust,
+        why: LANG_WHY,
+        fires: 13,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: LANG_SLASH.go,
+        to: LANG_SLASH.rust,
+        why: LANG_WHY,
+        fires: 306,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: LANG_SPACE.go,
+        to: LANG_SPACE.rust,
+        why: LANG_WHY,
+        fires: 31,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: LANG_LINE.go,
+        to: LANG_LINE.rust,
+        why: LANG_WHY,
+        fires: 2,
+    },
+    Rule {
+        scope: "testdata/fixtures/",
+        from: LANG_JSON.go,
+        to: LANG_JSON.rust,
+        why: LANG_WHY,
+        fires: 65,
+    },
+    Rule {
+        scope: "walkthrough/sheets/",
+        from: LANG_SLASH.go,
+        to: LANG_SLASH.rust,
+        why: LANG_WHY,
+        fires: 4387,
+    },
+    Rule {
+        scope: "walkthrough/sheets/",
+        from: LANG_TAG.go,
+        to: LANG_TAG.rust,
+        why: LANG_WHY,
+        fires: 221,
+    },
+    Rule {
+        scope: "walkthrough/sheets/",
+        from: LANG_COLON.go,
+        to: LANG_COLON.rust,
+        why: LANG_WHY,
+        fires: 93,
+    },
+    Rule {
+        scope: "walkthrough/sheets/",
+        from: LANG_SPACE.go,
+        to: LANG_SPACE.rust,
+        why: LANG_WHY,
+        fires: 65,
+    },
+    Rule {
+        scope: "walkthrough/sheets/",
+        from: LANG_LINE.go,
+        to: LANG_LINE.rust,
+        why: LANG_WHY,
+        fires: 18,
+    },
+    Rule {
+        scope: "walkthrough/sheets/",
+        from: LANG_HASH.go,
+        to: LANG_HASH.rust,
+        why: LANG_WHY,
+        fires: 8,
+    },
+    Rule {
+        scope: "walkthrough/sheets/",
+        from: LANG_JSON.go,
+        to: LANG_JSON.rust,
+        why: LANG_WHY,
+        fires: 35,
+    },
+    // TestOtherLanguageSections: the sections of the hypercase of the other
+    // language, which Go's test gives as Rust's and Rust's as Go's. Once the
+    // rules above have rewritten Go's own language, its text names Rust's
+    // language for both, so these come after them, and each matches a
+    // context in which the transcript names only the other language's.
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: "sections the Rust hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Go one's, and gaps lines that name them",
+        to: "sections the Go hypercase writes: echo's outputs, in the base and the hand-written variant, looped's variant, whose error differs from the Rust one's, and gaps lines that name them",
+        why: OTHER_LANGUAGE_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: "lines of Rust's echo",
+        to: "lines of Go's echo",
+        why: OTHER_LANGUAGE_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: OTHER_ECHO.rust,
+        to: OTHER_ECHO.go,
+        why: OTHER_LANGUAGE_WHY,
+        fires: 9,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: OTHER_LOOPED_COMMA.rust,
+        to: OTHER_LOOPED_COMMA.go,
+        why: OTHER_LANGUAGE_WHY,
+        fires: 3,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: OTHER_LOOPED_IN.rust,
+        to: OTHER_LOOPED_IN.go,
+        why: OTHER_LANGUAGE_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: OTHER_LOOPED_OUT.rust,
+        to: OTHER_LOOPED_OUT.go,
+        why: OTHER_LANGUAGE_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: OTHER_LOOPED_FLAG.rust,
+        to: OTHER_LOOPED_FLAG.go,
+        why: OTHER_LANGUAGE_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: OTHER_LOOPED_DIR.rust,
+        to: OTHER_LOOPED_DIR.go,
+        why: OTHER_LANGUAGE_WHY,
+        fires: 1,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: OTHER_REGISTRY.rust,
+        to: OTHER_REGISTRY.go,
+        why: OTHER_LANGUAGE_WHY,
+        fires: 7,
+    },
+    Rule {
+        scope: OTHER_LANGUAGE,
+        from: LANG_NO_TEST.rust,
+        to: LANG_NO_TEST.go,
+        why: OTHER_LANGUAGE_WHY,
+        fires: 1,
+    },
+    // The blob hashes git gives step 12's findings, in the transcripts'
+    // diffs of them between two commits.
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisPair.txt",
+        from: "index 53c8188..9d088b7",
+        to: "index 94feeeb..5413f63",
+        why: FINDINGS_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisProvenance.txt",
+        from: "index 53c8188..d19a0a6",
+        to: "index 94feeeb..65a4378",
+        why: FINDINGS_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisViolation.txt",
+        from: "index 9315809..391964b",
+        to: "index d46e988..d6eec09",
+        why: FINDINGS_HASH,
+        fires: 1,
+    },
+    Rule {
+        scope: "testdata/transcripts/TestHypothesisViolation.txt",
+        from: "index 53c8188..12c5821",
+        to: "index 94feeeb..c3e06a7",
+        why: FINDINGS_HASH,
+        fires: 1,
+    },
 ];
+
+/// Why a rule names the language of the hypercase that runs a test as
+/// Rust's.
+const LANG_WHY: &str = "each hypercase writes its own language, toolchain::LANG, after a test's name and a perturbation's, in a case's sections, its gaps lines and its addresses, and names it in its messages and its registries, so where Go's writes go, Rust's writes rust";
+
+/// [`toolchain::LANG`] in the text around it in Go's files, each as Go's
+/// text and as Rust's, which [`lang!`] builds from LANG as the table
+/// compiles, so that no rule writes the language down.
+const LANG_SLASH: Fact = lang!("/", "/");
+const LANG_LINE: Fact = lang!("/", "\n");
+const LANG_COLON: Fact = lang!("/", ":");
+const LANG_SPACE: Fact = lang!("/", " ");
+const LANG_COMMA: Fact = lang!("/", ",");
+const LANG_QUOTE: Fact = lang!("/", "'");
+const LANG_DOUBLE_QUOTE: Fact = lang!("/", "\"");
+const LANG_TAG: Fact = lang!("/", "<");
+const LANG_HASH: Fact = lang!("/", "#");
+const LANG_JSON: Fact = lang!("\"lang\": \"", "\"");
+const LANG_NO_TEST: Fact = lang!("no ", " test named");
+const LANG_NO_REGISTRY: Fact = lang!("no ", " registry");
+const LANG_NO_FILE_CONVERTER: Fact = lang!("no ", " file converter");
+const LANG_IN_REGISTRY: Fact = lang!("in a ", " registry");
+
+/// Why a rule names a findings file's blob hash as Rust's.
+const FINDINGS_HASH: &str = "the findings name each variant of a perturbation, and each case of a test that a polarity or a violation names, with the language of the hypercase that wrote them, rust where Go's name go, so git hashes the file Rust's update writes otherwise than Go's";
+
+/// The transcript whose run has the sections of the other language's
+/// hypercase.
+const OTHER_LANGUAGE: &str = "testdata/transcripts/TestOtherLanguageSections.txt";
+
+/// Why a rule names the other language's hypercase as Go's.
+const OTHER_LANGUAGE_WHY: &str = "TestOtherLanguageSections gives an archive the sections of the hypercase of a language other than the one that runs it, Rust's in Go's test and Go's in Rust's";
+
+/// [`toolchain::LANG`] where TestOtherLanguageSections's transcript names
+/// the other language's hypercase: in the name of its test echo, in those
+/// of the sections, flags and directory of its perturbation looped, and in
+/// its registries. A rule rewrites each from its Rust text to its Go text.
+const OTHER_ECHO: Fact = lang!("echo/", "");
+const OTHER_LOOPED_COMMA: Fact = lang!("looped/", ",");
+const OTHER_LOOPED_IN: Fact = lang!("looped/", "/in/");
+const OTHER_LOOPED_OUT: Fact = lang!("looped/", "/out/");
+const OTHER_LOOPED_FLAG: Fact = lang!("looped/", " at");
+const OTHER_LOOPED_DIR: Fact = lang!("looped/", "/ from");
+const OTHER_REGISTRY: Fact = lang!("", " registry");
 
 /// What std::any::type_name names the tutorial's corpus types from step 6
 /// on, as its registries name them: each step's are declared in the

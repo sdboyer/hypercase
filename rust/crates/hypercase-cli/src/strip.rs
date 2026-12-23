@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
-use hypercase::archive::{self, InputId, InputKind, NAME_RULE, valid_name};
+use hypercase::archive::{self, InputKind, parse_perturbation_id, parse_test_id, valid_name};
 use hypercase::internal::registry;
 use hypercase::internal::root::{CorpusRoot, NestedError, SkippedError, parse_corpus_root};
 use hypercase::internal::{osfs, root, shell, walk};
@@ -20,7 +20,7 @@ use crate::{Context, Failure, Runner, usagef};
 
 /// The strip command. Go: stripCommand.
 pub(crate) const STRIP: Command<Runner> = Command {
-    use_line: "strip [--root dir] [--test name] [--perturbation name] [--gaps]",
+    use_line: "strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]",
     short: "Remove update-written sections from a corpus root's archives",
     flags: &[
         Flag {
@@ -30,12 +30,12 @@ pub(crate) const STRIP: Command<Runner> = Command {
         },
         Flag {
             name: "test",
-            usage: "strip only the sections of test `name`, at every level",
+            usage: "strip only the sections of the test `name/lang`, by its name and the language of the hypercase that ran it, at every level",
             kind: Kind::Once,
         },
         Flag {
             name: "perturbation",
-            usage: "strip only the sections under the variant of perturbation `name`",
+            usage: "strip only the sections under the variant of the perturbation `name/lang`, by its name and the language of the hypercase that made it",
             kind: Kind::Once,
         },
         Flag {
@@ -70,26 +70,26 @@ fn run_strip(ctx: &mut Context<'_>, path: &str, parsed: &Parsed) -> Result<(), F
         ("test", "a test"),
         ("perturbation", "a perturbation"),
     ] {
-        let value = parsed.string(name);
-        if parsed.changed(name) && value.is_empty() {
+        if parsed.changed(name) && parsed.string(name).is_empty() {
             return Err(usagef(
                 path,
                 &format!("--{name} names {what}, and was given an empty name."),
             ));
         }
-        if name != "root" && !value.is_empty() && !valid_name(&value) {
-            return Err(usagef(
-                path,
-                &format!("--{name} {value} is no {name}'s name, which is {NAME_RULE}."),
-            ));
-        }
     }
-    let sel = Selection {
-        test: parsed.string("test"),
-        perturbation: parsed.string("perturbation"),
+    let mut sel = Selection {
         gaps: parsed.bool("gaps"),
-        file_converters: None,
+        ..Selection::default()
     };
+    let v = parsed.string("test");
+    if !v.is_empty() {
+        sel.test = parse_test_id(&v).map_err(|err| usagef(path, &format!("--test {err}.")))?;
+    }
+    let v = parsed.string("perturbation");
+    if !v.is_empty() {
+        sel.perturbation = parse_perturbation_id(&v)
+            .map_err(|err| usagef(path, &format!("--perturbation {err}.")))?;
+    }
     if strip_root(
         ctx.dir,
         &parsed.string("root"),
@@ -385,7 +385,7 @@ pub(crate) fn strip_root(
     }
     // Go: slices.SortFunc, comparing the paths' elements.
     paths.sort_by(|a, b| a.split('/').cmp(b.split('/')));
-    if !sel.test.is_empty() || !sel.perturbation.is_empty() {
+    if !sel.test.is_zero() || !sel.perturbation.is_base() {
         let (ok, left) = matches(&corpus_root, &paths, sel);
         if !ok && left.is_empty() {
             return fail(
@@ -461,7 +461,7 @@ pub(crate) fn strip_root(
             };
             let mut reach = format!("{}'s other marked cases", g.test);
             if g.input.kind() == Some(InputKind::Perturbation) {
-                gap_sel.perturbation = g.input.name().to_owned();
+                gap_sel.perturbation = g.input.clone();
                 reach.push_str(&format!(" under {}", g.input.prefix()));
             }
             add(
@@ -476,7 +476,7 @@ pub(crate) fn strip_root(
             );
         }
     }
-    if sel.test.is_empty() && sel.perturbation.is_empty() {
+    if sel.test.is_zero() && sel.perturbation.is_base() {
         // A registry goes only once its package's findings files have, so
         // that a strip run again finds those left, and only once no
         // *.txtar file is left as it was, so that a strip run again, once
@@ -730,28 +730,29 @@ pub(crate) fn matches(
 /// A selection as the flags that limit it. Go: flags.
 pub(crate) fn flags(sel: &Selection) -> String {
     let mut given = Vec::new();
-    if !sel.test.is_empty() {
+    if !sel.test.is_zero() {
         given.push(format!("--test {}", sel.test));
     }
-    if !sel.perturbation.is_empty() {
-        given.push(format!("--perturbation {}", sel.perturbation));
+    if !sel.perturbation.is_base() {
+        given.push(format!(
+            "--perturbation {}",
+            sel.perturbation.name_and_lang()
+        ));
     }
     given.join(" ")
 }
 
 /// Which sections a limited selection selects. Go: what.
 pub(crate) fn what(sel: &Selection) -> String {
-    let c = &sel.test;
-    if sel.perturbation.is_empty() {
-        let input = InputId::BASE;
+    let (c, input) = (&sel.test, &sel.perturbation);
+    if input.is_base() {
         return format!(
             "{}… or {}…, at any level",
             input.out_dir(c),
             input.via_dir(c)
         );
     }
-    let input = InputId::perturbation(&sel.perturbation);
-    if c.is_empty() {
+    if c.is_zero() {
         return format!("{}…", input.prefix());
     }
     format!("{}… or {}…", input.out_dir(c), input.via_dir(c))

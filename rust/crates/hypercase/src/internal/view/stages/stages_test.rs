@@ -3,7 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::super::hypercase::hypercase_test::{address, ranked, sheets};
+use super::super::hypercase::hypercase_test::{
+    address, go_case, go_id, go_name, go_names, go_test, ranked, sheets,
+};
 use super::super::{
     Archive, BASE, CONVERTER, Case, Changes, Corpus, FileDiff, HAND_VARIANT, HypercaseChange,
     InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff, Map, MemberChange,
@@ -60,7 +62,7 @@ fn map_of(path: &str, ranges: Vec<Range>) -> Map {
 /// A case that passed, with its files, its product and its reverse maps.
 /// Go: layouts' kase.
 fn passed(test: &str, files: &[&str], product: &[&str], maps: Vec<Map>) -> Case {
-    Case {
+    go_case(Case {
         test: test.to_owned(),
         present: true,
         outcome: "passed".to_owned(),
@@ -69,7 +71,7 @@ fn passed(test: &str, files: &[&str], product: &[&str], maps: Vec<Map>) -> Case 
         product: strs(product),
         inputs: (!maps.is_empty()).then_some(maps),
         ..Case::default()
-    }
+    })
 }
 
 /// The one path of a test from the sheet corpus. Go: layouts' path.
@@ -80,15 +82,16 @@ fn sheet_path(converters: &[&str]) -> Option<Vec<Path>> {
     }])
 }
 
-/// A test of a kind over the sheet corpus, with its path from it.
+/// A test of a kind over the sheet corpus, with its path from it, of the
+/// Go registries' names.
 fn sheet_test(name: &str, kind: &str, converters: &[&str]) -> Test {
-    Test {
+    go_test(Test {
         name: name.to_owned(),
         kind: kind.to_owned(),
         corpora: Some(strs(&["sheet"])),
         paths: sheet_path(converters),
         ..Test::default()
-    }
+    })
 }
 
 /// A row of an archive, with its cases.
@@ -160,7 +163,7 @@ pub(crate) fn layouts() -> Model {
         corpora: vec![Corpus {
             name: "sheet".to_owned(),
             r#type: "Sheet".to_owned(),
-            tests: strs(&["parse", "layout", "format", "render"]),
+            tests: go_names(&["parse", "layout", "format", "render"]),
             rows: vec![
                 row(
                     "sheet/divide",
@@ -187,7 +190,7 @@ pub(crate) fn layouts() -> Model {
                             &[],
                             &["grid.txt"],
                             vec![map_of(
-                                "via/layout/grid.txt",
+                                "via/layout/go/grid.txt",
                                 vec![lines_of("in/sheet/A1", 1, 1), lines_of("in/sheet/B1", 0, 0)],
                             )],
                         ),
@@ -212,7 +215,7 @@ pub(crate) fn layouts() -> Model {
                             &[],
                             vec![map_of(
                                 "page.txt",
-                                vec![lines_of("via/layout/grid.txt", 2, 2)],
+                                vec![lines_of("via/layout/go/grid.txt", 2, 2)],
                             )],
                         ),
                     ],
@@ -256,14 +259,14 @@ pub(crate) fn layouts() -> Model {
                 section("in/sheet/A1", "=B1/C1\n"),
                 section("in/sheet/B1", "4\n"),
                 section("in/sheet/C1", "2\n"),
-                section("out/parse/parsed.txt", "A1 = B1 / C1\nB1 = 4\nC1 = 2\n"),
-                section("via/layout/grid.txt", "A1\nB1\n"),
-                section("out/format/formulas.txt", "A1 =B1 / C1\n"),
-                section("out/render/page.txt", "page\n"),
+                section("out/parse/go/parsed.txt", "A1 = B1 / C1\nB1 = 4\nC1 = 2\n"),
+                section("via/layout/go/grid.txt", "A1\nB1\n"),
+                section("out/format/go/formulas.txt", "A1 =B1 / C1\n"),
+                section("out/render/go/page.txt", "page\n"),
                 section("variant/wide/in/sheet/B1", "5\n"),
                 section("variant/wide/in/sheet/D1", "7\n"),
-                section("variant/wide/out/parse/error.txt", "D1: no formula\n"),
-                section("variant/wide/out/format/formulas.txt", "A1 =B1 / C1\n"),
+                section("variant/wide/out/parse/go/error.txt", "D1: no formula\n"),
+                section("variant/wide/out/format/go/formulas.txt", "A1 =B1 / C1\n"),
             ],
             ..Archive::default()
         }],
@@ -358,26 +361,41 @@ fn test_stage_paths() {
         }
     }
     let want: BTreeMap<String, Vec<Vec<String>>> = [
-        ("sheet/divide#parse", vec![strs(&["in", "out/parse"])]),
+        ("sheet/divide#parse/go", vec![strs(&["in", "out/parse/go"])]),
         (
-            "sheet/divide#layout",
-            vec![strs(&["in", "out/parse", "via/layout", "out/layout"])],
+            "sheet/divide#layout/go",
+            vec![strs(&[
+                "in",
+                "out/parse/go",
+                "via/layout/go",
+                "out/layout/go",
+            ])],
         ),
         (
-            "sheet/divide#format",
-            vec![strs(&["in", "out/parse", "out/format"])],
+            "sheet/divide#format/go",
+            vec![strs(&["in", "out/parse/go", "out/format/go"])],
         ),
         (
-            "sheet/divide#render",
-            vec![strs(&["in", "out/parse", "via/layout", "out/render"])],
+            "sheet/divide#render/go",
+            vec![strs(&[
+                "in",
+                "out/parse/go",
+                "via/layout/go",
+                "out/render/go",
+            ])],
         ),
         (
-            "sheet/divide/variant/wide#parse",
-            vec![strs(&["in", "variant/wide", "out/parse"])],
+            "sheet/divide/variant/wide#parse/go",
+            vec![strs(&["in", "variant/wide", "out/parse/go"])],
         ),
         (
-            "sheet/divide/variant/wide#format",
-            vec![strs(&["in", "variant/wide", "out/parse", "out/format"])],
+            "sheet/divide/variant/wide#format/go",
+            vec![strs(&[
+                "in",
+                "variant/wide",
+                "out/parse/go",
+                "out/format/go",
+            ])],
         ),
     ]
     .into_iter()
@@ -393,11 +411,11 @@ fn test_stage_paths() {
         kinds,
         strs(&[
             "in input",
-            "out/parse converter",
-            "via/layout product",
-            "out/layout converter",
-            "out/format test",
-            "out/render test",
+            "out/parse/go converter",
+            "via/layout/go product",
+            "out/layout/go converter",
+            "out/format/go test",
+            "out/render/go test",
         ]),
         "divide's stages"
     );
@@ -406,14 +424,14 @@ fn test_stage_paths() {
     // file converter's own files' stage isn't, though it has none: its
     // product is the stage before it.
     let cases: [(&Row, &str, bool, &str, &[&str]); 5] = [
-        (&rows[0], "out/parse", false, "", &["parsed.txt"]),
-        (&rows[0], "out/layout", false, "", &[]),
-        (&rows[0], "via/layout", false, "", &["grid.txt"]),
+        (&rows[0], "out/parse/go", false, "", &["parsed.txt"]),
+        (&rows[0], "out/layout/go", false, "", &[]),
+        (&rows[0], "via/layout/go", false, "", &["grid.txt"]),
         (
             &rows[1],
-            "out/parse",
+            "out/parse/go",
             true,
-            "variant/wide/out/parse/error.txt",
+            "variant/wide/out/parse/go/error.txt",
             &["error.txt"],
         ),
         (
@@ -453,36 +471,36 @@ fn test_stage_sources() {
         // in's files: sheet/A1, sheet/B1, sheet/C1.
         (
             base,
-            "out/parse",
+            "out/parse/go",
             "parsed.txt",
             from(&[("in", vec![src(0, &one), src(1, &one), src(2, &one)])]),
         ),
         (
             base,
-            "via/layout",
+            "via/layout/go",
             "grid.txt",
             from(&[
                 ("in", vec![src(0, &one), src(1, &[])]),
-                ("out/parse", vec![met(0, "in")]),
+                ("out/parse/go", vec![met(0, "in")]),
             ]),
         ),
         (
             base,
-            "out/render",
+            "out/render/go",
             "page.txt",
             from(&[
                 ("in", vec![src(0, &one), src(1, &[])]),
-                ("out/parse", vec![met(0, "in")]),
-                ("via/layout", vec![src(0, &[[2, 2]])]),
+                ("out/parse/go", vec![met(0, "in")]),
+                ("via/layout/go", vec![src(0, &[[2, 2]])]),
             ]),
         ),
         (
             base,
-            "out/format",
+            "out/format/go",
             "formulas.txt",
             from(&[
                 ("in", vec![src(0, &one)]),
-                ("out/parse", vec![met(0, "in")]),
+                ("out/parse/go", vec![met(0, "in")]),
             ]),
         ),
         // wide's files: sheet/A1, sheet/B1 its own, sheet/C1, sheet/D1 its
@@ -496,7 +514,7 @@ fn test_stage_sources() {
         (wide, "variant/wide", "sheet/D1", from(&[])),
         (
             wide,
-            "out/parse",
+            "out/parse/go",
             "error.txt",
             from(&[
                 ("in", vec![src(0, &[]), src(1, &[]), src(2, &[])]),
@@ -508,12 +526,12 @@ fn test_stage_sources() {
         ),
         (
             wide,
-            "out/format",
+            "out/format/go",
             "formulas.txt",
             from(&[
                 ("in", vec![src(0, &one), src(1, &[])]),
                 ("variant/wide", vec![src(0, &one), src(1, &one)]),
-                ("out/parse", vec![met(0, "variant/wide")]),
+                ("out/parse/go", vec![met(0, "variant/wide")]),
             ]),
         ),
     ];
@@ -545,10 +563,13 @@ fn test_stage_file_converter_own_sources() {
         .sections
         .push(section("out/layout/error.txt", "no grid\n"));
     m.add_stages();
-    let got = from_of(stage_of(&m.corpora[0].rows[0], "out/layout"), "error.txt");
+    let got = from_of(
+        stage_of(&m.corpora[0].rows[0], "out/layout/go"),
+        "error.txt",
+    );
     let want = from(&[
         ("in", vec![src(0, &[]), src(1, &[]), src(2, &[])]),
-        ("out/parse", vec![met(0, "in")]),
+        ("out/parse/go", vec![met(0, "in")]),
     ]);
     assert_eq!(got, Some(want), "divide's out/layout's error.txt: from");
 }
@@ -564,8 +585,11 @@ fn test_stage_sources_whole_after_lines() {
         vec![lines_of("in/sheet/A1", 1, 1), lines_of("in/sheet/A1", 0, 0)],
     )]);
     m.add_stages();
-    let format = stage_of(&m.corpora[0].rows[0], "out/format");
-    let want = from(&[("in", vec![src(0, &[])]), ("out/parse", vec![met(0, "in")])]);
+    let format = stage_of(&m.corpora[0].rows[0], "out/format/go");
+    let want = from(&[
+        ("in", vec![src(0, &[])]),
+        ("out/parse/go", vec![met(0, "in")]),
+    ]);
     assert_eq!(
         from_of(format, "formulas.txt"),
         Some(want),
@@ -646,9 +670,9 @@ fn test_stage_layouts() {
     }]);
     m.archives[0]
         .sections
-        .push(section("out/parse/input", "A1\n"));
+        .push(section("out/parse/go/input", "A1\n"));
     m.add_stages();
-    let s = stage_of(&m.corpora[0].rows[0], "out/parse");
+    let s = stage_of(&m.corpora[0].rows[0], "out/parse/go");
     assert!(
         s.layout != stage_of(&m.corpora[0].rows[0], "in").layout && s.same.is_empty(),
         "parse's stage, whose only file is input, has the layout {:?} and the diffs {:?}, want no input view's layout and none",
@@ -663,12 +687,12 @@ fn test_stage_layouts() {
     (parse.files, parse.inputs) = (Vec::new(), None);
     m.add_stages();
     let r = &m.corpora[0].rows[0];
-    let n = stage_of(r, "out/parse").files.len() + stage_of(r, "out/layout").files.len();
+    let n = stage_of(r, "out/parse/go").files.len() + stage_of(r, "out/layout/go").files.len();
     assert_eq!(
         n, 0,
         "parse's stage and layout's have {n} files, and the test needs none"
     );
-    let same = &stage_of(r, "out/layout").same;
+    let same = &stage_of(r, "out/layout/go").same;
     assert!(
         same.is_empty(),
         "layout's stage, with no files, has the diffs {same:?}, want none"
@@ -734,7 +758,7 @@ fn test_stages_without_cases() {
         .map(|s| s.id.as_str())
         .collect();
     assert_eq!(ids, ["in", "variant/wide"], "wide's stages");
-    let s = stage_of(&m.corpora[0].rows[0], "out/parse");
+    let s = stage_of(&m.corpora[0].rows[0], "out/parse/go");
     assert!(
         s.opaque && s.files.len() == 1,
         "divide's out/parse: opaque {}, files {:?}; want opaque, with its inputs file",
@@ -761,21 +785,21 @@ fn test_stage_since() {
     let mut secs = Vec::new();
     for mut sec in head.archives[0].sections.clone() {
         match sec.name.as_str() {
-            "out/parse/parsed.txt" => sec.data = "A1 = B1 / C1\nB1 = 4\nC1 = 3\n".to_owned(),
-            "out/format/formulas.txt" | "variant/wide/in/sheet/B1" => continue,
-            "out/render/page.txt" => (sec.data, sec.base64) = ("AAE=".to_owned(), true),
+            "out/parse/go/parsed.txt" => sec.data = "A1 = B1 / C1\nB1 = 4\nC1 = 3\n".to_owned(),
+            "out/format/go/formulas.txt" | "variant/wide/in/sheet/B1" => continue,
+            "out/render/go/page.txt" => (sec.data, sec.base64) = ("AAE=".to_owned(), true),
             _ => {}
         }
         secs.push(sec);
     }
     secs.extend([
-        section("out/render/extra.txt", "x\n"),
+        section("out/render/go/extra.txt", "x\n"),
         section("variant/wide/in/sheet/C1", "2\n"),
         section("variant/wide/delete", "sheet/A1\n"),
     ]);
     head.archives[0].sections = secs;
     for sec in &mut base.archives[0].sections {
-        if sec.name == "out/render/page.txt" {
+        if sec.name == "out/render/go/page.txt" {
             (sec.data, sec.base64) = ("AAI=".to_owned(), true);
         }
     }
@@ -790,7 +814,7 @@ fn test_stage_since() {
         (0, "in", since(vec![]), vec![]),
         (
             0,
-            "out/parse",
+            "out/parse/go",
             since(vec![file_diff(
                 "parsed.txt",
                 "changed",
@@ -800,7 +824,7 @@ fn test_stage_since() {
         ),
         (
             0,
-            "out/format",
+            "out/format/go",
             since(vec![]),
             vec![file_diff(
                 "formulas.txt",
@@ -810,7 +834,7 @@ fn test_stage_since() {
         ),
         (
             0,
-            "out/render",
+            "out/render/go",
             since(vec![
                 file_diff("extra.txt", "added", line_diff(&[[1, 1]], vec![])),
                 file_diff("page.txt", "changed", none.clone()),
@@ -832,7 +856,7 @@ fn test_stage_since() {
                 line_diff(&[], vec![removed(1, 1, &["=B1/C1"])]),
             )],
         ),
-        (1, "out/format", since(vec![]), vec![]),
+        (1, "out/format/go", since(vec![]), vec![]),
     ];
     for (row, id, want_since, want_gone) in cases {
         let r = &head.corpora[0].rows[row];
@@ -872,7 +896,7 @@ fn test_stage_since() {
 fn test_stage_since_twice() {
     let (mut head, mut base, mut same) = (layouts(), layouts(), layouts());
     for sec in &mut base.archives[0].sections {
-        if sec.name == "out/parse/parsed.txt" {
+        if sec.name == "out/parse/go/parsed.txt" {
             sec.data = "A1 = B1 / C1\nB1 = 4\nC1 = 3\n".to_owned();
         }
     }
@@ -894,7 +918,7 @@ fn test_stage_since_twice() {
         }
     }
     let want = BTreeMap::from([(
-        "sheet/divide out/parse parsed.txt".to_owned(),
+        "sheet/divide out/parse/go parsed.txt".to_owned(),
         file_diff(
             "parsed.txt",
             "changed",
@@ -955,7 +979,7 @@ pub(crate) fn grid() -> Model {
         corpora: vec![Corpus {
             name: "sheet".to_owned(),
             r#type: "Sheet".to_owned(),
-            tests: strs(&["a", "b", "c"]),
+            tests: go_names(&["a", "b", "c"]),
             rows: vec![
                 row(
                     "sheet/x",
@@ -1023,11 +1047,12 @@ fn want_neighbours(entries: &[(&str, [&str; 4])]) -> BTreeMap<String, Option<Vec
         .collect()
 }
 
-/// A hypercase's change of one member, whose bytes changed.
+/// A hypercase's change of one member, whose bytes changed, under a test of
+/// the Go registries' name.
 fn bytes_changed(archive: &str, test: &str, input: &str) -> HypercaseChange {
     HypercaseChange {
         archive: archive.to_owned(),
-        test: test.to_owned(),
+        test: go_name(test),
         members: vec![MemberChange {
             input: input.to_owned(),
             kinds: strs(&[KIND_BYTES]),
@@ -1047,10 +1072,10 @@ fn input_order(archive: &str, variants: &[&str], gone: bool) -> InputOrder {
     }
 }
 
-/// A test as a page lays it out.
+/// A test of the Go registries' name as a page lays it out.
 fn test_order(name: &str, gone: bool) -> TestOrder {
     TestOrder {
-        name: name.to_owned(),
+        name: go_name(name),
         gone,
         ..TestOrder::default()
     }
@@ -1062,18 +1087,24 @@ fn test_order(name: &str, gone: bool) -> TestOrder {
 #[test]
 fn test_navigate() {
     let want = want_neighbours(&[
-        ("sheet/x#a", ["", "sheet/x/variant/v#a", "", "sheet/x#c"]),
-        ("sheet/x#c", ["", "sheet/y#c", "sheet/x#a", ""]),
         (
-            "sheet/x/variant/v#a",
-            ["sheet/x#a", "", "", "sheet/x/variant/v#b"],
+            "sheet/x#a/go",
+            ["", "sheet/x/variant/v#a/go", "", "sheet/x#c/go"],
+        ),
+        ("sheet/x#c/go", ["", "sheet/y#c/go", "sheet/x#a/go", ""]),
+        (
+            "sheet/x/variant/v#a/go",
+            ["sheet/x#a/go", "", "", "sheet/x/variant/v#b/go"],
         ),
         (
-            "sheet/x/variant/v#b",
-            ["", "sheet/y#b", "sheet/x/variant/v#a", ""],
+            "sheet/x/variant/v#b/go",
+            ["", "sheet/y#b/go", "sheet/x/variant/v#a/go", ""],
         ),
-        ("sheet/y#b", ["sheet/x/variant/v#b", "", "", "sheet/y#c"]),
-        ("sheet/y#c", ["sheet/x#c", "", "sheet/y#b", ""]),
+        (
+            "sheet/y#b/go",
+            ["sheet/x/variant/v#b/go", "", "", "sheet/y#c/go"],
+        ),
+        ("sheet/y#c/go", ["sheet/x#c/go", "", "sheet/y#b/go", ""]),
     ]);
     assert_eq!(neighbours(grid()), want, "the neighbours");
     // Given changes, y comes first, then x's variant v, which changed,
@@ -1109,12 +1140,18 @@ fn test_navigate() {
         ..Changes::default()
     });
     let want = want_neighbours(&[
-        ("sheet/y#c", ["", "", "", "sheet/y#b"]),
-        ("sheet/y#b", ["", "sheet/x/variant/v#b", "sheet/y#c", ""]),
-        ("sheet/x/variant/v#a", ["", "", "", "sheet/x/variant/v#b"]),
-        ("sheet/x/variant/v#b", ["sheet/y#b", "", "", ""]),
-        ("sheet/x#c", ["sheet/y#c", "", "", ""]),
-        ("sheet/x#a", ["", "", "", ""]),
+        ("sheet/y#c/go", ["", "", "", "sheet/y#b/go"]),
+        (
+            "sheet/y#b/go",
+            ["", "sheet/x/variant/v#b/go", "sheet/y#c/go", ""],
+        ),
+        (
+            "sheet/x/variant/v#a/go",
+            ["", "", "", "sheet/x/variant/v#b/go"],
+        ),
+        ("sheet/x/variant/v#b/go", ["sheet/y#b/go", "", "", ""]),
+        ("sheet/x#c/go", ["sheet/y#c/go", "", "", ""]),
+        ("sheet/x#a/go", ["", "", "", ""]),
     ]);
     assert_eq!(neighbours(m), want, "the neighbours given changes");
     // Given changes where no hypercase changed, no case has a neighbour.
@@ -1159,7 +1196,11 @@ fn test_navigate_changed() {
         ranked(KIND_BYTES, "csv/prices", &["calc"]),
         ranked(KIND_OUTCOME, "sheet/loop", &["calc"]),
         ranked(KIND_APPEARED, "sheet/divide", &["parse"]),
-        ranked(KIND_RANGES, "sheet/divide/perturbation/looped", &["format"]),
+        ranked(
+            KIND_RANGES,
+            "sheet/divide/perturbation/looped/go",
+            &["format"],
+        ),
     ]
     .concat();
     head.changes = Some(compare(&base, &head, &cases));
@@ -1227,13 +1268,13 @@ fn test_navigate_gone_test() {
         ..Changes::default()
     });
     let mut want = want_neighbours(&[
-        ("sheet/x#c", ["", "sheet/y#c", "", ""]),
-        ("sheet/x/variant/v#b", ["", "", "", ""]),
-        ("sheet/y#b", ["", "", "sheet/y#c", ""]),
-        ("sheet/y#c", ["", "", "", ""]),
+        ("sheet/x#c/go", ["", "sheet/y#c/go", "", ""]),
+        ("sheet/x/variant/v#b/go", ["", "", "", ""]),
+        ("sheet/y#b/go", ["", "", "sheet/y#c/go", ""]),
+        ("sheet/y#c/go", ["", "", "", ""]),
     ]);
-    want.insert("sheet/x#a".to_owned(), None);
-    want.insert("sheet/x/variant/v#a".to_owned(), None);
+    want.insert("sheet/x#a/go".to_owned(), None);
+    want.insert("sheet/x/variant/v#a/go".to_owned(), None);
     assert_eq!(neighbours(m), want, "the neighbours, a marked gone");
 }
 
@@ -1251,25 +1292,28 @@ fn test_navigate_changed_opens() {
         m
     };
     let mut want = want_neighbours(&[
-        ("sheet/x#a", ["", "sheet/x/variant/v#a", "", "sheet/x#c"]),
-        ("sheet/x#c", ["", "", "sheet/x#a", ""]),
         (
-            "sheet/x/variant/v#a",
-            ["sheet/x#a", "", "", "sheet/x/variant/v#b"],
+            "sheet/x#a/go",
+            ["", "sheet/x/variant/v#a/go", "", "sheet/x#c/go"],
+        ),
+        ("sheet/x#c/go", ["", "", "sheet/x#a/go", ""]),
+        (
+            "sheet/x/variant/v#a/go",
+            ["sheet/x#a/go", "", "", "sheet/x/variant/v#b/go"],
         ),
         (
-            "sheet/x/variant/v#b",
-            ["", "sheet/y#b", "sheet/x/variant/v#a", ""],
+            "sheet/x/variant/v#b/go",
+            ["", "sheet/y#b/go", "sheet/x/variant/v#a/go", ""],
         ),
-        ("sheet/y#b", ["sheet/x/variant/v#b", "", "", ""]),
+        ("sheet/y#b/go", ["sheet/x/variant/v#b/go", "", "", ""]),
     ]);
-    want.insert("sheet/y#c".to_owned(), None);
+    want.insert("sheet/y#c/go".to_owned(), None);
     assert_eq!(neighbours(stopped()), want, "the neighbours, y × c stopped");
     let mut m = stopped();
     m.changes = Some(Changes {
         hypercases: vec![HypercaseChange {
             archive: "testdata/sheet/y.txtar".to_owned(),
-            test: "c".to_owned(),
+            test: go_name("c"),
             members: vec![MemberChange {
                 input: "sheet/y".to_owned(),
                 kinds: strs(&[KIND_OUTCOME]),
@@ -1297,12 +1341,12 @@ fn test_navigate_changed_opens() {
         ..Changes::default()
     });
     let want = want_neighbours(&[
-        ("sheet/x#a", ["", "", "", ""]),
-        ("sheet/x#c", ["", "sheet/y#c", "", ""]),
-        ("sheet/x/variant/v#a", ["", "", "", ""]),
-        ("sheet/x/variant/v#b", ["", "", "", ""]),
-        ("sheet/y#b", ["", "", "", "sheet/y#c"]),
-        ("sheet/y#c", ["", "", "", ""]),
+        ("sheet/x#a/go", ["", "", "", ""]),
+        ("sheet/x#c/go", ["", "sheet/y#c/go", "", ""]),
+        ("sheet/x/variant/v#a/go", ["", "", "", ""]),
+        ("sheet/x/variant/v#b/go", ["", "", "", ""]),
+        ("sheet/y#b/go", ["", "", "", "sheet/y#c/go"]),
+        ("sheet/y#c/go", ["", "", "", ""]),
     ]);
     assert_eq!(
         neighbours(m),
@@ -1338,28 +1382,22 @@ fn output(pattern: &str, description: &str) -> Output {
 fn test_stage_descriptions() {
     let mut m = layouts();
     for c in &mut m.tests {
-        match c.name.as_str() {
-            "parse" => {
-                c.outputs = vec![
-                    output("parsed.txt", "Each formula, parsed."),
-                    output("error.txt", "What doesn't parse."),
-                ];
-            }
-            "layout" => {
-                // A product declaration describes a product's file, and an
-                // output declaration of the same pattern none of it.
-                c.outputs = vec![output("grid.txt", "Not the product's.")];
-                c.product_files = vec![output("grid.txt", "The grid, a name a line.")];
-            }
-            "format" => {
-                // Two patterns match formulas.txt, so no declaration decides
-                // it.
-                c.outputs = vec![
-                    output("formulas.txt", "The formulas."),
-                    output("*.txt", "Any text."),
-                ];
-            }
-            _ => {}
+        if c.id == go_id("parse") {
+            c.outputs = vec![
+                output("parsed.txt", "Each formula, parsed."),
+                output("error.txt", "What doesn't parse."),
+            ];
+        } else if c.id == go_id("layout") {
+            // A product declaration describes a product's file, and an
+            // output declaration of the same pattern none of it.
+            c.outputs = vec![output("grid.txt", "Not the product's.")];
+            c.product_files = vec![output("grid.txt", "The grid, a name a line.")];
+        } else if c.id == go_id("format") {
+            // Two patterns match formulas.txt, so no declaration decides it.
+            c.outputs = vec![
+                output("formulas.txt", "The formulas."),
+                output("*.txt", "Any text."),
+            ];
         }
     }
     m.add_stages();
@@ -1378,13 +1416,16 @@ fn test_stage_descriptions() {
         ("sheet/divide in sheet/A1", ""),
         ("sheet/divide in sheet/B1", ""),
         ("sheet/divide in sheet/C1", ""),
-        ("sheet/divide out/parse parsed.txt", "Each formula, parsed."),
         (
-            "sheet/divide via/layout grid.txt",
+            "sheet/divide out/parse/go parsed.txt",
+            "Each formula, parsed.",
+        ),
+        (
+            "sheet/divide via/layout/go grid.txt",
             "The grid, a name a line.",
         ),
-        ("sheet/divide out/format formulas.txt", ""),
-        ("sheet/divide out/render page.txt", ""),
+        ("sheet/divide out/format/go formulas.txt", ""),
+        ("sheet/divide out/render/go page.txt", ""),
         ("sheet/divide/variant/wide in sheet/A1", ""),
         ("sheet/divide/variant/wide in sheet/B1", ""),
         ("sheet/divide/variant/wide in sheet/C1", ""),
@@ -1393,10 +1434,10 @@ fn test_stage_descriptions() {
         ("sheet/divide/variant/wide variant/wide sheet/C1", ""),
         ("sheet/divide/variant/wide variant/wide sheet/D1", ""),
         (
-            "sheet/divide/variant/wide out/parse error.txt",
+            "sheet/divide/variant/wide out/parse/go error.txt",
             "What doesn't parse.",
         ),
-        ("sheet/divide/variant/wide out/format formulas.txt", ""),
+        ("sheet/divide/variant/wide out/format/go formulas.txt", ""),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))

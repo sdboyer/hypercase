@@ -3,58 +3,58 @@ A1 and B1 refer to each other, exported as CSV.
 =B1,=A1
 -- flaws --
 circular
--- via/import/sheet/A1 --
+-- via/import/rust/sheet/A1 --
 =B1
--- via/import/sheet/B1 --
+-- via/import/rust/sheet/B1 --
 =A1
--- out/calc/error.txt --
+-- out/calc/rust/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/calc/inputs --
+-- out/calc/rust/inputs --
 error.txt
-  via/import/sheet/A1:1-1
-  via/import/sheet/B1:1-1
--- out/calc/outcome --
+  via/import/rust/sheet/A1:1-1
+  via/import/rust/sheet/B1:1-1
+-- out/calc/rust/outcome --
 passed
 codes S201
 reads circular
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 stopped resolve
--- out/format/formulas.txt --
+-- out/format/rust/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/inputs --
+-- out/format/rust/inputs --
 formulas.txt
-  via/import/sheet/A1
-  via/import/sheet/B1
--- out/format/outcome --
+  via/import/rust/sheet/A1
+  via/import/rust/sheet/B1
+-- out/format/rust/outcome --
 passed
--- out/import/inputs --
-via/import/sheet/A1
+-- out/import/rust/inputs --
+via/import/rust/sheet/A1
   in/csv/loop.csv:1-1
-via/import/sheet/B1
+via/import/rust/sheet/B1
   in/csv/loop.csv:1-1
--- out/import/outcome --
+-- out/import/rust/outcome --
 passed
--- out/parse/inputs --
+-- out/parse/rust/inputs --
 parsed.txt
-  via/import/sheet/A1
-  via/import/sheet/B1
--- out/parse/outcome --
+  via/import/rust/sheet/A1
+  via/import/rust/sheet/B1
+-- out/parse/rust/outcome --
 passed
--- out/parse/parsed.txt --
+-- out/parse/rust/parsed.txt --
 A1 =B1
 B1 =A1
--- out/resolve/error.txt --
+-- out/resolve/rust/error.txt --
 A1 -> B1 -> A1: cycle
   sheet/A1:1: =B1
   sheet/B1:1: =A1
--- out/resolve/inputs --
+-- out/resolve/rust/inputs --
 error.txt
-  via/import/sheet/A1:1-1
-  via/import/sheet/B1:1-1
--- out/resolve/outcome --
+  via/import/rust/sheet/A1:1-1
+  via/import/rust/sheet/B1:1-1
+-- out/resolve/rust/outcome --
 passed
 codes S201
 reads circular

@@ -12,6 +12,7 @@ use super::report::{Located, corpus_root, locate};
 use super::{Problem, Rev, bad_range};
 use crate::archive::{
     FAILED, InputId, InputKind, OUTCOME_FILE, PANICKED, PASSED, SKIPPED, STATES, STOPPED, Section,
+    TestId,
 };
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
 use crate::internal::registry::{self, Converter, RAW_INPUT, Suite};
@@ -304,12 +305,12 @@ pub(super) fn new_model(s: &Snapshot, regs: &[Found], links: &Linker) -> view::M
         }
     }
     let mut out = Vec::new();
-    for (name, c) in &tests {
+    for (id, c) in &tests {
         let mut c = c.clone();
         c.end_states = end_states(
             &c,
-            cases.get(name.as_str()).map_or(&[], Vec::as_slice),
-            codes.get(name).copied().unwrap_or(false),
+            cases.get(c.name.as_str()).map_or(&[], Vec::as_slice),
+            codes.get(id).copied().unwrap_or(false),
         );
         out.push(c);
     }
@@ -391,8 +392,8 @@ fn view_packages(
 /// Each cross-check the registries list, by package, then by name, with
 /// the groups of tests it pairs among the tests that have cases, and the
 /// standing of each input that some test of a group has a case of. A
-/// case's files are those it commits under `out/<test>/`, its outcome and
-/// its inputs file among them, as the run compares them. Go:
+/// case's files are those it commits under `out/<test>/<lang>/`, its
+/// outcome and its inputs file among them, as the run compares them. Go:
 /// viewCrossChecks.
 fn view_cross_checks(
     s: &Snapshot,
@@ -401,7 +402,7 @@ fn view_cross_checks(
 ) -> Vec<view::CrossCheck> {
     let mut out = Vec::new();
     // input → test → the case's files
-    let mut by_input: BTreeMap<&InputKey, BTreeMap<&str, BTreeMap<String, Vec<u8>>>> =
+    let mut by_input: BTreeMap<&InputKey, BTreeMap<&TestId, BTreeMap<String, Vec<u8>>>> =
         BTreeMap::new();
     for (k, kase) in &s.cases {
         let mut files = kase.files.clone();
@@ -411,19 +412,36 @@ fn view_cross_checks(
         }
         by_input.entry(&k.c).or_default().insert(&k.test, files);
     }
-    let tests: Vec<String> = s
-        .cases
-        .keys()
-        .map(|k| k.test.clone())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect();
-    // What crosscheck::compare reads of each input's cases.
-    let views: BTreeMap<&InputKey, BTreeMap<&str, &BTreeMap<String, Vec<u8>>>> = by_input
-        .iter()
-        .map(|(k, cases)| (*k, cases.iter().map(|(t, f)| (*t, f)).collect()))
-        .collect();
     for f in regs {
+        let lang = f.reg.lang.as_str();
+        let tests: Vec<String> = s
+            .cases
+            .keys()
+            .filter(|k| k.test.lang() == lang)
+            .map(|k| k.test.name().to_owned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        // A cross-check compares the cases of the tests in the language of
+        // its registry, as the run of that language compares them: what
+        // crosscheck::compare reads of each input's cases, by name.
+        let views: BTreeMap<&InputKey, BTreeMap<&str, &BTreeMap<String, Vec<u8>>>> = by_input
+            .iter()
+            .map(|(k, cases)| {
+                let in_lang = cases
+                    .iter()
+                    .filter(|(t, _)| t.lang() == lang)
+                    .map(|(t, f)| (t.name(), f))
+                    .collect();
+                (*k, in_lang)
+            })
+            .collect();
+        let written = |names: &[String]| -> Vec<String> {
+            names
+                .iter()
+                .map(|n| TestId::new(n, lang).to_string())
+                .collect()
+        };
         for c in f.reg.checks.iter().flatten() {
             let Some(cc) = &c.cross_check else {
                 continue;
@@ -438,14 +456,17 @@ fn view_cross_checks(
             };
             for g in crosscheck::pairs(&cc.tests, &tests) {
                 let mut grp = view::CrossCheckGroup {
-                    tests: g.clone(),
+                    tests: written(&g),
                     inputs: Vec::new(),
                 };
                 for (input, cases) in &views {
                     if !g.iter().any(|t| cases.contains_key(t.as_str())) {
                         continue;
                     }
-                    let (standing, detail) = crosscheck::compare(&g, cases, &cl.files);
+                    let (standing, mut detail) = crosscheck::compare(&g, cases, &cl.files);
+                    if standing == crosscheck::Standing::Unpaired {
+                        detail = written(&detail);
+                    }
                     grp.inputs.push(view::CrossCheckInput {
                         input: input.to_string(),
                         standing: standing.as_str().to_owned(),
@@ -514,8 +535,8 @@ fn raw_id(corpus: &str) -> String {
 }
 
 /// Every test the registries list, a converter that packages only use among
-/// them, and every test a case or a gap names that none lists, by
-/// name, with whether the project of the registry that declares each
+/// them, and every test a case or a gap names that none lists, by name and
+/// language, with whether the project of the registry that declares each
 /// supplies Codes, and each suite that consumes the raw input view of its
 /// one corpus, with that corpus. A test that more than one registry claims
 /// is in conflict, and shows none of its declarations. Go: viewTests, whose
@@ -526,21 +547,23 @@ fn view_tests(
     regs: &[&Found],
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> (
-    BTreeMap<String, view::Test>,
-    BTreeMap<String, bool>,
-    BTreeMap<String, String>,
+    BTreeMap<TestId, view::Test>,
+    BTreeMap<TestId, bool>,
+    BTreeMap<TestId, String>,
 ) {
-    let mut decls: BTreeMap<&str, Vec<TestDecl>> = BTreeMap::new();
+    let mut decls: BTreeMap<TestId, Vec<TestDecl>> = BTreeMap::new();
     for f in regs {
         for su in &f.reg.suites {
-            decls.entry(&su.name).or_default().push(TestDecl {
+            let id = TestId::new(&su.name, &f.reg.lang);
+            decls.entry(id).or_default().push(TestDecl {
                 f,
                 suite: Some(su),
                 converter: None,
             });
         }
         for l in &f.reg.converters {
-            decls.entry(&l.name).or_default().push(TestDecl {
+            let id = TestId::new(&l.name, &f.reg.lang);
+            decls.entry(id).or_default().push(TestDecl {
                 f,
                 suite: None,
                 converter: Some(l),
@@ -548,7 +571,7 @@ fn view_tests(
         }
     }
     // The corpora whose cases or gaps name a test.
-    let mut named: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    let mut named: BTreeMap<&TestId, BTreeSet<&str>> = BTreeMap::new();
     for k in s.cases.keys().chain(s.gaps.keys()) {
         named.entry(&k.test).or_default().insert(&k.c.corpus);
     }
@@ -562,27 +585,33 @@ fn view_tests(
             })
             .collect()
     };
-    let paths = |ps: &[registry::Path]| -> Vec<view::Path> {
+    // A path's converters are in the language of its test.
+    let paths = |ps: &[registry::Path], lang: &str| -> Vec<view::Path> {
         ps.iter()
             .map(|p| view::Path {
                 corpus: p.corpus.clone(),
-                converters: p.converters.clone(),
+                converters: p
+                    .converters
+                    .iter()
+                    .map(|l| TestId::new(l, lang).to_string())
+                    .collect(),
             })
             .collect()
     };
 
-    let names: BTreeSet<&str> = decls.keys().chain(named.keys()).copied().collect();
+    let ids: BTreeSet<TestId> = decls.keys().chain(named.keys().copied()).cloned().collect();
     let mut tests = BTreeMap::new();
     let mut codes = BTreeMap::new();
     let mut raw = BTreeMap::new();
-    for n in names {
+    for n in ids {
         let mut c = view::Test {
-            name: n.to_owned(),
+            name: n.to_string(),
+            id: n.clone(),
             corpora: Some(Vec::new()),
             ..view::Test::default()
         };
-        let ds = decls.get(n).map_or(&[][..], Vec::as_slice);
-        let sc = s.tests.get(n);
+        let ds = decls.get(&n).map_or(&[][..], Vec::as_slice);
+        let sc = s.tests.get(&n);
         let mut owners = Vec::new();
         for d in ds {
             let Some(l) = d.converter else {
@@ -616,7 +645,7 @@ fn view_tests(
                     }
                     .to_owned();
                 }
-                tests.insert(n.to_owned(), c);
+                tests.insert(n, c);
                 continue;
             }
             Some(sc) => ds
@@ -628,11 +657,11 @@ fn view_tests(
             None => ds.first(),
         };
         let Some(d) = d else {
-            c.corpora = sorted_or_none(named.get(n).into_iter().flatten().map(|c| c.to_string()));
-            tests.insert(n.to_owned(), c);
+            c.corpora = sorted_or_none(named.get(&n).into_iter().flatten().map(|c| c.to_string()));
+            tests.insert(n, c);
             continue;
         };
-        codes.insert(n.to_owned(), d.f.reg.codes);
+        codes.insert(n.clone(), d.f.reg.codes);
         if let Some(su) = d.suite {
             c.kind = view::SUITE.to_owned();
             c.owner = d.f.pkg.clone();
@@ -642,10 +671,10 @@ fn view_tests(
             c.consumes = su.consumes.clone();
             if su.consumes == RAW_INPUT && su.corpora.len() == 1 {
                 c.consumes = raw_id(&su.corpora[0]);
-                raw.insert(n.to_owned(), su.corpora[0].clone());
+                raw.insert(n.clone(), su.corpora[0].clone());
             }
             c.corpora = Some(su.corpora.clone());
-            c.paths = Some(paths(&su.paths));
+            c.paths = Some(paths(&su.paths, n.lang()));
             c.probe = su.probe;
             c.outputs = outputs(&su.outputs);
             if let Some(cl) = &su.classifier {
@@ -654,7 +683,7 @@ fn view_tests(
                     description: text(cl.description.as_bytes()),
                 });
             }
-            tests.insert(n.to_owned(), c);
+            tests.insert(n, c);
             continue;
         }
         let l = d.converter.expect("an entry is a suite or a converter");
@@ -669,7 +698,7 @@ fn view_tests(
         c.go_type = format!("{} -> {}", l.input, l.product);
         c.file = l.file;
         c.corpora = Some(l.corpora.clone());
-        c.paths = Some(paths(&l.paths));
+        c.paths = Some(paths(&l.paths, n.lang()));
         if sc.is_none() {
             // No registry owns the converter, and each that uses it lists
             // the corpora whose types reach its input in its package, each
@@ -681,7 +710,7 @@ fn view_tests(
                     .converter
                     .expect("a converter no registry owns has only converters");
                 corpora.extend(xl.corpora.iter().cloned());
-                for p in paths(&xl.paths) {
+                for p in paths(&xl.paths, n.lang()) {
                     if !ps.contains(&p) {
                         ps.push(p);
                     }
@@ -702,9 +731,9 @@ fn view_tests(
         c.outputs = outputs(&l.outputs);
         c.product_files = outputs(&l.product_files);
         if c.file {
-            c.product_dir = InputId::BASE.via_dir(&l.name);
+            c.product_dir = InputId::BASE.via_dir(&n);
         }
-        tests.insert(n.to_owned(), c);
+        tests.insert(n, c);
     }
     (tests, codes, raw)
 }
@@ -724,8 +753,8 @@ fn sorted_or_none(it: impl Iterator<Item = String>) -> Option<Vec<String>> {
 fn view_types(
     s: &Snapshot,
     regs: &[&Found],
-    tests: &BTreeMap<String, view::Test>,
-    raw: &BTreeMap<String, String>,
+    tests: &BTreeMap<TestId, view::Test>,
+    raw: &BTreeMap<TestId, String>,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> BTreeMap<String, view::Type> {
     let mut types: BTreeMap<String, view::Type> = BTreeMap::new();
@@ -756,7 +785,7 @@ fn view_types(
     }
     let mut into: BTreeMap<String, Vec<String>> = BTreeMap::new(); // a type → the types converters reach it from
     for c in tests.values() {
-        if let Some(corpus) = raw.get(&c.name) {
+        if let Some(corpus) = raw.get(&c.id) {
             add(&mut types, &c.consumes, RAW_INPUT, corpus, true);
         } else if !c.consumes.is_empty() {
             add(&mut types, &c.consumes, &c.consumes, "", false);
@@ -805,15 +834,20 @@ fn view_types(
 fn view_corpora(
     s: &Snapshot,
     regs: &[&Found],
-    tests: &BTreeMap<String, view::Test>,
+    tests: &BTreeMap<TestId, view::Test>,
     types: &BTreeMap<String, view::Type>,
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> Vec<view::Corpus> {
-    let mut owners: BTreeMap<(&str, &str), String> = BTreeMap::new(); // corpus, perturbation → the package that owns it
+    // corpus, perturbation's variant → the package that owns its
+    // perturbation
+    let mut owners: BTreeMap<(&str, InputId), String> = BTreeMap::new();
     for f in regs {
         for ty in &f.reg.types {
             for tr in &ty.perturbations {
-                let k = (ty.dir.as_str(), tr.name.as_str());
+                let k = (
+                    ty.dir.as_str(),
+                    InputId::perturbation(&tr.name, &f.reg.lang),
+                );
                 if tr.owned && !owners.contains_key(&k) {
                     owners.insert(k, f.pkg.clone());
                 }
@@ -832,8 +866,8 @@ fn view_corpora(
     // at is where a test sits in a matrix: converters, then suites, then
     // the tests no registry lists; then the depth of the type it consumes.
     let depth_of = |id: &str| types.get(id).map_or(0, |t| t.depth);
-    let at = |name: &str| -> (u8, usize) {
-        let c = &tests[name];
+    let at = |id: &TestId| -> (u8, usize) {
+        let c = &tests[id];
         match c.kind.as_str() {
             view::CONVERTER => (0, depth_of(&c.from)),
             view::SUITE => (1, depth_of(&c.consumes)),
@@ -852,15 +886,16 @@ fn view_corpora(
             description: text(s.types.get(&dir).map_or(b"", |d| d.as_bytes())),
             ..view::Corpus::default()
         };
-        for (name, tr) in s.perturbations.get(&dir).into_iter().flatten() {
+        for (id, tr) in s.perturbations.get(&dir).into_iter().flatten() {
             cp.perturbations.push(view::Perturbation {
-                name: name.clone(),
+                name: id.name().to_owned(),
+                lang: id.lang().to_owned(),
                 description: text(tr.description.as_bytes()),
                 gives: tr.gives.clone(),
                 keeps: tr.keeps.clone(),
                 probe: tr.probe,
                 owner: owners
-                    .get(&(dir.as_str(), name.as_str()))
+                    .get(&(dir.as_str(), id.clone()))
                     .cloned()
                     .unwrap_or_default(),
             });
@@ -871,13 +906,13 @@ fn view_corpora(
                 names.insert(k.test.clone());
             }
         }
-        let mut ordered: Vec<String> = names.into_iter().collect();
-        // Go: slices.SortedFunc, by place, then depth, then name, which is
-        // unique.
-        ordered.sort_by(|a, b| at(a).cmp(&at(b)).then_with(|| a.cmp(b)));
-        cp.tests = ordered;
+        let mut ids: Vec<TestId> = names.into_iter().collect();
+        // Go: slices.SortedFunc, by place, then depth, then name and
+        // language, which are unique.
+        ids.sort_by(|a, b| at(a).cmp(&at(b)).then_with(|| a.cmp(b)));
+        cp.tests = ids.iter().map(TestId::to_string).collect();
         for k in s.inputs.keys().filter(|k| k.corpus == dir) {
-            cp.rows.push(view_row(s, k, &cp.tests, text));
+            cp.rows.push(view_row(s, k, &ids, text));
         }
         out.push(cp);
     }
@@ -907,7 +942,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
         )
         .into_owned();
         let why = if c.state() == SKIPPED {
-            format!("{}'s probe skipped it: {detail}", ck.test)
+            format!("the test's probe skipped it: {detail}")
         } else {
             format!("converting stopped at {detail}")
         };
@@ -929,11 +964,11 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
 }
 
 /// An input's row of its corpus's matrix, with a case for each of the
-/// tests `names` that exists or that a gap marks. Go: viewRow.
+/// tests that exists or that a gap marks. Go: viewRow.
 fn view_row(
     s: &Snapshot,
     k: &InputKey,
-    names: &[String],
+    tests: &[TestId],
     text: &dyn Fn(&[u8]) -> view::Text,
 ) -> view::Row {
     let ca = &s.inputs[k];
@@ -966,7 +1001,7 @@ fn view_row(
             how: st.how.to_owned(),
         });
     }
-    for test in names {
+    for test in tests {
         let ck = CaseKey {
             c: k.clone(),
             test: test.clone(),
@@ -977,7 +1012,8 @@ fn view_row(
             continue;
         }
         let mut kase = view::Case {
-            test: test.clone(),
+            test: test.to_string(),
+            test_id: test.clone(),
             ..view::Case::default()
         };
         if let Some(c) = c {
@@ -1092,6 +1128,9 @@ const ERROR_FILE: &str = "error.txt";
 /// claim, predicts nothing, and each state a case of it reaches is reached.
 /// Go: endStates.
 fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::EndState> {
+    // The converter a stopped case stopped at, which its outcome names, as
+    // the model names a test: in the case's language.
+    let stopped_at = |kase: &view::Case| TestId::new(&kase.detail, kase.test_id.lang()).to_string();
     let mut t = Tally {
         cases,
         taken: vec![false; cases.len()],
@@ -1157,7 +1196,7 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
                     basis: view::POSSIBLE.to_owned(),
                     ..view::EndState::default()
                 },
-                &|kase| kase.state == STOPPED && kase.detail == l,
+                &|kase| kase.state == STOPPED && stopped_at(kase) == l,
             );
         }
         if c.kind == view::SUITE && c.probe == Some(true) {
@@ -1188,7 +1227,7 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
         .filter(|(_, taken)| !**taken)
         .map(|(kase, _)| {
             let converter = if kase.state == STOPPED {
-                kase.detail.clone()
+                stopped_at(kase)
             } else {
                 String::new()
             };
@@ -1211,7 +1250,7 @@ fn end_states(c: &view::Test, cases: &[view::Case], codes: bool) -> Vec<view::En
         t.add(es, &|kase| {
             kase.state == state
                 && set_of(kase) == set
-                && (state != STOPPED || kase.detail == converter)
+                && (state != STOPPED || stopped_at(kase) == converter)
         });
     }
     // Each state's place, as archive::STATES orders them; a state that isn't

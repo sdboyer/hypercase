@@ -5,30 +5,30 @@ A1 and B1 refer to each other.
 =A1
 -- flaws --
 circular
--- out/calc/error.txt --
+-- out/calc/rust/error.txt --
 A1 -> B1 -> A1: cycle
--- out/calc/inputs --
+-- out/calc/rust/inputs --
 error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
--- out/calc/outcome --
+-- out/calc/rust/outcome --
 passed
 reads circular
--- out/evaluate/error.txt --
+-- out/evaluate/rust/error.txt --
 A1 -> B1 -> A1: cycle
--- out/evaluate/inputs --
+-- out/evaluate/rust/inputs --
 error.txt
   in/sheet/A1:1-1
   in/sheet/B1:1-1
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 passed
 reads circular
--- out/format/formulas.txt --
+-- out/format/rust/formulas.txt --
 A1 =B1
 B1 =A1
--- out/format/inputs --
+-- out/format/rust/inputs --
 formulas.txt
   in/sheet/A1
   in/sheet/B1
--- out/format/outcome --
+-- out/format/rust/outcome --
 passed

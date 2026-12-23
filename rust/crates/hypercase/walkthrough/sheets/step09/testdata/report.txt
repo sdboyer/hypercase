@@ -1,24 +1,24 @@
 outcome changed
-  sheet/divide calc: passed -> passed warned
-  sheet/divide/perturbation/renamed calc: passed -> passed warned
+  sheet/divide calc/rust: passed -> passed warned
+  sheet/divide/perturbation/renamed/rust calc/rust: passed -> passed warned
 disappeared
-  sheet/blank calc: passed; codes S101; reads malformed
+  sheet/blank calc/rust: passed; codes S101; reads malformed
     error.txt removed
-  sheet/blank evaluate: stopped parse
-  sheet/blank format: stopped parse
-  sheet/blank parse: passed; codes S101; reads malformed
+  sheet/blank evaluate/rust: stopped parse
+  sheet/blank format/rust: stopped parse
+  sheet/blank parse/rust: passed; codes S101; reads malformed
     error.txt removed
-  sheet/blank resolve: stopped parse
+  sheet/blank resolve/rust: stopped parse
 bytes changed
-  sheet/notes calc: passed; codes S101; reads malformed
+  sheet/notes calc/rust: passed; codes S101; reads malformed
     error.txt changed
-  sheet/notes parse: passed; codes S101; reads malformed
+  sheet/notes parse/rust: passed; codes S101; reads malformed
     error.txt changed
 appeared
-  sheet/empty calc: passed; codes S101; reads malformed
+  sheet/empty calc/rust: passed; codes S101; reads malformed
     error.txt added
-  sheet/empty evaluate: stopped parse
-  sheet/empty format: stopped parse
-  sheet/empty parse: passed; codes S101; reads malformed
+  sheet/empty evaluate/rust: stopped parse
+  sheet/empty format/rust: stopped parse
+  sheet/empty parse/rust: passed; codes S101; reads malformed
     error.txt added
-  sheet/empty resolve: stopped parse
+  sheet/empty resolve/rust: stopped parse

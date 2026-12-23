@@ -1,49 +1,49 @@
 Two prices and their total, exported as CSV.
 -- in/csv/prices.csv --
 4,6,=A1+B1
--- via/import/sheet/A1 --
+-- via/import/rust/sheet/A1 --
 4
--- via/import/sheet/B1 --
+-- via/import/rust/sheet/B1 --
 6
--- via/import/sheet/C1 --
+-- via/import/rust/sheet/C1 --
 =A1+B1
--- out/calc/inputs --
+-- out/calc/rust/inputs --
 stdout.txt
   all inputs
--- out/calc/outcome --
+-- out/calc/rust/outcome --
 passed
--- out/calc/stdout.txt --
+-- out/calc/rust/stdout.txt --
 4,6,10
--- out/evaluate/inputs --
+-- out/evaluate/rust/inputs --
 values.txt
-  via/import/sheet/A1
-  via/import/sheet/B1
-  via/import/sheet/C1
--- out/evaluate/outcome --
+  via/import/rust/sheet/A1
+  via/import/rust/sheet/B1
+  via/import/rust/sheet/C1
+-- out/evaluate/rust/outcome --
 passed
--- out/evaluate/values.txt --
+-- out/evaluate/rust/values.txt --
 A1 4
 B1 6
 C1 10
--- out/format/formulas.txt --
+-- out/format/rust/formulas.txt --
 C1 =A1 + B1
--- out/format/inputs --
+-- out/format/rust/inputs --
 formulas.txt
-  via/import/sheet/C1
--- out/format/outcome --
+  via/import/rust/sheet/C1
+-- out/format/rust/outcome --
 passed
--- out/import/inputs --
-via/import/sheet/A1
+-- out/import/rust/inputs --
+via/import/rust/sheet/A1
   in/csv/prices.csv
-via/import/sheet/B1
+via/import/rust/sheet/B1
   in/csv/prices.csv
-via/import/sheet/C1
+via/import/rust/sheet/C1
   in/csv/prices.csv
--- out/import/outcome --
+-- out/import/rust/outcome --
 passed
--- out/parse/inputs --
--- out/parse/outcome --
+-- out/parse/rust/inputs --
+-- out/parse/rust/outcome --
 passed
--- out/resolve/inputs --
--- out/resolve/outcome --
+-- out/resolve/rust/inputs --
+-- out/resolve/rust/outcome --
 passed

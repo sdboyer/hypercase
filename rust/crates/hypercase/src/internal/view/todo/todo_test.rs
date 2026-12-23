@@ -4,7 +4,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 
-use super::super::hypercase::hypercase_test::{PRICES_A, ranked, sheets};
+use super::super::hypercase::hypercase_test::{PRICES_A, go_case, go_name, ranked, sheets};
 use super::super::stages::stages_test::{grid, layouts};
 use super::super::{
     BASE, Case, CaseChange, FileChange, FindingsChange, KIND_APPEARED, KIND_BYTES,
@@ -126,10 +126,10 @@ fn sheets_todo() -> Model {
         Problem {
             r#where: "testdata/sheet/divide.txtar, gaps, line 1".to_owned(),
             msg: "the line marks a case that ran nothing".to_owned(),
-            case: "sheet/divide/variant/broken#resolve".to_owned(),
+            case: "sheet/divide/variant/broken#resolve/go".to_owned(),
         },
         Problem {
-            r#where: "testdata/sheet/loop.txtar, out/calc/inputs".to_owned(),
+            r#where: "testdata/sheet/loop.txtar, out/calc/go/inputs".to_owned(),
             msg: "a range names a section the archive doesn't hold".to_owned(),
             ..Problem::default()
         },
@@ -151,42 +151,42 @@ fn test_todo_lists() {
     let want = strs(&[
         "failed 2",
         "  failed",
-        "    sheet/loop#calc",
+        "    sheet/loop#calc/go",
         "  panicked",
-        "    sheet/loop#format",
+        "    sheet/loop#format/go",
         "closed 1",
         "  ",
-        "    csv/prices#calc",
+        "    csv/prices#calc/go",
         "misplaced 1",
         "  ",
-        "    sheet/divide/variant/broken#resolve",
+        "    sheet/divide/variant/broken#resolve/go",
         "nooutcome 5",
         "  nooutcome",
-        "    grid/wide#evaluate (no address)",
+        "    grid/wide#evaluate/go (no address)",
         "  missing",
-        "    sheet/divide/perturbation/spill (no address)",
-        "    sheet/loop/perturbation/renamed (no address)",
-        "    sheet/loop/perturbation/spill (no address)",
-        "    sheet/empty/perturbation/spill (no address)",
+        "    sheet/divide/perturbation/spill/go (no address)",
+        "    sheet/loop/perturbation/renamed/go (no address)",
+        "    sheet/loop/perturbation/spill/go (no address)",
+        "    sheet/empty/perturbation/spill/go (no address)",
         "problems 1",
-        "  testdata/sheet/loop.txtar, out/calc/inputs",
+        "  testdata/sheet/loop.txtar, out/calc/go/inputs",
         "gaps 3",
         "  #3",
-        "    sheet/empty#calc",
+        "    sheet/empty#calc/go",
         "  #12",
-        "    sheet/divide#evaluate",
+        "    sheet/divide#evaluate/go",
         "  ",
-        "    sheet/divide/perturbation/looped#resolve",
+        "    sheet/divide/perturbation/looped/go#resolve/go",
     ]);
     assert_eq!(outline(&td), want, "the to-do lists");
-    let c = todo_case(&td, "sheet/divide/variant/broken#resolve");
+    let c = todo_case(&td, "sheet/divide/variant/broken#resolve/go");
     assert!(
         c.r#where == "testdata/sheet/divide.txtar, gaps, line 1"
             && c.issue.as_ref().is_some_and(|i| i.text == "#5")
             && c.standing == STAND_STOPPED,
         "the misplaced gap's case {c:?}, want its gap's place, its issue #5 and its standing stopped"
     );
-    let c = todo_case(&td, "csv/prices#calc");
+    let c = todo_case(&td, "csv/prices#calc/go");
     assert!(
         c.issue
             .as_ref()
@@ -205,12 +205,14 @@ fn test_todo_nothing() {
     for r in &mut m.corpora[0].rows {
         r.cases = ["a", "b", "c"]
             .iter()
-            .map(|test| Case {
-                test: (*test).to_owned(),
-                present: true,
-                outcome: "passed".to_owned(),
-                state: "passed".to_owned(),
-                ..Case::default()
+            .map(|test| {
+                go_case(Case {
+                    test: (*test).to_owned(),
+                    present: true,
+                    outcome: "passed".to_owned(),
+                    state: "passed".to_owned(),
+                    ..Case::default()
+                })
             })
             .collect();
     }
@@ -248,31 +250,35 @@ fn test_todo_nav() {
         }
     }
     let want = [
-        ["", "sheet/loop#calc", "sheet/loop#format"],
-        ["sheet/loop#calc", "sheet/loop#format", "csv/prices#calc"],
+        ["", "sheet/loop#calc/go", "sheet/loop#format/go"],
         [
-            "sheet/loop#format",
-            "csv/prices#calc",
-            "sheet/divide/variant/broken#resolve",
+            "sheet/loop#calc/go",
+            "sheet/loop#format/go",
+            "csv/prices#calc/go",
         ],
         [
-            "csv/prices#calc",
-            "sheet/divide/variant/broken#resolve",
-            "sheet/empty#calc",
+            "sheet/loop#format/go",
+            "csv/prices#calc/go",
+            "sheet/divide/variant/broken#resolve/go",
         ],
         [
-            "sheet/divide/variant/broken#resolve",
-            "sheet/empty#calc",
-            "sheet/divide#evaluate",
+            "csv/prices#calc/go",
+            "sheet/divide/variant/broken#resolve/go",
+            "sheet/empty#calc/go",
         ],
         [
-            "sheet/empty#calc",
-            "sheet/divide#evaluate",
-            "sheet/divide/perturbation/looped#resolve",
+            "sheet/divide/variant/broken#resolve/go",
+            "sheet/empty#calc/go",
+            "sheet/divide#evaluate/go",
         ],
         [
-            "sheet/divide#evaluate",
-            "sheet/divide/perturbation/looped#resolve",
+            "sheet/empty#calc/go",
+            "sheet/divide#evaluate/go",
+            "sheet/divide/perturbation/looped/go#resolve/go",
+        ],
+        [
+            "sheet/divide#evaluate/go",
+            "sheet/divide/perturbation/looped/go#resolve/go",
             "",
         ],
     ];
@@ -308,59 +314,59 @@ fn test_todo_handles() {
             "sheet/divide",
             "render",
             changed(&[]),
-            "via/layout",
-            "out/render",
+            "via/layout/go",
+            "out/render/go",
         ),
-        ("sheet/divide", "parse", changed(&[]), "in", "out/parse"),
+        ("sheet/divide", "parse", changed(&[]), "in", "out/parse/go"),
         (
             "sheet/divide/variant/wide",
             "parse",
             changed(&[]),
             "variant/wide",
-            "out/parse",
+            "out/parse/go",
         ),
         (
             "sheet/divide/variant/wide",
             "format",
             changed(&[]),
-            "out/parse",
-            "out/format",
+            "out/parse/go",
+            "out/format/go",
         ),
         (
             "sheet/divide",
             "layout",
             changed(&[]),
-            "out/parse",
-            "out/layout",
+            "out/parse/go",
+            "out/layout/go",
         ),
         (
             "sheet/divide",
             "layout",
             changed(&["error.txt"]),
-            "out/parse",
-            "out/layout",
+            "out/parse/go",
+            "out/layout/go",
         ),
         (
             "sheet/divide",
             "layout",
-            changed(&["via/layout/grid.txt"]),
-            "out/parse",
-            "via/layout",
+            changed(&["via/layout/go/grid.txt"]),
+            "out/parse/go",
+            "via/layout/go",
         ),
         // The report gives a case's own files before its product's.
         (
             "sheet/divide",
             "layout",
-            changed(&["error.txt", "via/layout/grid.txt"]),
-            "out/parse",
-            "out/layout",
+            changed(&["error.txt", "via/layout/go/grid.txt"]),
+            "out/parse/go",
+            "out/layout/go",
         ),
         ("sheet/divide/variant/wide", "render", changed(&[]), "", ""), // no such case
     ];
     for (input, test, files, l, r) in cases {
         let tc = TodoCase {
             input: input.to_owned(),
-            test: test.to_owned(),
+            test: go_name(test),
             ..TodoCase::default()
         };
         let got = tt.judge(&tc, &files);
@@ -388,7 +394,7 @@ fn test_todo_approve() {
     let changes = [
         vec![CaseChange {
             input: "csv/prices".to_owned(),
-            test: "calc".to_owned(),
+            test: go_name("calc"),
             rank: KIND_BYTES.to_owned(),
             files: vec![FileChange {
                 path: "stdout.txt".to_owned(),
@@ -399,7 +405,11 @@ fn test_todo_approve() {
         }],
         ranked(KIND_OUTCOME, "sheet/loop", &["calc"]), // which the run fails
         ranked(KIND_APPEARED, "sheet/divide", &["parse"]),
-        ranked(KIND_RANGES, "sheet/divide/perturbation/looped", &["format"]),
+        ranked(
+            KIND_RANGES,
+            "sheet/divide/perturbation/looped/go",
+            &["format"],
+        ),
     ]
     .concat();
     let mut ch = compare(&base, &head, &changes);
@@ -415,29 +425,29 @@ fn test_todo_approve() {
     let want = strs(&[
         "approve 4",
         "  appeared",
-        "    sheet/divide#parse",
+        "    sheet/divide#parse/go",
         "  bytes changed",
-        "    csv/prices#calc",
+        "    csv/prices#calc/go",
         "  ranges changed",
-        "    sheet/divide/perturbation/looped#format",
+        "    sheet/divide/perturbation/looped/go#format/go",
         "  declined changed",
-        "    sheet/divide/perturbation/renamed (no address) under format,parse,calc,resolve,evaluate",
+        "    sheet/divide/perturbation/renamed/go (no address) under format/go,parse/go,calc/go,resolve/go,evaluate/go",
         "findings 1",
         "  sheets codes",
         "failed 2",
         "  failed",
-        "    sheet/loop#calc",
+        "    sheet/loop#calc/go",
         "  panicked",
-        "    sheet/loop#format",
+        "    sheet/loop#format/go",
     ]);
     assert!(
         got.starts_with(&want),
         "the to-do lists given a base\n got {got:?}\nwant them to start {want:?}"
     );
-    let c = todo_case(&td, "csv/prices#calc");
+    let c = todo_case(&td, "csv/prices#calc/go");
     assert_eq!(
         (c.l.as_str(), c.r.as_str()),
-        ("out/import", "out/calc"),
+        ("out/import/go", "out/calc/go"),
         "csv/prices × calc: where it opens"
     );
 }
@@ -460,8 +470,8 @@ fn test_todo_approve_taken() {
     let td = todo_of(head);
     let approve = addresses_in(&td, TODO_APPROVE);
     for (address, taker) in [
-        ("csv/prices#calc", TODO_CLOSED),
-        ("sheet/divide/variant/broken#resolve", TODO_MISPLACED),
+        ("csv/prices#calc/go", TODO_CLOSED),
+        ("sheet/divide/variant/broken#resolve/go", TODO_MISPLACED),
     ] {
         assert!(
             !approve.contains(address),
@@ -484,7 +494,7 @@ fn test_todo_unplaced() {
     ));
     let want = vec![
         "unplaced 1".to_owned(),
-        format!("  sheet/ghost#calc {KIND_BYTES}"),
+        format!("  sheet/ghost#calc/go {KIND_BYTES}"),
     ];
     let got = outline(&todo_of(head));
     assert!(
@@ -502,7 +512,7 @@ fn test_todo_problems_kept() {
     let ghost = Problem {
         r#where: "testdata/sheet/ghost.txtar, gaps, line 1".to_owned(),
         msg: "the line marks a case that ran nothing".to_owned(),
-        case: "sheet/ghost#calc".to_owned(),
+        case: "sheet/ghost#calc/go".to_owned(),
     };
     m.problems.push(ghost.clone());
     let td = todo_of(m);
@@ -513,7 +523,7 @@ fn test_todo_problems_kept() {
         .expect("the to-do lists have problems");
     let got: Vec<&str> = l.problems.iter().map(|p| p.r#where.as_str()).collect();
     let want = [
-        "testdata/sheet/loop.txtar, out/calc/inputs",
+        "testdata/sheet/loop.txtar, out/calc/go/inputs",
         ghost.r#where.as_str(),
     ];
     assert_eq!(got, want, "the problems");
@@ -530,7 +540,7 @@ fn test_todo_keys() {
     // renamed's change under evaluate is of another kind.
     for hc in &mut ch.hypercases {
         for mc in &mut hc.members {
-            if hc.test == "evaluate" && mc.input == "sheet/divide/perturbation/renamed" {
+            if hc.test == "evaluate/go" && mc.input == "sheet/divide/perturbation/renamed/go" {
                 mc.kinds = strs(&[KIND_STANDING]);
             }
         }
@@ -554,7 +564,7 @@ fn test_todo_keys() {
                     c.address
                 );
                 keys.insert(c.key.clone());
-                if c.input == "sheet/divide/perturbation/renamed" && l.kind == TODO_APPROVE {
+                if c.input == "sheet/divide/perturbation/renamed/go" && l.kind == TODO_APPROVE {
                     renamed += 1;
                 }
             }
@@ -573,7 +583,7 @@ fn test_todo_keys() {
 /// no case, is keyed by its list, its group and the variant's address.
 #[test]
 fn test_todo_missing_takes() {
-    const SPILL: &str = "sheet/divide/perturbation/spill";
+    const SPILL: &str = "sheet/divide/perturbation/spill/go";
     let (base, mut head) = (sheets(), sheets_todo());
     head.changes = Some(compare(
         &base,
@@ -613,24 +623,24 @@ fn test_todo_unreached() {
     let mut m = sheets_todo();
     assert!(
         m.corpora[1].rows[0].input == "grid/wide"
-            && !m.corpora[1].tests.iter().any(|t| t == "calc"),
+            && !m.corpora[1].tests.iter().any(|t| t == "calc/go"),
         "the test needs grid/wide, of a corpus that doesn't reach calc; the fixture has {}",
         m.corpora[1].rows[0].input
     );
-    m.corpora[1].rows[0].cases.push(Case {
+    m.corpora[1].rows[0].cases.push(go_case(Case {
         test: "calc".to_owned(),
         present: true,
         outcome: "failed".to_owned(),
         state: "failed".to_owned(),
         fails: true,
-        address: "grid/wide#calc".to_owned(),
+        address: "grid/wide#calc/go".to_owned(),
         ..Case::default()
-    });
+    }));
     let td = todo_of(m);
     for l in &td.lists {
         for c in l.groups.iter().flat_map(|g| &g.cases) {
             assert!(
-                c.input != "grid/wide" || c.test != "calc",
+                c.input != "grid/wide" || c.test != "calc/go",
                 "grid/wide × calc, unreached, is in {}",
                 l.kind
             );
@@ -655,9 +665,9 @@ fn test_todo_gone_input_name() {
         .map(|c| (c.address.as_str(), c.name.as_str()))
         .collect();
     let want = [
-        ("csv/prices#import", "csv/prices"),
-        ("csv/prices#calc", "csv/prices"),
-        ("csv/prices#parse", "csv/prices"),
+        ("csv/prices#import/go", "csv/prices"),
+        ("csv/prices#calc/go", "csv/prices"),
+        ("csv/prices#parse/go", "csv/prices"),
     ];
     assert_eq!(got, want, "csv/prices's changes, by address, and names");
 }
@@ -670,7 +680,7 @@ fn test_todo_misplaced_no_problem() {
     let mut m = sheets_todo();
     m.problems = Vec::new();
     let td = todo_of(m);
-    let c = todo_case(&td, "sheet/divide/variant/broken#resolve");
+    let c = todo_case(&td, "sheet/divide/variant/broken#resolve/go");
     assert!(
         c.r#where.is_empty() && c.issue.as_ref().is_some_and(|i| i.text == "#5"),
         "the misplaced gap's case {c:?}, want its issue #5 and no place"
@@ -705,12 +715,12 @@ fn test_todo_gaps_same_text() {
         })
         .collect();
     let want = vec![
-        (Some("https://example.com/a/3"), vec!["sheet/empty#calc"]),
+        (Some("https://example.com/a/3"), vec!["sheet/empty#calc/go"]),
         (
             Some("https://example.com/b/3"),
-            vec!["sheet/divide#evaluate"],
+            vec!["sheet/divide#evaluate/go"],
         ),
-        (None, vec!["sheet/divide/perturbation/looped#resolve"]),
+        (None, vec!["sheet/divide/perturbation/looped/go#resolve/go"]),
     ];
     assert_eq!(got, want, "the known gaps' groups, by issue URL");
 }

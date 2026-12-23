@@ -6,19 +6,20 @@ use std::fmt;
 use std::rc::Rc;
 
 use crate::Error;
-use crate::archive::{Name, View};
+use crate::archive::{Gap, Name, TestId, View};
 use crate::classify::{Classifier, ErasedClassifier};
 use crate::decl::{Output, ProbeFn};
 use crate::perturbations::Perturbation;
 use crate::t::T;
+use crate::toolchain::LANG;
 
 /// A test of the matrix: it covers a class of outputs, or one command. `In`
 /// is the type the suite consumes: a corpus type, for the raw trees, or a
-/// stage, the product of a value converter. The suite runs over every
-/// archive whose corpus type reaches `In` through the registered
-/// converters, and its files for an input are that case's files, under
-/// `out/<name>/`. A suite over the raw input views of a directory with no
-/// corpus type is a [`RawSuite`].
+/// stage, the product of a value converter. The suite runs over every archive
+/// whose corpus type reaches `In` through the registered converters, and its
+/// files for an input are that case's files, under `out/<name>/<lang>/`. A
+/// suite over the raw input views of a directory with no corpus type is a
+/// [`RawSuite`].
 ///
 /// A suite has its function. Go's Register refuses a suite with no Run,
 /// "the suite echo has no Run"; here it doesn't compile:
@@ -35,7 +36,7 @@ use crate::t::T;
 /// };
 /// ```
 pub struct Suite<In: 'static> {
-    /// The test's name, and that of its directory, `out/<name>/`. Test
+    /// The test's name, and that of its directory, `out/<name>/<lang>/`. Test
     /// names are unique per corpus root, converters' and suites' together.
     pub name: Name,
     /// What the suite does. It is required.
@@ -150,6 +151,22 @@ impl fmt::Display for Ty {
 /// The raw input view's type. Go: fsType, `reflect.TypeFor[fs.FS]()`.
 pub(crate) fn fs_type() -> Ty {
     Ty::of::<View>()
+}
+
+/// The test of the given name, as this hypercase runs it: in its language,
+/// [`LANG`]'s Rust side, which follows the test's name wherever an archive
+/// or a case's address names the test, as `out/<test>/<lang>/`. Go: testID.
+pub(crate) fn test_id(name: &str) -> TestId {
+    TestId::new(name, LANG.rust)
+}
+
+/// The lines of `gaps` that mark cases of this hypercase's tests: those
+/// whose test is in its language. A line whose test is in another language
+/// marks a case that language's hypercase runs. Go: ownGaps.
+pub(crate) fn own_gaps(gaps: Vec<Gap>) -> Vec<Gap> {
+    gaps.into_iter()
+        .filter(|g| g.test.lang() == LANG.rust)
+        .collect()
 }
 
 /// An erased probe, of a suite's test: Go's `func(in any) (string,

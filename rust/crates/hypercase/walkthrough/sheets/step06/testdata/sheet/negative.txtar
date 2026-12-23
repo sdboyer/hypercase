@@ -2,31 +2,31 @@ A1 is a negative number.
 -- in/sheet/A1 --
 -3
 -- gaps --
-parse A negative number is valid, and evaluates to itself. Waits on sheets#3.
-calc A negative number is valid, and evaluates to itself. Waits on sheets#3.
--- out/calc/error.txt --
+parse/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.
+calc/rust A negative number is valid, and evaluates to itself. Waits on sheets#3.
+-- out/calc/rust/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
--- out/calc/failure --
+-- out/calc/rust/failure --
 calc failed: A1: unexpected "-"
--- out/calc/inputs --
+-- out/calc/rust/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/calc/outcome --
+-- out/calc/rust/outcome --
 failed
--- out/evaluate/outcome --
+-- out/evaluate/rust/outcome --
 stopped parse
--- out/format/outcome --
+-- out/format/rust/outcome --
 stopped parse
--- out/parse/error.txt --
+-- out/parse/rust/error.txt --
 A1: unexpected "-"
   sheet/A1:1: -3
--- out/parse/failure --
+-- out/parse/rust/failure --
 can't parse the sheet: A1: unexpected "-"
--- out/parse/inputs --
+-- out/parse/rust/inputs --
 error.txt
   in/sheet/A1:1-1
--- out/parse/outcome --
+-- out/parse/rust/outcome --
 failed
--- out/resolve/outcome --
+-- out/resolve/rust/outcome --
 stopped parse

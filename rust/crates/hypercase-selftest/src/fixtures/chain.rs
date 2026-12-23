@@ -3,9 +3,9 @@
 
 //! What of step 10's declarations the strip self-tests register: file
 //! converters, whose product is a corpus type's input view, committed under
-//! `via/<converter>/`. [`Export`] is the corpus type of testdata/export/,
-//! and the file converter import makes a [`Script`] of each export, which
-//! step 6's ladder runs on:
+//! `via/<converter>/<lang>/`. [`Export`] is the corpus type of
+//! testdata/export/, and the file converter import makes a [`Script`] of
+//! each export, which step 6's ladder runs on:
 //!
 //! ```text
 //! Export → import → Script → parse → Parsed → resolve → Graph

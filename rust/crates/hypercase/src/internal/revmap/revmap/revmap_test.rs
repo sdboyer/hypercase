@@ -65,9 +65,9 @@ fn test_format() {
             vec![
                 file("values.txt"),
                 file("error.txt"),
-                file("via/import/sheet/A1"),
+                file("via/import/go/sheet/A1"),
             ],
-            "error.txt\nvalues.txt\nvia/import/sheet/A1\n",
+            "error.txt\nvalues.txt\nvia/import/go/sheet/A1\n",
         ),
         (
             "bytewise",
@@ -279,7 +279,7 @@ fn test_permutations() {
         lines("in/x", 5, 7),
         whole("in/y"),
         lines("in/y", 2, 2),
-        lines("via/l/y", 6, 9),
+        lines("via/l/go/y", 6, 9),
     ];
     let want = format(&[ranges("v", &rs)]);
     let mut n = 0;
@@ -299,7 +299,7 @@ fn test_permutations() {
         file("error.txt"),
         ranges("values.txt", &rs[..2]),
         all("stdout.txt"),
-        file("via/l/a"),
+        file("via/l/go/a"),
     ];
     let want = format(&files);
     permute(files.len(), &mut |order| {
@@ -439,8 +439,8 @@ fn test_plain_names() {
         "stdout.txt",
         "in/sheet/A1",
         "variant/cycle/in/sheet/B1",
-        "perturbation/looped/in/sheet/A1",
-        "via/import/sheet/A1",
+        "perturbation/looped/go/in/sheet/A1",
+        "via/import/go/sheet/A1",
         "in/csv/prices.csv",
         "tables/a b.csv",
     ] {

@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 
+use hypercase::archive::TestId;
 use hypercase::internal::gittest::Repo;
-use hypercase::toolchain::MANIFEST;
+use hypercase::toolchain::{LANG, MANIFEST};
 
 use crate::main_test::{
     WORKSPACE_MANIFEST, cases, marshal, module_registry, ok, revisions, with_tests,
@@ -46,24 +47,24 @@ pub(crate) fn ranges_module(archives: &[(&str, &str)]) -> BTreeMap<String, Strin
 #[test]
 fn test_ranges_rank() {
     const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
-    let inputs = |data: &str| format!("-- out/calc/inputs --\n{data}");
+    let inputs = |data: &str| format!("-- out/calc/go/inputs --\n{data}");
     let passed = |stdout: &str| {
-        format!("-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n{stdout}\n")
+        format!("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n{stdout}\n")
     };
     // A known gap's files, whose failure file no inputs file maps.
-    const FAILED: &str = "-- out/calc/failure --\nthe sum is wrong\n-- out/calc/outcome --\nfailed\n-- out/calc/stdout.txt --\n1\n";
-    const X: &str = "testdata/sheet/x.txtar, out/calc/";
+    const FAILED: &str = "-- out/calc/go/failure --\nthe sum is wrong\n-- out/calc/go/outcome --\nfailed\n-- out/calc/go/stdout.txt --\n1\n";
+    const X: &str = "testdata/sheet/x.txtar, out/calc/go/";
     let no_inputs = |state: &str| {
         format!(
             "{X}: the case is {state}, and has no inputs file, which every case that ran has. So the report shows no ranges for its files."
         )
     };
     // A product of calc, which no registry declares a file converter.
-    const PRODUCT: &str = "-- via/calc/sheet/A1 --\n4\n";
-    const LEFT_OUT: &str = "testdata/sheet/x.txtar, via/calc/sheet/A1: the section is a product of calc, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product.";
+    const PRODUCT: &str = "-- via/calc/go/sheet/A1 --\n4\n";
+    const LEFT_OUT: &str = "testdata/sheet/x.txtar, via/calc/go/sheet/A1: the section is a product of calc/go, and no go registry declares a file converter named calc over testdata/sheet/, so the report leaves it out, and doesn't compare its case's product.";
     let product_map = |stdout: &str, via: &str| {
         inputs(&format!(
-            "stdout.txt\n  {stdout}\nvia/calc/sheet/A1\n  {via}\n"
+            "stdout.txt\n  {stdout}\nvia/calc/go/sheet/A1\n  {via}\n"
         ))
     };
     struct Case {
@@ -93,19 +94,19 @@ fn test_ranges_rank() {
             "ranges alone",
             HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
             HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1:1-1\n") + &passed("1"),
-            "ranges changed\n  sheet/x calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+            "ranges changed\n  sheet/x calc/go: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
         ),
         case(
             "ranges and another file, ranked bytes changed",
             HEAD.to_owned()
                 + &inputs("stderr.txt\nstdout.txt\n  in/sheet/A1\n")
-                + "-- out/calc/stderr.txt --\nw\n"
+                + "-- out/calc/go/stderr.txt --\nw\n"
                 + &passed("1"),
             HEAD.to_owned()
                 + &inputs("stderr.txt\nstdout.txt\n  in/sheet/A1:1-1\n")
-                + "-- out/calc/stderr.txt --\nw2\n"
+                + "-- out/calc/go/stderr.txt --\nw2\n"
                 + &passed("1"),
-            "bytes changed\n  sheet/x calc: passed\n    stderr.txt changed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+            "bytes changed\n  sheet/x calc/go: passed\n    stderr.txt changed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
         ),
         case(
             "a changed file's ranges, less the lines both maps hold",
@@ -117,21 +118,21 @@ fn test_ranges_rank() {
                 + "-- in/sheet/B1 --\n2\n-- in/sheet/C1 --\n3\n"
                 + &inputs("stdout.txt\n  in/sheet/A1:1-1\n  in/sheet/C1\n")
                 + &passed("2"),
-            "bytes changed\n  sheet/x calc: passed\n    stdout.txt changed\n      - in/sheet/B1\n      + in/sheet/C1\n",
+            "bytes changed\n  sheet/x calc/go: passed\n    stdout.txt changed\n      - in/sheet/B1\n      + in/sheet/C1\n",
         ),
         case(
             "all inputs",
             HEAD.to_owned() + &inputs("stdout.txt\n  all inputs\n") + &passed("1"),
             HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
-            "ranges changed\n  sheet/x calc: passed\n    stdout.txt ranges changed\n      - all inputs\n      + in/sheet/A1\n",
+            "ranges changed\n  sheet/x calc/go: passed\n    stdout.txt ranges changed\n      - all inputs\n      + in/sheet/A1\n",
         ),
         case(
             "ranges under a changed outcome",
             HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
             HEAD.to_owned()
                 + &inputs("stdout.txt\n  in/sheet/A1:1-1\n")
-                + "-- out/calc/outcome --\nfailed\n-- out/calc/stdout.txt --\n1\n",
-            "outcome changed\n  sheet/x calc: passed -> failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+                + "-- out/calc/go/outcome --\nfailed\n-- out/calc/go/stdout.txt --\n1\n",
+            "outcome changed\n  sheet/x calc/go: passed -> failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
         ),
         Case {
             text: [LEFT_OUT.to_owned(), LEFT_OUT.to_owned()],
@@ -160,16 +161,16 @@ fn test_ranges_rank() {
                     + &product_map("in/sheet/A1:1-1", "in/sheet/A1:1-1")
                     + &passed("1")
                     + PRODUCT,
-                "ranges changed\n  sheet/x calc: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+                "ranges changed\n  sheet/x calc/go: passed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
             )
         },
         case(
             "an added and a removed file list no ranges",
             HEAD.to_owned()
                 + &inputs("stderr.txt\n  in/sheet/A1\n")
-                + "-- out/calc/outcome --\npassed\n-- out/calc/stderr.txt --\nw\n",
+                + "-- out/calc/go/outcome --\npassed\n-- out/calc/go/stderr.txt --\nw\n",
             HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
-            "bytes changed\n  sheet/x calc: passed\n    stderr.txt removed\n    stdout.txt added\n",
+            "bytes changed\n  sheet/x calc/go: passed\n    stderr.txt removed\n    stdout.txt added\n",
         ),
         Case {
             text: [no_inputs("passed"), String::new()],
@@ -177,16 +178,16 @@ fn test_ranges_rank() {
                 "an inputs file at b only",
                 HEAD.to_owned() + &passed("1"),
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
-                "ranges changed\n  sheet/x calc: passed\n",
+                "ranges changed\n  sheet/x calc/go: passed\n",
             )
         },
         Case {
             text: [no_inputs("passed"), String::new()],
             ..case(
                 "an empty inputs file added",
-                HEAD.to_owned() + "-- out/calc/outcome --\npassed\n",
-                HEAD.to_owned() + &inputs("") + "-- out/calc/outcome --\npassed\n",
-                "ranges changed\n  sheet/x calc: passed\n",
+                HEAD.to_owned() + "-- out/calc/go/outcome --\npassed\n",
+                HEAD.to_owned() + &inputs("") + "-- out/calc/go/outcome --\npassed\n",
+                "ranges changed\n  sheet/x calc/go: passed\n",
             )
         },
         Case {
@@ -202,7 +203,7 @@ fn test_ranges_rank() {
                 HEAD.to_owned()
                     + &inputs("stdout.txt\n  in/sheet/B1\n  in/sheet/A1\n")
                     + &passed("1"),
-                "ranges changed\n  sheet/x calc: passed\n",
+                "ranges changed\n  sheet/x calc/go: passed\n",
             )
         },
         Case {
@@ -216,7 +217,7 @@ fn test_ranges_rank() {
                 "a file the map names and the case lacks",
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\nvalues.txt\n") + &passed("1"),
-                "ranges changed\n  sheet/x calc: passed\n",
+                "ranges changed\n  sheet/x calc/go: passed\n",
             )
         },
         Case {
@@ -230,14 +231,14 @@ fn test_ranges_rank() {
                 "a file of the case the map doesn't name",
                 HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + &passed("1"),
                 HEAD.to_owned() + &inputs("") + &passed("2"),
-                "bytes changed\n  sheet/x calc: passed\n    stdout.txt changed\n",
+                "bytes changed\n  sheet/x calc/go: passed\n    stdout.txt changed\n",
             )
         },
         case(
             "a failure file, which the map doesn't name",
             HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1\n") + FAILED,
             HEAD.to_owned() + &inputs("stdout.txt\n  in/sheet/A1:1-1\n") + FAILED,
-            "ranges changed\n  sheet/x calc: failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+            "ranges changed\n  sheet/x calc/go: failed\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
         ),
         Case {
             text: [didnt_run.clone(), didnt_run],
@@ -245,11 +246,11 @@ fn test_ranges_rank() {
                 "an inputs file beside a case that didn't run",
                 HEAD.to_owned()
                     + &inputs("stdout.txt\n  in/sheet/A1\n")
-                    + "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n1\n",
+                    + "-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/stdout.txt --\n1\n",
                 HEAD.to_owned()
                     + &inputs("stdout.txt\n  in/sheet/A1:1-1\n")
-                    + "-- out/calc/outcome --\nskipped no formulas\n-- out/calc/stdout.txt --\n1\n",
-                "ranges changed\n  sheet/x calc: skipped no formulas\n",
+                    + "-- out/calc/go/outcome --\nskipped no formulas\n-- out/calc/go/stdout.txt --\n1\n",
+                "ranges changed\n  sheet/x calc/go: skipped no formulas\n",
             )
         },
         Case {
@@ -299,26 +300,26 @@ fn test_ranges_no_probe_skipped() {
         let inputs = if inputs.is_empty() {
             String::new()
         } else {
-            format!("-- out/evaluate/inputs --\nstdout.txt\n  {inputs}\n")
+            format!("-- out/evaluate/go/inputs --\nstdout.txt\n  {inputs}\n")
         };
         format!(
-            "{HEAD}{inputs}-- out/evaluate/outcome --\nskipped no formulas\n-- out/evaluate/stdout.txt --\n{stdout}\n"
+            "{HEAD}{inputs}-- out/evaluate/go/outcome --\nskipped no formulas\n-- out/evaluate/go/stdout.txt --\n{stdout}\n"
         )
     };
-    const NONE: &str = "testdata/sheet/x.txtar, out/evaluate/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files.";
+    const NONE: &str = "testdata/sheet/x.txtar, out/evaluate/go/: the case is skipped, under a test that skips no input, so a run runs it, and it has no inputs file, which every case a run runs has. So the report shows no ranges for its files.";
     let table = [
         (
             "its inputs file, read",
             skipped("in/sheet/A1", "1"),
             skipped("in/sheet/A1:1-1", "1"),
-            "ranges changed\n  sheet/x evaluate: skipped no formulas\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
+            "ranges changed\n  sheet/x evaluate/go: skipped no formulas\n    stdout.txt ranges changed\n      - in/sheet/A1\n      + in/sheet/A1:1-1\n",
             [String::new(), String::new()],
         ),
         (
             "no inputs file",
             skipped("", "1"),
             skipped("", "2"),
-            "bytes changed\n  sheet/x evaluate: skipped no formulas\n    stdout.txt changed\n",
+            "bytes changed\n  sheet/x evaluate/go: skipped no formulas\n    stdout.txt changed\n",
             [NONE.to_owned(), NONE.to_owned()],
         ),
     ];
@@ -346,7 +347,7 @@ fn test_ranges_page() {
     const HEAD: &str = "An input.\n-- in/sheet/A1 --\n1\n";
     let kase = |lines: &str, stdout: &str| {
         format!(
-            "{HEAD}-- out/calc/inputs --\nstdout.txt\n{lines}-- out/calc/outcome --\npassed\n-- out/calc/stdout.txt --\n{stdout}\n"
+            "{HEAD}-- out/calc/go/inputs --\nstdout.txt\n{lines}-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n{stdout}\n"
         )
     };
     let g = Repo::new();
@@ -420,6 +421,7 @@ fn test_ranges_generated() {
         // The map's lines, as the inputs file writes them.
         ranges: &'static [&'static str],
     }
+    let calc = TestId::new("calc", LANG.go);
     let mut states = Vec::new();
     for o in ["passed", "failed"] {
         for out in ["1", "2"] {
@@ -440,13 +442,13 @@ fn test_ranges_generated() {
         }
     }
     let archive = |s: &State| {
-        let mut a = "An input.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- out/calc/inputs --\nstdout.txt\n"
+        let mut a = "An input.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n2\n-- out/calc/go/inputs --\nstdout.txt\n"
             .to_owned();
         for r in s.ranges {
             a += &format!("  {r}\n");
         }
         a + &format!(
-            "-- out/calc/outcome --\n{}\n-- out/calc/stdout.txt --\n{}\n",
+            "-- out/calc/go/outcome --\n{}\n-- out/calc/go/stdout.txt --\n{}\n",
             s.outcome, s.stdout
         )
     };
@@ -477,7 +479,7 @@ fn test_ranges_generated() {
             if sx.stdout != sy.stdout || differ {
                 lines.insert(0, file.to_owned());
             }
-            let head = format!("  sheet/{n} calc: ");
+            let head = format!("  sheet/{n} {calc}: ");
             if sx.outcome != sy.outcome {
                 ranks[0].push(format!("{head}{} -> {}", sx.outcome, sy.outcome));
                 ranks[0].extend(lines);

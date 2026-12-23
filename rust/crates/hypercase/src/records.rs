@@ -19,7 +19,8 @@
 //! - an archive: `[<corpus>, <archive>]`, by its name less .txtar;
 //! - one of an archive's variants: `[<corpus>, <archive>,
 //!   "variant/<name>"]` for a hand-written variant, and
-//!   `"perturbation/<name>"` for a perturbation's;
+//!   `"perturbation/<name>/<lang>"` for a perturbation's, by the language
+//!   of the hypercase that made it;
 //! - a case: the path of its input, the archive or the variant, then its
 //!   test's name;
 //! - the corpus checks, `["checks"]`, and each check, `["checks", <name>]`.

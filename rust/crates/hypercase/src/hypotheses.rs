@@ -8,14 +8,14 @@ use std::rc::Rc;
 
 use jenny::quote::{quote, quote_bytes};
 
-use crate::archive::{CaseId, InputId, Name, Outcome, Statement, parse_outcome};
+use crate::archive::{CaseId, InputId, Name, Outcome, Statement, TestId, parse_outcome};
 use crate::checks::{Case, CheckOf, RegisteredCheck};
 use crate::decl::{Error, Property};
 use crate::harness::NodeRun;
 use crate::internal::registry;
 use crate::register::{Registrations, refuse};
 use crate::run::{AnInput, Runner, and_list, call, indent};
-use crate::suite::{Ty, typed};
+use crate::suite::{Ty, test_id, typed};
 
 /// A claim that relates many runs: it names a property, classifies every
 /// input under the corpus root by it, and predicts, test by test, the
@@ -424,7 +424,7 @@ struct HypothesisInput<'a> {
     pred: Option<Classification>,
     /// The predicate's converters, nearest it first.
     path: Vec<String>,
-    cases: HashMap<&'a str, &'a Case>,
+    cases: HashMap<&'a TestId, &'a Case>,
     pol: Option<Polarity>,
     /// Where pol came from, as a finding says.
     sources: String,
@@ -505,7 +505,7 @@ impl Runner {
         let mut by_name: HashMap<String, usize> = HashMap::new();
         // the inputs whose nodes ran and ended before the predicate
         let mut ended: Vec<String> = Vec::new();
-        let mut tests: HashMap<&str, Vec<&Case>> = HashMap::new();
+        let mut tests: HashMap<&TestId, Vec<&Case>> = HashMap::new();
         for c in cases {
             let name = c.input_name();
             let i = match by_name.get(&name) {
@@ -523,7 +523,8 @@ impl Runner {
                     };
                     if !c.input.is_base() {
                         input.base =
-                            CaseId::new(&c.r#type, &c.archive, &InputId::BASE, "").to_string();
+                            CaseId::new(&c.r#type, &c.archive, &InputId::BASE, &TestId::ZERO)
+                                .to_string();
                     }
                     for st in &c.stated {
                         if st.property == h.property.name.as_str() {
@@ -629,7 +630,7 @@ impl Runner {
         let mut own_unknown = false;
         for p in &h.predictions {
             let own = self.registers(&p.test);
-            let Some(cs) = tests.get(p.test.as_str()) else {
+            let Some(cs) = tests.get(&test_id(&p.test)) else {
                 unknown.push(p.test.clone());
                 own_unknown = own_unknown || own;
                 continue;
@@ -638,10 +639,10 @@ impl Runner {
                 let Outcome::Stopped { converter } = o else {
                     continue;
                 };
-                if cs
-                    .iter()
-                    .any(|c| c.path.iter().any(|l| l == converter.as_str()))
-                {
+                if cs.iter().any(|c| {
+                    c.path
+                        .contains(&TestId::new(converter.as_str(), c.test.lang()))
+                }) {
                     continue;
                 }
                 let f = HypothesisFault {
@@ -773,7 +774,7 @@ impl Runner {
         }
         for p in &h.predictions {
             for input in &inputs {
-                let Some(c) = input.cases.get(p.test.as_str()) else {
+                let Some(c) = input.cases.get(&test_id(&p.test)) else {
                     continue;
                 };
                 let want = if input.pol == Some(Polarity::AntiP) {
@@ -806,7 +807,7 @@ impl Runner {
                 if !opposite(base_pol, pol) {
                     continue;
                 }
-                let Some(bc) = base.cases.get(p.test.as_str()) else {
+                let Some(bc) = base.cases.get(&test_id(&p.test)) else {
                     continue;
                 };
                 if let (Some(bo), Some(o)) = (&bc.outcome, &c.outcome)
@@ -911,7 +912,7 @@ fn polarity_text(input: &HypothesisInput<'_>) -> String {
         s += &format!("; converting stopped at {} before the predicate", p.stopped);
         if input
             .cases
-            .get(p.stopped.as_str())
+            .get(&test_id(&p.stopped))
             .is_some_and(|c| !c.gap.is_empty())
         {
             s += &format!(" (known gap: {} {})", input.name, p.stopped);
@@ -970,13 +971,15 @@ fn committed(c: &Case) -> String {
 /// stopped. Go: gapNote.
 fn gap_note(input: &HypothesisInput<'_>, c: &Case) -> String {
     if !c.gap.is_empty() {
-        return format!(" (known gap: {} {})", input.name, c.test);
+        return format!(" (known gap: {} {})", input.name, c.test.name());
     }
     if let Some(Outcome::Stopped { converter }) = &c.outcome
-        && let Some(l) = input.cases.get(converter.as_str())
+        && let Some(l) = input
+            .cases
+            .get(&TestId::new(converter.as_str(), c.test.lang()))
         && !l.gap.is_empty()
     {
-        return format!(" (known gap: {} {})", input.name, l.test);
+        return format!(" (known gap: {} {})", input.name, l.test.name());
     }
     String::new()
 }
