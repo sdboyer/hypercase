@@ -137,7 +137,7 @@ const WAITING: &[(&str, &str)] = &[
     ("step09/cli/testdata/hypercase.json", "C9"),
     ("step09/format/testdata/hypercase.json", "C9"),
     ("step09/testdata/hypercase.json", "C9"),
-    ("step09/testdata/report.html", "C14"),
+    ("step09/testdata/report.html", "C9"),
     ("step09/testdata/report.txt", "C9"),
     ("step09/testdata/sheet/blank.txtar", "C9"),
     ("step09/testdata/sheet/divide.txtar", "C9"),
@@ -158,7 +158,7 @@ const WAITING: &[(&str, &str)] = &[
     ("step10/testdata/csv/prices.txtar", "C9"),
     ("step10/testdata/csv/stray-quote.txtar", "C9"),
     ("step10/testdata/hypercase.json", "C9"),
-    ("step10/testdata/report.html", "C14"),
+    ("step10/testdata/report.html", "C9"),
     ("step10/testdata/report.txt", "C9"),
     ("step10/testdata/sheet/blank.txtar", "C9"),
     ("step10/testdata/sheet/divide.txtar", "C9"),
@@ -180,7 +180,7 @@ const WAITING: &[(&str, &str)] = &[
     ("step11/testdata/csv/stray-quote.txtar", "C9"),
     ("step11/testdata/csv/wrapped.txtar", "C9"),
     ("step11/testdata/hypercase.json", "C9"),
-    ("step11/testdata/report.html", "C14"),
+    ("step11/testdata/report.html", "C9"),
     ("step11/testdata/report.txt", "C9"),
     ("step11/testdata/sheet/blank.txtar", "C9"),
     ("step11/testdata/sheet/directory.txtar", "C9"),
@@ -205,7 +205,7 @@ const WAITING: &[(&str, &str)] = &[
     ("step12/testdata/csv/stray-quote.txtar", "C9"),
     ("step12/testdata/csv/wrapped.txtar", "C9"),
     ("step12/testdata/hypercase.json", "C9"),
-    ("step12/testdata/report.html", "C14"),
+    ("step12/testdata/report.html", "C9"),
     ("step12/testdata/report.txt", "C9"),
     ("step12/testdata/sheet/blank.txtar", "C9"),
     ("step12/testdata/sheet/directory.txtar", "C9"),
@@ -248,7 +248,7 @@ const WAITING: &[(&str, &str)] = &[
     ("tutorial/step08/testdata/sheet/prices.txtar", "C9"),
     ("tutorial/step08/testdata/sheet/twice.txtar", "C9"),
     ("tutorial/step09/testdata/hypercase.json", "C9"),
-    ("tutorial/step09/testdata/report.html", "C14"),
+    ("tutorial/step09/testdata/report.html", "C9"),
     ("tutorial/step09/testdata/report.txt", "C9"),
     ("tutorial/step09/testdata/sheet/loop.txtar", "C9"),
     ("tutorial/step09/testdata/sheet/negative.txtar", "C9"),
@@ -290,13 +290,6 @@ fn the_toys_goldens_are_gos() {
 #[ignore = "catch-up: C9"]
 fn the_toys_goldens_that_wait_on_c9_are_gos() {
     compare("C9");
-}
-
-/// Every file the toy waits on C14 for is Go's.
-#[test]
-#[ignore = "catch-up: C14"]
-fn the_toys_goldens_that_wait_on_c14_are_gos() {
-    compare("C14");
 }
 
 /// Each golden [`WAITING`] lists is one of Go's toy that the toy doesn't

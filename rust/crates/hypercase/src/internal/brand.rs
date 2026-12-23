@@ -1,9 +1,8 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! hypercase's mark, as the view's page takes it: the one file of it,
-//! `internal/brand/hypercase.svg`, which Go's internal/brand embeds too.
-//! The HTML report doesn't show it yet, though Go's does: the catch-up
-//! part C14 brings it. Go: package brand.
+//! hypercase's mark, as the view's page and the HTML report take it: the
+//! one file of it, `internal/brand/hypercase.svg`, which Go's
+//! internal/brand embeds too. Go: package brand.
 
 use std::sync::LazyLock;
 
