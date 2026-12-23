@@ -22,44 +22,51 @@
 // find answers whether a corpus root already knows about a failure. It
 // reads the working tree as view does without --rev, through the same
 // loader, runs no test, and lists two kinds of item that match what it is
-// asked. A known gap is a case that a gap marks, and that the run runs
-// and judges failed. find gives its address, its outcome, its gap's text,
-// named the base's variant/* line where that line marks it, and each
-// issue the text links to through the project's issue link patterns, by
-// the link's text and URL. A gap on a case whose test passed, or on a case
-// that ran nothing, is no known gap, and find lists none: the run fails or
-// refuses it, and view lists it. An input is an archive's base or one of
-// its variants. find gives its name, the first sentence of its
-// description, a perturbation's variant's being its perturbation's, each
-// issue the description links to, the flaws it states, and, where --test
-// or --code is given, each of its cases that matches them, with its
-// outcome. The known gaps come first, then the inputs, each in the order of
-// view's matrix: by corpus, then by input, then by test.
+// asked. A gap is listed by the case it marks: a known gap, where the run
+// runs the case and judges it failed; a closed gap, where its test
+// passed, which the run fails until the gap is removed; a misplaced gap,
+// where the case ran nothing, which the run refuses; or a gap on a case
+// with no outcome. find gives the case's address and outcome, the gap's
+// text, named the base's variant/* line where that line marks the case,
+// and each issue the text links to through the project's issue link
+// patterns, by the link's text and URL. An input is an archive's base or
+// one of its variants. find gives its name, the first sentence of its
+// description, a perturbation's variant's being its perturbation's where
+// a registry lists the perturbation, each issue the description links to,
+// the flaws it states, and, where --test or --code is given, each of its
+// cases that matches them, with its outcome. The gaps come first, then
+// the inputs, each in the order of view's matrix: by corpus, then by
+// input, then by test.
 //
 // A case matches --test where its test is one of those given, each written
 // <name>/<lang>, and --code where its outcome records one of the codes
-// given. A known gap matches where its case matches --test and --code, its
-// gap's text links to one of the issues --issue gives, each by a link's
-// text or its URL, and every word is in its address, its outcome or its
-// gap's text. An input matches where one of its cases matches --test and
-// --code, its description links to one of the --issue issues, and every
-// word is in its name, its description or the name of a flaw it states. A
-// word is in a text where the text holds it, whatever the case of its
-// letters, with each run of white space in either read as one space. A
+// given. An input's texts are its name, its description and the names of
+// the flaws it states. A gap matches where its case matches --test and
+// --code, its text links to one of the issues --issue gives, each by a
+// link's text or its URL, and every word is in the case's address or
+// outcome, the gap's text, or one of its input's texts. An input matches
+// where one of its cases matches --test and --code, its description links
+// to one of the --issue issues, and every word is in one of its texts. So
+// an error code given as a word finds the gaps whose outcome records it,
+// and only --code finds the inputs whose cases record it. An issue and a
+// word each match whatever the case of their letters, and a word matches
+// with each run of white space, in it and in the text, read as one space.
+// A word that starts with a dash follows --, as in hypercase find -- -3. A
 // filter that isn't given asks for nothing, and one given more than once
 // asks for any of its values.
 //
-// find writes plain text: the heading known gaps, then the heading inputs,
-// each followed by its items, or by none, indented, where it has none. A
-// known gap is a line of its address and its outcome, then a line of its
-// gap's text and a line for each issue. An input is a line of its name and
-// the first sentence of its description, then a line for each issue, a
-// line of its flaws, where it states any, and a line for each case it
-// matched. The first sentence is the description up to the first full
-// stop, question mark or exclamation mark that ends it or that white space
-// follows, on one line. With --json, find writes the same items as JSON,
-// for a tool to read, with each item's archive, each case's codes, and an
-// input's kind and whole description.
+// find writes plain text: the heading gaps, then the heading inputs, each
+// followed by its items, or by none, indented, where it has none. A gap is
+// a line of its case's address and outcome, or no outcome, which says
+// where it is a closed or a misplaced gap, then a line of its text and a
+// line for each issue. An input is a line of its name and the first
+// sentence of its description, then a line for each issue, a line of its
+// flaws, where it states any, and a line for each case it matched. The
+// first sentence is the description up to the first full stop, question
+// mark or exclamation mark that ends it or that white space follows, an
+// abbreviation's among them, on one line. With --json, find writes the
+// same items as JSON, for a tool to read, with each item's archive, each
+// case's codes, and an input's kind and whole description.
 //
 // find exits 0 when it writes what it found, whether or not anything
 // matched. It exits 2 for a usage error: an unknown flag, a flag without
@@ -507,7 +514,7 @@ func run(dir string, env []string, args []string, stdout, stderr io.Writer) int 
 func newCommands(dir string, env []string) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "hypercase <command>",
-		Short: "Report and view what changed in a corpus root, find its known gaps and inputs, and strip its update-written sections",
+		Short: "Report and view what changed in a corpus root, find its gaps and inputs, and strip its update-written sections",
 	}
 	(&findCommand{dir: dir, env: env}).setup(root)
 	(&reportCommand{dir: dir, env: env}).setup(root)

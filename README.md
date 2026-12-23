@@ -47,10 +47,10 @@ are stored, not the point.
 `cmd/hypercase` is the command line a person runs over a project's corpus:
 
 - `hypercase find` answers whether a corpus root already knows about a
-  failure. It lists the known gaps and the inputs that match an error
-  code, an issue, a test or words: each known gap with its outcome, its
-  gap's text and the issues the text links to, and each input with the
-  first sentence of its description and the flaws it states. It writes
+  failure. It lists the gaps and the inputs that match an error code, an
+  issue, a test or words: each gap with its case's outcome, its text and
+  the issues the text links to, and each input with the first sentence of
+  its description and the flaws it states. It writes
   plain text, or, with `--json`, the same for a program. It reads the
   working tree, and runs no test. A project names it in its agent
   instructions, with when to run it, such as before filing an issue about

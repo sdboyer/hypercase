@@ -15,9 +15,9 @@ import (
 
 // TestFindGolden: what find finds of the code S101 in the sheets toy's
 // step 11, read from the working tree, is testdata/sheets-find.txt, and,
-// with --json, testdata/sheets-find.json: negative's known gaps, the
-// base's and its variants', each with its issue, and the inputs whose
-// parse or calc records S101, each with those cases.
+// with --json, testdata/sheets-find.json: negative's gaps, the base's and
+// its variants', each with its issue, and the inputs whose parse or calc
+// records S101, each with those cases.
 func TestFindGolden(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
@@ -52,7 +52,7 @@ func TestFindModel(t *testing.T) {
 		if a, b := found(t, got), found(t, want); a != b {
 			t.Errorf("find %s (-model's +find's):\n%s", strings.Join(tt.args, " "), diff.Lines([]byte(b), []byte(a)))
 		}
-		if len(want.KnownGaps)+len(want.Inputs) == 0 {
+		if len(want.Gaps)+len(want.Inputs) == 0 {
 			t.Errorf("find %s finds nothing in the toy, so it shows nothing of the filters", strings.Join(tt.args, " "))
 		}
 	}
@@ -73,11 +73,11 @@ func found(t *testing.T, f view.Found) string {
 func TestFindNothing(t *testing.T) {
 	t.Parallel()
 	g := toy(t)
-	if got, want := ok(t, g, "step11", "find", "--code", "S999"), "known gaps\n  none\ninputs\n  none\n"; got != want {
+	if got, want := ok(t, g, "step11", "find", "--code", "S999"), "gaps\n  none\ninputs\n  none\n"; got != want {
 		t.Errorf("find --code S999 wrote %q, want %q", got, want)
 	}
 	got := ok(t, g, "step11", "find", "--json", "--code", "S999")
-	if want := "{\n  \"root\": \"step11\",\n  \"knownGaps\": [],\n  \"inputs\": []\n}\n"; got != want {
+	if want := "{\n  \"root\": \"step11\",\n  \"gaps\": [],\n  \"inputs\": []\n}\n"; got != want {
 		t.Errorf("find --json --code S999 wrote %q, want %q", got, want)
 	}
 }
@@ -103,8 +103,8 @@ func TestFindWorkingTree(t *testing.T) {
 	if !strings.Contains(got, "  sheet/negative#parse/go: failed; codes S101\n    A negative number is valid, and evaluates to itself. "+is+"\n    issue sheets#4: https://example.com/sheets/issues/4\n") {
 		t.Errorf("find --issue sheets#4 doesn't find the gap the working tree changed:\n%s", got)
 	}
-	if got := ok(t, g, "step11", "find", "--issue", "sheets#3"); !strings.HasPrefix(got, "known gaps\n  none\n") {
-		t.Errorf("find --issue sheets#3 finds a known gap that only the commit has:\n%s", got)
+	if got := ok(t, g, "step11", "find", "--issue", "sheets#3"); !strings.HasPrefix(got, "gaps\n  none\n") {
+		t.Errorf("find --issue sheets#3 finds a gap that only the commit has:\n%s", got)
 	}
 }
 
@@ -141,9 +141,16 @@ func TestFindUsage(t *testing.T) {
 			t.Errorf("hypercase find %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(tt.args, " "), r.code, r.stdout, diff.Lines([]byte(tt.want), []byte(r.stderr)))
 		}
 	}
-	// Flags end at the first word, so a flag after it is a word too.
-	if got := ok(t, g, "step11", "find", "negative", "--code", "S101"); got != "known gaps\n  none\ninputs\n  none\n" {
+	// Flags end at the first word, so a flag after it is a word too, and
+	// a word that starts with a dash follows --.
+	if got := ok(t, g, "step11", "find", "negative", "--code", "S101"); got != "gaps\n  none\ninputs\n  none\n" {
 		t.Errorf("find negative --code S101 read --code as a flag:\n%s", got)
+	}
+	if r := hypercase(t, g, "step11", "find", "-3"); r.code != 2 || !strings.HasPrefix(r.stderr, "hypercase find: unknown shorthand flag: '3' in -3\n") {
+		t.Errorf("find -3: exit %d, stderr %q, want the usage error of an unknown flag", r.code, r.stderr)
+	}
+	if got := ok(t, g, "step11", "find", "--", "-quote"); !strings.Contains(got, "\ninputs\n  csv/open-quote: ") {
+		t.Errorf("find -- -quote doesn't find the input open-quote:\n%s", got)
 	}
 	fails(t, g, "step11", 1, []string{"find", "--root", "nope", "negative"}, "hypercase find: no registry records the corpus root step11/nope at the working tree.")
 	outside := &gittest.Repo{Dir: t.TempDir()}
@@ -162,6 +169,9 @@ func TestFirstSentence(t *testing.T) {
 		{"Is A1 negative?\tYes.", "Is A1 negative?"},
 		{"A1 is -3!\nB1 is 4.", "A1 is -3!"},
 		{"See example.com/a.b for the rule", "See example.com/a.b for the rule"},
+		// An abbreviation's full stop that white space follows ends the
+		// sentence too.
+		{"A cell, e.g. A1, that holds -3.", "A cell, e.g."},
 		{"  A1 is\n\n  a number  ", "A1 is a number"},
 		{"", ""},
 	} {
@@ -171,17 +181,21 @@ func TestFirstSentence(t *testing.T) {
 	}
 }
 
-// TestWriteFound: each part of the text find writes. A link whose text is
-// its URL shows once. An input's issues come before its flaws, a flaw a
-// perturbation gives or keeps says so, a case with no outcome says so, and
-// an input with no description shows its name alone.
+// TestWriteFound: each part of the text find writes. A closed and a
+// misplaced gap say so, and a case with no outcome says so. A link whose
+// text is its URL shows once. An input's issues come before its flaws, a
+// flaw a perturbation gives or keeps says so, and an input with no
+// description shows its name alone.
 func TestWriteFound(t *testing.T) {
 	t.Parallel()
 	issue := view.Segment{Text: "sheets#3", URL: "https://example.com/sheets/issues/3"}
 	bare := view.Segment{Text: "https://example.com/sheets/issues/4", URL: "https://example.com/sheets/issues/4"}
 	f := view.Found{
-		KnownGaps: []view.FoundGap{
+		Gaps: []view.FoundGap{
 			{Address: "sheet/negative#parse/go", Outcome: "failed; codes S101", Gap: "A negative number is valid.", Issues: []view.Segment{}},
+			{Address: "sheet/closed#calc/go", Outcome: "passed", Gap: "calc fails on closed.", Issues: []view.Segment{}, Closed: true},
+			{Address: "sheet/stopped#calc/go", Outcome: "stopped parse", Gap: "calc fails on stopped.", Issues: []view.Segment{}, Misplaced: true},
+			{Address: "sheet/wide#calc/go", Gap: "calc fails on wide.", Issues: []view.Segment{}},
 			{Address: "sheet/negative/variant/doubled#parse/go", Outcome: "failed; codes S101", Gap: "Waits on sheets#3, or https://example.com/sheets/issues/4.", Issues: []view.Segment{issue, bare}, Shared: true},
 		},
 		Inputs: []view.FoundInput{
@@ -196,9 +210,15 @@ func TestWriteFound(t *testing.T) {
 	if err := writeFound(&b, f); err != nil {
 		t.Fatal(err)
 	}
-	want := `known gaps
+	want := `gaps
   sheet/negative#parse/go: failed; codes S101
     A negative number is valid.
+  sheet/closed#calc/go: passed, a closed gap
+    calc fails on closed.
+  sheet/stopped#calc/go: stopped parse, a misplaced gap
+    calc fails on stopped.
+  sheet/wide#calc/go: no outcome
+    calc fails on wide.
   sheet/negative/variant/doubled#parse/go: failed; codes S101
     the base's variant/* line: Waits on sheets#3, or https://example.com/sheets/issues/4.
     issue sheets#3: https://example.com/sheets/issues/3

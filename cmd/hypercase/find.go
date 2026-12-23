@@ -26,14 +26,14 @@ type findCommand struct {
 func (fc *findCommand) setup(parent *cobra.Command) {
 	cmd := &cobra.Command{
 		Use:   "find [--root dir] [--code code]... [--issue ref]... [--test name/lang]... [--json] [word...]",
-		Short: "List the known gaps and inputs of a corpus root that match codes, issues, tests or words",
+		Short: "List the gaps and inputs of a corpus root that match codes, issues, tests or words",
 		Args:  fc.args,
 		RunE:  fc.run,
 	}
 	parent.AddCommand(cmd)
 	cmd.Flags().Var(&fc.root, "root", "the corpus root, at `dir` relative to the current directory")
 	cmd.Flags().StringArrayVar(&fc.codes, "code", nil, "find what has a case whose outcome records `code` among its codes; given again, either code")
-	cmd.Flags().StringArrayVar(&fc.issues, "issue", nil, "find the known gaps whose text, and the inputs whose description, link to the issue `ref`, by the link's text or URL; given again, either issue")
+	cmd.Flags().StringArrayVar(&fc.issues, "issue", nil, "find the gaps whose text, and the inputs whose description, link to the issue `ref`, by the link's text or URL; given again, either issue")
 	cmd.Flags().StringArrayVar(&fc.test, "test", nil, "find what has a case of the test `name/lang`, by its name and the language of the hypercase that ran it; given again, either test")
 	cmd.Flags().VarPF(&fc.asJSON, "json", "", "write what it finds as JSON instead of text").NoOptDefVal = "true"
 }
@@ -106,11 +106,12 @@ func writeFoundJSON(w io.Writer, f view.Found) error {
 	return err
 }
 
-// writeFound writes what find found as plain text: the heading known gaps,
-// then the heading inputs, each followed by its items, or by none where it
-// has no item. A known gap is a line of its address and its outcome, then a
-// line of its gap's text, which names the base's variant/* line where that
-// is the line, then a line for each issue the text links to. An input is a
+// writeFound writes what find found as plain text: the heading gaps, then
+// the heading inputs, each followed by its items, or by none where it has
+// no item. A gap is a line of its case's address and outcome, or no
+// outcome, marked where it is a closed or a misplaced gap, then a line of
+// its text, which names the base's variant/* line where that is the line,
+// then a line for each issue the text links to. An input is a
 // line of its name and the first sentence of its description, then a line
 // for each issue the description links to, a line of the flaws it states,
 // where it states any, and a line for each of its cases that find matched,
@@ -126,12 +127,19 @@ func writeFound(w io.Writer, f view.Found) error {
 			}
 		}
 	}
-	bw.WriteString("known gaps\n")
-	if len(f.KnownGaps) == 0 {
+	bw.WriteString("gaps\n")
+	if len(f.Gaps) == 0 {
 		bw.WriteString("  none\n")
 	}
-	for _, g := range f.KnownGaps {
-		bw.WriteString("  " + g.Address + ": " + g.Outcome + "\n")
+	for _, g := range f.Gaps {
+		line := "  " + g.Address + ": " + outcomeOrNone(g.Outcome)
+		switch {
+		case g.Closed:
+			line += ", a closed gap"
+		case g.Misplaced:
+			line += ", a misplaced gap"
+		}
+		bw.WriteString(line + "\n")
 		gap := g.Gap
 		if g.Shared {
 			gap = "the base's variant/* line: " + gap
@@ -161,14 +169,19 @@ func writeFound(w io.Writer, f view.Found) error {
 			bw.WriteString("    flaws: " + strings.Join(flaws, ", ") + "\n")
 		}
 		for _, c := range in.Cases {
-			outcome := c.Outcome
-			if outcome == "" {
-				outcome = "no outcome"
-			}
-			bw.WriteString("    " + c.Test + ": " + outcome + "\n")
+			bw.WriteString("    " + c.Test + ": " + outcomeOrNone(c.Outcome) + "\n")
 		}
 	}
 	return bw.Flush()
+}
+
+// outcomeOrNone is a case's outcome on one line, or no outcome for a case
+// that has none.
+func outcomeOrNone(outcome string) string {
+	if outcome == "" {
+		return "no outcome"
+	}
+	return outcome
 }
 
 // firstSentence returns the first sentence of a description, on one line:

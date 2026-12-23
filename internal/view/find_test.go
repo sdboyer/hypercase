@@ -15,10 +15,11 @@ import (
 // twice, and its hand-written variant doubled's parse is one too, marked
 // by the base's variant/* line. twice's variant cycle states circular, and
 // its description links sheets#7; looped's variant of twice states it as
-// given. stray's parse records S101, and its calc no code. closed has a
-// gap on a case whose test passed, stopped one on a case where converting
-// stopped, and wide one on a case that doesn't exist: none of them is a
-// known gap.
+// given, and spill's variant of twice is of a perturbation no registry
+// lists. stray's parse records S101, and its calc no code. closed has a
+// gap on a case whose test passed, a closed gap, stopped one on a case
+// where converting stopped, a misplaced gap, and wide one on a case that
+// doesn't exist. Each of those three links sheets#3.
 func findModel() *Model {
 	link := func(n string) Segment {
 		return Segment{Text: "sheets#" + n, URL: "https://example.com/sheets/issues/" + n}
@@ -74,18 +75,20 @@ func findModel() *Model {
 				cycle,
 				row("sheet/twice/perturbation/looped/go", PerturbationVariant, "", []Stated{{Name: "circular", How: "given"}},
 					kase("sheet/twice/perturbation/looped/go", "calc", "passed; codes S201; reads circular", "S201")),
+				row("sheet/twice/perturbation/spill/go", PerturbationVariant, "", []Stated{},
+					kase("sheet/twice/perturbation/spill/go", "calc", "passed")),
 				row("sheet/wide", Base, "A gap on no case.", []Stated{}, absent),
 			},
 		}},
 	}
 }
 
-// foundOutline is what Find found, as lines a test compares: each known
-// gap's address, then each input's name, with the tests of the cases it
-// lists after it.
+// foundOutline is what Find found, as lines a test compares: each gap's
+// address, then each input's name, with the tests of the cases it lists
+// after it.
 func foundOutline(f Found) []string {
 	out := []string{}
-	for _, g := range f.KnownGaps {
+	for _, g := range f.Gaps {
 		out = append(out, "gap "+g.Address)
 	}
 	for _, in := range f.Inputs {
@@ -100,12 +103,11 @@ func foundOutline(f Found) []string {
 
 // TestFindQueries: what Find finds for each kind of filter, alone and
 // together. Repeats of a filter ask for any of them, and filters of
-// different kinds for all. A known gap is found only where a gap marks a
-// case the run runs and judges failed: not where its test passed, where
-// converting stopped, or where the case doesn't exist. An input lists the
+// different kinds for all. Every gap is found, the closed, the misplaced
+// and the one on a case that doesn't exist among them. An input lists the
 // cases that match the tests and codes, where the query asks for either,
 // and is found only where one case matches both. A perturbation's variant
-// is described by its perturbation.
+// is described by its perturbation, where a registry lists it.
 func TestFindQueries(t *testing.T) {
 	t.Parallel()
 	m := findModel()
@@ -124,10 +126,11 @@ func TestFindQueries(t *testing.T) {
 			"input sheet/twice/variant/cycle calc/go", "input sheet/twice/perturbation/looped/go calc/go",
 		}},
 		{"test", Query{Tests: goNames("calc")}, []string{
-			"gap sheet/negative#calc/go",
+			"gap sheet/closed#calc/go", "gap sheet/negative#calc/go", "gap sheet/stopped#calc/go", "gap sheet/wide#calc/go",
 			"input sheet/closed calc/go", "input sheet/negative calc/go", "input sheet/negative/variant/doubled calc/go",
 			"input sheet/stopped calc/go", "input sheet/stray calc/go", "input sheet/twice calc/go",
-			"input sheet/twice/variant/cycle calc/go", "input sheet/twice/perturbation/looped/go calc/go", "input sheet/wide calc/go",
+			"input sheet/twice/variant/cycle calc/go", "input sheet/twice/perturbation/looped/go calc/go",
+			"input sheet/twice/perturbation/spill/go calc/go", "input sheet/wide calc/go",
 		}},
 		// One case must match both: stray's parse records S101, and its
 		// calc records none.
@@ -135,13 +138,19 @@ func TestFindQueries(t *testing.T) {
 			"gap sheet/negative#calc/go", "input sheet/negative calc/go",
 		}},
 		{"issue by text", Query{Issues: []string{"sheets#3"}}, []string{
-			"gap sheet/negative#parse/go", "gap sheet/negative#calc/go", "gap sheet/negative/variant/doubled#parse/go",
+			"gap sheet/closed#calc/go", "gap sheet/negative#parse/go", "gap sheet/negative#calc/go",
+			"gap sheet/negative/variant/doubled#parse/go", "gap sheet/stopped#calc/go", "gap sheet/wide#calc/go",
 		}},
+		// An issue's letters match in either case, in its text and its
+		// URL.
+		{"issue in another case", Query{Issues: []string{"SHEETS#7"}}, []string{"input sheet/twice/variant/cycle"}},
+		{"URL in another case", Query{Issues: []string{"HTTPS://EXAMPLE.COM/sheets/issues/7"}}, []string{"input sheet/twice/variant/cycle"}},
 		{"issue by URL", Query{Issues: []string{"https://example.com/sheets/issues/7"}}, []string{
 			"input sheet/twice/variant/cycle",
 		}},
 		{"either issue", Query{Issues: []string{"sheets#7", "sheets#3"}}, []string{
-			"gap sheet/negative#parse/go", "gap sheet/negative#calc/go", "gap sheet/negative/variant/doubled#parse/go",
+			"gap sheet/closed#calc/go", "gap sheet/negative#parse/go", "gap sheet/negative#calc/go",
+			"gap sheet/negative/variant/doubled#parse/go", "gap sheet/stopped#calc/go", "gap sheet/wide#calc/go",
 			"input sheet/twice/variant/cycle",
 		}},
 		// A link's text is matched whole, and plain text links nothing.
@@ -159,6 +168,11 @@ func TestFindQueries(t *testing.T) {
 			"input sheet/twice/perturbation/looped/go",
 		}},
 		{"word in flaws", Query{Words: []string{"malformed"}}, []string{"input sheet/stray"}},
+		// A gap is found by its input's texts too.
+		{"word in a gap's input", Query{Words: []string{"a closed gap"}}, []string{"gap sheet/closed#calc/go", "input sheet/closed"}},
+		// A perturbation's variant whose perturbation no registry lists
+		// has no description, and is found by its name.
+		{"undeclared perturbation", Query{Words: []string{"spill"}}, []string{"input sheet/twice/perturbation/spill/go"}},
 		{"word in outcome", Query{Words: []string{"S101"}}, []string{
 			"gap sheet/negative#parse/go", "gap sheet/negative#calc/go", "gap sheet/negative/variant/doubled#parse/go",
 		}},
@@ -183,7 +197,7 @@ func TestFindQueries(t *testing.T) {
 	}
 }
 
-// TestFindItems: what Find says of each item it finds. A known gap's
+// TestFindItems: what Find says of each item it finds. A gap's
 // issues are each link of its text once, and its Shared records the base's
 // variant/* line. An input's description is its own, or its
 // perturbation's, and its issues are its description's links.
@@ -195,7 +209,7 @@ func TestFindItems(t *testing.T) {
 	got := findModel().Find(Query{Codes: []string{"S101", "S201"}, Tests: goNames("parse", "calc")})
 	want := Found{
 		Root: "sheets",
-		KnownGaps: []FoundGap{
+		Gaps: []FoundGap{
 			{Address: "sheet/negative#parse/go", Input: "sheet/negative", Test: "parse/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}},
 			{Address: "sheet/negative#calc/go", Input: "sheet/negative", Test: "calc/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}},
 			{Address: "sheet/negative/variant/doubled#parse/go", Input: "sheet/negative/variant/doubled", Test: "parse/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}, Shared: true},
@@ -225,8 +239,8 @@ func TestFindItems(t *testing.T) {
 }
 
 // TestFindNoCasesAsked: an input found by its words or its issues alone
-// lists no case, and a query that asks nothing finds every known gap and
-// every input.
+// lists no case, and a query that asks nothing finds every gap and every
+// input.
 func TestFindNoCasesAsked(t *testing.T) {
 	t.Parallel()
 	m := findModel()
@@ -239,12 +253,38 @@ func TestFindNoCasesAsked(t *testing.T) {
 	}
 	got := foundOutline(m.Find(Query{}))
 	want := []string{
-		"gap sheet/negative#parse/go", "gap sheet/negative#calc/go", "gap sheet/negative/variant/doubled#parse/go",
+		"gap sheet/closed#calc/go", "gap sheet/negative#parse/go", "gap sheet/negative#calc/go",
+		"gap sheet/negative/variant/doubled#parse/go", "gap sheet/stopped#calc/go", "gap sheet/wide#calc/go",
 		"input sheet/closed", "input sheet/negative", "input sheet/negative/variant/doubled", "input sheet/stopped",
 		"input sheet/stray", "input sheet/twice", "input sheet/twice/variant/cycle",
-		"input sheet/twice/perturbation/looped/go", "input sheet/wide",
+		"input sheet/twice/perturbation/looped/go", "input sheet/twice/perturbation/spill/go", "input sheet/wide",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Find of an empty query found\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestFindGapStates: a gap says whether it is closed or misplaced, and a
+// gap on a case that doesn't exist has no outcome and no codes.
+func TestFindGapStates(t *testing.T) {
+	t.Parallel()
+	got := findModel().Find(Query{Tests: goNames("calc"), Words: []string{"waits on sheets#3"}}).Gaps
+	type state struct {
+		address, outcome  string
+		codes             []string
+		closed, misplaced bool
+	}
+	var states []state
+	for _, g := range got {
+		states = append(states, state{g.Address, g.Outcome, g.Codes, g.Closed, g.Misplaced})
+	}
+	want := []state{
+		{"sheet/closed#calc/go", "passed", []string{}, true, false},
+		{"sheet/negative#calc/go", "failed; codes S101", []string{"S101"}, false, false},
+		{"sheet/stopped#calc/go", "stopped parse", []string{}, false, true},
+		{"sheet/wide#calc/go", "", []string{}, false, false},
+	}
+	if !reflect.DeepEqual(states, want) {
+		t.Errorf("Find found the gaps\n%+v\nwant\n%+v", states, want)
 	}
 }

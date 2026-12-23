@@ -1,4 +1,4 @@
-known gaps
+gaps
   sheet/negative#parse/go: failed; codes S101
     A negative number is valid, and evaluates to itself. Waits on sheets#3.
     issue sheets#3: https://example.com/sheets/issues/3

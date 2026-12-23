@@ -1,6 +1,6 @@
 {
   "root": "step11",
-  "knownGaps": [
+  "gaps": [
     {
       "address": "sheet/negative#parse/go",
       "input": "sheet/negative",
