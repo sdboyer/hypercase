@@ -59,5 +59,7 @@ edit and at the end of each turn. They say which seam an edit touched, and
 what to check with it. They need Go and jq. `.thresh/thresh`, run from the
 repository's root, runs the thresh `.thresh/go.mod` names. Thresh's
 `init` writes it and the hooks, and nothing else changes them: to move to
-another thresh, run that version's init,
-`go run github.com/sdboyer/thresh@<version> init`.
+another thresh, run that version's init from the repository's root,
+`go run github.com/sdboyer/thresh@<version> init`. A test in `.thresh/`
+fails where they differ from what the init of the thresh `.thresh/go.mod`
+names writes.
