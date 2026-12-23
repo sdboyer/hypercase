@@ -634,7 +634,7 @@ pub(crate) fn find_corpus_root(dir: &str, given: &str) -> Result<String, Error> 
             }
         }
     };
-    // A directory the test command skips has no registry to read.
+    // A directory hypercase skips has no registry to read.
     let data = match read {
         Some(Ok(data)) => data,
         Some(Err(err)) if !err.is_not_exist() => {

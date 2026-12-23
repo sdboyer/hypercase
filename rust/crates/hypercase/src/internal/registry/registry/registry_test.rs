@@ -175,9 +175,19 @@ fn test_parse() {
         "a registry without checks"
     );
 
+    // The format is read alone, first: a registry of another format is a
+    // FormatError though it gives its corpus root another type, as another
+    // format may, and one with no format is refused as having none.
     for (data, want) in [
         (OLDER_DATA.to_owned(), 1),
         (format!(r#"{{"format": {}}}"#, FORMAT + 1), FORMAT + 1),
+        (
+            format!(
+                r#"{{"format": {}, "corpusRoot": {{"go": "."}}}}"#,
+                FORMAT + 1
+            ),
+            FORMAT + 1,
+        ),
     ] {
         let err = parse(data.as_bytes()).expect_err("another format is refused");
         assert_eq!(
@@ -187,6 +197,14 @@ fn test_parse() {
             err
         );
     }
+    assert_eq!(
+        parse(br#"{"format": 0, "corpusRoot": {"go": "."}}"#)
+            .err()
+            .map(|e| e.to_string())
+            .as_deref(),
+        Some("it is not a registry: it holds no format version"),
+        "no format, and a corpus root of another type"
+    );
 
     for bad in [
         r#"{"format": 0}"#.to_owned(),
@@ -732,6 +750,10 @@ fn test_parse_any() {
             r#"{"format": 0}"#.to_owned(),
             "it is not a registry: it holds no format version",
         ),
+        (
+            r#"{"format": 0, "corpusRoot": {"go": "."}}"#.to_owned(),
+            "it is not a registry: it holds no format version",
+        ),
         ("[]".to_owned(), "it is not a registry"),
     ] {
         match parse_any(data.as_bytes()) {
@@ -744,14 +766,19 @@ fn test_parse_any() {
         }
     }
     // A format outside those ParseAny reads is a FormatError, whatever
-    // else the registry has, a format one below Oldest included.
+    // else the registry has, a corpus root of another type included, and a
+    // format one below Oldest included.
     for format in [1, OLDEST - 1, FORMAT + 1] {
         let data = replace1(
             &now_data,
             &format!(r#""format": {FORMAT}"#),
             &format!(r#""format": {format}"#),
         );
-        for data in [data, format!(r#"{{"format": {format}}}"#)] {
+        for data in [
+            data,
+            format!(r#"{{"format": {format}}}"#),
+            format!(r#"{{"format": {format}, "corpusRoot": {{"go": "."}}}}"#),
+        ] {
             let err = parse_any(data.as_bytes()).expect_err("a format ParseAny doesn't read");
             assert_eq!(
                 format_error_of(&err),

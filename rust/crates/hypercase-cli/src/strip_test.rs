@@ -1543,17 +1543,17 @@ fn test_strip_root() {
     );
     same_tree(&top.path, &files);
 
-    // A registry file in a directory cargo test --workspace skips, which no
-    // run writes and no reader reads: strip doesn't take its corpus root.
+    // A registry file in a directory hypercase skips, which no run writes
+    // and no reader reads: strip doesn't take its corpus root.
     let step09_registry = strip_registry("step09", SHEETS_VAR);
     for (dir, want) in [
         (
             "target",
-            "hypercase strip: cargo test --workspace skips target: it skips each directory named target, so the current directory is no package's, and testdata/hypercase.json in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the workspace root.\n",
+            "hypercase strip: hypercase reads no registry in target: it skips each directory named target, so the current directory is no package's, and testdata/hypercase.json in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the workspace root.\n",
         ),
         (
             "testdata/p",
-            "hypercase strip: cargo test --workspace skips testdata, and testdata/p below it: it skips each directory named testdata, so the current directory is no package's, and testdata/hypercase.json in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the workspace root.\n",
+            "hypercase strip: hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata, so the current directory is no package's, and testdata/hypercase.json in it is no registry a run writes or strip reads.\nName the corpus root with --root, relative to the current directory or by an absolute path, or run strip at the workspace root.\n",
         ),
     ] {
         let registry = format!("{dir}/testdata/hypercase.json");

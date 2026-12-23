@@ -38,7 +38,7 @@ pub fn testdata(
             return Ok(Step::Continue);
         }
         if d.is_dir() {
-            if p != td && (others.contains(p) || root::is_workspace_dir(p)) {
+            if p != td && (others.contains(p) || root::is_workspace_dir(p)?) {
                 return Ok(Step::SkipDir);
             }
             return Ok(Step::Continue);

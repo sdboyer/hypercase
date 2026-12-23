@@ -130,7 +130,7 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
     let mut locs: Vec<Located> = revs.iter().map(|_| Located::default()).collect();
     let mut unread: Option<UnreadRegistry> = None;
     for i in 0..revs.len() {
-        locs[i] = locate(fss[i], &root);
+        locs[i] = locate(fss[i], &revs[i], &root)?;
         if !locs[i].ok {
             continue;
         }

@@ -1,8 +1,8 @@
 // Ported from github.com/sdboyer/hypercase/layout_test.go (160facc3).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-//! Where a run looks: the package's directory, which cargo test --workspace
-//! must look in, and the corpus root, which must lie in the package's
+//! Where a run looks: the package's directory, which hypercase must read
+//! registries in, and the corpus root, which must lie in the package's
 //! workspace. These tests have no transcripts: each fails on any error it
 //! notes.
 
@@ -10,14 +10,14 @@ mod common;
 
 use common::*;
 
-/// The refusal of a package in a directory cargo test --workspace skips,
-/// after why it skips it.
-const SKIPPED: &str = ", and the report, the view, hypercase strip and the root-package check read registries only where cargo test --workspace looks, so none of them would find the package's registry. The run writes nothing.\nMove the package to a directory cargo test --workspace looks in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.";
+/// The refusal of a package in a directory hypercase skips, after why it
+/// skips it.
+const SKIPPED: &str = ", so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing.\nMove the package to a directory hypercase reads registries in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.";
 
-/// A run refuses a package in a directory cargo test --workspace skips,
+/// A run refuses a package in a directory hypercase skips,
 /// below testdata/ or target/, since no reader finds a registry there: an
 /// update writes no registry, and a normal run fails the same way, saying
-/// which directory cargo test --workspace skips, and why. Go:
+/// which directory hypercase skips, and why. Go:
 /// TestRunSkippedPackage, whose directories whose names start with _ or .,
 /// and vendor/, are target/ here.
 #[test]
@@ -26,26 +26,23 @@ fn test_run_skipped_package() {
         for (pkg, why) in [
             (
                 "testdata/p",
-                "cargo test --workspace skips testdata, and testdata/p below it: it skips each directory named testdata",
+                "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
             ),
             (
                 "target",
-                "cargo test --workspace skips target: it skips each directory named target",
+                "hypercase reads no registry in target: it skips each directory named target",
             ),
             (
                 "a/target/p",
-                "cargo test --workspace skips a/target, and a/target/p below it: it skips each directory named target",
+                "hypercase reads no registry in a/target, or in a/target/p below it: it skips each directory named target",
             ),
             (
                 "target/v",
-                "cargo test --workspace skips target, and target/v below it: it skips each directory named target",
+                "hypercase reads no registry in target, or in target/v below it: it skips each directory named target",
             ),
         ] {
             let mut s = sandbox(&format!("TestRunSkippedPackage/{pkg}"), "basic");
-            s.write_package_tests(
-                pkg,
-                "a package with tests, in a directory cargo test --workspace skips",
-            );
+            s.write_package_tests(pkg, "a package with tests, in a directory hypercase skips");
             let want = format!("{why}{SKIPPED}");
             let before = s.snapshot();
             let r = s.run(pkg, "layout-echo", true, &[]);
@@ -58,7 +55,7 @@ fn test_run_skipped_package() {
     });
 }
 
-/// A package in a directory cargo test --workspace skips runs once its
+/// A package in a directory hypercase skips runs once its
 /// directory is a workspace of its own, as the refusal of it says, and its
 /// update writes its registry where the readers of its workspace find it.
 /// Go: TestRunPackageOwnModule.

@@ -604,8 +604,7 @@ fn named_root(s: &str) -> Result<CorpusRoot, jenny::Error> {
 /// after `it is not a registry: `, such as ``it is not a registry: unknown
 /// field `nope`, expected one of …``, where Go's is encoding/json's.
 pub fn parse(data: &[u8]) -> Result<Registry, jenny::Error> {
-    let head: AnyHead = serde_json::from_slice(data).map_err(not_a_registry)?;
-    let format = head.format;
+    let format = head_format(data)?;
     if format < 1 {
         return Err(jenny::Error::new(
             "it is not a registry: it holds no format version",
@@ -614,6 +613,7 @@ pub fn parse(data: &[u8]) -> Result<Registry, jenny::Error> {
     if format != FORMAT {
         return Err(format_error(format));
     }
+    let head: RootHead = serde_json::from_slice(data).map_err(not_a_registry)?;
     if let Some(root) = &head.corpus_root {
         named_root(root)?;
     }
@@ -1143,8 +1143,7 @@ pub const OLDEST: i64 = 16;
 /// parse's checks applies. A format older than [`OLDEST`] or newer than
 /// [`FORMAT`] is a [`FormatError`].
 pub fn parse_any(data: &[u8]) -> Result<Registry, jenny::Error> {
-    let head: AnyHead = serde_json::from_slice(data).map_err(not_a_registry)?;
-    let format = head.format;
+    let format = head_format(data)?;
     if format < 1 {
         return Err(jenny::Error::new(
             "it is not a registry: it holds no format version",
@@ -1153,6 +1152,7 @@ pub fn parse_any(data: &[u8]) -> Result<Registry, jenny::Error> {
     if !(OLDEST..=FORMAT).contains(&format) {
         return Err(format_error(format));
     }
+    let head: RootHead = serde_json::from_slice(data).map_err(not_a_registry)?;
     let Some(root) = &head.corpus_root else {
         return Err(jenny::Error::new(
             "it is not a registry: it names no corpus root",
@@ -1173,14 +1173,29 @@ pub fn parse_any(data: &[u8]) -> Result<Registry, jenny::Error> {
     Ok(r)
 }
 
-/// What [`parse`] and [`parse_any`] read of a registry first: its format,
-/// and the corpus root it names, which it names none of where the key is
-/// absent or null. Go: the anonymous struct of ParseAny's `head`, and of
-/// Parse's, which reads the format alone.
+/// What [`parse`] and [`parse_any`] read of a registry first, its format,
+/// alone: a registry of another format is a [`FormatError`] whatever its
+/// other keys are, as another format may give one of them another type.
+/// Go: the anonymous struct of ParseAny's `head`.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct FormatHead {
+    format: i64,
+}
+
+/// The format of the registry `data`, by [`FormatHead`].
+fn head_format(data: &[u8]) -> Result<i64, jenny::Error> {
+    let head: FormatHead = serde_json::from_slice(data).map_err(not_a_registry)?;
+    Ok(head.format)
+}
+
+/// What [`parse`] and [`parse_any`] read of a registry once they accept
+/// its format: the corpus root it names, which it names none of where the
+/// key is absent or null. Go: the anonymous struct of Peek, which reads
+/// the format with it.
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-struct AnyHead {
-    format: i64,
+struct RootHead {
     corpus_root: Option<String>,
 }
 

@@ -21,7 +21,7 @@ use crate::internal::root::{
     self as introot, CorpusRoot, NestedError, SkippedError, parse_corpus_root,
 };
 use crate::internal::{bytepath, diff, registry, revmap};
-use crate::toolchain::{MANIFEST, WORKSPACE};
+use crate::toolchain::{MANIFEST, ROOT, WORKSPACE};
 
 #[cfg(test)]
 mod report_test;
@@ -269,7 +269,7 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
     let mut locs: [Located; 2] = Default::default();
     let mut unread: Option<UnreadRegistry> = None;
     for i in 0..2 {
-        locs[i] = locate(trees[i], &root);
+        locs[i] = locate(trees[i], &revs[i], &root)?;
         if locs[i].ok {
             match read_registries(COMMAND, &revs[i], trees[i], &locs[i]) {
                 Ok(found) => regs[i] = found,
@@ -362,7 +362,7 @@ impl Snapshot {
 /// at the last of `revs` that has a workspace there, each read from its
 /// tree in `trees`: the corpus root that the registry of the package in
 /// that directory records, or else the workspace root. A directory that
-/// the test command skips is no package's, and has no registry: one with a
+/// hypercase skips is no package's, and has no registry: one with a
 /// registry file in it is refused, as strip refuses it. A corpus root that
 /// lies inside a workspace nested in the package's is refused, by
 /// [`CorpusRoot::within`]. `cmd` names the command, in what it says. The
@@ -391,7 +391,7 @@ pub(super) fn corpus_root(
         return Ok(root);
     }
     for i in (0..revs.len()).rev() {
-        let Some(module) = find_module(trees[i], prefix) else {
+        let Some(module) = find_module(trees[i], &revs[i], prefix)? else {
             continue;
         };
         let sub = sub(trees[i], module.as_bytes())?;
@@ -456,13 +456,19 @@ pub(super) fn corpus_root(
 /// The workspace root of a directory in a tree, a slash path from the top
 /// of the repository, by [`introot::find_workspace`], from the nearest
 /// directory at or above `dir` whose path is UTF-8: a tree states no other
-/// path, so no directory whose path isn't is a workspace root. Go:
-/// root.FindModule, whose fs.Stat refuses a path that isn't UTF-8.
-fn find_module(tree: &dyn Fs, dir: &[u8]) -> Option<String> {
+/// path, so no directory whose path isn't is a workspace root. Its error
+/// names `rev`, the revision of the tree. Go: root.FindModule, whose
+/// fs.Stat refuses a path that isn't UTF-8.
+fn find_module(tree: &dyn Fs, rev: &Rev, dir: &[u8]) -> Result<Option<String>, jenny::Error> {
     let mut d = dir.to_vec();
     loop {
         if let Ok(s) = std::str::from_utf8(&d) {
-            return introot::find_workspace(tree, s);
+            return introot::find_workspace(tree, s).map_err(|err| {
+                jenny::Error::wrap(
+                    format!("finding the {} at {}: {err}", ROOT.rust, rev.name),
+                    err,
+                )
+            });
         }
         d = bytepath::dir(&d);
     }
@@ -484,29 +490,29 @@ pub(super) struct Located {
 }
 
 /// Locates the corpus root at `p`, a slash path from the top of the
-/// repository, in `tree`: in the workspace found from it, as a test finds
-/// it. Go: locate.
-pub(super) fn locate(tree: &dyn Fs, p: &[u8]) -> Located {
+/// repository, in `tree`, the tree of `rev`: in the workspace found from
+/// it, as a test finds it. Go: locate.
+pub(super) fn locate(tree: &dyn Fs, rev: &Rev, p: &[u8]) -> Result<Located, jenny::Error> {
     let none = Located {
         path: p.to_vec(),
         ..Located::default()
     };
-    let Some(module) = find_module(tree, p) else {
-        return none;
+    let Some(module) = find_module(tree, rev, p)? else {
+        return Ok(none);
     };
     let rel = rel_to(module.as_bytes(), p);
     let Some(root) = std::str::from_utf8(&rel)
         .ok()
         .and_then(|rel| parse_corpus_root(rel).ok())
     else {
-        return none;
+        return Ok(none);
     };
-    Located {
+    Ok(Located {
         path: p.to_vec(),
         ok: true,
         module,
         root,
-    }
+    })
 }
 
 impl Located {

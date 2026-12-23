@@ -2,7 +2,7 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Where hypercase's files are in a Cargo workspace: which directory is a
-//! workspace root, which directories the test command looks in, what a
+//! workspace root, which directories hypercase reads registries in, what a
 //! corpus root is, and the paths of the files under a package's directory
 //! and under a corpus root. Each is defined here once, and every reader
 //! and writer of those files uses it. A path it gives is a slash path from

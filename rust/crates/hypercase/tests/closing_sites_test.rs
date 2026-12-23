@@ -3001,8 +3001,8 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{err}, and the report, the view, hypercase strip and the root-package check read registries only where cargo test --workspace looks, so none of them would find the package's registry. The run writes nothing. Move the package to a directory cargo test --workspace looks in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.",
-                "a package in a directory cargo test --workspace skips",
+                "{err}, so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing. Move the package to a directory hypercase reads registries in, or make its directory a workspace of its own, with a workspace table in its Cargo.toml.",
+                "a package in a directory hypercase skips",
             ),
             (
                 "error",

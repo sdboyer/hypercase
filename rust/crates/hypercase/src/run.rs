@@ -81,13 +81,12 @@ use crate::{Registration, RunResult, records};
 ///
 /// The package's registry is `testdata/hypercase.json` in its directory,
 /// and the report, the view, hypercase strip and the root-package check
-/// look for one only in a package
-/// [`TEST_COMMAND`](crate::toolchain::TEST_COMMAND) looks in. So it
-/// refuses, and writes nothing for, a package in a directory the command
-/// skips: in or below a directory that
-/// [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names, inside the
-/// package's workspace. It refuses a corpus root inside a workspace nested
-/// in the package's too, as [`root`](crate::root()) says.
+/// skip some directories when they look for one. So it refuses, and writes
+/// nothing for, a package in a directory they skip: in or below a
+/// directory that [`IGNORED_DIRS`](crate::toolchain::IGNORED_DIRS) names,
+/// inside the package's workspace. It refuses a corpus root inside a
+/// workspace nested in the package's too, as [`root`](crate::root())
+/// says.
 pub fn main(registration: impl FnOnce() -> Registration) -> ! {
     #[cfg(feature = "testkit")]
     crate::testkit::init();
@@ -480,8 +479,8 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
         Ok(p) => p,
         Err(err) => {
             t.error(format_args!(
-                "{err}, and the report, the view, hypercase strip and the root-package check read registries only where {} looks, so none of them would find the package's registry. The run writes nothing.\nMove the package to a directory {} looks in, or make its directory {}.",
-                TEST_COMMAND.rust, TEST_COMMAND.rust, OWN_ROOT.rust
+                "{err}, so none of the report, the view, hypercase strip and the root-package check would find the package's registry. The run writes nothing.\nMove the package to a directory hypercase reads registries in, or make its directory {}.",
+                OWN_ROOT.rust
             ));
             return None;
         }

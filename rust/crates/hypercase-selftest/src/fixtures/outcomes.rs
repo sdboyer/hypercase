@@ -347,7 +347,7 @@ pub fn path_mutating_check() -> Check {
 
 /// Lists what a page made of evaluate's cases that ran shows. It leaves out
 /// each case a gap marks, and each case built through a converter's
-/// case a gap marks: the line marks the converter's case, and the
+/// case a gap marks: the gap marks the converter's case, and the
 /// converter's product still reaches the cases past it, which may be built
 /// on what the gap says is wrong. Go: pageCheck.
 pub fn page_check() -> Check {

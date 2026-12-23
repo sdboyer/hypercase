@@ -45,11 +45,13 @@ fn test_workspace() {
         "rel"
     );
     let ab = dir.join("a/b");
+    let (top, ab) = (
+        is_workspace_dir(dir.path()).expect("the workspace root's manifest read"),
+        is_workspace_dir(&ab).expect("no manifest to read"),
+    );
     assert!(
-        is_workspace_dir(dir.path()) && !is_workspace_dir(&ab),
-        "is_workspace_dir: got {} for the workspace root and {} for a directory whose Cargo.toml is a directory; want true and false",
-        is_workspace_dir(dir.path()),
-        is_workspace_dir(&ab)
+        top && !ab,
+        "is_workspace_dir: got {top} for the workspace root and {ab} for a directory whose Cargo.toml is a directory; want true and false"
     );
 }
 
@@ -177,7 +179,7 @@ fn test_find_workspace() {
         ("top/loose", "."),
     ] {
         assert_eq!(
-            find_workspace(&fsys, dir).as_deref(),
+            find_workspace(&fsys, dir).expect("no error").as_deref(),
             Some(want),
             "find_workspace({dir})"
         );
@@ -185,24 +187,94 @@ fn test_find_workspace() {
     files.retain(|(p, _)| *p != "Cargo.toml");
     let fsys = map_fs(&files);
     assert_eq!(
-        find_workspace(&fsys, "a/b/c"),
+        find_workspace(&fsys, "a/b/c").expect("no error"),
         None,
         "find_workspace with no Cargo.toml above"
     );
     // With no workspace table above, the nearest manifest is the root.
     assert_eq!(
-        find_workspace(&fsys, "a/p/src").as_deref(),
+        find_workspace(&fsys, "a/p/src")
+            .expect("no error")
+            .as_deref(),
         Some("a/p"),
         "find_workspace with only a package's manifest above"
     );
 }
 
-/// The package directories are where the test command looks, whether or
-/// not they have manifests, and nowhere else: not below a directory named
+/// A tree whose files named in `unreadable` exist, by `stat`, and can't be
+/// read.
+struct Unreadable {
+    fsys: MapFs,
+    unreadable: &'static [&'static str],
+}
+
+impl jenny::fs::Fs for Unreadable {
+    fn read_file(&self, path: &str) -> Result<Vec<u8>, jenny::Error> {
+        if self.unreadable.contains(&path) {
+            return Err(jenny::fs::PathError::new(
+                "open",
+                path,
+                jenny::Error::new("permission denied"),
+            )
+            .into());
+        }
+        self.fsys.read_file(path)
+    }
+
+    fn read_dir(&self, path: &str) -> Result<Vec<jenny::fs::DirEntry>, jenny::Error> {
+        self.fsys.read_dir(path)
+    }
+
+    fn stat(&self, path: &str) -> Result<jenny::fs::FileInfo, jenny::Error> {
+        self.fsys.stat(path)
+    }
+}
+
+/// A manifest that exists and can't be read is an error for each reader
+/// that asks whether its directory is a workspace's root, not a directory
+/// that is none: packages, package_of and within fail with it, where taking
+/// it for no workspace would make a package of a nested workspace's
+/// directory and find the corpus root in the outer workspace. Go has no
+/// such error, as IsModule reads no go.mod.
+#[test]
+fn test_unreadable_manifest() {
+    let fsys = Unreadable {
+        fsys: map_fs(&[
+            ("Cargo.toml", WORKSPACE),
+            ("a/n/Cargo.toml", WORKSPACE),
+            ("a/n/d/x.txt", ""),
+        ]),
+        unreadable: &["a/n/Cargo.toml"],
+    };
+    let want = "open a/n/Cargo.toml: permission denied";
+    let (pkgs, err) = packages(&fsys);
+    assert_eq!(
+        (
+            pkgs.iter().map(|p| p.dir().to_owned()).collect::<Vec<_>>(),
+            err.map(|e| e.to_string())
+        ),
+        (vec![".".to_owned(), "a".to_owned()], Some(want.to_owned())),
+        "packages"
+    );
+    assert_eq!(
+        package_of(&fsys, "a/n/d").map_err(|e| e.to_string()),
+        Err(want.to_owned()),
+        "package_of"
+    );
+    let root = parse_corpus_root("a/n/d").expect("a corpus root");
+    assert_eq!(
+        root.within(&fsys).map_err(|e| e.to_string()),
+        Err(want.to_owned()),
+        "within"
+    );
+}
+
+/// The package directories are where hypercase reads registries, whether
+/// or not they have manifests, and nowhere else: not below a directory named
 /// testdata or target, nor in a nested workspace. A package's manifest under
 /// the workspace's is no nested workspace. package_of accepts each of them,
 /// and refuses each directory packages leaves out, saying which directory
-/// the test command skips, and why. Go: TestPackages, whose directories
+/// hypercase skips, and why. Go: TestPackages, whose directories
 /// named vendor are named target here, and whose directories whose names
 /// start with . or _, which Cargo doesn't skip, are packages here.
 #[test]
@@ -260,7 +332,7 @@ fn test_packages() {
         let se = err.find::<SkippedError>();
         assert!(
             se.is_some_and(|se| se.dir == dir && se.skip == skip && se.why == why),
-            "package_of({dir}) = {err}; want it refused, as the test command skips {skip}: {why}"
+            "package_of({dir}) = {err}; want it refused, as hypercase skips {skip}: {why}"
         );
     }
     for bad in ["", "/a", "a/", "../a"] {
@@ -273,7 +345,7 @@ fn test_packages() {
     }
 }
 
-/// The refusal names the directory the test command skips, and the
+/// The refusal names the directory hypercase skips, and the
 /// package's, when it is below that one. Go: TestSkippedError.
 #[test]
 fn test_skipped_error() {
@@ -284,7 +356,7 @@ fn test_skipped_error() {
                 skip: "target".to_owned(),
                 why: "it skips each directory named target".to_owned(),
             },
-            "cargo test --workspace skips target: it skips each directory named target",
+            "hypercase reads no registry in target: it skips each directory named target",
         ),
         (
             SkippedError {
@@ -292,7 +364,7 @@ fn test_skipped_error() {
                 skip: "testdata".to_owned(),
                 why: "it skips each directory named testdata".to_owned(),
             },
-            "cargo test --workspace skips testdata, and testdata/p below it: it skips each directory named testdata",
+            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
         ),
     ] {
         assert_eq!(e.to_string(), want);

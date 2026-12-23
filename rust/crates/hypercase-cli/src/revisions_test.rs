@@ -155,7 +155,7 @@ fn test_nested_module() {
     );
 }
 
-/// Go: TestSkippedDirectory. A directory cargo test --workspace skips is
+/// Go: TestSkippedDirectory. A directory hypercase skips is
 /// no package's, so a registry file there is none the report reads. Run
 /// there, it refuses it, saying why, as strip does. With no registry file
 /// there, the report shows the workspace-root corpus, as from any directory
@@ -178,11 +178,11 @@ fn test_skipped_directory() {
     for (dir, skips) in [
         (
             "target",
-            "cargo test --workspace skips target: it skips each directory named target",
+            "hypercase reads no registry in target: it skips each directory named target",
         ),
         (
             "testdata/p",
-            "cargo test --workspace skips testdata, and testdata/p below it: it skips each directory named testdata",
+            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
         ),
     ] {
         let refused = format!(

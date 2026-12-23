@@ -1355,7 +1355,7 @@ fn test_view_work_tree_name_not_utf8() {
 }
 
 /// The view refuses, as the report does, a registry file in a directory
-/// cargo test --workspace skips, run there; a registry whose corpus root
+/// hypercase skips, run there; a registry whose corpus root
 /// lies inside a workspace nested in its package's, run in that package;
 /// and a registry whose corpus root is no slash path relative to the
 /// workspace root. Go: the view's halves of TestSkippedDirectory,
@@ -1395,11 +1395,11 @@ fn test_view_layout_refusals() {
     for (dir, skips) in [
         (
             "target",
-            "cargo test --workspace skips target: it skips each directory named target",
+            "hypercase reads no registry in target: it skips each directory named target",
         ),
         (
             "testdata/p",
-            "cargo test --workspace skips testdata, and testdata/p below it: it skips each directory named testdata",
+            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
         ),
     ] {
         assert_eq!(

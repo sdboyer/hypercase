@@ -106,10 +106,12 @@ pub const TEST_SOURCE: Fact = Fact {
     rust: ".rs",
 };
 
-/// The names of the directories that [`TEST_COMMAND`], run at the root,
-/// skips, beside nested workspaces: no package is in one or below one, so
-/// none has a registry there. Go's are the directories go test ./...
-/// skips.
+/// The names of the directories that hypercase skips, beside nested
+/// workspaces, when it looks for packages under the root: no package is in
+/// one or below one, so none has a registry there. Go's are the
+/// directories go test ./... skips. cargo test --workspace runs a member
+/// wherever it is, so Rust's are the directories of hypercase's own files
+/// and of Cargo's build output.
 pub const IGNORED_DIRS: ListFact = ListFact {
     go: &["testdata", "vendor"],
     rust: &["testdata", "target"],
@@ -132,8 +134,8 @@ pub const NESTED_WHY: Fact = Fact {
 };
 
 /// What a directory below the root needs to be the root of its own, so
-/// that [`TEST_COMMAND`] looks in it when run there, as a refusal of a
-/// package in a directory the command skips tells a person. No transcript
+/// that a package in it is no longer below a directory that the readers of
+/// registries skip, as a refusal of such a package tells a person. No transcript
 /// of Go's names it.
 pub const OWN_ROOT: Fact = Fact {
     go: "a module of its own, with a go.mod",
