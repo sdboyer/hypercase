@@ -19,6 +19,8 @@ fn step() -> Step {
         update_var: step11::project().update_var.as_str().to_owned(),
         read: &[
             ":(glob)step11/**/testdata/hypercase.json",
+            ":(glob)step11/**/Cargo.toml",
+            ":(glob)step11/**/tests/*.rs",
             ":(glob)step11/testdata/*/*.txtar",
             ":(glob)step11/**/testdata/checks/*",
         ],
@@ -161,10 +163,10 @@ const WARNED: &str = r#"        classifier: Some(hypercase::Classifier {
         }),
 "#;
 
-/// Go: TestCommit. A commit contains Cargo.toml, the registries, the
-/// archives and the corpus check's findings, and none of the rest of the
-/// toy: its Rust source, the Cargo.lock beside Cargo.toml, and the report's
-/// own goldens.
+/// Go: TestCommit. A commit contains Cargo.toml, the registries, their
+/// packages' Cargo.toml and tests/*.rs files, the archives and the corpus
+/// check's findings, and none of the rest of the toy: its other Rust
+/// source, the Cargo.lock beside Cargo.toml, and the report's own goldens.
 #[test]
 fn test_commit() {
     step().commit(
@@ -173,13 +175,16 @@ fn test_commit() {
             "Cargo.lock",
             "sheet/src/lib.rs",
             "internal/reporttest/src/lib.rs",
+            "step11/Cargo.toml",
             "step11/tests/corpus_test.rs",
+            "step11/cli/Cargo.toml",
+            "step11/cli/tests/corpus_test.rs",
             "step11/cli/testdata/hypercase.json",
             "step11/testdata/hypercase.json",
             "step11/testdata/checks/codes.txt",
             "step11/testdata/report.txt",
             "step11/testdata/sheet/notes.txtar",
         ],
-        "Cargo.toml\nstep11/cli/testdata/hypercase.json\nstep11/testdata/checks/codes.txt\nstep11/testdata/hypercase.json\nstep11/testdata/sheet/notes.txtar\n",
+        "Cargo.toml\nstep11/Cargo.toml\nstep11/cli/Cargo.toml\nstep11/cli/testdata/hypercase.json\nstep11/cli/tests/corpus_test.rs\nstep11/testdata/checks/codes.txt\nstep11/testdata/hypercase.json\nstep11/testdata/sheet/notes.txtar\nstep11/tests/corpus_test.rs\n",
     );
 }

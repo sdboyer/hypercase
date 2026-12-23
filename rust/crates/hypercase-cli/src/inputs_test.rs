@@ -7,7 +7,7 @@ use hypercase::internal::gittest::Repo;
 use hypercase::internal::revmap::{self, File, Range};
 use hypercase::toolchain::MANIFEST;
 
-use crate::main_test::{WORKSPACE_MANIFEST, marshal, ok, revisions};
+use crate::main_test::{WORKSPACE_MANIFEST, marshal, ok, revisions, with_tests};
 use crate::page_test::{change, holds, lacks, perturbation};
 use crate::ranks_test::product_registry;
 
@@ -341,6 +341,7 @@ fn test_input_lines() {
     let mut revs: [BTreeMap<String, String>; 2] = Default::default();
     for (i, rev) in revs.iter_mut().enumerate() {
         rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
+        with_tests(rev, ".");
         rev.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
         for (name, a) in &sheet {
             rev.insert(format!("testdata/sheet/{name}.txtar"), a[i].clone());

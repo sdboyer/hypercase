@@ -9,7 +9,9 @@ use hypercase::internal::registry::{Flaw, IssueLink, Perturbation, Registry, Typ
 use regex::Regex;
 
 use crate::fixture_test::{sheets, strings};
-use crate::main_test::{cases, marshal, module, module_registry, must_root, ok, revisions};
+use crate::main_test::{
+    cases, marshal, module, module_registry, must_root, ok, revisions, with_tests,
+};
 
 /// The part of a page from the first occurrence of `start` to the next
 /// occurrence of `end` after it. Go: section.
@@ -704,6 +706,7 @@ fn test_page_bad_link() {
         "Waits on sheets#1 and calc-lib#(2.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n",
     )]);
     files.insert("testdata/hypercase.json".to_owned(), marshal(&reg));
+    with_tests(&mut files, "pkg");
     files.insert("pkg/testdata/hypercase.json".to_owned(), marshal(&other));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);

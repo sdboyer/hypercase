@@ -488,7 +488,7 @@ pub const RULES: &[Rule] = &[
     Rule::fact(
         "testdata/transcripts/",
         toolchain::TEST_FILE,
-        "a package's tests are in the files of its tests directory, not in its _test.go files",
+        "a package's tests are its test targets' files, in its tests directory or named by its manifest, not its _test.go files",
         27,
     ),
     Rule::fact(
@@ -1067,6 +1067,23 @@ pub const RULES: &[Rule] = &[
         toolchain::UPDATE_ORDER,
         "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so the package that writes the files a cross-check compares is one whose update runs later",
         5,
+    ),
+    // How an update's packages run, which an update gives as the reason
+    // it fails on none of the registries the run refuses, and a corpus
+    // check's skip as the reason it can't read its cases yet. The rules of
+    // the hypotheses and cross-checks come first, as they match the fuller
+    // text.
+    Rule::fact(
+        "testdata/transcripts/",
+        toolchain::UPDATE_RUNS,
+        "cargo test --workspace runs the workspace's test targets one after another, where go test ./... runs packages at once, so a package whose update runs later may yet write a registry the run refuses",
+        62,
+    ),
+    Rule::fact(
+        "testdata/transcripts/",
+        toolchain::LATER_UPDATES,
+        "cargo test --workspace runs the workspace's test targets one after another, so only a package whose update runs later may yet write a registry the run refuses, where go test ./... runs packages at once and any other package's update may",
+        62,
     ),
     // The tutorial's steps. Their registries name the raw
     // input view's type, in steps 3 to 5, whose suites run over the raw

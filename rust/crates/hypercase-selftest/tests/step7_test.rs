@@ -1894,12 +1894,12 @@ fn tests_of(pkg: &str) -> String {
 }
 
 /// TestPerturbationOwnerUntested: a registry in a package with no tests/*.rs
-/// file records what no test runs, so its package owns no perturbation: the
-/// root-package check reports the perturbation as owned by no package, beside
-/// the registry no test compares, and names each package whose registry
-/// records that it owns the perturbation, so the fix restores its tests or
-/// moves the Own, and makes no second owner. No update rewrites the
-/// variant's inputs.
+/// file records what no test runs, so the run refuses it, each such
+/// registry when two packages lose their tests, and the root-package check,
+/// which would report the perturbation the registry owns as owned by no
+/// package, doesn't run. An update fails on such a registry not at all: it
+/// logs it, writes its outputs, and rewrites no variant's inputs of the
+/// perturbation, which the root package doesn't own.
 #[test]
 fn test_perturbation_owner_untested() {
     run("TestPerturbationOwnerUntested", || {
@@ -1915,25 +1915,19 @@ fn test_perturbation_owner_untested() {
         s.passes(&r);
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
+        let refused_b = untested_refusal("b/testdata/hypercase.json");
         let r = s.normal("tr-owns-looped", &[]);
-        s.fails(
-            &r,
-            &[
-                "b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections.",
-                "the perturbation upper, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes. The registry of ./b records that its package owns the perturbation, and ./b holds no tests/*.rs file, so no test runs the perturbation there.\nRestore the tests of ./b, or delete its registry and give the perturbation to hypercase.Own in another package that registers its corpus type.",
-            ],
-        );
-        s.lacks(
-            &r,
-            &["the perturbation looped, of testdata/script/, is owned by no package"],
-        );
+        s.fails(&r, &[&refused_b]);
+        s.lacks(&r, &["is owned by no package"]);
         s.edit(
             TWICE,
             "edit upper's input by hand",
             set("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n"),
         );
+        let logged_b = update_refusal(&[&format!("b/testdata/hypercase.json: {UNTESTED_WHY}")]);
         let r = s.update("tr-owns-looped", &[]);
         s.passes(&r);
+        s.contains(&r, &[&logged_b]);
         s.has_sections(
             TWICE,
             &[("perturbation/upper/in/do/out/values.txt", "A1 SEVEN\n")],
@@ -1944,20 +1938,22 @@ fn test_perturbation_owner_untested() {
         s.write_package_tests("c", "a package c over the corpus");
         let r = s.run("c", "tr-b-owns", true, &[]);
         s.passes(&r);
+        s.contains(&r, &[&logged_b]);
         s.remove(&tests_of("c"), "remove c's tests, and leave its registry");
         let r = s.normal("tr-owns-looped", &[]);
         s.fails(
             &r,
-            &["the perturbation upper, of testdata/script/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes. The registries of ./b and ./c record that their packages own the perturbation, and they hold no tests/*.rs file, so no test runs the perturbation there.\nRestore the tests of one of them and delete the others' registries, or delete all their registries and give the perturbation to hypercase.Own in another package that registers its corpus type."],
+            &[&refused_b, &untested_refusal("c/testdata/hypercase.json")],
         );
+        s.lacks(&r, &["is owned by no package"]);
         s.done();
     });
 }
 
-/// TestPerturbationListedUntested: a perturbation that only packages with
-/// no tests/*.rs file list, in their corpus types, needs no owner, as a
-/// converter that only they use doesn't: nothing beyond their registries'
-/// failures is reported.
+/// TestPerturbationListedUntested: of a perturbation that only packages
+/// with no tests/*.rs file list, in their corpus types, the run refuses
+/// those packages' registries, as it does those of packages that only use
+/// a converter, and reports nothing beyond.
 #[test]
 fn test_perturbation_listed_untested() {
     run("TestPerturbationListedUntested", || {
@@ -1975,10 +1971,7 @@ fn test_perturbation_listed_untested() {
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
         let r = s.normal("root-only", &[]);
-        s.fails(
-            &r,
-            &["b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections."],
-        );
+        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
         s.lacks(
             &r,
             &[

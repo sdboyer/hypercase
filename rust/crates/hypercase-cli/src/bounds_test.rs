@@ -10,7 +10,7 @@ use hypercase::toolchain::MANIFEST;
 use regex::Regex;
 
 use crate::inputs_test::{case_of, file_map, lines};
-use crate::main_test::{WORKSPACE_MANIFEST, marshal, module_registry, ok, revisions};
+use crate::main_test::{WORKSPACE_MANIFEST, marshal, module_registry, ok, revisions, with_tests};
 use crate::page_test::{change, holds, lacks};
 
 /// Go: TestInputBounds. The page's input lines stay within their caps, over
@@ -55,6 +55,7 @@ fn test_input_bounds() {
     let mut revs: [BTreeMap<String, String>; 2] = Default::default();
     for (i, rev) in revs.iter_mut().enumerate() {
         rev.insert(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned());
+        with_tests(rev, ".");
         rev.insert(
             "testdata/hypercase.json".to_owned(),
             marshal(&module_registry()),

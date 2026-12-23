@@ -15,7 +15,9 @@ use crate::archive::{
 };
 use crate::internal::cases::{self, Case};
 use crate::internal::gitfs::{Tree, WorkTree, trim_space};
-use crate::internal::registry::{self, FormatError, IssueLink, Registry};
+use crate::internal::registry::{
+    self, FormatError, IssueLink, Refusal, Registry, SetError, SetFailure,
+};
 use crate::internal::walk::{self, Entry, EntryError, Listing};
 use crate::internal::{osfs, revmap};
 use crate::toolchain::{RUN_HYPERCASE, WORKSPACE};
@@ -622,15 +624,11 @@ impl Fs for SubTree<'_> {
     }
 }
 
-/// Reads the registries of a revision's workspace that record the corpus
-/// root, which a snapshot is loaded from. It reads each of a format from
-/// [`registry::OLDEST`] to [`registry::FORMAT`], and refuses another, as
-/// [`unreadable`] says, for `cmd`, the command. It refuses one whose head
-/// names the corpus root, and that is of a format it doesn't read, with an
-/// [`UnreadRegistry`], but only once it has read the rest, so a registry
-/// it refuses for any other reason is refused so, whatever their order.
-/// Another corpus root's registry it leaves unread, whatever its format.
-/// Go: readRegistries, whose module is a Go module.
+/// Reads the corpus root's registries at a revision, as a
+/// [`registry::Set`] of the revision's workspace, which a snapshot is
+/// loaded from. Registries the set refuses are an [`UnreadSet`], which says
+/// why of each, as [`unreadable`] does, for `cmd`, the command. Go:
+/// readRegistries, whose module is a Go module.
 pub(super) fn read_registries(
     cmd: &str,
     rev: &Rev,
@@ -638,86 +636,107 @@ pub(super) fn read_registries(
     loc: &Located,
 ) -> Result<Vec<Found>, jenny::Error> {
     let sub = sub(tree, loc.module.as_bytes())?;
-    let (pkgs, err) = registry::find_fs(sub.as_fs());
-    if let Some(err) = err {
-        return Err(jenny::Error::wrap(
-            format!("finding the registries at {}: {err}", rev.name),
-            err,
-        ));
-    }
-    let mut out = Vec::new();
-    let mut unread: Option<UnreadRegistry> = None;
-    for pkg in pkgs {
-        let p = loc.at(&registry::path_of(&pkg));
-        let data = Fs::read_file(tree, &p).map_err(|err| {
-            jenny::Error::wrap(format!("reading {p} at {}: {err}", rev.name), err)
-        })?;
-        let head = registry::peek(&data);
-        if let Ok(h) = &head
-            && h.corpus_root != loc.root
-        {
-            continue;
+    let set = match registry::read_set(sub.as_fs(), &loc.root) {
+        Ok(set) => set,
+        Err(SetFailure::Refused(errs)) => {
+            return Err(jenny::Error::typed(UnreadSet {
+                cmd: cmd.to_owned(),
+                rev: rev.clone(),
+                loc: loc.clone(),
+                errs,
+            }));
         }
-        match (head, registry::parse_any(&data)) {
-            (Ok(_), Err(err)) if err.find::<FormatError>().is_some() => {
-                if unread.is_none() {
-                    let format = err.find::<FormatError>().expect("found above").format;
-                    unread = Some(UnreadRegistry {
-                        path: p.clone(),
-                        format,
-                        err: unreadable(cmd, &p, rev, err),
-                    });
-                }
-            }
-            // What it can't tell of its head is why it is refused.
-            (Err(perr), _) => return Err(unreadable(cmd, &p, rev, perr)),
-            (Ok(_), Err(err)) => return Err(unreadable(cmd, &p, rev, err)),
-            (Ok(_), Ok(g)) => out.push(Found {
-                path: p,
-                pkg: loc.at(pkg.dir()),
-                findings: loc.at(&pkg.findings()),
-                reg: g,
-            }),
+        Err(SetFailure::Reading(err)) => {
+            return Err(jenny::Error::wrap(
+                format!("finding the registries at {}: {err}", rev.name),
+                err,
+            ));
         }
-    }
-    if let Some(u) = unread {
-        return Err(jenny::Error::typed(u));
-    }
-    Ok(out)
-}
-
-/// A registry of the corpus root of a format this hypercase doesn't read,
-/// by its path from the top of the repository, and what the command says
-/// of it. Go: formatError.
-#[derive(Clone, Debug)]
-pub(super) struct UnreadRegistry {
-    pub(super) path: String,
-    pub(super) format: i64,
-    pub(super) err: jenny::Error,
-}
-
-impl fmt::Display for UnreadRegistry {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.err.fmt(f)
-    }
-}
-
-impl std::error::Error for UnreadRegistry {}
-
-/// What `cmd`, the command, says of a base it reads nothing at, since a
-/// registry of the corpus root there, `fe`'s, is of a format this hypercase
-/// doesn't read: that it shows no change since the base, only the corpus
-/// at head. Go: unreadBase.
-pub(super) fn unread_base(cmd: &str, fe: &UnreadRegistry, base: &Rev, head: &Rev) -> String {
-    let reads = if registry::OLDEST == registry::FORMAT {
-        format!("format {}", registry::FORMAT)
-    } else {
-        format!("formats {} to {}", registry::OLDEST, registry::FORMAT)
     };
+    Ok(set
+        .regs
+        .into_iter()
+        .map(|g| Found {
+            path: loc.at(&g.path()),
+            pkg: loc.at(g.package.dir()),
+            findings: loc.at(&g.package.findings()),
+            reg: g.registry,
+        })
+        .collect())
+}
+
+/// A revision's registries that a [`registry::Set`] of the corpus root
+/// refuses, as `cmd`, the command, read them. Go: unreadSet.
+#[derive(Clone, Debug)]
+pub(super) struct UnreadSet {
+    pub(super) cmd: String,
+    pub(super) rev: Rev,
+    pub(super) loc: Located,
+    /// The set's refusals, at least one.
+    pub(super) errs: Vec<SetError>,
+}
+
+impl UnreadSet {
+    /// The first registry the set refuses, by its path from the top of the
+    /// repository. Go: path.
+    pub(super) fn path(&self) -> String {
+        self.loc.at(&self.errs[0].path())
+    }
+}
+
+/// Go: unreadSet.Error: what [`unreadable`] says of each registry, a line
+/// each.
+impl fmt::Display for UnreadSet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let msgs: Vec<String> = self
+            .errs
+            .iter()
+            .map(|se| {
+                unreadable(&self.cmd, &self.loc.at(&se.path()), &self.rev, &se.why).to_string()
+            })
+            .collect();
+        f.write_str(&msgs.join("\n"))
+    }
+}
+
+impl std::error::Error for UnreadSet {}
+
+/// What the command says of a base whose registries a set refuses, `e`'s:
+/// why of each, and that it shows no change since the base, only the
+/// corpus at head. The base can't be changed, so it gives no fix. Go:
+/// unreadBase.
+pub(super) fn unread_base(e: &UnreadSet, head: &Rev) -> String {
+    let whats: Vec<String> = e
+        .errs
+        .iter()
+        .map(|se| refusal(&e.loc.at(&se.path()), &e.rev, &se.why))
+        .collect();
     format!(
-        "{} at {} has registry format {}, and this hypercase reads {reads}, so the {cmd} shows no change since {}, only the corpus at {}.",
-        fe.path, base.name, fe.format, base.name, head.name
+        "{}. The {} shows no change since {}, only the corpus at {}.",
+        whats.join("; "),
+        e.cmd,
+        e.rev.name,
+        head.name
     )
+}
+
+/// Why the registry at `p`, at `rev`, can't be read, for `why`, the
+/// reason [`registry::read_set`] or [`registry::peek`] gives. Go: refusal.
+fn refusal(p: &str, rev: &Rev, why: &Refusal) -> String {
+    if let Some(fe) = why.format_error() {
+        return format!(
+            "{p} at {} has registry format {}, and this hypercase reads format {}",
+            rev.name,
+            fe.format,
+            registry::FORMAT
+        );
+    }
+    match why {
+        Refusal::NoTests => format!("{p} at {} is a registry, and {why}", rev.name),
+        Refusal::Head(err) | Refusal::Parse(err) => {
+            format!("{p} at {} can't be read: {err}", rev.name)
+        }
+    }
 }
 
 /// An entry of a corpus's directory, at a revision, that [`walk::inputs`]
@@ -758,41 +777,37 @@ pub(super) fn path_join(elem: &[&str]) -> String {
     jenny::fs::join(elem)
 }
 
-/// The error of a registry that can't be read. One of a format older than
-/// [`registry::OLDEST`] gives its format and the oldest this hypercase
-/// reads, and one of a newer format than [`registry::FORMAT`] says which
-/// hypercase `cmd`, the command, reads it: a commit's, or, in the working
-/// tree, which has no commit, the one its workspace requires, each run as
-/// the command was, where it was. Go: unreadable.
-pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, err: jenny::Error) -> jenny::Error {
-    if let Some(fe) = err.find::<FormatError>() {
-        if fe.format < registry::OLDEST {
-            return jenny::Error::new(format!(
-                "{p} at {} has registry format {}, and the oldest format this hypercase reads is {}.",
-                rev.name,
-                fe.format,
-                registry::OLDEST
-            ));
+/// The error of a registry that can't be read, as [`refusal`] says. One of
+/// a newer format than [`registry::FORMAT`] says which hypercase `cmd`, the
+/// command, reads it: a commit's, or, in the working tree, which has no
+/// commit, the one its workspace requires, each run as the command was,
+/// where it was. Go: unreadable.
+pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, why: &Refusal) -> jenny::Error {
+    let err = match why {
+        Refusal::NoTests => return jenny::Error::new(format!("{}.", refusal(p, rev, why))),
+        Refusal::Head(err) | Refusal::Parse(err) => err,
+    };
+    match err.find::<FormatError>() {
+        Some(fe) if fe.format > registry::FORMAT => {
+            let advice = if rev.commit.is_empty() {
+                format!(
+                    "Run the {cmd} with the hypercase its {} requires, which reads it: run the same command as {}.",
+                    WORKSPACE.rust, RUN_HYPERCASE.rust
+                )
+            } else {
+                format!(
+                    "Run the {cmd} from {}'s hypercase, which reads it: in a checkout of {}, run the same command as {}.",
+                    rev.name, rev.name, RUN_HYPERCASE.rust
+                )
+            };
+            jenny::Error::new(format!("{}.\n{advice}", refusal(p, rev, why)))
         }
-        let advice = if rev.commit.is_empty() {
-            format!(
-                "Run the {cmd} with the hypercase its {} requires, which reads it: run the same command as {}.",
-                WORKSPACE.rust, RUN_HYPERCASE.rust
-            )
-        } else {
-            format!(
-                "Run the {cmd} from {}'s hypercase, which reads it: in a checkout of {}, run the same command as {}.",
-                rev.name, rev.name, RUN_HYPERCASE.rust
-            )
-        };
-        return jenny::Error::new(format!(
-            "{p} at {} has registry format {}, and the newest format this hypercase reads is {}.\n{advice}",
-            rev.name,
-            fe.format,
-            registry::FORMAT
-        ));
+        Some(_) => jenny::Error::new(format!("{}.", refusal(p, rev, why))),
+        None => jenny::Error::wrap(
+            format!("{p} at {} can't be read: {err}", rev.name),
+            err.clone(),
+        ),
     }
-    jenny::Error::wrap(format!("{p} at {} can't be read: {err}", rev.name), err)
 }
 
 /// Reads the corpus root at a revision, from the registries that record

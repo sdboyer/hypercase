@@ -487,9 +487,9 @@ fn test_root_check_registries() {
             &format!("b/{PACKAGE_TEST_PATH}"),
             "b's tests are deleted, and its registry left behind",
         );
-        let untested = "b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections.\nDelete it, or restore the package's tests.";
+        let untested = untested_refusal("b/testdata/hypercase.json");
         let r = s.normal("pkg-a", &[]);
-        s.fails(&r, &[untested]);
+        s.fails(&r, &[&untested]);
         // The check reads no cfg attributes, so a test file they exclude still
         // counts.
         s.write(
@@ -511,7 +511,7 @@ fn test_root_check_registries() {
         s.fails(
             &r,
             &[&format!(
-                "b/testdata/hypercase.json can't be read: it holds format {later}, and this hypercase reads format {}.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it.",
+                "b/testdata/hypercase.json can't be read: it holds format {later}, and this hypercase reads format {}, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it.",
                 registry::FORMAT
             )],
         );
@@ -603,7 +603,8 @@ fn test_root_check_required() {
 
 /// A registry that records the root-package check, in a package with no
 /// tests, records a check that no test runs, so every other package's
-/// normal run fails, naming it.
+/// normal run refuses it, as any registry of the corpus root in a package
+/// with no tests.
 #[test]
 fn test_root_check_stale() {
     run("TestRootCheckStale", || {
@@ -617,10 +618,8 @@ fn test_root_check_stale() {
             "the root package's tests are deleted, and its registry left behind",
         );
         let r = s.run("b", "pkg-b", false, &[]);
-        s.fails(
-            &r,
-            &["testdata/hypercase.json records the root-package check for the workspace-root corpus, and . holds no tests/*.rs file, so no Rust test runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to record it in that package's registry."],
-        );
+        s.fails(&r, &[&untested_refusal("testdata/hypercase.json")]);
+        s.lacks(&r, &["root-package check"]);
         s.done();
     });
 }

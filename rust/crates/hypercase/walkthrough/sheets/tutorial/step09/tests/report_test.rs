@@ -13,6 +13,8 @@ fn step() -> Step {
         update_var: tutorial::project().update_var.as_str().to_owned(),
         read: &[
             "tutorial/step09/testdata/hypercase.json",
+            "tutorial/step09/Cargo.toml",
+            ":(glob)tutorial/step09/tests/*.rs",
             ":(glob)tutorial/step09/testdata/*/*.txtar",
         ],
         packages: &["tutorial-step09"],
@@ -68,10 +70,11 @@ fn test_report() {
     step().report();
 }
 
-/// Go: TestCommit. A commit contains Cargo.toml, the registry and the
-/// archives, and none of the rest of the toy: its Rust source, the
-/// tutorial crate's and this crate's included, the Cargo.lock beside
-/// Cargo.toml, and the report's own goldens.
+/// Go: TestCommit. A commit contains Cargo.toml, the registry, its
+/// package's Cargo.toml and tests/*.rs files and the archives, and none of
+/// the rest of the toy: its other Rust source, the tutorial crate's
+/// included, the Cargo.lock beside Cargo.toml, and the report's own
+/// goldens.
 #[test]
 fn test_commit() {
     step().commit(
@@ -82,11 +85,12 @@ fn test_commit() {
             "internal/reporttest/src/lib.rs",
             "tutorial/Cargo.toml",
             "tutorial/project.rs",
+            "tutorial/step09/Cargo.toml",
             "tutorial/step09/tests/evaluate_test.rs",
             "tutorial/step09/testdata/hypercase.json",
             "tutorial/step09/testdata/report.txt",
             "tutorial/step09/testdata/sheet/negative.txtar",
         ],
-        "Cargo.toml\ntutorial/step09/testdata/hypercase.json\ntutorial/step09/testdata/sheet/negative.txtar\n",
+        "Cargo.toml\ntutorial/step09/Cargo.toml\ntutorial/step09/testdata/hypercase.json\ntutorial/step09/testdata/sheet/negative.txtar\ntutorial/step09/tests/evaluate_test.rs\n",
     );
 }

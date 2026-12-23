@@ -242,15 +242,13 @@ pub(super) fn fails<T>(r: Result<T, jenny::Error>, want: &[&str]) {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// Checks `r` is a failure whose message starts with `prefix`, which fails
-/// can't: a message naming a path from the workspace root holds that text
-/// too when it names the path absolutely. Go: begins.
+/// Fails the test unless `r` is an error whose message is `want`. Go: is.
 #[track_caller]
-pub(super) fn begins<T>(r: &Result<T, jenny::Error>, prefix: &str) {
+pub(super) fn is<T>(r: &Result<T, jenny::Error>, want: &str) {
     let msg = r.as_ref().err().map(jenny::Error::to_string);
     assert!(
-        msg.as_ref().is_some_and(|m| m.starts_with(prefix)),
-        "the error doesn't start with {prefix:?}:\n{msg:?}"
+        msg.as_deref() == Some(want),
+        "the error is:\n{msg:?}\nwant:\n{want}"
     );
 }
 

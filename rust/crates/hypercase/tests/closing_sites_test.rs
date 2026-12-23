@@ -2651,43 +2651,46 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
-        "Runner::require_root_check",
+        "Runner::refuse_set",
         &[
             (
                 "error",
-                "no registry records a root-package check for {}, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
-                "a corpus root no registry records the root-package check of",
+                "finding the workspace's registries: {}",
+                "the workspace's registries that can't be found or read, before any case runs",
+            ),
+            (
+                "log",
+                "The update fails on none of the registries the run refuses: {} The workspace's update runs packages one after another, and a later package's update may yet write some of them. The normal run after it fails on each still refused, and says how to end it: cargo test --workspace",
+                "the registries the corpus root's registry set refuses, in an update, which fails on none of them",
             ),
             (
                 "error",
-                "{} records the root-package check for {}, and {} holds no tests/*.rs file, so no Rust test runs the check, and nothing reports what no test there owns. Restore the package's tests, or register hypercase.RootPackage() in another package over it, then run {} to record it in that package's registry.",
-                "a root-package check recorded in a directory with no tests",
+                "{reg} is a registry, and {}. Delete it, or restore the package's tests.",
+                "a registry of the corpus root in a package with no tests, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} can't be read: {err}, so the run can't tell which corpus root it records, or the update that writes it. Fix the file, or delete it.",
+                "a registry whose head can't be read, so its corpus root can't be told, before any case runs",
+            ),
+            (
+                "error",
+                "{reg} can't be read: {err}. Run {} to write it.",
+                "a registry of the corpus root that the registry set refuses, before any case runs",
             ),
         ],
     ),
     (
+        "Runner::require_root_check",
+        &[(
+            "error",
+            "no registry records a root-package check for {}, so nothing reports what no test there owns. Register hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
+            "a corpus root no registry records the root-package check of",
+        )],
+    ),
+    (
         "Runner::root_check",
         &[
-            (
-                "error",
-                "reading {rel}: {}",
-                "a registry that can't be read, in the root-package check",
-            ),
-            (
-                "error",
-                "{rel} can't be read: {}. Run {} to write it.",
-                "a registry that can't be parsed, in a package with tests, in the root-package check",
-            ),
-            (
-                "error",
-                "{rel} can't be read: {}, and {} holds no tests/*.rs file, so no update writes it. Delete it.",
-                "a registry that can't be parsed, in a package with no tests, in the root-package check",
-            ),
-            (
-                "error",
-                "{rel} is a registry, and {} holds no tests/*.rs file, so no test compares it, and it still claims sections. Delete it, or restore the package's tests.",
-                "a registry with no tests beside it, in the root-package check",
-            ),
             (
                 "error",
                 "{} register the root-package check for {}. It runs once per corpus root. Register it in one package.",
@@ -2700,7 +2703,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the converter {name} is used by {}, and no package owns it, so its error is recorded nowhere.{untested} {fix}",
+                "the converter {name} is used by {}, and no package owns it, so its error is recorded nowhere. {fix}",
                 "a converter packages use and no package owns, in the root-package check",
             ),
             (
@@ -2710,7 +2713,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "the perturbation {name}, of testdata/{dir}/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes.{untested} {fix}",
+                "the perturbation {name}, of testdata/{dir}/, is owned by no package, so nothing writes its variants' inputs, or judges them against what it makes. Give it to hypercase.Own in one package that registers its corpus type.",
                 "a perturbation no package owns, in the root-package check",
             ),
             (
@@ -2955,14 +2958,14 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         "checks::run_checks",
         &[
             (
-                "error",
-                "{} can't read its cases: {} can't be read: {}. No check runs, and an update writes no findings. Run {} to write it.",
-                "a corpus check or hypothesis that can't read a registry in a package with tests",
+                "skip",
+                "{} can't read its cases yet: the run refuses registries of {}, and says why of each. The workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
+                "a corpus check or hypothesis whose corpus root's registry set is refused, in an update, which skips it",
             ),
             (
                 "error",
-                "{} can't read its cases: {} can't be read: {}, and {} holds no tests/*.rs file, so no update writes it. No check runs, and an update writes no findings. Delete {}.",
-                "a corpus check or hypothesis that can't read a registry in a package with no tests",
+                "{} can't read its cases: the run refuses registries of {}, and says why of each. No check runs, and an update writes no findings.",
+                "a corpus check or hypothesis whose corpus root's registry set the run refuses",
             ),
             (
                 "error",
@@ -3048,18 +3051,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
     ),
     (
         "run::plan",
-        &[
-            (
-                "error",
-                "finding the workspace's registries: {}",
-                "the workspace's registries that can't be found, before any case runs",
-            ),
-            (
-                "log",
-                "The root-package check for {} runs in normal runs, so it runs after the update: cargo test --workspace",
-                "when the root-package check runs, in an update",
-            ),
-        ],
+        &[(
+            "log",
+            "The root-package check for {} runs in normal runs, so it runs after the update: cargo test --workspace",
+            "when the root-package check runs, in an update",
+        )],
     ),
     (
         "perturbations::emit_variant",

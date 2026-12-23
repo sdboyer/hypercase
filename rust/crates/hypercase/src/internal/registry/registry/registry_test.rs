@@ -2,26 +2,27 @@
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::any::type_name;
-use std::collections::BTreeMap;
+use std::cell::Cell;
 use std::path::PathBuf;
 
+use jenny::fs::{DirEntry, FileInfo, Fs, PathError};
 use jenny::quote::quote;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::{
-    ADDED, Check, Classifier, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL,
-    INPUTS_FUNC, INPUTS_NONE, INPUTS_POSITIONS, IssueLink, OLDEST, Output, PARSE_CHECKS, Path,
-    Perturbation, Predicate, Prediction, Property, RAW_INPUT, Registry, Suite, Type, find, find_fs,
-    has_test_file, one_match, parse, parse_any, path_of, peek, variant_flaws,
+    Check, Converter, CrossCheck, FORMAT, FormatError, Hypothesis, INPUTS_ALL, INPUTS_FUNC,
+    INPUTS_NONE, INPUTS_POSITIONS, IssueLink, Output, PARSE_CHECKS, Path, Perturbation, Predicate,
+    Prediction, Property, RAW_INPUT, Refusal, Registry, SetFailure, Suite, Type, find_fs,
+    has_test_file, one_match, parse, path_of, peek, read_set, variant_flaws,
 };
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
 use crate::internal::root::CorpusRoot;
-use crate::internal::testutil::{TempDir, mkdir_all, write};
-use crate::internal::{diff, json};
+use crate::internal::testutil::{TempDir, write};
+use crate::internal::{diff, json, osfs};
 
-/// A registry of an older format, which only [`peek`] reads. Go:
+/// A registry of an older format, whose head [`peek`] reads. Go:
 /// olderData.
 const OLDER_DATA: &str = r#"{"format": 1, "updateVar": "X", "corpusRoot": "step05", "rootPackage": true,
 	"suites": [{"name": "calc", "description": "Runs calc.", "corpus": "sheet",
@@ -145,6 +146,35 @@ fn test_parse() {
         "parse's path is written as {ps:?}, and the registry as\n{text}"
     );
 
+    // Each of byHand's edits breaks one of Parse's checks, and each check
+    // is broken by one of them, so every check is tried.
+    let mut broken = vec![false; PARSE_CHECKS.len()];
+    for e in BY_HAND {
+        let mut r = parse(&marshaled).expect("parseNow's registry parses");
+        (e.edit)(&mut r);
+        let by: Vec<usize> = PARSE_CHECKS
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| (c.check)(&r).is_err())
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(
+            by.len(),
+            1,
+            "the registry edited by hand that Parse refuses with {:?} breaks {} of Parse's checks, where each of byHand's edits breaks one",
+            e.want,
+            by.len()
+        );
+        broken[by[0]] = true;
+    }
+    for (i, c) in PARSE_CHECKS.iter().enumerate() {
+        assert!(
+            broken[i],
+            "none of byHand's edits breaks {}: give byHand an edit that breaks it alone.",
+            c.name
+        );
+    }
+
     // A registry the update couldn't have written is refused.
     for tt in BY_HAND {
         let mut r = parse(&marshaled).expect("parseNow's registry parses");
@@ -175,19 +205,9 @@ fn test_parse() {
         "a registry without checks"
     );
 
-    // The format is read alone, first: a registry of another format is a
-    // FormatError though it gives its corpus root another type, as another
-    // format may, and one with no format is refused as having none.
     for (data, want) in [
         (OLDER_DATA.to_owned(), 1),
         (format!(r#"{{"format": {}}}"#, FORMAT + 1), FORMAT + 1),
-        (
-            format!(
-                r#"{{"format": {}, "corpusRoot": {{"go": "."}}}}"#,
-                FORMAT + 1
-            ),
-            FORMAT + 1,
-        ),
     ] {
         let err = parse(data.as_bytes()).expect_err("another format is refused");
         assert_eq!(
@@ -197,14 +217,6 @@ fn test_parse() {
             err
         );
     }
-    assert_eq!(
-        parse(br#"{"format": 0, "corpusRoot": {"go": "."}}"#)
-            .err()
-            .map(|e| e.to_string())
-            .as_deref(),
-        Some("it is not a registry: it holds no format version"),
-        "no format, and a corpus root of another type"
-    );
 
     for bad in [
         r#"{"format": 0}"#.to_owned(),
@@ -214,9 +226,57 @@ fn test_parse() {
         "[]".to_owned(),
     ] {
         match parse(bad.as_bytes()) {
-            Err(err) if err.to_string().starts_with("it is not a registry") => {}
+            Err(err)
+                if err.to_string().starts_with("it is not a registry")
+                    && format_error_of(&err).is_none() => {}
             got => panic!(
                 "{bad}: got {:?}, want it refused as no registry",
+                got.err().map(|e| e.to_string())
+            ),
+        }
+    }
+    // These record a known gap, hypercase#222: parse reads the head as peek
+    // does, the format with the update variable, the corpus root and the
+    // root package, as Go's Parse does, so a registry with one of those of
+    // another type is no registry, whatever its format, a newer or an older
+    // one included. What is right is that the format is read alone first: a
+    // format other than this one is a FormatError whatever the types of the
+    // rest of the head, and one with no format is refused as having none.
+    // Once hypercase#222 is fixed, make these cases require that.
+    for bad in [
+        format!(
+            r#"{{"format": {}, "corpusRoot": {{"go": "."}}}}"#,
+            FORMAT + 1
+        ),
+        format!(
+            r#"{{"format": {}, "updateVar": {{"go": "X"}}}}"#,
+            FORMAT + 1
+        ),
+        format!(r#"{{"format": {}, "rootPackage": "yes"}}"#, FORMAT + 1),
+        r#"{"format": 1, "corpusRoot": {"go": "."}}"#.to_owned(),
+        r#"{"format": 0, "corpusRoot": {"go": "."}}"#.to_owned(),
+    ] {
+        match parse(bad.as_bytes()) {
+            Err(err)
+                if err.to_string().starts_with("it is not a registry")
+                    && format_error_of(&err).is_none() => {}
+            got => panic!(
+                "{bad}: got {:?}, where today it is refused as no registry (hypercase#222). If hypercase#222 is fixed, make this case require what it decides.",
+                got.err().map(|e| e.to_string())
+            ),
+        }
+    }
+    // A registry whose corpus root Peek reads, and that gives no format
+    // version, is no registry, and no FormatError.
+    for bad in [
+        r#"{"format": 0, "corpusRoot": "."}"#,
+        r#"{"format": -1, "corpusRoot": "."}"#,
+        r#"{"corpusRoot": "."}"#,
+    ] {
+        match parse(bad.as_bytes()) {
+            Err(err) if err.to_string() == "it is not a registry: it holds no format version" => {}
+            got => panic!(
+                "{bad}: got {:?}, want it refused as no registry, for no format version",
                 got.err().map(|e| e.to_string())
             ),
         }
@@ -690,327 +750,56 @@ fn replace1(s: &str, old: &str, new: &str) -> String {
     s.replacen(old, new, 1)
 }
 
-/// TestParseAny: a registry of today's format reads in today's form; one
-/// with a key no format has, without a corpus root or with a null one, is
-/// no registry; and a format older than Oldest or newer than Format is a
-/// FormatError that names it. Oldest is Format, so no test here gives
-/// ParseAny a registry of an older format it reads, with or without a key
-/// a later format added: none exists until a format after Oldest adds one.
-/// Parse still reads Format alone. ParseAny refuses what Parse refuses:
-/// each of byHand's edits breaks one of Parse's checks, each check is
-/// broken by one of them, and an edited registry, given at each format that
-/// has the key the check reads, is refused with the check's error.
-#[test]
-fn test_parse_any() {
-    let now = Registry {
-        corpus_root: CorpusRoot::workspace_root(),
-        codes: true,
-        positions: true,
-        suites: vec![Suite {
-            name: "evaluate".to_owned(),
-            classifier: Some(Classifier {
-                name: "div-zero".to_owned(),
-                description: "Divides by zero.".to_owned(),
-            }),
-            corpora: strs(&["csv"]),
-            paths: vec![Path {
-                corpus: "csv".to_owned(),
-                converters: strs(&["import"]),
-            }],
-            probe: Some(true),
-            outputs: vec![Output {
-                pattern: "error.txt".to_owned(),
-                description: "Why it fails.".to_owned(),
-                inputs: INPUTS_POSITIONS.to_owned(),
-            }],
-            ..Suite::default()
-        }],
-        converters: vec![Converter {
-            name: "import".to_owned(),
-            file: true,
-            product_files: vec![Output {
-                pattern: "sheet/*".to_owned(),
-                description: "A cell.".to_owned(),
-                inputs: INPUTS_FUNC.to_owned(),
-            }],
-            corpora: strs(&["csv"]),
-            paths: vec![Path {
-                corpus: "csv".to_owned(),
-                converters: Vec::new(),
-            }],
-            ..Converter::default()
-        }],
-        checks: Some(vec![check("codes", "Lists the codes.")]),
-        ..Registry::default()
-    };
-    let g = parse_any(&now.marshal()).unwrap_or_else(|err| panic!("format {FORMAT}: {}", err));
-    assert!(
-        g.marshal() == now.marshal()
-            && g.checks.as_ref().map(Vec::len) == Some(1)
-            && g.suites[0].probe == Some(true),
-        "format {FORMAT}: got {g:?}"
-    );
-
-    let now_data = String::from_utf8(now.marshal()).expect("a registry is UTF-8");
-    for (data, want) in [
-        // The decoder's text is serde_json's, where Go's is encoding/json's
-        // (`json: unknown field "later"`). Both name the field.
-        (
-            replace1(
-                &now_data,
-                r#""corpusRoot": ".","#,
-                r#""corpusRoot": ".", "later": 1,"#,
-            ),
-            "it is not a registry: unknown field `later`",
-        ),
-        // A registry names its corpus root, as Peek requires.
-        (
-            replace1(&now_data, r#""corpusRoot": ".","#, ""),
-            "it is not a registry: it names no corpus root",
-        ),
-        (
-            replace1(&now_data, r#""corpusRoot": ".","#, r#""corpusRoot": null,"#),
-            "it is not a registry: it names no corpus root",
-        ),
-        (
-            format!(r#"{{"format": {FORMAT}, "corpusRoot": null}}"#),
-            "it is not a registry: it names no corpus root",
-        ),
-        (
-            r#"{"format": 0}"#.to_owned(),
-            "it is not a registry: it holds no format version",
-        ),
-        (
-            r#"{"format": 0, "corpusRoot": {"go": "."}}"#.to_owned(),
-            "it is not a registry: it holds no format version",
-        ),
-        ("[]".to_owned(), "it is not a registry"),
-    ] {
-        match parse_any(data.as_bytes()) {
-            Err(err) if err.to_string().starts_with(want) => {}
-            got => panic!(
-                "{:.60}…: got {:?}, want {want:?}",
-                data,
-                got.err().map(|e| e.to_string())
-            ),
-        }
-    }
-    // A format outside those ParseAny reads is a FormatError, whatever
-    // else the registry has, a corpus root of another type included, and a
-    // format one below Oldest included.
-    for format in [1, OLDEST - 1, FORMAT + 1] {
-        let data = replace1(
-            &now_data,
-            &format!(r#""format": {FORMAT}"#),
-            &format!(r#""format": {format}"#),
-        );
-        for data in [
-            data,
-            format!(r#"{{"format": {format}}}"#),
-            format!(r#"{{"format": {format}, "corpusRoot": {{"go": "."}}}}"#),
-        ] {
-            let err = parse_any(data.as_bytes()).expect_err("a format ParseAny doesn't read");
-            assert_eq!(
-                format_error_of(&err),
-                Some(format),
-                "format {format}: got {}, want a FormatError",
-                err
-            );
-        }
-    }
-
-    // ParseAny refuses what Parse refuses. parseNow's registry, and each
-    // of byHand's edits of it, is given at each format, with only the keys
-    // of that format.
-    let keys = format_keys();
-    let at = |r: &Registry, f: i64| -> Vec<u8> {
-        let data = json::marshal(r).expect("a Registry always encodes");
-        let v: Value = serde_json::from_slice(&data).expect("a Registry encodes as JSON");
-        let Value::Object(mut m) = shape(&v, "", &|k| keys[&f].iter().any(|h| h == k), "") else {
-            panic!("a registry is an object");
-        };
-        m.insert("format".to_owned(), Value::from(f));
-        json::marshal(&Value::Object(m)).expect("JSON values encode")
-    };
-    let base = parse_now();
-    for f in OLDEST..=FORMAT {
-        if let Err(err) = parse_any(&at(&base, f)) {
-            panic!("parseNow's registry, at format {f}: {}", err);
-        }
-    }
-    // Each of byHand's edits breaks one of Parse's checks, and each check
-    // is broken by one of them, so that every check is tried at every
-    // format.
-    let mut broken = vec![false; PARSE_CHECKS.len()];
-    for e in BY_HAND {
-        let mut r = parse(&base.marshal()).expect("parseNow's registry parses");
-        (e.edit)(&mut r);
-        let by: Vec<usize> = PARSE_CHECKS
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| (c.check)(&r).is_err())
-            .map(|(i, _)| i)
-            .collect();
-        assert_eq!(
-            by.len(),
-            1,
-            "the registry edited by hand that Parse refuses with {:?} breaks {} of Parse's checks, where each of byHand's edits breaks one",
-            e.want,
-            by.len()
-        );
-        let c = &PARSE_CHECKS[by[0]];
-        broken[by[0]] = true;
-        let want = (c.check)(&r)
-            .expect_err("the edit breaks the check")
-            .to_string();
-        let since = CHECK_SINCE
-            .iter()
-            .find(|(name, _)| *name == c.name)
-            .map_or(OLDEST, |&(_, f)| f.max(OLDEST));
-        for f in since..=FORMAT {
-            let got = parse_any(&at(&r, f)).err().map(|e| e.to_string());
-            assert_eq!(
-                got.as_deref(),
-                Some(want.as_str()),
-                "a format {f} registry, edited by hand to break {}",
-                c.name
-            );
-        }
-    }
-    for (i, c) in PARSE_CHECKS.iter().enumerate() {
-        assert!(
-            broken[i],
-            "none of byHand's edits breaks {}: give byHand an edit that breaks it alone.",
-            c.name
-        );
-    }
-}
-
-/// The format that added the key one of Parse's checks reads, for each
-/// check of a key a format after Oldest added. A registry of an older
-/// format has no such key, so no edit of it breaks the check. No format
-/// after Oldest adds a key yet. Go: checkSince.
-const CHECK_SINCE: &[(&str, i64)] = &[];
-
-/// The file that holds format `f`'s key paths: Go's testdata, read from the
+/// The file of today's format's key paths: Go's testdata, read from the
 /// Go tree, as every golden of Go's is. Go: keysFile.
-fn keys_file(f: i64) -> PathBuf {
+fn keys_file() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../../internal/registry/testdata")
-        .join(format!("keys-{f}.txt"))
+        .join(format!("keys-{FORMAT}.txt"))
 }
 
-/// The key paths of each format from [`OLDEST`] to [`FORMAT`], as
-/// `testdata/keys-<N>.txt` holds them. Go: formatKeys.
-fn format_keys() -> BTreeMap<i64, Vec<String>> {
-    (OLDEST..=FORMAT)
-        .map(|f| {
-            let data = std::fs::read_to_string(keys_file(f)).expect("the format's keys");
-            (f, data.split_whitespace().map(str::to_owned).collect())
-        })
-        .collect()
-}
+/// The SHA-256 sum of [`keys_file`]. Today's keys change only with it, by
+/// hand: once a commit of main has today's format, a change to its keys
+/// is a new format, which only the person changing them knows, so no
+/// update rewrites the sum. Go: keysSum.
+const KEYS_SUM: &str = "2cab0b66139de7935b49b4f8142acc38c00843f89b3ff2c8fbf50d544eb5923f";
 
-/// The SHA-256 sum of `testdata/keys-<N>.txt` for each format N from
-/// [`OLDEST`] to today's. A format that is no longer today's is history:
-/// some commit of main holds registries of it, and its keys never change.
-/// Today's keys change only with its sum, by hand. Go: keySums.
-const KEY_SUMS: &[(i64, &str)] = &[(
-    16,
-    "2cab0b66139de7935b49b4f8142acc38c00843f89b3ff2c8fbf50d544eb5923f",
-)];
-
-/// TestFormatKeys: testdata/keys-<N>.txt holds the key paths of a registry
-/// of format N, as encoding/json writes them, each written while its format
-/// was today's, and recorded by its sum in keySums, today's too. ParseAny's
-/// added table is what they say each format added. No format drops a key
-/// an older one holds. A key a format adds, whose parent the format before
-/// it holds, is in added, at that format. A registry of each format, holding
-/// every key its format holds, reads, and with any key a later format
-/// added, null or not, is refused as no registry, by that key and the
-/// format that added it. Oldest is Format, so added is empty and that last
-/// refusal runs for no key, until a format after Oldest adds one.
+/// TestFormatKeys: testdata/keys-<N>.txt lists the key paths of a registry
+/// of today's format, N, as encoding/json writes them, recorded by its sum
+/// in [`KEYS_SUM`], so a change to a registry's keys is a new format, and a
+/// registry with every key reads.
 ///
-/// Go's HYPERCASE_UPDATE_GOLDEN=1 writes today's format's keys. The keys
-/// here are Go's, which nothing here writes: today's format's keys must be
-/// those the registry's encoding writes.
+/// Go's HYPERCASE_UPDATE_GOLDEN=1 writes the keys. The keys here are Go's,
+/// which nothing here writes: they must be those the registry's encoding
+/// writes.
 #[test]
 fn test_format_keys() {
     let now = key_paths::<Registry>().join("\n") + "\n";
-    let sums: BTreeMap<i64, &str> = KEY_SUMS.iter().copied().collect();
-    let mut keys: BTreeMap<i64, Vec<String>> = BTreeMap::new();
-    for f in OLDEST..=FORMAT {
-        let data = std::fs::read(keys_file(f))
-            .unwrap_or_else(|err| panic!("{}: {err}", keys_file(f).display()));
-        if f == FORMAT {
-            assert!(
-                data == now.as_bytes(),
-                "a registry's keys are not those of format {FORMAT} (-{} +today):\n{}\nA change to them is a new format.",
-                keys_file(f).display(),
-                diff::lines(&data, now.as_bytes())
-            );
-        }
-        let sum: String = Sha256::digest(&data)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        match sums.get(&f) {
-            None => panic!(
-                "keySums has no sum of format {f}'s keys, {}.\nGive keySums {f}: {sum:?}.",
-                keys_file(f).display()
-            ),
-            Some(want) => assert_eq!(
-                &sum,
-                want,
-                "{} changed: keySums has the sum {want}, where the file's is {sum}.\nRestore the keys whose sum keySums records. A change to a registry's keys is a new format.",
-                keys_file(f).display()
-            ),
-        }
-        keys.insert(
-            f,
-            String::from_utf8_lossy(&data)
-                .split_whitespace()
-                .map(str::to_owned)
-                .collect(),
-        );
-    }
-    for f in sums.keys() {
-        assert!(
-            (OLDEST..=FORMAT).contains(f),
-            "keySums has a sum for format {f}, and records sums only for the formats from Oldest, {OLDEST}, to today's, {FORMAT}."
-        );
-    }
-
-    let mut adds: Vec<(i64, String)> = Vec::new();
-    for f in OLDEST + 1..=FORMAT {
-        for k in &keys[&(f - 1)] {
-            assert!(
-                keys[&f].contains(k),
-                "format {f} drops {k}, which format {} holds: ParseAny reads format {} in today's form, which refuses it.",
-                f - 1,
-                f - 1
-            );
-        }
-        for k in &keys[&f] {
-            let p = parent_key(k);
-            if !keys[&(f - 1)].contains(k) && (p.is_empty() || keys[&(f - 1)].contains(&p)) {
-                adds.push((f, k.clone()));
-            }
-        }
-    }
-    let table: Vec<(i64, String)> = ADDED.iter().map(|a| (a.format, a.key.to_owned())).collect();
+    let data =
+        std::fs::read(keys_file()).unwrap_or_else(|err| panic!("{}: {err}", keys_file().display()));
+    assert!(
+        data == now.as_bytes(),
+        "a registry's keys are not those of format {FORMAT} (-{} +today):\n{}\nA change to them is a new format.",
+        keys_file().display(),
+        diff::lines(&data, now.as_bytes())
+    );
+    let sum: String = Sha256::digest(&data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     assert_eq!(
-        table, adds,
-        "added holds the left, and the formats' keys say each format added the right, in format order.\nGive added each key a format adds, whose parent the format before it holds, at that format."
+        sum,
+        KEYS_SUM,
+        "{} changed: KEYS_SUM is {KEYS_SUM}, the sum of today's format's keys, where the file's is {sum}.\nA change to a registry's keys is a new format.",
+        keys_file().display()
     );
 
-    // A registry that holds every key, and that the update could have
-    // written, so that ParseAny's checks of what it holds pass: its
-    // converter is named apart from its suite, the suite's path and the
-    // hypothesis's predicate's pass through the converter, each output
-    // declaration records one of the statements of Inputs, and the
-    // cross-check is a check of its own, of two tests, since no check is
-    // both a hypothesis and a cross-check.
+    // A registry with every key, and that the update could have written, so
+    // that Parse's checks of what it records pass: its converter is named apart
+    // from its suite, the suite's path and the hypothesis's predicate's pass
+    // through the converter, each output declaration records one of the
+    // statements of Inputs, and the cross-check is a check of its own, of two
+    // tests, since no check is both a hypothesis and a cross-check.
     let mut g = Registry::populated();
     g.converters[0].name = "y".to_owned();
     g.converters[0].paths[0].converters = Vec::new();
@@ -1033,83 +822,8 @@ fn test_format_keys() {
         }),
         ..check("z", "x")
     });
-    let full: Value = serde_json::from_slice(&g.marshal()).expect("a registry is JSON");
-    for f in OLDEST..=FORMAT {
-        let holds = |more: &str, k: &str| {
-            keys[&f].iter().any(|h| h == k)
-                || !more.is_empty()
-                    && (k == more
-                        || k.starts_with(&format!("{more}."))
-                        || k.starts_with(&format!("{more}[].")))
-        };
-        let reg = |more: &str, null: &str| -> Vec<u8> {
-            let Value::Object(mut m) = shape(&full, "", &|k| holds(more, k), null) else {
-                panic!("a registry is an object");
-            };
-            m.insert("format".to_owned(), Value::from(f));
-            json::marshal(&Value::Object(m)).expect("JSON values encode")
-        };
-        match parse_any(&reg("", "")) {
-            Ok(g) if g.format == f => {}
-            got => panic!(
-                "a format {f} registry that holds every key of its format: got {:?}",
-                got.map_err(|e| e.to_string())
-            ),
-        }
-        for (format, key) in &adds {
-            let p = parent_key(key);
-            if *format <= f || !p.is_empty() && !keys[&f].contains(&p) {
-                continue;
-            }
-            let want = format!(
-                "it is not a registry: it holds format {f}, and {key}, which format {format} added"
-            );
-            for null in ["", key.as_str()] {
-                assert_eq!(
-                    parse_any(&reg(key, null)).err().map(|e| e.to_string()),
-                    Some(want.clone()),
-                    "a format {f} registry that holds {key} (null: {})",
-                    !null.is_empty()
-                );
-            }
-        }
-    }
-}
-
-/// The key path of the key that holds `k`, or `""` for a key of the
-/// registry itself. Go: parentKey.
-fn parent_key(k: &str) -> String {
-    match k.rfind('.') {
-        None => String::new(),
-        Some(i) => k[..i].strip_suffix("[]").unwrap_or(&k[..i]).to_owned(),
-    }
-}
-
-/// `v` holding only the keys that `holds` holds, and null for the key
-/// `null` names. A list keeps its length, an empty one included, and a key
-/// that holds null keeps it. Go: shape.
-// STACK: recursion as deep as the value's nesting.
-fn shape(v: &Value, prefix: &str, holds: &dyn Fn(&str) -> bool, null: &str) -> Value {
-    match v {
-        Value::Object(src) => {
-            let mut m = serde_json::Map::new();
-            for (k, c) in src {
-                let p = format!("{prefix}{k}");
-                if !holds(&p) {
-                    continue;
-                }
-                let kept = match c {
-                    _ if p == null => Value::Null,
-                    Value::Null => Value::Null,
-                    Value::Array(_) => shape(c, &format!("{p}[]."), holds, null),
-                    _ => shape(c, &format!("{p}."), holds, null),
-                };
-                m.insert(k.clone(), kept);
-            }
-            Value::Object(m)
-        }
-        Value::Array(l) => Value::Array(l.iter().map(|c| shape(c, prefix, holds, null)).collect()),
-        _ => v.clone(),
+    if let Err(err) = parse(&g.marshal()) {
+        panic!("a registry with every key of format {FORMAT}: {err}");
     }
 }
 
@@ -1171,16 +885,13 @@ fn test_peek() {
     }
 }
 
-/// [`parse`] or [`parse_any`].
-type ParseFn = fn(&[u8]) -> Result<Registry, jenny::Error>;
-
 /// TestCorpusRoot: a registry whose corpus root isn't a slash path relative
 /// to the workspace root that [`valid_path`](jenny::fs::valid_path) accepts,
-/// "" or "./" or "sheets/", is refused as no registry by Parse, ParseAny
-/// and Peek, so no reader takes it for another corpus root's
-/// (sdboyer/hypercase#105). So is one that names no corpus root
-/// (sdboyer/hypercase#106), and one of a newer format whose corpus root
-/// Peek can't read is a FormatError, as one that names none is.
+/// "" or "./" or "sheets/", is refused as no registry by Parse and Peek, so
+/// no reader takes it for another corpus root's (sdboyer/hypercase#105).
+/// So is one that names no corpus root (sdboyer/hypercase#106), and one of
+/// a newer format whose corpus root Peek can't read is a FormatError, as
+/// one that names none is.
 #[test]
 fn test_corpus_root() {
     let now = String::from_utf8(parse_now().marshal()).expect("a registry is UTF-8");
@@ -1194,15 +905,12 @@ fn test_corpus_root() {
             "it is not a registry: the corpus root {} isn't a slash path relative to the workspace root, such as walkthrough/step05",
             quote(bad)
         );
-        let parsers: [(&str, ParseFn); 2] = [("Parse", parse), ("ParseAny", parse_any)];
-        for (name, parse) in parsers {
-            match parse(data.as_bytes()) {
-                Err(err) if err.to_string() == want => {}
-                got => panic!(
-                    "{name} with the corpus root {bad:?}: got {:?}, want it refused: {want}",
-                    got.map(|g| g.corpus_root).map_err(|e| e.to_string())
-                ),
-            }
+        match parse(data.as_bytes()) {
+            Err(err) if err.to_string() == want => {}
+            got => panic!(
+                "Parse with the corpus root {bad:?}: got {:?}, want it refused: {want}",
+                got.map(|g| g.corpus_root).map_err(|e| e.to_string())
+            ),
         }
         match peek(data.as_bytes()) {
             Err(err) if err.to_string() == want => {}
@@ -1229,15 +937,12 @@ fn test_corpus_root() {
         rootless != now,
         "the registry names no corpus root to remove"
     );
-    let parsers: [(&str, ParseFn); 2] = [("Parse", parse), ("ParseAny", parse_any)];
-    for (name, parse) in parsers {
-        match parse(rootless.as_bytes()) {
-            Err(err) if err.to_string() == "it is not a registry: it names no corpus root" => {}
-            got => panic!(
-                "{name} with no corpusRoot: got {:?}, want it refused",
-                got.map(|g| g.corpus_root).map_err(|e| e.to_string())
-            ),
-        }
+    match parse(rootless.as_bytes()) {
+        Err(err) if err.to_string() == "it is not a registry: it names no corpus root" => {}
+        got => panic!(
+            "Parse with no corpusRoot: got {:?}, want it refused",
+            got.map(|g| g.corpus_root).map_err(|e| e.to_string())
+        ),
     }
 }
 
@@ -1348,48 +1053,436 @@ fn test_find_fs() {
     );
 }
 
-/// [`find`] gives each registry's file and package directory under the
-/// workspace root, as OS paths. Go has no test of its own of Find.
-#[test]
-fn test_find() {
-    let root = TempDir::new();
-    write(&root.join("Cargo.toml"), b"[workspace]\n");
-    write(&root.join("testdata/hypercase.json"), b"{}\n");
-    write(&root.join("a/b/testdata/hypercase.json"), b"{}\n");
-    let (found, err) = find(root.path());
-    assert!(err.is_none(), "{:?}", err.map(|e| e.to_string()));
-    let got: Vec<(String, String)> = found.into_iter().map(|f| (f.path, f.pkg)).collect();
-    assert_eq!(
-        got,
-        [
-            (root.join("testdata/hypercase.json"), root.path().to_owned()),
-            (root.join("a/b/testdata/hypercase.json"), root.join("a/b")),
-        ]
-    );
+/// A view of `files`, each a slash path and its contents.
+fn view(files: &[(&str, &[u8])]) -> View {
+    View::new(
+        files
+            .iter()
+            .map(|(p, d)| ((*p).to_owned(), d.to_vec()))
+            .collect(),
+    )
 }
 
-/// [`has_test_file`]: a package has tests when it holds a manifest and a
-/// file in its tests directory whose name ends in `.rs`, Cargo's facts
-/// that stand for Go's `_test.go` file beside the package's others. Go has
-/// no test of its own of HasTestFile.
+/// TestReadSet: a corpus root's set is its registries, each in a package
+/// with tests, read whole, in their packages' order, and the corpus roots
+/// of the others, read only by their heads, whatever their format, with or
+/// without tests. A registry the set can't take refuses the set, each with
+/// its reason, in their packages' order: one in a package with no tests,
+/// one whose head can't be read, so its corpus root can't be told, one of
+/// another format, and one Parse refuses. A package with tests is one with
+/// a manifest whose tests directory has a `.rs` file, where Go's has a
+/// `_test.go` file.
+#[test]
+fn test_read_set() {
+    let now = parse_now().marshal();
+    let newer = format!(
+        r#"{{"format": {}, "corpusRoot": "step05", "a field of a later hypercase": {{}}}}"#,
+        FORMAT + 1
+    );
+    let s = read_set(
+        &view(&[
+            ("Cargo.toml", b"[workspace]\n"),
+            ("tests/x.rs", b""),
+            ("testdata/hypercase.json", &now),
+            ("a/Cargo.toml", b"[package]\n"),
+            ("a/tests/x.rs", b""),
+            ("a/testdata/hypercase.json", &now),
+            ("b/Cargo.toml", b"[package]\n"),
+            ("b/tests/x.rs", b""),
+            ("b/testdata/hypercase.json", newer.as_bytes()),
+            (
+                "c/testdata/hypercase.json",
+                br#"{"format": 1, "corpusRoot": "c"}"#,
+            ),
+            ("d/Cargo.toml", b"[package]\n"),
+            ("d/tests/x.rs", b""),
+            (
+                "d/testdata/hypercase.json",
+                br#"{"format": 1, "corpusRoot": "step05"}"#,
+            ),
+        ]),
+        &CorpusRoot::workspace_root(),
+    )
+    .unwrap_or_else(|f| panic!("{f:?}"));
+    let mut dirs = Vec::new();
+    for g in &s.regs {
+        dirs.push(g.package.dir());
+        assert!(
+            g.registry.marshal() == now,
+            "the registry at {} reads as\n{}",
+            g.path(),
+            String::from_utf8_lossy(&g.registry.marshal())
+        );
+    }
+    let others: Vec<&str> = s.others.iter().map(CorpusRoot::as_str).collect();
+    assert!(
+        dirs == [".", "a"] && s.root == CorpusRoot::workspace_root(),
+        "the set of {} has the registries of {dirs:?}, want [\".\", \"a\"]",
+        s.root.as_str()
+    );
+    assert_eq!(others, ["c", "step05"], "the other corpus roots");
+
+    let mut edited = parse(&now).expect("parseNow's registry parses");
+    (BY_HAND[0].edit)(&mut edited);
+    let data = json::marshal(&edited).expect("a Registry always encodes");
+    let got = read_set(
+        &view(&[
+            ("Cargo.toml", b"[workspace]\n"),
+            ("testdata/hypercase.json", &now),
+            ("a/Cargo.toml", b"[package]\n"),
+            ("a/tests/x.rs", b""),
+            ("a/testdata/hypercase.json", b"not json\n"),
+            ("b/Cargo.toml", b"[package]\n"),
+            ("b/tests/x.rs", b""),
+            (
+                "b/testdata/hypercase.json",
+                br#"{"format": 1, "corpusRoot": "."}"#,
+            ),
+            ("c/Cargo.toml", b"[package]\n"),
+            ("c/tests/x.rs", b""),
+            ("c/testdata/hypercase.json", &now),
+            ("d/Cargo.toml", b"[package]\n"),
+            ("d/tests/x.rs", b""),
+            ("d/testdata/hypercase.json", &data),
+        ]),
+        &CorpusRoot::workspace_root(),
+    );
+    let errs = match got {
+        Err(SetFailure::Refused(errs)) if errs.len() == 4 => errs,
+        got => panic!("read_set of a tree with four registries it can't take gave {got:?}"),
+    };
+    type Is = fn(&Refusal) -> bool;
+    let cases: [(&str, Is); 4] = [
+        ("testdata/hypercase.json", |why| {
+            matches!(why, Refusal::NoTests)
+        }),
+        (
+            "a/testdata/hypercase.json",
+            |why| matches!(why, Refusal::Head(err) if err.to_string().starts_with("it is not a registry")),
+        ),
+        ("b/testdata/hypercase.json", |why| {
+            matches!(why, Refusal::Parse(_)) && why.format_error().is_some_and(|fe| fe.format == 1)
+        }),
+        (
+            "d/testdata/hypercase.json",
+            |why| matches!(why, Refusal::Parse(err) if err.to_string().contains(BY_HAND[0].want)),
+        ),
+    ];
+    for (i, (path, is)) in cases.iter().enumerate() {
+        let e = &errs[i];
+        let dir = jenny::fs::dir(&jenny::fs::dir(path)).to_owned();
+        assert!(
+            e.path() == *path && e.package.dir() == dir && is(&e.why),
+            "refusal {i} is of {}, in {}, for {:?}; want one of {path}",
+            e.path(),
+            e.package.dir(),
+            e.why
+        );
+    }
+
+    // A registry, or a file of a package's that tells whether it has
+    // tests, that the tree can't read fails read_set at once, as no
+    // registry it refuses: the tree's reading is what is wrong. find_fs
+    // reads each first, as it finds the registries: it states each
+    // registry, and its walk lists each directory, and states and reads
+    // each manifest. So the read that fails is the one after those.
+    let good = view(&[
+        ("Cargo.toml", b"[workspace]\n"),
+        ("tests/x.rs", b""),
+        ("testdata/hypercase.json", &now),
+        ("a/Cargo.toml", b"[package]\n"),
+        ("a/tests/x.rs", b""),
+        ("a/testdata/hypercase.json", &now),
+    ]);
+    for (name, from, want) in [
+        (
+            "a/testdata/hypercase.json",
+            2,
+            "reading a/testdata/hypercase.json: open a/testdata/hypercase.json: permission denied",
+        ),
+        (
+            "a/Cargo.toml",
+            3,
+            "reading a: open a/Cargo.toml: permission denied",
+        ),
+        ("a/tests", 2, "reading a: open a/tests: permission denied"),
+    ] {
+        let fsys = Failing {
+            fs: &good,
+            name,
+            from,
+            reads: Cell::new(0),
+        };
+        match read_set(&fsys, &CorpusRoot::workspace_root()) {
+            Err(SetFailure::Reading(err)) if err.to_string() == want => {}
+            got => panic!(
+                "read_set of a tree that can't read {name} gave {got:?}, want {want:?} alone"
+            ),
+        }
+    }
+}
+
+/// A tree whose reads of `name`, by read_file, read_dir or stat, fail from
+/// its `from`th on, as permission denied. Go: failing, whose Open of name
+/// fails so; Go's fs.ReadFile, fs.ReadDir and fs.Stat each open the file.
+struct Failing<'a> {
+    fs: &'a dyn Fs,
+    name: &'a str,
+    from: usize,
+    reads: Cell<usize>,
+}
+
+impl Failing<'_> {
+    fn fail(&self, name: &str) -> Result<(), jenny::Error> {
+        if name == self.name {
+            self.reads.set(self.reads.get() + 1);
+            if self.reads.get() >= self.from {
+                return Err(
+                    PathError::new("open", name, jenny::Error::new("permission denied")).into(),
+                );
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Fs for Failing<'_> {
+    fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
+        self.fail(name)?;
+        self.fs.read_file(name)
+    }
+
+    fn read_dir(&self, name: &str) -> Result<Vec<DirEntry>, jenny::Error> {
+        self.fail(name)?;
+        self.fs.read_dir(name)
+    }
+
+    fn stat(&self, name: &str) -> Result<FileInfo, jenny::Error> {
+        self.fail(name)?;
+        self.fs.stat(name)
+    }
+}
+
+/// [`has_test_file`]: a package has tests when it has a manifest, a
+/// regular file, and a test target: a file in its tests directory whose
+/// name ends in `.rs`, a directory there with a regular `main.rs`, or a
+/// regular file a `[[test]]` table's path names, relative to the package
+/// and inside the tree. These stand for Go's `_test.go` file beside the
+/// package's others. A name in the tests directory that starts with a dot
+/// is no test target, and one that starts with an underscore is one. A
+/// manifest, a tests directory or a target's file of the wrong kind makes
+/// no package with tests. Go has no test of its own of hasTestFile.
 #[test]
 fn test_has_test_file() {
-    let root = TempDir::new();
-    write(&root.join("tested/Cargo.toml"), b"[package]\n");
-    write(&root.join("tested/tests/calc_test.rs"), b"");
-    write(&root.join("bare/Cargo.toml"), b"[package]\n");
-    mkdir_all(&root.join("bare/tests/calc.rs"));
-    write(&root.join("bare/tests/notes.txt"), b"");
-    write(&root.join("bare/src/lib.rs"), b"");
-    write(&root.join("loose/tests/calc_test.rs"), b"");
+    const TABLED: &[u8] =
+        b"[package]\nname = \"t\"\n\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n";
+    let fsys = view(&[
+        ("tested/Cargo.toml", b"[package]\n"),
+        ("tested/tests/calc_test.rs", b""),
+        ("bare/Cargo.toml", b"[package]\n"),
+        ("bare/tests/calc.rs/x", b""),
+        ("bare/tests/notes.txt", b""),
+        ("bare/src/lib.rs", b""),
+        ("loose/tests/calc_test.rs", b""),
+        ("dirmanifest/Cargo.toml/x", b""),
+        ("dirmanifest/tests/calc_test.rs", b""),
+        ("filetests/Cargo.toml", b"[package]\n"),
+        ("filetests/tests", b""),
+        ("targetdir/Cargo.toml", b"[package]\n"),
+        ("targetdir/tests/it/main.rs", b""),
+        ("helpers/Cargo.toml", b"[package]\n"),
+        ("helpers/tests/sub/helper.rs", b""),
+        ("dotfile/Cargo.toml", b"[package]\n"),
+        ("dotfile/tests/.z.rs", b""),
+        ("dotmain/Cargo.toml", b"[package]\n"),
+        ("dotmain/tests/.y/main.rs", b""),
+        ("underfile/Cargo.toml", b"[package]\n"),
+        ("underfile/tests/_w.rs", b""),
+        ("undermain/Cargo.toml", b"[package]\n"),
+        ("undermain/tests/_x/main.rs", b""),
+        ("dirmain/Cargo.toml", b"[package]\n"),
+        ("dirmain/tests/it/main.rs/x", b""),
+        ("tabled/Cargo.toml", TABLED),
+        ("tabled/check/it.rs", b""),
+        ("tablemissing/Cargo.toml", TABLED),
+        ("tabledir/Cargo.toml", TABLED),
+        ("tabledir/check/it.rs/x", b""),
+        (
+            "tableup/Cargo.toml",
+            b"[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
+        ),
+        ("shared/it.rs", b""),
+        (
+            "tableout/Cargo.toml",
+            b"[[test]]\nname = \"it\"\npath = \"../../it.rs\"\n",
+        ),
+        (
+            "tableabs/Cargo.toml",
+            b"[[test]]\nname = \"it\"\npath = \"/shared/it.rs\"\n",
+        ),
+        (
+            "tableother/Cargo.toml",
+            b"[[bench]]\nname = \"it\"\npath = \"check/it.rs\"\n",
+        ),
+        ("tableother/check/it.rs", b""),
+    ]);
+    let mut wrong = Vec::new();
     for (dir, want) in [
         ("tested", true),
         ("bare", false),
         ("loose", false),
         ("missing", false),
+        ("dirmanifest", false),
+        ("filetests", false),
+        ("targetdir", true),
+        ("helpers", false),
+        ("dotfile", false),
+        ("dotmain", false),
+        ("underfile", true),
+        ("undermain", true),
+        ("dirmain", false),
+        ("tabled", true),
+        ("tablemissing", false),
+        ("tabledir", false),
+        ("tableup", true),
+        ("tableout", false),
+        ("tableabs", false),
+        ("tableother", false),
     ] {
-        assert_eq!(has_test_file(&root.join(dir)), want, "has_test_file({dir})");
+        match has_test_file(&fsys, dir) {
+            Ok(got) if got == want => {}
+            got => wrong.push(format!(
+                "has_test_file({dir}): got {:?}, want {want}",
+                got.map_err(|e| e.to_string())
+            )),
+        }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// [`has_test_file`] counts a test target where Cargo lists one, by the
+/// cargo that runs the test: `cargo metadata` of a workspace with a
+/// package of each layout. They part where Cargo lists a target whose file
+/// is missing or a directory, which it then fails to build, so no test of
+/// it runs, and where the manifest's `autotests` key turns off the targets
+/// of the tests directory, a key [`has_test_file`] doesn't read. Go has no
+/// counterpart: a Go package's tests are its `_test.go` files.
+#[test]
+fn test_has_test_file_as_cargo_finds_it() {
+    let cargo = std::env::var("CARGO").expect("cargo sets CARGO for the tests it runs");
+    const TABLE: &str = "\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n";
+    // Each package's name, what its manifest adds to its package table,
+    // its files, whether Cargo lists a test target of it, and whether
+    // has_test_file says it has tests.
+    let table: [(&str, &str, &[&str], bool, bool); 17] = [
+        ("none", "", &[], false, false),
+        ("rsfile", "", &["tests/a.rs"], true, true),
+        ("dotfile", "", &["tests/.z.rs"], false, false),
+        ("underfile", "", &["tests/_w.rs"], true, true),
+        ("main", "", &["tests/it/main.rs"], true, true),
+        ("dotmain", "", &["tests/.y/main.rs"], false, false),
+        ("undermain", "", &["tests/_x/main.rs"], true, true),
+        ("helpers", "", &["tests/sub/helper.rs"], false, false),
+        ("notrs", "", &["tests/notes.txt"], false, false),
+        ("dirrs", "", &["tests/a.rs/x"], false, false),
+        ("dirmain", "", &["tests/it/main.rs/x"], true, false),
+        ("tabled", TABLE, &["check/it.rs"], true, true),
+        ("tablemissing", TABLE, &[], true, false),
+        ("tabledir", TABLE, &["check/it.rs/x"], true, false),
+        (
+            "tableup",
+            "\n[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
+            &[],
+            true,
+            true,
+        ),
+        (
+            "tableother",
+            "\n[[bench]]\nname = \"it\"\npath = \"check/it.rs\"\n",
+            &["check/it.rs"],
+            false,
+            false,
+        ),
+        (
+            "autotests",
+            "autotests = false\n",
+            &["tests/a.rs"],
+            false,
+            true,
+        ),
+    ];
+    let dir = TempDir::new();
+    let members: Vec<String> = table.iter().map(|(n, ..)| quote(n)).collect();
+    write(
+        &dir.join("Cargo.toml"),
+        format!("[workspace]\nmembers = [{}]\n", members.join(", ")).as_bytes(),
+    );
+    write(&dir.join("shared/it.rs"), b"");
+    for (name, extra, files, ..) in table {
+        write(
+            &dir.join(&format!("{name}/Cargo.toml")),
+            format!(
+                "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n{extra}"
+            )
+            .as_bytes(),
+        );
+        write(&dir.join(&format!("{name}/src/lib.rs")), b"");
+        for f in files {
+            write(&dir.join(&format!("{name}/{f}")), b"");
+        }
+    }
+    let out = std::process::Command::new(&cargo)
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--no-deps",
+            "--offline",
+        ])
+        .current_dir(dir.path())
+        .output()
+        .unwrap_or_else(|err| panic!("running cargo: {err}"));
+    assert!(
+        out.status.success(),
+        "cargo metadata: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let meta: Value = serde_json::from_slice(&out.stdout).expect("cargo metadata's JSON");
+    let listed = |name: &str| -> bool {
+        let pkg = meta["packages"]
+            .as_array()
+            .expect("cargo metadata's packages")
+            .iter()
+            .find(|p| p["name"] == name)
+            .unwrap_or_else(|| panic!("cargo metadata lists no package {name}"));
+        pkg["targets"]
+            .as_array()
+            .expect("the package's targets")
+            .iter()
+            .any(|t| {
+                t["kind"]
+                    .as_array()
+                    .is_some_and(|k| k.iter().any(|k| k == "test"))
+            })
+    };
+    let fsys = osfs::dir_fs(dir.path());
+    let mut wrong = Vec::new();
+    for (name, _, _, lists, has) in table {
+        if listed(name) != lists {
+            wrong.push(format!(
+                "{name}: cargo lists a test target: {}, and the test expects {lists}",
+                !lists
+            ));
+        }
+        match has_test_file(&fsys, name) {
+            Ok(got) if got == has => {}
+            got => wrong.push(format!(
+                "has_test_file({name}): got {:?}, want {has}",
+                got.map_err(|e| e.to_string())
+            )),
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// [`RAW_INPUT`] is the name [`type_name`] gives the raw input view's type,

@@ -33,7 +33,7 @@ they read from the Go tree, the repository's root:
   of them.
 - `snapshot/testdata/`: an archive of the snapshot package's tests.
 - `cmd/hypercase/testdata/`: the command's reports, view page and help.
-- `internal/registry/testdata/`: the key paths of each registry format.
+- `internal/registry/testdata/`: the key paths of today's registry format.
 - `walkthrough/sheets/`: the goldens of each step of the sheets toy.
 
 No Rust test writes them. Where Rust's output differs from Go's on
@@ -113,8 +113,6 @@ Go's toy no longer has, so that its line is removed. The parts are:
   in the names of a case's sections, in gaps and addresses, and in its
   registries, format 17; and hypercase's own corpus, whose archives a Rust
   run can share with Go's only once their sections carry the language.
-- `C16`: a corpus root's registries, read once as a set, and an update
-  that a registry the set refuses doesn't fail.
 - `C17`: a corpus root's registries merged once, where two registries
   that say different things about one fact fail every reader, and an
   update logs them and fails on none. The view's model no longer has a

@@ -205,14 +205,12 @@ fn test_root_check_used_path() {
     });
 }
 
-/// A registry in a package with no tests/*.rs file owns nothing, though it
-/// still claims its sections. A test it and another package own is the
-/// other's alone, and a converter it alone owns, which the root package
-/// uses, is owned by no package, which the failure says, naming the
-/// package, or each of them when two such packages own it. Nor does such a
-/// package use a converter, so the failure never sends a person to it to
-/// own the converter, and a suite it owns of the converter's name isn't
-/// named as the converter's owner.
+/// The run refuses a registry in a package with no tests/*.rs file, though
+/// the root package uses a converter that only that registry owns, so the
+/// root-package check, which would report the converter as owned by no
+/// package, or a test the registry and another package both own, doesn't
+/// run. With two such packages, the run refuses each registry. An update
+/// fails on neither: it logs each.
 #[test]
 fn test_root_check_converter_owner_untested() {
     run("TestRootCheckConverterOwnerUntested", || {
@@ -228,60 +226,41 @@ fn test_root_check_converter_owner_untested() {
         );
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
-        let untested = "b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections.";
+        let refused_b = untested_refusal("b/testdata/hypercase.json");
         let r = s.normal("ladder-a", &[]);
-        s.fails(&r, &[untested]);
+        s.fails(&r, &[&refused_b]);
         s.lacks(&r, &["the test parse is owned by", "no registry claims"]);
 
         // The root package uses parse, which only b's registry owns.
+        let logged_b = update_refusal(&[&format!("b/testdata/hypercase.json: {UNTESTED_WHY}")]);
         let r = s.update("ladder-a-useonly", &[]);
         s.passes(&r);
+        s.contains(&r, &[&logged_b]);
         let r = s.normal("ladder-a-useonly", &[]);
-        s.fails(
+        s.fails(&r, &[&refused_b]);
+        s.lacks(
             &r,
-            &[
-                untested,
-                "the converter parse is used by ., and no package owns it, so its error is recorded nowhere. The registry of ./b records that its package owns the converter, and ./b holds no tests/*.rs file, so no test runs the converter there.\nRestore the tests of ./b, or delete its registry and own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use.",
-            ],
+            &["the converter parse is used by", "no registry claims"],
         );
-        s.lacks(&r, &["no registry claims"]);
 
         // A second package's registry owns parse too, and loses its tests.
         s.write_package_tests("c", "a package c over the corpus");
         let r = s.run("c", "ladder-b-owns", true, &[]);
         s.passes(&r);
+        s.contains(&r, &[&logged_b]);
         s.remove(&tests_of("c"), "remove c's tests, and leave its registry");
         let r = s.normal("ladder-a-useonly", &[]);
         s.fails(
             &r,
-            &["the converter parse is used by ., and no package owns it, so its error is recorded nowhere. The registries of ./b and ./c record that their packages own the converter, and they hold no tests/*.rs file, so no test runs the converter there.\nRestore the tests of one of them and delete the others' registries, or delete all their registries and own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use."],
+            &[&refused_b, &untested_refusal("c/testdata/hypercase.json")],
         );
-
-        // b uses parse in place of owning it, and loses its tests again: only
-        // c's registry owns parse, and b's use counts for nothing.
-        s.write_package_tests("b", "restore b's tests");
-        let r = s.run("b", "ladder-b", true, &[]);
-        s.passes(&r);
-        s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
-        let only = "the converter parse is used by ., and no package owns it, so its error is recorded nowhere. The registry of ./c records that its package owns the converter, and ./c holds no tests/*.rs file, so no test runs the converter there.\nRestore the tests of ./c, or delete its registry and own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use.";
-        let r = s.normal("ladder-a-useonly", &[]);
-        s.fails(&r, &[only]);
-
-        // b owns a suite named parse, and loses its tests again: the failure
-        // still names only c as the converter's owner.
-        s.write_package_tests("b", "restore b's tests");
-        let r = s.run("b", "ladder-b-suite", true, &[]);
-        s.passes(&r);
-        s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
-        let r = s.normal("ladder-a-useonly", &[]);
-        s.fails(&r, &[only]);
+        s.lacks(&r, &["the converter parse is used by"]);
         s.done();
     });
 }
 
-/// A converter that only packages with no tests/*.rs file use needs no
-/// owner, as a perturbation that only they list doesn't: nothing beyond
-/// their registries' failures is reported.
+/// Of a converter that only packages with no tests/*.rs file use, the run
+/// refuses those packages' registries, and reports nothing beyond.
 #[test]
 fn test_root_check_converter_used_untested() {
     run("TestRootCheckConverterUsedUntested", || {
@@ -305,10 +284,7 @@ fn test_root_check_converter_used_untested() {
 
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
         let r = s.normal("root-only", &[]);
-        s.fails(
-            &r,
-            &["b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections."],
-        );
+        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
         s.lacks(&r, &["the converter parse", "no registry claims"]);
         s.done();
     });
@@ -382,11 +358,11 @@ fn test_root_check_converter_suite_name() {
     });
 }
 
-/// A suite named like a used converter, and an owner of the converter with
-/// no tests/*.rs file, fail together: the collision, and the converter
-/// owned by no package, naming the untested owner, whose fix waits on the
-/// collision's. So they do with two untested owners, whose fix the wait
-/// leads too.
+/// A suite named like a used converter, beside an owner of the converter
+/// with no tests/*.rs file: the run refuses the owner's registry, and the
+/// root-package check, which would report the collision and the converter
+/// owned by no package, doesn't run. An update fails on the registry not
+/// at all: it logs it.
 #[test]
 fn test_root_check_converter_suite_name_untested() {
     run("TestRootCheckConverterSuiteNameUntested", || {
@@ -397,31 +373,22 @@ fn test_root_check_converter_suite_name_untested() {
         let r = s.run("c", "ladder-b-owns", true, &[]);
         s.passes(&r);
         s.remove(&tests_of("c"), "remove c's tests, and leave its registry");
+        let refused_c = untested_refusal("c/testdata/hypercase.json");
         let r = s.run("b", "ladder-b-suite", true, &[]);
         s.passes(&r);
-        let collision = "the test parse is owned by ./b as a suite, and used by . as a converter. Converters share the suites' test names, which are unique per corpus root. No package owns the converter, and owning it would add a test of the name.\nRename the suite or the converter, or remove one. To remove the converter, drop it from hypercase.Use in every package that uses it.";
+        s.contains(
+            &r,
+            &[&update_refusal(&[&format!(
+                "c/testdata/hypercase.json: {UNTESTED_WHY}"
+            )])],
+        );
         let r = s.normal("ladder-a-useonly", &[]);
-        s.fails(
+        s.fails(&r, &[&refused_c]);
+        s.lacks(
             &r,
             &[
-                collision,
-                "the converter parse is used by ., and no package owns it, so its error is recorded nowhere. The registry of ./c records that its package owns the converter, and ./c holds no tests/*.rs file, so no test runs the converter there.\nOnce no suite shares the converter's name, restore the tests of ./c, or delete its registry and own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use.",
-            ],
-        );
-
-        s.write_package_tests("d", "a package d over the corpus");
-        let r = s.run("d", "ladder-b-owns", true, &[]);
-        s.fails(
-            &r,
-            &["out/parse/values.txt is an output the run no longer produces."],
-        );
-        s.remove(&tests_of("d"), "remove d's tests, and leave its registry");
-        let r = s.normal("ladder-a-useonly", &[]);
-        s.fails(
-            &r,
-            &[
-                collision,
-                "the converter parse is used by ., and no package owns it, so its error is recorded nowhere. The registries of ./c and ./d record that their packages own the converter, and they hold no tests/*.rs file, so no test runs the converter there.\nOnce no suite shares the converter's name, restore the tests of one of them and delete the others' registries, or delete all their registries and own the converter in one of the packages that use it: give it to hypercase.Own in place of hypercase.Use.",
+                "Converters share the suites' test names",
+                "the converter parse is used by",
             ],
         );
         s.done();
@@ -520,8 +487,9 @@ fn test_root_check_converter_suite_name_many() {
 const STALE_REGISTRY: &str = " If they register one declaration already, a registry is stale: run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace, which rewrites the registry of every package with tests.";
 
 /// Two corpus types of one directory under one corpus root fail the
-/// root-package check, even when one is a registry's in a package with no
-/// tests/*.rs file. Under two roots, neither refuses.
+/// root-package check. Once the package of one loses its tests, the run
+/// refuses its registry, and the check doesn't run. Under two roots,
+/// neither refuses.
 #[test]
 fn test_root_check_corpus_types() {
     run("TestRootCheckCorpusTypes", || {
@@ -537,13 +505,8 @@ fn test_root_check_corpus_types() {
         s.fails(&r, &[&two_types]);
         s.remove(&tests_of("b"), "remove b's tests, and leave its registry");
         let r = s.normal("ladder-a", &[]);
-        s.fails(
-            &r,
-            &[
-                "b/testdata/hypercase.json is a registry, and b holds no tests/*.rs file, so no test compares it, and it still claims sections.",
-                &two_types,
-            ],
-        );
+        s.fails(&r, &[&untested_refusal("b/testdata/hypercase.json")]);
+        s.lacks(&r, &["two different corpus types"]);
         s.write_package_tests("b", "restore b's tests");
         s.run("b", "ladder-b-grid-other", true, &[]);
         let r = s.normal("ladder-a", &[]);

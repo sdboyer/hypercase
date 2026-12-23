@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
 use hypercase::archive::{self, InputId, InputKind, NAME_RULE, valid_name};
-use hypercase::internal::registry::{self, FormatError};
+use hypercase::internal::registry;
 use hypercase::internal::root::{CorpusRoot, NestedError, SkippedError, parse_corpus_root};
 use hypercase::internal::{osfs, root, shell, walk};
 use hypercase::strip::{self, Selection};
@@ -257,78 +257,65 @@ pub(crate) fn strip_root(
     }
 
     // The registries, read before anything is removed: those that record
-    // the corpus root, and the corpus roots the others record.
-    let (found, err) = registry::find(&module);
-    if let Some(err) = err {
-        return fail(
-            stderr,
-            format!(
-                "finding the {} registries failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
-                ROOT_POSSESSIVE.rust
-            ),
-        );
-    }
+    // the corpus root, and the corpus roots the others record. A registry
+    // the set can't take fails strip, since strip can't tell which corpus
+    // root it records, or which of the tests it registers are file
+    // converters.
+    let set = match registry::read_set(&osfs::dir_fs(&module), &root_rel) {
+        Ok(set) => set,
+        Err(registry::SetFailure::Refused(errs)) => {
+            let lines: Vec<String> = errs
+                .iter()
+                .map(|e| {
+                    let p = rel(&join(&[module.as_str(), &e.path()]));
+                    match e.why {
+                        registry::Refusal::NoTests => format!("{p} is a registry, and {}.", e.why),
+                        _ => format!("{p} can't be read as a registry: {}.", e.why),
+                    }
+                })
+                .collect();
+            return fail(
+                stderr,
+                format!(
+                    "{} Nothing was removed.\nFix each registry, by the update that writes it, or delete it, then run {again} again.",
+                    lines.join("\n")
+                ),
+            );
+        }
+        Err(registry::SetFailure::Reading(err)) => {
+            return fail(
+                stderr,
+                format!(
+                    "finding the {} registries failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
+                    ROOT_POSSESSIVE.rust
+                ),
+            );
+        }
+    };
     let mut own: Vec<OwnRegistry> = Vec::new();
-    let mut others: BTreeSet<String> = BTreeSet::new();
+    let others: BTreeSet<String> = set
+        .others
+        .iter()
+        .map(|c| join(&[module.as_str(), c.as_str()]))
+        .collect();
     // update variable → the registries that record it
     let mut vars: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    // those that record the corpus root, read whole
-    let mut regs: Vec<registry::Registry> = Vec::new();
-    for f in &found {
-        let data = match osfs::read_file(&f.path) {
-            Ok(data) => data,
-            Err(err) => {
-                return fail(
-                    stderr,
-                    format!(
-                        "reading {} failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
-                        rel(&f.path)
-                    ),
-                );
-            }
-        };
-        let h = match registry::peek(&data) {
-            Ok(h) => h,
-            Err(err) => {
-                return fail(
-                    stderr,
-                    format!(
-                        "{} can't be read as a registry: {err}. So strip can't tell which corpus root it records, or the update to run. Nothing was removed.\nFix the file or delete it, then run {again} again.",
-                        rel(&f.path)
-                    ),
-                );
-            }
-        };
-        if h.corpus_root != root_rel {
-            others.insert(join(&[module.as_str(), h.corpus_root.as_str()]));
-            continue;
-        }
+    // those that record the corpus root
+    let mut regs: Vec<&registry::Registry> = Vec::new();
+    for g in &set.regs {
+        let p = join(&[module.as_str(), &g.path()]);
         own.push(OwnRegistry {
-            path: f.path.clone(),
-            findings: join(&[module.as_str(), &f.package.findings()]),
+            path: p.clone(),
+            findings: join(&[module.as_str(), &g.package.findings()]),
         });
-        if !h.update_var.is_empty() {
-            vars.entry(h.update_var).or_default().push(rel(&f.path));
+        if !g.registry.update_var.is_empty() {
+            vars.entry(g.registry.update_var.clone())
+                .or_default()
+                .push(rel(&p));
         }
-        // The tests it registers over each corpus, so that strip can tell a
-        // file converter's via/ from a section of no case. A registry of
-        // another format stores them in a form this strip doesn't read, and
-        // tells it of no test.
-        match registry::parse(&data) {
-            Ok(reg) => regs.push(reg),
-            Err(err) if err.find::<FormatError>().is_some() => continue,
-            Err(err) => {
-                return fail(
-                    stderr,
-                    format!(
-                        "{} can't be read as a registry: {err}. So strip can't tell which of the tests it registers are file converters. Nothing was removed.\nFix the file or delete it, then run {again} again.",
-                        rel(&f.path)
-                    ),
-                );
-            }
-        }
+        regs.push(&g.registry);
     }
-    let converters = registry::file_converters(&regs); // corpus → test → whether it is a file converter
+    let converters = registry::file_converters(regs.iter().copied()); // corpus → test → whether it is a file converter
     if vars.len() > 1 {
         let each: Vec<String> = vars
             .iter()

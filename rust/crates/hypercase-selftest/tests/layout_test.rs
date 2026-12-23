@@ -115,10 +115,10 @@ fn test_run_nested_corpus_root() {
     });
 }
 
-/// The root-package check reads a registry whose corpus root is no slash
-/// path relative to the workspace root, such as sheets/, as no registry,
-/// and fails on it as on any registry it can't read. Go:
-/// TestRootCheckBadCorpusRoot.
+/// The run reads a registry whose corpus root is no slash path relative to
+/// the workspace root, such as sheets/, as no registry, and fails on it. It
+/// can't tell which corpus root the registry records, so it names no update
+/// to write it. Go: TestRootCheckBadCorpusRoot.
 #[test]
 fn test_root_check_bad_corpus_root() {
     run("TestRootCheckBadCorpusRoot", || {
@@ -135,7 +135,7 @@ fn test_root_check_bad_corpus_root() {
         let r = s.normal("echo", &[]);
         s.fails(
             &r,
-            &["c/testdata/hypercase.json can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05.\nRun FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace to write it."],
+            &["c/testdata/hypercase.json can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it."],
         );
         s.finish();
     });

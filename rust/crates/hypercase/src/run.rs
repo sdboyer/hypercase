@@ -37,8 +37,8 @@ use crate::stages::{
 use crate::suite::{RegisteredConverter, RegisteredType, Test};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
-    OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, TEST_FILE,
-    TOOLCHAIN_TEST, WORKSPACE,
+    LATER_UPDATES, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND,
+    UPDATE_RUNS, WORKSPACE,
 };
 use crate::{Registration, RunResult, records};
 
@@ -314,15 +314,18 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
         return Plan::new(r);
     };
     r.check_registry(t);
-    let (found, err) = registry::find(&r.workspace_root);
-    if let Some(err) = err {
-        t.error(format_args!(
-            "finding the {} registries: {}",
-            ROOT_POSSESSIVE.rust, err
-        ));
+    // The corpus root's registries, read once. A set that can't be read
+    // fails a normal run. It fails no update, and stops none from writing
+    // what its cases make, so an update can still write a registry the set
+    // refuses.
+    let set = registry::read_set(&osfs::dir_fs(&r.workspace_root), &r.root);
+    if let Err(err) = &set {
+        r.refuse_set(t, err);
     }
-    if !r.update {
-        r.require_root_check(t, &found);
+    if !r.update
+        && let Ok(set) = &set
+    {
+        r.require_root_check(t, set);
     }
     if r.root_package {
         if r.update {
@@ -331,8 +334,8 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
                 r.root_name(),
                 TEST_COMMAND.rust
             ));
-        } else {
-            r.root_check(t, &found);
+        } else if let Ok(set) = &set {
+            r.root_check(t, set);
         }
     }
     let corpora = r.plan_corpora(&listed);
@@ -352,7 +355,7 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
         plan.end();
     }
     plan.work(|r, t| r.applies_to_no_input(t));
-    crate::checks::run_checks(&mut plan, found);
+    crate::checks::run_checks(&mut plan, set);
     plan
 }
 
@@ -742,47 +745,72 @@ fn check_test_descriptions(
 }
 
 impl Runner {
-    /// Fails unless the registry of some package with tests records the
-    /// root-package check for the package's corpus root, since nothing else
-    /// reports what no test owns. A registry in a package with no tests
-    /// records a check no test runs, as the root-package check itself
-    /// holds. Updates write registries, so only a normal run checks. Go:
-    /// requireRootCheck.
-    fn require_root_check(&self, t: &mut NodeRun<'_>, found: &[registry::Found]) {
-        let mut stale = Vec::new();
-        for f in found {
-            let Ok(data) = osfs::read_file(&f.path) else {
-                continue;
-            };
-            if let Ok(h) = registry::peek(&data)
-                && h.corpus_root == self.root
-                && h.root_package
-            {
-                if registry::has_test_file(&f.pkg) {
-                    return;
-                }
-                stale.push(f);
+    /// Reports `err`, why [`registry::read_set`] refused the corpus root's
+    /// registries. A normal run fails, for each registry the set can't
+    /// take, with what the registry is and how to end it. An update fails
+    /// on none, as it fails on no hypothesis another package's update may
+    /// yet settle: the workspace's update runs packages one after another,
+    /// and a later package's update may yet write some of the registries.
+    /// It logs each registry and why, and the normal run after it fails on
+    /// each still refused. An error that is no refusal fails either run. Go:
+    /// refuseSet.
+    fn refuse_set(&self, t: &mut NodeRun<'_>, err: &registry::SetFailure) {
+        let errs = match err {
+            registry::SetFailure::Reading(err) => {
+                t.error(format_args!(
+                    "finding the {} registries: {}",
+                    ROOT_POSSESSIVE.rust, err
+                ));
+                return;
             }
-        }
-        if stale.is_empty() {
-            t.error(format_args!(
-                "no registry records a root-package check for {}, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
-                self.root_name(),
-                self.update_cmd()
+            registry::SetFailure::Refused(errs) => errs,
+        };
+        if self.update {
+            let whys: Vec<String> = errs
+                .iter()
+                .map(|e| format!("  {}: {}", e.path(), e.why))
+                .collect();
+            t.log(format_args!(
+                "The update fails on none of the registries the run refuses:\n{}\nThe {} update {}, and {} may yet write some of them. The normal run after it fails on each still refused, and says how to end it: {}",
+                whys.join("\n"),
+                ROOT_POSSESSIVE.rust,
+                UPDATE_RUNS.rust,
+                LATER_UPDATES.rust,
+                TEST_COMMAND.rust
             ));
             return;
         }
-        for f in stale {
-            t.error(format_args!(
-                "{} records the root-package check for {}, and {} holds no {}, so no {} runs the check, and nothing reports what no test there owns.\nRestore the package's tests, or register hypercase.RootPackage() in another package over it, then run {} to record it in that package's registry.",
-                self.rel(&f.path),
-                self.root_name(),
-                self.rel(&f.pkg),
-                TEST_FILE.rust,
-                TOOLCHAIN_TEST.rust,
-                self.update_cmd()
-            ));
+        for e in errs {
+            let reg = e.path();
+            match &e.why {
+                registry::Refusal::NoTests => t.error(format_args!(
+                    "{reg} is a registry, and {}.\nDelete it, or restore the package's tests.",
+                    e.why
+                )),
+                registry::Refusal::Head(err) => t.error(format_args!(
+                    "{reg} can't be read: {err}, so the run can't tell which corpus root it records, or the update that writes it.\nFix the file, or delete it."
+                )),
+                registry::Refusal::Parse(err) => t.error(format_args!(
+                    "{reg} can't be read: {err}.\nRun {} to write it.",
+                    self.update_cmd()
+                )),
+            }
         }
+    }
+
+    /// Fails unless a registry of `set`, the corpus root's, records the
+    /// root-package check, since nothing else reports what no test owns.
+    /// Updates write registries, so only a normal run checks. Go:
+    /// requireRootCheck.
+    fn require_root_check(&self, t: &mut NodeRun<'_>, set: &registry::Set) {
+        if set.regs.iter().any(|g| g.registry.root_package) {
+            return;
+        }
+        t.error(format_args!(
+            "no registry records a root-package check for {}, so nothing reports what no test there owns.\nRegister hypercase.RootPackage() in one package over it, then run {} to record it in the package's registry.",
+            self.root_name(),
+            self.update_cmd()
+        ));
     }
 }
 

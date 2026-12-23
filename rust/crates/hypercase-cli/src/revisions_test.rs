@@ -4,14 +4,14 @@
 use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
-use hypercase::internal::registry::{Check, FORMAT, OLDEST, Registry};
-use hypercase::toolchain::{MANIFEST, RUN_HYPERCASE};
+use hypercase::internal::registry::{Check, FORMAT, Registry};
+use hypercase::toolchain::{MANIFEST, RUN_HYPERCASE, TEST_FILE};
 use regex::Regex;
 
 use crate::fixture_test::{SHEET_DIR, sheets};
 use crate::main_test::{
     WORKSPACE_MANIFEST, cases, fails, hypercase, mapped, marshal, module, module_registry,
-    must_root, ok, revisions,
+    must_root, ok, revisions, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
 
@@ -292,18 +292,13 @@ fn test_unread_base() {
     let today = marshal(&module_registry());
     let older = today.replacen(
         &format!(r#""format": {FORMAT}"#),
-        &format!(r#""format": {}"#, OLDEST - 1),
+        &format!(r#""format": {}"#, FORMAT - 1),
         1,
     );
     assert!(
         older != today,
         "the registry gives no format {FORMAT} to replace:\n{today}"
     );
-    let reads = if OLDEST == FORMAT {
-        format!("format {FORMAT}")
-    } else {
-        format!("formats {OLDEST} to {FORMAT}")
-    };
     // An archive the base has that no hypercase reads, which a report that
     // read the base would fail on.
     let broken = [("x", "An input.\n-- out/calc/outcome --\nfine\n")];
@@ -321,9 +316,8 @@ fn test_unread_base() {
         "{{\"format\": {}, \"corpusRoot\": \".\", \"a field of a later hypercase\": {{}}}}\n",
         FORMAT + 1
     );
-    let table = [("older", older, OLDEST - 1), ("newer", newer, FORMAT + 1)];
+    let table = [("older", older, FORMAT - 1), ("newer", newer, FORMAT + 1)];
     cases(table.into_iter().map(|(name, base, format)| {
-        let reads = reads.clone();
         let f: Box<dyn FnOnce()> = Box::new(move || {
             let g = Repo::new();
             let mut files = module(&broken);
@@ -341,7 +335,7 @@ fn test_unread_base() {
             let c = revisions(&g, &[files, head]);
             let says = |cmd: &str, head: &str| {
                 format!(
-                    "testdata/hypercase.json at {} has registry format {format}, and this hypercase reads {reads}, so the {cmd} shows no change since {}, only the corpus at {head}.",
+                    "testdata/hypercase.json at {} has registry format {format}, and this hypercase reads format {FORMAT}. The {cmd} shows no change since {}, only the corpus at {head}.",
                     c[0], c[0]
                 )
             };
@@ -499,20 +493,44 @@ fn test_corpus_dir_link() {
     );
 }
 
-/// Go: TestUnreadBaseOnlyFormat. Only a registry of the corpus root at <a>
-/// of a format this hypercase doesn't read leaves <a> unread. One beside
-/// others leaves the whole of <a> unread, so a case whose outcome differs
-/// there shows no change. A registry at <a> that can't be read for another
-/// reason fails the report, whichever registry comes first, and so does one
-/// of a newer format that names no corpus root, which may be another corpus
-/// root's, and one of an older format that names none, refused as naming
-/// none.
+/// Go: TestUntestedRegistry. A registry of the corpus root in a package
+/// with no tests fails the report at <b>, naming it, as any registry it
+/// refuses does. [`test_unread_base_refused`] has one at <a>. Go's test
+/// also runs the view, which the command doesn't have yet (catch-up C8);
+/// the view's half is test_view_untested_registry, of the view's model.
 #[test]
-fn test_unread_base_only_format() {
+fn test_untested_registry() {
+    let mut z = module_registry();
+    z.root_package = false;
+    z.suites = Vec::new();
+    let mut files = module(&[("x", "An input.\n-- out/calc/outcome --\npassed\n")]);
+    files.insert("z/testdata/hypercase.json".to_owned(), marshal(&z));
+    let g = Repo::new();
+    let c = revisions(&g, &[module(&[]), files]);
+    fails(
+        &g,
+        "",
+        1,
+        &["report", &c[0], &c[1]],
+        &[&format!(
+            "hypercase report: z/testdata/hypercase.json at {} is a registry, and its package holds no {}, so no test compares it with what the package registers.\n",
+            c[1], TEST_FILE.rust
+        )],
+    );
+}
+
+/// Go: TestUnreadBaseRefused. Any registry at <a> that the registry set
+/// refuses leaves the whole of <a> unread, so a case whose outcome differs
+/// there shows no change, and the report says why of each, in path order:
+/// one of a format this hypercase doesn't read, older beside others, or
+/// newer naming no corpus root; one that is no registry, an older one
+/// naming no corpus root among them; and one in a package with no tests.
+#[test]
+fn test_unread_base_refused() {
     let today = marshal(&module_registry());
     let older = today.replacen(
         &format!(r#""format": {FORMAT}"#),
-        &format!(r#""format": {}"#, OLDEST - 1),
+        &format!(r#""format": {}"#, FORMAT - 1),
         1,
     );
     assert!(
@@ -527,7 +545,7 @@ fn test_unread_base_only_format() {
     let z_today = marshal(&z);
     let z_older = z_today.replacen(
         &format!(r#""format": {FORMAT}"#),
-        &format!(r#""format": {}"#, OLDEST - 1),
+        &format!(r#""format": {}"#, FORMAT - 1),
         1,
     );
     assert!(
@@ -538,19 +556,30 @@ fn test_unread_base_only_format() {
         "x",
         "An input about sheets#4.\n-- out/calc/outcome --\npassed\n",
     )];
-    let at = |registries: &[(&str, &str)]| {
+    // The base: the module's files, with the registries given, and z's
+    // tests where `z_tested`.
+    let at = |registries: &[(&str, &str)], z_tested: bool| {
         let mut files = module(&arch);
         for (p, data) in registries {
             files.insert((*p).to_owned(), (*data).to_owned());
         }
+        if z_tested {
+            with_tests(&mut files, "z");
+        }
         files
     };
-    // Each base's registries, the exit code, and what the report says: on
-    // stdout for 0, stderr for 1, with the base's commit for the first {},
-    // and the format for the second, if any.
-    let older_rootless = format!("{{\"format\": {}, \"suites\": []}}\n", OLDEST - 1);
+    let older1 = format!(
+        "has registry format {}, and this hypercase reads format {FORMAT}",
+        FORMAT - 1
+    );
+    // The decoder's text is serde_json's, where Go's is encoding/json's
+    // (invalid character 'o' in literal null (expecting 'u')).
+    const NOT_JSON: &str = "it is not a registry: expected ident at line 1 column 2";
+    let older_rootless = format!("{{\"format\": {}, \"suites\": []}}\n", FORMAT - 1);
     let newer_rootless = format!("{{\"format\": {}}}\n", FORMAT + 1);
-    let table: Vec<(&str, Vec<(&str, &str)>, i32, &str)> = vec![
+    // Each base's registries, whether z has tests, and what the report
+    // says, with {a} for the base's commit.
+    let table: Vec<(&str, Vec<(&str, &str)>, bool, String)> = vec![
         (
             "one of several",
             vec![
@@ -560,20 +589,20 @@ fn test_unread_base_only_format() {
                     "An input about sheets#4.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
                 ),
             ],
-            0,
-            "z/testdata/hypercase.json at {} has registry format {},",
+            true,
+            format!("z/testdata/hypercase.json at {{a}} {older1}. The"),
         ),
         (
             "older, of no corpus root",
             vec![("testdata/hypercase.json", older_rootless.as_str())],
-            1,
-            "testdata/hypercase.json at {} can't be read: it is not a registry: it names no corpus root",
+            false,
+            "testdata/hypercase.json at {a} can't be read: it is not a registry: it names no corpus root. The".to_owned(),
         ),
         (
             "no registry",
             vec![("testdata/hypercase.json", "not json\n")],
-            1,
-            "testdata/hypercase.json at {} can't be read: it is not a registry",
+            false,
+            format!("testdata/hypercase.json at {{a}} can't be read: {NOT_JSON}. The"),
         ),
         (
             "no registry after",
@@ -581,8 +610,10 @@ fn test_unread_base_only_format() {
                 ("testdata/hypercase.json", older.as_str()),
                 ("z/testdata/hypercase.json", "not json\n"),
             ],
-            1,
-            "z/testdata/hypercase.json at {} can't be read: it is not a registry",
+            true,
+            format!(
+                "testdata/hypercase.json at {{a}} {older1}; z/testdata/hypercase.json at {{a}} can't be read: it is not a registry"
+            ),
         ),
         (
             "no registry before",
@@ -590,30 +621,40 @@ fn test_unread_base_only_format() {
                 ("testdata/hypercase.json", "not json\n"),
                 ("z/testdata/hypercase.json", z_older.as_str()),
             ],
-            1,
-            "testdata/hypercase.json at {} can't be read: it is not a registry",
+            true,
+            format!(
+                "testdata/hypercase.json at {{a}} can't be read: {NOT_JSON}; z/testdata/hypercase.json at {{a}} {older1}. The"
+            ),
         ),
         (
             "newer, of no corpus root",
             vec![("sib/testdata/hypercase.json", newer_rootless.as_str())],
-            1,
-            "sib/testdata/hypercase.json at {} has registry format {}, and the newest format this hypercase reads is",
+            false,
+            format!(
+                "sib/testdata/hypercase.json at {{a}} has registry format {}, and this hypercase reads format {FORMAT}. The",
+                FORMAT + 1
+            ),
+        ),
+        (
+            "untested",
+            vec![("z/testdata/hypercase.json", z_today.as_str())],
+            false,
+            format!(
+                "z/testdata/hypercase.json at {{a}} is a registry, and its package holds no {}, so no test compares it with what the package registers. The",
+                TEST_FILE.rust
+            ),
         ),
     ];
-    cases(table.into_iter().map(|(name, base, code, want)| {
-        let files = at(&base);
+    cases(table.into_iter().map(|(name, base, z_tested, want)| {
+        let files = at(&base, z_tested);
         let f: Box<dyn FnOnce()> = Box::new(move || {
             let g = Repo::new();
             let c = revisions(&g, &[files, module(&arch)]);
-            let format = if code == 1 { FORMAT + 1 } else { OLDEST - 1 };
-            let want = want
-                .replacen("{}", &c[0], 1)
-                .replacen("{}", &format.to_string(), 1);
+            let want = want.replace("{a}", &c[0]);
             let r = hypercase(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
-            let got = if code == 1 { &r.stderr } else { &r.stdout };
             assert!(
-                r.code == code && got.contains(&want),
-                "exit {}, stdout:\n{}\nstderr:\n{}\nwant exit {code}, and {want:?}",
+                r.code == 0 && r.stdout.contains(&want),
+                "exit {}, stdout:\n{}\nstderr:\n{}\nwant exit 0, and {want:?}",
                 r.code,
                 r.stdout,
                 r.stderr
@@ -630,14 +671,13 @@ fn test_unread_base_only_format() {
     }));
 }
 
-/// Go: TestFormats. The report reads each registry format from
-/// [`OLDEST`] to its own, and refuses another at <b>: an older one giving
-/// the revision's format and the oldest this hypercase reads, and a newer
-/// one saying to run the report from that revision's hypercase. It reads
-/// both revisions' registries before anything else, so an archive it can't
-/// read never hides the refusal. [`test_unread_base`] has such a registry
-/// at <a>. A registry of another corpus root is left unread, whatever its
-/// format. A registry that is none, that names no
+/// Go: TestFormats. The report reads [`FORMAT`] alone, and refuses another
+/// at <b>, giving the revision's format and the one this hypercase reads,
+/// and, for a newer one, saying to run the report from that revision's
+/// hypercase. It reads both revisions' registries before anything else, so
+/// an archive it can't read never hides the refusal. [`test_unread_base`]
+/// has such a registry at <a>. A registry of another corpus root is left
+/// unread, whatever its format. A registry that is none, that names no
 /// corpus root, or that the update couldn't have written, is refused by
 /// name.
 #[test]
@@ -656,12 +696,12 @@ fn test_formats() {
         files
     };
     let later = FORMAT + 1;
-    // A registry as today's update writes it, at the format before the
-    // oldest the report reads.
+    // A registry as today's update writes it, at the format before the one
+    // the report reads.
     let today = marshal(&module_registry());
     let before = today.replacen(
         &format!(r#""format": {FORMAT}"#),
-        &format!(r#""format": {}"#, OLDEST - 1),
+        &format!(r#""format": {}"#, FORMAT - 1),
         1,
     );
     assert!(
@@ -702,7 +742,7 @@ fn test_formats() {
     let broken = [("x", "An input.\n-- out/calc/outcome --\nfine\n")];
     for (format, data) in [
         (1, v1.to_owned()),
-        (OLDEST - 1, before),
+        (FORMAT - 1, before),
         (
             later,
             format!(
@@ -718,16 +758,15 @@ fn test_formats() {
     ] {
         let g = Repo::new();
         let c = revisions(&g, &[module(&broken), with_registry(module(&arch), &data)]);
-        // A newer format is read by the revision's own hypercase. An older
-        // one than the report reads is given with the oldest it reads.
+        // A newer format is read by the revision's own hypercase.
         let mut want = format!(
-            "hypercase report: testdata/hypercase.json at {} has registry format {format}, and the newest format this hypercase reads is {FORMAT}.\nRun the report from {}'s hypercase, which reads it: in a checkout of {}, run the same command as {}.\n",
-            c[1], c[1], c[1], RUN_HYPERCASE.rust
+            "hypercase report: testdata/hypercase.json at {} has registry format {format}, and this hypercase reads format {FORMAT}.\n",
+            c[1]
         );
-        if format < OLDEST {
-            want = format!(
-                "hypercase report: testdata/hypercase.json at {} has registry format {format}, and the oldest format this hypercase reads is {OLDEST}.\n",
-                c[1]
+        if format > FORMAT {
+            want += &format!(
+                "Run the report from {}'s hypercase, which reads it: in a checkout of {}, run the same command as {}.\n",
+                c[1], c[1], RUN_HYPERCASE.rust
             );
         }
         for args in [

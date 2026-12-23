@@ -14,7 +14,7 @@ use hypercase::toolchain::MANIFEST;
 use crate::fixture_test::strings;
 use crate::inputs_test::{case_of, file_map, lines};
 use crate::main_test::{
-    WORKSPACE_MANIFEST, marshal, module, module_registry, must_root, ok, revisions,
+    WORKSPACE_MANIFEST, marshal, module, module_registry, must_root, ok, revisions, with_tests,
 };
 use crate::page_test::{change, corpus_type, holds, lacks, section};
 use crate::ranks_test::product_registry;
@@ -84,6 +84,9 @@ fn test_page_statements() {
     }
     let mut wants = Vec::new();
     let mut files = BTreeMap::from([(MANIFEST.rust.to_owned(), WORKSPACE_MANIFEST.to_owned())]);
+    for dir in [".", "unsupplied", "moved"] {
+        with_tests(&mut files, dir);
+    }
     for supplied in [true, false] {
         let suffix = if supplied { "supplied" } else { "unsupplied" };
         let mut suite = sheet_suite(
@@ -163,6 +166,7 @@ fn test_page_statements() {
     };
     let stay = output("stay.txt", "An output.", INPUTS_FUNC);
     let mut at_a = module(&[]);
+    with_tests(&mut at_a, "moved");
     at_a.insert(
         "moved/testdata/hypercase.json".to_owned(),
         moved(
@@ -375,6 +379,9 @@ fn test_input_lines_kept() {
                 ),
             ),
         ]);
+        for dir in [".", "p", "q"] {
+            with_tests(rev, dir);
+        }
         for (name, data) in archives(v) {
             rev.insert(format!("testdata/sheet/{name}.txtar"), data);
         }
