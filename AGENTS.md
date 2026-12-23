@@ -56,6 +56,8 @@ works. Every change follows the rules below.
 [thresh](https://github.com/sdboyer/thresh) seams, and names the text that
 restates them. The hooks in `.claude/settings.json` run thresh after each
 edit and at the end of each turn. They say which seam an edit touched, and
-what to check with it. They need Go and jq. Thresh runs as the Go tool
-`.thresh/go.mod` names, so a tap's `thresh verdict <id> …` is
-`go -C .thresh tool thresh verdict <id> …` here.
+what to check with it. They need Go and jq. `.thresh/thresh`, run from the
+repository's root, runs the thresh `.thresh/go.mod` names. Thresh's
+`init` writes it and the hooks, and nothing else changes them: to move to
+another thresh, run that version's init,
+`go run github.com/sdboyer/thresh@<version> init`.

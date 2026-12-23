@@ -1,5 +1,5 @@
-github.com/sdboyer/thresh v0.1.1-0.20261118173723-f3f6a015db7c h1:SF0J3JzYaCKybM3wfCrfTTsjQqMjAfSk/4zScmhg+Ao=
-github.com/sdboyer/thresh v0.1.1-0.20261118173723-f3f6a015db7c/go.mod h1:PwmEHYyAoZPa09HuU9rJrfr4jS8C4qp5qXCQ8+NLSNc=
+github.com/sdboyer/thresh v0.1.1-0.20261223164552-4d2120c4fbde h1:veFUfbqyQPS9nZVxsSVIcmGSSr6yEANjokQh8Dxoifw=
+github.com/sdboyer/thresh v0.1.1-0.20261223164552-4d2120c4fbde/go.mod h1:PwmEHYyAoZPa09HuU9rJrfr4jS8C4qp5qXCQ8+NLSNc=
 go.yaml.in/yaml/v3 v3.0.4 h1:tfq32ie2Jv2UxXFdLJdh3jXuOzWiL1fo0bu/FbuKpbc=
 go.yaml.in/yaml/v3 v3.0.4/go.mod h1:DhzuOOF2ATzADvBadXxruRBLzYTpT36CKvDb3+aBEFg=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
