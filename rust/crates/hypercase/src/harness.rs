@@ -30,7 +30,7 @@ use std::panic::{self, AssertUnwindSafe};
 
 use libtest_mimic::{Arguments, Completion, Failed, Trial};
 
-use crate::archive::{self, InputKind};
+use crate::archive::{self, InputId};
 use crate::closing::CaseFailure;
 use crate::records::{Record, Status, Stream};
 
@@ -176,10 +176,12 @@ impl<S: 'static> Plan<S> {
         self.current = self.node(Kind::Archive, segment(name));
     }
 
-    /// Enters a variant of the current archive: the hand-written variant
-    /// `variant/<name>`, or the perturbation `name`'s, `perturbation/<name>`.
-    pub(crate) fn variant(&mut self, kind: InputKind, name: &str) {
-        let seg = format!("{}/{}", kind.as_str(), segment(name));
+    /// Enters a variant of the current archive, by its input: the
+    /// hand-written variant `variant/<name>`, or the perturbation `name`'s,
+    /// `perturbation/<name>`.
+    pub(crate) fn variant(&mut self, id: &InputId) {
+        let kind = id.kind().expect("a variant's input, not the base");
+        let seg = format!("{}/{}", kind.as_str(), segment(id.name()));
         self.current = self.node(Kind::Variant, seg);
     }
 
@@ -828,7 +830,7 @@ mod tests {
             c.fail(CaseFailure::of_text("script/twice: shout fails"));
             c.log(format_args!("stack of the panic:\nat shout"));
         });
-        p.variant(InputKind::Variant, "cycle");
+        p.variant(&InputId::variant("cycle"));
         p.work(|s: &mut Steps, v| {
             s.push("cycle before".into());
             assert!(!v.failed());

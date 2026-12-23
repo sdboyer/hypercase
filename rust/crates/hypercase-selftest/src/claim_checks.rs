@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/closings_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/closings_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The checks of each field of a closing's claims, against what the runs
@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use hypercase::archive::{self, InputKind};
+use hypercase::archive::{self, InputId};
 
 use crate::closings::observe::{Check, Updated, Verdict};
 use crate::closings::{
@@ -654,7 +654,7 @@ fn inputs_made(c: &NoteCheck<'_>, u: &Updated, tr: &str) -> Verdict {
     let vc = checked
         .variants()
         .into_iter()
-        .rfind(|v| v.kind == InputKind::Perturbation && v.name == tr);
+        .rfind(|v| v.id == InputId::perturbation(tr));
     let Some(vc) = vc.filter(|v| v.inputs) else {
         return u.verdict(format!(
             "the closing says the update writes {tr}'s inputs, and the archive holds none"

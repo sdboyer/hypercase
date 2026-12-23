@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/variants_test.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/archive/variants_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 use jenny::fs::{Fs, Step, walk_dir};
 use jenny::quote::quote;
 
-use super::{DECLINED, DELETE, InputKind, check_declined, split_input};
+use super::{DECLINED, InputId, check_declined, split_input};
 use crate::archive::{
-    Archive, IN, Section, Statement, hand_written, parse, parse_gaps, parse_gaps_in, placed,
+    Archive, Section, Statement, hand_written, parse, parse_gaps, parse_gaps_in, placed,
 };
 use crate::internal::testutil::test_fs;
 
@@ -80,7 +80,7 @@ fn test_variants_well_formed() {
         String::from_utf8_lossy(&a.place().format())
     );
     let vs = checked.variants();
-    let inputs: Vec<String> = vs.iter().map(|v| v.input()).collect();
+    let inputs: Vec<String> = vs.iter().map(|v| v.id.to_string()).collect();
     assert_eq!(
         inputs,
         [
@@ -145,11 +145,11 @@ fn test_variants_well_formed() {
     ]);
     let base = a.base();
     for v in &vs {
-        let want = &views[v.input().as_str()];
+        let want = &views[v.id.to_string().as_str()];
         let view = base.variant_view(v);
         let paths: Vec<&str> = want.keys().copied().collect();
         if let Err(err) = test_fs(&view, &paths) {
-            panic!("{}'s view: {err}", v.input());
+            panic!("{}'s view: {err}", v.id);
         }
         let mut got = BTreeMap::new();
         let _ = walk_dir(&view, ".", &mut |p, d, err| {
@@ -163,19 +163,19 @@ fn test_variants_well_formed() {
             .iter()
             .map(|(p, d)| ((*p).to_owned(), (*d).to_owned()))
             .collect();
-        assert_eq!(got, want_owned, "{}'s view", v.input());
+        assert_eq!(got, want_owned, "{}'s view", v.id);
         // The sections that record the view are those the archive holds.
         let files: BTreeMap<String, Vec<u8>> = want
             .iter()
             .map(|(p, d)| ((*p).to_owned(), d.as_bytes().to_vec()))
             .collect();
         let mut names = Vec::new();
-        for s in base.variant_sections(v.kind, &v.name, &files) {
+        for s in base.variant_sections(&v.id, &files) {
             let held = a.section(&s.name);
             assert!(
                 held == Some(s.data.as_slice()),
                 "{}: variant_sections gives {} as {:?}, and the archive holds {held:?}",
-                v.input(),
+                v.id,
                 s.name,
                 String::from_utf8_lossy(&s.data)
             );
@@ -185,56 +185,46 @@ fn test_variants_well_formed() {
             .sections
             .iter()
             .filter(|s| {
-                s.name.starts_with(&format!("{}{IN}/", v.prefix()))
-                    || s.name == format!("{}{DELETE}", v.prefix())
+                s.name.starts_with(&format!("{}/in/", v.id)) || s.name == format!("{}/delete", v.id)
             })
             .map(|s| s.name.clone())
             .collect();
         assert_eq!(
-            names,
-            held,
+            names, held,
             "{}: variant_sections names, and the archive's inputs",
-            v.input()
+            v.id
         );
     }
     let same = BTreeMap::from([
         ("sheet/A1".to_owned(), b"=B1*2\n".to_vec()),
         ("sheet/B1".to_owned(), b"3\n".to_vec()),
     ]);
-    let got = base.variant_sections(InputKind::Perturbation, "same", &same);
+    let got = base.variant_sections(&InputId::perturbation("same"), &same);
     assert!(
         got.is_empty(),
         "a view equal to the base's gives sections {got:?}"
     );
 }
 
-/// Go: TestSplitInput, whose kind "" is `None`.
+/// Go: TestSplitInput.
 #[test]
 fn test_split_input() {
     for (section, input, rest) in [
-        ("in/sheet/A1", None, "in/sheet/A1"),
-        ("gaps", None, "gaps"),
+        ("in/sheet/A1", InputId::BASE, "in/sheet/A1"),
+        ("gaps", InputId::BASE, "gaps"),
         (
             "variant/cycle/in/sheet/B1",
-            Some((InputKind::Variant, "cycle")),
+            InputId::variant("cycle"),
             "in/sheet/B1",
         ),
-        (
-            "variant/cycle/about",
-            Some((InputKind::Variant, "cycle")),
-            "about",
-        ),
+        ("variant/cycle/about", InputId::variant("cycle"), "about"),
         (
             "perturbation/looped/delete",
-            Some((InputKind::Perturbation, "looped")),
+            InputId::perturbation("looped"),
             "delete",
         ),
-        (
-            "perturbation/looped",
-            Some((InputKind::Perturbation, "looped")),
-            "",
-        ),
-        ("variant", Some((InputKind::Variant, "")), ""),
+        ("perturbation/looped", InputId::perturbation("looped"), ""),
+        ("variant", InputId::variant(""), ""),
     ] {
         assert_eq!(
             split_input(section),
@@ -253,7 +243,7 @@ fn test_hand_written() {
         ("properties", true),
         ("gaps", true),
         ("out/calc/values.txt", false),
-        ("via/parse/sheet.json", false),
+        ("via/parse/sheet/sheet.json", false),
         ("variant/cycle/about", true),
         ("variant/cycle/in/sheet/B1", true),
         ("variant/cycle/delete", true),
@@ -261,13 +251,17 @@ fn test_hand_written() {
         ("variant/cycle/properties", true),
         ("variant/cycle/gaps", true),
         ("variant/cycle/out/calc/x", false),
-        ("variant/cycle/via/parse/x", false),
+        ("variant/cycle/via/parse/sheet/x", false),
         ("perturbation/looped/in/sheet/A1", false),
         ("perturbation/looped/delete", false),
         ("perturbation/looped/declined", false),
         ("perturbation/looped/out/calc/x", false),
-        ("perturbation/looped/via/parse/x", false),
+        ("perturbation/looped/via/parse/s/x", false),
+        // A name the grammar refuses is no section's of an archive the
+        // check passes.
         ("perturbation/looped/anything/odd", false),
+        ("via/parse/sheet.json", false),
+        ("in/sheet.json", false),
     ] {
         assert_eq!(hand_written(name), want, "hand_written({name:?})");
     }
@@ -629,6 +623,10 @@ fn test_base_gaps_with_perturbations() {
         (
             "perturbation/Looped calc x.\n",
             r#"gaps, line 1: the line starts with "perturbation/Looped", which is not perturbation/<name> for a perturbation's name"#,
+        ),
+        (
+            "perturbation/looped/ calc x.\n",
+            r#"gaps, line 1: the line starts with "perturbation/looped/", which is not perturbation/<name> for a perturbation's name"#,
         ),
         (
             "perturbation/looped Calc x.\n",

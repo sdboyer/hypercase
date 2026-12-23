@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/strip/strip.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/strip/strip.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use jenny::quote::quote;
 
 use crate::archive::{
-    Archive, CheckedArchive, InputKind, NAME_RULE, hand_written, modify, split_input, valid_name,
+    Archive, CheckedArchive, InputId, Member, NAME_RULE, hand_written, modify, parse_member,
+    valid_name,
 };
 use crate::internal::cases::{self, Case};
 use crate::internal::{root, walk};
@@ -41,7 +42,7 @@ impl Selection {
     /// Whether the selection selects the named section: an update-written
     /// one within its limits, whether or not it is part of a case a gap marks.
     pub fn selects(&self, section: &str) -> bool {
-        selected(section, self)
+        parse_member(section).is_ok_and(|m| selected(&m, self))
     }
 
     /// A selection whose test or perturbation is no name, by the naming
@@ -78,9 +79,8 @@ pub struct StripResult {
 /// selection would otherwise remove.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Gap {
-    /// "" for the base, or `variant/<name>` or `perturbation/<name>` for one of
-    /// its variants.
-    pub input: String,
+    /// The input whose case it is.
+    pub input: InputId,
     pub test: String,
     /// The section of the gap that marks the case: gaps, for the base's
     /// cases, a perturbation's variant's, and a hand-written variant's that
@@ -106,12 +106,15 @@ pub fn plan(a: &CheckedArchive, sel: &Selection) -> StripResult {
     // Each marked case's index in r.gaps.
     let mut gaps: HashMap<Case, usize> = HashMap::new();
     for s in &a.archive().sections {
-        if !selected(&s.name, sel) {
+        let Ok(member) = parse_member(&s.name) else {
+            continue;
+        };
+        if !selected(&member, sel) {
             continue;
         }
-        if let Some(c) = cases::of(&s.name)
+        if let Some(c) = cases::of(&member)
             && !sel.gaps
-            && cases::part(&s.name, converters)
+            && cases::part(&member, converters)
             && let Some(m) = marked.get(&c)
         {
             let i = match gaps.get(&c) {
@@ -137,19 +140,16 @@ pub fn plan(a: &CheckedArchive, sel: &Selection) -> StripResult {
     r
 }
 
-/// Whether `sel` selects the section of the given name: an update-written
-/// one, within the selection's limits.
-fn selected(name: &str, sel: &Selection) -> bool {
-    if hand_written(name) {
+/// Whether `sel` selects a section, by its member: an update-written one,
+/// within the selection's limits.
+fn selected(m: &Member, sel: &Selection) -> bool {
+    if m.hand_written() {
         return false;
     }
-    let (input, _) = split_input(name);
-    if !sel.perturbation.is_empty()
-        && !matches!(input, Some((InputKind::Perturbation, cs)) if cs == sel.perturbation)
-    {
+    if !sel.perturbation.is_empty() && *m.input() != InputId::perturbation(&sel.perturbation) {
         return false;
     }
-    if !sel.test.is_empty() && !cases::of(name).is_some_and(|c| c.test == sel.test) {
+    if !sel.test.is_empty() && !cases::of(m).is_some_and(|c| c.test == sel.test) {
         return false;
     }
     true

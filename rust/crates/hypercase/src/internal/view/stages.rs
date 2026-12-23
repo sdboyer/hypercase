@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/view/stages.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/view/stages.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,6 +9,7 @@ use super::{
     CONVERTER, Case, Input, InputFile, Model, Output, Range, Row, Section, Test, Text, case_at,
     new_variant, rows_by_input, sections_of, variant_of,
 };
+use crate::archive::{CaseId, IN, InputId};
 use crate::internal::{diff, json, registry};
 
 #[cfg(test)]
@@ -257,6 +258,7 @@ impl Model {
             let (secs, all) = (sections_of(self), all_sections(self));
             let stager = |r| Stager {
                 row: r,
+                input: r.id.input(),
                 decls: &decls,
                 none: &none,
                 secs: secs.get(r.archive.as_str()),
@@ -271,8 +273,10 @@ impl Model {
         };
         for (c, rows) in self.corpora.iter_mut().zip(built) {
             for (r, (stages, paths)) in c.rows.iter_mut().zip(rows) {
+                let id = &r.id;
                 for (kase, p) in r.cases.iter_mut().zip(paths) {
-                    kase.address = format!("{}#{}", r.input, kase.test);
+                    kase.address =
+                        CaseId::new(id.corpus(), id.archive(), id.input(), &kase.test).to_string();
                     kase.paths = p;
                 }
                 r.stages = stages;
@@ -408,9 +412,29 @@ fn paths_of<'t>(decl: &'t Test, corpus: &str) -> Vec<&'t [String]> {
     out
 }
 
+/// The ID of an input's stage. A variant's stage's is its input's name in
+/// the archive. Go: inputStage.
+const INPUT_STAGE: &str = IN;
+
+/// The ID of a file converter's product's stage: `via/<converter>`. Go:
+/// productStage.
+pub(super) fn product_stage(converter: &str) -> String {
+    InputId::BASE
+        .via_dir(converter)
+        .trim_end_matches('/')
+        .to_owned()
+}
+
+/// The ID of a test's own files' stage: `out/<test>`. Go: ownStage.
+pub(super) fn own_stage(test: &str) -> String {
+    InputId::BASE.out_dir(test).trim_end_matches('/').to_owned()
+}
+
 /// Builds one row's stages. Go: stager.
 struct Stager<'a> {
     row: &'a Row,
+    /// The row's input.
+    input: &'a InputId,
     decls: &'a BTreeMap<&'a str, &'a Test>,
     /// The declaration of a test `decls` lacks. Go: the zero Test.
     none: &'a Test,
@@ -434,7 +458,7 @@ impl<'a> Stager<'a> {
         // A row's input view is its stages' first, whether or not a case's
         // path passes it, as a row with no cases has none.
         self.input();
-        if !self.row.prefix.is_empty() {
+        if !self.input.is_base() {
             self.variant();
         }
         let mut paths = Vec::new();
@@ -454,7 +478,7 @@ impl<'a> Stager<'a> {
     /// row doesn't have yet. Go: stager.path.
     fn path(&mut self, converters: &[String], test: &str) -> Vec<String> {
         let mut ids = vec![self.input()];
-        if !self.row.prefix.is_empty() {
+        if !self.input.is_base() {
             ids.push(self.variant());
         }
         for converter in converters.iter().rev() {
@@ -498,7 +522,7 @@ impl<'a> Stager<'a> {
 
     /// The archive's input's stage. Go: stager.input.
     fn input(&mut self) -> String {
-        self.add("in".to_owned(), |b| Stage {
+        self.add(INPUT_STAGE.to_owned(), |b| Stage {
             kind: STAGE_INPUT.to_owned(),
             layout: "input".to_owned(),
             files: view_files(&new_variant(&Row::default(), b.secs).files),
@@ -508,9 +532,7 @@ impl<'a> Stager<'a> {
 
     /// The row's variant's stage. Go: stager.variant.
     fn variant(&mut self) -> String {
-        let prefix = &self.row.prefix;
-        let id = prefix.strip_suffix('/').unwrap_or(prefix).to_owned();
-        self.add(id, |b| Stage {
+        self.add(self.input.to_string(), |b| Stage {
             kind: STAGE_VARIANT.to_owned(),
             name: b.row.name.clone(),
             layout: "input".to_owned(),
@@ -521,7 +543,7 @@ impl<'a> Stager<'a> {
 
     /// A file converter's product's stage. Go: stager.product.
     fn product(&mut self, converter: &str) -> String {
-        self.add(format!("via/{converter}"), |b| {
+        self.add(product_stage(converter), |b| {
             let mut s = Stage {
                 kind: STAGE_PRODUCT.to_owned(),
                 name: converter.to_owned(),
@@ -532,13 +554,13 @@ impl<'a> Stager<'a> {
             for p in kase.iter().flat_map(|k| &k.product) {
                 s.files.push(StageFile {
                     path: p.clone(),
-                    section: format!("{}via/{converter}/{p}", b.row.prefix),
+                    section: b.input.via(converter, p).to_string(),
                     description: describe(&b.decl(converter).product_files, p),
                     ..StageFile::default()
                 });
             }
             if kase.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
-                s.error = format!("{}out/{converter}/error.txt", b.row.prefix);
+                s.error = b.input.out(converter, "error.txt").to_string();
             }
             s
         })
@@ -547,7 +569,7 @@ impl<'a> Stager<'a> {
     /// A test's own files' stage: a converter's or a suite's. Go:
     /// stager.own.
     fn own(&mut self, test: &str) -> String {
-        self.add(format!("out/{test}"), |b| {
+        self.add(own_stage(test), |b| {
             let mut s = Stage {
                 kind: STAGE_TEST.to_owned(),
                 name: test.to_owned(),
@@ -563,7 +585,7 @@ impl<'a> Stager<'a> {
             for p in kase.iter().flat_map(|k| &k.files) {
                 s.files.push(StageFile {
                     path: p.clone(),
-                    section: format!("{}out/{test}/{p}", b.row.prefix),
+                    section: b.input.out(test, p).to_string(),
                     description: describe(&decl.outputs, p),
                     ..StageFile::default()
                 });
@@ -572,7 +594,7 @@ impl<'a> Stager<'a> {
                 }
             }
             if kase.is_some_and(|k| k.files.iter().any(|f| f == "error.txt")) {
-                s.error = format!("{}out/{test}/error.txt", b.row.prefix);
+                s.error = b.input.out(test, "error.txt").to_string();
             }
             s
         })
@@ -634,7 +656,11 @@ impl<'a> Stager<'a> {
         match s.kind.as_str() {
             STAGE_INPUT => return (Vec::new(), false),
             STAGE_VARIANT => {
-                let found = self.stage("in").files.iter().find(|g| g.path == f.path);
+                let found = self
+                    .stage(INPUT_STAGE)
+                    .files
+                    .iter()
+                    .find(|g| g.path == f.path);
                 return match found {
                     Some(g) => (
                         vec![Range {
@@ -649,7 +675,9 @@ impl<'a> Stager<'a> {
             _ => {}
         }
         let key = if s.kind == STAGE_PRODUCT {
-            format!("via/{}/{}", s.test, f.path)
+            // An inputs file maps a product's files by the base's via/
+            // names.
+            InputId::BASE.via(&s.test, &f.path).to_string()
         } else {
             f.path.clone()
         };

@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/fixtures_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/fixtures_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The fixtures' declarations. The child, [`crate::sandbox`]'s, registers
@@ -1196,7 +1196,6 @@ const fn pkg(dir: &'static str, registration: &'static str) -> FixturePkg {
 /// runs, so the self-tests can run every fixture in another form, and
 /// check their committed registries. Go: fixturePackages.
 pub const FIXTURE_PACKAGES: &[(&str, &[FixturePkg])] = &[
-    ("bad-archive-name", &[pkg(".", "echo")]),
     ("basic", &[pkg(".", "echo")]),
     ("cant-hold", &[pkg(".", "echo")]),
     ("changed", &[pkg(".", "echo")]),

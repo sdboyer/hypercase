@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/report.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/internal/report/report.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -10,12 +10,13 @@ use super::findings::{findings_changes, only};
 use super::inputs::{inputs_of, line_diff, once_diffs};
 use super::links::{Linker, new_linker};
 use super::load::{
-    CaseAt, CaseKey, Found, InputKey, InputsFile, Snapshot, SubFs, UnreadRegistry, and_list, load,
-    path_join, read_registries, rel_to, sub, unread_base, unreadable,
+    CaseAt, CaseKey, Found, InputKey, InputsFile, RefusedEntry, Snapshot, SubFs, UnreadRegistry,
+    and_list, load, path_join, read_registries, rel_to, sub, unlisted_base, unread_base,
+    unreadable,
 };
 use super::view::misplaced_gaps;
 use super::{Corpus, Described, FindingsChange, Inputs, Matrix, Text, describe, matrices};
-use crate::archive::{PASSED, VIA};
+use crate::archive::{InputId, PASSED};
 use crate::internal::gitfs::{Repo, Tree};
 use crate::internal::root::{
     self as introot, CorpusRoot, NestedError, SkippedError, parse_corpus_root,
@@ -61,10 +62,11 @@ pub struct Report {
     /// The corpus root, as a slash path from the top of the repository. It
     /// is bytes, as git names the directories it is under.
     pub root: Vec<u8>,
-    /// Where it isn't empty, that the report read nothing at A, since a
-    /// registry of the corpus root there is of a format this hypercase
-    /// doesn't read, and so shows no change, only the corpus at B. The
-    /// report then has no findings or changes, and no problem at A.
+    /// Where it isn't empty, that the report read nothing at A, and so
+    /// shows no change, only the corpus at B: a registry of the corpus root
+    /// there is of a format this hypercase doesn't read, or a corpus's
+    /// directory there has an entry that is no input. The report then has
+    /// no findings or changes, and no problem at A.
     pub unread: String,
     /// What the report found that it can't show as it is: at B, then at A.
     pub problems: Vec<Problem>,
@@ -239,7 +241,10 @@ pub struct Flaw {
 /// format it doesn't read at B. At A, it reads nothing else, and the report
 /// says so ([`Report::unread`]): a change that moves the hypercase a
 /// project requires to one that no longer reads the base's format is
-/// reported on, not refused.
+/// reported on, not refused. So is a corpus's directory with an entry that
+/// is no input, as [`walk::inputs`](crate::internal::walk::inputs) refuses
+/// it: it fails the report at B, and at A, which can't be changed, the
+/// report reads nothing more there and says so.
 pub fn build(opts: &Options) -> Result<Report, jenny::Error> {
     let repo = Repo::open(&opts.dir, opts.env.as_deref())?;
     // Go defers the repository's Close, and drops its error.
@@ -294,8 +299,25 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
             revs[0].name, revs[1].name
         )));
     }
-    let compares = unread.is_none();
-    let a = load(COMMAND, compares, &revs[0], trees[0], &locs[0], &regs[0])?;
+    let mut refused: Option<RefusedEntry> = None;
+    let a = match load(
+        COMMAND,
+        unread.is_none(),
+        &revs[0],
+        trees[0],
+        &locs[0],
+        &regs[0],
+    ) {
+        Ok(a) => a,
+        Err(err) if err.find::<RefusedEntry>().is_some() => {
+            refused = err.find::<RefusedEntry>().cloned();
+            // The base is read as one with no registry, which declares no
+            // corpus, as it is where its registry is unread.
+            load(COMMAND, false, &revs[0], trees[0], &locs[0], &[])?
+        }
+        Err(err) => return Err(err),
+    };
+    let compares = unread.is_none() && refused.is_none();
     let mut b = load(COMMAND, compares, &revs[1], trees[1], &locs[1], &regs[1])?;
     let links = b.linker();
     let mut r = Report {
@@ -304,8 +326,12 @@ fn build_in(repo: &Repo, opts: &Options) -> Result<Report, jenny::Error> {
         root: root.clone(),
         ..Report::default()
     };
-    if let Some(unread) = unread {
-        r.unread = unread_base(COMMAND, &unread, &a.rev, &b.rev);
+    if unread.is_some() || refused.is_some() {
+        r.unread = match (&unread, &refused) {
+            (Some(unread), _) => unread_base(COMMAND, unread, &a.rev, &b.rev),
+            (None, Some(refused)) => unlisted_base(COMMAND, refused, &b.rev),
+            (None, None) => unreachable!("one of them is set"),
+        };
         r.problems = b.problems.clone();
         r.problems.extend(misplaced_gaps(&b));
         r.matrices = matrices(&b, &[], &b.flaws, &links);
@@ -580,7 +606,7 @@ pub(super) fn changes(
         ch.files = file_changes([a, b], k, !left_out);
         once_diffs(&mut ch.files);
         let product = if left_out {
-            format!("{VIA}/{}/", k.test)
+            InputId::BASE.via_dir(&k.test)
         } else {
             String::new()
         };
@@ -657,7 +683,7 @@ fn file_changes(snaps: [&Snapshot; 2], k: &CaseKey, products: bool) -> Vec<FileC
         cases,
         k,
         product,
-        &format!("{VIA}/{}/", k.test),
+        &InputId::BASE.via_dir(&k.test),
     ));
     out
 }

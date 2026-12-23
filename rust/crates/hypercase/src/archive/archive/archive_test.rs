@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/archive_test.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/archive/archive_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cell::RefCell;
@@ -8,9 +8,37 @@ use std::rc::Rc;
 use jenny::fs::Fs;
 
 use super::{Section, holds, holds_name, parse, placed};
-use crate::archive::{Statement, is_temp, parse_properties, paths, write, write_file};
+use crate::archive::{Statement, is_temp, parse_properties, paths, valid_name, write, write_file};
 use crate::internal::hooks;
 use crate::internal::testutil::{TempDir, test_fs};
+
+/// valid_name accepts what the naming rule's regular expression matches,
+/// and nothing else, over every string of up to five characters drawn from
+/// letters, digits, a hyphen, and characters the rule refuses: an uppercase
+/// letter, an underscore, a dot, and a letter outside ASCII. Go:
+/// TestValidName, whose alphabet has the letter's first byte alone, which
+/// no `&str` has.
+#[test]
+fn test_valid_name() {
+    let rule = regex::Regex::new("^[a-z][a-z0-9]*(-[a-z0-9]+)*$").expect("the rule compiles");
+    const ALPHABET: [&str; 9] = ["a", "z", "0", "9", "-", "A", "_", ".", "\u{e9}"];
+    fn each(rule: &regex::Regex, s: &mut String, len: usize) {
+        assert_eq!(
+            valid_name(s),
+            rule.is_match(s),
+            "valid_name({s:?}), and the rule's match"
+        );
+        if len == 5 {
+            return;
+        }
+        for c in ALPHABET {
+            s.push_str(c);
+            each(rule, s, len + 1);
+            s.truncate(s.len() - c.len());
+        }
+    }
+    each(&rule, &mut String::new(), 0);
+}
 
 const WELL_FORMED: &str = "Pancakes for two.
 -- in/recipe/pancakes.txt --

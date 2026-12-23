@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/model_test.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/model_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -348,7 +348,7 @@ fn test_problems() {
             "An input.\n-- in/sheet/A1 --\n1\n-- flaws --\ncircular\nlooped\n-- properties --\ncircular\nanti nope\n",
             "-- gaps --\nnope Waits on sheets#1.\nperturbation/gone calc Waits on sheets#2.\n",
             "-- out/calc/outcome --\npassed\n-- out/old/outcome --\npassed\n-- out/format/stdout.txt --\n1\n",
-            "-- via/import/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n",
+            "-- via/calc/sheet/A1 --\n1\n-- delete --\nsheet/A1\n-- out/outcome --\npassed\n",
             "-- variant//out/calc/outcome --\npassed\n-- variant/v/in/sheet/A1 --\n2\n-- variant/v/flaws --\nmissing\n-- variant/v/properties --\nmissing\n",
             "-- perturbation/t/in/sheet/A1 --\n2\n-- perturbation/t/out/calc/outcome --\npassed\n-- perturbation/t/about --\nNo.\n",
         ),
@@ -368,7 +368,7 @@ fn test_problems() {
         format!("{X}, properties, line 2</code>: the input states anti nope, and no registry lists a property of that name.</li>"),
         format!("{X}, gaps, line 1</code>: the line names the test nope, and no registry claims a test of that name over testdata/sheet/.</li>"),
         format!("{X}, gaps, line 2</code>: the line names perturbation/gone, and no corpus type of testdata/sheet/ lists a perturbation of that name.</li>"),
-        format!("{X}, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>"),
+        format!("{X}, via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>"),
         format!("{X}, delete</code>: the report can&#39;t place the section"),
         format!("{X}, out/outcome</code>: the report can&#39;t place the section"),
         format!("{X}, variant//out/calc/outcome</code>: the report can&#39;t place the section"),
@@ -863,10 +863,12 @@ fn test_page_describe_conflict() {
 /// Go: TestPageProducts. The page shows a change to a file converter's
 /// product in the converter's case, with its line diff, and describes the
 /// converter's product declarations with its outputs, each as
-/// via/<converter>/<pattern>. A via/<converter>/ section whose converter no
-/// registry declares as a file converter over its corpus is a problem,
-/// which the report leaves out: a suite's, or a file converter's over
-/// another corpus.
+/// via/<converter>/<pattern>. A via/<converter>/ section of a test the
+/// registries declare over its corpus as no file converter, a suite, is a
+/// problem, which the report leaves out. One of a test no registry declares
+/// over its corpus, a file converter's over another corpus, may be a file
+/// converter's product, as hypercase strip and the root-package check have
+/// it, so it is part of that test's case, which here has no outcome file.
 #[test]
 fn test_page_products() {
     const X: &str = concat!(
@@ -924,7 +926,7 @@ fn test_page_products() {
         section(&page, r#"<section id="problems">"#, "</section>"),
         &[
             "<code>testdata/csv/x.txtar, via/calc/sheet/A1</code>: the section is a product of calc, and no registry declares a file converter of that name over testdata/csv/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
-            "<code>testdata/sheet/y.txtar, via/import/sheet/A1</code>: the section is a product of import, and no registry declares a file converter of that name over testdata/sheet/, so the report leaves it out, and doesn&#39;t compare its case&#39;s product.</li>",
+            "<code>testdata/sheet/y.txtar, via/import/</code>: the case has its product and no outcome file. A case exists where its outcome file does, so the report shows no case here.</li>",
         ],
     );
 }

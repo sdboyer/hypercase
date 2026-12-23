@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/viewchanges.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/report/viewchanges.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -10,7 +10,7 @@ use super::links::Linker;
 use super::load::Snapshot;
 use super::report::changes;
 use super::view::view_text;
-use crate::archive::OUT;
+use crate::archive::InputId;
 use crate::internal::{diff, view};
 
 #[cfg(test)]
@@ -32,12 +32,13 @@ pub(super) fn view_changes(
     // lists no flaw of its name, as the report's is.
     let mut flaws = bs.flaws.clone();
     flaws.extend(hs.flaws.iter().map(|(k, v)| (k.clone(), v.clone())));
-    let mut prefixes = BTreeMap::new();
+    let mut ins = BTreeMap::new();
     for s in [bs, hs] {
         for k in s.inputs.keys() {
-            prefixes.insert(k.to_string(), k.prefix());
+            ins.insert(k.to_string(), k.input.clone());
         }
     }
+    let base = InputId::BASE;
     let mut cases = Vec::new();
     for c in changes(bs, hs, &flaws, links) {
         let mut cc = view::CaseChange {
@@ -47,10 +48,10 @@ pub(super) fn view_changes(
             files: Vec::new(),
             inputs: c.inputs.clone(),
         };
-        // Go: a missing prefix is the empty string.
-        let prefix = prefixes.get(&c.input).map_or("", String::as_str);
+        // Go: a missing input is the zero InputID, the base.
+        let input = ins.get(&c.input).unwrap_or(&base);
         for f in &c.files {
-            cc.files.push(view_file(f, prefix, &c.test));
+            cc.files.push(view_file(f, input, &c.test));
         }
         cases.push(cc);
     }
@@ -69,15 +70,19 @@ pub(super) fn view_changes(
     ch
 }
 
-/// A changed file of a case as the model has it, with the archive section
-/// that contains it: under the input's prefix, its test's `out/`
-/// directory's, or, for its product's, its `via/` directory's. Go:
-/// viewFile.
-fn view_file(f: &FileChange, prefix: &str, test: &str) -> view::FileChange {
+/// A changed file of a case of the input `input` as the model has it,
+/// with the archive section that contains it: the input's `out/<test>/`
+/// member of it, or, for its product's, its `via/<test>/` member. A
+/// product's file's path is the base's `via/` member's name, as the
+/// report's maps have it. Go: viewFile.
+fn view_file(f: &FileChange, input: &InputId, test: &str) -> view::FileChange {
     let section = if f.product {
-        format!("{prefix}{}", f.path)
+        let via = InputId::BASE.via_dir(test);
+        // Go: strings.TrimPrefix.
+        let p = f.path.strip_prefix(&via).unwrap_or(&f.path);
+        input.via(test, p).to_string()
     } else {
-        format!("{prefix}{OUT}/{test}/{}", f.path)
+        input.out(test, &f.path).to_string()
     };
     let mut vf = view::FileChange {
         path: f.path.clone(),

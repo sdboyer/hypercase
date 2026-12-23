@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/load.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/internal/report/load.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -10,13 +10,14 @@ use super::findings::CheckKey;
 use super::report::Located;
 use super::{Problem, Rev};
 use crate::archive::{
-    self, Archive, DECLINED, DELETE, FAILURE_FILE, FLAWS, GAPS, IN, InputKind, OUT, OUTCOME_FILE,
-    Outcome, PASSED, PERTURBATION, PROPERTIES, SKIPPED, STOPPED, VARIANT, VIA,
+    self, ABOUT, Archive, CaseId, DECLINED, DELETE, FAILURE_FILE, FLAWS, GAPS, IN, InputId,
+    InputKind, OUT, OUTCOME_FILE, Outcome, PASSED, PROPERTIES, SKIPPED, STOPPED, VIA,
 };
 use crate::internal::cases::{self, Case};
 use crate::internal::gitfs::{Tree, WorkTree, trim_space};
 use crate::internal::registry::{self, FormatError, IssueLink, Registry};
-use crate::internal::{bytepath, osfs, revmap, utf8};
+use crate::internal::walk::{self, Entry, EntryError, Listing};
+use crate::internal::{osfs, revmap};
 use crate::toolchain::{RUN_HYPERCASE, WORKSPACE};
 
 /// A corpus root as one revision commits it: its registries, and the inputs
@@ -54,9 +55,11 @@ pub(super) struct Snapshot {
     /// The perturbations over each corpus that some registry owns, whose
     /// package writes their variants' own inputs.
     pub(super) owned: BTreeMap<String, BTreeMap<String, bool>>,
-    /// The names of the file converters any registry declares over each
-    /// corpus, whose cases commit a product under `via/<converter>/`.
-    pub(super) file_converters: BTreeMap<String, BTreeSet<String>>,
+    /// What the registries say of the tests over each corpus, as
+    /// [`registry::file_converters`] reads them, as `hypercase strip` and
+    /// the root-package check read them: whether each is a file converter,
+    /// whose case commits a product under `via/<converter>/`.
+    pub(super) file_converters: BTreeMap<String, BTreeMap<String, bool>>,
     pub(super) inputs: BTreeMap<InputKey, InputAt>,
     pub(super) cases: BTreeMap<CaseKey, CaseAt>,
     /// The names of the converters some registry declares that no registry
@@ -130,65 +133,40 @@ impl Snapshot {
     }
 }
 
-/// The kinds of input: the base, which an archive's in/ has, and its
-/// variants, hand-written or a perturbation's, in the order the inputs of an
-/// archive sort in. Go: the constants base, variant and perturbation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Kind {
-    Base,
-    Variant,
-    Perturbation,
-}
-
-/// Names an input: `<corpus>/<archive>`, then `variant/<name>` or
-/// `perturbation/<name>` for a variant. Go: inputKey.
+/// Names an input: its corpus, its archive, and the input within the
+/// archive. Go: inputKey.
 ///
-/// Inputs order by corpus, then archive, then the base before its
-/// hand-written variants and those before its perturbations' variants, each
-/// by name, so an archive's inputs sit together: the fields' order, which
-/// the derived Ord compares in. Go: inputKey.compare.
+/// Inputs order by corpus, then archive, then as [`InputId`]'s order is
+/// within the archive, so an archive's inputs sit together: the fields'
+/// order, which the derived Ord compares in. Go: inputKey.compare.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct InputKey {
     pub(super) corpus: String,
     pub(super) archive: String,
-    pub(super) kind: Kind,
-    pub(super) name: String,
+    /// Go: in.
+    pub(super) input: InputId,
 }
 
 impl InputKey {
     /// The base of an archive.
-    fn base(corpus: &str, archive: &str) -> InputKey {
+    pub(super) fn base(corpus: &str, archive: &str) -> InputKey {
         InputKey {
             corpus: corpus.to_owned(),
             archive: archive.to_owned(),
-            kind: Kind::Base,
-            name: String::new(),
+            input: InputId::BASE,
         }
     }
 
-    /// The prefix of the input's sections in its archive: `variant/<name>/`
-    /// or `perturbation/<name>/`, and empty for the base. Go:
-    /// inputKey.prefix.
-    pub(super) fn prefix(&self) -> String {
-        match self.kind {
-            Kind::Variant => format!("{VARIANT}/{}/", self.name),
-            Kind::Perturbation => format!("{PERTURBATION}/{}/", self.name),
-            Kind::Base => String::new(),
-        }
+    /// The input's address. Go: inputKey.id.
+    pub(super) fn id(&self) -> CaseId {
+        CaseId::new(&self.corpus, &self.archive, &self.input, "")
     }
 }
 
-/// Go: inputKey.String.
+/// The input's address, as a case's name has it. Go: inputKey.String.
 impl fmt::Display for InputKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let suffix = format!("/{}", self.prefix());
-        write!(
-            f,
-            "{}/{}{}",
-            self.corpus,
-            self.archive,
-            suffix.strip_suffix('/').unwrap_or(&suffix)
-        )
+        self.id().fmt(f)
     }
 }
 
@@ -198,6 +176,13 @@ impl fmt::Display for InputKey {
 pub(super) struct CaseKey {
     pub(super) c: InputKey,
     pub(super) test: String,
+}
+
+impl CaseKey {
+    /// The case's address. Go: caseKey.id.
+    pub(super) fn id(&self) -> CaseId {
+        CaseId::new(&self.c.corpus, &self.c.archive, &self.c.input, &self.test)
+    }
 }
 
 /// Go: inputAt.
@@ -405,28 +390,26 @@ pub(super) struct Found {
 }
 
 /// What [`load`] reads of a revision's tree: Go's fs.FS, through
-/// fs.ReadDir and fs.ReadFile. Go's ReadDir gives entries whose Info is
-/// read only when asked, and load reads none of it, so a tree lists its
-/// entries without reading their blobs.
-pub(super) trait Revision {
+/// fs.ReadDir, fs.ReadFile and, as [`walk::inputs`] lists a corpus's
+/// directory, fs.Lstat. Go's ReadDir gives entries whose Info is read only
+/// when asked, and load reads none of it, so a tree lists its entries
+/// without reading their blobs.
+pub(super) trait Revision: Listing {
     /// Go: fs.ReadFile.
     fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error>;
-    /// The entries of a directory, sorted. Go: fs.ReadDir, of whose entries
-    /// load reads the name, IsDir and Type.
-    fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error>;
-}
-
-/// An entry of a directory, as [`Revision::read_dir`] lists it. Its name is
-/// bytes, as git records it.
-pub(super) struct Entry {
-    pub(super) name: Vec<u8>,
-    pub(super) is_dir: bool,
-    pub(super) r#type: FileMode,
 }
 
 impl Revision for Tree {
     fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
         Fs::read_file(self, name)
+    }
+}
+
+/// Go: fs.Lstat of a commit's tree, which has no Lstat method, is its
+/// Stat, which follows no link.
+impl Listing for Tree {
+    fn lstat(&self, name: &str) -> Result<FileMode, jenny::Error> {
+        Fs::stat(self, name).map(|fi| fi.mode())
     }
 
     fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error> {
@@ -448,6 +431,14 @@ impl Revision for WorkTree {
     fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
         Fs::read_file(self, name)
     }
+}
+
+/// Go: fs.Lstat of the working tree, which has no Lstat method, is its
+/// Stat, which follows no link.
+impl Listing for WorkTree {
+    fn lstat(&self, name: &str) -> Result<FileMode, jenny::Error> {
+        Fs::stat(self, name).map(|fi| fi.mode())
+    }
 
     fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error> {
         Ok(self
@@ -467,17 +458,6 @@ impl Revision for WorkTree {
 impl Revision for crate::archive::View {
     fn read_file(&self, name: &str) -> Result<Vec<u8>, jenny::Error> {
         Fs::read_file(self, name)
-    }
-
-    fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error> {
-        Ok(Fs::read_dir(self, name)?
-            .into_iter()
-            .map(|e| Entry {
-                name: e.name().as_bytes().to_vec(),
-                is_dir: e.is_dir(),
-                r#type: e.type_bits(),
-            })
-            .collect())
     }
 }
 
@@ -740,6 +720,39 @@ pub(super) fn unread_base(cmd: &str, fe: &UnreadRegistry, base: &Rev, head: &Rev
     )
 }
 
+/// An entry of a corpus's directory, at a revision, that [`walk::inputs`]
+/// refuses. Go: refusedEntry.
+#[derive(Clone, Debug)]
+pub(super) struct RefusedEntry {
+    pub(super) rev: Rev,
+    pub(super) err: EntryError,
+}
+
+/// Go: refusedEntry.Error.
+impl fmt::Display for RefusedEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(
+            &self
+                .err
+                .message(&format!("{} at {}", self.err.path, self.rev.name)),
+        )
+    }
+}
+
+impl std::error::Error for RefusedEntry {}
+
+/// What `cmd`, the command, says of a base whose corpus has an entry that
+/// is no input, `e`: that it shows only the corpus at head. The base can't
+/// be changed, so it gives no fix. Go: unlistedBase.
+pub(super) fn unlisted_base(cmd: &str, e: &RefusedEntry, head: &Rev) -> String {
+    format!(
+        "{}, so the {cmd} shows no change since {}, only the corpus at {}.",
+        e.err.what(&format!("{} at {}", e.err.path, e.rev.name)),
+        e.rev.name,
+        head.name
+    )
+}
+
 /// Go: path.Join, of slash paths that are UTF-8.
 pub(super) fn path_join(elem: &[&str]) -> String {
     jenny::fs::join(elem)
@@ -784,8 +797,10 @@ pub(super) fn unreadable(cmd: &str, p: &str, rev: &Rev, err: jenny::Error) -> je
 
 /// Reads the corpus root at a revision, from the registries that record
 /// it, for `cmd`, the command, which compares the revision with another
-/// where `compares` says so: every archive in the corpora they declare,
-/// and each of their packages' findings files. Go: load.
+/// where `compares` says so: every archive in the corpora they declare, as
+/// [`walk::inputs`] lists them, and each of their packages' findings
+/// files. An entry of a corpus's directory that [`walk::inputs`] refuses
+/// is a [`RefusedEntry`]. Go: load.
 pub(super) fn load(
     cmd: &'static str,
     compares: bool,
@@ -808,7 +823,7 @@ pub(super) fn load(
         properties: BTreeSet::new(),
         perturbations: BTreeMap::new(),
         owned: BTreeMap::new(),
-        file_converters: BTreeMap::new(),
+        file_converters: registry::file_converters(regs.iter().map(|f| &f.reg)),
         inputs: BTreeMap::new(),
         cases: BTreeMap::new(),
         used_converters: BTreeSet::new(),
@@ -895,14 +910,6 @@ pub(super) fn load(
             );
         }
         for l in &g.converters {
-            if l.file {
-                for corpus in &l.corpora {
-                    s.file_converters
-                        .entry(corpus.clone())
-                        .or_default()
-                        .insert(l.name.clone());
-                }
-            }
             if l.owned {
                 // A file converter's product declarations are described
                 // with its outputs, each named via/<converter>/<pattern>,
@@ -910,7 +917,7 @@ pub(super) fn load(
                 let mut outputs = l.outputs.clone();
                 for o in &l.product_files {
                     outputs.push(registry::Output {
-                        pattern: format!("{VIA}/{}/{}", l.name, o.pattern),
+                        pattern: InputId::BASE.via(&l.name, &o.pattern).to_string(),
                         description: o.description.clone(),
                         inputs: o.inputs.clone(),
                     });
@@ -938,46 +945,26 @@ pub(super) fn load(
         s.problem("", msg);
     }
     for corpus in &declared {
-        let dir = loc.at(&loc.root.corpus(corpus)).into_bytes();
-        let entries = match fs_name("readdir", &dir).and_then(|d| tree.read_dir(d)) {
-            Err(err) if err.is_not_exist() => continue, // a declared directory that doesn't exist yet
-            Err(err) => {
-                return Err(jenny::Error::wrap(
-                    format!("reading {} at {}: {err}", utf8::to_string(&dir), rev.name),
+        let dir = loc.at(&loc.root.corpus(corpus));
+        let inputs =
+            walk::inputs(tree, &dir, false).map_err(|err| match err.find::<EntryError>() {
+                Some(e) => jenny::Error::typed(RefusedEntry {
+                    rev: rev.clone(),
+                    err: e.clone(),
+                }),
+                None => jenny::Error::wrap(format!("reading {dir} at {}: {err}", rev.name), err),
+            })?;
+        for input in inputs {
+            let data = tree.read_file(&input.path).map_err(|err| {
+                jenny::Error::wrap(
+                    format!("reading {} at {}: {err}", input.path, rev.name),
                     err,
-                ));
-            }
-            Ok(entries) => entries,
-        };
-        for e in entries {
-            let Some(name) = e.name.strip_suffix(b".txtar") else {
-                continue;
-            };
-            if e.is_dir {
-                continue;
-            }
-            let p = bytepath::join(&[&dir, &e.name]);
-            if !e.r#type.is_regular() {
-                return Err(jenny::Error::new(format!(
-                    "{} at {} is not a regular file, and an archive is one",
-                    String::from_utf8_lossy(&p),
-                    rev.name
-                )));
-            }
-            let data = fs_name("readfile", &p)
-                .and_then(|p| tree.read_file(p))
+                )
+            })?;
+            s.add_archive(corpus, &input.name, &input.path, &data)
                 .map_err(|err| {
-                    jenny::Error::wrap(
-                        format!("reading {} at {}: {err}", utf8::to_string(&p), rev.name),
-                        err,
-                    )
+                    jenny::Error::wrap(format!("{} at {}: {err}", input.path, rev.name), err)
                 })?;
-            // A tree reads no file whose name isn't UTF-8.
-            let p = String::from_utf8(p).expect("a path the tree read is UTF-8");
-            let name =
-                std::str::from_utf8(name).expect("the name of a file the tree read is UTF-8");
-            s.add_archive(corpus, name, &p, &data)
-                .map_err(|err| jenny::Error::wrap(format!("{p} at {}: {err}", rev.name), err))?;
         }
     }
     s.unclaimed_tests();
@@ -997,8 +984,8 @@ struct ArchiveState {
     declined: Vec<InputKey>,
     /// The inputs a section is placed in.
     with_sections: BTreeSet<InputKey>,
-    /// The archive's cases, in the order found.
-    cases: Vec<CaseKey>,
+    /// The archive's cases, in the order found. Go: inArchive.
+    in_archive: Vec<CaseKey>,
     /// The sections the loader leaves out, until the cases with no outcome
     /// file are gone, when the snapshot takes them.
     dropped: BTreeSet<String>,
@@ -1008,7 +995,7 @@ impl Snapshot {
     /// The input of the key, made where the archive has none yet. Go:
     /// addArchive's inputOf.
     fn input_of(&mut self, st: &mut ArchiveState, k: &InputKey) -> &mut InputAt {
-        if !self.inputs.contains_key(k) && k.kind == Kind::Perturbation {
+        if !self.inputs.contains_key(k) && k.input.kind() == Some(InputKind::Perturbation) {
             st.perturbations.push(k.clone());
         }
         self.inputs.entry(k.clone()).or_insert_with(|| InputAt {
@@ -1045,7 +1032,7 @@ impl Snapshot {
     /// addArchive's caseOf.
     fn case_of(&mut self, st: &mut ArchiveState, ck: &CaseKey) -> &mut CaseAt {
         if !self.cases.contains_key(ck) {
-            st.cases.push(ck.clone());
+            st.in_archive.push(ck.clone());
         }
         self.cases.entry(ck.clone()).or_insert_with(CaseAt::empty)
     }
@@ -1091,36 +1078,23 @@ impl Snapshot {
                 return Err(problem(&sec.name, 0, "the section appears twice"));
             }
             sections.insert(sec.name.as_bytes().to_vec(), sec.data.clone());
-            let (input, rest) = archive::split_input(&sec.name);
-            let mut k = base_key.clone();
-            if let Some((kind, vname)) = input {
-                if vname.is_empty() || rest.is_empty() {
-                    self.cant_place(&mut st, p, &sec.name);
-                    continue;
-                }
-                k = InputKey {
-                    corpus: corpus.to_owned(),
-                    archive: name.to_owned(),
-                    kind: match kind {
-                        InputKind::Variant => Kind::Variant,
-                        InputKind::Perturbation => Kind::Perturbation,
-                    },
-                    name: vname.to_owned(),
-                };
-            }
-            let kind = input.map(|(kind, _)| kind);
-            let (top, below) = cut(rest, "/");
+            let Ok(m) = archive::parse_member(&sec.name) else {
+                self.cant_place(&mut st, p, &sec.name);
+                continue;
+            };
+            let k = InputKey {
+                corpus: corpus.to_owned(),
+                archive: name.to_owned(),
+                input: m.input().clone(),
+            };
+            let top = m.top();
             if top == OUT {
-                let (test, file) = cut(below, "/");
-                if test.is_empty() || file.is_empty() || !valid_path(below) {
-                    self.cant_place(&mut st, p, &sec.name);
-                    continue;
-                }
                 self.place(&mut st, &k);
                 let ck = CaseKey {
                     c: k.clone(),
-                    test: test.to_owned(),
+                    test: m.test().to_owned(),
                 };
+                let file = m.path();
                 if file == revmap::NAME {
                     let parsed = revmap::parse(&sec.data);
                     let c = self.case_of(&mut st, &ck);
@@ -1155,21 +1129,16 @@ impl Snapshot {
                 c.outcome = Some(o);
             } else if top == VIA {
                 // A file of a file converter's product, which belongs to
-                // the converter's case.
-                let (converter, file) = cut(below, "/");
-                if converter.is_empty() || file.is_empty() || !valid_path(below) {
-                    self.cant_place(&mut st, p, &sec.name);
-                    continue;
-                }
+                // the converter's case. A via/ of a test the registries
+                // don't name over the corpus may be one, as cases::part has
+                // it.
+                let converter = m.test();
                 let ck = CaseKey {
                     c: k.clone(),
                     test: converter.to_owned(),
                 };
-                if !self
-                    .file_converters
-                    .get(corpus)
-                    .is_some_and(|l| l.contains(converter))
-                {
+                let none = BTreeMap::new();
+                if !cases::part(&m, self.file_converters.get(corpus).unwrap_or(&none)) {
                     let msg = format!(
                         "the section is a product of {converter}, and no registry declares a file converter of that name over testdata/{corpus}/, so the {} leaves it out{}.",
                         self.cmd,
@@ -1182,15 +1151,15 @@ impl Snapshot {
                 self.place(&mut st, &k);
                 self.case_of(&mut st, &ck)
                     .product
-                    .insert(file.to_owned(), sec.data.clone());
-            } else if (top == IN && !below.is_empty()) || (kind.is_some() && rest == DELETE) {
+                    .insert(m.path().to_owned(), sec.data.clone());
+            } else if top == IN || top == DELETE {
                 // An input, or a variant's deleted inputs.
                 self.place(&mut st, &k);
-            } else if kind == Some(InputKind::Perturbation) && rest == DECLINED {
+            } else if top == DECLINED {
                 st.declined.push(k);
-            } else if kind == Some(InputKind::Variant) && rest == archive::ABOUT {
+            } else if top == ABOUT {
                 self.place(&mut st, &k).description = trim_space(&sec.data).to_vec();
-            } else if kind != Some(InputKind::Perturbation) && rest == FLAWS {
+            } else if top == FLAWS {
                 let (names, ps) = archive::parse_flaws_in(&sec.name, &sec.data);
                 if let Some(first) = ps.first() {
                     return Err(jenny::Error::new(first.to_string()));
@@ -1208,7 +1177,7 @@ impl Snapshot {
                 for n in names {
                     c.flaws.push(Stated { name: n, how: "" });
                 }
-            } else if kind != Some(InputKind::Perturbation) && rest == PROPERTIES {
+            } else if top == PROPERTIES {
                 let (stmts, ps) = archive::parse_properties_in(&sec.name, &sec.data);
                 if let Some(first) = ps.first() {
                     return Err(jenny::Error::new(first.to_string()));
@@ -1222,7 +1191,7 @@ impl Snapshot {
                         self.problem(&format!("{p}, {}, line {}", sec.name, i + 1), msg);
                     }
                 }
-            } else if kind != Some(InputKind::Perturbation) && rest == GAPS {
+            } else if top == GAPS {
                 let (gaps, ps) = archive::parse_gaps_in(&sec.name, &sec.data);
                 if let Some(first) = ps.first() {
                     return Err(jenny::Error::new(first.to_string()));
@@ -1248,8 +1217,7 @@ impl Snapshot {
                         ck.c = InputKey {
                             corpus: corpus.to_owned(),
                             archive: name.to_owned(),
-                            kind: Kind::Perturbation,
-                            name: g.perturbation.clone(),
+                            input: InputId::perturbation(&g.perturbation),
                         };
                         self.input_of(&mut st, &ck.c);
                         if !self
@@ -1258,8 +1226,8 @@ impl Snapshot {
                             .is_some_and(|t| t.contains_key(&g.perturbation))
                         {
                             let msg = format!(
-                                "the line names perturbation/{}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name.",
-                                g.perturbation
+                                "the line names {}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name.",
+                                ck.c.input
                             );
                             self.problem(&r#where, msg);
                         }
@@ -1274,8 +1242,6 @@ impl Snapshot {
                     self.gaps.insert(ck.clone(), g.text);
                     self.gap_at.insert(ck, r#where);
                 }
-            } else {
-                self.cant_place(&mut st, p, &sec.name);
             }
         }
         let akey = ArchiveKey {
@@ -1283,7 +1249,7 @@ impl Snapshot {
             archive: name.to_owned(),
         };
         self.sections.insert(akey.clone(), sections);
-        for ck in &st.cases {
+        for ck in &st.in_archive {
             let c = &self.cases[ck];
             if c.known() {
                 continue;
@@ -1293,10 +1259,10 @@ impl Snapshot {
             let mut dirs = Vec::new();
             let mut has = "files";
             if !c.files.is_empty() || c.inputs.is_some() {
-                dirs.push(format!("{}{OUT}/{}/", ck.c.prefix(), ck.test));
+                dirs.push(ck.c.input.out_dir(&ck.test));
             }
             if !c.product.is_empty() {
-                dirs.push(format!("{}{VIA}/{}/", ck.c.prefix(), ck.test));
+                dirs.push(ck.c.input.via_dir(&ck.test));
                 has = "files and its product,";
                 if c.files.is_empty() && c.inputs.is_none() {
                     has = "its product";
@@ -1308,21 +1274,20 @@ impl Snapshot {
             );
             self.problem(&format!("{p}, {}", dirs.join(" and ")), msg);
             let c = self.cases.remove(ck).expect("the case checked");
-            let out = format!("{}{OUT}/{}/", ck.c.prefix(), ck.test);
             for f in c.files.keys() {
-                st.dropped.insert(format!("{out}{f}"));
+                st.dropped.insert(ck.c.input.out(&ck.test, f).to_string());
             }
             if c.inputs.is_some() {
-                st.dropped.insert(format!("{out}{}", revmap::NAME));
+                st.dropped
+                    .insert(ck.c.input.out(&ck.test, revmap::NAME).to_string());
             }
             for f in c.product.keys() {
-                st.dropped
-                    .insert(format!("{}{VIA}/{}/{f}", ck.c.prefix(), ck.test));
+                st.dropped.insert(ck.c.input.via(&ck.test, f).to_string());
             }
         }
         self.dropped
             .insert(akey.clone(), std::mem::take(&mut st.dropped));
-        for ck in &st.cases {
+        for ck in &st.in_archive {
             if self.cases.contains_key(ck) {
                 self.check_inputs(p, ck);
             }
@@ -1337,23 +1302,28 @@ impl Snapshot {
             let listed = self
                 .perturbations
                 .get(corpus)
-                .is_some_and(|t| t.contains_key(&k.name));
+                .is_some_and(|t| t.contains_key(k.input.name()));
             if !listed && !st.with_sections.contains(k) {
                 let msg = format!(
                     "no corpus type of testdata/{corpus}/ lists the perturbation {}, and the archive records that it declines the base.",
-                    k.name
+                    k.input.name()
                 );
-                self.problem(&format!("{p}, {}", k.prefix()), msg);
+                self.problem(&format!("{p}, {}", k.input.prefix()), msg);
             }
         }
         for k in &st.perturbations {
-            let Some(tr) = self.perturbations.get(corpus).and_then(|t| t.get(&k.name)) else {
+            let Some(tr) = self
+                .perturbations
+                .get(corpus)
+                .and_then(|t| t.get(k.input.name()))
+            else {
                 if st.with_sections.contains(k) {
                     let msg = format!(
                         "no corpus type of testdata/{corpus}/ lists the perturbation {}, so the {} can't say what its variant states.",
-                        k.name, self.cmd
+                        k.input.name(),
+                        self.cmd
                     );
-                    self.problem(&format!("{p}, {}", k.prefix()), msg);
+                    self.problem(&format!("{p}, {}", k.input.prefix()), msg);
                 }
                 continue;
             };
@@ -1384,7 +1354,7 @@ impl Snapshot {
         let mut marked = BTreeSet::new(); // the lines of the base's gaps that mark a variant's case
         let marks = cases::marks_of(a);
         for (c, m) in &marks {
-            if c.kind != VARIANT || m.gaps != GAPS {
+            if c.input.kind() != Some(InputKind::Variant) || m.gaps != GAPS {
                 continue;
             }
             marked.insert(m.line);
@@ -1392,8 +1362,7 @@ impl Snapshot {
                 c: InputKey {
                     corpus: corpus.to_owned(),
                     archive: name.to_owned(),
-                    kind: Kind::Variant,
-                    name: c.name.clone(),
+                    input: c.input.clone(),
                 },
                 test: c.test.clone(),
             };
@@ -1414,21 +1383,19 @@ impl Snapshot {
             if !g.variants || marked.contains(&g.line) {
                 continue;
             }
-            let failure = format!("{OUT}/{}/{FAILURE_FILE}", g.test);
-            let why = match a.section(&failure) {
+            let why = match a.section(&InputId::BASE.out(&g.test, FAILURE_FILE).to_string()) {
                 None => format!("the base's case of {} commits no failure", g.test),
                 Some(base)
                     if archive::variants(a).iter().any(|v| {
                         let own = marks.contains_key(&Case {
-                            kind: VARIANT.to_owned(),
-                            name: v.name.clone(),
+                            input: v.id.clone(),
                             test: g.test.clone(),
                         });
-                        let got = a.section(&format!("{}{failure}", v.prefix()));
-                        v.kind == InputKind::Variant
+                        let got = a.section(&v.id.out(&g.test, FAILURE_FILE).to_string());
+                        v.id.kind() == Some(InputKind::Variant)
                             && !own
                             && got == Some(base)
-                            && cases::commits_panic(a, &v.prefix(), &g.test)
+                            && cases::commits_panic(a, &v.id, &g.test)
                     }) =>
                 {
                     format!(
@@ -1460,7 +1427,7 @@ impl Snapshot {
     /// whose files it doesn't compare. `p` is the archive's path. Go:
     /// snapshot.checkInputs.
     fn check_inputs(&mut self, p: &str, ck: &CaseKey) {
-        let dir = format!("{p}, {}{OUT}/{}/", ck.c.prefix(), ck.test);
+        let dir = format!("{p}, {}", ck.c.input.out_dir(&ck.test));
         let inputs_path = format!("{dir}{}", revmap::NAME);
         let c = &self.cases[ck];
         let state = c.state();
@@ -1495,12 +1462,7 @@ impl Snapshot {
                     archive: ck.c.archive.clone(),
                 })
                 .expect("add_archive made the archive's set")
-                .insert(format!(
-                    "{}{OUT}/{}/{}",
-                    ck.c.prefix(),
-                    ck.test,
-                    revmap::NAME
-                ));
+                .insert(ck.c.input.out(&ck.test, revmap::NAME).to_string());
             self.cases
                 .get_mut(ck)
                 .expect("the case checked")
@@ -1513,7 +1475,8 @@ impl Snapshot {
         let Some(maps) = &inputs.maps else {
             return; // it doesn't parse, which is a problem already
         };
-        let via = format!("{VIA}/{}/", ck.test);
+        // An inputs file maps a product's files by the base's via/ names.
+        let via = InputId::BASE.via_dir(&ck.test);
         let mut files: BTreeSet<Vec<u8>> = BTreeSet::new();
         for f in c.files.keys() {
             if f != FAILURE_FILE {
@@ -1521,7 +1484,7 @@ impl Snapshot {
             }
         }
         for f in c.product.keys() {
-            files.insert(format!("{via}{f}").into_bytes());
+            files.insert(InputId::BASE.via(&ck.test, f).to_string().into_bytes());
         }
         let sections = &self.sections[&ArchiveKey {
             corpus: ck.c.corpus.clone(),
@@ -1635,11 +1598,6 @@ pub(super) fn rel_to(dir: &[u8], p: &[u8]) -> Vec<u8> {
     let mut prefix = dir.to_vec();
     prefix.push(b'/');
     p.strip_prefix(prefix.as_slice()).unwrap_or(p).to_vec()
-}
-
-/// Go: strings.Cut, of which the found flag is dropped.
-pub(super) fn cut<'a>(s: &'a str, sep: &str) -> (&'a str, &'a str) {
-    s.split_once(sep).unwrap_or((s, ""))
 }
 
 /// The bad range, as [`super::inputs`] reads it.

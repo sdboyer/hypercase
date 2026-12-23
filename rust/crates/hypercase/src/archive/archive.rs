@@ -1,15 +1,16 @@
-// Ported from github.com/sdboyer/hypercase/archive/archive.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/archive/archive.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
-use jenny::fs::valid_path;
 use jenny::quote::{quote, quote_bytes};
 
 use super::sections::{line_string, lines, parse_flaws_in, parse_gaps_in, parse_properties_in};
-use super::variants::{check_variant, variant_order};
-use super::{DECLINED, DELETE, InputKind, View, split_input};
+use super::variants::variant_order;
+use super::{
+    DECLINED, DELETE, InputId, InputKind, NameError, View, parse_member, split_input, valid_name,
+};
 use crate::internal::{txtar, utf8};
 
 /// A parsed archive: its comment, which describes the base, and its
@@ -107,7 +108,9 @@ impl Archive {
         Err(ps)
     }
 
-    /// The problems of the archive's form, in section order. Go: Check.
+    /// The problems of the archive's form, in section order. It takes each
+    /// section's name apart with [`parse_member`], whose refusal is the
+    /// section's problem. Go: Check.
     fn problems(&self) -> Vec<Problem> {
         let mut ps = Vec::new();
         let mut seen = HashSet::new();
@@ -117,49 +120,22 @@ impl Archive {
                 ps.push(problem(&s.name, "the section appears twice".to_owned()));
                 continue;
             }
-            if !valid_path(&s.name) || s.name == "." {
-                ps.push(problem(
-                    &s.name,
-                    "the name is not a valid slash path".to_owned(),
-                ));
-                continue;
+            let m = parse_member(&s.name);
+            if !matches!(m, Err(NameError::NotPath)) {
+                names.push(s.name.clone());
             }
-            names.push(s.name.clone());
-            let (top, rest) = cut(&s.name, "/");
-            if !TOP_LEVEL.contains(&top) {
-                ps.push(problem(
-                    &s.name,
-                    format!(
-                        "{top} is not one of the framework's top-level names ({})",
-                        top_level_list()
-                    ),
-                ));
-                continue;
-            }
-            match top {
-                IN => ps.extend(check_in(&s.name, rest)),
-                OUT => ps.extend(check_out(&s.name, rest)),
-                VIA => ps.extend(check_via_name(&s.name, rest)),
-                FLAWS | PROPERTIES | GAPS => {
-                    if !rest.is_empty() {
-                        ps.push(problem(
-                            &s.name,
-                            format!("{top} is one section, with nothing below it"),
-                        ));
-                        continue;
-                    }
-                    match top {
-                        FLAWS => ps.extend(parse_flaws_in(&s.name, &s.data).1),
-                        PROPERTIES => ps.extend(parse_properties_in(&s.name, &s.data).1),
-                        _ => ps.extend(parse_gaps_in(&s.name, &s.data).1),
-                    }
+            let m = match m {
+                Ok(m) => m,
+                Err(err) => {
+                    ps.push(problem(&s.name, err.to_string()));
+                    continue;
                 }
-                _ => {
-                    // VARIANT or PERTURBATION.
-                    let (input, vrest) = split_input(&s.name);
-                    let (kind, name) = input.expect("a section under variant/ or perturbation/");
-                    ps.extend(check_variant(s, kind, name, vrest));
-                }
+            };
+            match m.top() {
+                FLAWS => ps.extend(parse_flaws_in(&s.name, &s.data).1),
+                PROPERTIES => ps.extend(parse_properties_in(&s.name, &s.data).1),
+                GAPS => ps.extend(parse_gaps_in(&s.name, &s.data).1),
+                _ => {}
             }
         }
         ps.extend(conflicts(&names));
@@ -190,28 +166,29 @@ pub const PARAMS_TREE: &str = "params";
 /// directory has it.
 pub const CHECKS_DIR: &str = "checks";
 
+/// Whether `s` is a name a corpus's directory may have: one the naming
+/// rule accepts, other than [`CHECKS_DIR`]. Registration refuses any other
+/// directory of a corpus type or of a suite's corpus. Go: ValidCorpusDir.
+pub fn valid_corpus_dir(s: &str) -> bool {
+    valid_name(s) && s != CHECKS_DIR
+}
+
 /// The closed set. Go: topLevel.
-const TOP_LEVEL: [&str; 8] = [IN, OUT, VIA, FLAWS, PROPERTIES, GAPS, VARIANT, PERTURBATION];
+pub(super) const TOP_LEVEL: [&str; 8] =
+    [IN, OUT, VIA, FLAWS, PROPERTIES, GAPS, VARIANT, PERTURBATION];
 
 /// Go: strings.Cut, of which the found flag is dropped.
 pub(super) fn cut<'a>(s: &'a str, sep: &str) -> (&'a str, &'a str) {
     s.split_once(sep).unwrap_or((s, ""))
 }
 
-/// Go: strings.TrimSuffix.
-fn trim_suffix<'a>(s: &'a str, suffix: &str) -> &'a str {
-    s.strip_suffix(suffix).unwrap_or(s)
-}
-
 /// Whether a section of the given name is written by a person and never
-/// touched by an update. The answer depends on the name alone.
+/// touched by an update, as [`Member::hand_written`](super::Member::hand_written)
+/// says. The answer depends on the name alone. A name [`parse_member`]
+/// refuses is no section's of an archive the check passes, so it is
+/// neither.
 pub fn hand_written(name: &str) -> bool {
-    let (input, rest) = split_input(name);
-    if let Some((InputKind::Perturbation, _)) = input {
-        return false;
-    }
-    let (top, _) = cut(rest, "/");
-    !matches!(top, OUT | VIA)
+    parse_member(name).is_ok_and(|m| m.hand_written())
 }
 
 /// A problem of an archive's form, or of its description.
@@ -247,92 +224,26 @@ pub(super) fn problem(section: &str, msg: String) -> Problem {
     }
 }
 
-/// The problems of an input's name: `section` is the whole name, and `rest`
-/// its part below in/. Go: checkIn.
-pub(super) fn check_in(section: &str, rest: &str) -> Vec<Problem> {
-    let (tree, file) = cut(rest, "/");
-    let prefix = trim_suffix(section, rest);
-    if file.is_empty() {
-        return vec![problem(
-            section,
-            format!("an input belongs in a tree, as {prefix}<tree>/<file>"),
-        )];
-    }
-    if tree == PARAMS_TREE {
-        return vec![problem(
-            section,
-            "the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none".to_owned(),
-        )];
-    }
-    Vec::new()
-}
-
-/// The problems of an output's name: `section` is the whole name, and
-/// `rest` its part below out/. Go: checkOut.
-pub(super) fn check_out(section: &str, rest: &str) -> Vec<Problem> {
-    let (test, file) = cut(rest, "/");
-    if test.is_empty() || file.is_empty() {
-        return vec![problem(
-            section,
-            format!(
-                "an output belongs under its test, as {}<test>/<file>",
-                trim_suffix(section, rest)
-            ),
-        )];
-    }
-    Vec::new()
-}
-
-/// The problems of the name of one file of a file converter's product:
-/// `section` is the whole name, and `rest` its part below via/, empty for a
-/// section named via itself. The product is an input view, laid out as an
-/// archive's in/ is. Go: checkVia.
-pub(super) fn check_via_name(section: &str, rest: &str) -> Vec<Problem> {
-    let mut prefix = trim_suffix(section, rest).to_owned();
-    if !prefix.ends_with('/') {
-        prefix.push('/');
-    }
-    let (converter, file) = cut(rest, "/");
-    let (tree, below) = cut(file, "/");
-    if converter.is_empty() || file.is_empty() {
-        return vec![problem(
-            section,
-            format!("a product belongs under its converter, as {prefix}<converter>/<tree>/<file>"),
-        )];
-    }
-    if below.is_empty() {
-        return vec![problem(
-            section,
-            format!("a product's file belongs in a tree, as {prefix}{converter}/<tree>/<file>"),
-        )];
-    }
-    if tree == PARAMS_TREE {
-        return vec![problem(
-            section,
-            "the tree name params is reserved in every input view, a product's included".to_owned(),
-        )];
-    }
-    Vec::new()
-}
-
 /// The problems of form that the sections of a file converter's product
 /// would have: the product's files are at paths in its input view, and its
-/// sections are `via/<converter>/<path>`, after the prefix of the input's
-/// sections. It reports a file outside any tree or in the tree params, and
-/// one that is also the directory of another. Go: CheckVia.
-pub fn check_via(prefix: &str, converter: &str, paths: &[String]) -> Vec<Problem> {
+/// sections are `via/<converter>/<path>`, in the input `id`. It reports a
+/// file outside any tree or in the tree params, and one that is also the
+/// directory of another. Go: CheckVia.
+pub fn check_via(id: &InputId, converter: &str, paths: &[String]) -> Vec<Problem> {
     let mut ps = Vec::new();
     let mut names = Vec::new();
     for p in paths {
-        let name = format!("{prefix}{VIA}/{converter}/{p}");
-        ps.extend(check_via_name(&name, &format!("{converter}/{p}")));
+        let name = id.via(converter, p).to_string();
+        if let Err(err) = parse_member(&name) {
+            ps.push(problem(&name, err.to_string()));
+        }
         names.push(name);
     }
     ps.extend(conflicts(&names));
     ps
 }
 
-fn top_level_list() -> String {
+pub(super) fn top_level_list() -> String {
     let names: BTreeSet<&str> = TOP_LEVEL.into_iter().collect();
     names.into_iter().collect::<Vec<_>>().join(", ")
 }
@@ -466,39 +377,35 @@ impl Archive {
             via: Vec<Section>,
             out: Vec<Section>,
         }
-        let mut groups: HashMap<String, Group> = HashMap::new();
+        let mut groups: HashMap<InputId, Group> = HashMap::new();
         let mut perturbations = Vec::new();
         for s in &self.sections {
-            let (input, rest) = split_input(&s.name);
-            let c = match input {
-                Some((kind, name)) => format!("{}/{name}", kind.as_str()),
-                None => String::new(),
-            };
-            let g = groups.entry(c.clone()).or_insert_with(|| {
-                if let Some((InputKind::Perturbation, _)) = input {
-                    perturbations.push(c);
+            // A name the grammar refuses, which only an archive the check
+            // refuses has, sits with the hand-written sections of the input
+            // its first elements name.
+            let (id, _) = split_input(&s.name);
+            let g = groups.entry(id.clone()).or_insert_with(|| {
+                if id.kind() == Some(InputKind::Perturbation) {
+                    perturbations.push(id.clone());
                 }
                 Group::default()
             });
-            let (top, _) = cut(rest, "/");
-            let to = if hand_written(&s.name) {
-                &mut g.hand
-            } else if top == IN {
-                &mut g.r#in
-            } else if rest == DELETE {
-                &mut g.del
-            } else if matches!(input, Some((InputKind::Perturbation, _))) && rest == DECLINED {
-                &mut g.declined
-            } else if top == VIA {
-                &mut g.via
-            } else {
-                &mut g.out
+            let to = match parse_member(&s.name) {
+                Err(_) => &mut g.hand,
+                Ok(m) if m.hand_written() => &mut g.hand,
+                Ok(m) => match m.top() {
+                    IN => &mut g.r#in,
+                    DELETE => &mut g.del,
+                    DECLINED => &mut g.declined,
+                    VIA => &mut g.via,
+                    _ => &mut g.out,
+                },
             };
             to.push(s.clone());
         }
-        let mut order = vec![String::new()];
+        let mut order = vec![InputId::BASE];
         for n in variant_order(self) {
-            order.push(format!("{VARIANT}/{n}"));
+            order.push(InputId::variant(&n));
         }
         perturbations.sort();
         order.extend(perturbations);

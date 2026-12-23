@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/fixtures_outcomes_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/fixtures_outcomes_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Step 8's declarations: outcomes, Codes, classifiers and corpus checks.
@@ -119,9 +119,9 @@ pub fn classified() -> Suite<Script> {
 /// inputOf.
 pub fn input_of(c: &Case) -> String {
     let mut name = format!("{}/{}", c.r#type, c.archive);
-    if !c.input.is_empty() {
+    if !c.input.is_base() {
         name.push('/');
-        name.push_str(&c.input);
+        name.push_str(&c.input.to_string());
     }
     name
 }

@@ -1,9 +1,10 @@
-// Ported from github.com/sdboyer/hypercase/internal/view/model.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/view/model.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::{Changes, Matrix, Stage, Todo};
+use crate::archive::CaseId;
 use crate::internal::json::{self, Empty, Encoder};
 
 /// One revision of a corpus root.
@@ -431,6 +432,10 @@ pub const PERTURBATION_VARIANT: &str = "perturbation";
 pub struct Row {
     /// Its name, as subtests and the report give it.
     pub input: String,
+    /// The address its name writes out, as the loader built it, which the
+    /// view reads the input's corpus, archive and variant from.
+    #[serde(skip)]
+    pub id: CaseId,
     /// Its archive's path.
     pub archive: String,
     /// The prefix of its sections in its archive: empty for the base,

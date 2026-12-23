@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/step3_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/step3_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Step 3: archives.
@@ -885,32 +885,96 @@ fn test_t_after_return() {
     });
 }
 
+/// Go: TestLeftoverTempFile. A temp file beside an archive, left by a
+/// write that was cut short, fails a normal run before any case runs.
+/// Other packages' writes are in flight during an update, so an update
+/// passes over it.
 #[test]
 fn test_leftover_temp_file() {
     run("TestLeftoverTempFile", || {
         let mut s = sandbox("TestLeftoverTempFile", "temp-left");
-        let want = "testdata/script/.hypercase-tmp-twice.txtar-1234 is a temp file left by a write that was cut short.\n";
+        let want = "testdata/script/.hypercase-tmp-twice.txtar-1234 is a temp file left by a write that was cut short.\nDelete it.";
         let r = s.normal("echo", &[]);
         s.fails(&r, &[want]);
-        s.result(&r, "script/twice/echo", Status::Pass);
-        // Other packages' writes are in flight during an update, so only a
-        // normal run's root-package check reports a temp file beside an
-        // archive.
+        s.lacks(&r, &["TestCorpus/script/twice/echo"]);
         let r = s.update("echo", &[]);
         s.passes(&r);
         s.done();
     });
 }
 
+/// Go: TestArchiveNameRule. An archive whose name breaks the naming rule
+/// fails the run before any case runs, in a normal run and in an update,
+/// which writes nothing, whether or not the package registers the
+/// root-package check. Go's names the archive Twice.txtar, which a file
+/// system that ignores case takes for the fixture's twice.txtar; the
+/// rewrite table names it Thrice.txtar.
 #[test]
 fn test_archive_name_rule() {
     run("TestArchiveNameRule", || {
-        let mut s = sandbox("TestArchiveNameRule", "bad-archive-name");
-        let r = s.normal("echo", &[]);
-        s.fails(
-            &r,
-            &[r#"testdata/script/Twice.txtar is no archive a run reads: the archive's name, "Twice", breaks the naming rule"#],
+        let mut s = sandbox("TestArchiveNameRule", "basic");
+        s.write(
+            "testdata/script/Thrice.txtar",
+            b"An archive whose name breaks the naming rule.\n-- in/do/out/values.txt --\nA1 6\n",
+            "an archive whose name breaks the naming rule",
         );
+        let want = r#"testdata/script/Thrice.txtar is no archive a run reads: the archive's name, "Thrice", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
+Rename the archive."#;
+        let r = s.normal("echo", &[]);
+        s.fails(&r, &[want]);
+        let before = s.snapshot();
+        let r = s.update("no-root-check", &[]);
+        s.fails(&r, &[want]);
+        s.unchanged(&before);
+        s.done();
+    });
+}
+
+/// Go: TestRunListsCorpora. The run lists the inputs of each corpus it
+/// reads before any case runs or anything is written. It passes over an
+/// entry whose name the Go toolchain ignores, macOS's .DS_Store and a
+/// directory of drafts, _drafts/. A file that is no archive fails it, and
+/// so does a directory, in a normal run and in an update, which writes
+/// nothing.
+#[test]
+fn test_run_lists_corpora() {
+    run("TestRunListsCorpora", || {
+        let mut s = sandbox("TestRunListsCorpora", "basic");
+        s.write(
+            "testdata/script/.DS_Store",
+            b"Finder's settings.\n",
+            "a file whose name Go ignores",
+        );
+        s.write(
+            "testdata/script/_drafts/draft.txtar",
+            b"A draft.\n",
+            "a directory whose name Go ignores",
+        );
+        let r = s.normal("echo", &[]);
+        s.passes(&r);
+        let table = [
+            (
+                "testdata/script/notes.md",
+                "a file that is no archive",
+                "testdata/script/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't.\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.",
+            ),
+            (
+                "testdata/script/old/twice.txtar",
+                "a directory, with an archive in it",
+                "testdata/script/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\nMove it out of the corpus's directory, or delete it.",
+            ),
+        ];
+        for (entry, why, want) in table {
+            s.write(entry, b"An archive, or notes.\n", why);
+            let r = s.normal("echo", &[]);
+            s.fails(&r, &[want]);
+            s.lacks(&r, &["TestCorpus/script/"]);
+            let before = s.snapshot();
+            let r = s.update("echo", &[]);
+            s.fails(&r, &[want]);
+            s.unchanged(&before);
+            s.remove(entry, "the entry removed again");
+        }
         s.done();
     });
 }

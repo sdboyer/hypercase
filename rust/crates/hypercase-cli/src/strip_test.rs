@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip_test.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 //
 // As in main_test.rs, the fixtures are Cargo workspaces where Go's are Go
@@ -1331,6 +1331,117 @@ testdata/x.txtar: left as it was: an archive belongs in a corpus's directory, te
             ],
         ),
     );
+}
+
+/// Go: TestStripCorpusEntries. Strip lists the inputs of each corpus a
+/// registry declares, sheet and csv here, as every reader of a corpus does.
+/// It passes over an entry whose name the Go toolchain ignores, an editor's
+/// lock file .#twice.txtar and a directory of drafts _old/, and leaves them
+/// as they are. Any other entry that is no input fails strip before it
+/// removes anything: a file that is no archive, a directory, and an archive
+/// whose name breaks the naming rule. Go's test names that archive
+/// Prices.txtar, beside prices.txtar, which a file system that ignores
+/// case, as macOS's does by default, takes for the same file; Euros.txtar
+/// breaks the rule alike.
+#[test]
+fn test_strip_corpus_entries() {
+    let declares = marshal(&Registry {
+        update_var: SHEETS_VAR.to_owned(),
+        corpus_root: must_root("."),
+        types: vec![
+            registry::Type {
+                dir: "csv".to_owned(),
+                description: "A CSV export of a sheet.".to_owned(),
+                go_type: "example.com/sheets.CSV".to_owned(),
+                perturbations: Vec::new(),
+            },
+            registry::Type {
+                dir: "sheet".to_owned(),
+                description: "A sheet.".to_owned(),
+                go_type: "example.com/sheets.Sheet".to_owned(),
+                perturbations: Vec::new(),
+            },
+        ],
+        ..Registry::default()
+    });
+    let files = with(
+        &strip_module(),
+        &[
+            ("testdata/hypercase.json", &declares),
+            (
+                "testdata/sheet/.#twice.txtar",
+                "someone@host.1234:1700000000",
+            ),
+            ("testdata/sheet/_old/twice.txtar", TWICE_FULL),
+            ("testdata/sheet/_old/notes.md", "Notes.\n"),
+        ],
+    );
+    let top = write_tree(&files);
+    strip_ok(
+        &top.path,
+        "",
+        &format!("{}{NEXT_LINE}", both_removed()),
+        &[],
+    );
+    same_tree(&top.path, &with(&files, STRIPPED));
+
+    let table: [(&str, &str, String); 3] = [
+        (
+            "testdata/sheet/notes.md",
+            "Notes.\n",
+            "hypercase strip: testdata/sheet/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't. Nothing was removed.\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it, then run hypercase strip again.\n".to_owned(),
+        ),
+        (
+            "testdata/sheet/old/twice.txtar",
+            TWICE_FULL,
+            "hypercase strip: testdata/sheet/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. Nothing was removed.\nMove it out of the corpus's directory, or delete it, then run hypercase strip again.\n".to_owned(),
+        ),
+        (
+            "testdata/csv/Euros.txtar",
+            PRICES_FULL,
+            format!(
+                "hypercase strip: testdata/csv/Euros.txtar is no archive a run reads: the archive's name, \"Euros\", breaks the naming rule: {}, so none of its cases run, and no update writes it. Nothing was removed.\nRename the archive, then run hypercase strip again.\n",
+                archive::NAME_RULE
+            ),
+        ),
+    ];
+    for (entry, data, want) in &table {
+        let files = with(&files, &[(entry, data)]);
+        let top = write_tree(&files);
+        strip_fails(&top.path, "", 1, &[], &[want]);
+        same_tree(&top.path, &files);
+    }
+}
+
+/// Go: TestViaOfUnnamedTest, its strip half. A via/gone/… of a test no
+/// registry names over the corpus may be a file converter's product, so
+/// hypercase strip takes it as part of gone's case, as
+/// [`cases::part`](hypercase::internal::cases::part) has it: strip --test
+/// gone removes it with the case's outcome. Go's test reads the view too,
+/// which the port doesn't have yet (catch-up part C8).
+#[test]
+fn test_via_of_unnamed_test() {
+    let files = crate::main_test::module(&[(
+        "x",
+        "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/outcome --\npassed\n-- out/gone/outcome --\npassed\n-- via/gone/sheet/A1 --\n1\n",
+    )]);
+    let top = write_tree(&files);
+    let r = strip_in(&top.path, "", &["--test", "gone"]);
+    assert!(
+        r.code == 0 && r.stderr.is_empty(),
+        "hypercase strip --test gone exited {}, printing:\n{}{}",
+        r.code,
+        r.stdout,
+        r.stderr
+    );
+    let a = archive::parse(at(&tree(&top.path), "testdata/sheet/x.txtar").as_bytes());
+    for sec in &a.sections {
+        assert!(
+            !sec.name.starts_with("out/gone/") && !sec.name.starts_with("via/gone/"),
+            "hypercase strip --test gone left {}",
+            sec.name
+        );
+    }
 }
 
 /// Go: TestStripRegistries. Strip reads every registry under the workspace

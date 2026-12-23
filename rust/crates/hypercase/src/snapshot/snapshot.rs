@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/snapshot/snapshot.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/snapshot/snapshot.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -8,9 +8,9 @@ use jenny::fs::{FileMode, Fs, valid_path};
 use jenny::quote::quote;
 
 use crate::archive::{
-    self, Archive, CHECKS_DIR, CheckedArchive, DECLINED, IN, InputKind, NAME_RULE, PARAMS_TREE,
-    PERTURBATION, Problem, Section, TreeError, VARIANT, VariantInput, View, holds, holds_name,
-    placed, valid_name,
+    self, Archive, CheckedArchive, DECLINED, IN, InputId, InputKind, Member, NAME_RULE,
+    PARAMS_TREE, Problem, Section, TreeError, VariantInput, View, holds, holds_name, parse_member,
+    placed, split_input, valid_corpus_dir, valid_name,
 };
 use crate::decl::{CorpusType, Project, Type, new_corpus};
 use crate::internal::{hooks, osfs, registry, root as introot, walk};
@@ -41,7 +41,7 @@ pub fn serialize(trees: &BTreeMap<String, &dyn Fs>) -> Result<Vec<Section>, jenn
         check_tree(name)?;
         // Go refuses a nil tree here: "the tree %s is nil.\nPass the tree's
         // files as an fs.FS." A &dyn Fs is never nil.
-        let got = match archive::tree_sections(&format!("{IN}/{name}/"), *tree) {
+        let got = match archive::tree_sections(&tree_dir(name), *tree) {
             Ok(got) => got,
             Err(err) => {
                 let (at, err) = match err.find::<TreeError>() {
@@ -79,13 +79,24 @@ fn check_tree(name: &str) -> Result<(), jenny::Error> {
             "the tree name params is reserved: a test's parameters are fixed in Go, or derived from the archive's name, and an archive carries none.\nName the tree otherwise.",
         ));
     }
-    if let Err(err) = holds_name(&format!("{IN}/{name}/")) {
+    if let Err(err) = holds_name(&tree_dir(name)) {
         return Err(jenny::Error::new(format!(
             "the tree name {} can't be held in an archive, in the names of its sections: {err}.\nName the tree otherwise.",
             quote(name)
         )));
     }
     Ok(())
+}
+
+/// What the names of the base's sections of a tree's files start with:
+/// `in/<name>/`. Go: treeDir.
+fn tree_dir(name: &str) -> String {
+    format!("{}{name}/", InputId::BASE.in_dir())
+}
+
+/// Whether a section is one of the base's in/. Go: baseInput.
+fn base_input(m: &Member) -> bool {
+    m.input().is_base() && m.top() == IN
 }
 
 /// Refuses to run a primitive that writes an archive's inputs while the
@@ -212,7 +223,9 @@ pub fn create<T: CorpusType>(
         )));
     }
     for s in sections {
-        if !s.name.starts_with(&format!("{IN}/")) {
+        // A name the grammar refuses is a problem of form, which the
+        // archive's check below reports.
+        if parse_member(&s.name).is_ok_and(|m| !base_input(&m)) {
             return Err(jenny::Error::new(format!(
                 "the section {} isn't under in/, and a new archive holds only inputs: the update writes its outputs, and a person its other sections.\nPass the archive's inputs alone.",
                 s.name
@@ -451,7 +464,7 @@ fn quoted_list(set: &BTreeSet<String>) -> String {
 /// the project registers." A [`Name`](crate::archive::Name) follows the
 /// rule.
 fn check_dir<T: CorpusType>(typ: &Type<T>) -> Result<(), jenny::Error> {
-    if typ.dir.as_str() == CHECKS_DIR {
+    if !valid_corpus_dir(typ.dir.as_str()) {
         return Err(jenny::Error::new(format!(
             "the corpus type's directory, {}, is reserved for the findings of corpus checks.\nPass the corpus type the project registers.",
             typ.dir
@@ -632,8 +645,7 @@ impl std::error::Error for ReadBack {}
 /// Whether a problem's section is a hand-written variant's, or the variant
 /// as a whole.
 fn in_variant(section: &str, variant: &str) -> bool {
-    let c = format!("{VARIANT}/{variant}");
-    section == c || section.starts_with(&format!("{c}/"))
+    split_input(section).0 == InputId::variant(variant)
 }
 
 /// The archive's hand-written variant of the given name, or why it has
@@ -646,35 +658,39 @@ fn hand_written(
     let mut names = Vec::new();
     let (mut perturbation, mut inputs) = (false, false);
     for v in a.variants() {
-        if v.kind == InputKind::Variant && v.name == variant {
+        if v.id == InputId::variant(variant) {
             return Ok(v);
-        } else if v.kind == InputKind::Variant {
-            names.push(v.name);
-        } else if v.name == variant {
+        } else if v.id.kind() == Some(InputKind::Variant) {
+            names.push(v.id.name().to_owned());
+        } else if v.id.name() == variant {
             (perturbation, inputs) = (true, v.inputs);
         }
     }
-    let declined = a
-        .archive()
-        .section(&format!("{PERTURBATION}/{variant}/{DECLINED}"))
-        .is_some();
+    let (hand, made) = (InputId::variant(variant), InputId::perturbation(variant));
+    let declined_at = made.section(DECLINED).to_string();
+    let declined = a.archive().section(&declined_at).is_some();
     if perturbation && declined && !inputs {
         return Err(jenny::Error::new(format!(
-            "{path} has no variant/{variant}/, and perturbation/{variant}/declined records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant."
+            "{path} has no {}, and {declined_at} records that the perturbation declines the base, so the archive holds no variant of it.\nName the base, with no variant, or a hand-written variant.",
+            hand.prefix()
         )));
     }
     if perturbation {
         return Err(jenny::Error::new(format!(
-            "{path} has no variant/{variant}/, only perturbation/{variant}/, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant."
+            "{path} has no {}, only {}, and a perturbation's variant isn't extracted: its inputs are what the perturbation makes, which an update writes.\nExtract the base, or name a hand-written variant.",
+            hand.prefix(),
+            made.prefix()
         )));
     }
     if names.is_empty() {
         return Err(jenny::Error::new(format!(
-            "{path} has no variant/{variant}/, and no hand-written variant at all.\nExtract the base, with no variant named."
+            "{path} has no {}, and no hand-written variant at all.\nExtract the base, with no variant named.",
+            hand.prefix()
         )));
     }
     Err(jenny::Error::new(format!(
-        "{path} has no variant/{variant}/.\nName one of its hand-written variants: {}.",
+        "{path} has no {}.\nName one of its hand-written variants: {}.",
+        hand.prefix(),
         names.join(", ")
     )))
 }
@@ -771,8 +787,19 @@ pub fn rewrite_inputs(
         )));
     }
     let mut seen = HashSet::new();
+    // Each section's path in the input view, by its name.
+    let mut paths: BTreeMap<&str, String> = BTreeMap::new();
     for s in sections {
-        if !s.name.starts_with(&format!("{IN}/")) {
+        let m = match parse_member(&s.name) {
+            Ok(m) => m,
+            Err(err) => {
+                return Err(jenny::Error::new(format!(
+                    "the section {} is no input's: {err}.\nPass in/ sections alone, a variant's by their in/ names too.",
+                    s.name
+                )));
+            }
+        };
+        if !base_input(&m) {
             return Err(jenny::Error::new(format!(
                 "the section {} isn't under in/, and RewriteInputs rewrites only an archive's inputs.\nPass in/ sections alone, a variant's by their in/ names too.",
                 s.name
@@ -784,6 +811,7 @@ pub fn rewrite_inputs(
                 s.name
             )));
         }
+        paths.insert(&s.name, m.path().to_owned());
         if let Err(err) = holds(&s.data) {
             return Err(jenny::Error::new(format!(
                 "the section {} can't be held in an archive: {err}.\nChange its content.",
@@ -792,10 +820,10 @@ pub fn rewrite_inputs(
         }
     }
     check_under(c, path)?;
-    let prefix = if variant.is_empty() {
-        String::new()
+    let input = if variant.is_empty() {
+        InputId::BASE
     } else {
-        format!("{VARIANT}/{variant}/")
+        InputId::variant(variant)
     };
     // The refusal the rewrite returns, which modify returns as it is:
     // anything else modify returns stopped the write.
@@ -824,7 +852,7 @@ pub fn rewrite_inputs(
         }
         let mut next = current.clone();
         for s in sections {
-            let name = format!("{prefix}{}", s.name);
+            let name = input.r#in(&paths[s.name.as_str()]).to_string();
             let Some(i) = next.sections.iter().position(|x| x.name == name) else {
                 return refuse(jenny::Error::new(format!(
                     "{path} has no section {name}, and RewriteInputs replaces only inputs the archive has.\nName a section the archive has, or add the input by hand."

@@ -1,11 +1,12 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/describe.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/report/describe.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Text;
 use super::links::Linker;
-use super::load::{ClaimedTest, Kind, Snapshot};
+use super::load::{ClaimedTest, Snapshot};
+use crate::archive::InputKind;
 use crate::internal::registry;
 
 /// Something a registry or an archive describes, with its description: at
@@ -175,7 +176,10 @@ pub(super) fn describe(
 
         // The inputs of a map sort by their keys' order.
         for (k, ca) in &a.inputs {
-            if !b.inputs.contains_key(k) && k.corpus == dir && k.kind != Kind::Perturbation {
+            if !b.inputs.contains_key(k)
+                && k.corpus == dir
+                && k.input.kind() != Some(InputKind::Perturbation)
+            {
                 c.inputs.push(Described {
                     name: k.to_string(),
                     description: links.text(&ca.description),

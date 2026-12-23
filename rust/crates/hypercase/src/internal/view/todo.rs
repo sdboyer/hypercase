@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/view/todo.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/view/todo.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cmp::Ordering;
@@ -10,9 +10,10 @@ use super::{
     CaseChange, FileChange, FindingsChange, HypercaseChange, Input, KIND_APPEARED, KIND_BYTES,
     KIND_DECLINED, KIND_DISAPPEARED, KIND_GAP, KIND_OUTCOME, KIND_RANGES, KIND_STANDING, Member,
     MemberChange, Model, Problem, Row, STAND_MISSING, STAND_NO_OUTCOME, STAND_NONE,
-    STAND_UNREACHED, Segment, Text, case_at, no_variant, rows_by_input,
+    STAND_UNREACHED, Segment, Text, case_address, case_at, no_variant, own_stage, product_stage,
+    rows_by_input,
 };
-use crate::archive::{FAILED, PANICKED, SKIPPED};
+use crate::archive::{CaseId, FAILED, InputId, PANICKED, SKIPPED};
 use crate::internal::json;
 
 #[cfg(test)]
@@ -151,6 +152,9 @@ pub struct TodoCase {
     pub name: String,
     /// Its variant, by [`Row::input`](super::Row::input).
     pub input: String,
+    /// The address [`TodoCase::input`] writes out. Go: id.
+    #[serde(skip)]
+    pub case_id: CaseId,
     /// The variant's kind, from whichever revision has it, the head first.
     pub kind: String,
     /// The variant's name, from whichever revision has it, the head first.
@@ -224,14 +228,12 @@ impl Model {
             let mut t = Todoer::new(m);
             if let Some(ch) = &m.changes {
                 for gi in &ch.inputs {
-                    t.names
-                        .insert(&gi.archive, format!("{}/{}", gi.corpus, gi.name));
+                    t.names.insert(&gi.archive, gi.address.clone());
                 }
             }
             for g in &mx.rows {
                 for input in &g.inputs {
-                    t.names
-                        .insert(&input.archive, format!("{}/{}", input.corpus, input.name));
+                    t.names.insert(&input.archive, input.address.clone());
                 }
             }
             let mut gaps = Vec::new();
@@ -389,11 +391,7 @@ impl<'m> Todoer<'m> {
         (tc.l, tc.r) = self.judge(&tc, files);
         tc.key = tc.address.clone();
         if tc.key.is_empty() {
-            tc.key = if tc.test.is_empty() {
-                format!("{kind} {group} {}", tc.input)
-            } else {
-                format!("{kind} {group} {}#{}", tc.input, tc.test)
-            };
+            tc.key = format!("{kind} {group} {}", case_address(&tc.case_id, &tc.test));
         }
         if !tc.test.is_empty() {
             self.taken.insert((tc.input.clone(), tc.test.clone()));
@@ -424,8 +422,9 @@ impl<'m> Todoer<'m> {
         let v = &input.variants[vi];
         let mut tc = TodoCase {
             archive: input.archive.clone(),
-            name: format!("{}/{}", input.corpus, input.name),
+            name: input.address.clone(),
             input: v.input.clone(),
+            case_id: v.case_id.clone(),
             kind: v.kind.clone(),
             variant: v.name.clone(),
             test: test.to_owned(),
@@ -453,13 +452,14 @@ impl<'m> Todoer<'m> {
                 .cloned()
                 .unwrap_or_default(),
             input: mc.input.clone(),
+            case_id: mc.case_id.clone(),
             kind: mc.kind.clone(),
             variant: mc.name.clone(),
             test: hc.test.clone(),
             standing: mc.to.clone(),
             // A page opens a change whether the head has its case or only
             // the base does.
-            address: format!("{}#{}", mc.input, hc.test),
+            address: mc.address.clone(),
             ..TodoCase::default()
         }
     }
@@ -485,7 +485,7 @@ impl<'m> Todoer<'m> {
         let Some(p) = case_at(row, &tc.test).and_then(|k| k.paths.first()) else {
             return none;
         };
-        let (product, own) = (format!("via/{}", tc.test), format!("out/{}", tc.test));
+        let (product, own) = (product_stage(&tc.test), own_stage(&tc.test));
         let first = p
             .iter()
             .position(|id| *id == product)
@@ -496,7 +496,8 @@ impl<'m> Todoer<'m> {
         let mut r = p[p.len() - 1].clone();
         if files
             .first()
-            .is_some_and(|f| f.path.starts_with(&format!("{product}/")))
+            // A product's changed files are named by the base's via/ names.
+            .is_some_and(|f| f.path.starts_with(&InputId::BASE.via_dir(&tc.test)))
             && p.contains(&product)
         {
             r = product;

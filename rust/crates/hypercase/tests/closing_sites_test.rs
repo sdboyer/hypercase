@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/closing_sites_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/closing_sites_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! TestOneClosing: `report` is the one way a case's notes fail its test, so
@@ -2306,11 +2306,6 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "error",
-                "{rel} is no archive a run reads: {}. {}.",
-                "an archive hypercase strip refuses by its path, such as by its name, in the root-package check",
-            ),
-            (
-                "error",
                 "reading {rel}: {}",
                 "an archive that can't be read, in the root-package check",
             ),
@@ -2346,7 +2341,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{rel}: {section}, line {}, names perturbation/{}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name. List the perturbation, or remove the line.",
+                "{rel}: {section}, line {}, names {}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name. List the perturbation, or remove the line.",
                 "a gap naming no perturbation, in the root-package check",
             ),
             (
@@ -2575,18 +2570,38 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         ],
     ),
     (
-        "Runner::plan_corpus",
+        "Runner::list_corpora",
         &[
             (
                 "error",
-                "reading {}: {}",
-                "a corpus directory that can't be read",
+                "{} is a temp file left by a write that was cut short. {}.",
+                "a temp file a write left in a corpus's directory, as walk::inputs refuses it, in a normal run, before any case runs",
             ),
             (
-                "log",
-                "{}: the archive's name breaks the naming rule, so none of its cases run. The root-package check reports it.",
-                "an archive whose name keeps its cases from running, which the root-package check reports",
+                "error",
+                "{} is no archive a run reads: {}. {}.",
+                "an entry of a corpus's directory that is no input, as walk::inputs refuses it, before any case runs",
             ),
+            (
+                "error",
+                "reading {dir}: {err}",
+                "a corpus directory that can't be read, before any case runs",
+            ),
+            (
+                "error",
+                "reading {}: {}",
+                "a corpus directory that can't be walked for symbolic links, before any case runs",
+            ),
+            (
+                "error",
+                "{reason}. Remove {}, or replace it with a copy of what it names, if it names anything.",
+                "the symbolic links in place of testdata/ or of a corpus's directory, or in one, as walk::link_reason words them, before any case runs",
+            ),
+        ],
+    ),
+    (
+        "Runner::plan_corpus",
+        &[
             ("error", "reading {}: {}", "an archive that can't be read"),
             (
                 "log",
@@ -2725,8 +2740,18 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
-                "{} is a temp file left by a write that was cut short. Delete it.",
-                "a registry temp file a write left, in the root-package check",
+                "{} is a temp file left by a write that was cut short. {}.",
+                "a temp file a write left in a corpus's directory, as walk::inputs refuses it, in the root-package check",
+            ),
+            (
+                "error",
+                "{} is no archive a run reads: {}. {}.",
+                "an entry of a corpus's directory that is no input, as walk::inputs refuses it, in the root-package check",
+            ),
+            (
+                "error",
+                "reading {dir}: {err}",
+                "a corpus's directory, which can't be read, in the root-package check",
             ),
             (
                 "error",
@@ -2770,6 +2795,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "{} fails: {err}. An update writes no findings.",
                 "a hypothesis that can't be evaluated",
+            ),
+            (
+                "error",
+                "{} can't read the inputs of no case: {}. An update writes no findings. {}.",
+                "a hypothesis that looks for inputs of no case in a directory with an entry that is no input, as walk::inputs refuses it",
             ),
             (
                 "error",
@@ -2938,6 +2968,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
                 "error",
                 "{} can't read its cases: {} Fix what the message names. No check runs, and an update writes no findings.",
                 "a corpus check or hypothesis that can't read its cases",
+            ),
+            (
+                "error",
+                "{} can't read its cases: {}. No check runs, and an update writes no findings. {}.",
+                "a corpus check or hypothesis whose corpus has an entry that is no input, as walk::inputs refuses it",
             ),
         ],
     ),

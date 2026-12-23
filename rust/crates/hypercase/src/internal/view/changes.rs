@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/view/changes.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/view/changes.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 // Go's changes.go: its types and constants, Compare and its helpers, and
@@ -14,11 +14,12 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     Case, Hypercase, Matrix, Member, PERTURBATION_VARIANT, STAND_CASE, STAND_DECLINED,
-    STAND_MISSING, STAND_NONE, STAND_UNRECORDED, case_at, new_matrix,
+    STAND_MISSING, STAND_NONE, STAND_UNRECORDED, case_address, case_at, new_matrix,
 };
 use super::{
     Input, MARK_FAILED, MARK_GAP, MARK_PASSED, Model, Problem, Rev, Row, Section, Segment,
 };
+use crate::archive::CaseId;
 use crate::internal::json;
 
 #[cfg(test)]
@@ -345,6 +346,9 @@ pub struct Unreached {
 pub struct MemberChange {
     /// The variant, by [`Variant::input`](super::Variant::input).
     pub input: String,
+    /// The address [`MemberChange::input`] writes out. Go: id.
+    #[serde(skip)]
+    pub case_id: CaseId,
     /// Its case's address, which a page opens whether the head has the
     /// case or only the base does.
     pub address: String,
@@ -689,14 +693,15 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
         sides.push((e.key, b, hs));
     }
     for ((corpus, archive, test), b, h) in sides {
-        let mut variants: Vec<&str> = Vec::new();
+        let mut variants: Vec<&CaseId> = Vec::new();
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
         for s in [h, b] {
             let Some(input) = s.input else {
                 continue;
             };
             for v in &input.variants {
-                if !variants.contains(&v.input.as_str()) {
-                    variants.push(&v.input);
+                if seen.insert(&v.input) {
+                    variants.push(&v.case_id);
                 }
             }
         }
@@ -708,8 +713,8 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
         };
         for c in variants {
             if let Some(mc) = member_change(c, test, b, h, &by_case) {
+                placed.insert((mc.input.clone(), test));
                 hc.members.push(mc);
-                placed.insert((c, test));
             }
         }
         if !hc.members.is_empty() {
@@ -738,7 +743,7 @@ pub fn compare(base: &Model, head: &Model, cases: &[CaseChange]) -> Changes {
     }
     ch.new_inputs.sort();
     for c in cases {
-        if !placed.contains(&(c.input.as_str(), c.test.as_str())) {
+        if !placed.contains(&(c.input.clone(), c.test.as_str())) {
             ch.unplaced.push(c.clone());
         }
     }
@@ -1173,20 +1178,24 @@ fn member_at<'a>(s: Side<'a>, variant: &str) -> &'a Member {
     &h.members[i]
 }
 
-/// What changed of one variant of a hypercase, or `None` where nothing did.
-/// `cases` are the report's changes, by input and test. Go: memberChange.
+/// What changed of one variant of a hypercase, by its address `id`, or
+/// `None` where nothing did. `cases` are the report's changes, by input and
+/// test. Go: memberChange.
 fn member_change(
-    variant: &str,
+    id: &CaseId,
     test: &str,
     b: Side,
     h: Side,
     cases: &BTreeMap<(&str, &str), &CaseChange>,
 ) -> Option<MemberChange> {
+    let variant = id.to_string();
+    let variant = variant.as_str();
     let (from, bcase) = standing_of(b, variant, test);
     let (to, hcase) = standing_of(h, variant, test);
     let mut mc = MemberChange {
         input: variant.to_owned(),
-        address: format!("{variant}#{test}"),
+        case_id: id.clone(),
+        address: case_address(id, test),
         from: from.to_owned(),
         to: to.to_owned(),
         ..MemberChange::default()

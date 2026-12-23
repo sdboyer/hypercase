@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/view/page/page.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/view/page/page.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The view's page: a [`Model`] rendered as one static HTML page, with the
@@ -54,7 +54,8 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::{HAND_VARIANT, Model, PERTURBATION_VARIANT, Rev};
+use super::{Model, Rev};
+use crate::archive::{IN, OUT, OUTCOME_FILE, VIA, parse_member};
 use crate::internal::json;
 
 #[cfg(test)]
@@ -199,10 +200,7 @@ fn files_in(
         for r in &c.rows {
             for kase in &r.cases {
                 if kase.files.iter().any(|f| f == INPUTS) {
-                    listed.insert((
-                        &r.archive,
-                        format!("{}out/{}/{INPUTS}", r.prefix, kase.test),
-                    ));
+                    listed.insert((&r.archive, r.id.input().out(&kase.test, INPUTS).to_string()));
                 }
             }
         }
@@ -228,20 +226,15 @@ fn files_in(
 /// The name of a case's inputs file.
 const INPUTS: &str = "inputs";
 
-/// Whether a section is a file a case shows.
+/// Whether a section is a file a case shows: an input's, a product's, or
+/// a case's but its outcome and its inputs file.
 fn is_file(name: &str) -> bool {
-    let mut rest = name;
-    for kind in [HAND_VARIANT, PERTURBATION_VARIANT] {
-        if let Some(r) = name.strip_prefix(kind).and_then(|r| r.strip_prefix('/')) {
-            rest = r.split_once('/').map_or("", |(_, after)| after);
-        }
-    }
-    let parts: Vec<&str> = rest.split('/').collect();
-    match parts[0] {
-        "in" | "via" => parts.len() > 1,
-        "out" => {
-            parts.len() > 2 && !(parts.len() == 3 && (parts[2] == "outcome" || parts[2] == INPUTS))
-        }
+    let Ok(m) = parse_member(name) else {
+        return false;
+    };
+    match m.top() {
+        IN | VIA => true,
+        OUT => m.path() != OUTCOME_FILE && m.path() != INPUTS,
         _ => false,
     }
 }

@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/stages.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/stages.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::any::Any;
@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use jenny::quote::quote;
 
-use crate::archive::{self, Outcome, holds, holds_name, parse_outcome};
+use crate::archive::{self, InputId, Outcome, holds, holds_name, parse_outcome};
 use crate::closing::{Claims, Closing, NoteKind, Notes, OBSERVE};
 use crate::harness::NodeRun;
 use crate::hypotheses::RegisteredHypothesis;
@@ -660,7 +660,7 @@ impl InputState {
                         rd.stop = Some(Rc::new(b));
                     }
                     Ok(Outcome::Passed { .. } | Outcome::Failed { .. }) => {
-                        let origin = Rc::new(via_origin(l, &c.prefix, &c.product(l)));
+                        let origin = Rc::new(via_origin(l, &c.id, &c.product(l)));
                         rd.value = Some((r.products[&key(l)].new)(origin.view.clone()));
                         rd.origin = Some(origin);
                     }
@@ -780,11 +780,11 @@ fn run_converter_in(
         drop(lr_);
         return lr;
     }
-    let (product, problems) = product_of(l, &c.prefix, &made);
+    let (product, problems) = product_of(l, &c.id, &made);
     lr_.product = product;
     lr_.problems.append(&problems);
     if lr_.problems.is_empty() {
-        let origin = Rc::new(via_origin(l, &c.prefix, &lr_.product));
+        let origin = Rc::new(via_origin(l, &c.id, &lr_.product));
         lr_.value = Some((r.products[&key(l)].new)(origin.view.clone()));
         lr_.origin = Some(origin);
     }
@@ -793,10 +793,11 @@ fn run_converter_in(
 }
 
 /// A file converter's product, by path in its view, from what its jenny
-/// made, and the problems that keep it from being one.
+/// made for the input `input`, and the problems that keep it from being
+/// one.
 fn product_of(
     l: &RegisteredConverter,
-    prefix: &str,
+    input: &InputId,
     made: &jenny::FS,
 ) -> (BTreeMap<String, Vec<u8>>, Notes) {
     let mut files = BTreeMap::new();
@@ -820,17 +821,13 @@ fn product_of(
         };
         files.insert(f.path().to_owned(), data.to_vec());
     }
-    let dir = l.via_dir(prefix);
+    let at = |p: &str| input.via(&l.name, p).to_string();
     let mut paths = Vec::new();
     for p in files.keys() {
-        if let Err(err) = holds_name(&format!("{dir}{p}")) {
+        if let Err(err) = holds_name(&at(p)) {
             problems.add(
                 NoteKind::Fault,
-                format!(
-                    "{} can't be held in an archive: {}.",
-                    quote(&format!("{dir}{p}")),
-                    err
-                ),
+                format!("{} can't be held in an archive: {}.", quote(&at(p)), err),
                 Closing::new(
                     format!("Fix {}'s jenny so the file's name can be held.", l.name),
                     nothing(),
@@ -840,7 +837,7 @@ fn product_of(
         }
         paths.push(p.clone());
     }
-    for p in archive::check_via(prefix, &l.name, &paths) {
+    for p in archive::check_via(input, &l.name, &paths) {
         problems.add(
             NoteKind::Fault,
             format!("{p}."),
@@ -858,7 +855,7 @@ fn product_of(
         match hit.len() {
             0 => problems.add(
                 NoteKind::Fault,
-                format!("{dir}{p} is not declared."),
+                format!("{} is not declared.", at(p)),
                 Closing::new(
                     format!(
                         "Declare it in {}'s Product, with a description, or fix {}'s jenny.",
@@ -871,8 +868,11 @@ fn product_of(
             _ => problems.add(
                 NoteKind::Fault,
                 format!(
-                    "{dir}{p} matches two of {}'s product declarations, {} and {}.",
-                    l.name, hit[0], hit[1]
+                    "{} matches two of {}'s product declarations, {} and {}.",
+                    at(p),
+                    l.name,
+                    hit[0],
+                    hit[1]
                 ),
                 Closing::new(
                     "Change the patterns so that one declaration matches each file.",
@@ -883,7 +883,7 @@ fn product_of(
         if let Err(err) = holds(&files[p]) {
             problems.add(
                 NoteKind::Fault,
-                format!("{dir}{p} can't be held in an archive: {}.", err),
+                format!("{} can't be held in an archive: {}.", at(p), err),
                 Closing::new(
                     format!("Fix {}'s jenny so the file can be held.", l.name),
                     nothing(),

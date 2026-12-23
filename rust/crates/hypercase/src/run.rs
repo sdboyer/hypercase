@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/run.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/run.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::any::Any;
@@ -10,12 +10,12 @@ use std::rc::Rc;
 use std::sync::Once;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jenny::fs::valid_path;
+use jenny::fs::{FileMode, valid_path};
 use jenny::quote::{quote, quote_bytes};
 
 use crate::archive::{
-    self, Archive, Base, CheckedArchive, Code, DECLINED, DELETE, Detail, GAPS, Gap, IN, InputKind,
-    OUT, Outcome, Section, parse_outcome, split_input, valid_name,
+    self, Archive, Base, CaseId, CheckedArchive, Code, DECLINED, DELETE, Detail, GAPS, Gap, IN,
+    InputId, InputKind, Outcome, Section, VIA, parse_member, parse_outcome,
 };
 use crate::checks::{CheckOf, RegisteredCheck};
 use crate::closing::{
@@ -78,6 +78,14 @@ use crate::{Registration, RunResult, records};
 /// it set to 1, it writes them. It exits the process with the harness's
 /// status. Go: Test, which runs the cases as subtests of a testing.T, of
 /// what the package's init functions registered.
+///
+/// A corpus's inputs are the archives in its directory,
+/// `testdata/<corpus>/` under the corpus root: each regular file
+/// `<name>.txtar` whose name follows the naming rule. It passes over an
+/// entry whose name starts with `.` or `_`, but a temp file a write left,
+/// and fails on any other entry before any case runs or anything is
+/// written. An update passes over a temp file too, since another package's
+/// write may be in flight there.
 ///
 /// The package's registry is `testdata/hypercase.json` in its directory,
 /// and the report, the view, hypercase strip and the root-package check
@@ -302,6 +310,9 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
     if r.update && r.refuse_links(t) {
         return Plan::new(r);
     }
+    let Some(listed) = r.list_corpora(t) else {
+        return Plan::new(r);
+    };
     r.check_registry(t);
     let (found, err) = registry::find(&r.workspace_root);
     if let Some(err) = err {
@@ -324,7 +335,7 @@ fn plan(registration: Registration, t: &mut NodeRun<'_>, _sel: &Selection) -> Pl
             r.root_check(t, &found);
         }
     }
-    let corpora = r.plan_corpora();
+    let corpora = r.plan_corpora(&listed);
     let mut plan = Plan::new(r);
     for (p, msgs, archives) in corpora {
         if !msgs.is_empty() {
@@ -800,23 +811,100 @@ impl PlannedArchive {
 type PlannedCorpus = (Rc<CorpusPlan>, Vec<RootMsg>, Vec<Rc<PlannedArchive>>);
 
 impl Runner {
-    /// Plans the cases of each corpus type the package's tests run over,
-    /// whose inputs its hypotheses' predicates classify, or whose
-    /// perturbations it owns. It reads every archive first, as the
-    /// run is planned, and makes each perturbation's variants, so the count of
-    /// each suite's cases doesn't depend on the harness's filter. Go: the
-    /// part of runCorpora before its subtests.
-    fn plan_corpora(&self) -> Vec<PlannedCorpus> {
+    /// Whether the package reads the plan's corpus: whether its tests run
+    /// over the corpus type, or its hypotheses' predicates classify its
+    /// inputs, or it owns one of the type's perturbations. Go: reads.
+    fn reads(&self, p: &CorpusPlan) -> bool {
+        !p.tests.is_empty()
+            || !p.predicates.is_empty()
+            || p.root.perturbations.iter().any(|tr| self.owns(tr))
+    }
+
+    /// Lists the inputs of each corpus the package reads, with
+    /// [`walk::inputs`], before any case runs or anything is written, and
+    /// gives them by the corpus's directory, or `None` once it has failed
+    /// the run on the first entry of a corpus's directory that is no input.
+    /// An update passes over a temp file a write leaves, since another
+    /// package's write may be in flight there; a normal run fails on it.
+    /// First, it fails the run on a symbolic link in place of testdata/ or
+    /// of a corpus's directory, or anywhere in one, which a run would read
+    /// through, in the words the root-package check, `hypercase strip` and
+    /// an update give it. Go: listCorpora, which records each corpus's
+    /// inputs on its plan.
+    fn list_corpora(&self, t: &mut NodeRun<'_>) -> Option<BTreeMap<String, Vec<walk::Input>>> {
+        let read: Vec<&Rc<CorpusPlan>> = self.plans.iter().filter(|p| self.reads(p)).collect();
+        let mut listed = BTreeMap::new();
+        if read.is_empty() {
+            return Some(listed);
+        }
+        let td = self.abs(&self.root.testdata());
+        let mut links: Vec<String> = Vec::new();
+        if osfs::lstat(&td).is_ok_and(|fi| (fi.mode() & FileMode::SYMLINK).0 != 0) {
+            links.push(td.clone());
+        }
+        for p in &read {
+            if links.first() == Some(&td) {
+                break;
+            }
+            let dir = self.abs(&self.root.corpus(&p.root.dir));
+            if osfs::lstat(&dir).is_err_and(|err| err.is_not_exist()) {
+                continue;
+            }
+            let (found, err) = walk::testdata(&dir, &BTreeSet::new(), &mut |_, _| {});
+            if let Some(err) = err {
+                t.error(format_args!("reading {}: {}", self.rel(&dir), err));
+                return None;
+            }
+            links.extend(found);
+        }
+        if !links.is_empty() {
+            let (reason, it) = walk::link_reason(&td, &links, &|p| self.rel(p));
+            t.error(format_args!(
+                "{reason}.\n{}.",
+                walk::LINK_FIX.replacen("%s", it, 1)
+            ));
+            return None;
+        }
+        let fsys = walk::OsDir(&self.workspace_root);
+        for p in &read {
+            let dir = self.root.corpus(&p.root.dir);
+            match walk::inputs(&fsys, &dir, self.update) {
+                Ok(inputs) => {
+                    listed.insert(p.root.dir.clone(), inputs);
+                }
+                Err(err) => {
+                    match err.find::<walk::EntryError>() {
+                        Some(e) if e.reason.is_empty() => t.error(format_args!(
+                            "{} is a temp file left by a write that was cut short.\n{}.",
+                            e.path, e.fix
+                        )),
+                        Some(e) => t.error(format_args!(
+                            "{} is no archive a run reads: {}.\n{}.",
+                            e.path, e.reason, e.fix
+                        )),
+                        None => t.error(format_args!("reading {dir}: {err}")),
+                    }
+                    return None;
+                }
+            }
+        }
+        Some(listed)
+    }
+
+    /// Plans the cases of each corpus the package reads, over the inputs
+    /// `listed` gives by the corpus's directory, as
+    /// [`Runner::list_corpora`] lists them. It reads every archive first,
+    /// as the run is planned, and makes each perturbation's variants, so
+    /// the count of each suite's cases doesn't depend on the harness's
+    /// filter. Go: the part of runCorpora before its subtests.
+    fn plan_corpora(&self, listed: &BTreeMap<String, Vec<walk::Input>>) -> Vec<PlannedCorpus> {
         let mut out = Vec::new();
         for p in &self.plans {
-            if p.tests.is_empty()
-                && p.predicates.is_empty()
-                && !p.root.perturbations.iter().any(|tr| self.owns(tr))
-            {
+            if !self.reads(p) {
                 continue;
             }
             let mut msgs = Vec::new();
-            let archives = self.plan_corpus(&mut msgs, p);
+            let archives = self.plan_corpus(&mut msgs, p, &listed[&p.root.dir]);
             for test in &p.tests {
                 if test.converter.is_none() {
                     for pc in &archives {
@@ -829,41 +917,19 @@ impl Runner {
         out
     }
 
-    /// Reads a corpus's archives. One the package can't run is left out,
-    /// with a line in the log: the root-package check reports it. Go:
-    /// planCorpus, whose messages go to the run's root as it reads.
-    fn plan_corpus(&self, msgs: &mut Vec<RootMsg>, p: &CorpusPlan) -> Vec<PlannedArchive> {
-        let dir = self.abs(&self.root.corpus(&p.root.dir));
-        let entries = match osfs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(err) if err.is_not_exist() => Vec::new(),
-            Err(err) => {
-                let (dir, err) = (self.rel(&dir), err.to_string());
-                msgs.push(RootMsg::new(move |t| {
-                    t.error(format_args!("reading {}: {}", dir, err))
-                }));
-                return Vec::new();
-            }
-        };
+    /// Reads the archives [`Runner::list_corpora`] listed in a corpus,
+    /// `inputs`. One with problems of form is left out, with a line in the
+    /// log: the root-package check reports it. Go: planCorpus, whose
+    /// messages go to the run's root as it reads.
+    fn plan_corpus(
+        &self,
+        msgs: &mut Vec<RootMsg>,
+        p: &CorpusPlan,
+        inputs: &[walk::Input],
+    ) -> Vec<PlannedArchive> {
         let mut archives = Vec::new();
-        for e in entries {
-            let Some(name) = e.name().strip_suffix(".txtar") else {
-                continue;
-            };
-            if e.is_dir() {
-                continue;
-            }
-            let path = jenny::fs::join(&[dir.as_str(), e.name()]);
-            if !valid_name(name) {
-                let rel = self.rel(&path);
-                msgs.push(RootMsg::new(move |t| {
-                    t.log(format_args!(
-                        "{}: the archive's name breaks the naming rule, so none of its cases run. The root-package check reports it.",
-                        rel
-                    ))
-                }));
-                continue;
-            }
+        for input in inputs {
+            let (path, name) = (self.abs(&input.path), input.name.clone());
             let data = match osfs::read_file(&path) {
                 Ok(data) => data,
                 Err(err) => {
@@ -887,7 +953,7 @@ impl Runner {
             let base = a.archive().base();
             let variants = self.plan_variants(p, &a, &base);
             archives.push(PlannedArchive {
-                name: name.to_owned(),
+                name,
                 path,
                 data,
                 a: Rc::new(a),
@@ -917,9 +983,7 @@ pub(crate) struct AnInput {
     pub(crate) archive: String,
     /// The archive's file.
     pub(crate) path: String,
-    /// What the input's sections' names start with: "" for the base,
-    /// `variant/<name>/` or `perturbation/<name>/`.
-    pub(crate) prefix: String,
+    pub(crate) id: InputId,
     /// The input's description.
     pub(crate) about: Vec<u8>,
     /// The section that holds the input's gaps.
@@ -950,22 +1014,17 @@ pub(crate) struct AnInput {
 pub(crate) fn new_input(
     p: &CorpusPlan,
     pc: &PlannedArchive,
-    prefix: &str,
+    id: InputId,
     about: Vec<u8>,
     gaps_at: &str,
     flaws: Vec<String>,
     gaps: Vec<Gap>,
 ) -> AnInput {
-    let mut name = format!("{}/{}", p.root.dir, pc.name);
-    if !prefix.is_empty() {
-        name += "/";
-        name += prefix.strip_suffix('/').unwrap_or(prefix);
-    }
     AnInput {
-        name,
+        name: CaseId::new(&p.root.dir, &pc.name, &id, "").to_string(),
         archive: pc.name.clone(),
         path: pc.path.clone(),
-        prefix: prefix.to_owned(),
+        id,
         about,
         gaps_at: gaps_at.to_owned(),
         a: pc.a.clone(),
@@ -1129,7 +1188,7 @@ impl AnInput {
                 put(&mut self.seen.borrow_mut().by_panic, test, false);
                 let a = self.a.archive();
                 let want = a.section(&base.out(test, FAILURE_FILE))?;
-                if !cases::commits_failure(a, &self.prefix, test, want) {
+                if !cases::commits_failure(a, &self.id, test, want) {
                     return None;
                 }
                 return Some(g);
@@ -1174,8 +1233,12 @@ impl AnInput {
     /// The section that has a gap that marks the input's cases: the
     /// base's gaps for a `variant/*` line, and the input's own otherwise.
     /// Go: gapsOf.
-    pub(crate) fn gaps_of(&self, g: &Gap) -> &str {
-        if g.variants { GAPS } else { &self.gaps_at }
+    pub(crate) fn gaps_of(&self, g: &Gap) -> String {
+        if g.variants {
+            base_gaps()
+        } else {
+            self.gaps_at.clone()
+        }
     }
 
     /// A gap, in a message.
@@ -1215,19 +1278,25 @@ impl AnInput {
         put(&mut seen.panics, test, out.panicked && !out.in_probe);
     }
 
-    /// The prefix of a test's files in the input.
+    /// The prefix of a test's files in the input, which a message names
+    /// them under.
     pub(crate) fn out_dir(&self, test: &str) -> String {
-        format!("{}{OUT}/{test}/", self.prefix)
+        self.id.out_dir(test)
     }
 
     /// One of a test's files in the input.
     pub(crate) fn out(&self, test: &str, p: &str) -> String {
-        format!("{}{p}", self.out_dir(test))
+        self.id.out(test, p).to_string()
+    }
+
+    /// One of a file converter's product's files in the input. Go: via.
+    pub(crate) fn via(&self, l: &RegisteredConverter, p: &str) -> String {
+        self.id.via(&l.name, p).to_string()
     }
 
     /// A test's committed files, by path under its directory.
     pub(crate) fn goldens(&self, test: &str) -> BTreeMap<String, Vec<u8>> {
-        committed_under(self.a.archive(), &self.out_dir(test))
+        committed_under(self.a.archive(), &self.id.out_dir(test))
     }
 
     /// The input's name and description, which head each of its cases'
@@ -1251,8 +1320,13 @@ impl AnInput {
 
     /// A file converter's committed product in the input, by path in it.
     pub(crate) fn product(&self, l: &RegisteredConverter) -> BTreeMap<String, Vec<u8>> {
-        committed_under(self.a.archive(), &l.via_dir(&self.prefix))
+        committed_under(self.a.archive(), &self.id.via_dir(&l.name))
     }
+}
+
+/// The section of the base's gaps. Go: baseGaps.
+pub(crate) fn base_gaps() -> String {
+    InputId::BASE.section(GAPS).to_string()
 }
 
 /// Plans an archive's inputs: its base's cases, then each variant's, as a
@@ -1271,9 +1345,9 @@ fn emit_archive(plan: &mut Plan<Runner>, p: &Rc<CorpusPlan>, pc: &Rc<PlannedArch
     let base = Rc::new(new_input(
         p,
         pc,
-        "",
+        InputId::BASE,
         pc.a.archive().comment.clone(),
-        GAPS,
+        &base_gaps(),
         pc.a.flaws(),
         gaps,
     ));
@@ -1324,7 +1398,7 @@ impl Runner {
         let n = pc
             .variants
             .iter()
-            .filter(|v| v.kind == InputKind::Variant)
+            .filter(|v| v.id.kind() == Some(InputKind::Variant))
             .count();
         let mut ns = Notes::default();
         for g in shared {
@@ -1455,7 +1529,7 @@ fn collect_cases(
             }
             if res.via {
                 let l = test.converter.as_ref().expect("a converter's test");
-                w.replace_product(&l.via_dir(&c.prefix), &res.product);
+                w.replace_product(&c.id, &l.name, &res.product);
             }
         }
     }
@@ -1470,11 +1544,18 @@ pub(crate) struct ArchiveWrites {
     set: BTreeMap<String, Vec<u8>>,
     /// Perturbations' names.
     replace: Vec<String>,
-    /// The prefixes of the products' sections, `via/<converter>/` after an
-    /// input's prefix.
-    products: Vec<String>,
+    /// The products it replaces.
+    products: Vec<Product>,
     /// Failure files' sections.
     verdicts: Vec<String>,
+}
+
+/// A file converter's product in one input: the sections of the input's
+/// `via/<converter>/`. Go: product.
+#[derive(PartialEq, Eq)]
+struct Product {
+    input: InputId,
+    converter: String,
 }
 
 impl ArchiveWrites {
@@ -1489,38 +1570,50 @@ impl ArchiveWrites {
         }
     }
 
-    /// Replaces a file converter's product in one input, the sections under
-    /// `dir`, with the given files, by their paths in the product: a file
-    /// it no longer makes is removed, and so is every file, for a converter
-    /// with no product.
-    pub(crate) fn replace_product(&mut self, dir: &str, files: &BTreeMap<String, Vec<u8>>) {
-        self.products.push(dir.to_owned());
+    /// Replaces a file converter's product in one input, the sections of
+    /// its `via/<converter>/`, with the given files, by their paths in the
+    /// product: a file it no longer makes is removed, and so is every file,
+    /// for a converter with no product.
+    pub(crate) fn replace_product(
+        &mut self,
+        input: &InputId,
+        converter: &str,
+        files: &BTreeMap<String, Vec<u8>>,
+    ) {
+        self.products.push(Product {
+            input: input.clone(),
+            converter: converter.to_owned(),
+        });
         for (p, data) in files {
-            self.set.insert(format!("{dir}{p}"), data.clone());
+            self.set
+                .insert(input.via(converter, p).to_string(), data.clone());
         }
     }
 
-    /// Whether a section is one of the inputs, products or failure files
-    /// this replaces.
+    /// Whether a section, of an archive the check passes, is one of the
+    /// inputs, products or failure files this replaces.
     fn replaced(&self, section: &str) -> bool {
         if self.verdicts.iter().any(|v| v == section) {
             return true;
         }
-        if self
-            .products
-            .iter()
-            .any(|dir| section.starts_with(dir.as_str()))
+        let Ok(m) = parse_member(section) else {
+            return false;
+        };
+        if m.top() == VIA
+            && self
+                .products
+                .iter()
+                .any(|pr| pr.input == *m.input() && pr.converter == m.test())
         {
             return true;
         }
-        let (input, rest) = split_input(section);
-        let Some((InputKind::Perturbation, name)) = input else {
-            return false;
-        };
-        if !self.replace.iter().any(|n| n == name) {
+        let input = m.input();
+        if input.kind() != Some(InputKind::Perturbation)
+            || !self.replace.iter().any(|n| n == input.name())
+        {
             return false;
         }
-        rest.starts_with(&format!("{IN}/")) || rest == DELETE || rest == DECLINED
+        m.top() == IN || m.top() == DELETE || m.top() == DECLINED
     }
 }
 
@@ -1945,13 +2038,13 @@ impl Runner {
             writable = false;
             let goldens = &cf.goldens;
             let missing = lacking(goldens);
-            let mut diffs = gap_diffs(&c.out_dir(&test.name), goldens, &files, &unjudged);
+            let mut diffs = gap_diffs(&|p: &str| c.out(&test.name, p), goldens, &files, &unjudged);
             let mut product_diffs = Vec::new();
             if let Some(l) = converter
                 && held
             {
                 product_diffs = gap_diffs(
-                    &l.via_dir(&c.prefix),
+                    &|p: &str| c.via(l, p),
                     &cf.product,
                     &product,
                     &BTreeSet::new(),
@@ -1972,7 +2065,7 @@ impl Runner {
                     cl.advice = format!(
                         "If the gap is closed, remove the line. If the wrong behavior changed shape, delete the case's files and its product, under {} and {}.",
                         c.out_dir(&test.name),
-                        l.via_dir(&c.prefix)
+                        c.id.via_dir(&l.name)
                     );
                 }
                 if !could_write {
@@ -2241,8 +2334,12 @@ impl CaseFiles {
     }
 }
 
-/// An archive's sections under `dir`, by path under it. Go:
-/// committedUnder.
+/// The sections an archive the check passes commits under `dir`, one
+/// test's `out/<test>/` or one file converter's `via/<converter>/` in an
+/// input, as [`InputId::out_dir`] and [`InputId::via_dir`] write it, by
+/// their paths below it. It runs for each case, often more than once, over
+/// every section of the archive, so it matches each name by the directory,
+/// and takes none apart. Go: committedUnder.
 pub(crate) fn committed_under(a: &Archive, dir: &str) -> BTreeMap<String, Vec<u8>> {
     let mut files = BTreeMap::new();
     for s in &a.sections {
@@ -2290,13 +2387,13 @@ fn lacks(sections: &[String]) -> String {
 }
 
 /// How the files a known gap's run made, `got`, differ from its committed
-/// ones, each named by its path under `dir`: its files under out/<test>/,
-/// or a file converter's product under via/<converter>/. A path that
-/// `unjudged` holds is left out, and so is a framework file every case that
-/// ran has, which the upgrade adds when the case lacks it. No product file
-/// is one: each is in a tree.
+/// ones, each named by `section` of its path: its files under
+/// out/<test>/, or a file converter's product under via/<converter>/. A
+/// path that `unjudged` holds is left out, and so is a framework file every
+/// case that ran has, which the upgrade adds when the case lacks it. No
+/// product file is one: each is in a tree.
 fn gap_diffs(
-    dir: &str,
+    section: &dyn Fn(&str) -> String,
     committed: &BTreeMap<String, Vec<u8>>,
     got: &BTreeMap<String, Vec<u8>>,
     unjudged: &BTreeSet<String>,
@@ -2306,9 +2403,10 @@ fn gap_diffs(
         match committed.get(p) {
             _ if unjudged.contains(p) => {}
             None if RAN_FILES.contains(&p.as_str()) => {}
-            None => diffs.push(format!("{dir}{p} is new")),
+            None => diffs.push(format!("{} is new", section(p))),
             Some(g) if g != data => diffs.push(format!(
-                "{dir}{p} differs (-committed +got):\n{}",
+                "{} differs (-committed +got):\n{}",
+                section(p),
                 trim_newline(&diff::lines(g, data))
             )),
             Some(_) => {}
@@ -2316,7 +2414,7 @@ fn gap_diffs(
     }
     for p in committed.keys() {
         if !got.contains_key(p) && !unjudged.contains(p) {
-            diffs.push(format!("{dir}{p} is no longer produced"));
+            diffs.push(format!("{} is no longer produced", section(p)));
         }
     }
     diffs
@@ -2561,17 +2659,17 @@ impl Runner {
         {
             res.via = true;
             if !self.update {
-                let dir = l.via_dir(&c.prefix);
                 for p in cf.product.keys() {
+                    let at = c.via(l, p);
                     ns.add_file(
                         NoteKind::ProductOrphan,
-                        format!("{dir}{p}"),
+                        at.clone(),
                         format!(
-                            "{dir}{p} is recorded, and {why}, so {} has no product in this run.",
+                            "{at} is recorded, and {why}, so {} has no product in this run.",
                             test.name
                         ),
                         Closing::claims(Claims {
-                            removes: format!("{dir}{p}"),
+                            removes: at,
                             ..Claims::default()
                         }),
                     );
@@ -3380,12 +3478,11 @@ impl Runner {
         if self.update {
             return;
         }
-        let dir = l.via_dir(&c.prefix);
         for (p, data) in product {
             self.compare_file(
                 ns,
                 NoteKind::File,
-                &format!("{dir}{p}"),
+                &c.via(l, p),
                 committed.get(p).map(Vec::as_slice),
                 data,
                 writable,
@@ -3396,6 +3493,7 @@ impl Runner {
             if product.contains_key(p) {
                 continue;
             }
+            let at = c.via(l, p);
             let mut should = format!("If it should, fix {}'s jenny.", l.name);
             if failed {
                 should = format!(
@@ -3407,7 +3505,7 @@ impl Runner {
             let mut cl = Closing::new(
                 format!("{should} If not,"),
                 Claims {
-                    removes: format!("{dir}{p}"),
+                    removes: at.clone(),
                     ..Claims::default()
                 },
             );
@@ -3420,9 +3518,9 @@ impl Runner {
             if failed {
                 ns.add_file(
                     NoteKind::ProductOrphan,
-                    format!("{dir}{p}"),
+                    at.clone(),
                     format!(
-                        "{dir}{p} is recorded, and {} has no product for the input in this run.",
+                        "{at} is recorded, and {} has no product for the input in this run.",
                         l.name
                     ),
                     cl,
@@ -3431,9 +3529,9 @@ impl Runner {
             }
             ns.add_file(
                 NoteKind::ProductOrphan,
-                format!("{dir}{p}"),
+                at.clone(),
                 format!(
-                    "{dir}{p} is a file of {}'s committed product, which this run of {} doesn't make.",
+                    "{at} is a file of {}'s committed product, which this run of {} doesn't make.",
                     l.name, l.name
                 ),
                 cl,

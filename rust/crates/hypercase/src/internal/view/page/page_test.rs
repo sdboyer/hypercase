@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/view/page/page_test.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/view/page/page_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 // Go's tests of chroma's other lexers, and of its regular expressions'
@@ -31,6 +31,7 @@ use super::{
     Type, as_file, css, ext, files, files_in, highlight, highlight_in, is_file, label, lexer_for,
     lines, lines_in, run, write, write_in,
 };
+use crate::archive::{CaseId, InputId};
 use crate::internal::txtar;
 
 /// How a file of a test is read: by the lexer of its extension among the
@@ -587,7 +588,7 @@ fn test_highlight_bound() {
         archives: vec![Archive {
             path: "testdata/sheet/a.txtar".to_owned(),
             sections: vec![Section {
-                name: name.to_owned(),
+                name: "in/sheet/a.hchang".to_owned(),
                 data: "a\n".to_owned(),
                 ..Section::default()
             }],
@@ -601,7 +602,7 @@ fn test_highlight_bound() {
     assert!(
         err.as_ref().is_err_and(|err| err
             .to_string()
-            .starts_with("testdata/sheet/a.txtar: highlighting in/a.hchang "))
+            .starts_with("testdata/sheet/a.txtar: highlighting in/sheet/a.hchang "))
             && b.is_empty(),
         "writing the page: {err:?}, and {} bytes written; want an error naming the archive, and none",
         b.len()
@@ -942,11 +943,15 @@ fn test_files() {
     // no case lists import's, nor the base's calc's, which ran.
     let rows = vec![
         Row {
+            input: "sheet/a".to_owned(),
+            id: CaseId::new("sheet", "a", &InputId::BASE, ""),
             archive: "testdata/sheet/a.txtar".to_owned(),
             cases: vec![case("calc", &["stdout.txt"])],
             ..Row::default()
         },
         Row {
+            input: "sheet/a/perturbation/renamed".to_owned(),
+            id: CaseId::new("sheet", "a", &InputId::perturbation("renamed"), ""),
             archive: "testdata/sheet/a.txtar".to_owned(),
             prefix: "perturbation/renamed/".to_owned(),
             cases: vec![case("calc", &["inputs"]), case("import", &[])],

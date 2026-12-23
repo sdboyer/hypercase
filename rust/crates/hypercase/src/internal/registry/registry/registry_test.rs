@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/registry/registry_test.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/internal/registry/registry_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::any::type_name;
@@ -47,8 +47,8 @@ fn format_error_of(err: &jenny::Error) -> Option<i64> {
 /// probe. A registry
 /// the update couldn't have written is refused: one whose paths it
 /// couldn't have planned, that records an Inputs registration refuses,
-/// that lists a corpus check twice, or that doesn't say whether a suite
-/// has a probe.
+/// that lists a corpus check twice, that names a corpus's directory
+/// registration refuses, or that doesn't say whether a suite has a probe.
 ///
 /// Go checks that the perturbation given no keeps reads back with a non-nil
 /// list: a Vec has no nil, so this checks that Marshal wrote it as `[]`.
@@ -429,6 +429,36 @@ struct ByHand {
 /// Each is written by hand, as Marshal, which sorts, doesn't write it. The
 /// converters read back sorted: import, parse, resolve. Go: byHand.
 const BY_HAND: &[ByHand] = &[
+    ByHand {
+        edit: |r| r.types[0].dir = "Sheet".to_owned(),
+        want: r#"the corpus type example.com/m.Sheet declares the directory "Sheet", where a corpus's directory has a name that follows the naming rule, lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, other than checks, the directory of corpus checks' findings"#,
+    },
+    ByHand {
+        edit: |r| r.types[0].dir = "checks".to_owned(),
+        want: r#"the corpus type example.com/m.Sheet declares the directory "checks", where a corpus's directory has a name that follows the naming rule,"#,
+    },
+    ByHand {
+        edit: |r| {
+            r.suites[0].corpora[0] = "sheet/x".to_owned();
+            r.suites[0].paths[0].corpus = "sheet/x".to_owned();
+        },
+        want: r#"the suite calc runs over the corpus "sheet/x", where a corpus's directory has a name that follows the naming rule,"#,
+    },
+    ByHand {
+        edit: |r| {
+            r.converters[0].corpora[0] = "checks".to_owned();
+            r.converters[0].paths[0].corpus = "checks".to_owned();
+        },
+        want: r#"the converter import runs over the corpus "checks", where"#,
+    },
+    ByHand {
+        edit: |r| {
+            let p = hypothesis(r).predicate.as_mut().expect("a predicate");
+            p.corpora[0] = String::new();
+            p.paths[0].corpus = String::new();
+        },
+        want: r#"the predicate of the hypothesis circular runs over the corpus "", where"#,
+    },
     ByHand {
         edit: |r| {
             r.suites[1].paths.remove(0);

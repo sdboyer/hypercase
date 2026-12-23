@@ -1,5 +1,4 @@
 . TestAppliesToNoInput C9
-. TestArchiveNameRule C13
 . TestCaseOrder C9
 . TestChain C9
 . TestChainCheck C9
@@ -47,6 +46,7 @@
 . TestCheckRefusals C9
 . TestCheckSharedGaps C9
 . TestChecks C9
+. TestChecksListCorpora C9
 . TestClassifierReadsVerdict C9
 . TestClassifierRefusals C9
 . TestConverterCleanup C9
@@ -75,6 +75,7 @@
 . TestFrameworkNamesFail C9
 . TestGapMarksOneCase C9
 . TestGapsForm C9
+. TestGoModInCorpusDir C9
 . TestHasRelations C9
 . TestHypothesis C9
 . TestHypothesisFailures C9
@@ -84,7 +85,7 @@
 . TestHypothesisRootCheck C9
 . TestHypothesisRunFilter C9
 . TestHypothesisShared C9
-. TestHypothesisUnsettled C13
+. TestHypothesisUnsettled C9
 . TestHypothesisViolation C9
 . TestInputNames C9
 . TestInputsClash C9
@@ -109,7 +110,7 @@
 . TestKnownGapVariantOutcome C9
 . TestKnownGaps C9
 . TestLadder C9
-. TestLeftoverTempFile C13
+. TestLeftoverTempFile C9
 . TestMarkedRanNothing C9
 . TestMatchingGoldenPasses C9
 . TestMissingError C9
@@ -154,13 +155,13 @@
 . TestProbes C9
 . TestProblemsOfForm C9
 . TestRawCorpusOfType C9
-. TestRawForm C13
+. TestRawForm C9
 . TestRawRegistry C9
 . TestReadsStated C9
 . TestRegeneration C9
 . TestRegistry C9
 . TestRenderError C9
-. TestRootCheckArchives C13
+. TestRootCheckArchives C9
 . TestRootCheckBadCorpusRoot C9
 . TestRootCheckConverterOwnerUntested C16
 . TestRootCheckConverterSuiteName C9
@@ -171,7 +172,7 @@
 . TestRootCheckCorpusTypes C16
 . TestRootCheckDeclaredDirectory C9
 . TestRootCheckFlawEntries C9
-. TestRootCheckLinks C13
+. TestRootCheckLinks C9
 . TestRootCheckOtherRoots C9
 . TestRootCheckRegistries C16
 . TestRootCheckRemovedSuite C9
@@ -185,6 +186,7 @@
 . TestRootCheckUsedPath C9
 . TestRootCheckViaMarked C9
 . TestRunCantSkip form
+. TestRunListsCorpora C9
 . TestRunPackageOwnModule C9
 . TestRunSelectsOneCase C9
 . TestSameViewUnownedPerturbation C9
@@ -209,7 +211,7 @@
 . TestStripRegenerates C9
 . TestStripRootCheck C9
 . TestStripRootCheckNamesRoot C9
-. TestStripRootCheckRefusedArchive C13
+. TestStripRootCheckRefusedArchive C9
 . TestStripRootCheckRefusedName/by-hand C9
 . TestStripRootCheckRefusedName/strip C9
 . TestStripRootCheckVia C9
@@ -228,7 +230,7 @@
 . TestUnknownFlaw C9
 . TestUnwritableCase C9
 . TestUpdateLinkInnerRoot C9
-. TestUpdateLinkOtherRoot C13
+. TestUpdateLinkOtherRoot C9
 . TestUpdateLinks C9
 . TestUpdateMalformedPaths C16
 . TestUpdateRereads C9

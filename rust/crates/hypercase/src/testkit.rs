@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/export_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/export_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! What hypercase's self-tests read of a run, which the `testkit` feature
@@ -258,7 +258,7 @@ fn observe_to(path: String) {
                 update: r.update,
                 pkg: r.rel(&r.pkg_dir),
                 input: c.name.clone(),
-                prefix: c.prefix.clone(),
+                prefix: c.id.prefix(),
                 test: test.name.clone(),
                 fate: fate_words(&res.fate),
                 ran: res.ran,
@@ -281,7 +281,7 @@ fn observe_to(path: String) {
                 update: st.r.update,
                 pkg: st.r.rel(&st.r.pkg_dir),
                 input: st.c.name.clone(),
-                prefix: st.c.prefix.clone(),
+                prefix: st.c.id.prefix(),
                 kind: n.kind as isize,
                 file: n.file.clone(),
                 body: n.body.clone(),
@@ -313,7 +313,7 @@ fn observe_to(path: String) {
                 update: r.update,
                 pkg: r.rel(&r.pkg_dir),
                 input: c.name.clone(),
-                prefix: c.prefix.clone(),
+                prefix: c.id.prefix(),
                 converter: l.name.clone(),
                 as_update: update && !r.update,
                 ..Observed::default()

@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/view/hypercase.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/view/hypercase.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BASE, CONVERTER, Case, Corpus, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
+    CONVERTER, Case, Corpus, Model, PERTURBATION_VARIANT, Path, Row, SUITE, Section, Test,
     plain_text, sections_of,
 };
-use crate::archive::{SKIPPED, STOPPED};
+use crate::archive::{CaseId, DECLINED, DELETE, IN, InputId, SKIPPED, STOPPED, parse_member};
 use crate::internal::registry::RAW_INPUT;
 use crate::internal::{base64, json};
 
@@ -138,7 +138,8 @@ pub struct Input {
     pub archive: String,
     /// The archive's name.
     pub name: String,
-    /// The address of its base, `<corpus>/<name>`.
+    /// The address of its base, `<corpus>/<name>`, as [`CaseId`] writes
+    /// it.
     pub address: String,
     /// The input's variant axis: the base, then its hand-written variants,
     /// in the corpus's row order, then the corpus type's perturbations, by
@@ -161,11 +162,14 @@ pub struct Variant {
     /// Its name, as [`Row::input`] gives it, or, for a perturbation that
     /// made no variant, the name its variant would have.
     pub input: String,
+    /// The address [`Variant::input`] writes out. Go: id.
+    #[serde(skip)]
+    pub case_id: CaseId,
     /// Its name in its archive: empty for the base, or `variant/<name>` or
-    /// `perturbation/<name>`.
+    /// `perturbation/<name>`, as [`InputId`] gives it.
     #[serde(skip_serializing_if = "json::is_empty")]
     pub id: String,
-    /// [`BASE`], [`HAND_VARIANT`](super::HAND_VARIANT) or
+    /// [`BASE`](super::BASE), [`HAND_VARIANT`](super::HAND_VARIANT) or
     /// [`PERTURBATION_VARIANT`].
     pub kind: String,
     /// A variant's name.
@@ -781,23 +785,19 @@ fn new_input(
     none: &Test,
     secs: Option<&BTreeMap<&str, &Section>>,
 ) -> Input {
-    let name = archive_name(&rows[0].archive);
+    let first = &rows[0].id;
+    let at = CaseId::new(first.corpus(), first.archive(), &InputId::BASE, "");
     let mut input = Input {
         corpus: corpus.name.clone(),
         archive: rows[0].archive.clone(),
-        address: format!("{}/{name}", corpus.name),
-        name,
+        name: first.archive().to_owned(),
+        address: at.to_string(),
         ..Input::default()
     };
-    let mut base = None;
     let mut made: BTreeMap<&str, &Row> = BTreeMap::new();
     for &r in rows {
-        match r.kind.as_str() {
-            BASE => base = Some(r),
-            PERTURBATION_VARIANT => {
-                made.insert(r.name.as_str(), r);
-            }
-            _ => {}
+        if r.kind == PERTURBATION_VARIANT {
+            made.insert(r.name.as_str(), r);
         }
     }
     // The rows of the variants, in the order of the input's variants: None
@@ -822,19 +822,18 @@ fn new_input(
             vrows.push(Some(r));
             continue;
         }
-        let Some(base) = base else {
-            continue;
-        };
+        let id = InputId::perturbation(name);
+        let addr = CaseId::new(at.corpus(), at.archive(), &id, "");
         let mut v = Variant {
-            input: format!("{}/{PERTURBATION_VARIANT}/{name}", base.input),
-            id: format!("{PERTURBATION_VARIANT}/{name}"),
+            input: addr.to_string(),
+            case_id: addr,
+            id: id.to_string(),
             kind: PERTURBATION_VARIANT.to_owned(),
             name: name.to_owned(),
             ..Variant::default()
         };
         // Only the owner's update writes a declined section.
-        let declined =
-            secs.and_then(|s| s.get(format!("{PERTURBATION_VARIANT}/{name}/declined").as_str()));
+        let declined = secs.and_then(|s| s.get(id.section(DECLINED).to_string().as_str()));
         if let Some(d) = declined {
             v.declined = Some(Declined {
                 reason: section_text(d).trim().to_owned(),
@@ -856,33 +855,38 @@ fn new_input(
 }
 
 /// The variant of an input's row, with its input view, from its archive's
-/// sections, by name. Go: newVariant.
+/// sections, by name: the base's for an empty row. Go: newVariant.
 pub(super) fn new_variant(r: &Row, secs: Option<&BTreeMap<&str, &Section>>) -> Variant {
+    let input = r.id.input();
     let mut v = Variant {
         input: r.input.clone(),
-        id: r.prefix.trim_end_matches('/').to_owned(),
+        case_id: r.id.clone(),
+        id: input.to_string(),
         kind: r.kind.clone(),
         name: r.name.clone(),
         ..Variant::default()
     };
-    let names: Vec<&str> = secs.into_iter().flat_map(|s| s.keys().copied()).collect();
-    let mut files: BTreeMap<&str, &str> = BTreeMap::new();
-    for &name in &names {
-        if let Some(p) = name.strip_prefix("in/") {
-            files.insert(p, name);
+    // input → path → section
+    let mut own: BTreeMap<InputId, BTreeMap<String, &str>> = BTreeMap::new();
+    for &name in secs.into_iter().flat_map(|s| s.keys()) {
+        if let Ok(m) = parse_member(name)
+            && m.top() == IN
+        {
+            own.entry(m.input().clone())
+                .or_default()
+                .insert(m.path().to_owned(), name);
         }
     }
+    // Go: maps.Clone of a map that may be nil.
+    let mut files = own.get(&InputId::BASE).cloned().unwrap_or_default();
     let base = files.clone();
-    if !r.prefix.is_empty() {
+    if !input.is_base() {
         // As a run makes a variant's view: its in/ laid over the base's,
         // then each line of its delete section, as written, removed.
-        let own = format!("{}in/", r.prefix);
-        for &name in &names {
-            if let Some(p) = name.strip_prefix(own.as_str()) {
-                files.insert(p, name);
-            }
+        if let Some(o) = own.get(input) {
+            files.extend(o.iter().map(|(p, name)| (p.clone(), *name)));
         }
-        let delete = format!("{}delete", r.prefix);
+        let delete = input.section(DELETE).to_string();
         let d = secs
             .and_then(|s| s.get(delete.as_str()))
             .map(|s| section_text(s))
@@ -895,13 +899,13 @@ pub(super) fn new_variant(r: &Row, secs: Option<&BTreeMap<&str, &Section>>) -> V
     }
     for (p, section) in &files {
         v.files.push(InputFile {
-            path: (*p).to_owned(),
+            path: p.clone(),
             section: (*section).to_owned(),
         });
     }
     for p in base.keys() {
         if !files.contains_key(p) {
-            v.deleted.push((*p).to_owned());
+            v.deleted.push(p.clone());
         }
     }
     v
@@ -935,11 +939,10 @@ fn section_text(s: &Section) -> String {
     out
 }
 
-/// An archive's name: its path's last element, less `.txtar`. Go:
-/// archiveName.
-fn archive_name(p: &str) -> String {
-    let last = p.rsplit_once('/').map_or(p, |(_, last)| last);
-    last.strip_suffix(".txtar").unwrap_or(last).to_owned()
+/// The address of the case of `test` in the input of the address `input`,
+/// or the input's own for no test. Go: caseAddress.
+pub(super) fn case_address(input: &CaseId, test: &str) -> String {
+    CaseId::new(input.corpus(), input.archive(), input.input(), test).to_string()
 }
 
 /// Joins a standing, its reason and what the reason is about. Go:

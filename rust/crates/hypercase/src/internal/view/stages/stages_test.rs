@@ -1,9 +1,9 @@
-// Ported from github.com/sdboyer/hypercase/internal/view/stages_test.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/view/stages_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::super::hypercase::hypercase_test::{ranked, sheets};
+use super::super::hypercase::hypercase_test::{address, ranked, sheets};
 use super::super::{
     Archive, BASE, CONVERTER, Case, Changes, Corpus, FileDiff, HAND_VARIANT, HypercaseChange,
     InputOrder, KIND_APPEARED, KIND_BYTES, KIND_OUTCOME, KIND_RANGES, LineDiff, Map, MemberChange,
@@ -95,6 +95,7 @@ fn sheet_test(name: &str, kind: &str, converters: &[&str]) -> Test {
 fn row(input: &str, archive: &str, prefix: &str, kind: &str, name: &str, cases: Vec<Case>) -> Row {
     Row {
         input: input.to_owned(),
+        id: address(input),
         archive: archive.to_owned(),
         prefix: prefix.to_owned(),
         kind: kind.to_owned(),
@@ -580,9 +581,9 @@ fn test_stage_sources_whole_after_lines() {
 fn test_stage_same() {
     let mut m = layouts();
     m.archives[0].sections.extend([
-        section64("in/bin", "AAE="),
-        section64("variant/wide/in/bin", "AAI="),
-        section64("variant/wide/in/new.bin", "AAM="),
+        section64("in/bin/a", "AAE="),
+        section64("variant/wide/in/bin/a", "AAI="),
+        section64("variant/wide/in/bin/new", "AAM="),
     ]);
     m.add_stages();
     let wide = &m.corpora[0].rows[1];
@@ -591,8 +592,8 @@ fn test_stage_same() {
     let want = vec![StageDiff {
         stage: "in".to_owned(),
         files: vec![
-            file_diff("bin", "changed", none.clone()),
-            file_diff("new.bin", "added", none),
+            file_diff("bin/a", "changed", none.clone()),
+            file_diff("bin/new", "added", none),
             file_diff(
                 "sheet/B1",
                 "changed",

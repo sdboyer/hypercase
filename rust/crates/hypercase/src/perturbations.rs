@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/perturbations.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/perturbations.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cell::RefCell;
@@ -8,8 +8,8 @@ use std::rc::Rc;
 use jenny::fs::Fs;
 
 use crate::archive::{
-    self, Archive, CheckedArchive, DECLINED, DELETE, GAPS, Gap, IN, InputKind, Section,
-    VariantInput,
+    self, Archive, CheckedArchive, DECLINED, DELETE, GAPS, Gap, IN, InputId, InputKind, Section,
+    VariantInput, parse_member,
 };
 use crate::closing::{Claims, Closing, NoteKind, Notes, report};
 use crate::decl::Flaw;
@@ -197,10 +197,9 @@ impl Runner {
 /// perturbation's is made when its archive is planned, so a perturbation runs
 /// once per base, outside the cases. Go: plannedVariant.
 pub(crate) struct PlannedVariant {
-    pub(crate) kind: InputKind,
-    pub(crate) name: String,
+    pub(crate) id: InputId,
     pub(crate) about: Vec<u8>,
-    /// The section that holds the variant's gaps.
+    /// The section of the variant's gaps.
     pub(crate) gaps_at: String,
     pub(crate) flaws: Vec<String>,
     pub(crate) gaps: Vec<Gap>,
@@ -250,11 +249,6 @@ pub(crate) enum VariantRun {
 }
 
 impl PlannedVariant {
-    /// The variant's case: `<kind>/<name>`.
-    pub(crate) fn input_name(&self) -> String {
-        format!("{}/{}", self.kind.as_str(), self.name)
-    }
-
     /// Whether the variant's cases run.
     pub(crate) fn runs(&self) -> bool {
         self.tr.is_none() || self.declined.is_empty() && self.problem.is_empty()
@@ -293,15 +287,14 @@ impl Runner {
         let mut vs = Vec::new();
         let mut committed: BTreeMap<String, VariantInput> = BTreeMap::new();
         for v in a.variants() {
-            if v.kind == InputKind::Perturbation {
-                committed.insert(v.name.clone(), v);
+            if v.id.kind() == Some(InputKind::Perturbation) {
+                committed.insert(v.id.name().to_owned(), v);
                 continue;
             }
             vs.push(PlannedVariant {
-                kind: InputKind::Variant,
-                name: v.name.clone(),
+                id: v.id.clone(),
                 about: v.about.clone(),
-                gaps_at: format!("{}{GAPS}", v.prefix()),
+                gaps_at: v.id.section(GAPS).to_string(),
                 flaws: v.flaws.clone(),
                 gaps: v.gaps.clone(),
                 committed: Some(v),
@@ -320,8 +313,7 @@ impl Runner {
         let mut view = None;
         for tr in trs {
             let mut v = PlannedVariant {
-                kind: InputKind::Perturbation,
-                name: tr.name.clone(),
+                id: InputId::perturbation(&tr.name),
                 about: tr.description.clone().into_bytes(),
                 gaps_at: GAPS.to_owned(),
                 flaws: Vec::new(),
@@ -479,7 +471,7 @@ fn make_variant(v: &mut PlannedVariant, base: &archive::Base, view: &archive::Vi
         v.fix = "Fix its jenny.".to_owned();
         return;
     }
-    let sections = base.variant_sections(InputKind::Perturbation, &tr.name, &files);
+    let sections = base.variant_sections(&InputId::perturbation(&tr.name), &files);
     if sections.is_empty() {
         v.problem = format!(
             "{} made an input view equal to the base's. A variant changes the base.",
@@ -512,7 +504,7 @@ impl PlannedVariant {
     /// The section that records why a perturbation declines the base:
     /// perturbation/<name>/declined.
     pub(crate) fn declined_section(&self) -> String {
-        format!("{}/{}/{DECLINED}", archive::PERTURBATION, self.name)
+        self.id.section(DECLINED).to_string()
     }
 
     /// What the variant's declined section holds: the reason the perturbation
@@ -524,12 +516,11 @@ impl PlannedVariant {
     /// The committed sections that record a perturbation's variant: its in/
     /// and delete.
     fn inputs<'a>(&self, a: &'a Archive) -> Vec<&'a Section> {
-        let prefix = format!("{}/{}/", archive::PERTURBATION, self.name);
         a.sections
             .iter()
             .filter(|s| {
-                s.name.starts_with(&format!("{prefix}{IN}/"))
-                    || s.name == format!("{prefix}{DELETE}")
+                parse_member(&s.name)
+                    .is_ok_and(|m| *m.input() == self.id && (m.top() == IN || m.top() == DELETE))
             })
             .collect()
     }
@@ -614,7 +605,7 @@ impl Runner {
         w: &RefCell<ArchiveWrites>,
     ) {
         if self.update {
-            w.borrow_mut().replace_inputs(&v.name, &v.sections);
+            w.borrow_mut().replace_inputs(v.id.name(), &v.sections);
             return;
         }
         let a = pc.a.archive();
@@ -625,7 +616,7 @@ impl Runner {
                 format!(
                     "{} is written, and {} doesn't decline the base: it makes its variant.",
                     v.declined_section(),
-                    v.name
+                    v.id.name()
                 ),
                 Closing::claims(Claims {
                     removes: v.declined_section(),
@@ -638,10 +629,10 @@ impl Runner {
                 NoteKind::Inputs,
                 format!(
                     "{}'s variant of the base isn't written: the archive holds none of its inputs.",
-                    v.name
+                    v.id.name()
                 ),
                 Closing::claims(Claims {
-                    writes_inputs: v.name.clone(),
+                    writes_inputs: v.id.name().to_owned(),
                     ..Claims::default()
                 }),
             );
@@ -652,7 +643,7 @@ impl Runner {
                     NoteKind::Inputs,
                     format!(
                         "{}'s variant of the base differs from its committed inputs:\n{d}",
-                        v.name
+                        v.id.name()
                     ),
                     Closing::advice(format!(
                         "If the change is intended, run {} and read the diff before committing.",
@@ -689,7 +680,7 @@ impl Runner {
         let mut ns = Notes::default();
         if owner && self.update {
             w.borrow_mut().replace_inputs(
-                &v.name,
+                v.id.name(),
                 &[Section {
                     name: v.declined_section(),
                     data: v.declined_data(),
@@ -705,11 +696,11 @@ impl Runner {
                         "{} {} written, and {} declines the base: {}",
                         and_list(&names),
                         is_are(names.len()),
-                        v.name,
+                        v.id.name(),
                         v.declined
                     ),
                     Closing::claims(Claims {
-                        removes_inputs: v.name.clone(),
+                        removes_inputs: v.id.name().to_owned(),
                         ..Claims::default()
                     }),
                 );
@@ -720,7 +711,7 @@ impl Runner {
                     format!(
                         "{} has no golden, and {} declines the base: {}",
                         v.declined_section(),
-                        v.name,
+                        v.id.name(),
                         v.declined
                     ),
                     Closing::claims(Claims {
@@ -752,7 +743,7 @@ impl Runner {
                         "{} marks the case of {}, and {} declines the base: {}",
                         c.gap_at(g),
                         g.case(),
-                        v.name,
+                        v.id.name(),
                         v.declined
                     ),
                     Closing::advice("Remove the line, or fix the perturbation."),
@@ -765,7 +756,7 @@ impl Runner {
                     out.clone(),
                     format!(
                         "{out} is recorded, and {} declines the base: {}",
-                        v.name, v.declined
+                        v.id.name(), v.declined
                     ),
                     Closing::new(
                         "If the perturbation should make the variant, fix it. If not, delete the section by hand;",
@@ -782,21 +773,23 @@ impl Runner {
             if gap.is_some() {
                 continue;
             }
-            let dir = l.via_dir(&c.prefix);
             if self.update {
-                w.borrow_mut().replace_product(&dir, &BTreeMap::new());
+                w.borrow_mut()
+                    .replace_product(&c.id, &l.name, &BTreeMap::new());
                 continue;
             }
             for f in c.product(l).keys() {
+                let at = c.via(l, f);
                 ns.add_file(
                     NoteKind::ProductOrphan,
-                    format!("{dir}{f}"),
+                    at.clone(),
                     format!(
-                        "{dir}{f} is recorded, and {} declines the base: {}",
-                        v.name, v.declined
+                        "{at} is recorded, and {} declines the base: {}",
+                        v.id.name(),
+                        v.declined
                     ),
                     Closing::claims(Claims {
-                        removes: format!("{dir}{f}"),
+                        removes: at,
                         ..Claims::default()
                     }),
                 );
@@ -808,7 +801,9 @@ impl Runner {
         }
         t.skip(format_args!(
             "{}: {} declines the base: {}",
-            c.name, v.name, v.declined
+            c.name,
+            v.id.name(),
+            v.declined
         ));
     }
 }
@@ -835,11 +830,10 @@ pub(crate) fn emit_variant(
     w: &Rc<RefCell<ArchiveWrites>>,
 ) {
     let v = &pc.variants[vi];
-    let prefix = format!("{}/", v.input_name());
     let mut c = new_input(
         p,
         pc,
-        &prefix,
+        v.id.clone(),
         v.about.clone(),
         &v.gaps_at,
         v.flaws.clone(),
@@ -851,8 +845,8 @@ pub(crate) fn emit_variant(
         c.shared = shared.iter().map(|g| (g.test.clone(), g.clone())).collect();
     }
     let c = Rc::new(c);
-    plan.variant(v.kind, &v.name);
-    if v.kind == InputKind::Variant {
+    plan.variant(&v.id);
+    if v.id.kind() == Some(InputKind::Variant) {
         let (c, hand) = (c.clone(), hand.clone());
         plan.work(move |_, _| hand.borrow_mut().push(c));
     }
@@ -873,7 +867,7 @@ pub(crate) fn emit_variant(
                     let v = &pc.variants[vi];
                     let committed = v.committed.as_ref().expect("a hand-written variant");
                     let view = pc.base.variant_view(committed);
-                    c.set_view(r, &p, overlay_origin(view, &c.prefix, &committed.overlay));
+                    c.set_view(r, &p, overlay_origin(view, &c.id, &committed.overlay));
                 });
             }
             emit_cases(plan, &c, &p.tests, &w);
@@ -888,7 +882,7 @@ pub(crate) fn emit_variant(
             let v = &pc.variants[vi];
             t.skip(format_args!(
                 "{}: the perturbation {} failed on the base, and the package that owns it reports why.",
-                c.name, v.name
+                c.name, v.id.name()
             ));
         }),
         VariantRun::Declined { owner } => plan.work(move |r, t| {
@@ -905,7 +899,7 @@ pub(crate) fn emit_variant(
                     if owner {
                         r.judge_inputs(t, &c, &pc, v, &w);
                     }
-                    c.set_view(r, &p, made_origin(v, &c.prefix));
+                    c.set_view(r, &p, made_origin(v));
                 });
             }
             emit_cases(plan, &c, &p.tests, &w);
@@ -920,7 +914,7 @@ pub(crate) fn emit_variant(
                 NoteKind::Inputs,
                 format!(
                     "The archive's inputs for {}'s variant are invalid, and no case runs on them:\n{}",
-                    v.name,
+                    v.id.name(),
                     problem_list(&invalid)
                 ),
                 Closing::claims(r.rewrites_inputs(tr)),
@@ -946,7 +940,7 @@ pub(crate) fn emit_variant(
                         r.judge_inputs(t, &c, &pc, v, &w);
                     }
                     let made = holds_exactly(&view, &v.made);
-                    c.set_view(r, &p, overlay_origin(view, &c.prefix, &committed.overlay));
+                    c.set_view(r, &p, overlay_origin(view, &c.id, &committed.overlay));
                     // A case before which converting stops on the inputs may
                     // be one the update, which stages the variant on what
                     // the perturbation makes, runs. Inputs that differ only in
@@ -955,7 +949,7 @@ pub(crate) fn emit_variant(
                     // run does, so no failure is theirs.
                     let diffs = v.input_diffs(pc.a.archive());
                     if !diffs.is_empty() && !made {
-                        c.set_made(made_origin(v, &c.prefix));
+                        c.set_made(made_origin(v));
                         if !owner {
                             *stale.borrow_mut() = Some(diffs);
                         }
@@ -980,7 +974,7 @@ pub(crate) fn emit_variant(
                     NoteKind::Inputs,
                     format!(
                         "A case of the variant failed, and the archive's inputs for {}'s variant, which a normal run reads, differ from what {} makes now:\n{diffs}",
-                        v.name, v.name
+                        v.id.name(), v.id.name()
                     ),
                     Closing::claims(r.rewrites_inputs(tr)),
                 );

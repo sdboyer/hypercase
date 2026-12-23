@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jenny::fs::FileMode;
 
 use super::super::load::{
-    CaseAt, CaseKey, ClaimedTest, Found, InputKey, Kind, Snapshot, load, unreadable,
+    CaseAt, CaseKey, ClaimedTest, Found, InputKey, Snapshot, load, unreadable,
 };
 use super::super::matrix::matrices;
 use super::super::report::{COMMAND, Located, Rev};
@@ -733,12 +733,7 @@ fn test_snapshot_no_probe() {
         inputs: None,
     };
     let key = |test: &str| CaseKey {
-        c: InputKey {
-            corpus: String::new(),
-            archive: String::new(),
-            kind: Kind::Base,
-            name: String::new(),
-        },
+        c: InputKey::base("", ""),
         test: test.to_owned(),
     };
     assert!(
@@ -1504,7 +1499,7 @@ fn test_view_archives() {
         "testdata/sheet/x.txtar".to_owned(),
         [
             &b"A sheet.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n\xff\n-- stray --\nx\n"[..],
-            b"-- via/render/out.txt --\nr\n-- out/ghost/values.txt --\nv\n",
+            b"-- via/calc/sheet/out.txt --\nr\n-- out/ghost/values.txt --\nv\n",
             b"-- out/calc/inputs --\n-- out/calc/outcome --\nstopped parse\n-- out/calc/values.txt --\nA1 1\n",
         ]
         .concat(),
@@ -1538,7 +1533,7 @@ fn test_view_archives() {
             section("in/sheet/A1", "1\n", false, false),
             section("in/sheet/B1", "/wo=", true, false),
             section("stray", "x\n", false, true),
-            section("via/render/out.txt", "r\n", false, true),
+            section("via/calc/sheet/out.txt", "r\n", false, true),
             section("out/ghost/values.txt", "v\n", false, true),
             section("out/calc/inputs", "", false, true),
             section("out/calc/outcome", "stopped parse\n", false, false),
@@ -1559,8 +1554,8 @@ fn test_view_archives() {
                 "the view can't place the section in an input or a case, and leaves it out."
             ),
             problem(
-                "via/render/out.txt",
-                "the section is a product of render, and no registry declares a file converter of that name over testdata/sheet/, so the view leaves it out."
+                "via/calc/sheet/out.txt",
+                "the section is a product of calc, and no registry declares a file converter of that name over testdata/sheet/, so the view leaves it out."
             ),
             problem(
                 "out/ghost/",
