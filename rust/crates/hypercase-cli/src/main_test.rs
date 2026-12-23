@@ -402,6 +402,52 @@ fn test_markdown_cut() {
     golden("sheets-cut.md", &normalized(&md, &a, &b));
 }
 
+/// The command passes --view-url through: the Markdown report of two
+/// revisions with a view links to it and is the head of the report with
+/// none, before its details. test_markdown shows it of the sheets fixture,
+/// and waits on C9, so this shows it of a module of its own. Go has no
+/// such test, as its TestMarkdown waits on nothing.
+#[test]
+fn test_markdown_view_url() {
+    const VIEW: &str = "https://example.com/view/x.html";
+    let g = Repo::new();
+    let c = revisions(
+        &g,
+        &[
+            module(&[]),
+            module(&[(
+                "x",
+                "An input.\n-- in/sheet/A1 --\n1\n-- gaps --\ncalc Waits on sheets#1.\n-- out/calc/outcome --\nskipped no formulas\n",
+            )]),
+        ],
+    );
+    let md = ok(
+        &g,
+        "",
+        &[
+            "report",
+            "--format",
+            "markdown",
+            "--view-url",
+            VIEW,
+            &c[0],
+            &c[1],
+        ],
+    );
+    let full = ok(&g, "", &["report", "--format", "markdown", &c[0], &c[1]]);
+    let link = format!("[The view of this change](<{VIEW}>)\n\n");
+    assert!(
+        md.contains(&link) && !md.contains("<details>") && full.contains("<details>"),
+        "the report with a view has its link and no details, and the one with none has details:\n{md}\n---\n{full}"
+    );
+    let head = md.replacen(&link, "", 1);
+    assert!(
+        head.strip_suffix('\n')
+            .is_some_and(|head| full.starts_with(&format!("{head}\n\n<details>"))),
+        "the report with a view, less its link, is no head of the report with none, before its details:\n{md}\n---\n{full}"
+    );
+}
+
 /// Go: TestMarkdownNoChange. The Markdown report of two revisions whose
 /// corpus is the same says that no case changed, and has no details but
 /// the cases the run fails, with no link where no view is given.
