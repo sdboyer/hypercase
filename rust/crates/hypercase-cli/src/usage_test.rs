@@ -539,9 +539,8 @@ fn test_command_lines() {
 /// does --help before the command's name. The goldens record each
 /// command's.
 #[test]
-#[ignore = "catch-up: C19"]
 fn test_help() {
-    let all: [&[&str]; 4] = [&[], &["report"], &["strip"], &["view"]];
+    let all: [&[&str]; 5] = [&[], &["find"], &["report"], &["strip"], &["view"]];
     cases(all.into_iter().map(|words| {
         let name = match words.first() {
             Some(w) => format!("help-{w}"),
@@ -711,7 +710,7 @@ fn test_single_dash() {
 /// the help command among them, keeps its usage line as its table writes
 /// it, after the path of the command above it, without cobra's [flags],
 /// and reads its flags only before its first argument; and the tree has
-/// three commands of hypercase's own. Go's other checks have no
+/// four commands of hypercase's own. Go's other checks have no
 /// counterpart here, each true by construction: that every command leaves
 /// its errors and usage to exit (SilenceErrors and SilenceUsage), as
 /// cobra::Tree returns what it refuses and writes nothing; that every
@@ -754,8 +753,13 @@ fn test_command_settings() {
         }
     }
     assert!(
-        own == ["hypercase report", "hypercase strip", "hypercase view"],
-        "the tree's commands of hypercase's own are {own:?}, want report, strip and view"
+        own == [
+            "hypercase find",
+            "hypercase report",
+            "hypercase strip",
+            "hypercase view"
+        ],
+        "the tree's commands of hypercase's own are {own:?}, want find, report, strip and view"
     );
 }
 
@@ -916,6 +920,7 @@ fn test_doc_usage() {
         .map(|l| l.strip_prefix("//! ").unwrap_or(l))
         .collect();
     let want: Vec<String> = [
+        crate::find::FIND.use_line,
         crate::REPORT.use_line,
         crate::strip::STRIP.use_line,
         crate::VIEW.use_line,

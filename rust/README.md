@@ -15,8 +15,8 @@ name corpus roots from the same directory (hypercase#212). The workspace's
 crates are under `rust/`:
 
 - `crates/hypercase`: the framework, the `hypercase` crate.
-- `crates/hypercase-cli`: the `hypercase` command, with `report`, `strip`
-  and `view`.
+- `crates/hypercase-cli`: the `hypercase` command, with `find`, `report`,
+  `strip` and `view`.
 - `crates/hypercase-selftest`: hypercase's self-tests. They run the Go
   implementation's test fixtures and compare each run with the transcript
   of the same test's run in Go.
@@ -112,9 +112,6 @@ Go's toy no longer has, so that its line is removed. The parts are:
 
 - `C18`: hypercase's own corpus, Go and Rust in one corpus root
   (hypercase#212).
-- `C19`: the command `find`, which lists the gaps and inputs of a corpus
-  root that match codes, issues, tests or words (hypercase#215).
-  Go's help lists it among the commands.
 
 ## Matching Go's output
 
