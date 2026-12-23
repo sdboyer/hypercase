@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{Check, FORMAT, Registry};
+use hypercase::internal::view::Problem;
 use hypercase::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILE};
 use regex::Regex;
 
@@ -14,9 +15,10 @@ use crate::main_test::{
     must_root, ok, revisions, with_tests,
 };
 use crate::page_test::{corpus_type, holds, lacks, perturbation, section};
+use crate::view_test::model;
 
 /// A map of slash paths to file contents, from pairs.
-fn files(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+pub(crate) fn files(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     pairs
         .iter()
         .map(|(p, data)| ((*p).to_owned(), (*data).to_owned()))
@@ -155,14 +157,12 @@ fn test_nested_module() {
     );
 }
 
-/// Go: TestSkippedDirectory. A directory hypercase skips is
-/// no package's, so a registry file there is none the report reads. Run
-/// there, it refuses it, saying why, as strip does. With no registry file
+/// Go: TestSkippedDirectory. A directory hypercase skips is no package's,
+/// so a registry file there is none the report or the view reads. Run
+/// there, they refuse it, saying why, as strip does. With no registry file
 /// there, the report shows the workspace-root corpus, as from any directory
 /// with no registry. Go's directory _x, which go test ./... skips by the
-/// name's first character, is target here. Go's test also runs the view,
-/// which the command doesn't have yet (catch-up C8); the view's half is
-/// test_view_layout_refusals, of the view's model.
+/// name's first character, is target here.
 #[test]
 fn test_skipped_directory() {
     let g = Repo::new();
@@ -185,11 +185,25 @@ fn test_skipped_directory() {
             "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
         ),
     ] {
-        let refused = format!(
-            "hypercase report: {skips}, so the current directory is no package's, and {dir}/testdata/hypercase.json at {} is no registry a run writes or the report reads.\nName the corpus root with --root, relative to the current directory, or run the report from the directory of a package that registers it.\n",
-            c[1]
+        let refused = |cmd: &str, rev: &str| {
+            format!(
+                "hypercase {cmd}: {skips}, so the current directory is no package's, and {dir}/testdata/hypercase.json at {rev} is no registry a run writes or the {cmd} reads.\nName the corpus root with --root, relative to the current directory, or run the {cmd} from the directory of a package that registers it.\n"
+            )
+        };
+        fails(
+            &g,
+            dir,
+            1,
+            &["report", &c[0], &c[1]],
+            &[&refused("report", &c[1])],
         );
-        fails(&g, dir, 1, &["report", &c[0], &c[1]], &[&refused]);
+        fails(
+            &g,
+            dir,
+            1,
+            &["view"],
+            &[&refused("view", "the working tree")],
+        );
     }
     // A skipped directory with no registry file, or with a directory named
     // as one, is like any other with no registry: the report shows the
@@ -213,13 +227,11 @@ fn test_skipped_directory() {
 }
 
 /// Go: TestNestedCorpusRoot. A registry whose corpus root lies inside a
-/// workspace nested in its package's is refused by the report, run in that
-/// package, as strip refuses it: it reads a corpus root's registries in the
-/// workspace it lies in, and the registry is in another. Named with --root,
-/// the corpus root is one of the nested workspace, whose corpus no registry
-/// records. Go's test also runs the view, which the command doesn't have
-/// yet (catch-up C8); the view's half is test_view_layout_refusals, of the
-/// view's model.
+/// workspace nested in its package's is refused by the report and the
+/// view, run in that package, as strip refuses it: they read a corpus
+/// root's registries in the workspace it lies in, and the registry is in
+/// another. Named with --root, the corpus root is one of the nested
+/// workspace, whose corpus no registry records.
 #[test]
 fn test_nested_corpus_root() {
     let g = Repo::new();
@@ -239,11 +251,28 @@ fn test_nested_corpus_root() {
         ),
     ]);
     let c = revisions(&g, &[files.clone(), files]);
-    let refused = format!(
-        "hypercase report: a/testdata/hypercase.json at {} records the corpus root sub/corp, which lies inside the workspace at sub, and not in the workspace at ., the package's, and the report reads a corpus root's registries in the workspace it lies in.\nMove the corpus root out of the workspace at sub, or name it with --root, relative to the current directory, to show it as a corpus root of that workspace.\n",
-        c[1]
+    let refused = |rev: &str, cmd: &str| {
+        format!(
+            "a/testdata/hypercase.json at {rev} records the corpus root sub/corp, which lies inside the workspace at sub, and not in the workspace at ., the package's, and the {cmd} reads a corpus root's registries in the workspace it lies in.\nMove the corpus root out of the workspace at sub, or name it with --root, relative to the current directory, to show it as a corpus root of that workspace.\n"
+        )
+    };
+    fails(
+        &g,
+        "a",
+        1,
+        &["report", &c[0], &c[1]],
+        &[&format!("hypercase report: {}", refused(&c[1], "report"))],
     );
-    fails(&g, "a", 1, &["report", &c[0], &c[1]], &[&refused]);
+    fails(
+        &g,
+        "a",
+        1,
+        &["view"],
+        &[&format!(
+            "hypercase view: {}",
+            refused("the working tree", "view")
+        )],
+    );
     fails(
         &g,
         "",
@@ -258,9 +287,7 @@ fn test_nested_corpus_root() {
 
 /// Go: TestBadCorpusRoot. A registry whose corpus root is no slash path
 /// relative to the workspace root, such as sheets/, is no registry: the
-/// report, run in its package, can't read it, and says why. Go's test also
-/// runs the view, which the command doesn't have yet (catch-up C8); the
-/// view's half is test_view_layout_refusals, of the view's model.
+/// report and the view, run in its package, can't read it, and say why.
 #[test]
 fn test_bad_corpus_root() {
     let g = Repo::new();
@@ -272,21 +299,33 @@ fn test_bad_corpus_root() {
     );
     files.insert("testdata/hypercase.json".to_owned(), reg);
     let c = revisions(&g, &[files.clone(), files]);
-    let refused = format!(
-        "hypercase report: testdata/hypercase.json at {} can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05",
-        c[1]
+    let refused = |rev: &str| {
+        format!(
+            "testdata/hypercase.json at {rev} can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05"
+        )
+    };
+    fails(
+        &g,
+        "",
+        1,
+        &["report", &c[0], &c[1]],
+        &[&format!("hypercase report: {}", refused(&c[1]))],
     );
-    fails(&g, "", 1, &["report", &c[0], &c[1]], &[&refused]);
+    fails(
+        &g,
+        "",
+        1,
+        &["view"],
+        &[&format!("hypercase view: {}", refused("the working tree"))],
+    );
 }
 
 /// Go: TestUnreadBase. Where a registry at <a> is of a format this
 /// hypercase doesn't read, older or newer, report reads nothing else at
 /// <a>, so an archive there that it can't read fails nothing. It says so in
-/// every format, shows no change, only the corpus at <b>, and exits 0. What
-/// it says of <b> is what it says of a revision it compares with none.
-///
-/// Go's test also reads the view, which the port doesn't have yet (catch-up
-/// C8); this one reads the text, the Markdown and the page.
+/// every format, shows no change, only the corpus at <b>, and exits 0. view
+/// --base shows <b> alone, with a problem that says so. What either says of
+/// <b> is what it says of a revision it compares with none.
 #[test]
 fn test_unread_base() {
     let today = marshal(&module_registry());
@@ -379,6 +418,23 @@ fn test_unread_base() {
                 !page.contains("No case changed."),
                 "the page says no case changed, though it read nothing at the base:\n{page}"
             );
+            let m = model(&g, "", &["--base", &c[0], "--rev", &c[1]]);
+            assert!(
+                m.changes.is_none(),
+                "the view has changes since a base it can't read: {:?}",
+                m.changes
+            );
+            let want = Problem {
+                r#where: "testdata/hypercase.json".to_owned(),
+                msg: says("view", &c[1]),
+                ..Problem::default()
+            };
+            assert!(
+                m.problems.first() == Some(&want),
+                "the view's problems are {:?}, want first {want:?}",
+                m.problems
+            );
+            ok(&g, "", &["view", "--base", &c[0], "--rev", &c[1]]);
         });
         (name.to_owned(), f)
     }));
@@ -393,11 +449,12 @@ fn html_escape(s: &str) -> String {
         .replace('"', "&#34;")
 }
 
-/// Go: TestCorpusEntryRefused, its report halves. An entry of a corpus's
-/// directory that is no input, notes.md beside the archives, fails report
-/// at <b>. At <a>, which can't be changed, report reads nothing more: it
-/// says so in every format, shows no change, only the corpus at <b>, and
-/// exits 0. The view halves wait on the view's command (catch-up part C8).
+/// Go: TestCorpusEntryRefused. An entry of a corpus's directory that is no
+/// input, notes.md beside the archives, fails report at <b>, and view at
+/// the revision it shows, a commit or the working tree. At <a>, which can't
+/// be changed, report reads nothing more: it says so in every format, shows
+/// no change, only the corpus at <b>, and exits 0. view --base shows <b>
+/// alone, with a problem that says so.
 #[test]
 fn test_corpus_entry_refused() {
     let arch = [
@@ -428,23 +485,42 @@ fn test_corpus_entry_refused() {
         &["report", &c[0], &c[1]],
         &[&format!("hypercase report: {}.\n{FIX}\n", what(&c[1]))],
     );
+    fails(
+        &g,
+        "",
+        1,
+        &["view", "--rev", &c[1]],
+        &[&format!("hypercase view: {}.\n{FIX}\n", what(&c[1]))],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view"],
+        &[&format!(
+            "hypercase view: {}.\n{FIX}\n",
+            what("the working tree")
+        )],
+    );
 
     let g = Repo::new();
     let c = revisions(&g, &[refused, module(&arch)]);
-    let says = format!(
-        "{}, so the report shows no change since {}, only the corpus at {}.",
-        what(&c[0]),
-        c[0],
-        c[1]
-    );
+    let says = |cmd: &str| {
+        format!(
+            "{}, so the {cmd} shows no change since {}, only the corpus at {}.",
+            what(&c[0]),
+            c[0],
+            c[1]
+        )
+    };
     let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
-    let want = format!("{says}\n");
+    let want = format!("{}\n", says("report"));
     assert!(got == want, "the text report is:\n{got}\nwant:\n{want}");
     let md = ok(&g, "", &["report", "--format", "markdown", &c[0], &c[1]]);
     // Markdown prose escapes every ASCII punctuation character.
     let escaped = Regex::new("[[:punct:]]")
         .expect("a regexp")
-        .replace_all(&says, r"\$0")
+        .replace_all(&says("report"), r"\$0")
         .into_owned();
     holds(
         "the Markdown report",
@@ -459,17 +535,33 @@ fn test_corpus_entry_refused() {
         "the page",
         &page,
         &[
-            &format!(r#"<p class="unread">{}</p>"#, html_escape(&says)),
+            &format!(r#"<p class="unread">{}</p>"#, html_escape(&says("report"))),
             r#"<td class="case s-failed fails">"#,
         ],
     );
+    let m = model(&g, "", &["--base", &c[0], "--rev", &c[1]]);
+    assert!(
+        m.changes.is_none(),
+        "the view has changes since a base it can't read: {:?}",
+        m.changes
+    );
+    let want = Problem {
+        r#where: "testdata/sheet/notes.md".to_owned(),
+        msg: says("view"),
+        ..Problem::default()
+    };
+    assert!(
+        m.problems.first() == Some(&want),
+        "the view's problems are {:?}, want first {want:?}",
+        m.problems
+    );
+    ok(&g, "", &["view", "--base", &c[0], "--rev", &c[1]]);
 }
 
-/// Go: TestCorpusDirLink, its report half. A corpus's directory that is a
-/// symbolic link, to a directory of archives elsewhere in the repository,
-/// fails the report at <b>, as the run's listing refuses it, rather than
-/// showing the corpus with no archives. The view's half waits on the
-/// view's command (catch-up part C8).
+/// Go: TestCorpusDirLink. A corpus's directory that is a symbolic link, to
+/// a directory of archives elsewhere in the repository, fails the report at
+/// <b> and the view of the working tree, as the run's listing refuses it,
+/// rather than showing the corpus with no archives.
 #[test]
 fn test_corpus_dir_link() {
     let g = Repo::new();
@@ -482,22 +574,31 @@ fn test_corpus_dir_link() {
     std::fs::rename(&sheet, format!("{}/shared", g.dir)).unwrap_or_else(|err| panic!("{err}"));
     std::os::unix::fs::symlink("../shared", &sheet).unwrap_or_else(|err| panic!("{err}"));
     let head = g.commit("the corpus's directory, moved, and a link in its place");
+    let what = |rev: &str| {
+        format!(
+            "testdata/ holds no symbolic links: testdata/sheet at {rev} is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n"
+        )
+    };
     fails(
         &g,
         "",
         1,
         &["report", &base, &head],
-        &[&format!(
-            "hypercase report: testdata/ holds no symbolic links: testdata/sheet at {head} is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n"
-        )],
+        &[&format!("hypercase report: {}", what(&head))],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view"],
+        &[&format!("hypercase view: {}", what("the working tree"))],
     );
 }
 
 /// Go: TestUntestedRegistry. A registry of the corpus root in a package
-/// with no tests fails the report at <b>, naming it, as any registry it
-/// refuses does. [`test_unread_base_refused`] has one at <a>. Go's test
-/// also runs the view, which the command doesn't have yet (catch-up C8);
-/// the view's half is test_view_untested_registry, of the view's model.
+/// with no tests fails the report at <b>, and the view of the working tree,
+/// naming it, as any registry they refuse does.
+/// [`test_unread_base_refused`] has one at <a>.
 #[test]
 fn test_untested_registry() {
     let mut z = module_registry();
@@ -507,15 +608,25 @@ fn test_untested_registry() {
     files.insert("z/testdata/hypercase.json".to_owned(), marshal(&z));
     let g = Repo::new();
     let c = revisions(&g, &[module(&[]), files]);
+    let refused = |rev: &str| {
+        format!(
+            "z/testdata/hypercase.json at {rev} is a registry, and its package holds no {}, so no test compares it with what the package registers.\n",
+            TEST_FILE.rust
+        )
+    };
     fails(
         &g,
         "",
         1,
         &["report", &c[0], &c[1]],
-        &[&format!(
-            "hypercase report: z/testdata/hypercase.json at {} is a registry, and its package holds no {}, so no test compares it with what the package registers.\n",
-            c[1], TEST_FILE.rust
-        )],
+        &[&format!("hypercase report: {}", refused(&c[1]))],
+    );
+    fails(
+        &g,
+        "",
+        1,
+        &["view"],
+        &[&format!("hypercase view: {}", refused("the working tree"))],
     );
 }
 

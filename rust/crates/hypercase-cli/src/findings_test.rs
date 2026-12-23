@@ -12,7 +12,10 @@ use crate::page_test::{holds, lacks, section};
 /// A workspace as [`module`] makes one, with a registry listing the checks
 /// given, and the findings files given, by check name, in the workspace
 /// root's testdata/checks/. Go: findingsModule.
-fn findings_module(checks: &[Check], findings: &[(String, String)]) -> BTreeMap<String, String> {
+pub(crate) fn findings_module(
+    checks: &[Check],
+    findings: &[(String, String)],
+) -> BTreeMap<String, String> {
     let mut reg = module_registry();
     reg.checks = Some(checks.to_vec());
     let mut files = module(&[]);
@@ -24,7 +27,7 @@ fn findings_module(checks: &[Check], findings: &[(String, String)]) -> BTreeMap<
 }
 
 /// A corpus check, by name and description.
-fn check(name: &str, description: &str) -> Check {
+pub(crate) fn check(name: &str, description: &str) -> Check {
     Check {
         name: name.to_owned(),
         description: description.to_owned(),

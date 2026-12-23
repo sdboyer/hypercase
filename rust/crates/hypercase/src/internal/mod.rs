@@ -2,7 +2,7 @@
 //! command can use them, as Go's internal packages are importable from
 //! anywhere in hypercase's module; they are not a stable API.
 
-pub(crate) mod base64;
+pub mod base64;
 pub mod brand;
 pub mod bytepath;
 pub mod cases;
