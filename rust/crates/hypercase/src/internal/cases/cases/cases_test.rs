@@ -1,10 +1,10 @@
-// Ported from github.com/sdboyer/hypercase/internal/cases/cases_test.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/internal/cases/cases_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
 
 use super::{Case, Mark, marks, of, part};
-use crate::archive::{PERTURBATION, VARIANT, parse};
+use crate::archive::{InputId, Member, parse, parse_member};
 
 fn base(test: &str) -> Case {
     Case {
@@ -13,12 +13,16 @@ fn base(test: &str) -> Case {
     }
 }
 
-fn case(kind: &str, name: &str, test: &str) -> Case {
+fn case(input: InputId, test: &str) -> Case {
     Case {
-        kind: kind.to_owned(),
-        name: name.to_owned(),
+        input,
         test: test.to_owned(),
     }
+}
+
+/// The member a section's name gives, of a name the grammar takes.
+fn member(section: &str) -> Member {
+    parse_member(section).unwrap_or_else(|err| panic!("{section}: {err}"))
 }
 
 /// A test's out/ or via/ section gives its case, in the base, a
@@ -31,18 +35,18 @@ fn test_of() {
         ("via/import/sheet/A1", Some(base("import"))),
         (
             "variant/cycle/out/resolve/error.txt",
-            Some(case(VARIANT, "cycle", "resolve")),
+            Some(case(InputId::variant("cycle"), "resolve")),
         ),
         (
             "perturbation/looped/via/import/sheet/A1",
-            Some(case(PERTURBATION, "looped", "import")),
+            Some(case(InputId::perturbation("looped"), "import")),
         ),
         ("in/sheet/A1", None),
         ("gaps", None),
         ("perturbation/looped/in/sheet/A1", None),
         ("variant/cycle/about", None),
     ] {
-        assert_eq!(of(section), want, "of({section:?})");
+        assert_eq!(of(&member(section)), want, "of({section:?})");
     }
 }
 
@@ -58,11 +62,11 @@ fn test_part() {
         ("via/import/sheet/A1", &known, true),
         ("via/resolve/sheet/A1", &known, false),
         ("variant/cycle/via/resolve/sheet/A1", &known, false),
-        ("via/nobody/A1", &known, true),
+        ("via/nobody/sheet/A1", &known, true),
         ("via/resolve/sheet/A1", &none, true),
     ] {
         assert_eq!(
-            part(section, converters),
+            part(&member(section), converters),
             want,
             "part({section:?}, {converters:?})"
         );
@@ -94,21 +98,26 @@ resolve Says which cell to break the cycle at. Waits on sheets#6.
     let want = BTreeMap::from([
         (
             base("evaluate"),
-            mark("", "gaps", 1, "Evaluates A1 to 6. Waits on sheets#4."),
+            mark(
+                InputId::BASE,
+                "gaps",
+                1,
+                "Evaluates A1 to 6. Waits on sheets#4.",
+            ),
         ),
         (
-            case(PERTURBATION, "looped", "resolve"),
+            case(InputId::perturbation("looped"), "resolve"),
             mark(
-                "perturbation/looped",
+                InputId::perturbation("looped"),
                 "gaps",
                 2,
                 "Names the cycle's cells. Waits on sheets#5.",
             ),
         ),
         (
-            case(VARIANT, "cycle", "resolve"),
+            case(InputId::variant("cycle"), "resolve"),
             mark(
-                "variant/cycle",
+                InputId::variant("cycle"),
                 "variant/cycle/gaps",
                 1,
                 "Says which cell to break the cycle at. Waits on sheets#6.",
@@ -118,9 +127,9 @@ resolve Says which cell to break the cycle at. Waits on sheets#6.
     assert_eq!(marks(&a), want);
 }
 
-fn mark(input: &str, gaps: &str, line: usize, text: &str) -> Mark {
+fn mark(input: InputId, gaps: &str, line: usize, text: &str) -> Mark {
     Mark {
-        input: input.to_owned(),
+        input,
         gaps: gaps.to_owned(),
         line,
         text: text.as_bytes().to_vec(),
@@ -205,7 +214,7 @@ can't parse the sheet: A1: unexpected "-"
         (
             base("parse"),
             mark(
-                "",
+                InputId::BASE,
                 "gaps",
                 1,
                 "A negative number is valid. Waits on sheets#3.",
@@ -213,21 +222,26 @@ can't parse the sheet: A1: unexpected "-"
         ),
         (
             base("resolve"),
-            mark("", "gaps", 3, "Nothing to resolve. Waits on sheets#9."),
+            mark(
+                InputId::BASE,
+                "gaps",
+                3,
+                "Nothing to resolve. Waits on sheets#9.",
+            ),
         ),
         (
-            case(VARIANT, "doubled", "parse"),
+            case(InputId::variant("doubled"), "parse"),
             mark(
-                "variant/doubled",
+                InputId::variant("doubled"),
                 "gaps",
                 2,
                 "A negative number is valid. Waits on sheets#3.",
             ),
         ),
         (
-            case(VARIANT, "kept", "parse"),
+            case(InputId::variant("kept"), "parse"),
             mark(
-                "variant/kept",
+                InputId::variant("kept"),
                 "variant/kept/gaps",
                 1,
                 "Its own line. Waits on sheets#8.",

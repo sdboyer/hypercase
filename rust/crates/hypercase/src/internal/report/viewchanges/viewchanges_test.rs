@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/viewchanges_test.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/report/viewchanges_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -9,7 +9,7 @@ use super::super::report::{Located, Rev};
 use super::super::view::{VIEW_COMMAND, new_model};
 use super::super::{FileChange, RANGES_ONLY, Rank};
 use super::{view_changes, view_file};
-use crate::archive::View;
+use crate::archive::{InputId, View};
 use crate::internal::diff;
 use crate::internal::registry::{self, Check, IssueLink, Path, Registry, Suite, Type};
 use crate::internal::view::{
@@ -261,25 +261,43 @@ fn test_view_changes() {
 /// included.
 #[test]
 fn test_view_file() {
-    for (path, product, prefix, test, section) in [
-        ("error.txt", false, "", "parse", "out/parse/error.txt"),
+    for (path, product, input, test, section) in [
+        (
+            "error.txt",
+            false,
+            InputId::BASE,
+            "parse",
+            "out/parse/error.txt",
+        ),
         (
             "tables/a.csv",
             false,
-            "variant/two/",
+            InputId::variant("two"),
             "calc",
             "variant/two/out/calc/tables/a.csv",
         ),
         (
             "via/import/sheet/A1",
             true,
-            "perturbation/t/",
+            InputId::perturbation("t"),
             "import",
             "perturbation/t/via/import/sheet/A1",
         ),
-        ("via.txt", false, "", "calc", "out/calc/via.txt"),
-        ("via/notes.txt", false, "", "calc", "out/calc/via/notes.txt"),
-        ("via/calc/x", false, "", "calc", "out/calc/via/calc/x"),
+        ("via.txt", false, InputId::BASE, "calc", "out/calc/via.txt"),
+        (
+            "via/notes.txt",
+            false,
+            InputId::BASE,
+            "calc",
+            "out/calc/via/notes.txt",
+        ),
+        (
+            "via/calc/x",
+            false,
+            InputId::BASE,
+            "calc",
+            "out/calc/via/calc/x",
+        ),
     ] {
         let f = FileChange {
             path: path.to_owned(),
@@ -287,9 +305,10 @@ fn test_view_file() {
             ..FileChange::default()
         };
         assert_eq!(
-            view_file(&f, prefix, test).section,
+            view_file(&f, &input, test).section,
             section,
-            "{path} of {prefix:?} under {test}: section"
+            "{path} of {:?} under {test}: section",
+            input.to_string()
         );
     }
 }
@@ -340,7 +359,7 @@ fn test_view_compares() {
     }];
     let tree = View::new(BTreeMap::from([(
         "testdata/sheet/x.txtar".to_owned(),
-        b"A sheet.\n-- in/sheet/A1 --\n1\n-- via/import/sheet/A1 --\n1\n".to_vec(),
+        b"A sheet.\n-- in/sheet/A1 --\n1\n-- via/parse/sheet/A1 --\n1\n".to_vec(),
     )]));
     for (compares, want) in [
         (

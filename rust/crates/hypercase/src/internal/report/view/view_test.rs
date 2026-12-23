@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jenny::fs::FileMode;
 
 use super::super::load::{
-    CaseAt, CaseKey, ClaimedTest, Found, InputKey, Kind, Snapshot, load, unreadable,
+    CaseAt, CaseKey, ClaimedTest, Found, InputKey, Snapshot, load, unreadable,
 };
 use super::super::matrix::matrices;
 use super::super::report::{COMMAND, Located, Rev};
@@ -733,12 +733,7 @@ fn test_snapshot_no_probe() {
         inputs: None,
     };
     let key = |test: &str| CaseKey {
-        c: InputKey {
-            corpus: String::new(),
-            archive: String::new(),
-            kind: Kind::Base,
-            name: String::new(),
-        },
+        c: InputKey::base("", ""),
         test: test.to_owned(),
     };
     assert!(
@@ -1303,10 +1298,10 @@ fn test_view_work_tree_links() {
 }
 
 /// An archive whose name isn't UTF-8 fails the view of the working tree as
-/// it fails the view of a commit that has it: Go's fs.ValidPath refuses the
-/// name at either, and the working tree reads no other file in its place.
-/// A file system that refuses such a name, as macOS's does, can't have
-/// one, so the test skips there.
+/// it fails the view of a commit that has it: the listing of its corpus's
+/// directory refuses the name at either, as it breaks the naming rule, and
+/// names the entry by the name's lossy form. A file system that refuses
+/// such a name, as macOS's does, can't have one, so the test skips there.
 #[test]
 fn test_view_work_tree_name_not_utf8() {
     use std::os::unix::ffi::OsStrExt;
@@ -1349,7 +1344,7 @@ fn test_view_work_tree_name_not_utf8() {
             Ok(_) => panic!("the view at {rev_name}: got no error"),
         }
     };
-    let want = "reading testdata/sheet/\u{fffd}.txtar at <rev>: readfile testdata/sheet/\u{fffd}.txtar: invalid argument";
+    let want = "testdata/sheet/\u{fffd}.txtar at <rev> is no archive a run reads: the archive's name, \"\\xff\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.\nRename the archive.";
     assert_eq!(read("HEAD", "HEAD"), want, "the view of HEAD");
     assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
 }
@@ -1504,7 +1499,7 @@ fn test_view_archives() {
         "testdata/sheet/x.txtar".to_owned(),
         [
             &b"A sheet.\n-- in/sheet/A1 --\n1\n-- in/sheet/B1 --\n\xff\n-- stray --\nx\n"[..],
-            b"-- via/render/out.txt --\nr\n-- out/ghost/values.txt --\nv\n",
+            b"-- via/calc/sheet/out.txt --\nr\n-- out/ghost/values.txt --\nv\n",
             b"-- out/calc/inputs --\n-- out/calc/outcome --\nstopped parse\n-- out/calc/values.txt --\nA1 1\n",
         ]
         .concat(),
@@ -1538,7 +1533,7 @@ fn test_view_archives() {
             section("in/sheet/A1", "1\n", false, false),
             section("in/sheet/B1", "/wo=", true, false),
             section("stray", "x\n", false, true),
-            section("via/render/out.txt", "r\n", false, true),
+            section("via/calc/sheet/out.txt", "r\n", false, true),
             section("out/ghost/values.txt", "v\n", false, true),
             section("out/calc/inputs", "", false, true),
             section("out/calc/outcome", "stopped parse\n", false, false),
@@ -1559,8 +1554,8 @@ fn test_view_archives() {
                 "the view can't place the section in an input or a case, and leaves it out."
             ),
             problem(
-                "via/render/out.txt",
-                "the section is a product of render, and no registry declares a file converter of that name over testdata/sheet/, so the view leaves it out."
+                "via/calc/sheet/out.txt",
+                "the section is a product of calc, and no registry declares a file converter of that name over testdata/sheet/, so the view leaves it out."
             ),
             problem(
                 "out/ghost/",

@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/rootcheck.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/rootcheck.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use jenny::quote::quote;
 
 use crate::archive::{
-    self, FLAWS, GAPS, Gap, InputKind, NAME_RULE, OUT, PERTURBATION, PROPERTIES, Statement, VIA,
-    split_input, valid_name,
+    self, FLAWS, GAPS, Gap, InputId, InputKind, Member, NAME_RULE, OUT, PROPERTIES, Statement, VIA,
+    parse_member, valid_name,
 };
 use crate::harness::NodeRun;
 use crate::internal::{cases, osfs, registry, walk};
@@ -477,31 +477,26 @@ impl Runner {
         }
         self.used_paths(t, &converter_entries, &converter_pkgs);
 
-        // The archives, and the directories that hold them, as hypercase
-        // strip walks them. A corpus root with no testdata/ holds none.
+        // The archives, as walk::inputs lists each declared corpus's
+        // directory, and the other directories with archives in them, as
+        // hypercase strip walks them. A corpus root with no testdata/ has
+        // none. A symbolic link under testdata/ fails the check, which lists
+        // no corpus's directory while there is one, so as to read none
+        // through it.
         let td = self.abs(&self.root.testdata());
-        // corpus → archive file names
-        let mut archives: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        // corpus → its inputs
+        let mut archives: BTreeMap<String, Vec<walk::Input>> = BTreeMap::new();
         // directories, relative to td
         let mut undeclared: BTreeSet<String> = BTreeSet::new();
+        let mut linked = false;
         if !osfs::lstat(&td).is_err_and(|err| err.is_not_exist()) {
-            let (links, err) = walk::testdata(&td, &other_roots, &mut |p, d| {
-                // Go's filepath.ToSlash, the identity on Unix.
-                let dir = must_rel(&td, &jenny::fs::dir(p));
-                let is_corpus = declared.contains(&dir);
-                if archive::is_temp(d.name()) && is_corpus {
-                    t.error(format_args!(
-                        "{} is a temp file left by a write that was cut short.\nDelete it.",
-                        self.rel(p)
-                    ));
-                } else if d.name().ends_with(".txtar") && is_corpus {
-                    archives.entry(dir).or_default().push(d.name().to_owned());
-                } else if d.name().ends_with(".txtar") {
-                    undeclared.insert(dir);
-                }
-            });
+            let (outside, links, err) = walk::archives_outside(&td, &other_roots, &declared);
             if let Some(err) = err {
                 t.error(format_args!("reading {}: {}", self.rel(&td), err));
+            }
+            for p in &outside {
+                // Go's filepath.ToSlash, the identity on Unix.
+                undeclared.insert(must_rel(&td, &jenny::fs::dir(p)));
             }
             if !links.is_empty() {
                 let (reason, it) = walk::link_reason(&td, &links, &|p| self.rel(p));
@@ -509,6 +504,29 @@ impl Runner {
                     "{reason}.\n{}.",
                     walk::LINK_FIX.replacen("%s", it, 1)
                 ));
+                linked = true;
+            }
+        }
+        for corpus in &declared {
+            if linked {
+                break;
+            }
+            let dir = self.root.corpus(corpus);
+            match walk::inputs(&walk::OsDir(&self.workspace_root), &dir, false) {
+                Ok(inputs) => {
+                    archives.insert(corpus.clone(), inputs);
+                }
+                Err(err) => match err.find::<walk::EntryError>() {
+                    Some(e) if e.reason.is_empty() => t.error(format_args!(
+                        "{} is a temp file left by a write that was cut short.\n{}.",
+                        e.path, e.fix
+                    )),
+                    Some(e) => t.error(format_args!(
+                        "{} is no archive a run reads: {}.\n{}.",
+                        e.path, e.reason, e.fix
+                    )),
+                    None => t.error(format_args!("reading {dir}: {err}")),
+                },
             }
         }
         for dir in &undeclared {
@@ -555,11 +573,11 @@ impl Runner {
             .map(|(name, _)| name)
             .collect();
         let (no_names, no_converters) = (BTreeSet::new(), BTreeMap::new());
-        for (corpus, files) in &archives {
-            for file in files {
+        for (corpus, inputs) in &archives {
+            for input in inputs {
                 self.check_archive(
                     t,
-                    &jenny::fs::join(&[td.as_str(), corpus, file]),
+                    &self.abs(&input.path),
                     &ArchiveContext {
                         corpus,
                         tests: claimed.get(corpus).unwrap_or(&no_names),
@@ -974,17 +992,6 @@ impl Runner {
     fn check_archive(&self, t: &mut NodeRun<'_>, p: &str, cx: &ArchiveContext<'_>) {
         let rel = self.rel(p);
         let corpus = cx.corpus;
-        // An archive hypercase strip refuses by its path runs no case, and
-        // strip strips none of its sections, so the check reports that
-        // alone.
-        // Go's filepath.ToSlash, the identity on Unix.
-        if let Some(e) = walk::archive_path(&must_rel(&self.corpus_root, p)) {
-            t.error(format_args!(
-                "{rel} is no archive a run reads: {}.\n{}.",
-                e.reason, e.fix
-            ));
-            return;
-        }
         let data = match osfs::read_file(p) {
             Ok(data) => data,
             Err(err) => {
@@ -1047,8 +1054,9 @@ impl Runner {
             for g in gaps {
                 if !g.perturbation.is_empty() && !cx.perturbations.contains(&g.perturbation) {
                     t.error(format_args!(
-                        "{rel}: {section}, line {}, names perturbation/{}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
-                        g.line, g.perturbation
+                        "{rel}: {section}, line {}, names {}, and no corpus type of testdata/{corpus}/ lists a perturbation of that name.\nList the perturbation, or remove the line.",
+                        g.line,
+                        InputId::perturbation(&g.perturbation)
                     ));
                 } else if !cx.tests.contains(&g.test) {
                     t.error(format_args!(
@@ -1062,9 +1070,9 @@ impl Runner {
         stated_properties(t, PROPERTIES, &a.properties());
         marked(t, GAPS, &a.gaps());
         for v in a.variants() {
-            stated(t, &format!("{}{FLAWS}", v.prefix()), &v.flaws);
-            stated_properties(t, &format!("{}{PROPERTIES}", v.prefix()), &v.properties);
-            marked(t, &format!("{}{GAPS}", v.prefix()), &v.gaps);
+            stated(t, &v.id.section(FLAWS).to_string(), &v.flaws);
+            stated_properties(t, &v.id.section(PROPERTIES).to_string(), &v.properties);
+            marked(t, &v.id.section(GAPS).to_string(), &v.gaps);
         }
 
         let mut unclaimed: HashMap<Claim, Vec<String>> = HashMap::new();
@@ -1074,61 +1082,60 @@ impl Runner {
         let mut kept: HashMap<Claim, Vec<String>> = HashMap::new();
         let marks = cases::marks(&a);
         // Go: appending to unclaimed, then keep.
-        let mut add = |c: Claim, section: &str| {
-            if let Some(l) = strip_keeps(&marks, section, cx.file_converters) {
+        let mut add = |c: Claim, m: &Member| {
+            if let Some(l) = strip_keeps(&marks, m, cx.file_converters) {
                 let ls = kept.entry(c.clone()).or_default();
                 if !ls.contains(&l) {
                     ls.push(l);
                 }
             }
-            unclaimed.entry(c).or_default().push(section.to_owned());
+            unclaimed.entry(c).or_default().push(m.to_string());
         };
         for s in &raw.sections {
-            let (case, rest) = split_input(&s.name);
-            if let Some((InputKind::Perturbation, name)) = case
-                && !cx.perturbations.contains(name)
+            // The archive's check passed, so every section's name parses.
+            let m = parse_member(&s.name).expect("a checked archive's section names parse");
+            let input = m.input();
+            if input.kind() == Some(InputKind::Perturbation)
+                && !cx.perturbations.contains(input.name())
             {
+                let name = input.name();
                 // archive::check refuses a perturbation's name that breaks the
                 // naming rule, so strip takes this one as --perturbation.
                 let c = Claim {
-                    what: format!("{PERTURBATION}/{name}"),
+                    what: input.to_string(),
                     why: format!(
                         "no corpus type of testdata/{corpus}/ lists a perturbation named {name}.\nIf a perturbation should make the variant, list it in its corpus type's Perturbations"
                     ),
                     strip: format!("--perturbation {name}"),
-                    whose: format!("the sections under perturbation/{name}/"),
+                    whose: format!("the sections under {}", input.prefix()),
                     converter: String::new(),
                 };
-                add(c, &s.name);
+                add(c, &m);
                 continue;
             }
-            if let Some(out) = rest.strip_prefix(&format!("{OUT}/")) {
-                let (test, _) = out.split_once('/').unwrap_or((out, ""));
-                if !cx.tests.contains(test) {
-                    let c = test_claim(
-                        test.to_owned(),
-                        format!("no test named {test} runs over the corpus {corpus}"),
-                        "If a test should write them, register the test",
-                        test,
-                        format!("{test}'s sections"),
-                        "",
-                    );
-                    add(c, &s.name);
-                }
-            }
-            if let Some(via) = rest.strip_prefix(&format!("{VIA}/")) {
-                let (l, _) = via.split_once('/').unwrap_or((via, ""));
-                if !cx.products.contains(l) {
-                    let c = test_claim(
-                        format!("{VIA}/{l}"),
-                        format!("no file converter named {l} runs over the corpus {corpus}"),
-                        "If a file converter should write them, register it",
-                        l,
-                        format!("{l}'s sections"),
-                        l,
-                    );
-                    add(c, &s.name);
-                }
+            let test = m.test();
+            if m.top() == OUT && !cx.tests.contains(test) {
+                let c = test_claim(
+                    test.to_owned(),
+                    format!("no test named {test} runs over the corpus {corpus}"),
+                    "If a test should write them, register the test",
+                    test,
+                    format!("{test}'s sections"),
+                    "",
+                );
+                add(c, &m);
+            } else if m.top() == VIA && !cx.products.contains(test) {
+                // A claim of a converter's product sorts by via/<converter>.
+                let what = InputId::BASE.via_dir(test);
+                let c = test_claim(
+                    what.trim_end_matches('/').to_owned(),
+                    format!("no file converter named {test} runs over the corpus {corpus}"),
+                    "If a file converter should write them, register it",
+                    test,
+                    format!("{test}'s sections"),
+                    test,
+                );
+                add(c, &m);
             }
         }
         // No two claims share their `what`, so the order by it is the one
@@ -1198,15 +1205,15 @@ impl Runner {
 /// Go: stripKeeps, returning `(string, bool)`.
 fn strip_keeps(
     marks: &BTreeMap<cases::Case, cases::Mark>,
-    section: &str,
+    m: &Member,
     file_converters: &BTreeMap<String, bool>,
 ) -> Option<String> {
-    let c = cases::of(section)?;
-    if !cases::part(section, file_converters) {
+    let c = cases::of(m)?;
+    if !cases::part(m, file_converters) {
         return None;
     }
-    let m = marks.get(&c)?;
-    Some(format!("the gap on line {} of {}", m.line, m.gaps))
+    let mark = marks.get(&c)?;
+    Some(format!("the gap on line {} of {}", mark.line, mark.gaps))
 }
 
 impl Runner {

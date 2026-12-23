@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/step12_test.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/step12_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Step 12: hypotheses, over the fixtures of
@@ -716,7 +716,9 @@ fn not_written(s: &mut Sandbox, names: &[&str]) {
 /// predicts show stopped at parse, which the stale registry has on none of
 /// show's paths. A hypothesis that classifies no input fails an update
 /// where no input of no case would be classified, and the update skips
-/// it, and a normal run fails on it, where one would be.
+/// it, and a normal run fails on it, where one would be. An archive below
+/// the directory of a corpus a test runs over is none of these: the run
+/// refuses its directory, and no check runs.
 #[test]
 fn test_hypothesis_unsettled() {
     run("TestHypothesisUnsettled", || {
@@ -866,6 +868,140 @@ fn test_hypothesis_unsettled() {
             &[&format!(
                 "the hypothesis first-row-empty can't be evaluated yet: {grid}{later}"
             )],
+        );
+        // An input that states it in a directory below another is named
+        // with its directory.
+        s.write(
+            "testdata/x/y/a.txtar",
+            b"An input two directories down.\n-- in/do/a --\nx\n-- properties --\nfirst-row-empty\n",
+            "state first-row-empty two directories down",
+        );
+        let r = s.update("hyp-unsettled-none", &[]);
+        s.passes(&r);
+        s.contains(
+            &r,
+            &[&format!(
+                "the hypothesis first-row-empty can't be evaluated yet: {none}, and grid/one and x/y/a, which it would classify, are inputs of no case, since no registry has a test over testdata/grid/ and testdata/x/y/. Register a test over each corpus, or run the update that writes its registry{later}"
+            )],
+        );
+        // One below the directory of a corpus a test runs over is no
+        // input of that corpus: the run refuses the directory it is in as
+        // it lists the corpus, and no check runs.
+        s.write(
+            "testdata/cells/sub/a.txtar",
+            b"An input below a corpus a test runs over.\n-- in/do/a --\nx\n-- properties --\nfirst-row-empty\n",
+            "state first-row-empty below a corpus a test runs over",
+        );
+        let below = "testdata/cells/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\n    Move it out of the corpus's directory, or delete it.";
+        let runs = [
+            s.update("hyp-unsettled-none", &[]),
+            s.normal("hyp-unsettled-none", &[]),
+        ];
+        for r in &runs {
+            s.fails(r, &[below]);
+            s.lacks(r, &["first-row-empty", "checks"]);
+        }
+        s.done();
+    });
+}
+
+/// Go: TestChecksListCorpora. The corpus checks list the inputs of each
+/// corpus they read as the run does. A file that is no archive in
+/// testdata/rows/, which only ./b's count tests, fails each check of the
+/// root package in an update, where the root-package check doesn't run,
+/// though no test of the package runs over the corpus, and so does a
+/// symbolic link in place of that directory in a normal run. One in
+/// testdata/grid/, a corpus no test runs over, fails a hypothesis that
+/// looks there for an input that states its property, and so does a
+/// directory there.
+#[test]
+fn test_checks_list_corpora() {
+    run("TestChecksListCorpora", || {
+        let mut s = sandbox("TestChecksListCorpora", "hypotheses-shared");
+        s.write(
+            "testdata/rows/two.txtar",
+            b"Two rows, and the input states rowed.\n-- in/rows/r1 --\n1\n-- in/rows/r2 --\n2\n-- properties --\nrowed\n",
+            "a corpus only ./b tests",
+        );
+        let r = s.run("b", "hyp-b-rows", true, &[]);
+        s.passes(&r);
+        let r = s.update("hyp-unsettled", &[]);
+        s.passes(&r);
+        let notes = |corpus: &str| {
+            format!(
+                "testdata/{corpus}/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't"
+            )
+        };
+        let fix = "\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.";
+        s.write(
+            "testdata/rows/notes.md",
+            b"Notes.\n",
+            "a file that is no archive, in a corpus only ./b tests",
+        );
+        let before = s.snapshot();
+        let r = s.update("hyp-unsettled", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "the hypothesis rowed can't read its cases: {}. No check runs, and an update writes no findings.{fix}",
+                notes("rows")
+            )],
+        );
+        s.unchanged(&before);
+        s.remove("testdata/rows/notes.md", "the file removed again");
+
+        // A symbolic link in place of the corpus's directory: an update's
+        // walk of testdata/ refuses it before anything runs, and a normal
+        // run's checks list nothing through it.
+        let before = s.snapshot();
+        if !s.link("testdata/rows", "") {
+            return;
+        }
+        let r = s.update("hyp-unsettled", &[]);
+        s.fails(
+            &r,
+            &["testdata/ holds no symbolic links: testdata/rows is one, so the update wrote nothing.\nRemove it, or replace it with a copy of what it names, if it names anything, then run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace again."],
+        );
+        let r = s.normal("hyp-unsettled", &[]);
+        s.fails(
+            &r,
+            &["the hypothesis rowed can't read its cases: testdata/ holds no symbolic links: testdata/rows is one. No check runs, and an update writes no findings.\nRemove it, or replace it with a copy of what it names, if it names anything."],
+        );
+        s.unlink("testdata/rows");
+        s.unchanged(&before);
+
+        s.write(
+            "testdata/grid/one.txtar",
+            b"An input of a corpus no test runs over.\n-- in/do/a --\nx\n",
+            "a corpus no test runs over",
+        );
+        s.write(
+            "testdata/grid/notes.md",
+            b"Notes.\n",
+            "a file that is no archive, in a corpus no test runs over",
+        );
+        let r = s.update("hyp-unsettled-none", &[]);
+        s.fails(
+            &r,
+            &[&format!(
+                "the hypothesis first-row-empty can't read the inputs of no case: {}. An update writes no findings.{fix}",
+                notes("grid")
+            )],
+        );
+        s.remove("testdata/grid/notes.md", "the file removed again");
+
+        // So does a directory with archives in it, in such a corpus's
+        // directory, which the run refuses once a registry declares the
+        // corpus.
+        s.write(
+            "testdata/grid/sub/two.txtar",
+            b"An input below a corpus no test runs over.\n-- in/do/a --\nx\n",
+            "a directory with an archive, in a corpus no test runs over",
+        );
+        let r = s.update("hyp-unsettled-none", &[]);
+        s.fails(
+            &r,
+            &["the hypothesis first-row-empty can't read the inputs of no case: testdata/grid/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory. An update writes no findings.\nMove it out of the corpus's directory, or delete it."],
         );
         s.done();
     });

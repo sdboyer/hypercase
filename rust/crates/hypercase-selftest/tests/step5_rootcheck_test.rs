@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/step5_rootcheck_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/step5_rootcheck_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Step 5: the root-package check, over the fixture shared.
@@ -361,7 +361,7 @@ fn test_statements_of_another_package() {
         );
         s.write(
             "testdata/script/gapped.txtar",
-            b"shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\nreads circular\n-- out/shout/values.txt --\nA1 SIX\n",
+            b"shout prints A1 wrongly, which its test finds, a known gap in b's case.\n-- in/do/out/values.txt --\nA1 6\n-- in/shout/errorf --\nA1 is not SIX.\n-- in/shout/out/values.txt --\nA1 SEVEN\n-- gaps --\nshout A1 is SIX. Waits on sheets#15.\n-- out/echo/inputs --\nvalues.txt\n  in/do/out/values.txt\n-- out/echo/outcome --\npassed\n-- out/echo/values.txt --\nA1 6\n-- out/shout/failure --\nA1 is not SIX.\n-- out/shout/outcome --\nfailed\n-- out/shout/values.txt --\nA1 SIX\n",
             "a gap naming b's test, whose case now differs",
         );
         // b's update writes loop's case, and fails on its known gap, as
@@ -403,11 +403,6 @@ fn test_root_check_archives() {
             "an archive with a problem of form",
         );
         s.write(
-            "testdata/script/old/x.txtar",
-            b"An archive in a directory below a corpus's.\n",
-            "an archive in no corpus's directory",
-        );
-        s.write(
             "testdata/renamed/x.txtar",
             b"An archive of a corpus whose directory was renamed in Go.\n",
             "an archive in a directory no registry declares",
@@ -432,7 +427,6 @@ fn test_root_check_archives() {
                 "testdata/script/loopy.txtar: flaws states loopy, and no registry under the workspace-root corpus lists a flaw of that name.",
                 "testdata/script/loopy.txtar: gaps, line 1, names format, and no registry has a test of that name over the corpus script.",
                 "testdata/script/typo.txtar has problems of form, so none of its cases run, and no update writes it:\n  ni/do/out/values.txt: ni is not one of the framework's top-level names",
-                "testdata/script/old/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.",
                 "testdata/renamed/ holds archives, and no registry declares the directory: no corpus type has it as its Dir, and no suite names it as its Corpus.\nDeclare a decl.Type with that Dir, or move or delete the archives.",
                 "testdata/ holds archives directly, and an archive belongs in a corpus's directory, testdata/<corpus>/.\nMove the archives into one, or delete them.",
             ],

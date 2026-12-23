@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/hypotheses.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/hypotheses.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::any::Any;
@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use jenny::quote::{quote, quote_bytes};
 
-use crate::archive::{Name, Outcome, Statement, parse_outcome};
+use crate::archive::{CaseId, InputId, Name, Outcome, Statement, parse_outcome};
 use crate::checks::{Case, CheckOf, RegisteredCheck};
 use crate::decl::{Error, Property};
 use crate::harness::NodeRun;
@@ -358,6 +358,8 @@ impl Runner {
 /// classification, whose polarity is 0 for none.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Classification {
+    /// The directory of the input's corpus, under testdata/.
+    dir: String,
     polarity: Option<Polarity>,
     /// The converter where converting stopped before the predicate.
     stopped: String,
@@ -375,7 +377,10 @@ impl Runner {
         };
         for h in &state.plan.predicates {
             let pred = h.predicate.as_ref().expect("a hypothesis with a predicate");
-            let mut got = Classification::default();
+            let mut got = Classification {
+                dir: state.plan.root.dir.clone(),
+                ..Classification::default()
+            };
             match state.stage(self, c, pred.consumes) {
                 Err(stop) => got.stopped = stop.failed.clone(),
                 Ok((v, _)) => {
@@ -431,6 +436,9 @@ pub(crate) enum HypothesisError {
     /// A fault no registry yet to be written can settle, among the faults
     /// named, or an error of its own. Go: a plain error.
     Fails(String),
+    /// What kept it from reading the inputs of no case, as the uncovered
+    /// corpora give it. Go: that error, returned as it is.
+    Read(jenny::Error),
     /// Faults a registry yet to be written may settle, each a clause. Go:
     /// an *unsettledError.
     Unsettled(Vec<String>),
@@ -440,6 +448,7 @@ impl fmt::Display for HypothesisError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             HypothesisError::Fails(s) => f.write_str(s),
+            HypothesisError::Read(err) => write!(f, "{err}"),
             HypothesisError::Unsettled(clauses) => f.write_str(&clauses.join("; ")),
         }
     }
@@ -456,17 +465,13 @@ struct HypothesisFault {
 /// The directories under the corpus root's `testdata/` whose archives are
 /// inputs of no case, and the inputs there that state a property, as
 /// [`Runner::uncovered_corpora`] gives them.
-pub(crate) type Uncovered = Result<(Vec<String>, Vec<String>), jenny::Error>;
+pub(crate) type Uncovered = Result<(Vec<String>, Vec<UncoveredInput>), jenny::Error>;
 
-/// An input's name, as a hypothesis names it: `<type>/<archive>`, then
-/// `/<input>` for a variant.
-fn input_name(c: &Case) -> String {
-    let mut name = format!("{}/{}", c.r#type, c.archive);
-    if !c.input.is_empty() {
-        name += "/";
-        name += &c.input;
-    }
-    name
+/// An input of no case: its corpus's directory under testdata/, and its
+/// name, as a case's name gives it. Go: uncoveredInput.
+pub(crate) struct UncoveredInput {
+    pub(crate) dir: String,
+    pub(crate) name: String,
 }
 
 impl Runner {
@@ -502,7 +507,7 @@ impl Runner {
         let mut ended: Vec<String> = Vec::new();
         let mut tests: HashMap<&str, Vec<&Case>> = HashMap::new();
         for c in cases {
-            let name = input_name(c);
+            let name = c.input_name();
             let i = match by_name.get(&name) {
                 Some(&i) => i,
                 None => {
@@ -516,8 +521,9 @@ impl Runner {
                         pol: None,
                         sources: String::new(),
                     };
-                    if !c.input.is_empty() {
-                        input.base = format!("{}/{}", c.r#type, c.archive);
+                    if !c.input.is_base() {
+                        input.base =
+                            CaseId::new(&c.r#type, &c.archive, &InputId::BASE, "").to_string();
                     }
                     for st in &c.stated {
                         if st.property == h.property.name.as_str() {
@@ -682,26 +688,25 @@ impl Runner {
         // missing or stale, may yet make it a case. One the hypothesis
         // wouldn't classify can't change what it classifies.
         if !classifies {
-            let (dirs, stating) = uncovered(h.property.name.as_str())
-                .map_err(|err| HypothesisError::Fails(err.to_string()))?;
-            let mut would: BTreeSet<String> = stating.into_iter().collect();
+            let (dirs, stating) =
+                uncovered(h.property.name.as_str()).map_err(HypothesisError::Read)?;
+            // name → the directory of its corpus
+            let mut would: BTreeMap<String, String> =
+                stating.into_iter().map(|in_| (in_.name, in_.dir)).collect();
             if let Some(m) = own_classified {
                 for (name, got) in m {
                     if !by_name.contains_key(name)
                         && matches!(got.polarity, Some(Polarity::P | Polarity::AntiP))
                     {
-                        would.insert(name.clone());
+                        would.entry(name.clone()).or_insert_with(|| got.dir.clone());
                     }
                 }
             }
-            let would: Vec<String> = would.into_iter().collect();
             // The directories named are those of the inputs it would
             // classify, where there are some, and otherwise all of them.
             let names: Vec<String> = dirs
                 .iter()
-                .filter(|d| {
-                    would.is_empty() || would.iter().any(|w| w.starts_with(&format!("{d}/")))
-                })
+                .filter(|d| would.is_empty() || would.values().any(|w| w == *d))
                 .map(|d| format!("testdata/{d}/"))
                 .collect();
             let mut state = if dirs.is_empty() {
@@ -728,9 +733,10 @@ impl Runner {
                 } else {
                     "the corpus"
                 };
+                let would_names: Vec<String> = would.keys().cloned().collect();
                 text += &format!(
                     ", and {}, which it would classify, {is} of no case",
-                    and_list(&would)
+                    and_list(&would_names)
                 );
                 if !names.is_empty() {
                     text += &format!(", since no registry has a test over {}", and_list(&names));
@@ -845,7 +851,7 @@ impl Runner {
         let mut missing = Vec::new();
         let mut seen = BTreeSet::new();
         for c in cases {
-            let name = input_name(c);
+            let name = c.input_name();
             if !seen.insert(name.clone()) {
                 continue;
             }

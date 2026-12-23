@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::super::load::{CaseKey, Found, InputKey, Kind, Snapshot, load};
+use super::super::load::{CaseKey, Found, InputKey, Snapshot, load};
 use super::super::{Inputs, Map, Segment, Text, describe, new_linker};
 use super::{COMMAND, Change, FileChange, Located, Rank, Rev, changes};
 use crate::archive::View;
@@ -26,12 +26,7 @@ fn test_change_closed_gap() {
         "A1 is a negative number.\n-- in/sheet/A1 --\n-3\n-- out/parse/inputs --\n-- out/parse/outcome --\npassed\n",
     );
     let marked = CaseKey {
-        c: InputKey {
-            corpus: "sheet".to_owned(),
-            archive: "negative".to_owned(),
-            kind: Kind::Base,
-            name: String::new(),
-        },
+        c: InputKey::base("sheet", "negative"),
         test: "parse".to_owned(),
     };
     assert!(

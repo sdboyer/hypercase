@@ -1,11 +1,17 @@
-// Ported from github.com/sdboyer/hypercase/internal/walk/walk_test.go (368a072).
+// Ported from github.com/sdboyer/hypercase/internal/walk/walk_test.go (14b8f25f),
+// and the corpus testdata/listings, which hypercase's own corpus runs in Go.
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use super::{is_file, link_reason, testdata};
-use crate::internal::osfs;
+use jenny::fs::{FileMode, NotExist, PathError};
+
+use super::{
+    Entry, EntryError, Listing, OsDir, archives_outside, inputs, is_file, link_reason, testdata,
+};
+use crate::archive::View;
 use crate::internal::testutil::{TempDir, write};
+use crate::internal::{osfs, txtar};
 
 /// `p` relative to `td`, with slashes, which on Unix it has already.
 fn rel(td: &str, p: &str) -> String {
@@ -74,6 +80,50 @@ fn test_testdata() {
     assert!(
         err.as_ref().is_some_and(|err| err.is_not_exist()) && got.is_empty(),
         "testdata of a missing directory visited {got:?}, with the error {err:?}; want none, and an error that it doesn't exist"
+    );
+}
+
+/// The archives outside a set of corpora are the files ending in .txtar
+/// that testdata reaches, but those in the directory of a corpus of the set
+/// or below it: one directly in testdata/, one in the directory of a corpus
+/// not in the set, and one two directories down from one, in the walk's
+/// order. It returns the links and the error testdata does. Go:
+/// TestArchivesOutside, with a workspace's manifest for the go.mod.
+#[test]
+fn test_archives_outside() {
+    let dir = TempDir::new();
+    let td = dir.path();
+    for (f, data) in [
+        ("a.txtar", &b""[..]),
+        ("grid/notes.md", b""),
+        ("grid/z.txtar", b""),
+        ("nested/Cargo.toml", b"[workspace]\n"),
+        ("nested/n.txtar", b""),
+        ("other/o.txtar", b""),
+        ("sheet/sub/y.txtar", b""),
+        ("sheet/x.txtar", b""),
+        ("sheetx/w.txtar", b""),
+        ("x/y/v.txtar", b""),
+    ] {
+        write(&dir.join(f), data);
+    }
+    let link = dir.join("link");
+    std::os::unix::fs::symlink("sheet", &link).expect("make a symbolic link");
+    let (archives, links, err) = archives_outside(
+        td,
+        &BTreeSet::from([dir.join("other")]),
+        &BTreeSet::from(["sheet".to_owned()]),
+    );
+    let got: Vec<String> = archives.iter().map(|p| rel(td, p)).collect();
+    let want = ["a.txtar", "grid/z.txtar", "sheetx/w.txtar", "x/y/v.txtar"];
+    assert!(
+        err.is_none() && got == want && links == [link.clone()],
+        "archives_outside gave {got:?}, with the links {links:?} and the error {err:?}; want {want:?}, and the link"
+    );
+    let (_, _, err) = archives_outside(&dir.join("missing"), &BTreeSet::new(), &BTreeSet::new());
+    assert!(
+        err.as_ref().is_some_and(|err| err.is_not_exist()),
+        "archives_outside of a missing directory gave the error {err:?}, want one that it doesn't exist"
     );
 }
 
@@ -190,4 +240,217 @@ fn test_is_file() {
     ] {
         assert_eq!(is_file(&p), want, "is_file({p})");
     }
+}
+
+/// A tree of files of the given modes, as Go's fstest.MapFS is with each
+/// file's Mode, which [`View`] has none of: a file's directories are
+/// directories.
+struct Modes(BTreeMap<&'static str, FileMode>);
+
+impl Modes {
+    fn dir_mode(&self, name: &str) -> Option<FileMode> {
+        let prefix = format!("{name}/");
+        (name == "." || self.0.keys().any(|p| p.starts_with(&prefix))).then_some(FileMode::DIR)
+    }
+}
+
+impl Listing for Modes {
+    fn lstat(&self, name: &str) -> Result<FileMode, jenny::Error> {
+        match self.0.get(name).copied().or_else(|| self.dir_mode(name)) {
+            Some(mode) => Ok(mode),
+            None => Err(PathError::new("lstat", name, NotExist).into()),
+        }
+    }
+
+    fn read_dir(&self, name: &str) -> Result<Vec<Entry>, jenny::Error> {
+        if self.dir_mode(name).is_none() {
+            return Err(
+                PathError::new("readdir", name, jenny::Error::new("not a directory")).into(),
+            );
+        }
+        let prefix = if name == "." {
+            String::new()
+        } else {
+            format!("{name}/")
+        };
+        let mut entries: BTreeMap<String, FileMode> = BTreeMap::new();
+        for (p, mode) in &self.0 {
+            if let Some(rest) = p.strip_prefix(&prefix) {
+                match rest.split_once('/') {
+                    Some((d, _)) => entries.insert(d.to_owned(), FileMode::DIR),
+                    None => entries.insert(rest.to_owned(), *mode),
+                };
+            }
+        }
+        Ok(entries
+            .into_iter()
+            .map(|(name, mode)| Entry {
+                name: name.into_bytes(),
+                is_dir: mode == FileMode::DIR,
+                r#type: mode & FileMode::TYPE,
+            })
+            .collect())
+    }
+}
+
+/// What an archive's in/ tree can't carry, which the corpus
+/// testdata/listings/ can't show. A symbolic link on disk, read through
+/// [`OsDir`], and one in a tree, are refused, and so is a file that is not
+/// regular. A directory that doesn't exist lists no input, and one that
+/// can't be listed fails as it is. Go: TestInputsEntries.
+#[test]
+fn test_inputs_entries() {
+    let dir = TempDir::new();
+    write(&dir.join("a.txtar"), b"");
+    std::os::unix::fs::symlink("a.txtar", dir.join("b.txtar")).expect("make a symbolic link");
+    // A corpus's directory that is a link to a directory of archives.
+    write(&dir.join("real/a.txtar"), b"");
+    std::os::unix::fs::symlink("real", dir.join("sheet")).expect("make a symbolic link");
+    let on_disk = OsDir(dir.path());
+    let regular = FileMode(0);
+    let link_in_tree = Modes(BTreeMap::from([
+        ("sheet/a.txtar", regular),
+        ("sheet/b.txtar", FileMode::SYMLINK),
+    ]));
+    let pipe = Modes(BTreeMap::from([
+        ("sheet/a.txtar", regular),
+        ("sheet/b.txtar", FileMode::NAMED_PIPE),
+    ]));
+    let dir_link_in_tree = Modes(BTreeMap::from([
+        ("real/a.txtar", regular),
+        ("sheet", FileMode::SYMLINK),
+    ]));
+    const LINK: &str = "is no archive a run reads: it is a symbolic link, and an archive is a regular file.\nRemove it, or replace it with a copy of what it names, if it names anything.";
+    const DIR_LINK: &str = "testdata/ holds no symbolic links: sheet is one.\nRemove it, or replace it with a copy of what it names, if it names anything.";
+    for (what, fsys, d, want) in [
+        ("a link on disk", &on_disk as &dyn Listing, ".", format!("b.txtar {LINK}")),
+        ("a link in a tree", &link_in_tree, "sheet", format!("sheet/b.txtar {LINK}")),
+        (
+            "a named pipe",
+            &pipe,
+            "sheet",
+            "sheet/b.txtar is no archive a run reads: it is not a regular file, and an archive is one.\nMove it out of the corpus's directory, or delete it.".to_owned(),
+        ),
+        (
+            "a corpus's directory that is a link on disk",
+            &on_disk,
+            "sheet",
+            DIR_LINK.to_owned(),
+        ),
+        (
+            "a corpus's directory that is a link in a tree",
+            &dir_link_in_tree,
+            "sheet",
+            DIR_LINK.to_owned(),
+        ),
+    ] {
+        let got = inputs(fsys, d, false);
+        let ok = matches!(&got, Err(err) if err.find::<EntryError>().is_some() && err.to_string() == want);
+        assert!(
+            ok,
+            "inputs of {what} gave {got:?}; want none, and the error {want:?}"
+        );
+    }
+
+    let none = Modes(BTreeMap::from([("other/a.txtar", regular)]));
+    let got = inputs(&none, "sheet", false);
+    assert!(
+        matches!(&got, Ok(v) if v.is_empty()),
+        "inputs of a directory that doesn't exist gave {got:?}; want none, and no error"
+    );
+    let file = Modes(BTreeMap::from([("sheet", regular)]));
+    let got = inputs(&file, "sheet", false);
+    assert!(
+        matches!(&got, Err(err) if err.find::<EntryError>().is_none()),
+        "inputs of a file in place of the directory gave {got:?}; want the error of listing it"
+    );
+}
+
+/// Go's `testdata/listings/<name>.txtar`, read from the repository: the
+/// files of its in/ tree, by their paths there, and the listing.txt its Go
+/// case commits.
+fn listing(name: &str) -> (Vec<(String, Vec<u8>)>, String) {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../testdata/listings")
+        .join(format!("{name}.txtar"));
+    let data = std::fs::read(&p).unwrap_or_else(|err| panic!("reading {}: {err}", p.display()));
+    let (mut files, mut want) = (Vec::new(), None);
+    for f in txtar::parse(&data).files {
+        if let Some(rest) = f.name.strip_prefix("in/") {
+            files.push((rest.to_owned(), f.data));
+        } else if f.name == "out/listing/go/listing.txt" {
+            want = Some(String::from_utf8(f.data).expect("a listing is UTF-8"));
+        }
+    }
+    let want = want.unwrap_or_else(|| panic!("{name}: no out/listing/go/listing.txt"));
+    (files, want)
+}
+
+/// Lists dir/ of the in/ tree of Go's `testdata/listings/<what>.txtar` as
+/// a normal run lists it and as an update does, and compares the record
+/// with the one the archive commits. Go: listingSuite's Run.
+fn check_listing(what: &str) {
+    let (files, want) = listing(what);
+    let view = View::new(files.into_iter().collect());
+    let mut b = String::new();
+    for (when, in_flight) in [("outside an update", false), ("during an update", true)] {
+        b += &format!("{when}:\n");
+        match inputs(&view, "dir", in_flight) {
+            Err(err) => {
+                let e = err
+                    .find::<EntryError>()
+                    .unwrap_or_else(|| panic!("{what}: listing dir/: {err}"));
+                b += &format!("  refused: {}\n", e.message(&e.path).replace('\n', "\n  "));
+            }
+            Ok(listed) if listed.is_empty() => b += "  no input\n",
+            Ok(listed) => {
+                for i in listed {
+                    b += &format!("  {}, at {}\n", i.name, i.path);
+                }
+            }
+        }
+    }
+    assert_eq!(b, want, "{what}");
+}
+
+/// Go: the listing suite over testdata/listings/archives.txtar.
+#[test]
+fn test_listing_archives() {
+    check_listing("archives");
+}
+
+/// Go: the listing suite over testdata/listings/bad-name.txtar.
+#[test]
+fn test_listing_bad_name() {
+    check_listing("bad-name");
+}
+
+/// Go: the listing suite over testdata/listings/directory.txtar.
+#[test]
+fn test_listing_directory() {
+    check_listing("directory");
+}
+
+/// Go: the listing suite over testdata/listings/first-refused.txtar.
+#[test]
+fn test_listing_first_refused() {
+    check_listing("first-refused");
+}
+
+/// Go: the listing suite over testdata/listings/no-directory.txtar.
+#[test]
+fn test_listing_no_directory() {
+    check_listing("no-directory");
+}
+
+/// Go: the listing suite over testdata/listings/other-file.txtar.
+#[test]
+fn test_listing_other_file() {
+    check_listing("other-file");
+}
+
+/// Go: the listing suite over testdata/listings/temp.txtar.
+#[test]
+fn test_listing_temp() {
+    check_listing("temp");
 }

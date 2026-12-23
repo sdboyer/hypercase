@@ -1,13 +1,13 @@
-// Ported from github.com/sdboyer/hypercase/internal/root/root_test.go (368a072).
+// Ported from github.com/sdboyer/hypercase/internal/root/root_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use jenny::fs::MapFs;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CorpusRoot, NestedError, SkippedError, cut_testdata, find, find_workspace, has_workspace_table,
-    ignored, is_testdata, is_workspace_dir, lock_in, package_of, packages, parse_corpus_root, rel,
-    testdata_in, workspace,
+    CorpusRoot, NestedError, SkippedError, archive_file, archive_name, cut_testdata, find,
+    find_workspace, has_workspace_table, ignored, is_testdata, is_workspace_dir, lock_in,
+    package_of, packages, parse_corpus_root, rel, testdata_in, workspace,
 };
 use crate::internal::osfs;
 use crate::internal::testutil::{TempDir, eval, mkdir_all, write};
@@ -484,6 +484,21 @@ fn test_corpus_root_paths() {
     }
     assert_eq!(lock_in("x/y"), "x/y/testdata/.hypercase.lock", "lock_in");
     assert_eq!(testdata_in("x/y"), "x/y/testdata", "testdata_in");
+}
+
+/// An archive's file name is its name and .txtar, and a file's name gives
+/// an archive's name only where it ends in .txtar. Go: TestArchiveFile.
+#[test]
+fn test_archive_file() {
+    assert_eq!(archive_file("twice"), "twice.txtar", "archive_file(twice)");
+    for (file, want) in [
+        ("twice.txtar", Some("twice")),
+        ("twice.txt", None),
+        ("twice.txtar.bak", None),
+        ("twice", None),
+    ] {
+        assert_eq!(archive_name(file), want, "archive_name({file})");
+    }
 }
 
 /// A corpus root lies in the workspace it is relative to, unless it lies

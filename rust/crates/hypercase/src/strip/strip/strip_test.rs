@@ -1,10 +1,10 @@
-// Ported from github.com/sdboyer/hypercase/strip/strip_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/strip/strip_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
 
 use super::{Selection, archive, plan, remove, without};
-use crate::archive::{Archive, Section, parse};
+use crate::archive::{Archive, InputId, Section, parse};
 use crate::internal::testutil::{TempDir, write};
 
 /// An archive built to trick a strip that reads names loosely: a tree named
@@ -333,14 +333,14 @@ failed
     let r = plan(&checked, &Selection::default());
     let want = vec![
         super::Gap {
-            input: String::new(),
+            input: InputId::BASE,
             test: "parse".to_owned(),
             gaps: "gaps".to_owned(),
             line: 1,
             sections: owned(&["out/parse/failure", "out/parse/outcome"]),
         },
         super::Gap {
-            input: "variant/doubled".to_owned(),
+            input: InputId::variant("doubled"),
             test: "parse".to_owned(),
             gaps: "gaps".to_owned(),
             line: 2,

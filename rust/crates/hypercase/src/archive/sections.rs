@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/archive/sections.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/archive/sections.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::borrow::Cow;
@@ -7,7 +7,10 @@ use std::fmt;
 
 use jenny::quote::quote_bytes;
 
-use super::{CheckedArchive, FLAWS, GAPS, PERTURBATION, PROPERTIES, Problem, VARIANT, split_input};
+use super::{
+    CheckedArchive, FLAWS, GAPS, InputId, InputKind, PERTURBATION, PROPERTIES, Problem, VARIANT,
+    parse_input, split_input,
+};
 
 /// The naming rule in words, as a literal, so that [`Name::new`]'s
 /// compile-time refusal can say it.
@@ -59,6 +62,14 @@ pub const fn valid_name(s: &str) -> bool {
         i += 1;
     }
     !hyphen
+}
+
+/// Whether `s` is a name a test may have: one the naming rule accepts,
+/// other than variant and perturbation, the names an input's subtests give
+/// its variants. Registration refuses any other name of a suite or a
+/// converter. Go: ValidTestName.
+pub fn valid_test_name(s: &str) -> bool {
+    valid_name(s) && s != VARIANT && s != PERTURBATION
 }
 
 /// A name that follows hypercase's naming rule, [`NAME_RULE`]. A name
@@ -332,20 +343,16 @@ impl Gap {
     /// after `variant/*` for the cases of the hand-written variants that
     /// share the base's gap.
     pub fn case(&self) -> String {
-        case(
-            self.perturbation.as_bytes(),
-            self.variants,
-            self.test.as_bytes(),
-        )
+        case(&self.perturbation, self.variants, self.test.as_bytes())
     }
 }
 
 /// Go: Gap.Case, of a line's perturbation and test as written.
-fn case(perturbation: &[u8], variants: bool, test: &[u8]) -> String {
+fn case(perturbation: &str, variants: bool, test: &[u8]) -> String {
     if !perturbation.is_empty() {
         return format!(
-            "{PERTURBATION}/{} {}",
-            line_string(perturbation),
+            "{} {}",
+            InputId::perturbation(perturbation),
             line_string(test)
         );
     }
@@ -381,7 +388,7 @@ fn cut_space(s: &[u8]) -> (&[u8], &[u8]) {
 /// variant's marks its own cases. Its problems name the section, in the
 /// order of their lines.
 pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
-    let base = split_input(section).0.is_none();
+    let base = split_input(section).0.is_base();
     let mut gaps: Vec<Gap> = Vec::new();
     let mut ps = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
@@ -398,29 +405,31 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
             )],
         );
     }
-    let perturbation_prefix = format!("{PERTURBATION}/");
-    let variant_prefix = format!("{VARIANT}/");
     for (i, l) in ls.into_iter().enumerate() {
         let n = i + 1;
         let (head, mut text) = cut_space(l);
-        let (mut tr, is_perturbation) = match head.strip_prefix(perturbation_prefix.as_bytes()) {
-            Some(tr) => (tr, true),
-            None => (head, false),
-        };
+        // A head under perturbation/ names a perturbation's variant by its
+        // input's name, and one under variant/ is variant/*; any other is
+        // the test's name, the bare words variant and perturbation among
+        // them.
+        // The head's bytes need not be UTF-8; the replacement characters of
+        // the lossy string make no slash and no input's kind, and its name
+        // only words a message.
+        let (id, _) = split_input(&line_string(head));
+        // A perturbation's variant is named as InputId's Display writes it,
+        // which parse_input alone takes; a head that isn't UTF-8 names none.
+        let not_input = std::str::from_utf8(head).map_or(true, |h| parse_input(h).is_err());
+        let is_perturbation =
+            id.kind() == Some(InputKind::Perturbation) && head != PERTURBATION.as_bytes();
+        let under_variant = id.kind() == Some(InputKind::Variant) && head != VARIANT.as_bytes();
         let is_variants = head == VARIANTS_MARK.as_bytes();
         let mut test = head;
         if is_perturbation || is_variants {
             (test, text) = cut_space(text);
         }
-        if !is_perturbation {
-            tr = &[];
-        }
+        let tr = if is_perturbation { id.name() } else { "" };
         let g_case = case(tr, is_variants, test);
-        if base
-            && !is_perturbation
-            && !head.starts_with(variant_prefix.as_bytes())
-            && valid_name_bytes(test)
-        {
+        if base && !is_perturbation && !under_variant && valid_name_bytes(test) {
             named.insert(test.to_vec());
         }
         if l.is_empty() {
@@ -443,7 +452,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                     line_string(head)
                 ),
             ));
-        } else if is_perturbation && !valid_name_bytes(tr) {
+        } else if is_perturbation && not_input {
             ps.push(problem(
                 section,
                 n,
@@ -452,7 +461,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
                     quote_bytes(head)
                 ),
             ));
-        } else if base && head.starts_with(variant_prefix.as_bytes()) && !is_variants {
+        } else if base && under_variant && !is_variants {
             ps.push(problem(
                 section,
                 n,
@@ -495,7 +504,7 @@ pub fn parse_gaps_in(section: &str, data: &[u8]) -> (Vec<Gap>, Vec<Problem>) {
         } else {
             seen.insert(g_case, n);
             gaps.push(Gap {
-                perturbation: line_string(tr),
+                perturbation: tr.to_owned(),
                 variants: is_variants,
                 test: line_string(test),
                 text: text.to_vec(),

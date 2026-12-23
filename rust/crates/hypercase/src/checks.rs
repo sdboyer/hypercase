@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/checks.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/checks.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cell::RefCell;
@@ -10,12 +10,12 @@ use jenny::quote::quote;
 
 use crate::Error;
 use crate::archive::{
-    self, DECLINED, InputKind, Name, OUT, OUTCOME_FILE, Outcome, PROPERTIES, Statement, VIA,
-    parse_outcome, parse_properties, valid_name, variants,
+    self, CaseId, DECLINED, InputId, InputKind, Name, OUTCOME_FILE, Outcome, PROPERTIES, Statement,
+    parse_outcome, parse_properties, variants,
 };
 use crate::crosschecks::{CrossCheckError, RegisteredCrossCheck, evaluate_cross_check};
 use crate::harness::{NodeRun, Plan};
-use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered};
+use crate::hypotheses::{HypothesisError, RegisteredHypothesis, Uncovered, UncoveredInput};
 use crate::internal::cases as casemarks;
 use crate::internal::{diff, osfs, registry, walk};
 use crate::perturbations::trim_newline;
@@ -117,9 +117,8 @@ pub struct Case {
     pub r#type: String,
     /// The archive's name, less .txtar.
     pub archive: String,
-    /// The input within the archive: "" for the archive's base, or
-    /// `variant/<name>` or `perturbation/<name>` for one of its variants.
-    pub input: String,
+    /// The input within the archive: its base, or one of its variants.
+    pub input: InputId,
     /// The test's name.
     pub test: String,
     /// The case's committed outcome, or `None` when the case has no outcome
@@ -162,6 +161,20 @@ pub struct Case {
     /// What the input states of properties, which hypotheses read, and no
     /// corpus check.
     pub(crate) stated: Vec<Statement>,
+}
+
+impl Case {
+    /// The case's address, as a page's link names it: `<type>/<archive>`,
+    /// then `/<input>` for a variant, then `#<test>`. Go: Case.ID.
+    pub fn id(&self) -> CaseId {
+        CaseId::new(&self.r#type, &self.archive, &self.input, &self.test)
+    }
+
+    /// The case's input, as its node names it: `<type>/<archive>`, then
+    /// `/<input>` for a variant. Go: Case.inputName.
+    pub(crate) fn input_name(&self) -> String {
+        CaseId::new(&self.r#type, &self.archive, &self.input, "").to_string()
+    }
 }
 
 /// A test as its package's registry records it.
@@ -293,11 +306,19 @@ pub(crate) fn run_checks(plan: &mut Plan<Runner>, found: Vec<registry::Found>) {
                     TEST_FILE.rust,
                     reg.path
                 )),
-                Err(CasesError::Other(err)) => t.error(format_args!(
-                    "{} can't read its cases: {}\nFix what the message names. No check runs, and an update writes no findings.",
-                    c.what(),
-                    err
-                )),
+                Err(CasesError::Other(err)) => match err.find::<walk::EntryError>() {
+                    Some(entry) => t.error(format_args!(
+                        "{} can't read its cases: {}. No check runs, and an update writes no findings.\n{}.",
+                        c.what(),
+                        entry.what(&entry.path),
+                        entry.fix
+                    )),
+                    None => t.error(format_args!(
+                        "{} can't read its cases: {}\nFix what the message names. No check runs, and an update writes no findings.",
+                        c.what(),
+                        err
+                    )),
+                },
                 Ok(read) => r.run_check(t, &c, read),
             }
         });
@@ -343,7 +364,12 @@ impl Runner {
                     ));
                     return;
                 }
-                ran = got.map(|r| r.map_err(|err| err.to_string()));
+                ran = got.map(|r| {
+                    r.map_err(|err| match err {
+                        HypothesisError::Read(err) => err,
+                        err => jenny::Error::new(err.to_string()),
+                    })
+                });
                 p
             }
             CheckOf::CrossCheck(cl) => {
@@ -365,11 +391,13 @@ impl Runner {
                     ));
                     return;
                 }
-                ran = got.map(|r| r.map_err(|err| err.to_string()));
+                ran = got.map(|r| r.map_err(|err| jenny::Error::new(err.to_string())));
                 p
             }
             CheckOf::Corpus(run) => {
-                let p = call(|_| ran = Some(run(&read.cases).map_err(|err| err.to_string())));
+                let p = call(|_| {
+                    ran = Some(run(&read.cases).map_err(|err| jenny::Error::new(err.to_string())))
+                });
                 p
             }
         };
@@ -385,7 +413,7 @@ impl Runner {
         t: &mut NodeRun<'_>,
         c: &RegisteredCheck,
         p: &Called,
-        ran: Option<Result<Vec<String>, String>>,
+        ran: Option<Result<Vec<String>, jenny::Error>>,
     ) {
         if p.panicked {
             t.error(format_args!(
@@ -399,10 +427,18 @@ impl Runner {
             Ok(findings) => findings,
             Err(err) => {
                 match c.of {
-                    CheckOf::Hypothesis(_) => t.error(format_args!(
-                        "{} fails: {err}.\nAn update writes no findings.",
-                        c.what()
-                    )),
+                    CheckOf::Hypothesis(_) => match err.find::<walk::EntryError>() {
+                        Some(entry) => t.error(format_args!(
+                            "{} can't read the inputs of no case: {}. An update writes no findings.\n{}.",
+                            c.what(),
+                            entry.what(&entry.path),
+                            entry.fix
+                        )),
+                        None => t.error(format_args!(
+                            "{} fails: {err}.\nAn update writes no findings.",
+                            c.what()
+                        )),
+                    },
                     CheckOf::CrossCheck(_) => t.error(format_args!(
                         "{} fails: {err}\nAn update writes no findings.",
                         c.what()
@@ -526,9 +562,10 @@ impl Runner {
     /// the base states, unless the archive records the decline, holding the
     /// variant's declined section and none of its inputs. A variant whose
     /// decline the archive records has no cases. A registry that
-    /// [`registry::parse`] refuses is a [`CasesError::Registry`]. It gives
-    /// too the other corpus roots below this one, by path, which
-    /// registries name. Go: readCases.
+    /// [`registry::parse`] refuses is a [`CasesError::Registry`], and an
+    /// entry of a corpus's directory that [`walk::inputs`] refuses is a
+    /// [`walk::EntryError`]. It gives too the other corpus roots below this
+    /// one, by path, which registries name. Go: readCases.
     #[allow(clippy::type_complexity)]
     fn read_cases(
         &self,
@@ -609,28 +646,13 @@ impl Runner {
         let mut cases = Vec::new();
         for (corpus, tests) in &mut tests {
             tests.sort_by(|a, b| a.entry.name.cmp(&b.entry.name));
-            let dir = self.abs(&self.root.corpus(corpus));
-            let entries = match osfs::read_dir(&dir) {
-                Ok(entries) => entries,
-                // A declared directory with no archive yet.
-                Err(err) if err.is_not_exist() => continue,
-                Err(err) => return Err(err.into()),
-            };
-            for e in entries {
-                let Some(name) = e.name().strip_suffix(".txtar") else {
-                    continue;
-                };
-                if e.is_dir() {
-                    continue;
-                }
-                let p = jenny::fs::join(&[dir.as_str(), e.name()]);
-                if !valid_name(name) {
-                    return Err(jenny::Error::new(format!(
-                        "{}: the archive's name breaks the naming rule",
-                        self.rel(&p)
-                    ))
-                    .into());
-                }
+            let listed = walk::inputs(
+                &walk::OsDir(&self.workspace_root),
+                &self.root.corpus(corpus),
+                self.update,
+            )?;
+            for input in listed {
+                let (name, p) = (input.name.as_str(), self.abs(&input.path));
                 let data = osfs::read_file(&p)?;
                 let a = match archive::parse(&data).check() {
                     Ok(a) => a,
@@ -645,46 +667,36 @@ impl Runner {
                 };
                 /// An input whose cases the checks read.
                 struct CheckedInput {
-                    input: String,
-                    prefix: String,
-                    /// The variant's kind and name, "" for the base.
-                    kind: String,
-                    name: String,
+                    id: InputId,
                     flaws: Vec<String>,
                     properties: Vec<Statement>,
                 }
                 let (stated, marks) = (a.flaws(), casemarks::marks(&a));
                 let mut inputs = vec![CheckedInput {
-                    input: String::new(),
-                    prefix: String::new(),
-                    kind: String::new(),
-                    name: String::new(),
+                    id: InputId::BASE,
                     flaws: stated.clone(),
                     properties: a.properties(),
                 }];
                 for v in a.variants() {
                     let mut c = CheckedInput {
-                        input: v.input(),
-                        prefix: v.prefix(),
-                        kind: v.kind.as_str().to_owned(),
-                        name: v.name.clone(),
+                        id: v.id.clone(),
                         flaws: v.flaws.clone(),
                         properties: v.properties.clone(),
                     };
-                    if v.kind == InputKind::Perturbation {
-                        let Some(tr) = perturbations.get(corpus).and_then(|trs| trs.get(&v.name))
+                    let tr_name = v.id.name();
+                    if v.id.kind() == Some(InputKind::Perturbation) {
+                        let Some(tr) = perturbations.get(corpus).and_then(|trs| trs.get(tr_name))
                         else {
                             return Err(jenny::Error::new(format!(
-                                "{} holds {}, and no corpus type of testdata/{corpus}/ lists a perturbation named {}",
+                                "{} holds {}, and no corpus type of testdata/{corpus}/ lists a perturbation named {tr_name}",
                                 self.rel(&p),
-                                v.input(),
-                                v.name
+                                v.id
                             ))
                             .into());
                         };
                         let declined = a
                             .archive()
-                            .section(&format!("{}{DECLINED}", v.prefix()))
+                            .section(&v.id.section(DECLINED).to_string())
                             .is_some();
                         if declined && !v.inputs {
                             continue;
@@ -698,13 +710,10 @@ impl Runner {
                                 "The archive doesn't record the decline"
                             };
                             return Err(jenny::Error::new(format!(
-                                "{} holds {}, and {} declines the base: the base states {}, which {} neither gives nor keeps. {unrecorded}: the update of the package that owns {} records it",
+                                "{} holds {}, and {tr_name} declines the base: the base states {}, which {tr_name} neither gives nor keeps. {unrecorded}: the update of the package that owns {tr_name} records it",
                                 self.rel(&p),
-                                v.input(),
-                                v.name,
-                                and_list(&neither),
-                                v.name,
-                                v.name
+                                v.id,
+                                and_list(&neither)
                             ))
                             .into());
                         }
@@ -714,21 +723,17 @@ impl Runner {
                 for c in &inputs {
                     for test in tests.iter() {
                         let e = &test.entry;
-                        let files =
-                            committed_under(a.archive(), &format!("{}{OUT}/{}/", c.prefix, e.name));
+                        let files = committed_under(a.archive(), &c.id.out_dir(&e.name));
                         let product = (e.kind == TestKind::Converter
                             && products.get(&e.name).copied().unwrap_or(false))
-                        .then(|| {
-                            committed_under(a.archive(), &format!("{}{VIA}/{}/", c.prefix, e.name))
-                        });
+                        .then(|| committed_under(a.archive(), &c.id.via_dir(&e.name)));
                         let outcome = match files.get(OUTCOME_FILE) {
                             None => None,
                             Some(data) => Some(parse_outcome(data).map_err(|err| {
                                 jenny::Error::new(format!(
-                                    "{}, {}{OUT}/{}/{OUTCOME_FILE}: {}",
+                                    "{}, {}: {}",
                                     self.rel(&p),
-                                    c.prefix,
-                                    e.name,
+                                    c.id.out(&e.name, OUTCOME_FILE),
                                     err
                                 ))
                             })?),
@@ -736,7 +741,7 @@ impl Runner {
                         cases.push(Case {
                             r#type: corpus.clone(),
                             archive: name.to_owned(),
-                            input: c.input.clone(),
+                            input: c.id.clone(),
                             test: e.name.clone(),
                             outcome,
                             entry: e.clone(),
@@ -746,8 +751,7 @@ impl Runner {
                             product,
                             gap: marks
                                 .get(&casemarks::Case {
-                                    kind: c.kind.clone(),
-                                    name: c.name.clone(),
+                                    input: c.id.clone(),
                                     test: e.name.clone(),
                                 })
                                 .map(|m| String::from_utf8_lossy(&m.text).into_owned())
@@ -763,9 +767,11 @@ impl Runner {
 
     /// The directories under the corpus root's testdata/ whose archives
     /// are inputs of no case, since no registry read has a test over their
-    /// corpus, and the inputs there that state `property`, P or anti-P, in
-    /// their properties sections. `others` are the other corpus roots below
-    /// it, by path, as [`Runner::read_cases`] gives them. An archive's
+    /// corpus, and the inputs there, as [`walk::inputs`] lists them, that
+    /// state `property`, P or anti-P, in their properties sections.
+    /// `others` are the other corpus roots below it, by path, as
+    /// [`Runner::read_cases`] gives them. An entry of such a directory that
+    /// [`walk::inputs`] refuses is a [`walk::EntryError`]. An archive's
     /// statements are read whether or not [`archive::Archive::check`]
     /// passes it, as [`archive::CheckedArchive::properties`] and
     /// [`archive::CheckedArchive::variants`] read them. Go:
@@ -776,44 +782,51 @@ impl Runner {
         cases: &[Case],
         property: &str,
     ) -> Uncovered {
-        let covered: BTreeSet<&str> = cases.iter().map(|c| c.r#type.as_str()).collect();
+        let covered: BTreeSet<String> = cases.iter().map(|c| c.r#type.clone()).collect();
         let td = self.abs(&self.root.testdata());
-        let mut found: BTreeSet<String> = BTreeSet::new();
-        let mut archives = Vec::new();
-        let (_, err) = walk::testdata(&td, others, &mut |p, d| {
-            // Go's filepath.ToSlash, the identity on Unix.
-            let dir = must_rel(&td, &jenny::fs::dir(p));
-            if d.name().ends_with(".txtar") && dir != "." && !covered.contains(dir.as_str()) {
-                found.insert(dir);
-                archives.push(p.to_owned());
-            }
-        });
+        let (outside, _, err) = walk::archives_outside(&td, others, &covered);
         if let Some(err) = err
             && !err.is_not_exist()
         {
             return Err(err);
         }
-        let states = |stmts: &[Statement]| stmts.iter().any(|st| st.property == property);
-        let mut stating = Vec::new();
-        for p in &archives {
-            let data = osfs::read_file(p)
-                .map_err(|err| jenny::Error::new(format!("reading {}: {}", self.rel(p), err)))?;
-            let a = archive::parse(&data);
-            let rel = must_rel(&td, p);
-            let name = rel.strip_suffix(".txtar").unwrap_or(&rel);
-            let properties = a
-                .section(PROPERTIES)
-                .map_or_else(Vec::new, |data| parse_properties(data).0);
-            if states(&properties) {
-                stating.push(name.to_owned());
+        let mut found: BTreeSet<String> = BTreeSet::new();
+        for p in &outside {
+            // Go's filepath.ToSlash, the identity on Unix.
+            let dir = must_rel(&td, &jenny::fs::dir(p));
+            if dir != "." {
+                found.insert(dir);
             }
-            for v in variants(&a) {
-                if v.kind == InputKind::Variant && states(&v.properties) {
-                    stating.push(format!("{name}/{}", v.input()));
+        }
+        let states = |stmts: &[Statement]| stmts.iter().any(|st| st.property == property);
+        let dirs: Vec<String> = found.into_iter().collect();
+        let fsys = walk::OsDir(&self.workspace_root);
+        let mut stating = Vec::new();
+        for dir in &dirs {
+            for input in walk::inputs(&fsys, &self.root.corpus(dir), self.update)? {
+                let data = osfs::read_file(&self.abs(&input.path))
+                    .map_err(|err| jenny::Error::new(format!("reading {}: {}", input.path, err)))?;
+                let a = archive::parse(&data);
+                let properties = a
+                    .section(PROPERTIES)
+                    .map_or_else(Vec::new, |data| parse_properties(data).0);
+                if states(&properties) {
+                    stating.push(UncoveredInput {
+                        dir: dir.clone(),
+                        name: CaseId::new(dir, &input.name, &InputId::BASE, "").to_string(),
+                    });
+                }
+                for v in variants(&a) {
+                    if v.id.kind() == Some(InputKind::Variant) && states(&v.properties) {
+                        stating.push(UncoveredInput {
+                            dir: dir.clone(),
+                            name: CaseId::new(dir, &input.name, &v.id, "").to_string(),
+                        });
+                    }
                 }
             }
         }
-        Ok((found.into_iter().collect(), stating))
+        Ok((dirs, stating))
     }
 }
 

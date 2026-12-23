@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/fixtures_chain_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/fixtures_chain_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! What of step 10's declarations the strip self-tests register: file
@@ -634,9 +634,9 @@ pub fn export_check() -> Check {
                     continue;
                 };
                 let mut name = format!("{}/{}", c.r#type, c.archive);
-                if !c.input.is_empty() {
+                if !c.input.is_base() {
                     name.push('/');
-                    name.push_str(&c.input);
+                    name.push_str(&c.input.to_string());
                 }
                 for (p, data) in product {
                     findings.push(format!("{name} {} {p} {}", c.test, quote_bytes(data)));

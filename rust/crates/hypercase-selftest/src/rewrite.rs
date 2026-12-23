@@ -415,6 +415,22 @@ pub const RULES: &[Rule] = &[
         why: INPUTS_SHAPE,
         fires: 1,
     },
+    // TestArchiveNameRule: the archive whose name breaks the naming rule.
+    Rule {
+        scope: "testdata/transcripts/TestArchiveNameRule.txt",
+        from: "Twice",
+        to: "Thrice",
+        why: "a file system that ignores case, as macOS's does by default, takes Twice.txtar for the basic fixture's twice.txtar, and Go's test fails there, so the self-test names the archive Thrice.txtar, whose name breaks the rule alike and is no other archive's in any case",
+        fires: 5,
+    },
+    // TestGoModInCorpusDir: the manifest that makes a corpus's directory a
+    // nested root.
+    Rule::fact(
+        "testdata/transcripts/TestGoModInCorpusDir.txt",
+        toolchain::MANIFEST,
+        "a nested workspace's root has a Cargo.toml with a workspace table, where a nested Go module's has a go.mod",
+        8,
+    ),
     // TestUsedPathWayClosesCycle: the topologies' types, as the cycle's
     // refusal names them, its stages by pointer in Go's.
     Rule {

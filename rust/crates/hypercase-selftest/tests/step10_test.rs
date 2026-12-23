@@ -400,7 +400,7 @@ fn test_chain_reads_committed() {
             s.fails(
                 &r,
                 &[
-                    &format!("out/import/outcome differs (-golden +got):\n- {outcome}\n+ passed\n+ reads unterminated"),
+                    &format!("out/import/outcome differs (-golden +got):\n- {outcome}\n+ passed\nIf the change is intended"),
                     "out/evaluate/outcome differs (-golden +got):\n- passed\n+ stopped import",
                     &format!("out/evaluate/values.txt is recorded, and converting stopped at import, on evaluate's path, where the converter has the committed outcome \"{outcome}\", in out/import/outcome.{keep}"),
                 ],
@@ -615,7 +615,7 @@ fn test_chain_twice() {
             &r,
             &[
                 "out/export/outcome has no golden.",
-                "out/import/outcome differs (-golden +got):\n- passed\n- reads unterminated\n+ stopped export",
+                "out/import/outcome differs (-golden +got):\n- passed\n+ stopped export",
                 &format!(
                     "via/import/quote/A1 is recorded, and converting stopped at export, on import's path, where the converter has no committed outcome, out/export/outcome, which a normal run reads, so import has no product in this run.{}",
                     update_runs("import", "export")
@@ -702,7 +702,7 @@ fn test_chain_twice() {
         s.fails(
             &r,
             &[
-                "out/import/outcome differs (-golden +got):\n- stopped foo\n+ passed\n+ reads unterminated",
+                "out/import/outcome differs (-golden +got):\n- stopped foo\n+ passed\nIf the change is intended",
                 "out/list/outcome differs (-golden +got):\n- passed\n+ stopped foo",
                 &format!(
                     "out/list/files.txt is recorded, and the converter import, on list's path, has the committed outcome \"stopped foo\", in out/import/outcome, which records that converting stopped at foo.{}",
@@ -727,7 +727,7 @@ fn test_chain_twice() {
         s.fails(
             &r,
             &[
-                "out/import/outcome differs (-golden +got):\n- blocked export\n+ passed\n+ reads unterminated",
+                "out/import/outcome differs (-golden +got):\n- blocked export\n+ passed\nIf the change is intended",
                 "out/list/outcome differs (-golden +got):\n- passed\n+ stopped import",
                 &format!(
                     "out/list/files.txt is recorded, and converting stopped at import, on list's path, where the converter has the committed outcome \"blocked export\", in out/import/outcome.{}",
@@ -2994,7 +2994,7 @@ fn test_same_view_unowned_perturbation() {
         let r = s.normal("chain-a", &[]);
         s.fails(
             &r,
-            &["perturbation/louder/out/parse/outcome differs (-golden +got):\n- panicked\n+ passed\n+ reads malformed\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing."],
+            &["perturbation/louder/out/parse/outcome differs (-golden +got):\n- panicked\n+ passed\nIf the change is intended, run FIXTURE_UPDATE_GOLDEN=1 cargo test --workspace and read the diff before committing."],
         );
         s.lacks(
             &r,

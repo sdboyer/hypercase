@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/root/root.go (368a072).
+// Ported from github.com/sdboyer/hypercase/internal/root/root.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::error::Error as StdError;
@@ -427,7 +427,7 @@ impl CorpusRoot {
     /// The path of an archive, `testdata/<corpus>/<name>.txtar` under the
     /// corpus root, a slash path from the workspace root.
     pub fn archive(&self, corpus: &str, name: &str) -> String {
-        jenny::fs::join(&[&self.dir, TESTDATA, corpus, &format!("{name}.txtar")])
+        jenny::fs::join(&[&self.dir, TESTDATA, corpus, &archive_file(name)])
     }
 
     /// Joins the corpus root to its workspace, whose root is `fsys`'s root.
@@ -473,6 +473,23 @@ impl<'de> Deserialize<'de> for CorpusRoot {
             Some(s) => parse_corpus_root(&s).map_err(serde::de::Error::custom),
         }
     }
+}
+
+/// The extension of an archive's file name. Go: archiveExt.
+const ARCHIVE_EXT: &str = ".txtar";
+
+/// The file name of the archive named `name`: `<name>.txtar`. Go:
+/// ArchiveFile.
+pub fn archive_file(name: &str) -> String {
+    format!("{name}{ARCHIVE_EXT}")
+}
+
+/// The name of the archive whose file is named `file`, the file's name less
+/// `.txtar`, or `None` where `file` doesn't end in `.txtar`, as only an
+/// archive's file does. Go: ArchiveName, whose `ok` is false where this is
+/// `None`.
+pub fn archive_name(file: &str) -> Option<&str> {
+    file.strip_suffix(ARCHIVE_EXT)
 }
 
 /// A corpus root that lies inside a workspace nested in the workspace it is

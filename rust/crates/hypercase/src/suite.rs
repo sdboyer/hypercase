@@ -6,7 +6,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use crate::Error;
-use crate::archive::{Name, VIA, View};
+use crate::archive::{Name, View};
 use crate::classify::{Classifier, ErasedClassifier};
 use crate::decl::{Output, ProbeFn};
 use crate::perturbations::Perturbation;
@@ -314,12 +314,6 @@ impl RegisteredConverter {
             "the {kind} {}, from {} to {}",
             self.name, self.input, self.output
         )
-    }
-
-    /// The prefix of a file converter's product's sections in an input
-    /// whose sections start with `prefix`.
-    pub(crate) fn via_dir(&self, prefix: &str) -> String {
-        format!("{prefix}{VIA}/{}/", self.name)
     }
 
     /// The patterns of a file converter's product declarations that match a

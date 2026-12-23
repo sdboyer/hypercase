@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/closings_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/closings_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! The closings' self-test: every closing a run gives says what the update
@@ -392,10 +392,8 @@ impl ClosingGrid {
             let mut order: Vec<String> = Vec::new();
             let mut of: BTreeMap<String, Vec<archive::Section>> = BTreeMap::new();
             for sec in &a.sections {
-                let prefix = match archive::split_input(&sec.name) {
-                    (Some((kind, name)), _) => format!("{}/{name}/", kind.as_str()),
-                    (None, _) => String::new(),
-                };
+                let (id, _) = archive::split_input(&sec.name);
+                let prefix = id.prefix();
                 if !of.contains_key(&prefix) {
                     order.push(prefix.clone());
                 }
@@ -1235,10 +1233,8 @@ impl<'a> Judge<'a> {
     /// bytes they had, and the update ran the case on what the perturbation
     /// makes. Go: unowned.
     fn unowned(&self, ur: &Observed) -> bool {
-        match archive::split_input(&ur.prefix) {
-            (Some((InputKind::Perturbation, name)), _) => !self.u.owners.contains(name),
-            _ => false,
-        }
+        let (id, _) = archive::split_input(&ur.prefix);
+        id.kind() == Some(InputKind::Perturbation) && !self.u.owners.contains(id.name())
     }
 
     /// Whether the last file converter on a case's path, the one whose
@@ -1330,10 +1326,7 @@ pub fn index(a: Archive) -> Indexed {
         let data = String::from_utf8_lossy(&s.data).into_owned();
         x.by_name.insert(s.name.clone(), data.clone());
         let (input, rest) = archive::split_input(&s.name);
-        let prefix = match input {
-            Some((kind, name)) => format!("{}/{name}/", kind.as_str()),
-            None => String::new(),
-        };
+        let prefix = input.prefix();
         let (top, below) = rest.split_once('/').unwrap_or((rest, ""));
         let test_file = below.split_once('/');
         if let Some((test, file)) = test_file
@@ -1353,11 +1346,11 @@ pub fn index(a: Archive) -> Indexed {
                     .or_default()
                     .insert(file.to_owned(), data);
             }
-        } else if let Some((InputKind::Perturbation, name)) = input
+        } else if input.kind() == Some(InputKind::Perturbation)
             && (top == archive::IN && !below.is_empty() || rest == archive::DELETE)
         {
             x.inputs
-                .entry(name.to_owned())
+                .entry(input.name().to_owned())
                 .or_default()
                 .insert(s.name.clone(), data);
         }

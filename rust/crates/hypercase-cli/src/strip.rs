@@ -1,10 +1,10 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/strip.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
-use hypercase::archive::{self, NAME_RULE, PERTURBATION, valid_name};
+use hypercase::archive::{self, InputId, InputKind, NAME_RULE, valid_name};
 use hypercase::internal::registry::{self, FormatError};
 use hypercase::internal::root::{CorpusRoot, NestedError, SkippedError, parse_corpus_root};
 use hypercase::internal::{osfs, root, shell, walk};
@@ -343,15 +343,19 @@ pub(crate) fn strip_root(
         );
     }
 
-    // The archives: every *.txtar under the root's testdata/, as the
-    // root-package check walks it, past nested workspaces and other corpus
-    // roots. A symbolic link under testdata/ fails strip.
-    let mut paths: Vec<String> = Vec::new();
-    let (links, err) = walk::testdata(&td, &others, &mut |p, d| {
-        if d.name().ends_with(".txtar") {
-            paths.push(p.to_owned());
+    // The archives: the inputs of each corpus the registries declare, as
+    // walk::inputs lists them, and every other *.txtar under the root's
+    // testdata/, as the root-package check walks it, past nested
+    // workspaces and other corpus roots, in the walk's order. A symbolic
+    // link under testdata/ fails strip, and so does an entry of a corpus's
+    // directory that is no input.
+    let mut declared: BTreeSet<String> = BTreeSet::new();
+    for g in &regs {
+        for d in g.declarations() {
+            declared.insert(d.dir);
         }
-    });
+    }
+    let (mut paths, links, err) = walk::archives_outside(&td, &others, &declared);
     if let Some(err) = err {
         return fail(
             stderr,
@@ -371,6 +375,29 @@ pub(crate) fn strip_root(
             ),
         );
     }
+    let on_disk = |p: &str| join(&[module.as_str(), p]);
+    for corpus in &declared {
+        let dir = root_rel.corpus(corpus);
+        match walk::inputs(&walk::OsDir(&module), &dir, false) {
+            Ok(inputs) => paths.extend(inputs.iter().map(|input| on_disk(&input.path))),
+            Err(err) => {
+                let msg = match err.find::<walk::EntryError>() {
+                    Some(e) => format!(
+                        "{}. Nothing was removed.\n{}, then run {again} again.",
+                        e.what(&rel(&on_disk(&e.path))),
+                        e.fix
+                    ),
+                    None => format!(
+                        "reading {} failed: {err}. Nothing was removed.\nFix what failed, then run {again} again.",
+                        rel(&on_disk(&dir))
+                    ),
+                };
+                return fail(stderr, msg);
+            }
+        }
+    }
+    // Go: slices.SortFunc, comparing the paths' elements.
+    paths.sort_by(|a, b| a.split('/').cmp(b.split('/')));
     if !sel.test.is_empty() || !sel.perturbation.is_empty() {
         let (ok, left) = matches(&corpus_root, &paths, sel);
         if !ok && left.is_empty() {
@@ -439,20 +466,16 @@ pub(crate) fn strip_root(
             // under its perturbation for a perturbation's variant's case.
             // No flag limits strip to one archive or to a hand-written
             // variant, so it strips the test's other marked cases too.
-            let mut name = g.test.clone();
+            let name = format!("{}{}", g.input.prefix(), g.test);
             let mut gap_sel = Selection {
                 test: g.test.clone(),
                 gaps: true,
                 ..Selection::default()
             };
             let mut reach = format!("{}'s other marked cases", g.test);
-            if !g.input.is_empty() {
-                name = format!("{}/{}", g.input, g.test);
-                let (kind, t) = g.input.split_once('/').unwrap_or((&g.input, ""));
-                if kind == PERTURBATION {
-                    gap_sel.perturbation = t.to_owned();
-                    reach.push_str(&format!(" under {PERTURBATION}/{t}/"));
-                }
+            if g.input.kind() == Some(InputKind::Perturbation) {
+                gap_sel.perturbation = g.input.name().to_owned();
+                reach.push_str(&format!(" under {}", g.input.prefix()));
             }
             add(
                 p,
@@ -731,14 +754,20 @@ pub(crate) fn flags(sel: &Selection) -> String {
 
 /// Which sections a limited selection selects. Go: what.
 pub(crate) fn what(sel: &Selection) -> String {
-    let (c, t) = (&sel.test, &sel.perturbation);
-    if t.is_empty() {
-        return format!("out/{c}/… or via/{c}/…, at any level");
+    let c = &sel.test;
+    if sel.perturbation.is_empty() {
+        let input = InputId::BASE;
+        return format!(
+            "{}… or {}…, at any level",
+            input.out_dir(c),
+            input.via_dir(c)
+        );
     }
+    let input = InputId::perturbation(&sel.perturbation);
     if c.is_empty() {
-        return format!("perturbation/{t}/…");
+        return format!("{}…", input.prefix());
     }
-    format!("perturbation/{t}/out/{c}/… or perturbation/{t}/via/{c}/…")
+    format!("{}… or {}…", input.out_dir(c), input.via_dir(c))
 }
 
 /// The findings files in `dir`, a package's findings directory,

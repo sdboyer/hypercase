@@ -18,7 +18,7 @@ error.txt
 -- out/calc/outcome --
 passed
 codes S201
-reads circular dangling malformed
+reads circular
 -- out/evaluate/outcome --
 stopped resolve
 -- out/format/formulas.txt --
@@ -36,7 +36,6 @@ parsed.txt
   in/sheet/B1
 -- out/parse/outcome --
 passed
-reads malformed
 -- out/parse/parsed.txt --
 A1 =B1
 B1 =A1
@@ -51,7 +50,7 @@ error.txt
 -- out/resolve/outcome --
 passed
 codes S201
-reads circular dangling
+reads circular
 -- perturbation/looped/in/sheet/A1 --
 =A1
 -- perturbation/looped/out/calc/error.txt --
@@ -63,7 +62,7 @@ error.txt
 -- perturbation/looped/out/calc/outcome --
 passed
 codes S201
-reads circular dangling malformed
+reads circular
 -- perturbation/looped/out/evaluate/outcome --
 stopped resolve
 -- perturbation/looped/out/format/formulas.txt --
@@ -81,7 +80,6 @@ parsed.txt
   perturbation/looped/in/sheet/A1
 -- perturbation/looped/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/looped/out/parse/parsed.txt --
 A1 =A1
 B1 =A1
@@ -94,7 +92,7 @@ error.txt
 -- perturbation/looped/out/resolve/outcome --
 passed
 codes S201
-reads circular dangling
+reads circular
 -- perturbation/renamed/in/sheet/A2 --
 =B2
 -- perturbation/renamed/in/sheet/B2 --
@@ -113,7 +111,7 @@ error.txt
 -- perturbation/renamed/out/calc/outcome --
 passed
 codes S201
-reads circular dangling malformed
+reads circular
 -- perturbation/renamed/out/evaluate/outcome --
 stopped resolve
 -- perturbation/renamed/out/format/formulas.txt --
@@ -131,7 +129,6 @@ parsed.txt
   perturbation/renamed/in/sheet/B2
 -- perturbation/renamed/out/parse/outcome --
 passed
-reads malformed
 -- perturbation/renamed/out/parse/parsed.txt --
 A2 =B2
 B2 =A2
@@ -146,4 +143,4 @@ error.txt
 -- perturbation/renamed/out/resolve/outcome --
 passed
 codes S201
-reads circular dangling
+reads circular

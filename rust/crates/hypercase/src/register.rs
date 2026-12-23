@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/register.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/register.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::rc::Rc;
@@ -6,7 +6,7 @@ use std::rc::Rc;
 use jenny::fs::valid_path;
 use jenny::quote::quote;
 
-use crate::archive::{CHECKS_DIR, PARAMS_TREE, PERTURBATION, VARIANT};
+use crate::archive::{PARAMS_TREE, valid_corpus_dir, valid_test_name};
 use crate::checks::RegisteredCheck;
 use crate::decl::{CorpusType, Flaw, Output, Perturbation, Project, Property, Type};
 use crate::inputs::{check_inputs, check_product_inputs};
@@ -464,7 +464,9 @@ impl Registrations {
                 c.name
             ));
         }
-        if c.corpus == CHECKS_DIR {
+        // The corpus follows the naming rule, as a Name does, so one
+        // valid_corpus_dir refuses is the reserved one.
+        if !c.corpus.is_empty() && !valid_corpus_dir(&c.corpus) {
             refuse(&format!(
                 "the suite {} names the corpus {}, a name reserved for the findings of corpus checks. Name another directory.",
                 c.name, c.corpus
@@ -538,7 +540,9 @@ impl Registrations {
     }
 
     fn check_test_name(&self, kind: &str, name: &str, what: &str) {
-        if name == VARIANT || name == PERTURBATION {
+        // The name follows the naming rule, as a Name does, so a name
+        // valid_test_name refuses is one of those.
+        if !valid_test_name(name) {
             refuse(&format!(
                 "the {kind} name {name} is reserved: an input's subtests name its variants variant/<name> and perturbation/<name>. Rename the {kind}."
             ));
@@ -588,7 +592,9 @@ impl Registrations {
                 refuse_value_of_type(l);
             }
         }
-        if t.dir == CHECKS_DIR {
+        // The directory follows the naming rule, as a Name does, so one
+        // valid_corpus_dir refuses is the reserved one.
+        if !valid_corpus_dir(&t.dir) {
             refuse(&format!(
                 "the corpus type {} declares the directory {}, a name reserved for the findings of corpus checks. Name another directory.",
                 t.go_type, t.dir

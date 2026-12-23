@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/origin_test.go (8359db6).
+// Ported from github.com/sdboyer/hypercase/origin_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::any::Any;
@@ -12,7 +12,7 @@ use jenny::{Files, r#for};
 
 use super::{Origin, RangeFault, base_origin, line_count, made_origin, overlay_origin};
 use crate::FileConverter;
-use crate::archive::{Archive, InputKind, Name, Outcome, Section, VariantInput, View};
+use crate::archive::{Archive, InputId, Name, Outcome, Section, VariantInput, View};
 use crate::decl::{CorpusType, CorpusView, Output, Range, new_corpus};
 use crate::internal::revmap;
 use crate::perturbations::{PlannedVariant, VariantRun};
@@ -330,12 +330,19 @@ impl Staged<'_> {
         .check()
         .unwrap_or_else(|ps| panic!("{name}: the archive has problems: {ps:?}"));
         let b = a.archive().base();
+        // The input whose sections the prefix starts.
+        let id = match prefix {
+            "" => InputId::BASE,
+            "variant/v/" => InputId::variant("v"),
+            "perturbation/t/" => InputId::perturbation("t"),
+            _ => panic!("{name}: no input of the prefix {prefix:?}"),
+        };
         let committed: Option<VariantInput> = a.variants().into_iter().next();
         let from = match kind {
             KIND_BASE => base_origin(b.view()),
             KIND_VARIANT => {
                 let committed = committed.expect("the archive's variant");
-                overlay_origin(b.variant_view(&committed), prefix, &committed.overlay)
+                overlay_origin(b.variant_view(&committed), &id, &committed.overlay)
             }
             KIND_MADE => {
                 let made: BTreeMap<String, Vec<u8>> = self
@@ -343,8 +350,8 @@ impl Staged<'_> {
                     .iter()
                     .map(|(p, d)| (p.clone(), d.as_bytes().to_vec()))
                     .collect();
-                let sections = b.variant_sections(InputKind::Perturbation, "t", &made);
-                made_origin(&made_variant(made, sections), prefix)
+                let sections = b.variant_sections(&id, &made);
+                made_origin(&made_variant(id.clone(), made, sections))
             }
             _ => {
                 let committed = committed.expect("the archive's variant");
@@ -352,7 +359,7 @@ impl Staged<'_> {
                 if !problems.is_empty() {
                     panic!("{name}: the committed inputs give no view: {problems:?}");
                 }
-                overlay_origin(v.expect("a view"), prefix, &committed.overlay)
+                overlay_origin(v.expect("a view"), &id, &committed.overlay)
             }
         };
         let r = Runner {
@@ -364,7 +371,7 @@ impl Staged<'_> {
             name: "origins/x".to_owned(),
             archive: "x".to_owned(),
             path: String::new(),
-            prefix: prefix.to_owned(),
+            id,
             about: Vec::new(),
             gaps_at: String::new(),
             a: Rc::new(a),
@@ -392,12 +399,15 @@ fn section(name: String, data: &[u8]) -> Section {
     }
 }
 
-/// A perturbation t's variant on what the perturbation made, as made_origin
-/// reads it: the made view, and the sections that record it.
-fn made_variant(made: BTreeMap<String, Vec<u8>>, sections: Vec<Section>) -> PlannedVariant {
+/// A perturbation's variant, `id`, on what the perturbation made, as
+/// made_origin reads it: the made view, and the sections that record it.
+fn made_variant(
+    id: InputId,
+    made: BTreeMap<String, Vec<u8>>,
+    sections: Vec<Section>,
+) -> PlannedVariant {
     PlannedVariant {
-        kind: InputKind::Perturbation,
-        name: "t".to_owned(),
+        id,
         about: Vec::new(),
         gaps_at: String::new(),
         flaws: Vec::new(),
@@ -462,7 +472,7 @@ fn test_range_grid() {
         let v = a.variants().remove(0);
         let o = overlay_origin(
             a.archive().base().variant_view(&v),
-            "variant/v/",
+            &InputId::variant("v"),
             &v.overlay,
         );
         let values = [0, 1, 2, n, n + 1];

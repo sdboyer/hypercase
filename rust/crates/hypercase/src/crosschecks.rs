@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/crosschecks.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/crosschecks.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use jenny::quote::quote;
 
-use crate::archive::{NAME_RULE, Name, valid_name};
+use crate::archive::{CaseId, NAME_RULE, Name, valid_name};
 use crate::checks::{Case, CheckOf, RegisteredCheck};
 use crate::internal::crosscheck::{self, STAR, Standing, is_pattern};
 use crate::internal::diff;
@@ -190,16 +190,16 @@ pub(crate) fn evaluate_cross_check(
     own: &[String],
 ) -> Result<Vec<String>, CrossCheckError> {
     // input → test → the case's files
-    let mut files: BTreeMap<String, BTreeMap<&str, &BTreeMap<String, Vec<u8>>>> = BTreeMap::new();
+    let mut files: BTreeMap<CaseId, BTreeMap<&str, &BTreeMap<String, Vec<u8>>>> = BTreeMap::new();
     // the inputs, in the cases' order
-    let mut inputs: Vec<String> = Vec::new();
+    let mut inputs: Vec<CaseId> = Vec::new();
     // the tests that have a case
     let mut known: BTreeSet<String> = BTreeSet::new();
     for c in cases {
         if c.files.is_empty() {
             continue;
         }
-        let input = jenny::fs::join(&[&c.r#type, &c.archive, &c.input]);
+        let input = CaseId::new(&c.r#type, &c.archive, &c.input, "");
         if !files.contains_key(&input) {
             inputs.push(input.clone());
         }
@@ -251,7 +251,7 @@ pub(crate) fn evaluate_cross_check(
             continue;
         }
         // the inputs that some test of the group has a case of
-        let ins: Vec<&String> = inputs
+        let ins: Vec<&CaseId> = inputs
             .iter()
             .filter(|input| g.iter().any(|t| files[*input].contains_key(t.as_str())))
             .collect();
@@ -263,7 +263,10 @@ pub(crate) fn evaluate_cross_check(
             match standing {
                 Standing::Agrees => {
                     agree += 1;
-                    findings.push(format!("{input}#{}", g[0]));
+                    findings.push(
+                        CaseId::new(input.corpus(), input.archive(), input.input(), &g[0])
+                            .to_string(),
+                    );
                 }
                 Standing::Unpaired => {
                     let have: Vec<String> =

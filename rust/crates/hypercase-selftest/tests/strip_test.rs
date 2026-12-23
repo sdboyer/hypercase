@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/strip_test.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/strip_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! Strip's tests run hypercase strip as a person does, from the hypercase
@@ -668,11 +668,11 @@ fn test_strip_root_check_refused_name_strip() {
     });
 }
 
-/// An archive whose name breaks the naming rule, Bad.txtar, runs no case,
-/// and hypercase strip refuses it by its path, so it strips none of its
-/// sections. The root-package check reports that alone, as strip words it,
-/// and names no strip for a section no registry claims in it. Renamed, it
-/// is an archive, and the check names the strip that removes the section.
+/// An archive whose name breaks the naming rule, Bad.txtar, fails the run
+/// before any case runs, and hypercase strip refuses it in the same words,
+/// and removes nothing. The run names no strip for a section no registry
+/// claims in it. Renamed, it is an archive, and the root-package check
+/// names the strip that removes the section.
 #[test]
 fn test_strip_root_check_refused_archive() {
     run("TestStripRootCheckRefusedArchive", || {
@@ -700,7 +700,7 @@ fn test_strip_root_check_refused_archive() {
         let got = s.strip(&["--root", ".", "--test", "nobody"]);
         if got.code != 1 {
             s.error(format!(
-                "hypercase strip --test nobody exited {}, not 1, where only an archive it refuses holds the section:\n{}",
+                "hypercase strip --test nobody exited {}, not 1, where a corpus has an archive it refuses:\n{}",
                 got.code, got.output
             ));
         }
@@ -749,7 +749,7 @@ fn test_strip_failing_converter() {
             insert("in/import/fail", "the generator's error\n", "variant/"),
         );
         let stale = [
-            ("out/import/outcome", "passed\nreads unterminated\n"),
+            ("out/import/outcome", "passed\n"),
             ("via/import/quote/A1", "3\n"),
         ];
         s.settle(&STRIP_MODULE);
@@ -784,7 +784,7 @@ fn test_strip_failing_converter() {
         let r = s.normal("strip-a", &[]);
         s.fails(
             &r,
-            &["out/parse/outcome differs (-golden +got):\n- passed\n- reads malformed\n+ stopped import\n"],
+            &["out/parse/outcome differs (-golden +got):\n- passed\n+ stopped import\n"],
         );
         let r = s.run("b", "strip-b", false, &[]);
         s.fails(
@@ -1008,10 +1008,11 @@ fn test_update_links() {
 /// A registry in a package with no tests, c, records another corpus root,
 /// testdata/export, a corpus's directory of the workspace-root corpus. The
 /// root-package check leaves that directory to that root's check, which no
-/// package runs (#58), so a normal run passes with a symbolic link in place
-/// of an archive there. The update's walk skips no other corpus root, so
-/// the update refuses the link and writes nothing, where it would write the
-/// archive in the link's place.
+/// package runs, but a run refuses a symbolic link in a corpus's directory
+/// it reads, so a normal run fails on one in place of an archive there.
+/// The update's walk skips no other corpus root, so the update refuses the
+/// link too and writes nothing, where it would write the archive in the
+/// link's place.
 #[test]
 fn test_update_link_other_root() {
     run("TestUpdateLinkOtherRoot", || {
@@ -1040,7 +1041,10 @@ fn test_update_link_other_root() {
             return;
         }
         let r = s.normal("strip-a", &[]);
-        s.passes(&r);
+        s.fails(
+            &r,
+            &[&format!("testdata/ holds no symbolic links: {PRICES} is one.\nRemove it, or replace it with a copy of what it names, if it names anything.")],
+        );
         let r = s.update("strip-a", &[]);
         s.fails(
             &r,
@@ -1158,6 +1162,45 @@ fn test_update_unread_testdata() {
         );
         std::fs::remove_dir(&locked)
             .unwrap_or_else(|e| panic!("removing {}: {e}", locked.display()));
+        s.unchanged(&before);
+        s.done();
+    });
+}
+
+/// A Cargo.toml with a workspace table in a corpus's directory makes the
+/// directory a nested workspace's root to the walk the root-package check,
+/// hypercase strip and the update share, which skips it. It is no archive,
+/// so a run fails on it before any case runs, a normal run and an update,
+/// which writes nothing, and the check and strip refuse it as the run does.
+/// Go: TestGoModInCorpusDir, whose go.mod makes a nested module.
+#[test]
+fn test_go_mod_in_corpus_dir() {
+    run("TestGoModInCorpusDir", || {
+        let mut s = sandbox("TestGoModInCorpusDir", "strip");
+        s.settle(&STRIP_MODULE);
+        s.write(
+            "testdata/export/Cargo.toml",
+            b"[workspace]\n",
+            "a Cargo.toml in a corpus's directory",
+        );
+        let want = "testdata/export/Cargo.toml is no archive a run reads: an archive's file name ends in .txtar, and Cargo.toml doesn't.\nIf it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.";
+        let r = s.normal("strip-a", &[]);
+        s.fails(&r, &[want]);
+        let before = s.snapshot();
+        let r = s.update("strip-a", &[]);
+        s.fails(&r, &[want]);
+        s.unchanged(&before);
+        let r = s.strip(&[]);
+        if r.code != 1 {
+            s.error(format!(
+                "hypercase strip exited {}, not 1, with a Cargo.toml in a corpus's directory:\n{}",
+                r.code, r.output
+            ));
+        }
+        s.contains(
+            &r,
+            &["hypercase strip: testdata/export/Cargo.toml is no archive a run reads: an archive's file name ends in .txtar, and Cargo.toml doesn't. Nothing was removed."],
+        );
         s.unchanged(&before);
         s.done();
     });

@@ -18,7 +18,7 @@ error.txt
 -- out/import/outcome --
 passed
 codes C103
-reads out-of-range stray-quote unterminated
+reads out-of-range
 -- out/parse/outcome --
 stopped import
 -- out/resolve/outcome --

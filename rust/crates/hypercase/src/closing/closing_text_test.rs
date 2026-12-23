@@ -1,11 +1,11 @@
-// Ported from github.com/sdboyer/hypercase/closing_text_test.go (8359db6).
+// Ported from github.com/sdboyer/hypercase/closing_text_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::{Claims, Closing, FATE_BROKEN, FATE_RUNS, FATE_VERBS, Note, NoteKind, Staging};
-use crate::archive::{self, Archive};
+use crate::archive::{self, Archive, InputId};
 use crate::perturbations::Perturbation;
 use crate::run::{AnInput, RAN_FILES, Runner, call};
 use crate::suite::{Test, Ty};
@@ -74,7 +74,7 @@ impl TextStaging {
                 name: "corpus/twice/perturbation/tr".to_owned(),
                 archive: String::new(),
                 path: String::new(),
-                prefix: "perturbation/tr/".to_owned(),
+                id: InputId::perturbation("tr"),
                 about: Vec::new(),
                 gaps_at: String::new(),
                 a: Rc::new(no_archive()),

@@ -1,12 +1,12 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/inputs.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/internal/report/inputs.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::FileChange;
 use super::html::lines;
-use super::load::{ArchiveKey, CaseAt, CaseKey, InputKey, Kind, Snapshot, case_map_of, cut};
-use crate::archive::{self, IN, InputKind, VIA};
+use super::load::{ArchiveKey, CaseAt, CaseKey, InputKey, Snapshot, case_map_of};
+use crate::archive::{self, IN, InputId, InputKind, VIA};
 use crate::internal::{diff, registry, revmap};
 
 #[cfg(test)]
@@ -403,31 +403,25 @@ impl Snapshot {
     /// the cases past it run on what the converter makes now; and in the
     /// own inputs of a perturbation's variant that no registry owns, which
     /// no update writes. `c` is the case's input. The section is named by
-    /// its bytes, which are read as UTF-8: a section that isn't is no
-    /// archive's, and its note is shown nowhere. Go: snapshot.note.
+    /// its bytes, which are read as UTF-8: a section that isn't, or whose
+    /// name breaks the grammar, is no archive's, and its note is shown
+    /// nowhere. Go: snapshot.note.
     pub(super) fn note(&self, c: &InputKey, section: &[u8]) -> String {
-        let section = String::from_utf8_lossy(section);
-        let (input, rest) = archive::split_input(&section);
-        let (top, below) = cut(rest, "/");
-        if top == VIA {
-            let (converter, _) = cut(below, "/");
-            let mut k = InputKey {
-                corpus: c.corpus.clone(),
-                archive: c.archive.clone(),
-                kind: Kind::Base,
-                name: String::new(),
-            };
-            match input {
-                Some((InputKind::Variant, name)) => {
-                    (k.kind, k.name) = (Kind::Variant, name.to_owned())
-                }
-                Some((InputKind::Perturbation, name)) => {
-                    (k.kind, k.name) = (Kind::Perturbation, name.to_owned())
-                }
-                None => {}
-            }
+        let Some(m) = std::str::from_utf8(section)
+            .ok()
+            .and_then(|s| archive::parse_member(s).ok())
+        else {
+            return String::new();
+        };
+        let input = m.input();
+        if m.top() == VIA {
+            let converter = m.test();
             let ck = CaseKey {
-                c: k,
+                c: InputKey {
+                    corpus: c.corpus.clone(),
+                    archive: c.archive.clone(),
+                    input: input.clone(),
+                },
                 test: converter.to_owned(),
             };
             if self.gaps.contains_key(&ck) && self.cases.contains_key(&ck) {
@@ -435,17 +429,18 @@ impl Snapshot {
                     "The case of {converter} that makes these lines has committed files, and a gap marks it, so they stay as committed while the cases past it run on what {converter} makes now, and they may not be the lines this case read."
                 );
             }
-        } else if let Some((InputKind::Perturbation, name)) = input
-            && top == IN
+        } else if m.top() == IN
+            && input.kind() == Some(InputKind::Perturbation)
             && !self
                 .owned
                 .get(&c.corpus)
-                .and_then(|o| o.get(name))
+                .and_then(|o| o.get(input.name()))
                 .copied()
                 .unwrap_or(false)
         {
             return format!(
-                "No registry owns the perturbation {name}, so no update writes its variant's own inputs, and these may not be the lines the case read."
+                "No registry owns the perturbation {}, so no update writes its variant's own inputs, and these may not be the lines the case read.",
+                input.name()
             );
         }
         String::new()
@@ -465,7 +460,7 @@ impl Snapshot {
         };
         let mut files: Vec<String> = c.files.keys().cloned().collect();
         for f in c.product.keys() {
-            files.push(format!("{VIA}/{}/{f}", k.test));
+            files.push(InputId::BASE.via(&k.test, f).to_string());
         }
         let patterns: Vec<&str> = test.outputs.iter().map(|o| o.pattern.as_str()).collect();
         for f in &files {

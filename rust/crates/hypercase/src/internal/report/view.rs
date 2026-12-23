@@ -1,16 +1,18 @@
-// Ported from github.com/sdboyer/hypercase/internal/report/view.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/report/view.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::links::{Linker, Text};
 use super::load::{
-    CaseKey, Found, InputKey, Kind, Revision, Snapshot, SubFs, UnreadRegistry, load,
-    read_registries, unread_base,
+    CaseKey, Found, InputKey, RefusedEntry, Revision, Snapshot, SubFs, UnreadRegistry, load,
+    read_registries, unlisted_base, unread_base,
 };
 use super::report::{Located, corpus_root, locate};
 use super::{Problem, Rev, bad_range};
-use crate::archive::{FAILED, OUTCOME_FILE, PANICKED, PASSED, SKIPPED, STATES, STOPPED, Section};
+use crate::archive::{
+    FAILED, InputId, InputKind, OUTCOME_FILE, PANICKED, PASSED, SKIPPED, STATES, STOPPED, Section,
+};
 use crate::internal::gitfs::{Repo, Tree, WorkTree, work_tree};
 use crate::internal::registry::{self, Converter, RAW_INPUT, Suite};
 use crate::internal::{base64, crosscheck, revmap, utf8, view};
@@ -83,7 +85,10 @@ impl RevTree {
 /// every registry of the corpus root before it reads anything else, and
 /// refuses one of a format it doesn't read at the revision shown. At the
 /// base, it reads nothing else, and the model has no changes, and a problem
-/// that says why, as a report says it. Go: BuildView.
+/// that says why, as a report says it. So it is for a corpus's directory
+/// with an entry that is no input, as
+/// [`walk::inputs`](crate::internal::walk::inputs) refuses it, which fails
+/// the view at the revision shown. Go: BuildView.
 pub fn build_view(opts: &ViewOptions) -> Result<view::Model, jenny::Error> {
     let repo = Repo::open(&opts.dir, opts.env.as_deref())?;
     // Go defers the repository's Close, and drops its error.
@@ -165,15 +170,40 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
         head = 0;
     }
     let mut snaps = Vec::new();
+    let mut refused: Option<RefusedEntry> = None;
     for i in 0..revs.len() {
-        snaps.push(load(
+        match load(
             VIEW_COMMAND,
             head > 0,
             &revs[i],
             trees[i].revision(),
             &locs[i],
             &regs[i],
-        )?);
+        ) {
+            Ok(s) => snaps.push(s),
+            Err(err) if i < head && err.find::<RefusedEntry>().is_some() => {
+                refused = err.find::<RefusedEntry>().cloned();
+                break;
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    if refused.is_some() {
+        // A base whose corpus has an entry that is no input is left
+        // unread too, and the revision is read as one compared with none.
+        revs.drain(..head);
+        trees.drain(..head);
+        regs.drain(..head);
+        locs.drain(..head);
+        head = 0;
+        snaps = vec![load(
+            VIEW_COMMAND,
+            false,
+            &revs[0],
+            trees[0].revision(),
+            &locs[0],
+            &regs[0],
+        )?];
     }
     // Each revision's subject, which the loader doesn't read.
     let mut subjects = vec![String::new(); revs.len()];
@@ -197,6 +227,15 @@ fn build_view_in(repo: &Repo, opts: &ViewOptions) -> Result<view::Model, jenny::
             view::Problem {
                 r#where: unread.path.clone(),
                 msg: unread_base(VIEW_COMMAND, unread, &base, &rev),
+                ..view::Problem::default()
+            },
+        );
+    } else if let Some(refused) = &refused {
+        m.problems.insert(
+            0,
+            view::Problem {
+                r#where: refused.err.path.clone(),
+                msg: unlisted_base(VIEW_COMMAND, refused, &rev),
                 ..view::Problem::default()
             },
         );
@@ -667,7 +706,7 @@ fn view_tests(
         c.outputs = outputs(&l.outputs);
         c.product_files = outputs(&l.product_files);
         if c.file {
-            c.product_dir = format!("via/{}/", l.name);
+            c.product_dir = InputId::BASE.via_dir(&l.name);
         }
         tests.insert(n.to_owned(), c);
     }
@@ -883,7 +922,7 @@ pub(super) fn misplaced_gaps(s: &Snapshot) -> Vec<Problem> {
                 "the line marks {} under {}, and {why}, so the case ran nothing. A gap marks a case whose test fails, so the run refuses this one.",
                 ck.c, ck.test
             ),
-            case: format!("{}#{}", ck.c, ck.test),
+            case: ck.id().to_string(),
             ..Problem::default()
         });
     }
@@ -910,17 +949,18 @@ fn view_row(
             archive: k.archive.clone(),
         })
         .unwrap_or(&no_sections);
+    let kind = match k.input.kind() {
+        None => view::BASE,
+        Some(InputKind::Variant) => view::HAND_VARIANT,
+        Some(InputKind::Perturbation) => view::PERTURBATION_VARIANT,
+    };
     let mut row = view::Row {
         input: k.to_string(),
+        id: k.id(),
         archive: ca.path.clone(),
-        prefix: k.prefix(),
-        kind: match k.kind {
-            Kind::Base => view::BASE,
-            Kind::Variant => view::HAND_VARIANT,
-            Kind::Perturbation => view::PERTURBATION_VARIANT,
-        }
-        .to_owned(),
-        name: k.name.clone(),
+        prefix: k.input.prefix(),
+        kind: kind.to_owned(),
+        name: k.input.name().to_owned(),
         description: text(&ca.description),
         ..view::Row::default()
     };
@@ -1012,12 +1052,7 @@ fn view_row(
 fn view_archives(s: &Snapshot) -> Vec<view::Archive> {
     let mut out = Vec::new();
     for (k, a) in &s.archives {
-        let base = InputKey {
-            corpus: k.corpus.clone(),
-            archive: k.archive.clone(),
-            kind: Kind::Base,
-            name: String::new(),
-        };
+        let base = InputKey::base(&k.corpus, &k.archive);
         let dropped = s.dropped.get(k);
         let mut va = view::Archive {
             path: s.inputs[&base].path.clone(),

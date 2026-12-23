@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/main.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/main.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 //! `hypercase`, hypercase's command line.
@@ -106,6 +106,16 @@
 //! and so does one of a newer format that names no corpus root, which may
 //! be another corpus root's.
 //!
+//! report reads the archives of each corpus the registries declare as a run
+//! lists the corpus's directory. It passes over an entry whose name the Go
+//! toolchain ignores, one starting with `.` or `_`, but a temp file a write
+//! left, and every other entry must be an archive: a regular file
+//! `<name>.txtar`, whose name follows the naming rule. Any other entry fails
+//! the report at `<b>`, saying what the entry is, then the fix. At `<a>`,
+//! which can't be changed, such an entry leaves the rest of `<a>` unread,
+//! and report says so in every format, in the changes' place, saying what
+//! the entry is: it shows no change, only the corpus at `<b>`, and exits 0.
+//!
 //! report's `--root` names the corpus root, relative to the current
 //! directory and inside the repository; it refuses an absolute path.
 //! Without `--root`, the corpus root is the one the registry of the package
@@ -122,18 +132,27 @@
 //! telling them from hand-written ones by name alone, and leaves every
 //! hand-written section's bytes as they were. A person runs it, never an
 //! update; the update that follows writes the sections again from the inputs
-//! and the code. The archives are the `*.txtar` files directly in the
-//! directories directly under the corpus root's `testdata/`. Nothing under
-//! `testdata/` that strip reaches, `testdata/` itself included, is a symbolic
-//! link: a run reads through one, where strip, the root-package check and the
-//! report don't, so strip refuses one. It doesn't reach into a nested workspace
-//! or another corpus root. With no flags it strips every archive, and removes
-//! the registries that record the corpus root and the findings files in their
-//! packages' `testdata/checks/`. It keeps a package's registry while a findings
-//! file of the package is left, so that strip run again finds it, and every
-//! registry while it leaves a `*.txtar` file as it was, for a problem of form,
-//! a failed write or a place that is no archive's, so that strip run again
-//! reads the registries as this run did.
+//! and the code. The archives are the inputs of each corpus the registries
+//! that record the corpus root declare, as a run lists the corpus's
+//! directory, and every other `*.txtar` file under the corpus root's
+//! `testdata/`, as the root-package check finds them: directly in
+//! `testdata/`, or in a directory of no declared corpus, at any depth, but
+//! not inside a nested workspace or another corpus root. In a corpus's
+//! directory, an entry whose name the Go toolchain ignores, one starting
+//! with `.` or `_`, is passed over, but a temp file a write left, and every
+//! other entry must be an archive, a regular file `<name>.txtar` whose name
+//! follows the naming rule, so strip lists a corpus's directory whole, and a
+//! nested workspace's `Cargo.toml` there fails it. Nothing under `testdata/`
+//! that strip reaches, `testdata/` itself included, is a symbolic link:
+//! strip refuses one, as the root-package check does, and as a run and the
+//! report do in each corpus they read. With no flags it strips every
+//! archive, and removes the registries that record the corpus root and the
+//! findings files in their packages' `testdata/checks/`. It keeps a
+//! package's registry while a findings file of the package is left, so that
+//! strip run again finds it, and every registry while it leaves a `*.txtar`
+//! file as it was, for a problem of form, a failed write or a place that is
+//! no archive's, so that strip run again reads the registries as this run
+//! did.
 //!
 //! `--test` limits it to a test's sections, at every level, and
 //! `--perturbation` to those under a perturbation's variant,
@@ -158,14 +177,15 @@
 //! no `testdata/`; when a registry under the workspace can't be read, or the
 //! registries that record the corpus root record different update variables;
 //! when reading the corpus root's `testdata/` fails, or `testdata/`, or
-//! anything strip reaches under it, is a symbolic link; and when no archive
-//! that strip strips has a section `--test` or `--perturbation` selects,
-//! counting the sections of a case a gap marks, which it leaves. It
-//! exits 1 too when it left an archive or a file in place for a problem, a
-//! failed write or removal included. It exits 2 for a usage error: a flag
-//! given twice, an unknown flag, a flag without its value, a value its type
-//! refuses, an argument, an empty `--root`, or an empty or ill-formed
-//! `--test` or `--perturbation`.
+//! anything strip reaches under it, is a symbolic link; when a corpus's
+//! directory has an entry that is no archive, or a temp file a write left;
+//! and when no archive that strip strips has a section `--test` or
+//! `--perturbation` selects, counting the sections of a case a gap marks,
+//! which it leaves. It exits 1 too when it left an archive or a file in
+//! place for a problem, a failed write or removal included. It exits 2 for
+//! a usage error: a flag given twice, an unknown flag, a flag without its
+//! value, a value its type refuses, an argument, an empty `--root`, or an
+//! empty or ill-formed `--test` or `--perturbation`.
 //!
 //! strip's `--root` names the corpus root, relative to the current directory,
 //! or by an absolute path. Without `--root`, the corpus root is the one the

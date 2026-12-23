@@ -10,7 +10,7 @@ error.txt
   in/sheet/A1:1-1
 -- out/calc/outcome --
 passed
-reads circular dangling malformed
+reads dangling
 -- out/evaluate/error.txt --
 A1: B1 doesn't exist
 -- out/evaluate/inputs --
@@ -18,7 +18,7 @@ error.txt
   in/sheet/A1:1-1
 -- out/evaluate/outcome --
 passed
-reads circular dangling malformed
+reads dangling
 -- out/format/formulas.txt --
 A1 =B1 + 1
 -- out/format/inputs --
@@ -26,4 +26,3 @@ formulas.txt
   in/sheet/A1
 -- out/format/outcome --
 passed
-reads malformed

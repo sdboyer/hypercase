@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/view/hypercase_test.go (47c280d9).
+// Ported from github.com/sdboyer/hypercase/internal/view/hypercase_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,6 +15,7 @@ use super::super::{
     Segment, Stated, Test, Text, Type, Variant, compare, new_matrix, plain_text,
 };
 use super::merge_key;
+use crate::archive::{CaseId, InputId, parse_case_id};
 use crate::internal::registry::RAW_INPUT;
 use crate::internal::{base64, json};
 
@@ -24,6 +25,12 @@ pub(crate) const DIVIDE_A: &str = "testdata/sheet/divide.txtar";
 pub(crate) const LOOP_A: &str = "testdata/sheet/loop.txtar";
 pub(crate) const EMPTY_A: &str = "testdata/sheet/empty.txtar";
 pub(crate) const WIDE_A: &str = "testdata/grid/wide.txtar";
+
+/// The address an input's name writes out, as a row's id gives it in a
+/// model the loader builds, for a model a test writes by hand. Go: address.
+pub(crate) fn address(input: &str) -> CaseId {
+    parse_case_id(input).unwrap_or_else(|err| panic!("{input}: {err}"))
+}
 
 /// Strings, as a list.
 pub(crate) fn strs(s: &[&str]) -> Vec<String> {
@@ -122,6 +129,7 @@ pub(crate) fn row(
 ) -> Row {
     Row {
         input: input.to_owned(),
+        id: address(input),
         archive: archive.to_owned(),
         prefix: prefix.to_owned(),
         kind: kind.to_owned(),
@@ -865,6 +873,102 @@ fn test_new_matrix_no_paths() {
     );
 }
 
+/// Go: TestNewMatrixReadsIDs. The view takes an input's corpus, archive
+/// and variant from the address the loader gives its row, as its id, and
+/// parses no name it is given. So a row whose name the address grammar
+/// refuses, by a model written by hand, still gives its input, its
+/// variant, its case's address and its perturbation's missing variant,
+/// each by its id.
+#[test]
+fn test_new_matrix_reads_ids() {
+    const A: &str = "testdata/Sheet/x.txtar";
+    let at = |id: InputId| CaseId::new("Sheet", "x", &id, "");
+    let calc = Case {
+        test: "calc".to_owned(),
+        present: true,
+        outcome: "passed".to_owned(),
+        state: "passed".to_owned(),
+        ..Case::default()
+    };
+    let mut m = Model {
+        types: vec![Type {
+            id: "Sheet".to_owned(),
+            corpus: "Sheet".to_owned(),
+            ..Type::default()
+        }],
+        tests: vec![suite("calc", "Sheet", &["Sheet"], vec![path("Sheet", &[])])],
+        corpora: vec![Corpus {
+            name: "Sheet".to_owned(),
+            r#type: "Sheet".to_owned(),
+            perturbations: vec![Perturbation {
+                name: "looped".to_owned(),
+                owner: "sheets".to_owned(),
+                ..Perturbation::default()
+            }],
+            tests: strs(&["calc"]),
+            description: Text::default(),
+            rows: vec![
+                Row {
+                    input: "Sheet/x".to_owned(),
+                    id: at(InputId::BASE),
+                    archive: A.to_owned(),
+                    kind: BASE.to_owned(),
+                    cases: vec![calc.clone()],
+                    ..Row::default()
+                },
+                Row {
+                    input: "Sheet/x/variant/v".to_owned(),
+                    id: at(InputId::variant("v")),
+                    archive: A.to_owned(),
+                    prefix: "variant/v/".to_owned(),
+                    kind: HAND_VARIANT.to_owned(),
+                    name: "v".to_owned(),
+                    cases: vec![calc],
+                    ..Row::default()
+                },
+            ],
+        }],
+        archives: vec![Archive {
+            path: A.to_owned(),
+            sections: vec![
+                Section {
+                    name: "in/sheet/A1".to_owned(),
+                    data: "1\n".to_owned(),
+                    ..Section::default()
+                },
+                Section {
+                    name: "variant/v/in/sheet/A1".to_owned(),
+                    data: "2\n".to_owned(),
+                    ..Section::default()
+                },
+            ],
+            ..Archive::default()
+        }],
+        ..Model::default()
+    };
+    m.add_stages();
+    let input = input(&new_matrix(&m), A);
+    let got: Vec<String> = input
+        .variants
+        .iter()
+        .map(|v| format!("{} {}", v.input, v.id))
+        .collect();
+    let want = strs(&[
+        "Sheet/x ",
+        "Sheet/x/variant/v variant/v",
+        "Sheet/x/perturbation/looped perturbation/looped",
+    ]);
+    assert_eq!(
+        (input.name.as_str(), input.address.as_str(), got),
+        ("x", "Sheet/x", want),
+        "the input's name, address and variants"
+    );
+    assert_eq!(
+        m.corpora[0].rows[1].cases[0].address, "Sheet/x/variant/v#calc",
+        "the variant's case's address"
+    );
+}
+
 /// An input file of a path and a section.
 fn file(path: &str, section: &str) -> InputFile {
     InputFile {
@@ -890,6 +994,7 @@ fn test_new_matrix_variants() {
     let variant =
         |input: &str, kind: &str, name: &str, files: Vec<InputFile>, deleted: &[&str]| Variant {
             input: input.to_owned(),
+            case_id: address(input),
             id: if name.is_empty() {
                 String::new()
             } else {

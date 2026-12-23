@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/internal/registry/registry.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/internal/registry/registry.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -9,7 +9,7 @@ use jenny::fs::Fs;
 use jenny::quote::quote;
 use serde::{Deserialize, Serialize};
 
-use crate::archive::valid_name;
+use crate::archive::{CHECKS_DIR, NAME_RULE, valid_corpus_dir, valid_name};
 use crate::internal::crosscheck;
 use crate::internal::json::{self, Encoder};
 use crate::internal::osfs;
@@ -401,7 +401,9 @@ pub fn variant_flaws(
 /// fails on each registry that makes them disagree. `hypercase strip` and
 /// the root-package check both read the registries through it, so that the
 /// check's advice on a known gap's `via/` is what strip does.
-pub fn file_converters(regs: &[Registry]) -> BTreeMap<String, BTreeMap<String, bool>> {
+pub fn file_converters<'a>(
+    regs: impl IntoIterator<Item = &'a Registry>,
+) -> BTreeMap<String, BTreeMap<String, bool>> {
     let mut converters: BTreeMap<String, BTreeMap<String, bool>> = BTreeMap::new();
     let mut test = |name: &str, file: bool, corpora: &[String]| {
         for c in corpora {
@@ -590,7 +592,8 @@ fn named_root(s: &str) -> Result<CorpusRoot, jenny::Error> {
 /// Parses a registry. One of another format version is a [`FormatError`].
 /// So that every reader of today's registries reads the tests and paths
 /// the update writes, it refuses one the update couldn't have written: it
-/// lists each suite and converter under a name of its own, a test runs over
+/// lists each suite and converter under a name of its own, each corpus's
+/// directory it names is one registration admits, and a test runs over
 /// each of its corpora once, and its paths are one from each, in their
 /// order, and name only converters the registry lists, each once, never the
 /// test itself, and none for a suite over the raw input view; each output
@@ -647,6 +650,10 @@ const PARSE_CHECKS: &[ParseCheck] = &[
     ParseCheck {
         check: check_names,
         name: "check_names",
+    },
+    ParseCheck {
+        check: check_corpus_dirs,
+        name: "check_corpus_dirs",
     },
     ParseCheck {
         check: check_corpora,
@@ -785,6 +792,50 @@ fn check_names(r: &Registry) -> Result<(), jenny::Error> {
                     "the registry lists a suite and a converter named {name}, where each suite and converter a package registers, owned or used, has a name of its own"
                 )));
             }
+        }
+    }
+    Ok(())
+}
+
+/// The first corpus's directory the registry names, as a corpus type's or
+/// among the corpora of a test or a predicate, that registration refuses,
+/// by [`valid_corpus_dir`]. A tool takes each as the start of an input's
+/// address, which no other name can be. Go: checkCorpusDirs.
+fn check_corpus_dirs(r: &Registry) -> Result<(), jenny::Error> {
+    let refused = |what: String, dir: &str| {
+        jenny::Error::new(format!(
+            "{what} {}, where a corpus's directory has a name that follows the naming rule, {NAME_RULE}, other than {CHECKS_DIR}, the directory of corpus checks' findings",
+            quote(dir)
+        ))
+    };
+    for t in &r.types {
+        if !valid_corpus_dir(&t.dir) {
+            return Err(refused(
+                format!("the corpus type {} declares the directory", t.go_type),
+                &t.dir,
+            ));
+        }
+    }
+    let check = |kind: &str, name: &str, corpora: &[String]| -> Result<(), jenny::Error> {
+        for c in corpora {
+            if !valid_corpus_dir(c) {
+                return Err(refused(
+                    format!("the {kind} {name} runs over the corpus"),
+                    c,
+                ));
+            }
+        }
+        Ok(())
+    };
+    for s in &r.suites {
+        check("suite", &s.name, &s.corpora)?;
+    }
+    for l in &r.converters {
+        check("converter", &l.name, &l.corpora)?;
+    }
+    for c in r.checks.as_deref().unwrap_or_default() {
+        if let Some(p) = c.hypothesis.as_ref().and_then(|h| h.predicate.as_ref()) {
+            check("predicate of the hypothesis", &c.name, &p.corpora)?;
         }
     }
     Ok(())

@@ -476,7 +476,7 @@ fn test_known_gap_inputs() {
                     "out/echo/inputs",
                     "values.txt\n  in/do/out/values.txt:1-1\n",
                 ),
-                ("out/echo/outcome", "failed\nreads circular dangling\n"),
+                ("out/echo/outcome", "failed\nreads circular\n"),
             ],
             &[],
         );

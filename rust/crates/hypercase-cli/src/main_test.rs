@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/main_test.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/main_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 //
 // Go's tests of the command call its run function in the package, as these
@@ -136,12 +136,11 @@ pub(crate) fn mapped(data: &str) -> String {
         cases.entry(dir).or_default()
     }
     for s in archive::parse(data.as_bytes()).sections {
-        let (input, rest) = archive::split_input(&s.name);
-        let prefix = match input {
-            Some((_, "")) => continue, // a section no input has
-            Some((kind, name)) => format!("{}/{name}/", kind.as_str()),
-            None => String::new(),
-        };
+        let (id, rest) = archive::split_input(&s.name);
+        if !id.is_base() && id.name().is_empty() {
+            continue; // a section no input has
+        }
+        let prefix = id.prefix();
         let (top, below) = rest.split_once('/').unwrap_or((rest, ""));
         let (test, file) = below.split_once('/').unwrap_or((below, ""));
         if test.is_empty() || file.is_empty() {

@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/inputs.go (38d7609).
+// Ported from github.com/sdboyer/hypercase/inputs.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use jenny::fs::{Fs, valid_path};
 use jenny::quote::quote;
 
-use crate::archive::{IN, View};
+use crate::archive::{IN, InputId, View, parse_member};
 use crate::closing::{Closing, NoteKind, Notes};
 use crate::decl::{Inputs, Output, Range};
 use crate::harness::NodeRun;
@@ -153,26 +153,33 @@ impl Runner {
     }
 }
 
-/// Where the files of a case's input view are committed: each in `dir`,
-/// less those the input lays over its base, in `over`. Go: origin.
+/// Where the files of a case's input view are committed: each in the
+/// sections of `files`, less those the input lays over its base, in those
+/// of `over`. Go: origin.
 pub(crate) struct Origin {
     pub(crate) view: View,
-    /// The section prefix of the view's files: the base's in/, or a bytes
-    /// converter's product's via/<converter>/ after the case's prefix.
-    pub(crate) dir: String,
-    /// The section prefix of the files the case lays over its base: its
-    /// own in/.
-    pub(crate) over: String,
+    /// The input whose sections commit the view's files but a variant's
+    /// own: the base, under its in/, or, past a file converter, the input
+    /// whose `via/<converter>/` commits the product, `converter` naming the
+    /// converter.
+    pub(crate) files: InputId,
+    pub(crate) converter: Option<String>,
+    /// The variant whose own in/ sections commit its own files, and `own`
+    /// the paths of those files.
+    pub(crate) over: InputId,
     pub(crate) own: HashSet<String>,
 }
 
 impl Origin {
-    /// The section the archive commits the view's file `p` in.
+    /// The section that commits the view's file `p`.
     pub(crate) fn section(&self, p: &str) -> String {
         if self.own.contains(p) {
-            return format!("{}{p}", self.over);
+            return self.over.r#in(p).to_string();
         }
-        format!("{}{p}", self.dir)
+        match &self.converter {
+            Some(l) => self.files.via(l, p).to_string(),
+            None => self.files.r#in(p).to_string(),
+        }
     }
 }
 
@@ -180,55 +187,66 @@ impl Origin {
 pub(crate) fn base_origin(view: View) -> Origin {
     Origin {
         view,
-        dir: format!("{IN}/"),
-        over: String::new(),
+        files: InputId::BASE,
+        converter: None,
+        over: InputId::BASE,
         own: HashSet::new(),
     }
 }
 
-/// A variant's origin, on its committed inputs: the files it lays over the
-/// base in its own in/, and the rest in the base's.
+/// The origin of the view of the variant `input`, laid over the base: its
+/// own files are the paths of `overlay`. A hand-written variant's are its
+/// in/ sections' paths, a file of the base's bytes among them, and so are
+/// a perturbation's whose inputs a normal run reads. Go: overlayOrigin.
 pub(crate) fn overlay_origin(
     view: View,
-    prefix: &str,
+    input: &InputId,
     overlay: &BTreeMap<String, Vec<u8>>,
 ) -> Origin {
     Origin {
         view,
-        dir: format!("{IN}/"),
-        over: format!("{prefix}{IN}/"),
+        files: InputId::BASE,
+        converter: None,
+        over: input.clone(),
         own: overlay.keys().cloned().collect(),
     }
 }
 
-/// A perturbation's variant's origin, on what the perturbation makes: the files
-/// it records in the variant's own in/, and the rest in the base's.
-pub(crate) fn made_origin(v: &PlannedVariant, prefix: &str) -> Origin {
-    let own_dir = format!("{prefix}{IN}/");
+/// The origin of the view a perturbation makes, which an update stages its
+/// variant on, as do the normal runs of a variant whose archive commits
+/// none of its inputs: its own files are those the sections that record it
+/// commit, the paths whose bytes differ from the base's or that the base
+/// lacks. A file the perturbation makes with the base's bytes is the
+/// base's. Go: madeOrigin.
+pub(crate) fn made_origin(v: &PlannedVariant) -> Origin {
     let own = v
         .sections
         .iter()
-        .filter_map(|s| s.name.strip_prefix(&own_dir).map(str::to_owned))
+        .filter_map(|s| parse_member(&s.name).ok())
+        .filter(|m| m.top() == IN)
+        .map(|m| m.path().to_owned())
         .collect();
     Origin {
         view: View::new(v.made.clone()),
-        dir: format!("{IN}/"),
-        over: own_dir,
+        files: InputId::BASE,
+        converter: None,
+        over: v.id.clone(),
         own,
     }
 }
 
-/// A file converter's product's origin: every file under the converter's
-/// via/.
+/// A file converter's product's origin, in the input `input`: every file
+/// is under its via/. Go: viaOrigin.
 pub(crate) fn via_origin(
     l: &RegisteredConverter,
-    prefix: &str,
+    input: &InputId,
     product: &BTreeMap<String, Vec<u8>>,
 ) -> Origin {
     Origin {
         view: View::new(product.clone()),
-        dir: l.via_dir(prefix),
-        over: String::new(),
+        files: input.clone(),
+        converter: Some(l.name.clone()),
+        over: InputId::BASE,
         own: HashSet::new(),
     }
 }
@@ -404,7 +422,7 @@ impl Runner {
             for p in lr.product.keys() {
                 each.push(Mapped {
                     rel: p.clone(),
-                    section: format!("{}{p}", l.via_dir(&c.prefix)),
+                    section: c.via(l, p),
                     product: true,
                     decl: declaration(&l.product, p),
                 });
@@ -429,7 +447,7 @@ impl Runner {
             };
             if f.product {
                 let l = test.converter.as_ref().expect("a converter's test");
-                m.path = format!("{}{}", l.via_dir(""), f.rel).into_bytes();
+                m.path = InputId::BASE.via(&l.name, &f.rel).to_string().into_bytes();
             }
             let mut ranges = Vec::new();
             let mut says = format!("The Inputs of {}'s output {}", test.name, f.decl.pattern);

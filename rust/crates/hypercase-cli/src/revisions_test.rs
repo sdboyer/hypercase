@@ -1,4 +1,4 @@
-// Ported from github.com/sdboyer/hypercase/cmd/hypercase/revisions_test.go (95db1046).
+// Ported from github.com/sdboyer/hypercase/cmd/hypercase/revisions_test.go (14b8f25f).
 // Copyright Sam Boyer. Licensed under the Apache License, Version 2.0.
 
 use std::collections::BTreeMap;
@@ -397,6 +397,106 @@ fn html_escape(s: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&#34;")
+}
+
+/// Go: TestCorpusEntryRefused, its report halves. An entry of a corpus's
+/// directory that is no input, notes.md beside the archives, fails report
+/// at <b>. At <a>, which can't be changed, report reads nothing more: it
+/// says so in every format, shows no change, only the corpus at <b>, and
+/// exits 0. The view halves wait on the view's command (catch-up part C8).
+#[test]
+fn test_corpus_entry_refused() {
+    let arch = [
+        ("x", "An input.\n-- out/calc/outcome --\npassed\n"),
+        (
+            "y",
+            "Another input.\n-- out/calc/error.txt --\nboom\n-- out/calc/outcome --\nfailed\n",
+        ),
+    ];
+    let mut refused = module(&arch);
+    refused.insert(
+        "testdata/sheet/notes.md".to_owned(),
+        "Notes on the sheets.\n".to_owned(),
+    );
+    let what = |rev: &str| {
+        format!(
+            "testdata/sheet/notes.md at {rev} is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't"
+        )
+    };
+    const FIX: &str = "If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.";
+
+    let g = Repo::new();
+    let c = revisions(&g, &[module(&arch), refused.clone()]);
+    fails(
+        &g,
+        "",
+        1,
+        &["report", &c[0], &c[1]],
+        &[&format!("hypercase report: {}.\n{FIX}\n", what(&c[1]))],
+    );
+
+    let g = Repo::new();
+    let c = revisions(&g, &[refused, module(&arch)]);
+    let says = format!(
+        "{}, so the report shows no change since {}, only the corpus at {}.",
+        what(&c[0]),
+        c[0],
+        c[1]
+    );
+    let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+    let want = format!("{says}\n");
+    assert!(got == want, "the text report is:\n{got}\nwant:\n{want}");
+    let md = ok(&g, "", &["report", "--format", "markdown", &c[0], &c[1]]);
+    // Markdown prose escapes every ASCII punctuation character.
+    let escaped = Regex::new("[[:punct:]]")
+        .expect("a regexp")
+        .replace_all(&says, r"\$0")
+        .into_owned();
+    holds(
+        "the Markdown report",
+        &md,
+        &[
+            &format!("### hypercase report\n\n**1 case fails** · no change shown\n\n{escaped}\n\n"),
+            "- `sheet/y` `calc`: `failed`\n",
+        ],
+    );
+    let page = ok(&g, "", &["report", &c[0], &c[1]]);
+    holds(
+        "the page",
+        &page,
+        &[
+            &format!(r#"<p class="unread">{}</p>"#, html_escape(&says)),
+            r#"<td class="case s-failed fails">"#,
+        ],
+    );
+}
+
+/// Go: TestCorpusDirLink, its report half. A corpus's directory that is a
+/// symbolic link, to a directory of archives elsewhere in the repository,
+/// fails the report at <b>, as the run's listing refuses it, rather than
+/// showing the corpus with no archives. The view's half waits on the
+/// view's command (catch-up part C8).
+#[test]
+fn test_corpus_dir_link() {
+    let g = Repo::new();
+    g.write(&module(&[(
+        "x",
+        "An input.\n-- out/calc/outcome --\npassed\n",
+    )]));
+    let base = g.commit("the workspace");
+    let sheet = format!("{}/testdata/sheet", g.dir);
+    std::fs::rename(&sheet, format!("{}/shared", g.dir)).unwrap_or_else(|err| panic!("{err}"));
+    std::os::unix::fs::symlink("../shared", &sheet).unwrap_or_else(|err| panic!("{err}"));
+    let head = g.commit("the corpus's directory, moved, and a link in its place");
+    fails(
+        &g,
+        "",
+        1,
+        &["report", &base, &head],
+        &[&format!(
+            "hypercase report: testdata/ holds no symbolic links: testdata/sheet at {head} is one.\nRemove it, or replace it with a copy of what it names, if it names anything.\n"
+        )],
+    );
 }
 
 /// Go: TestUnreadBaseOnlyFormat. Only a registry of the corpus root at <a>

@@ -47,7 +47,7 @@ fn test_ladder() {
                 ("out/format/trail.txt", "parse\n"),
                 ("out/evaluate/outcome", "stopped resolve\n"),
                 ("out/parse/inputs", ""),
-                ("out/parse/outcome", "passed\nreads malformed\n"),
+                ("out/parse/outcome", "passed\n"),
             ],
             &["out/evaluate/", "out/parse/"],
         );
@@ -564,7 +564,7 @@ fn test_converter_fatal() {
         s.has_sections(
             fine,
             &[
-                ("out/parse/outcome", "passed\nreads malformed\n"),
+                ("out/parse/outcome", "passed\n"),
                 ("out/format/outcome", "stopped parse\n"),
                 ("out/resolve/outcome", "stopped parse\n"),
             ],
