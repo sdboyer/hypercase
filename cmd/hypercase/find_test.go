@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,7 +78,7 @@ func TestFindNothing(t *testing.T) {
 		t.Errorf("find --code S999 wrote %q, want %q", got, want)
 	}
 	got := ok(t, g, "step11", "find", "--json", "--code", "S999")
-	if want := "{\n  \"root\": \"step11\",\n  \"gaps\": [],\n  \"inputs\": []\n}\n"; got != want {
+	if want := "{\n  \"root\": \"step11\",\n  \"gaps\": [],\n  \"inputs\": [],\n  \"problems\": []\n}\n"; got != want {
 		t.Errorf("find --json --code S999 wrote %q, want %q", got, want)
 	}
 }
@@ -141,10 +142,24 @@ func TestFindUsage(t *testing.T) {
 			t.Errorf("hypercase find %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(tt.args, " "), r.code, r.stdout, diff.Lines([]byte(tt.want), []byte(r.stderr)))
 		}
 	}
-	// Flags end at the first word, so a flag after it is a word too, and
-	// a word that starts with a dash follows --.
-	if got := ok(t, g, "step11", "find", "negative", "--code", "S101"); got != "gaps\n  none\ninputs\n  none\n" {
-		t.Errorf("find negative --code S101 read --code as a flag:\n%s", got)
+	// Flags end at the first word, so find refuses a word after it that
+	// starts with a dash, as a flag would, but after a -- that comes
+	// before the first word. A -- after it is a word too.
+	const dash = "hypercase find: find reads flags only before its first word, and %q, after it, starts with a dash. Give flags before the words, and words that start with a dash after --, as in hypercase find -- -3." + usage
+	for _, tt := range []struct {
+		args []string
+		word string
+	}{
+		{[]string{"negative", "--code", "S101"}, "--code"},
+		{[]string{"S101", "--json"}, "--json"},
+		{[]string{"negative", "-3"}, "-3"},
+		{[]string{"negative", "--", "-3"}, "--"},
+		{[]string{"--code", "S101", "negative", "-"}, "-"},
+	} {
+		want := fmt.Sprintf(dash, tt.word)
+		if r := hypercase(t, g, "step11", append([]string{"find"}, tt.args...)...); r.code != 2 || r.stdout != "" || r.stderr != want {
+			t.Errorf("hypercase find %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(tt.args, " "), r.code, r.stdout, diff.Lines([]byte(want), []byte(r.stderr)))
+		}
 	}
 	if r := hypercase(t, g, "step11", "find", "-3"); r.code != 2 || !strings.HasPrefix(r.stderr, "hypercase find: unknown shorthand flag: '3' in -3\n") {
 		t.Errorf("find -3: exit %d, stderr %q, want the usage error of an unknown flag", r.code, r.stderr)
@@ -152,7 +167,9 @@ func TestFindUsage(t *testing.T) {
 	if got := ok(t, g, "step11", "find", "--", "-quote"); !strings.Contains(got, "\ninputs\n  csv/open-quote: ") {
 		t.Errorf("find -- -quote doesn't find the input open-quote:\n%s", got)
 	}
-	fails(t, g, "step11", 1, []string{"find", "--root", "nope", "negative"}, "hypercase find: no registry records the corpus root step11/nope at the working tree.")
+	// find fails as view does, saying so in view's words, which name the
+	// view: a known gap, hypercase#230.
+	fails(t, g, "step11", 1, []string{"find", "--root", "nope", "negative"}, "hypercase find: no registry records the corpus root step11/nope at the working tree.\nName the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it\n")
 	outside := &gittest.Repo{Dir: t.TempDir()}
 	fails(t, outside, "", 1, []string{"find", "negative"}, "hypercase find: git rev-parse: fatal: not a git repository")
 }
@@ -182,7 +199,8 @@ func TestFirstSentence(t *testing.T) {
 }
 
 // TestWriteFound: each part of the text find writes. A closed and a
-// misplaced gap say so, and a case with no outcome says so. A link whose
+// misplaced gap say so, as does a gap the run fails, and a case with no
+// outcome. The problems come last, each with its place where it has one. A link whose
 // text is its URL shows once. An input's issues come before its flaws, a
 // flaw a perturbation gives or keeps says so, and an input with no
 // description shows its name alone.
@@ -196,6 +214,7 @@ func TestWriteFound(t *testing.T) {
 			{Address: "sheet/closed#calc/go", Outcome: "passed", Gap: "calc fails on closed.", Issues: []view.Segment{}, Closed: true},
 			{Address: "sheet/stopped#calc/go", Outcome: "stopped parse", Gap: "calc fails on stopped.", Issues: []view.Segment{}, Misplaced: true},
 			{Address: "sheet/wide#calc/go", Gap: "calc fails on wide.", Issues: []view.Segment{}},
+			{Address: "sheet/blank#evaluate/go", Outcome: "skipped no formulas", Gap: "evaluate runs on every sheet.", Issues: []view.Segment{}, Fails: true},
 			{Address: "sheet/negative/variant/doubled#parse/go", Outcome: "failed; codes S101", Gap: "Waits on sheets#3, or https://example.com/sheets/issues/4.", Issues: []view.Segment{issue, bare}, Shared: true},
 		},
 		Inputs: []view.FoundInput{
@@ -204,6 +223,10 @@ func TestWriteFound(t *testing.T) {
 				{Test: "parse/go", Outcome: "passed"},
 				{Test: "calc/go"},
 			}},
+		},
+		Problems: []view.Problem{
+			{Where: "testdata/sheet/x.txtar, gaps, line 1", Msg: "the line names nope/go."},
+			{Msg: "a problem of the corpus root."},
 		},
 	}
 	var b strings.Builder
@@ -219,6 +242,8 @@ func TestWriteFound(t *testing.T) {
     calc fails on stopped.
   sheet/wide#calc/go: no outcome
     calc fails on wide.
+  sheet/blank#evaluate/go: skipped no formulas, which the run fails
+    evaluate runs on every sheet.
   sheet/negative/variant/doubled#parse/go: failed; codes S101
     the base's variant/* line: Waits on sheets#3, or https://example.com/sheets/issues/4.
     issue sheets#3: https://example.com/sheets/issues/3
@@ -231,8 +256,35 @@ inputs
     flaws: circular (kept)
     parse/go: passed
     calc/go: no outcome
+problems
+  testdata/sheet/x.txtar, gaps, line 1: the line names nope/go.
+  a problem of the corpus root.
 `
 	if got := b.String(); got != want {
 		t.Errorf("writeFound wrote (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
+	}
+}
+
+// TestFindProblems: find lists the problems the loader found, whatever it
+// is asked, after the items: here, that a gap names a test no registry
+// claims, which find lists as a gap on a case with no outcome.
+func TestFindProblems(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	g.Write(module(map[string]string{"x": "An input.\n-- gaps --\nnope/go The input is valid. Waits on sheets#1.\n-- out/calc/go/outcome --\npassed\n"}))
+	want := `gaps
+  sheet/x#nope/go: no outcome
+    The input is valid. Waits on sheets#1.
+    issue sheets#1: https://example.com/sheets/issues/1
+inputs
+  none
+problems
+  testdata/sheet/x.txtar, gaps, line 1: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.
+`
+	if got := ok(t, g, "", "find", "--issue", "sheets#1"); got != want {
+		t.Errorf("find --issue sheets#1 wrote (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
+	}
+	if got := ok(t, g, "", "find", "--code", "S999"); !strings.HasSuffix(got, "problems\n  testdata/sheet/x.txtar, gaps, line 1: the line names the test nope/go, and no go registry claims a test named nope over testdata/sheet/.\n") {
+		t.Errorf("find --code S999 doesn't list the problem, which no item shows:\n%s", got)
 	}
 }

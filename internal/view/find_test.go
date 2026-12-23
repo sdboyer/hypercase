@@ -19,7 +19,10 @@ import (
 // lists. stray's parse records S101, and its calc no code. closed has a
 // gap on a case whose test passed, a closed gap, stopped one on a case
 // where converting stopped, a misplaced gap, and wide one on a case that
-// doesn't exist. Each of those three links sheets#3.
+// doesn't exist; each of those three links sheets#3. blank's calc says
+// skipped under a test with no probe, which the run fails, and its gap
+// names #12 in plain text, as a project with no issue link patterns
+// writes it. The loader found one problem.
 func findModel() *Model {
 	link := func(n string) Segment {
 		return Segment{Text: "sheets#" + n, URL: "https://example.com/sheets/issues/" + n}
@@ -52,12 +55,16 @@ func findModel() *Model {
 	absent.Address = "sheet/wide#calc/go"
 	doubled := known(kase("sheet/negative/variant/doubled", "parse", "failed; codes S101", "S101"), gap)
 	doubled.Shared = true
+	blank := kase("sheet/blank", "calc", "skipped no formulas")
+	blank.Gap, blank.Fails = Text{{Text: "calc runs on every sheet. Waits on #12."}}, true
 	return &Model{
-		Root: "sheets",
+		Root:     "sheets",
+		Problems: []Problem{{Where: "testdata/sheet/twice.txtar, gaps, line 1", Msg: "a problem the loader found."}},
 		Corpora: []Corpus{{
 			Name: "sheet", Type: "Sheet", Tests: goNames("parse", "calc"),
 			Perturbations: []Perturbation{{Name: "looped", Lang: lang.Go, Description: Text{{Text: "The first cell replaced by a reference to itself, so the sheet has a cycle."}}, Gives: []string{"circular"}, Keeps: []string{}}},
 			Rows: []Row{
+				row("sheet/blank", Base, "A sheet with no cells.", []Stated{}, blank),
 				row("sheet/closed", Base, "A closed gap.", []Stated{}, closed),
 				row("sheet/negative", Base, "A1 is a negative number.", []Stated{},
 					known(kase("sheet/negative", "parse", "failed; codes S101", "S101"), gap),
@@ -126,8 +133,8 @@ func TestFindQueries(t *testing.T) {
 			"input sheet/twice/variant/cycle calc/go", "input sheet/twice/perturbation/looped/go calc/go",
 		}},
 		{"test", Query{Tests: goNames("calc")}, []string{
-			"gap sheet/closed#calc/go", "gap sheet/negative#calc/go", "gap sheet/stopped#calc/go", "gap sheet/wide#calc/go",
-			"input sheet/closed calc/go", "input sheet/negative calc/go", "input sheet/negative/variant/doubled calc/go",
+			"gap sheet/blank#calc/go", "gap sheet/closed#calc/go", "gap sheet/negative#calc/go", "gap sheet/stopped#calc/go", "gap sheet/wide#calc/go",
+			"input sheet/blank calc/go", "input sheet/closed calc/go", "input sheet/negative calc/go", "input sheet/negative/variant/doubled calc/go",
 			"input sheet/stopped calc/go", "input sheet/stray calc/go", "input sheet/twice calc/go",
 			"input sheet/twice/variant/cycle calc/go", "input sheet/twice/perturbation/looped/go calc/go",
 			"input sheet/twice/perturbation/spill/go calc/go", "input sheet/wide calc/go",
@@ -153,8 +160,11 @@ func TestFindQueries(t *testing.T) {
 			"gap sheet/negative/variant/doubled#parse/go", "gap sheet/stopped#calc/go", "gap sheet/wide#calc/go",
 			"input sheet/twice/variant/cycle",
 		}},
-		// A link's text is matched whole, and plain text links nothing.
-		{"issue in plain text", Query{Issues: []string{"sheets#"}}, []string{}},
+		// A text names an issue in so many words too, with no letter or
+		// digit next to it.
+		{"issue in plain text", Query{Issues: []string{"#12"}}, []string{"gap sheet/blank#calc/go"}},
+		{"part of an issue", Query{Issues: []string{"#1"}}, []string{}},
+		{"issue's prefix", Query{Issues: []string{"sheets#"}}, []string{}},
 		{"issue and code", Query{Issues: []string{"sheets#7"}, Codes: []string{"S201"}}, []string{
 			"input sheet/twice/variant/cycle calc/go",
 		}},
@@ -200,7 +210,8 @@ func TestFindQueries(t *testing.T) {
 // TestFindItems: what Find says of each item it finds. A gap's
 // issues are each link of its text once, and its Shared records the base's
 // variant/* line. An input's description is its own, or its
-// perturbation's, and its issues are its description's links.
+// perturbation's, and its issues are its description's links. The model's
+// problems come whatever the query.
 func TestFindItems(t *testing.T) {
 	t.Parallel()
 	link := func(n string) Segment {
@@ -210,9 +221,9 @@ func TestFindItems(t *testing.T) {
 	want := Found{
 		Root: "sheets",
 		Gaps: []FoundGap{
-			{Address: "sheet/negative#parse/go", Input: "sheet/negative", Test: "parse/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}},
-			{Address: "sheet/negative#calc/go", Input: "sheet/negative", Test: "calc/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}},
-			{Address: "sheet/negative/variant/doubled#parse/go", Input: "sheet/negative/variant/doubled", Test: "parse/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}, Shared: true},
+			{Address: "sheet/negative#parse/go", Input: "sheet/negative", Test: "parse/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}, KnownGap: true},
+			{Address: "sheet/negative#calc/go", Input: "sheet/negative", Test: "calc/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}, KnownGap: true},
+			{Address: "sheet/negative/variant/doubled#parse/go", Input: "sheet/negative/variant/doubled", Test: "parse/go", Archive: "testdata/sheet/negative.txtar", Outcome: "failed; codes S101", Codes: []string{"S101"}, Gap: "A negative number is valid. Waits on sheets#3, as sheets#3 says.", Issues: []Segment{link("3")}, Shared: true, KnownGap: true},
 		},
 		Inputs: []FoundInput{
 			{Input: "sheet/negative", Archive: "testdata/sheet/negative.txtar", Kind: Base, Description: "A1 is a negative number.", Issues: []Segment{}, Flaws: []Stated{}, Cases: []FoundCase{
@@ -232,6 +243,7 @@ func TestFindItems(t *testing.T) {
 				{Address: "sheet/twice/perturbation/looped/go#calc/go", Test: "calc/go", Outcome: "passed; codes S201; reads circular", Codes: []string{"S201"}},
 			}},
 		},
+		Problems: []Problem{{Where: "testdata/sheet/twice.txtar, gaps, line 1", Msg: "a problem the loader found."}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Find found\n%+v\nwant\n%+v", got, want)
@@ -253,9 +265,9 @@ func TestFindNoCasesAsked(t *testing.T) {
 	}
 	got := foundOutline(m.Find(Query{}))
 	want := []string{
-		"gap sheet/closed#calc/go", "gap sheet/negative#parse/go", "gap sheet/negative#calc/go",
+		"gap sheet/blank#calc/go", "gap sheet/closed#calc/go", "gap sheet/negative#parse/go", "gap sheet/negative#calc/go",
 		"gap sheet/negative/variant/doubled#parse/go", "gap sheet/stopped#calc/go", "gap sheet/wide#calc/go",
-		"input sheet/closed", "input sheet/negative", "input sheet/negative/variant/doubled", "input sheet/stopped",
+		"input sheet/blank", "input sheet/closed", "input sheet/negative", "input sheet/negative/variant/doubled", "input sheet/stopped",
 		"input sheet/stray", "input sheet/twice", "input sheet/twice/variant/cycle",
 		"input sheet/twice/perturbation/looped/go", "input sheet/twice/perturbation/spill/go", "input sheet/wide",
 	}
@@ -264,25 +276,28 @@ func TestFindNoCasesAsked(t *testing.T) {
 	}
 }
 
-// TestFindGapStates: a gap says whether it is closed or misplaced, and a
-// gap on a case that doesn't exist has no outcome and no codes.
+// TestFindGapStates: a gap says whether it is a known gap, whether the
+// run fails it, and whether it is closed or misplaced, as its case does,
+// and a gap on a case that doesn't exist is none of them, with no outcome
+// and no codes.
 func TestFindGapStates(t *testing.T) {
 	t.Parallel()
-	got := findModel().Find(Query{Tests: goNames("calc"), Words: []string{"waits on sheets#3"}}).Gaps
+	got := findModel().Find(Query{Tests: goNames("calc")}).Gaps
 	type state struct {
-		address, outcome  string
-		codes             []string
-		closed, misplaced bool
+		address, outcome                string
+		codes                           []string
+		known, fails, closed, misplaced bool
 	}
 	var states []state
 	for _, g := range got {
-		states = append(states, state{g.Address, g.Outcome, g.Codes, g.Closed, g.Misplaced})
+		states = append(states, state{g.Address, g.Outcome, g.Codes, g.KnownGap, g.Fails, g.Closed, g.Misplaced})
 	}
 	want := []state{
-		{"sheet/closed#calc/go", "passed", []string{}, true, false},
-		{"sheet/negative#calc/go", "failed; codes S101", []string{"S101"}, false, false},
-		{"sheet/stopped#calc/go", "stopped parse", []string{}, false, true},
-		{"sheet/wide#calc/go", "", []string{}, false, false},
+		{"sheet/blank#calc/go", "skipped no formulas", []string{}, false, true, false, false},
+		{"sheet/closed#calc/go", "passed", []string{}, false, true, true, false},
+		{"sheet/negative#calc/go", "failed; codes S101", []string{"S101"}, true, false, false, false},
+		{"sheet/stopped#calc/go", "stopped parse", []string{}, false, false, false, true},
+		{"sheet/wide#calc/go", "", []string{}, false, false, false, false},
 	}
 	if !reflect.DeepEqual(states, want) {
 		t.Errorf("Find found the gaps\n%+v\nwant\n%+v", states, want)

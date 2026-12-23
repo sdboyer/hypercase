@@ -50,11 +50,12 @@ are stored, not the point.
   failure. It lists the gaps and the inputs that match an error code, an
   issue, a test or words: each gap with its case's outcome, its text and
   the issues the text links to, and each input with the first sentence of
-  its description and the flaws it states. It writes
-  plain text, or, with `--json`, the same for a program. It reads the
-  working tree, and runs no test. A project names it in its agent
-  instructions, with when to run it, such as before filing an issue about
-  a failure or proposing a fix for one.
+  its description and the flaws it states. Then it lists the problems
+  `hypercase view` shows, such as a gap that names a test no package
+  claims. It writes plain text, or, with `--json`, the same for a program.
+  It reads the working tree, and runs no test. A project names it in its
+  agent instructions, with when to run it, such as before filing an issue
+  about a failure or proposing a fix for one.
 - `hypercase report <a> <b>` compares two git revisions of a corpus root,
   and writes what changed, ranked, as one HTML page, or, with
   `--format markdown`, as a comment for a pull or merge request: the state

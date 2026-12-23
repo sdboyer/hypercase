@@ -16,7 +16,9 @@
           "text": "sheets#3",
           "url": "https://example.com/sheets/issues/3"
         }
-      ]
+      ],
+      "knownGap": true,
+      "fails": false
     },
     {
       "address": "sheet/negative#calc/go",
@@ -33,7 +35,9 @@
           "text": "sheets#3",
           "url": "https://example.com/sheets/issues/3"
         }
-      ]
+      ],
+      "knownGap": true,
+      "fails": false
     },
     {
       "address": "sheet/negative/variant/doubled#parse/go",
@@ -51,7 +55,9 @@
           "url": "https://example.com/sheets/issues/3"
         }
       ],
-      "shared": true
+      "shared": true,
+      "knownGap": true,
+      "fails": false
     },
     {
       "address": "sheet/negative/variant/doubled#calc/go",
@@ -69,7 +75,9 @@
           "url": "https://example.com/sheets/issues/3"
         }
       ],
-      "shared": true
+      "shared": true,
+      "knownGap": true,
+      "fails": false
     },
     {
       "address": "sheet/negative/variant/summed#parse/go",
@@ -87,7 +95,9 @@
           "url": "https://example.com/sheets/issues/3"
         }
       ],
-      "shared": true
+      "shared": true,
+      "knownGap": true,
+      "fails": false
     },
     {
       "address": "sheet/negative/variant/summed#calc/go",
@@ -105,7 +115,9 @@
           "url": "https://example.com/sheets/issues/3"
         }
       ],
-      "shared": true
+      "shared": true,
+      "knownGap": true,
+      "fails": false
     },
     {
       "address": "sheet/negative/perturbation/renamed/go#parse/go",
@@ -122,7 +134,9 @@
           "text": "sheets#3",
           "url": "https://example.com/sheets/issues/3"
         }
-      ]
+      ],
+      "knownGap": true,
+      "fails": false
     },
     {
       "address": "sheet/negative/perturbation/renamed/go#calc/go",
@@ -139,7 +153,9 @@
           "text": "sheets#3",
           "url": "https://example.com/sheets/issues/3"
         }
-      ]
+      ],
+      "knownGap": true,
+      "fails": false
     }
   ],
   "inputs": [
@@ -427,5 +443,6 @@
         }
       ]
     }
-  ]
+  ],
+  "problems": []
 }

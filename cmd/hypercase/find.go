@@ -33,7 +33,7 @@ func (fc *findCommand) setup(parent *cobra.Command) {
 	parent.AddCommand(cmd)
 	cmd.Flags().Var(&fc.root, "root", "the corpus root, at `dir` relative to the current directory")
 	cmd.Flags().StringArrayVar(&fc.codes, "code", nil, "find what has a case whose outcome records `code` among its codes; given again, either code")
-	cmd.Flags().StringArrayVar(&fc.issues, "issue", nil, "find the gaps whose text, and the inputs whose description, link to the issue `ref`, by the link's text or URL; given again, either issue")
+	cmd.Flags().StringArrayVar(&fc.issues, "issue", nil, "find the gaps whose text, and the inputs whose description, name the issue `ref`, by a link's text or URL, or in so many words; given again, either issue")
 	cmd.Flags().StringArrayVar(&fc.test, "test", nil, "find what has a case of the test `name/lang`, by its name and the language of the hypercase that ran it; given again, either test")
 	cmd.Flags().VarPF(&fc.asJSON, "json", "", "write what it finds as JSON instead of text").NoOptDefVal = "true"
 }
@@ -61,6 +61,15 @@ func (fc *findCommand) args(cmd *cobra.Command, args []string) error {
 	for _, w := range args {
 		if strings.TrimSpace(w) == "" {
 			return usagef(cmd, "a word to find is empty, or only white space.")
+		}
+	}
+	// find's flags end at its first word, so a flag given after it would
+	// be a word, and find would look for it instead.
+	if cmd.ArgsLenAtDash() != 0 {
+		for _, w := range args {
+			if strings.HasPrefix(w, "-") {
+				return usagef(cmd, "find reads flags only before its first word, and %q, after it, starts with a dash. Give flags before the words, and words that start with a dash after --, as in hypercase find -- -3.", w)
+			}
 		}
 	}
 	if len(fc.codes)+len(fc.issues)+len(fc.test)+len(args) == 0 {
@@ -108,14 +117,16 @@ func writeFoundJSON(w io.Writer, f view.Found) error {
 
 // writeFound writes what find found as plain text: the heading gaps, then
 // the heading inputs, each followed by its items, or by none where it has
-// no item. A gap is a line of its case's address and outcome, or no
-// outcome, marked where it is a closed or a misplaced gap, then a line of
-// its text, which names the base's variant/* line where that is the line,
-// then a line for each issue the text links to. An input is a
-// line of its name and the first sentence of its description, then a line
-// for each issue the description links to, a line of the flaws it states,
-// where it states any, and a line for each of its cases that find matched,
-// with its outcome.
+// no item, then, where there are any, the heading problems, followed by
+// each problem. A gap is a line of its case's address and outcome, or no
+// outcome, marked where it is a closed or a misplaced gap or the run fails
+// it, then a line of its text, which names the base's variant/* line where
+// that is the line, then a line for each issue the text links to. An
+// input is a line of its name and the first sentence of its description,
+// then a line for each issue the description links to, a line of the
+// flaws it states, where it states any, and a line for each of its cases
+// that find matched, with its outcome. A problem is a line of where it is
+// and what it is.
 func writeFound(w io.Writer, f view.Found) error {
 	bw := bufio.NewWriter(w)
 	issues := func(links []view.Segment) {
@@ -138,6 +149,8 @@ func writeFound(w io.Writer, f view.Found) error {
 			line += ", a closed gap"
 		case g.Misplaced:
 			line += ", a misplaced gap"
+		case g.Fails:
+			line += ", which the run fails"
 		}
 		bw.WriteString(line + "\n")
 		gap := g.Gap
@@ -171,6 +184,16 @@ func writeFound(w io.Writer, f view.Found) error {
 		for _, c := range in.Cases {
 			bw.WriteString("    " + c.Test + ": " + outcomeOrNone(c.Outcome) + "\n")
 		}
+	}
+	if len(f.Problems) > 0 {
+		bw.WriteString("problems\n")
+	}
+	for _, p := range f.Problems {
+		line := p.Msg
+		if p.Where != "" {
+			line = p.Where + ": " + line
+		}
+		bw.WriteString("  " + line + "\n")
 	}
 	return bw.Flush()
 }
