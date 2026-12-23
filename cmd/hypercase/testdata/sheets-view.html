@@ -2210,16 +2210,14 @@ button.tdisc { background: none; border: 0; padding: 0 3px; color: var(--act); c
     if (l < 0 || l >= r) l = Math.max(0, r - 1);
     return { l, r };
   }
-  // stageWord names a stage's kind: its framework word. A converter two
-  // packages claim shows none of its declaration, so its stage doesn't say
-  // whether it is a file converter or a value converter.
+  // stageWord names a stage's kind: its framework word.
   function stageWord(row, s) {
     switch (s.kind) {
       case 'input': return fw('input');
       case 'variant': return fw(KIND_SHORT[row.kind] || row.kind);
       case 'product': return fw('file converter');
       case 'converter': {
-        const d = decls.get(s.test) || {};
+        const d = decls.get(s.test);
         return fw(d.file ? 'file converter’s own' : 'value converter');
       }
       default: return fw('test');

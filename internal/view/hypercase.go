@@ -33,14 +33,11 @@ type Matrix struct {
 	// of a corpus comes just before its corpus type. On a cycle of
 	// converters, which a run refuses but a registry can record, the types
 	// no walk from such a type reaches come last, in the reverse of a
-	// postorder walk from each in turn, last ID first. A converter that two
-	// registries claim has no types in the model, so the graph has no edge
-	// of it.
+	// postorder walk from each in turn, last ID first.
 	Order []string `json:"order"`
 	// TestGroups are the test groups: one for each type some test consumes,
 	// in converter order, then one whose Type is "" for the tests whose
-	// type the model doesn't know: a test no registry lists, or one two
-	// claim.
+	// type the model doesn't know: a test no registry lists.
 	TestGroups []TestGroup `json:"testGroups"`
 	// Tests are the groups' tests, in their order: every test some corpus
 	// reaches, each once.
