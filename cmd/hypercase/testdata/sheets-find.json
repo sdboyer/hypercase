@@ -1,0 +1,431 @@
+{
+  "root": "step11",
+  "knownGaps": [
+    {
+      "address": "sheet/negative#parse/go",
+      "input": "sheet/negative",
+      "test": "parse/go",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "outcome": "failed; codes S101",
+      "codes": [
+        "S101"
+      ],
+      "gap": "A negative number is valid, and evaluates to itself. Waits on sheets#3.",
+      "issues": [
+        {
+          "text": "sheets#3",
+          "url": "https://example.com/sheets/issues/3"
+        }
+      ]
+    },
+    {
+      "address": "sheet/negative#calc/go",
+      "input": "sheet/negative",
+      "test": "calc/go",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "outcome": "failed; codes S101",
+      "codes": [
+        "S101"
+      ],
+      "gap": "A negative number is valid, and evaluates to itself. Waits on sheets#3.",
+      "issues": [
+        {
+          "text": "sheets#3",
+          "url": "https://example.com/sheets/issues/3"
+        }
+      ]
+    },
+    {
+      "address": "sheet/negative/variant/doubled#parse/go",
+      "input": "sheet/negative/variant/doubled",
+      "test": "parse/go",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "outcome": "failed; codes S101",
+      "codes": [
+        "S101"
+      ],
+      "gap": "A negative number is valid, and evaluates to itself. Waits on sheets#3.",
+      "issues": [
+        {
+          "text": "sheets#3",
+          "url": "https://example.com/sheets/issues/3"
+        }
+      ],
+      "shared": true
+    },
+    {
+      "address": "sheet/negative/variant/doubled#calc/go",
+      "input": "sheet/negative/variant/doubled",
+      "test": "calc/go",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "outcome": "failed; codes S101",
+      "codes": [
+        "S101"
+      ],
+      "gap": "A negative number is valid, and evaluates to itself. Waits on sheets#3.",
+      "issues": [
+        {
+          "text": "sheets#3",
+          "url": "https://example.com/sheets/issues/3"
+        }
+      ],
+      "shared": true
+    },
+    {
+      "address": "sheet/negative/variant/summed#parse/go",
+      "input": "sheet/negative/variant/summed",
+      "test": "parse/go",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "outcome": "failed; codes S101",
+      "codes": [
+        "S101"
+      ],
+      "gap": "A negative number is valid, and evaluates to itself. Waits on sheets#3.",
+      "issues": [
+        {
+          "text": "sheets#3",
+          "url": "https://example.com/sheets/issues/3"
+        }
+      ],
+      "shared": true
+    },
+    {
+      "address": "sheet/negative/variant/summed#calc/go",
+      "input": "sheet/negative/variant/summed",
+      "test": "calc/go",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "outcome": "failed; codes S101",
+      "codes": [
+        "S101"
+      ],
+      "gap": "A negative number is valid, and evaluates to itself. Waits on sheets#3.",
+      "issues": [
+        {
+          "text": "sheets#3",
+          "url": "https://example.com/sheets/issues/3"
+        }
+      ],
+      "shared": true
+    },
+    {
+      "address": "sheet/negative/perturbation/renamed/go#parse/go",
+      "input": "sheet/negative/perturbation/renamed/go",
+      "test": "parse/go",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "outcome": "failed; codes S101",
+      "codes": [
+        "S101"
+      ],
+      "gap": "A negative number is valid, and evaluates to itself. Waits on sheets#3.",
+      "issues": [
+        {
+          "text": "sheets#3",
+          "url": "https://example.com/sheets/issues/3"
+        }
+      ]
+    },
+    {
+      "address": "sheet/negative/perturbation/renamed/go#calc/go",
+      "input": "sheet/negative/perturbation/renamed/go",
+      "test": "calc/go",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "outcome": "failed; codes S101",
+      "codes": [
+        "S101"
+      ],
+      "gap": "A negative number is valid, and evaluates to itself. Waits on sheets#3.",
+      "issues": [
+        {
+          "text": "sheets#3",
+          "url": "https://example.com/sheets/issues/3"
+        }
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "input": "csv/wrapped",
+      "archive": "step11/testdata/csv/wrapped.txtar",
+      "kind": "base",
+      "description": "A price and a formula the export wrapped onto a second line, in a quoted field.",
+      "issues": [],
+      "flaws": [
+        {
+          "name": "malformed"
+        }
+      ],
+      "cases": [
+        {
+          "address": "csv/wrapped#parse/go",
+          "test": "parse/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "csv/wrapped#calc/go",
+          "test": "calc/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    },
+    {
+      "input": "sheet/blank",
+      "archive": "step11/testdata/sheet/blank.txtar",
+      "kind": "base",
+      "description": "A1 is a cell file with nothing in it.",
+      "issues": [],
+      "flaws": [
+        {
+          "name": "malformed"
+        }
+      ],
+      "cases": [
+        {
+          "address": "sheet/blank#parse/go",
+          "test": "parse/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "sheet/blank#calc/go",
+          "test": "calc/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    },
+    {
+      "input": "sheet/directory",
+      "archive": "step11/testdata/sheet/directory.txtar",
+      "kind": "base",
+      "description": "A cell kept as a directory of files, which no cell is.",
+      "issues": [],
+      "flaws": [
+        {
+          "name": "malformed"
+        }
+      ],
+      "cases": [
+        {
+          "address": "sheet/directory#parse/go",
+          "test": "parse/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "sheet/directory#calc/go",
+          "test": "calc/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    },
+    {
+      "input": "sheet/negative",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "kind": "base",
+      "description": "A1 is a negative number.",
+      "issues": [],
+      "flaws": [],
+      "cases": [
+        {
+          "address": "sheet/negative#parse/go",
+          "test": "parse/go",
+          "outcome": "failed; codes S101",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "sheet/negative#calc/go",
+          "test": "calc/go",
+          "outcome": "failed; codes S101",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    },
+    {
+      "input": "sheet/negative/variant/doubled",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "kind": "variant",
+      "description": "B1 is twice A1, so a formula refers to the negative number.",
+      "issues": [],
+      "flaws": [],
+      "cases": [
+        {
+          "address": "sheet/negative/variant/doubled#parse/go",
+          "test": "parse/go",
+          "outcome": "failed; codes S101",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "sheet/negative/variant/doubled#calc/go",
+          "test": "calc/go",
+          "outcome": "failed; codes S101",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    },
+    {
+      "input": "sheet/negative/variant/summed",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "kind": "variant",
+      "description": "C1 adds A1 to B1, which is 4.",
+      "issues": [],
+      "flaws": [],
+      "cases": [
+        {
+          "address": "sheet/negative/variant/summed#parse/go",
+          "test": "parse/go",
+          "outcome": "failed; codes S101",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "sheet/negative/variant/summed#calc/go",
+          "test": "calc/go",
+          "outcome": "failed; codes S101",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    },
+    {
+      "input": "sheet/negative/perturbation/renamed/go",
+      "archive": "step11/testdata/sheet/negative.txtar",
+      "kind": "perturbation",
+      "description": "Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.",
+      "issues": [],
+      "flaws": [],
+      "cases": [
+        {
+          "address": "sheet/negative/perturbation/renamed/go#parse/go",
+          "test": "parse/go",
+          "outcome": "failed; codes S101",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "sheet/negative/perturbation/renamed/go#calc/go",
+          "test": "calc/go",
+          "outcome": "failed; codes S101",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    },
+    {
+      "input": "sheet/notes",
+      "archive": "step11/testdata/sheet/notes.txtar",
+      "kind": "base",
+      "description": "A note kept beside the cells, in a file that is not a cell.",
+      "issues": [],
+      "flaws": [
+        {
+          "name": "malformed"
+        }
+      ],
+      "cases": [
+        {
+          "address": "sheet/notes#parse/go",
+          "test": "parse/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "sheet/notes#calc/go",
+          "test": "calc/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    },
+    {
+      "input": "sheet/notes-directory",
+      "archive": "step11/testdata/sheet/notes-directory.txtar",
+      "kind": "base",
+      "description": "Notes kept beside the cells, in a directory that is not a cell.",
+      "issues": [],
+      "flaws": [
+        {
+          "name": "malformed"
+        }
+      ],
+      "cases": [
+        {
+          "address": "sheet/notes-directory#parse/go",
+          "test": "parse/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "sheet/notes-directory#calc/go",
+          "test": "calc/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    },
+    {
+      "input": "sheet/stray",
+      "archive": "step11/testdata/sheet/stray.txtar",
+      "kind": "base",
+      "description": "D1 holds a word, which is neither a number nor a formula.",
+      "issues": [],
+      "flaws": [
+        {
+          "name": "malformed"
+        }
+      ],
+      "cases": [
+        {
+          "address": "sheet/stray#parse/go",
+          "test": "parse/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        },
+        {
+          "address": "sheet/stray#calc/go",
+          "test": "calc/go",
+          "outcome": "passed; codes S101; reads malformed",
+          "codes": [
+            "S101"
+          ]
+        }
+      ]
+    }
+  ]
+}

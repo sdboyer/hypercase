@@ -1,0 +1,218 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/sdboyer/hypercase/internal/diff"
+	"github.com/sdboyer/hypercase/internal/gittest"
+	"github.com/sdboyer/hypercase/internal/report"
+	"github.com/sdboyer/hypercase/internal/view"
+)
+
+// TestFindGolden: what find finds of the code S101 in the sheets toy's
+// step 11, read from the working tree, is testdata/sheets-find.txt, and,
+// with --json, testdata/sheets-find.json: negative's known gaps, the
+// base's and its variants', each with its issue, and the inputs whose
+// parse or calc records S101, each with those cases.
+func TestFindGolden(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	golden(t, "sheets-find.txt", ok(t, g, "step11", "find", "--code", "S101"))
+	golden(t, "sheets-find.json", ok(t, g, "step11", "find", "--json", "--code", "S101"))
+}
+
+// TestFindModel: find finds what view.Model.Find finds in the model of
+// hypercase view, for each filter given once or more. A test given by its
+// name and language finds that test's cases.
+func TestFindModel(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	m, err := report.BuildView(report.ViewOptions{Dir: filepath.Join(g.Dir, "step11"), Env: gittest.Env()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		args []string
+		q    view.Query
+	}{
+		{[]string{"--code", "S101", "--code", "S201"}, view.Query{Codes: []string{"S101", "S201"}}},
+		{[]string{"--issue", "sheets#3", "--test", "calc/go"}, view.Query{Issues: []string{"sheets#3"}, Tests: []string{"calc/go"}}},
+		{[]string{"--test", "parse/go", "--test", "resolve/go", "Cycle"}, view.Query{Tests: []string{"parse/go", "resolve/go"}, Words: []string{"Cycle"}}},
+		{[]string{"negative", "variant"}, view.Query{Words: []string{"negative", "variant"}}},
+	} {
+		var got view.Found
+		if err := json.Unmarshal([]byte(ok(t, g, "step11", append([]string{"find", "--json"}, tt.args...)...)), &got); err != nil {
+			t.Fatal(err)
+		}
+		want := m.Find(tt.q)
+		if a, b := found(t, got), found(t, want); a != b {
+			t.Errorf("find %s (-model's +find's):\n%s", strings.Join(tt.args, " "), diff.Lines([]byte(b), []byte(a)))
+		}
+		if len(want.KnownGaps)+len(want.Inputs) == 0 {
+			t.Errorf("find %s finds nothing in the toy, so it shows nothing of the filters", strings.Join(tt.args, " "))
+		}
+	}
+}
+
+// found is what find found, as the JSON it writes.
+func found(t *testing.T, f view.Found) string {
+	t.Helper()
+	data, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// TestFindNothing: where nothing matches, find writes both headings, each
+// with none under it, and exits 0; with --json, empty lists.
+func TestFindNothing(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	if got, want := ok(t, g, "step11", "find", "--code", "S999"), "known gaps\n  none\ninputs\n  none\n"; got != want {
+		t.Errorf("find --code S999 wrote %q, want %q", got, want)
+	}
+	got := ok(t, g, "step11", "find", "--json", "--code", "S999")
+	if want := "{\n  \"root\": \"step11\",\n  \"knownGaps\": [],\n  \"inputs\": []\n}\n"; got != want {
+		t.Errorf("find --json --code S999 wrote %q, want %q", got, want)
+	}
+}
+
+// TestFindWorkingTree: find reads the working tree, as it is on disk,
+// committed or not.
+func TestFindWorkingTree(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	g.Commit("the toy")
+	const p = "step11/testdata/sheet/negative.txtar"
+	raw, err := os.ReadFile(filepath.Join(g.Dir, filepath.FromSlash(p)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := string(raw)
+	const was, is = "Waits on sheets#3.", "Waits on sheets#4."
+	if !strings.Contains(data, was) {
+		t.Fatalf("%s has no gap that says %q", p, was)
+	}
+	g.Write(map[string]string{p: strings.ReplaceAll(data, was, is)})
+	got := ok(t, g, "step11", "find", "--issue", "sheets#4")
+	if !strings.Contains(got, "  sheet/negative#parse/go: failed; codes S101\n    A negative number is valid, and evaluates to itself. "+is+"\n    issue sheets#4: https://example.com/sheets/issues/4\n") {
+		t.Errorf("find --issue sheets#4 doesn't find the gap the working tree changed:\n%s", got)
+	}
+	if got := ok(t, g, "step11", "find", "--issue", "sheets#3"); !strings.HasPrefix(got, "known gaps\n  none\n") {
+		t.Errorf("find --issue sheets#3 finds a known gap that only the commit has:\n%s", got)
+	}
+}
+
+// TestFindUsage: a command line find doesn't take exits 2, saying why,
+// and so does one that asks for nothing. find exits 1 where it can't
+// build the model, as view does.
+func TestFindUsage(t *testing.T) {
+	t.Parallel()
+	g := toy(t)
+	const usage = "\nusage: hypercase find [--root dir] [--code code]... [--issue ref]... [--test name/lang]... [--json] [word...]\n"
+	cobraUsage := usageOf(t, []string{"find"})
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "hypercase find: find needs something to find: a --code, an --issue, a --test or a word." + usage},
+		{[]string{"--json"}, "hypercase find: find needs something to find: a --code, an --issue, a --test or a word." + usage},
+		{[]string{"--root", "step11"}, "hypercase find: find needs something to find: a --code, an --issue, a --test or a word." + usage},
+		{[]string{""}, "hypercase find: a word to find is empty, or only white space." + usage},
+		{[]string{"negative", " \t"}, "hypercase find: a word to find is empty, or only white space." + usage},
+		{[]string{"--code", "", "negative"}, "hypercase find: --code names an error code, and was given an empty name." + usage},
+		{[]string{"--issue", "", "negative"}, "hypercase find: --issue names an issue, and was given an empty name." + usage},
+		{[]string{"--test", "", "negative"}, "hypercase find: --test names a test, and was given an empty name." + usage},
+		{[]string{"--root", "", "negative"}, "hypercase find: --root names the corpus root, and was given an empty name." + usage},
+		{[]string{"--test", "calc", "negative"}, `hypercase find: --test "calc" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go.` + usage},
+		{[]string{"--test", "calc/go", "--test", "variant/go"}, `hypercase find: --test "variant/go" names no test: a test's name is`},
+		{[]string{"--root", "step11", "--root", "step11", "negative"}, "hypercase find: --root is given twice, and each flag may be given once\n" + cobraUsage},
+		{[]string{"--json", "--json", "negative"}, "hypercase find: --json is given twice, and each flag may be given once\n" + cobraUsage},
+		{[]string{"--code"}, "hypercase find: flag needs an argument: --code\n" + cobraUsage},
+		{[]string{"--nope", "negative"}, "hypercase find: unknown flag: --nope\n" + cobraUsage},
+	} {
+		r := hypercase(t, g, "step11", append([]string{"find"}, tt.args...)...)
+		if r.code != 2 || r.stdout != "" || !strings.HasPrefix(r.stderr, tt.want) {
+			t.Errorf("hypercase find %s: exit %d, stdout %q, stderr (-want +got):\n%s", strings.Join(tt.args, " "), r.code, r.stdout, diff.Lines([]byte(tt.want), []byte(r.stderr)))
+		}
+	}
+	// Flags end at the first word, so a flag after it is a word too.
+	if got := ok(t, g, "step11", "find", "negative", "--code", "S101"); got != "known gaps\n  none\ninputs\n  none\n" {
+		t.Errorf("find negative --code S101 read --code as a flag:\n%s", got)
+	}
+	fails(t, g, "step11", 1, []string{"find", "--root", "nope", "negative"}, "hypercase find: no registry records the corpus root step11/nope at the working tree.")
+	outside := &gittest.Repo{Dir: t.TempDir()}
+	fails(t, outside, "", 1, []string{"find", "negative"}, "hypercase find: git rev-parse: fatal: not a git repository")
+}
+
+// TestFirstSentence: an input's line gives its description up to the
+// first full stop, question mark or exclamation mark that ends the text
+// or that white space follows, on one line.
+func TestFirstSentence(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ in, want string }{
+		{"A1 is a negative number.", "A1 is a negative number."},
+		{"A1 is a negative number. B1 is empty.", "A1 is a negative number."},
+		{"A books API with a tip at\n0.1, which cuts. Its lineages are book.", "A books API with a tip at 0.1, which cuts."},
+		{"Is A1 negative?\tYes.", "Is A1 negative?"},
+		{"A1 is -3!\nB1 is 4.", "A1 is -3!"},
+		{"See example.com/a.b for the rule", "See example.com/a.b for the rule"},
+		{"  A1 is\n\n  a number  ", "A1 is a number"},
+		{"", ""},
+	} {
+		if got := firstSentence(tt.in); got != tt.want {
+			t.Errorf("firstSentence(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+// TestWriteFound: each part of the text find writes. A link whose text is
+// its URL shows once. An input's issues come before its flaws, a flaw a
+// perturbation gives or keeps says so, a case with no outcome says so, and
+// an input with no description shows its name alone.
+func TestWriteFound(t *testing.T) {
+	t.Parallel()
+	issue := view.Segment{Text: "sheets#3", URL: "https://example.com/sheets/issues/3"}
+	bare := view.Segment{Text: "https://example.com/sheets/issues/4", URL: "https://example.com/sheets/issues/4"}
+	f := view.Found{
+		KnownGaps: []view.FoundGap{
+			{Address: "sheet/negative#parse/go", Outcome: "failed; codes S101", Gap: "A negative number is valid.", Issues: []view.Segment{}},
+			{Address: "sheet/negative/variant/doubled#parse/go", Outcome: "failed; codes S101", Gap: "Waits on sheets#3, or https://example.com/sheets/issues/4.", Issues: []view.Segment{issue, bare}, Shared: true},
+		},
+		Inputs: []view.FoundInput{
+			{Input: "sheet/twice/variant/cycle", Description: "B1 refers back to A1,\nso the sheet has a cycle; see sheets#3. It has two cells.", Issues: []view.Segment{issue}, Flaws: []view.Stated{{Name: "circular"}, {Name: "dangling"}}},
+			{Input: "sheet/twice/perturbation/renamed/go", Flaws: []view.Stated{{Name: "circular", How: "kept"}}, Cases: []view.FoundCase{
+				{Test: "parse/go", Outcome: "passed"},
+				{Test: "calc/go"},
+			}},
+		},
+	}
+	var b strings.Builder
+	if err := writeFound(&b, f); err != nil {
+		t.Fatal(err)
+	}
+	want := `known gaps
+  sheet/negative#parse/go: failed; codes S101
+    A negative number is valid.
+  sheet/negative/variant/doubled#parse/go: failed; codes S101
+    the base's variant/* line: Waits on sheets#3, or https://example.com/sheets/issues/4.
+    issue sheets#3: https://example.com/sheets/issues/3
+    issue https://example.com/sheets/issues/4
+inputs
+  sheet/twice/variant/cycle: B1 refers back to A1, so the sheet has a cycle; see sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
+    flaws: circular, dangling
+  sheet/twice/perturbation/renamed/go
+    flaws: circular (kept)
+    parse/go: passed
+    calc/go: no outcome
+`
+	if got := b.String(); got != want {
+		t.Errorf("writeFound wrote (-want +got):\n%s", diff.Lines([]byte(want), []byte(got)))
+	}
+}

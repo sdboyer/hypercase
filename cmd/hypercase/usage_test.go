@@ -137,7 +137,7 @@ func TestMarkdownUsage(t *testing.T) {
 // --help before the command's name. The goldens record each command's.
 func TestHelp(t *testing.T) {
 	t.Parallel()
-	for _, words := range [][]string{nil, {"report"}, {"strip"}, {"view"}} {
+	for _, words := range [][]string{nil, {"find"}, {"report"}, {"strip"}, {"view"}} {
 		name := "help"
 		if len(words) > 0 {
 			name += "-" + words[0]
@@ -267,8 +267,8 @@ func TestCommandSettings(t *testing.T) {
 			t.Errorf("%s runs with Run, want RunE", cmd.CommandPath())
 		}
 	})
-	if leaves != 3 {
-		t.Errorf("the tree has %d commands of hypercase's own, want report, strip and view", leaves)
+	if leaves != 4 {
+		t.Errorf("the tree has %d commands of hypercase's own, want find, report, strip and view", leaves)
 	}
 }
 

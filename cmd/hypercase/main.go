@@ -2,6 +2,7 @@
 //
 // Usage:
 //
+//	hypercase find [--root dir] [--code code]... [--issue ref]... [--test name/lang]... [--json] [word...]
 //	hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>
 //	hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
 //	hypercase view [--root dir] [--base rev] [--rev rev] [--json]
@@ -17,6 +18,57 @@
 // refuses a topic that names no command, or has words after the command's
 // name, --help among them, a usage error. With no command, hypercase
 // writes its usage on stderr and exits 2.
+//
+// find answers whether a corpus root already knows about a failure. It
+// reads the working tree as view does without --rev, through the same
+// loader, runs no test, and lists two kinds of item that match what it is
+// asked. A known gap is a case that a gap marks, and that the run runs
+// and judges failed. find gives its address, its outcome, its gap's text,
+// named the base's variant/* line where that line marks it, and each
+// issue the text links to through the project's issue link patterns, by
+// the link's text and URL. A gap on a case whose test passed, or on a case
+// that ran nothing, is no known gap, and find lists none: the run fails or
+// refuses it, and view lists it. An input is an archive's base or one of
+// its variants. find gives its name, the first sentence of its
+// description, a perturbation's variant's being its perturbation's, each
+// issue the description links to, the flaws it states, and, where --test
+// or --code is given, each of its cases that matches them, with its
+// outcome. The known gaps come first, then the inputs, each in the order of
+// view's matrix: by corpus, then by input, then by test.
+//
+// A case matches --test where its test is one of those given, each written
+// <name>/<lang>, and --code where its outcome records one of the codes
+// given. A known gap matches where its case matches --test and --code, its
+// gap's text links to one of the issues --issue gives, each by a link's
+// text or its URL, and every word is in its address, its outcome or its
+// gap's text. An input matches where one of its cases matches --test and
+// --code, its description links to one of the --issue issues, and every
+// word is in its name, its description or the name of a flaw it states. A
+// word is in a text where the text holds it, whatever the case of its
+// letters, with each run of white space in either read as one space. A
+// filter that isn't given asks for nothing, and one given more than once
+// asks for any of its values.
+//
+// find writes plain text: the heading known gaps, then the heading inputs,
+// each followed by its items, or by none, indented, where it has none. A
+// known gap is a line of its address and its outcome, then a line of its
+// gap's text and a line for each issue. An input is a line of its name and
+// the first sentence of its description, then a line for each issue, a
+// line of its flaws, where it states any, and a line for each case it
+// matched. The first sentence is the description up to the first full
+// stop, question mark or exclamation mark that ends it or that white space
+// follows, on one line. With --json, find writes the same items as JSON,
+// for a tool to read, with each item's archive, each case's codes, and an
+// input's kind and whole description.
+//
+// find exits 0 when it writes what it found, whether or not anything
+// matched. It exits 2 for a usage error: an unknown flag, a flag without
+// its value, --root or --json given twice, an empty --root, --code,
+// --issue or --test, a --test not written <name>/<lang>, a word that is
+// empty or only white space, or no --code, --issue, --test or word at all.
+// It exits 1, with the cause on stderr, where it can't build view's model,
+// as view without --rev can't, saying so as view does. Its --root names
+// the corpus root as view's does.
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A case exists at a
@@ -455,8 +507,9 @@ func run(dir string, env []string, args []string, stdout, stderr io.Writer) int 
 func newCommands(dir string, env []string) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "hypercase <command>",
-		Short: "Report and view what changed in a corpus root, and strip its update-written sections",
+		Short: "Report and view what changed in a corpus root, find its known gaps and inputs, and strip its update-written sections",
 	}
+	(&findCommand{dir: dir, env: env}).setup(root)
 	(&reportCommand{dir: dir, env: env}).setup(root)
 	(&stripCommand{dir: dir}).setup(root)
 	(&viewCommand{dir: dir, env: env}).setup(root)
