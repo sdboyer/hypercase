@@ -925,3 +925,26 @@ fn test_archive_form() {
         (name.to_owned(), f)
     }));
 }
+
+/// The usage the command's doc gives is each command's usage line, after
+/// the program's name, in the order the root lists them, so the doc says
+/// what the command takes. Go has no such test.
+#[test]
+fn test_doc_usage() {
+    let doc: Vec<&str> = include_str!("main.rs")
+        .lines()
+        .skip_while(|l| *l != "//! ```text")
+        .skip(1)
+        .take_while(|l| *l != "//! ```")
+        .map(|l| l.strip_prefix("//! ").unwrap_or(l))
+        .collect();
+    let want: Vec<String> = [
+        crate::REPORT.use_line,
+        crate::strip::STRIP.use_line,
+        crate::VIEW.use_line,
+    ]
+    .iter()
+    .map(|u| format!("hypercase {u}"))
+    .collect();
+    assert_eq!(doc, want, "the usage in main.rs's doc");
+}

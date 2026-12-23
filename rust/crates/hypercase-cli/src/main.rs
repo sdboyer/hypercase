@@ -7,7 +7,7 @@
 //!
 //! ```text
 //! hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>
-//! hypercase strip [--root dir] [--test name] [--perturbation name] [--gaps]
+//! hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
 //! hypercase view [--root dir] [--base rev] [--rev rev] [--json]
 //! ```
 //!

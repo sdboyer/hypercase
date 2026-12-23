@@ -1003,8 +1003,8 @@ impl Runner {
 
 /// One input: an archive's base, or one of its variants. Go: anInput.
 pub(crate) struct AnInput {
-    /// `<corpus>/<archive>`, then `/variant/<name>` or `/perturbation/<name>`
-    /// for a variant.
+    /// `<corpus>/<archive>`, then `/variant/<name>` or
+    /// `/perturbation/<name>/<lang>` for a variant.
     pub(crate) name: String,
     /// The archive's name.
     pub(crate) archive: String,
