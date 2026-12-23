@@ -119,7 +119,6 @@ jobs:
       # Each self-test that replays a transcript of Go's records it in the
       # directory HYPERCASE_SELFTEST_REPLAYED names, for the check below.
       - name: Test
-        working-directory: rust
         env:
           HYPERCASE_SELFTEST_REPLAYED: ${{ runner.temp }}/replayed
         run: |
@@ -129,13 +128,12 @@ jobs:
       # A transcript that no self-test replays fails nothing else, so this
       # fails on one that unreplayed.txt and pending.txt don't account for.
       - name: Every transcript is replayed
-        working-directory: rust
         env:
           HYPERCASE_SELFTEST_REPLAYED: ${{ runner.temp }}/replayed
         run: cargo test --locked -p hypercase-selftest --test replayed -- --ignored
 
       # The toy is a workspace of its own, which --workspace doesn't reach
-      # from rust/.
+      # from the repository's root.
       - name: Test the sheets toy
         working-directory: rust/crates/hypercase/walkthrough/sheets
         run: cargo test --locked

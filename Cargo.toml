@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["rust/crates/*"]
 
 [workspace.package]
 version = "0.0.0"
@@ -13,8 +13,8 @@ publish = false
 unsafe_code = "forbid"
 
 [workspace.dependencies]
-hypercase = { path = "crates/hypercase" }
-jenny = { path = "crates/jenny" }
+hypercase = { path = "rust/crates/hypercase" }
+jenny = { path = "rust/crates/jenny" }
 
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "=1.0.154", features = ["arbitrary_precision", "float_roundtrip", "raw_value"] }

@@ -81,7 +81,7 @@ const CLOSURE: &[&str] = &[
 
 #[test]
 fn dependency_closure() {
-    let crates = workspace_root().join("crates");
+    let crates = rust_dir().join("crates");
     let got = closure(&crates.join("hypercase"));
     let want: BTreeSet<String> = CLOSURE.iter().map(|s| s.to_string()).collect();
     assert_eq!(
@@ -130,7 +130,7 @@ const CLI: &str = "cli";
 
 #[test]
 fn test_no_testing() {
-    let src = Source::read(&workspace_root().join("crates/hypercase/src"));
+    let src = Source::read(&rust_dir().join("crates/hypercase/src"));
     for &pkg in NO_HARNESS {
         if let Some(why) = src.harness_use(pkg) {
             panic!("{pkg} uses the test harness, {why}");
@@ -150,11 +150,8 @@ fn test_no_testing() {
 /// TestNoTesting, for cmd/hypercase.
 #[test]
 fn test_no_testing_command() {
-    let src = Source::read(&workspace_root().join("crates/hypercase/src"));
-    let cli = Source::read_crate(
-        &workspace_root().join("crates/hypercase-cli/src"),
-        "hypercase",
-    );
+    let src = Source::read(&rust_dir().join("crates/hypercase/src"));
+    let cli = Source::read_crate(&rust_dir().join("crates/hypercase-cli/src"), "hypercase");
     if let Some(at) = cli.crates.get(CLI).and_then(|c| c.get(HARNESS_CRATE)) {
         panic!("the hypercase command uses the test harness, {HARNESS_CRATE}, at {at}");
     }
@@ -174,7 +171,7 @@ fn test_no_testing_command() {
 /// and no project's test, runs strip. Go: strip's TestNoUpdateStrips.
 #[test]
 fn test_no_update_strips() {
-    let src = Source::read(&workspace_root().join("crates/hypercase/src"));
+    let src = Source::read(&rust_dir().join("crates/hypercase/src"));
     let reached = src.reach(ROOT);
     assert!(
         reached.contains_key("archive"),
@@ -183,7 +180,7 @@ fn test_no_update_strips() {
     if let Some(via) = reached.get("strip") {
         panic!("the runner uses strip: {via}");
     }
-    let deps: BTreeSet<String> = direct_deps(&workspace_root().join("crates/hypercase"))
+    let deps: BTreeSet<String> = direct_deps(&rust_dir().join("crates/hypercase"))
         .into_iter()
         .map(|d| d.name)
         .collect();
@@ -545,7 +542,8 @@ fn path(tokens: &[TokenTree], mut i: usize, mut prefix: Vec<String>) -> (Vec<Vec
     }
 }
 
-fn workspace_root() -> PathBuf {
+/// The Rust tree, `rust/`, whose `crates/` has hypercase's crates.
+fn rust_dir() -> PathBuf {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     root.canonicalize()
         .unwrap_or_else(|e| panic!("{}: {e}", root.display()))
@@ -556,7 +554,7 @@ fn workspace_root() -> PathBuf {
 /// dependency, and as the workspace's lock file records them for a
 /// dependency from a registry.
 fn closure(dir: &Path) -> BTreeSet<String> {
-    let lock = Lock::read(&workspace_root());
+    let lock = Lock::read(&workspace_root_of(Path::new(env!("CARGO_MANIFEST_DIR"))));
     let mut seen = BTreeSet::new();
     let mut todo = vec![dir.to_path_buf()];
     while let Some(dir) = todo.pop() {

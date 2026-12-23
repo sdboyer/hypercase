@@ -3229,16 +3229,17 @@ impl Toy {
 /// counterpart of.
 ///
 /// The toy's manifest takes hypercase and the crates beside it by paths
-/// from the toy, crates/hypercase/walkthrough/sheets in the workspace that
-/// holds hypercase's crates, as Go's toy replaces hypercase by ../..,
-/// hypercase's own module. So the toy is copied to its place in a copy of
-/// that workspace, which leaves out .git, the target/ directories, and,
-/// outside the toy, the testdata/ directories: no build reads them, and the
-/// workspace's own tests can be writing them while this one copies.
+/// from the toy, rust/crates/hypercase/walkthrough/sheets in the
+/// repository, whose root is the workspace root of hypercase's crates, as
+/// Go's toy replaces hypercase by ../.., hypercase's own module. So the toy
+/// is copied to its place in a copy of the repository, which leaves out
+/// .git, .claude, the target/ directories, and, outside the toy, the
+/// testdata/ directories: no build reads them, and the workspace's own
+/// tests can be writing them while this one copies.
 fn toy_copy() -> Toy {
-    let ws = osfs::abs(&fs::join(&[env!("CARGO_MANIFEST_DIR"), "..", ".."]))
+    let ws = osfs::abs(&fs::join(&[env!("CARGO_MANIFEST_DIR"), "..", "..", ".."]))
         .unwrap_or_else(|err| panic!("{err}"));
-    let toy = fs::join(&["crates", "hypercase", "walkthrough", "sheets"]);
+    let toy = fs::join(&["rust", "crates", "hypercase", "walkthrough", "sheets"]);
     let in_toy = format!("{toy}{}", std::path::MAIN_SEPARATOR);
     let top = TempDir::new();
     let copy = fs::join(&[top.path.as_str(), "workspace"]);
@@ -3250,7 +3251,12 @@ fn toy_copy() -> Toy {
         let rel = osfs::rel(&ws, p)?;
         let toy_file = rel == toy || rel.starts_with(&in_toy);
         let name = d.name();
-        if d.is_dir() && (name == ".git" || name == "target" || name == "testdata" && !toy_file) {
+        if d.is_dir()
+            && (name == ".git"
+                || name == ".claude"
+                || name == "target"
+                || name == "testdata" && !toy_file)
+        {
             return Ok(Step::SkipDir);
         }
         if d.is_dir() || name == ".git" || name == LOCK_FILE {
