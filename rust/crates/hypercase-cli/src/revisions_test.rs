@@ -287,6 +287,29 @@ fn test_nested_corpus_root() {
     );
 }
 
+/// Go: TestCopiedRegistry. A registry that records another harness than
+/// the package it sits in is a nested project's, or a copy, which the
+/// readers leave out. Run in that package, the report and the view take no
+/// corpus root from it, and show the workspace-root corpus, as from any
+/// directory with no registry.
+#[test]
+fn test_copied_registry() {
+    let g = Repo::new();
+    let mut copied = module_registry();
+    copied.corpus_root = must_root("elsewhere");
+    let mut files = module(&[("x", "An input.\n-- out/calc/go/outcome --\npassed\n")]);
+    files.insert("a/testdata/hypercase.json".to_owned(), reg_at("b", &copied));
+    let c = revisions(&g, &[module(&[]), files]);
+    let want = "appeared\n  sheet/x calc/go: passed\n";
+    let got = ok(&g, "a", &["report", "--format", "text", &c[0], &c[1]]);
+    assert!(got == want, "in a, the report is:\n{got}\nwant:\n{want}");
+    let root = model(&g, "a", &[]).root;
+    assert!(
+        root == ".",
+        "in a, the view shows the corpus root {root:?}, want ."
+    );
+}
+
 /// Go: TestBadCorpusRoot. A registry whose corpus root is no slash path
 /// relative to the workspace root, such as sheets/, is no registry: the
 /// report and the view, run in its package, can't read it, and say why.

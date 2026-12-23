@@ -167,6 +167,28 @@ func TestNestedCorpusRoot(t *testing.T) {
 	fails(t, g, "", 1, []string{"report", "--root", "sub/corp", c[0], c[1]}, "no registry records the corpus root sub/corp, at "+c[0]+" or at "+c[1]+".")
 }
 
+// TestCopiedRegistry: a registry that records another harness than the
+// package it sits in is a nested project's, or a copy, which the readers
+// leave out. Run in that package, the report and the view take no corpus
+// root from it, and show the module-root corpus, as from any directory
+// with no registry.
+func TestCopiedRegistry(t *testing.T) {
+	t.Parallel()
+	g := gittest.New(t)
+	copied := moduleRegistry()
+	copied.CorpusRoot = mustRoot("elsewhere")
+	files := module(map[string]string{"x": "An input.\n-- out/calc/go/outcome --\npassed\n"})
+	files["a/testdata/hypercase.json"] = regAt("b", copied)
+	c := revisions(t, g, module(nil), files)
+	want := "appeared\n  sheet/x calc/go: passed\n"
+	if got := ok(t, g, "a", "report", "--format", "text", c[0], c[1]); got != want {
+		t.Errorf("in a, the report is:\n%s\nwant:\n%s", got, want)
+	}
+	if got := model(t, g, "a").Root; got != "." {
+		t.Errorf("in a, the view shows the corpus root %q, want .", got)
+	}
+}
+
 // TestBadCorpusRoot: a registry whose corpus root is no slash path
 // relative to the module root, such as sheets/, is no registry: the report
 // and the view, run in its package, can't read it, and say why.
