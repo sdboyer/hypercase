@@ -509,11 +509,21 @@ fn new_runner(t: &mut NodeRun<'_>, reg: Registrations) -> Option<Runner> {
     };
     r.pkg_dir = r.abs(r.pkg.dir());
     let manifest = jenny::fs::join(&[&r.pkg_dir, MANIFEST.rust]);
-    r.test_files = match osfs::read_file(&manifest) {
+    let tests = match osfs::read_file(&manifest) {
         Ok(data) => introot::test_files(&data),
         Err(err) if err.is_not_exist() => introot::test_files(b""),
         Err(err) => {
             t.error(format_args!("reading {}: {}", r.rel(&manifest), err));
+            return None;
+        }
+    };
+    r.test_files = match tests {
+        Ok(ps) => ps,
+        Err(err) => {
+            t.error(format_args!(
+                "{}: {err}. A harness's test files are inside its directory, where the readers of its registry match its test file patterns, so the run writes nothing.\nMove the test file into the package's directory, and give its path relative to it.",
+                r.rel(&manifest)
+            ));
             return None;
         }
     };

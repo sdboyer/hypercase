@@ -166,13 +166,18 @@ pub fn test_paths(manifest: &[u8]) -> Vec<String> {
 /// [`TEST_TABLE`] table gives, by [`test_paths`], cleaned, with each meta
 /// character of Go's path.Match escaped, so that it matches only itself. A
 /// path that is absolute, or that leaves the package's directory, names no
-/// file under it, where a reader matches the patterns, so it is left out.
-/// Go has no counterpart: a Go package's are root.TestFiles alone.
-pub fn test_files(manifest: &[u8]) -> Vec<String> {
+/// file under it, where a reader matches the patterns, so it is refused,
+/// as an [`OutsideTestError`]. A path that names the directory itself
+/// names no file, and is left out. Go has no counterpart: a Go package's
+/// are root.TestFiles alone.
+pub fn test_files(manifest: &[u8]) -> Result<Vec<String>, OutsideTestError> {
     let mut ps: BTreeSet<String> = TEST_FILES.rust.iter().map(|p| p.to_string()).collect();
-    for p in test_paths(manifest) {
-        let p = jenny::fs::clean(&p);
-        if jenny::fs::is_abs(&p) || !valid_path(&p) || p == "." {
+    for path in test_paths(manifest) {
+        let p = jenny::fs::clean(&path);
+        if jenny::fs::is_abs(&p) || !valid_path(&p) {
+            return Err(OutsideTestError { path });
+        }
+        if p == "." {
             continue;
         }
         let mut escaped = String::with_capacity(p.len());
@@ -184,8 +189,32 @@ pub fn test_files(manifest: &[u8]) -> Vec<String> {
         }
         ps.insert(escaped);
     }
-    ps.into_iter().collect()
+    Ok(ps.into_iter().collect())
 }
+
+/// Why [`test_files`] refuses a manifest: a [`TEST_TABLE`] table gives its
+/// target a path that names no file inside the package's directory, as a
+/// path relative to it. A reader matches a registry's test file patterns
+/// under its package's directory, so no pattern the registry records could
+/// match the target's file. Go has no counterpart: go test compiles only
+/// the files in a package's directory.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutsideTestError {
+    /// The path, as the manifest writes it.
+    pub path: String,
+}
+
+impl fmt::Display for OutsideTestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "a [[{TEST_TABLE}]] target's {TEST_PATH} is {}, which is no relative path inside the package's directory",
+            quote(&self.path)
+        )
+    }
+}
+
+impl StdError for OutsideTestError {}
 
 /// The text of the string that `s` starts with, between its quotes, basic
 /// or literal, read to the closing quote.

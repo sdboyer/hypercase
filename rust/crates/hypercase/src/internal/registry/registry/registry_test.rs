@@ -1570,9 +1570,10 @@ fn test_has_test_file() {
 /// where Cargo lists a target whose file is missing or a directory, which
 /// it then fails to build, so no test of it runs; where a `[[test]]` path
 /// leaves the package's directory, under which a reader matches the
-/// patterns; and where the manifest's `autotests` key turns off the targets
-/// of the tests directory, a key the run doesn't read. Go has no
-/// counterpart: a Go package's tests are its `_test.go` files.
+/// patterns, so the run refuses the manifest and writes no registry; and
+/// where the manifest's `autotests` key turns off the targets of the tests
+/// directory, a key the run doesn't read. Go has no counterpart: a Go
+/// package's tests are its `_test.go` files.
 ///
 /// [`root::test_files`]: crate::internal::root::test_files
 #[test]
@@ -1685,7 +1686,16 @@ fn test_test_files_as_cargo_finds_them() {
         let manifest = fsys
             .read_file(&format!("{name}/Cargo.toml"))
             .unwrap_or_else(|err| panic!("{err}"));
-        let patterns = crate::internal::root::test_files(&manifest);
+        // tableup's [[test]] path leaves its directory, which the run
+        // refuses.
+        let patterns = match (name, crate::internal::root::test_files(&manifest)) {
+            ("tableup", Err(err)) if err.path == "../shared/it.rs" => continue,
+            (_, Ok(ps)) if name != "tableup" => ps,
+            (_, got) => {
+                wrong.push(format!("test_files({name}) = {got:?}"));
+                continue;
+            }
+        };
         match has_test_file(&fsys, name, &patterns) {
             Ok(got) if got == has => {}
             got => wrong.push(format!(

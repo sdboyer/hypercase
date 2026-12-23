@@ -3053,6 +3053,11 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "error",
+                "{}: {err}. A harness's test files are inside its directory, where the readers of its registry match its test file patterns, so the run writes nothing. Move the test file into the package's directory, and give its path relative to it.",
+                "a test target of the package's manifest whose file is outside the package's directory",
+            ),
+            (
+                "error",
                 "the package registers the root-package check for the workspace-root corpus, and is not the workspace's root package, {}. Register hypercase.RootPackage() in the workspace's root package, or pass this package's corpus root with hypercase.Root.",
                 "a root-package check for the workspace-root corpus registered outside the root package",
             ),

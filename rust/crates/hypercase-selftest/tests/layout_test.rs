@@ -60,6 +60,37 @@ fn test_run_skipped_package() {
     });
 }
 
+/// A run refuses a package whose manifest gives a test target a file
+/// outside the package's directory, as `../shared/it.rs`: Cargo builds and
+/// runs it, but a reader matches the registry's test file patterns under
+/// the package's directory, where no pattern could match it, so the
+/// registry an update wrote would be stale as soon as it was written. An
+/// update writes nothing, and a normal run fails the same way, naming the
+/// path. Go has no counterpart: go test compiles only the files in a
+/// package's directory.
+#[test]
+fn test_run_test_target_outside() {
+    let mut s = sandbox("TestRunTestTargetOutside", "basic");
+    s.write(
+        "p/Cargo.toml",
+        b"[package]\nname = \"fixture-p\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
+        "a package whose one test target's file is outside its directory",
+    );
+    s.write(
+        "shared/it.rs",
+        b"// The package's test target.\n",
+        "the file of its test target",
+    );
+    let refusal = "p/Cargo.toml: a [[test]] target's path is \"../shared/it.rs\", which is no relative path inside the package's directory. A harness's test files are inside its directory, where the readers of its registry match its test file patterns, so the run writes nothing.\nMove the test file into the package's directory, and give its path relative to it.";
+    let before = s.snapshot();
+    let r = s.run("p", "layout-echo", true, &[]);
+    s.fails(&r, &[refusal]);
+    s.unchanged(&before);
+    let r = s.run("p", "layout-echo", false, &[]);
+    s.fails(&r, &[refusal]);
+    s.finish();
+}
+
 /// A package in a directory hypercase skips runs once its
 /// directory is a workspace of its own, as the refusal of it says, and its
 /// update writes its registry where the readers of its workspace find it.

@@ -5,8 +5,8 @@ use jenny::fs::MapFs;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CorpusRoot, NestedError, Pkg, SkippedError, UnwalkedError, archive_file, archive_name,
-    cut_testdata, find, find_workspace, has_workspace_table, ignored, is_testdata,
+    CorpusRoot, NestedError, OutsideTestError, Pkg, SkippedError, UnwalkedError, archive_file,
+    archive_name, cut_testdata, find, find_workspace, has_workspace_table, ignored, is_testdata,
     is_workspace_dir, lock_in, package_of, packages, parse_corpus_root, parse_pkg, rel, test_files,
     test_paths, testdata_in, walked, workspace,
 };
@@ -845,8 +845,10 @@ fn test_test_paths() {
 /// A package's test file patterns: Rust's, and the path of each
 /// `[[test]]` table, cleaned and with Go's path.Match meta characters
 /// escaped, sorted, each once. A path that is absolute, or leaves the
-/// package's directory, is left out. Each escaped path matches itself
-/// alone. Go has no counterpart: a Go package's are root.TestFiles alone.
+/// package's directory, is refused, by the path as the manifest writes it,
+/// and one that names the directory itself is left out. Each escaped path
+/// matches itself alone. Go has no counterpart: a Go package's are
+/// root.TestFiles alone.
 #[test]
 fn test_test_files() {
     let rust: Vec<&str> = TEST_FILES.rust.to_vec();
@@ -869,16 +871,34 @@ fn test_test_files() {
         ),
         ("[[test]]\npath = \"t/[x]*?.rs\"", with(&[r"t/\[x]\*\?.rs"])),
         ("[[test]]\npath = 'a\\b.rs'", with(&[r"a\\b.rs"])),
-        ("[[test]]\npath = \"../shared/it.rs\"", with(&[])),
-        ("[[test]]\npath = \"a/../../it.rs\"", with(&[])),
-        ("[[test]]\npath = \"/abs/it.rs\"", with(&[])),
         ("[[test]]\npath = \".\"", with(&[])),
     ] {
-        assert_eq!(test_files(m.as_bytes()), want, "{m:?}");
+        assert_eq!(test_files(m.as_bytes()), Ok(want), "{m:?}");
     }
+    for (m, path) in [
+        ("[[test]]\npath = \"../shared/it.rs\"", "../shared/it.rs"),
+        ("[[test]]\npath = \"a/../../it.rs\"", "a/../../it.rs"),
+        ("[[test]]\npath = \"/abs/it.rs\"", "/abs/it.rs"),
+        (
+            "[[test]]\npath = \"a.rs\"\n[[test]]\npath = \"../b.rs\"",
+            "../b.rs",
+        ),
+    ] {
+        let want = OutsideTestError {
+            path: path.to_owned(),
+        };
+        assert_eq!(test_files(m.as_bytes()), Err(want), "{m:?}");
+    }
+    assert_eq!(
+        OutsideTestError {
+            path: "../shared/it.rs".to_owned()
+        }
+        .to_string(),
+        "a [[test]] target's path is \"../shared/it.rs\", which is no relative path inside the package's directory"
+    );
     for name in ["t/[x]*?.rs", r"a\b.rs", "check/it.rs"] {
         let m = format!("[[test]]\npath = '{name}'");
-        let ps = test_files(m.as_bytes());
+        let ps = test_files(m.as_bytes()).unwrap_or_else(|err| panic!("{m:?}: {err}"));
         let p = ps
             .iter()
             .find(|p| !rust.contains(&p.as_str()))
