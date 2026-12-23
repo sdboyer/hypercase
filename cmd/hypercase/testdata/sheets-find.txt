@@ -1,0 +1,62 @@
+gaps
+  sheet/negative#parse/go: failed; codes S101
+    A negative number is valid, and evaluates to itself. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
+  sheet/negative#calc/go: failed; codes S101
+    A negative number is valid, and evaluates to itself. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
+  sheet/negative/variant/doubled#parse/go: failed; codes S101
+    the base's variant/* line: A negative number is valid, and evaluates to itself. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
+  sheet/negative/variant/doubled#calc/go: failed; codes S101
+    the base's variant/* line: A negative number is valid, and evaluates to itself. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
+  sheet/negative/variant/summed#parse/go: failed; codes S101
+    the base's variant/* line: A negative number is valid, and evaluates to itself. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
+  sheet/negative/variant/summed#calc/go: failed; codes S101
+    the base's variant/* line: A negative number is valid, and evaluates to itself. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
+  sheet/negative/perturbation/renamed/go#parse/go: failed; codes S101
+    A negative number is valid, and evaluates to itself. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
+  sheet/negative/perturbation/renamed/go#calc/go: failed; codes S101
+    A negative number is valid, and evaluates to itself. Waits on sheets#3.
+    issue sheets#3: https://example.com/sheets/issues/3
+inputs
+  csv/wrapped: A price and a formula the export wrapped onto a second line, in a quoted field.
+    flaws: malformed
+    parse/go: passed; codes S101; reads malformed
+    calc/go: passed; codes S101; reads malformed
+  sheet/blank: A1 is a cell file with nothing in it.
+    flaws: malformed
+    parse/go: passed; codes S101; reads malformed
+    calc/go: passed; codes S101; reads malformed
+  sheet/directory: A cell kept as a directory of files, which no cell is.
+    flaws: malformed
+    parse/go: passed; codes S101; reads malformed
+    calc/go: passed; codes S101; reads malformed
+  sheet/negative: A1 is a negative number.
+    parse/go: failed; codes S101
+    calc/go: failed; codes S101
+  sheet/negative/variant/doubled: B1 is twice A1, so a formula refers to the negative number.
+    parse/go: failed; codes S101
+    calc/go: failed; codes S101
+  sheet/negative/variant/summed: C1 adds A1 to B1, which is 4.
+    parse/go: failed; codes S101
+    calc/go: failed; codes S101
+  sheet/negative/perturbation/renamed/go: Every cell moved one row down, A1 to A2, with every reference rewritten to the moved cell.
+    parse/go: failed; codes S101
+    calc/go: failed; codes S101
+  sheet/notes: A note kept beside the cells, in a file that is not a cell.
+    flaws: malformed
+    parse/go: passed; codes S101; reads malformed
+    calc/go: passed; codes S101; reads malformed
+  sheet/notes-directory: Notes kept beside the cells, in a directory that is not a cell.
+    flaws: malformed
+    parse/go: passed; codes S101; reads malformed
+    calc/go: passed; codes S101; reads malformed
+  sheet/stray: D1 holds a word, which is neither a number nor a formula.
+    flaws: malformed
+    parse/go: passed; codes S101; reads malformed
+    calc/go: passed; codes S101; reads malformed

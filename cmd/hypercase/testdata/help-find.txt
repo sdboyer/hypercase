@@ -1,0 +1,12 @@
+List the gaps and inputs of a corpus root that match codes, issues, tests or words
+
+Usage:
+  hypercase find [--root dir] [--code code]... [--issue ref]... [--test name/lang]... [--json] [word...]
+
+Flags:
+      --code code        find what has a case whose outcome records code among its codes; given again, either code
+  -h, --help             help for find
+      --issue ref        find the gaps whose text, and the inputs whose description, name the issue ref, by a link's text or URL, or in so many words; given again, either issue
+      --json             write what it finds as JSON instead of text
+      --root dir         the corpus root, at dir relative to the current directory
+      --test name/lang   find what has a case of the test name/lang, by its name and the language of the hypercase that ran it; given again, either test

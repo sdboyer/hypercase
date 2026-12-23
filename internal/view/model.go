@@ -1,9 +1,10 @@
 // Package view holds the model of hypercase view: one revision of a corpus
 // root, as its registries and archives commit it, in a form that any page
 // or tool can read without the report's loader. The report package builds
-// a Model, and package page renders one as a static page; a Model's JSON
-// is the whole of what the page reads, but the highlighting of its
-// sections, which package page derives from it.
+// a Model, package page renders one as a static page, and Model.Find
+// answers hypercase find from one; a Model's JSON is the whole of what the
+// page reads, but the highlighting of its sections, which package page
+// derives from it.
 //
 // Every field is derived from registries and cases: one revision's, and,
 // for Changes, a base revision's as well. Nothing in a Model is written by

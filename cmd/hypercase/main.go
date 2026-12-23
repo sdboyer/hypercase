@@ -2,6 +2,7 @@
 //
 // Usage:
 //
+//	hypercase find [--root dir] [--code code]... [--issue ref]... [--test name/lang]... [--json] [word...]
 //	hypercase report [--root dir] [--format text | --format markdown [--view-url url | --max-bytes n]] <a> <b>
 //	hypercase strip [--root dir] [--test name/lang] [--perturbation name/lang] [--gaps]
 //	hypercase view [--root dir] [--base rev] [--rev rev] [--json]
@@ -17,6 +18,79 @@
 // refuses a topic that names no command, or has words after the command's
 // name, --help among them, a usage error. With no command, hypercase
 // writes its usage on stderr and exits 2.
+//
+// find answers whether a corpus root already knows about a failure. It
+// reads the working tree as view does without --rev, through the same
+// loader, runs no test, and lists two kinds of item that match what it is
+// asked. A gap is listed by the case it marks: a known gap, where the run
+// runs the case and judges it failed; a closed gap, where its test
+// passed, which the run fails until the gap is removed; a misplaced gap,
+// where the case ran nothing, which the run refuses; a gap the run fails,
+// where the case was skipped under a test with no probe, which the run
+// runs; or a gap on a case with no outcome. find gives the case's address
+// and outcome, the gap's text, named the base's variant/* line where that
+// line marks the case, and each issue the text links to through the
+// project's issue link patterns, by the link's text and URL. An input is
+// an archive's base or one of its variants. find gives its name, the
+// first sentence of its description, each issue the description links
+// to, the flaws it states, and, where --test or --code is given, each of
+// its cases that matches them, with its outcome. A perturbation's
+// variant's description is its perturbation's, where a registry lists the
+// perturbation. The gaps come first, then the inputs, each in the order of
+// view's matrix: by corpus, then by input, then by test. The problems
+// view shows come last, whatever find is asked, since a gap the loader
+// can't place, such as one that names a test no package claims, is among
+// them.
+//
+// A case matches --test where its test is one of those given, each written
+// <name>/<lang>, and --code where its outcome records one of the codes
+// given. An input's texts are its name, its description and the names of
+// the flaws it states. A gap matches where its case matches --test and
+// --code, its text names one of the issues --issue gives, and every word
+// is in the case's address or outcome, the gap's text, or one of its
+// input's texts. An input matches where one of its cases matches --test
+// and --code, its description names one of the --issue issues, and every
+// word is in one of its texts. A text names an issue where one of its
+// links has the issue as its text or its URL, or where the text holds the
+// issue with no letter or digit beside it: --issue sheets#3 finds a text
+// that says "Waits on sheets#3.", and not one that says only sheets#31. So
+// an error code given as a word finds the gaps whose outcome records it,
+// and only --code finds the inputs whose cases record it. A code, an
+// issue and a word each match whatever the case of their letters, and a
+// word matches with each run of white space, in it and in the text, read
+// as one space.
+// A filter that isn't given asks for nothing, and one given more than once
+// asks for any of its values. find reads flags only before its first
+// word, and a word that starts with a dash follows --, which comes before
+// the first word, as in hypercase find -- -3.
+//
+// find writes plain text: the heading gaps, then the heading inputs, each
+// followed by its items, or by none, indented, where it has none, then,
+// where there are any, the heading problems, followed by its problems. A
+// gap is a line of its case's address and outcome, or no outcome, which
+// says where it is a closed or a misplaced gap or one the run fails, then
+// a line of its text and a line for each issue. An input is a line of its
+// name and the first sentence of its description, then a line for each
+// issue, a line of its flaws, where it states any, and a line for each
+// case it matched. The first sentence is the description up to the first
+// full stop, question mark or exclamation mark, with the closing quotes
+// and brackets that follow it, that ends the description or that white
+// space follows, an abbreviation's among them, on one line. A problem is a
+// line of where it is and what it is. With --json, find writes the same
+// items and problems as JSON, for a tool to read, with each item's
+// archive, each case's codes, each gap's state, and an input's kind and
+// whole description.
+//
+// find exits 0 when it writes what it found, whether or not anything
+// matched, and whether or not view shows problems. It exits 2 for a usage
+// error: an unknown flag, a flag without its value, --root or --json given
+// twice, an empty --root, a --code, --issue or --test that is empty or has
+// white space around it, a --test not written <name>/<lang>, a word that
+// is empty or only white space, a word that starts with a dash where --
+// doesn't come before the first word, or no --code, --issue, --test or
+// word at all. It exits 1, with the cause on stderr, where it can't build
+// view's model, as view without --rev can't, saying so as view does. Its
+// --root names the corpus root as view's does.
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A case exists at a
@@ -455,8 +529,9 @@ func run(dir string, env []string, args []string, stdout, stderr io.Writer) int 
 func newCommands(dir string, env []string) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "hypercase <command>",
-		Short: "Report and view what changed in a corpus root, and strip its update-written sections",
+		Short: "Report and view what changed in a corpus root, find its gaps and inputs, and strip its update-written sections",
 	}
+	(&findCommand{dir: dir, env: env}).setup(root)
 	(&reportCommand{dir: dir, env: env}).setup(root)
 	(&stripCommand{dir: dir}).setup(root)
 	(&viewCommand{dir: dir, env: env}).setup(root)
