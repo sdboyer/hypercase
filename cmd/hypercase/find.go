@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
@@ -48,8 +49,11 @@ func (fc *findCommand) args(cmd *cobra.Command, args []string) error {
 		values     []string
 	}{{"code", "an error code", fc.codes}, {"issue", "an issue", fc.issues}, {"test", "a test", fc.test}} {
 		for _, v := range f.values {
-			if v == "" {
-				return usagef(cmd, "--%s names %s, and was given an empty name.", f.name, f.what)
+			if strings.TrimSpace(v) == "" {
+				return usagef(cmd, "--%s names %s, and was given an empty name, or only white space.", f.name, f.what)
+			}
+			if strings.TrimSpace(v) != v {
+				return usagef(cmd, "--%s names %s, and was given %q, with white space around it.", f.name, f.what, v)
 			}
 		}
 	}
@@ -208,15 +212,31 @@ func outcomeOrNone(outcome string) string {
 }
 
 // firstSentence returns the first sentence of a description, on one line:
-// its text up to the first full stop, question mark or exclamation mark
-// that ends it or that white space follows, each run of white space one
-// space. It returns the whole text where no such mark ends a sentence.
+// its text up to the first full stop, question mark or exclamation mark,
+// with the closing quotes and brackets that follow it, that ends the text
+// or that white space follows, each run of white space one space. It
+// returns the whole text where no such mark ends a sentence.
 func firstSentence(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	for i := 0; i < len(s); i++ {
-		if strings.IndexByte(".?!", s[i]) >= 0 && (i+1 == len(s) || s[i+1] == ' ') {
-			return s[:i+1]
+		if strings.IndexByte(".?!", s[i]) < 0 {
+			continue
+		}
+		end := i + 1
+		for end < len(s) {
+			r, size := utf8.DecodeRuneInString(s[end:])
+			if !strings.ContainsRune(closers, r) {
+				break
+			}
+			end += size
+		}
+		if end == len(s) || s[end] == ' ' {
+			return s[:end]
 		}
 	}
 	return s
 }
+
+// closers are the closing quotes and brackets that firstSentence keeps
+// after the mark that ends a sentence.
+const closers = "\"')]’”"

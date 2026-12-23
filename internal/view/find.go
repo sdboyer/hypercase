@@ -98,7 +98,8 @@ type FoundCase struct {
 // BuildView built, whose cases have their addresses (AddStages).
 //
 // A case matches q's tests where its test is one of them, and q's codes
-// where its outcome records one of them. A gap is found where the case it
+// where its outcome records one of them, whatever the case of their
+// letters. A gap is found where the case it
 // marks matches q's tests and codes, its text names one of q's issues,
 // and each of q's words is in the case's address or outcome, the gap's
 // text, or one of its input's texts. An input is found where one of its
@@ -148,7 +149,9 @@ func (m *Model) Find(q Query) Found {
 	}
 	matches := func(c Case) bool {
 		return (len(q.Tests) == 0 || slices.Contains(q.Tests, c.Test)) &&
-			(len(q.Codes) == 0 || slices.ContainsFunc(c.Codes, func(code string) bool { return slices.Contains(q.Codes, code) }))
+			(len(q.Codes) == 0 || slices.ContainsFunc(c.Codes, func(code string) bool {
+				return slices.ContainsFunc(q.Codes, func(want string) bool { return strings.EqualFold(want, code) })
+			}))
 	}
 	asksCases := len(q.Tests) > 0 || len(q.Codes) > 0
 	for _, corpus := range m.Corpora {

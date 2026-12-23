@@ -55,9 +55,10 @@
 // issue with no letter or digit beside it: --issue sheets#3 finds a text
 // that says "Waits on sheets#3.", and not one that says only sheets#31. So
 // an error code given as a word finds the gaps whose outcome records it,
-// and only --code finds the inputs whose cases record it. An issue and a
-// word each match whatever the case of their letters, and a word matches
-// with each run of white space, in it and in the text, read as one space.
+// and only --code finds the inputs whose cases record it. A code, an
+// issue and a word each match whatever the case of their letters, and a
+// word matches with each run of white space, in it and in the text, read
+// as one space.
 // A filter that isn't given asks for nothing, and one given more than once
 // asks for any of its values. find reads flags only before its first
 // word, and a word that starts with a dash follows --, which comes before
@@ -72,7 +73,8 @@
 // name and the first sentence of its description, then a line for each
 // issue, a line of its flaws, where it states any, and a line for each
 // case it matched. The first sentence is the description up to the first
-// full stop, question mark or exclamation mark that ends it or that white
+// full stop, question mark or exclamation mark, with the closing quotes
+// and brackets that follow it, that ends the description or that white
 // space follows, an abbreviation's among them, on one line. A problem is a
 // line of where it is and what it is. With --json, find writes the same
 // items and problems as JSON, for a tool to read, with each item's
@@ -82,12 +84,13 @@
 // find exits 0 when it writes what it found, whether or not anything
 // matched, and whether or not view shows problems. It exits 2 for a usage
 // error: an unknown flag, a flag without its value, --root or --json given
-// twice, an empty --root, --code, --issue or --test, a --test not written
-// <name>/<lang>, a word that is empty or only white space, a word that
-// starts with a dash where -- doesn't come before the first word, or no
-// --code, --issue, --test or word at all. It exits 1, with the cause on
-// stderr, where it can't build view's model, as view without --rev can't,
-// saying so as view does. Its --root names the corpus root as view's does.
+// twice, an empty --root, a --code, --issue or --test that is empty or has
+// white space around it, a --test not written <name>/<lang>, a word that
+// is empty or only white space, a word that starts with a dash where --
+// doesn't come before the first word, or no --code, --issue, --test or
+// word at all. It exits 1, with the cause on stderr, where it can't build
+// view's model, as view without --rev can't, saying so as view does. Its
+// --root names the corpus root as view's does.
 //
 // report compares two git revisions of a corpus root, read from the
 // repository's object store, never the working tree. A case exists at a

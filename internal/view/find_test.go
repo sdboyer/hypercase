@@ -127,6 +127,10 @@ func TestFindQueries(t *testing.T) {
 			"gap sheet/negative#parse/go", "gap sheet/negative#calc/go", "gap sheet/negative/variant/doubled#parse/go",
 			"input sheet/negative parse/go calc/go", "input sheet/negative/variant/doubled parse/go", "input sheet/stray parse/go",
 		}},
+		{"code in another case", Query{Codes: []string{"s101"}}, []string{
+			"gap sheet/negative#parse/go", "gap sheet/negative#calc/go", "gap sheet/negative/variant/doubled#parse/go",
+			"input sheet/negative parse/go calc/go", "input sheet/negative/variant/doubled parse/go", "input sheet/stray parse/go",
+		}},
 		{"either code", Query{Codes: []string{"S201", "S999", "S101"}}, []string{
 			"gap sheet/negative#parse/go", "gap sheet/negative#calc/go", "gap sheet/negative/variant/doubled#parse/go",
 			"input sheet/negative parse/go calc/go", "input sheet/negative/variant/doubled parse/go", "input sheet/stray parse/go",
@@ -301,5 +305,32 @@ func TestFindGapStates(t *testing.T) {
 	}
 	if !reflect.DeepEqual(states, want) {
 		t.Errorf("Find found the gaps\n%+v\nwant\n%+v", states, want)
+	}
+}
+
+// TestHoldsAlone: a text names an issue in its own words where no letter
+// or digit is next to it, so any other character ends it, an underscore,
+// a dash and a full stop among them, as find's docs say.
+func TestHoldsAlone(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		s, sub string
+		want   bool
+	}{
+		{"waits on sheets#3.", "sheets#3", true},
+		{"sheets#3", "sheets#3", true},
+		{"(sheets#3)", "sheets#3", true},
+		{"sheets#31", "sheets#3", false},
+		{"xsheets#3", "sheets#3", false},
+		{"sheets#3é", "sheets#3", false},
+		{"sheets#31 and sheets#3", "sheets#3", true},
+		{"sheets#3_2", "sheets#3", true},
+		{"sheets#3-followup", "sheets#3", true},
+		{"sheets#3.1", "sheets#3", true},
+		{"sheets#3", "", false},
+	} {
+		if got := holdsAlone(tt.s, tt.sub); got != tt.want {
+			t.Errorf("holdsAlone(%q, %q) = %v, want %v", tt.s, tt.sub, got, tt.want)
+		}
 	}
 }

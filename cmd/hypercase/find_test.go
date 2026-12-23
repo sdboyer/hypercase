@@ -126,9 +126,13 @@ func TestFindUsage(t *testing.T) {
 		{[]string{"--root", "step11"}, "hypercase find: find needs something to find: a --code, an --issue, a --test or a word." + usage},
 		{[]string{""}, "hypercase find: a word to find is empty, or only white space." + usage},
 		{[]string{"negative", " \t"}, "hypercase find: a word to find is empty, or only white space." + usage},
-		{[]string{"--code", "", "negative"}, "hypercase find: --code names an error code, and was given an empty name." + usage},
-		{[]string{"--issue", "", "negative"}, "hypercase find: --issue names an issue, and was given an empty name." + usage},
-		{[]string{"--test", "", "negative"}, "hypercase find: --test names a test, and was given an empty name." + usage},
+		{[]string{"--code", "", "negative"}, "hypercase find: --code names an error code, and was given an empty name, or only white space." + usage},
+		{[]string{"--issue", "", "negative"}, "hypercase find: --issue names an issue, and was given an empty name, or only white space." + usage},
+		{[]string{"--test", "", "negative"}, "hypercase find: --test names a test, and was given an empty name, or only white space." + usage},
+		{[]string{"--issue", " ", "negative"}, "hypercase find: --issue names an issue, and was given an empty name, or only white space." + usage},
+		{[]string{"--code", " S101"}, "hypercase find: --code names an error code, and was given \" S101\", with white space around it." + usage},
+		{[]string{"--issue", "sheets#3\n"}, "hypercase find: --issue names an issue, and was given \"sheets#3\\n\", with white space around it." + usage},
+		{[]string{"--test", "parse/go "}, "hypercase find: --test names a test, and was given \"parse/go \", with white space around it." + usage},
 		{[]string{"--root", "", "negative"}, "hypercase find: --root names the corpus root, and was given an empty name." + usage},
 		{[]string{"--test", "calc", "negative"}, `hypercase find: --test "calc" names no test: a test is written <name>/<lang>, its name and the language of the hypercase that runs it, as evaluate/go.` + usage},
 		{[]string{"--test", "calc/go", "--test", "variant/go"}, `hypercase find: --test "variant/go" names no test: a test's name is`},
@@ -175,8 +179,9 @@ func TestFindUsage(t *testing.T) {
 }
 
 // TestFirstSentence: an input's line gives its description up to the
-// first full stop, question mark or exclamation mark that ends the text
-// or that white space follows, on one line.
+// first full stop, question mark or exclamation mark, with the closing
+// quotes and brackets that follow it, that ends the text or that white
+// space follows, on one line.
 func TestFirstSentence(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct{ in, want string }{
@@ -189,6 +194,12 @@ func TestFirstSentence(t *testing.T) {
 		// An abbreviation's full stop that white space follows ends the
 		// sentence too.
 		{"A cell, e.g. A1, that holds -3.", "A cell, e.g."},
+		// The closing quotes and brackets after the mark are the
+		// sentence's.
+		{"A1 is negative (see sheets#3.) B1 is empty.", "A1 is negative (see sheets#3.)"},
+		{"It says \"no.\" Then more.", "It says \"no.\""},
+		{"It says “no.” Then more.", "It says “no.”"},
+		{"A1 holds \"x.\"y", "A1 holds \"x.\"y"},
 		{"  A1 is\n\n  a number  ", "A1 is a number"},
 		{"", ""},
 	} {
@@ -200,10 +211,10 @@ func TestFirstSentence(t *testing.T) {
 
 // TestWriteFound: each part of the text find writes. A closed and a
 // misplaced gap say so, as does a gap the run fails, and a case with no
-// outcome. The problems come last, each with its place where it has one. A link whose
-// text is its URL shows once. An input's issues come before its flaws, a
-// flaw a perturbation gives or keeps says so, and an input with no
-// description shows its name alone.
+// outcome. The problems come last, each with its place where it has one.
+// A link whose text is its URL shows once. An input's issues come before
+// its flaws, a flaw a perturbation gives or keeps says so, and an input
+// with no description shows its name alone.
 func TestWriteFound(t *testing.T) {
 	t.Parallel()
 	issue := view.Segment{Text: "sheets#3", URL: "https://example.com/sheets/issues/3"}
