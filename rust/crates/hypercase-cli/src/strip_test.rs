@@ -17,7 +17,9 @@ use std::rc::Rc;
 use std::thread::LocalKey;
 
 use hypercase::archive::{self, Archive, InputId, LOCK_FILE, TestId};
+use hypercase::internal::gittest::Repo;
 use hypercase::internal::registry::{self, Converter, Path, Registry};
+use hypercase::internal::view::Problem;
 use hypercase::internal::{diff, hooks, osfs, walk};
 use hypercase::toolchain::{LANG, MANIFEST, TEST_FILE};
 use jenny::Error;
@@ -29,6 +31,7 @@ use crate::main_test::{
     Output, WORKSPACE_MANIFEST, cases, marshal, must_root, run_in, temp_dir, with_tests,
 };
 use crate::usage_test::usage_of;
+use crate::view_test::model;
 
 // The strip fixture: a workspace whose corpus root is its root, with three
 // packages over it, ., ./format and ./a/b/c, and a second corpus root,
@@ -1492,18 +1495,38 @@ fn test_strip_corpus_entries() {
     }
 }
 
-/// Go: TestViaOfUnnamedTest, its strip half. A via/gone/… of a test no
-/// registry names over the corpus may be a file converter's product, so
-/// hypercase strip takes it as part of gone's case, as
-/// [`cases::part`](hypercase::internal::cases::part) has it: strip --test
-/// gone removes it with the case's outcome. Go's test reads the view too,
-/// which the port doesn't have yet (catch-up part C8).
+/// Go: TestViaOfUnnamedTest. A via/gone/… of a test no registry names over
+/// the corpus may be a file converter's product, so hypercase strip and the
+/// report both take it as part of gone's case, as
+/// [`cases::part`](hypercase::internal::cases::part) has it. The report
+/// places it in the case, and drops no section, and its problem is that no
+/// registry claims gone; strip --test gone removes it with the case's
+/// outcome.
 #[test]
 fn test_via_of_unnamed_test() {
     let files = crate::main_test::module(&[(
         "x",
         "An input.\n-- in/sheet/A1 --\n1\n-- out/calc/go/outcome --\npassed\n-- out/gone/go/outcome --\npassed\n-- via/gone/go/sheet/A1 --\n1\n",
     )]);
+    let g = Repo::new();
+    g.write(&files);
+    let m = model(&g, "", &[]);
+    for a in &m.archives {
+        for sec in &a.sections {
+            assert!(!sec.dropped, "the view drops {} of {}", sec.name, a.path);
+        }
+    }
+    let claims = Problem {
+        r#where: "testdata/sheet/".to_owned(),
+        msg: "the directory holds 1 case of the test gone/go, and no go registry claims a test named gone over it.".to_owned(),
+        ..Problem::default()
+    };
+    assert!(
+        m.problems == [claims.clone()],
+        "the view's problems are {:?}, want {claims:?} alone",
+        m.problems
+    );
+
     let top = write_tree(&files);
     let r = strip_in(&top.path, "", &["--test", &go_test("gone")]);
     assert!(

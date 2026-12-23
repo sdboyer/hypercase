@@ -12,9 +12,8 @@ registries, records, archives, transcripts and reports.
 `rust/` is a Cargo workspace of its own:
 
 - `crates/hypercase`: the framework, the `hypercase` crate.
-- `crates/hypercase-cli`: the `hypercase` command, with `report` and
-  `strip`. Its `view` reads its flags and writes its help, and doesn't run
-  yet.
+- `crates/hypercase-cli`: the `hypercase` command, with `report`, `strip`
+  and `view`.
 - `crates/hypercase-selftest`: hypercase's self-tests. They run the Go
   implementation's test fixtures and compare each run with the transcript
   of the same test's run in Go.
@@ -108,7 +107,6 @@ that the Rust toy doesn't match yet is listed in `WAITING`, in the
 on, and that test fails on a listed golden that the toy matches or that
 Go's toy no longer has, so that its line is removed. The parts are:
 
-- `C8`: the view.
 - `C17`: a corpus root's registries merged once, where two registries
   that say different things about one fact fail every reader, and an
   update logs them and fails on none. The view's model no longer has a

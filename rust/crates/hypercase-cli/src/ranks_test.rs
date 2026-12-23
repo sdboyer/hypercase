@@ -26,46 +26,66 @@ const NO_CASE: &str = "testdata/sheet/x.txtar, out/calc/go/: the case has files 
 /// and only the cases' files and inputs files are changes.
 #[test]
 fn test_ranks() {
-    struct Case {
-        name: &'static str,
-        a: Vec<(&'static str, String)>,
-        b: Vec<(&'static str, String)>,
-        want: String,
-        // The problem the text format writes at a and at b, if any.
-        text: [String; 2],
-    }
+    cases(rank_cases().into_iter().map(|tt| {
+        let name = tt.name.to_owned();
+        let f: Box<dyn FnOnce()> = Box::new(move || {
+            let a: Vec<(&str, &str)> = tt.a.iter().map(|(n, d)| (*n, d.as_str())).collect();
+            let b: Vec<(&str, &str)> = tt.b.iter().map(|(n, d)| (*n, d.as_str())).collect();
+            let g = Repo::new();
+            let c = revisions(&g, &[module(&a), module(&b)]);
+            let want = problems_text(&c, &tt.text) + &tt.want;
+            let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
+            assert!(got == want, "got:\n{got}\nwant:\n{want}");
+        });
+        (name, f)
+    }));
+}
+
+/// Two revisions of the archives of [`module`], by name, and what the
+/// report ranks from the first to the second. Go: rankCase.
+pub(crate) struct RankCase {
+    pub(crate) name: &'static str,
+    pub(crate) a: Vec<(&'static str, String)>,
+    pub(crate) b: Vec<(&'static str, String)>,
+    pub(crate) want: String,
+    /// The problem the text format writes at a and at b, if any.
+    pub(crate) text: [String; 2],
+}
+
+/// The cases of [`test_ranks`]. Go: rankCases.
+pub(crate) fn rank_cases() -> Vec<RankCase> {
     let h = |rest: &str| format!("{HEAD}{rest}");
     let none = || [String::new(), String::new()];
-    let table = vec![
-        Case {
+    vec![
+        RankCase {
             name: "unchanged",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
             want: String::new(),
             text: none(),
         },
-        Case {
+        RankCase {
             name: "the outcome alone",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\n"))],
             b: vec![("x", h("-- out/calc/go/outcome --\nfailed\n"))],
             want: "outcome changed\n  sheet/x calc/go: passed -> failed\n".to_owned(),
             text: none(),
         },
-        Case {
+        RankCase {
             name: "the outcome's detail",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\ncodes S101\n"))],
             b: vec![("x", h("-- out/calc/go/outcome --\npassed\ncodes S101 S102\n"))],
             want: "outcome changed\n  sheet/x calc/go: passed; codes S101 -> passed; codes S101 S102\n".to_owned(),
             text: none(),
         },
-        Case {
+        RankCase {
             name: "the outcome and files, ranked once",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/go/error.txt --\nno\n-- out/calc/go/outcome --\nfailed\n"))],
             want: "outcome changed\n  sheet/x calc/go: passed -> failed\n    error.txt added\n    stdout.txt removed\n".to_owned(),
             text: none(),
         },
-        Case {
+        RankCase {
             name: "files alone",
             a: vec![(
                 "x",
@@ -86,28 +106,28 @@ fn test_ranks() {
         },
         // A case exists where its outcome file does, so one that gains its
         // outcome appears, with every file it has.
-        Case {
+        RankCase {
             name: "an outcome file added",
             a: vec![("x", h("-- out/calc/go/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
             want: "appeared\n  sheet/x calc/go: passed\n    stdout.txt added\n".to_owned(),
             text: [NO_CASE.to_owned(), String::new()],
         },
-        Case {
+        RankCase {
             name: "an outcome file removed",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/go/stdout.txt --\n2\n"))],
             want: "disappeared\n  sheet/x calc/go: passed\n    stdout.txt removed\n".to_owned(),
             text: [String::new(), NO_CASE.to_owned()],
         },
-        Case {
+        RankCase {
             name: "files with no outcome file are no case's",
             a: vec![("x", h("-- out/calc/go/stdout.txt --\n1\n"))],
             b: vec![("x", h("-- out/calc/go/stdout.txt --\n2\n"))],
             want: String::new(),
             text: [NO_CASE.to_owned(), NO_CASE.to_owned()],
         },
-        Case {
+        RankCase {
             name: "a perturbation's inputs are no case's files",
             a: vec![(
                 "x",
@@ -120,7 +140,7 @@ fn test_ranks() {
             want: String::new(),
             text: [unlisted("sheet", "doubled"), unlisted("sheet", "doubled")],
         },
-        Case {
+        RankCase {
             name: "a test's case appears in an input",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\n"))],
             b: vec![(
@@ -130,7 +150,7 @@ fn test_ranks() {
             want: "appeared\n  sheet/x evaluate/go: passed\n    values.txt added\n".to_owned(),
             text: none(),
         },
-        Case {
+        RankCase {
             name: "a variant's case disappears",
             a: vec![(
                 "x",
@@ -144,7 +164,7 @@ fn test_ranks() {
             want: "disappeared\n  sheet/x/variant/two calc/go: passed\n    stdout.txt removed\n".to_owned(),
             text: none(),
         },
-        Case {
+        RankCase {
             name: "a perturbation's case changes",
             a: vec![(
                 "x",
@@ -157,7 +177,7 @@ fn test_ranks() {
             want: "outcome changed\n  sheet/x/perturbation/doubled/go calc/go: passed -> skipped no formulas\n".to_owned(),
             text: [unlisted("sheet", "doubled"), unlisted("sheet", "doubled")],
         },
-        Case {
+        RankCase {
             name: "by rank, then input, then test",
             a: vec![
                 ("a", h("-- out/calc/go/outcome --\npassed\n-- out/calc/go/stdout.txt --\n1\n")),
@@ -186,7 +206,7 @@ fn test_ranks() {
             .to_owned(),
             text: none(),
         },
-        Case {
+        RankCase {
             name: "an archive's inputs sit together",
             a: vec![],
             b: vec![
@@ -199,7 +219,7 @@ fn test_ranks() {
             want: "appeared\n  sheet/x calc/go: passed\n  sheet/x/variant/v calc/go: passed\n  sheet/x/perturbation/t/go calc/go: passed\n  sheet/x-and calc/go: passed\n".to_owned(),
             text: [String::new(), unlisted("sheet", "t")],
         },
-        Case {
+        RankCase {
             name: "an input's description, inputs, flaws and gaps are no case's files",
             a: vec![("x", h("-- out/calc/go/outcome --\npassed\n"))],
             b: vec![(
@@ -213,20 +233,7 @@ fn test_ranks() {
             want: String::new(),
             text: none(),
         },
-    ];
-    cases(table.into_iter().map(|tt| {
-        let name = tt.name.to_owned();
-        let f: Box<dyn FnOnce()> = Box::new(move || {
-            let a: Vec<(&str, &str)> = tt.a.iter().map(|(n, d)| (*n, d.as_str())).collect();
-            let b: Vec<(&str, &str)> = tt.b.iter().map(|(n, d)| (*n, d.as_str())).collect();
-            let g = Repo::new();
-            let c = revisions(&g, &[module(&a), module(&b)]);
-            let want = problems_text(&c, &tt.text) + &tt.want;
-            let got = ok(&g, "", &["report", "--format", "text", &c[0], &c[1]]);
-            assert!(got == want, "got:\n{got}\nwant:\n{want}");
-        });
-        (name, f)
-    }));
+    ]
 }
 
 /// A workspace whose corpus root is its root, with the registry

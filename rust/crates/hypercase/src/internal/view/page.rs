@@ -52,6 +52,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
+use jenny::fs::OsError;
 use serde::{Deserialize, Serialize};
 
 use super::{Model, Rev};
@@ -150,7 +151,7 @@ fn write_in(
         )
         .as_bytes(),
     );
-    w.write_all(&b)?;
+    w.write_all(&b).map_err(OsError)?;
     Ok(())
 }
 

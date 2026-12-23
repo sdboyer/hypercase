@@ -640,7 +640,6 @@ fn test_repeated_flags() {
 /// Go: TestRepeatedFlags, view's half. It records today's behavior, a
 /// known gap, #150: view takes an empty --base as if none were given.
 #[test]
-#[ignore = "catch-up: C8"]
 fn test_repeated_flags_view() {
     let g = Repo::new();
     revisions(
@@ -657,29 +656,6 @@ fn test_repeated_flags_view() {
         "view --base= --json wrote another model than view --json (-want +got):\n{}",
         diff::lines(want.as_bytes(), got.as_bytes())
     );
-}
-
-/// The view isn't ported yet: the command reads its flags, and then exits
-/// 1, saying so, before it reads the repository. Catch-up part C8, the
-/// view, replaces this test with the ports of Go's tests of it.
-#[test]
-fn test_not_ported() {
-    let table: [&[&str]; 2] = [
-        &["view"],
-        &["view", "--root", "x", "--base", "a", "--rev", "b", "--json"],
-    ];
-    const WANT: &str = "hypercase view: the view isn't ported to Rust yet\n";
-    for args in table {
-        let r = run_apart(args);
-        assert!(
-            r.code == 1 && r.stdout.is_empty() && r.stderr == WANT,
-            "hypercase {}: exit {}, stdout {:?}, stderr {:?}, want exit 1 and stderr {WANT:?}",
-            args.join(" "),
-            r.code,
-            r.stdout,
-            r.stderr
-        );
-    }
 }
 
 /// Go: TestSingleDash. Every long flag of every command, help's among

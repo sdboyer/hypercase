@@ -23,14 +23,14 @@ use crate::internal::registry::{
     self, Check, Converter, CrossCheck, FormatError, IssueLink, Path, RAW_INPUT, Refusal, Registry,
     Suite, Type,
 };
-use crate::internal::root::{CorpusRoot, parse_corpus_root};
+use crate::internal::root::CorpusRoot;
 use crate::internal::view::{
     self, CONVERTER, Case, CrossCheckGroup, CrossCheckInput, EndState, FileDiff, LineDiff,
     MARK_FAILED, MARK_GAP, Output, POSSIBLE, REACHED, Removed, SUITE, Segment, Test, Text,
     UNPREDICTED,
 };
 use crate::internal::{json, osfs};
-use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, TEST_FILE, WORKSPACE};
+use crate::toolchain::{LANG, MANIFEST, RUN_HYPERCASE, WORKSPACE};
 
 /// The registry both misplaced-gaps tests load: a corpus type, sheet, and a
 /// converter, parse, that the package owns, from it.
@@ -1587,124 +1587,6 @@ fn test_view_work_tree_name_not_utf8() {
     let want = "testdata/sheet/\u{fffd}.txtar at <rev> is no archive a run reads: the archive's name, \"\\xff\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.\nRename the archive.";
     assert_eq!(read("HEAD", "HEAD"), want, "the view of HEAD");
     assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
-}
-
-/// The view refuses, as the report does, a registry file in a directory
-/// hypercase skips, run there; a registry whose corpus root
-/// lies inside a workspace nested in its package's, run in that package;
-/// and a registry whose corpus root is no slash path relative to the
-/// workspace root. Go: the view's halves of TestSkippedDirectory,
-/// TestNestedCorpusRoot and TestBadCorpusRoot, of cmd/hypercase, whose
-/// view command the port doesn't have yet (catch-up C8), so this reads the
-/// view's model.
-#[test]
-fn test_view_layout_refusals() {
-    // read gives the view's error, run in `dir` over the working tree.
-    let read = |g: &gittest::Repo, dir: &str| {
-        let opts = ViewOptions {
-            dir: jenny::fs::join(&[g.dir.as_str(), dir]),
-            env: Some(gittest::env()),
-            ..ViewOptions::default()
-        };
-        match build_view(&opts) {
-            Err(err) => err.to_string(),
-            Ok(_) => panic!("the view in {dir:?}: got no error"),
-        }
-    };
-    let stray = |root: &str| {
-        let reg = Registry {
-            lang: LANG.go.to_owned(),
-            update_var: "M_UPDATE_GOLDEN".to_owned(),
-            corpus_root: parse_corpus_root(root).unwrap_or_else(|err| panic!("{err}")),
-            ..Registry::default()
-        };
-        String::from_utf8(reg.marshal()).expect("a registry's JSON is UTF-8")
-    };
-
-    let g = gittest::Repo::new();
-    g.write(&workspace(&[
-        ("testdata/hypercase.json", root_registry(vec![])),
-        ("target/testdata/hypercase.json", stray("elsewhere")),
-        ("testdata/p/testdata/hypercase.json", stray("elsewhere")),
-    ]));
-    g.commit("registries where cargo test --workspace looks for none");
-    for (dir, skips) in [
-        (
-            "target",
-            "hypercase reads no registry in target: it skips each directory named target",
-        ),
-        (
-            "testdata/p",
-            "hypercase reads no registry in testdata, or in testdata/p below it: it skips each directory named testdata",
-        ),
-    ] {
-        assert_eq!(
-            read(&g, dir),
-            format!(
-                "{skips}, so the current directory is no package's, and {dir}/testdata/hypercase.json at the working tree is no registry a run writes or the view reads.\nName the corpus root with --root, relative to the current directory, or run the view from the directory of a package that registers it."
-            ),
-            "the view in {dir}"
-        );
-    }
-
-    let g = gittest::Repo::new();
-    g.write(&workspace(&[
-        ("a/testdata/hypercase.json", stray("sub/corp")),
-        ("sub/Cargo.toml", "[workspace]\n".to_owned()),
-    ]));
-    g.commit("a corpus root inside a nested workspace");
-    assert_eq!(
-        read(&g, "a"),
-        "a/testdata/hypercase.json at the working tree records the corpus root sub/corp, which lies inside the workspace at sub, and not in the workspace at ., the package's, and the view reads a corpus root's registries in the workspace it lies in.\nMove the corpus root out of the workspace at sub, or name it with --root, relative to the current directory, to show it as a corpus root of that workspace.",
-        "the view in a"
-    );
-
-    let g = gittest::Repo::new();
-    g.write(&workspace(&[(
-        "testdata/hypercase.json",
-        root_registry(vec![]).replacen(r#""corpusRoot": ".""#, r#""corpusRoot": "sheets/""#, 1),
-    )]));
-    g.commit("a registry whose corpus root is sheets/");
-    let got = read(&g, "");
-    let want = "testdata/hypercase.json at the working tree can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05";
-    assert_eq!(got, want, "the view");
-}
-
-/// A registry of the corpus root in a package with no tests fails the view
-/// of the working tree, naming it, as any registry it refuses does. Go: the
-/// view's half of TestUntestedRegistry, of cmd/hypercase, whose view
-/// command the port doesn't have yet (catch-up C8), so this reads the
-/// view's model.
-#[test]
-fn test_view_untested_registry() {
-    let z = Registry {
-        lang: LANG.go.to_owned(),
-        update_var: "M_UPDATE_GOLDEN".to_owned(),
-        corpus_root: CorpusRoot::workspace_root(),
-        ..Registry::default()
-    };
-    let g = gittest::Repo::new();
-    g.write(&workspace(&[
-        ("testdata/hypercase.json", root_registry(vec![])),
-        (
-            "z/testdata/hypercase.json",
-            String::from_utf8(z.marshal()).expect("a registry's JSON is UTF-8"),
-        ),
-    ]));
-    g.commit("a registry in a package with no tests");
-    let opts = ViewOptions {
-        dir: g.dir.clone(),
-        env: Some(gittest::env()),
-        ..ViewOptions::default()
-    };
-    let want = format!(
-        "z/testdata/hypercase.json at the working tree is a registry, and its package holds no {}, so no test compares it with what the package registers.",
-        TEST_FILE.rust
-    );
-    match build_view(&opts) {
-        Err(err) => assert_eq!(err.to_string(), want, "the view"),
-        Ok(_) => panic!("the view: got no error, want {want:?}"),
-    }
 }
 
 /// Gives a directory back its permissions when it is dropped, so that the
