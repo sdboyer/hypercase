@@ -10,8 +10,8 @@ use super::{
     Entry, EntryError, Listing, OsDir, archives_outside, inputs, is_file, link_reason, testdata,
 };
 use crate::archive::View;
-use crate::internal::osfs;
 use crate::internal::testutil::{TempDir, write};
+use crate::internal::{osfs, txtar};
 
 /// `p` relative to `td`, with slashes, which on Unix it has already.
 fn rel(td: &str, p: &str) -> String {
@@ -366,16 +366,32 @@ fn test_inputs_entries() {
     );
 }
 
-/// Lists dir/ of a corpus's in/ tree as a normal run lists it and as an
-/// update does, and compares the record with the one the corpus commits.
-/// Go: listingSuite's Run.
-fn check_listing(what: &str, (files, want): (&[(&str, &str)], &str)) {
-    let view = View::new(
-        files
-            .iter()
-            .map(|(p, d)| ((*p).to_owned(), d.as_bytes().to_vec()))
-            .collect(),
-    );
+/// Go's `testdata/listings/<name>.txtar`, read from the repository: the
+/// files of its in/ tree, by their paths there, and the listing.txt its Go
+/// case commits.
+fn listing(name: &str) -> (Vec<(String, Vec<u8>)>, String) {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../testdata/listings")
+        .join(format!("{name}.txtar"));
+    let data = std::fs::read(&p).unwrap_or_else(|err| panic!("reading {}: {err}", p.display()));
+    let (mut files, mut want) = (Vec::new(), None);
+    for f in txtar::parse(&data).files {
+        if let Some(rest) = f.name.strip_prefix("in/") {
+            files.push((rest.to_owned(), f.data));
+        } else if f.name == "out/listing/go/listing.txt" {
+            want = Some(String::from_utf8(f.data).expect("a listing is UTF-8"));
+        }
+    }
+    let want = want.unwrap_or_else(|| panic!("{name}: no out/listing/go/listing.txt"));
+    (files, want)
+}
+
+/// Lists dir/ of the in/ tree of Go's `testdata/listings/<what>.txtar` as
+/// a normal run lists it and as an update does, and compares the record
+/// with the one the archive commits. Go: listingSuite's Run.
+fn check_listing(what: &str) {
+    let (files, want) = listing(what);
+    let view = View::new(files.into_iter().collect());
     let mut b = String::new();
     for (when, in_flight) in [("outside an update", false), ("during an update", true)] {
         b += &format!("{when}:\n");
@@ -400,155 +416,41 @@ fn check_listing(what: &str, (files, want): (&[(&str, &str)], &str)) {
 /// Go: the listing suite over testdata/listings/archives.txtar.
 #[test]
 fn test_listing_archives() {
-    check_listing("archives", LISTING_ARCHIVES);
+    check_listing("archives");
 }
 
 /// Go: the listing suite over testdata/listings/bad-name.txtar.
 #[test]
 fn test_listing_bad_name() {
-    check_listing("bad-name", LISTING_BAD_NAME);
+    check_listing("bad-name");
 }
 
 /// Go: the listing suite over testdata/listings/directory.txtar.
 #[test]
 fn test_listing_directory() {
-    check_listing("directory", LISTING_DIRECTORY);
+    check_listing("directory");
 }
 
 /// Go: the listing suite over testdata/listings/first-refused.txtar.
 #[test]
 fn test_listing_first_refused() {
-    check_listing("first-refused", LISTING_FIRST_REFUSED);
+    check_listing("first-refused");
 }
 
 /// Go: the listing suite over testdata/listings/no-directory.txtar.
 #[test]
 fn test_listing_no_directory() {
-    check_listing("no-directory", LISTING_NO_DIRECTORY);
+    check_listing("no-directory");
 }
 
 /// Go: the listing suite over testdata/listings/other-file.txtar.
 #[test]
 fn test_listing_other_file() {
-    check_listing("other-file", LISTING_OTHER_FILE);
+    check_listing("other-file");
 }
 
 /// Go: the listing suite over testdata/listings/temp.txtar.
 #[test]
 fn test_listing_temp() {
-    check_listing("temp", LISTING_TEMP);
+    check_listing("temp");
 }
-
-/// testdata/listings/archives.txtar: its in/ tree, and the listing.txt it
-/// records.
-const LISTING_ARCHIVES: (&[(&str, &str)], &str) = (
-    &[
-        ("dir/a.txtar", "An archive.\n"),
-        ("dir/b-2.txtar", "Another archive.\n"),
-        ("dir/.DS_Store", "Finder's settings.\n"),
-        ("dir/._a.txtar", "a.txtar's metadata.\n"),
-        ("dir/.#a.txtar", "someone@host.1234:1700000000\n"),
-        ("dir/_drafts/c.txtar", "A draft.\n"),
-    ],
-    r#"outside an update:
-  a, at dir/a.txtar
-  b-2, at dir/b-2.txtar
-during an update:
-  a, at dir/a.txtar
-  b-2, at dir/b-2.txtar
-"#,
-);
-
-/// testdata/listings/bad-name.txtar: its in/ tree, and the listing.txt it
-/// records.
-const LISTING_BAD_NAME: (&[(&str, &str)], &str) = (
-    &[
-        ("dir/Prices.txtar", "An archive.\n"),
-        ("dir/a.txtar", "Another archive.\n"),
-    ],
-    r#"outside an update:
-  refused: dir/Prices.txtar is no archive a run reads: the archive's name, "Prices", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
-  Rename the archive.
-during an update:
-  refused: dir/Prices.txtar is no archive a run reads: the archive's name, "Prices", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.
-  Rename the archive.
-"#,
-);
-
-/// testdata/listings/directory.txtar: its in/ tree, and the listing.txt it
-/// records.
-const LISTING_DIRECTORY: (&[(&str, &str)], &str) = (
-    &[
-        ("dir/a.txtar", "An archive.\n"),
-        ("dir/old/b.txtar", "An old archive.\n"),
-    ],
-    r#"outside an update:
-  refused: dir/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
-  Move it out of the corpus's directory, or delete it.
-during an update:
-  refused: dir/old is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.
-  Move it out of the corpus's directory, or delete it.
-"#,
-);
-
-/// testdata/listings/first-refused.txtar: its in/ tree, and the listing.txt it
-/// records.
-const LISTING_FIRST_REFUSED: (&[(&str, &str)], &str) = (
-    &[
-        ("dir/a-notes.md", "Notes.\n"),
-        ("dir/b/x.txtar", "An archive in a directory.\n"),
-        ("dir/c.txtar", "An archive.\n"),
-    ],
-    r#"outside an update:
-  refused: dir/a-notes.md is no archive a run reads: an archive's file name ends in .txtar, and a-notes.md doesn't.
-  If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
-during an update:
-  refused: dir/a-notes.md is no archive a run reads: an archive's file name ends in .txtar, and a-notes.md doesn't.
-  If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
-"#,
-);
-
-/// testdata/listings/no-directory.txtar: its in/ tree, and the listing.txt it
-/// records.
-const LISTING_NO_DIRECTORY: (&[(&str, &str)], &str) = (
-    &[("other/a.txtar", "An archive elsewhere.\n")],
-    r#"outside an update:
-  no input
-during an update:
-  no input
-"#,
-);
-
-/// testdata/listings/other-file.txtar: its in/ tree, and the listing.txt it
-/// records.
-const LISTING_OTHER_FILE: (&[(&str, &str)], &str) = (
-    &[
-        ("dir/a.txtar", "An archive.\n"),
-        ("dir/notes.md", "Notes on the corpus.\n"),
-    ],
-    r#"outside an update:
-  refused: dir/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't.
-  If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
-during an update:
-  refused: dir/notes.md is no archive a run reads: an archive's file name ends in .txtar, and notes.md doesn't.
-  If it is an archive, give its name the extension .txtar. If not, move it out of the corpus's directory, or delete it.
-"#,
-);
-
-/// testdata/listings/temp.txtar: its in/ tree, and the listing.txt it
-/// records.
-const LISTING_TEMP: (&[(&str, &str)], &str) = (
-    &[
-        ("dir/a.txtar", "An archive.\n"),
-        (
-            "dir/.hypercase-tmp-a.txtar-1234",
-            "Part of a new a.txtar.\n",
-        ),
-    ],
-    r#"outside an update:
-  refused: dir/.hypercase-tmp-a.txtar-1234 is a temp file left by a write that was cut short.
-  Delete it.
-during an update:
-  a, at dir/a.txtar
-"#,
-);

@@ -385,7 +385,10 @@ pub fn inputs(fsys: &dyn Listing, dir: &str, in_flight: bool) -> Result<Vec<Inpu
     let mut inputs = Vec::new();
     for e in fsys.read_dir(dir)? {
         // A name that isn't UTF-8 breaks the naming rule, and is words in
-        // a refusal alone.
+        // a refusal alone. The refusal's path, and the words of a name that
+        // doesn't end in .txtar, give the lossy form of such a name, where
+        // Go's give its bytes; the archive's name the naming rule refuses
+        // is quoted from its bytes.
         let ename = String::from_utf8_lossy(&e.name);
         let p = jenny::fs::join(&[dir, &ename]);
         let refuse = |reason: String, fix: &str| -> jenny::Error {

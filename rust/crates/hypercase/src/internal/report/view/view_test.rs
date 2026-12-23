@@ -1298,10 +1298,10 @@ fn test_view_work_tree_links() {
 }
 
 /// An archive whose name isn't UTF-8 fails the view of the working tree as
-/// it fails the view of a commit that has it: Go's fs.ValidPath refuses the
-/// name at either, and the working tree reads no other file in its place.
-/// A file system that refuses such a name, as macOS's does, can't have
-/// one, so the test skips there.
+/// it fails the view of a commit that has it: the listing of its corpus's
+/// directory refuses the name at either, as it breaks the naming rule, and
+/// names the entry by the name's lossy form. A file system that refuses
+/// such a name, as macOS's does, can't have one, so the test skips there.
 #[test]
 fn test_view_work_tree_name_not_utf8() {
     use std::os::unix::ffi::OsStrExt;
@@ -1344,7 +1344,7 @@ fn test_view_work_tree_name_not_utf8() {
             Ok(_) => panic!("the view at {rev_name}: got no error"),
         }
     };
-    let want = "reading testdata/sheet/\u{fffd}.txtar at <rev>: readfile testdata/sheet/\u{fffd}.txtar: invalid argument";
+    let want = "testdata/sheet/\u{fffd}.txtar at <rev> is no archive a run reads: the archive's name, \"\\xff\", breaks the naming rule: lowercase ASCII letters and digits, in words joined by single hyphens, starting with a letter, so none of its cases run, and no update writes it.\nRename the archive.";
     assert_eq!(read("HEAD", "HEAD"), want, "the view of HEAD");
     assert_eq!(read("", WORKING_TREE), want, "the view of the working tree");
 }
