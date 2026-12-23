@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     CorpusRoot, NestedError, SkippedError, archive_file, archive_name, cut_testdata, find,
     find_workspace, has_workspace_table, ignored, is_testdata, is_workspace_dir, lock_in,
-    package_of, packages, parse_corpus_root, rel, testdata_in, workspace,
+    package_of, packages, parse_corpus_root, rel, test_paths, testdata_in, workspace,
 };
 use crate::internal::osfs;
 use crate::internal::testutil::{TempDir, eval, mkdir_all, write};
@@ -557,10 +557,11 @@ fn test_within() {
     assert_eq!(eval(&got), eval(dir.path()), "find");
 }
 
-/// Cargo ignores no file or directory by its name's first character, and
-/// hypercase's directory in a package or a corpus root is testdata/, which a
-/// path relative to either is below or not. Go: TestNames, whose Go ignores
-/// a name that starts with . or _.
+/// hypercase skips no directory by its name's first character when it looks
+/// for packages, as cargo test --workspace runs a member whatever its
+/// directory's name, and hypercase's directory in a package or a corpus
+/// root is testdata/, which a path relative to either is below or not. Go:
+/// TestNames, whose Go ignores a name that starts with . or _.
 #[test]
 fn test_names() {
     for name in [".x", "_x", "x", "x_", "x.rs"] {
@@ -661,5 +662,45 @@ fn test_has_workspace_table() {
             !has_workspace_table(m.as_bytes()),
             "{m:?} has no workspace table"
         );
+    }
+}
+
+/// The paths that manifests' lines give their test targets, and those they
+/// don't give.
+#[test]
+fn test_test_paths() {
+    for (m, want) in [
+        ("", vec![]),
+        ("[package]\nname = \"x\"", vec![]),
+        ("[[test]]\nname = \"it\"", vec![]),
+        ("[[test]]\npath = \"check/it.rs\"", vec!["check/it.rs"]),
+        ("[[test]]\npath = 'check/it.rs'", vec!["check/it.rs"]),
+        ("[[test]]\npath=\"a.rs\" # a comment", vec!["a.rs"]),
+        ("  [[ test ]]\n\tpath = \"a.rs\"", vec!["a.rs"]),
+        ("[[\"test\"]]\npath = \"a.rs\"", vec!["a.rs"]),
+        (
+            "[[test]]\npath = \"../shared/it.rs\"",
+            vec!["../shared/it.rs"],
+        ),
+        (
+            "[[test]]\npath = \"a.rs\"\n\n[[test]]\nname = \"b\"\npath = \"b.rs\"",
+            vec!["a.rs", "b.rs"],
+        ),
+        (
+            "[[test]]\nname = \"a\"\n[dependencies]\npath = \"a.rs\"",
+            vec![],
+        ),
+        ("[[bench]]\npath = \"a.rs\"", vec![]),
+        ("[[example]]\npath = \"a.rs\"", vec![]),
+        ("[test]\npath = \"a.rs\"", vec![]),
+        ("[[test.x]]\npath = \"a.rs\"", vec![]),
+        ("[[tests]]\npath = \"a.rs\"", vec![]),
+        ("path = \"a.rs\"", vec![]),
+        ("[[test]]\n# path = \"a.rs\"", vec![]),
+        ("[[test]]\npaths = \"a.rs\"", vec![]),
+        ("[[test]]\npath = a.rs", vec![]),
+        ("[[test]]\npath = \"a.rs", vec![]),
+    ] {
+        assert_eq!(test_paths(m.as_bytes()), want, "{m:?}");
     }
 }

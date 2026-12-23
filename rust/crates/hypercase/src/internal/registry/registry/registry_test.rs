@@ -19,7 +19,8 @@ use super::{
 use crate::archive::View;
 use crate::internal::registrytest::{Populated, key_paths};
 use crate::internal::root::CorpusRoot;
-use crate::internal::{diff, json};
+use crate::internal::testutil::{TempDir, write};
+use crate::internal::{diff, json, osfs};
 
 /// A registry of an older format, whose head [`peek`] reads. Go:
 /// olderData.
@@ -235,17 +236,24 @@ fn test_parse() {
         }
     }
     // These record a known gap, hypercase#222: parse reads the head as peek
-    // does, the format with the corpus root, as Go's Parse does, so a
-    // registry whose corpus root is of another type is no registry, whatever
-    // its format, a newer one included. What is right is that the format is
-    // read alone first: a newer format is a FormatError whatever its corpus
-    // root's type, and one with no format is refused as having none. Once
-    // hypercase#222 is fixed, make these cases require that.
+    // does, the format with the update variable, the corpus root and the
+    // root package, as Go's Parse does, so a registry with one of those of
+    // another type is no registry, whatever its format, a newer or an older
+    // one included. What is right is that the format is read alone first: a
+    // format other than this one is a FormatError whatever the types of the
+    // rest of the head, and one with no format is refused as having none.
+    // Once hypercase#222 is fixed, make these cases require that.
     for bad in [
         format!(
             r#"{{"format": {}, "corpusRoot": {{"go": "."}}}}"#,
             FORMAT + 1
         ),
+        format!(
+            r#"{{"format": {}, "updateVar": {{"go": "X"}}}}"#,
+            FORMAT + 1
+        ),
+        format!(r#"{{"format": {}, "rootPackage": "yes"}}"#, FORMAT + 1),
+        r#"{"format": 1, "corpusRoot": {"go": "."}}"#.to_owned(),
         r#"{"format": 0, "corpusRoot": {"go": "."}}"#.to_owned(),
     ] {
         match parse(bad.as_bytes()) {
@@ -1256,12 +1264,18 @@ impl Fs for Failing<'_> {
 }
 
 /// [`has_test_file`]: a package has tests when it has a manifest, a
-/// regular file, and a file in its tests directory whose name ends in
-/// `.rs`, Cargo's facts that stand for Go's `_test.go` file beside the
-/// package's others. A manifest or a tests directory of the wrong kind
-/// makes no package with tests. Go has no test of its own of hasTestFile.
+/// regular file, and a test target: a file in its tests directory whose
+/// name ends in `.rs`, a directory there with a regular `main.rs`, or a
+/// regular file a `[[test]]` table's path names, relative to the package
+/// and inside the tree. These stand for Go's `_test.go` file beside the
+/// package's others. A name in the tests directory that starts with a dot
+/// is no test target, and one that starts with an underscore is one. A
+/// manifest, a tests directory or a target's file of the wrong kind makes
+/// no package with tests. Go has no test of its own of hasTestFile.
 #[test]
 fn test_has_test_file() {
+    const TABLED: &[u8] =
+        b"[package]\nname = \"t\"\n\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n";
     let fsys = view(&[
         ("tested/Cargo.toml", b"[package]\n"),
         ("tested/tests/calc_test.rs", b""),
@@ -1274,7 +1288,45 @@ fn test_has_test_file() {
         ("dirmanifest/tests/calc_test.rs", b""),
         ("filetests/Cargo.toml", b"[package]\n"),
         ("filetests/tests", b""),
+        ("targetdir/Cargo.toml", b"[package]\n"),
+        ("targetdir/tests/it/main.rs", b""),
+        ("helpers/Cargo.toml", b"[package]\n"),
+        ("helpers/tests/sub/helper.rs", b""),
+        ("dotfile/Cargo.toml", b"[package]\n"),
+        ("dotfile/tests/.z.rs", b""),
+        ("dotmain/Cargo.toml", b"[package]\n"),
+        ("dotmain/tests/.y/main.rs", b""),
+        ("underfile/Cargo.toml", b"[package]\n"),
+        ("underfile/tests/_w.rs", b""),
+        ("undermain/Cargo.toml", b"[package]\n"),
+        ("undermain/tests/_x/main.rs", b""),
+        ("dirmain/Cargo.toml", b"[package]\n"),
+        ("dirmain/tests/it/main.rs/x", b""),
+        ("tabled/Cargo.toml", TABLED),
+        ("tabled/check/it.rs", b""),
+        ("tablemissing/Cargo.toml", TABLED),
+        ("tabledir/Cargo.toml", TABLED),
+        ("tabledir/check/it.rs/x", b""),
+        (
+            "tableup/Cargo.toml",
+            b"[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
+        ),
+        ("shared/it.rs", b""),
+        (
+            "tableout/Cargo.toml",
+            b"[[test]]\nname = \"it\"\npath = \"../../it.rs\"\n",
+        ),
+        (
+            "tableabs/Cargo.toml",
+            b"[[test]]\nname = \"it\"\npath = \"/shared/it.rs\"\n",
+        ),
+        (
+            "tableother/Cargo.toml",
+            b"[[bench]]\nname = \"it\"\npath = \"check/it.rs\"\n",
+        ),
+        ("tableother/check/it.rs", b""),
     ]);
+    let mut wrong = Vec::new();
     for (dir, want) in [
         ("tested", true),
         ("bare", false),
@@ -1282,15 +1334,155 @@ fn test_has_test_file() {
         ("missing", false),
         ("dirmanifest", false),
         ("filetests", false),
+        ("targetdir", true),
+        ("helpers", false),
+        ("dotfile", false),
+        ("dotmain", false),
+        ("underfile", true),
+        ("undermain", true),
+        ("dirmain", false),
+        ("tabled", true),
+        ("tablemissing", false),
+        ("tabledir", false),
+        ("tableup", true),
+        ("tableout", false),
+        ("tableabs", false),
+        ("tableother", false),
     ] {
         match has_test_file(&fsys, dir) {
             Ok(got) if got == want => {}
-            got => panic!(
+            got => wrong.push(format!(
                 "has_test_file({dir}): got {:?}, want {want}",
                 got.map_err(|e| e.to_string())
-            ),
+            )),
         }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// [`has_test_file`] counts a test target where Cargo lists one, by the
+/// cargo that runs the test: `cargo metadata` of a workspace with a
+/// package of each layout. They part where Cargo lists a target whose file
+/// is missing or a directory, which it then fails to build, so no test of
+/// it runs, and where the manifest's `autotests` key turns off the targets
+/// of the tests directory, a key [`has_test_file`] doesn't read. Go has no
+/// counterpart: a Go package's tests are its `_test.go` files.
+#[test]
+fn test_has_test_file_as_cargo_finds_it() {
+    let cargo = std::env::var("CARGO").expect("cargo sets CARGO for the tests it runs");
+    const TABLE: &str = "\n[[test]]\nname = \"it\"\npath = \"check/it.rs\"\n";
+    // Each package's name, what its manifest adds to its package table,
+    // its files, whether Cargo lists a test target of it, and whether
+    // has_test_file says it has tests.
+    let table: [(&str, &str, &[&str], bool, bool); 17] = [
+        ("none", "", &[], false, false),
+        ("rsfile", "", &["tests/a.rs"], true, true),
+        ("dotfile", "", &["tests/.z.rs"], false, false),
+        ("underfile", "", &["tests/_w.rs"], true, true),
+        ("main", "", &["tests/it/main.rs"], true, true),
+        ("dotmain", "", &["tests/.y/main.rs"], false, false),
+        ("undermain", "", &["tests/_x/main.rs"], true, true),
+        ("helpers", "", &["tests/sub/helper.rs"], false, false),
+        ("notrs", "", &["tests/notes.txt"], false, false),
+        ("dirrs", "", &["tests/a.rs/x"], false, false),
+        ("dirmain", "", &["tests/it/main.rs/x"], true, false),
+        ("tabled", TABLE, &["check/it.rs"], true, true),
+        ("tablemissing", TABLE, &[], true, false),
+        ("tabledir", TABLE, &["check/it.rs/x"], true, false),
+        (
+            "tableup",
+            "\n[[test]]\nname = \"it\"\npath = \"../shared/it.rs\"\n",
+            &[],
+            true,
+            true,
+        ),
+        (
+            "tableother",
+            "\n[[bench]]\nname = \"it\"\npath = \"check/it.rs\"\n",
+            &["check/it.rs"],
+            false,
+            false,
+        ),
+        (
+            "autotests",
+            "autotests = false\n",
+            &["tests/a.rs"],
+            false,
+            true,
+        ),
+    ];
+    let dir = TempDir::new();
+    let members: Vec<String> = table.iter().map(|(n, ..)| quote(n)).collect();
+    write(
+        &dir.join("Cargo.toml"),
+        format!("[workspace]\nmembers = [{}]\n", members.join(", ")).as_bytes(),
+    );
+    write(&dir.join("shared/it.rs"), b"");
+    for (name, extra, files, ..) in table {
+        write(
+            &dir.join(&format!("{name}/Cargo.toml")),
+            format!(
+                "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n{extra}"
+            )
+            .as_bytes(),
+        );
+        write(&dir.join(&format!("{name}/src/lib.rs")), b"");
+        for f in files {
+            write(&dir.join(&format!("{name}/{f}")), b"");
+        }
+    }
+    let out = std::process::Command::new(&cargo)
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--no-deps",
+            "--offline",
+        ])
+        .current_dir(dir.path())
+        .output()
+        .unwrap_or_else(|err| panic!("running cargo: {err}"));
+    assert!(
+        out.status.success(),
+        "cargo metadata: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let meta: Value = serde_json::from_slice(&out.stdout).expect("cargo metadata's JSON");
+    let listed = |name: &str| -> bool {
+        let pkg = meta["packages"]
+            .as_array()
+            .expect("cargo metadata's packages")
+            .iter()
+            .find(|p| p["name"] == name)
+            .unwrap_or_else(|| panic!("cargo metadata lists no package {name}"));
+        pkg["targets"]
+            .as_array()
+            .expect("the package's targets")
+            .iter()
+            .any(|t| {
+                t["kind"]
+                    .as_array()
+                    .is_some_and(|k| k.iter().any(|k| k == "test"))
+            })
+    };
+    let fsys = osfs::dir_fs(dir.path());
+    let mut wrong = Vec::new();
+    for (name, _, _, lists, has) in table {
+        if listed(name) != lists {
+            wrong.push(format!(
+                "{name}: cargo lists a test target: {}, and the test expects {lists}",
+                !lists
+            ));
+        }
+        match has_test_file(&fsys, name) {
+            Ok(got) if got == has => {}
+            got => wrong.push(format!(
+                "has_test_file({name}): got {:?}, want {has}",
+                got.map_err(|e| e.to_string())
+            )),
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// [`RAW_INPUT`] is the name [`type_name`] gives the raw input view's type,

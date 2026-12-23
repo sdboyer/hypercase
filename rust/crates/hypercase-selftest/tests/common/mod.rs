@@ -126,15 +126,14 @@ pub fn untested_refusal(reg: &str) -> String {
 /// Why the run refuses a registry in a package with no tests. Go:
 /// untestedWhy.
 #[allow(dead_code)]
-pub const UNTESTED_WHY: &str =
-    "its package holds no tests/*.rs file, so no test compares it with what the package registers";
+pub const UNTESTED_WHY: &str = "its package holds no tests/*.rs file, tests/*/main.rs file or [[test]] path, so no test compares it with what the package registers";
 
 /// What an update logs of the registries the run refuses, each given as
 /// its path, a colon and why. Go: updateRefusal.
 #[allow(dead_code)]
 pub fn update_refusal(regs: &[&str]) -> String {
     format!(
-        "The update fails on none of the registries the run refuses:\n{}\nThe workspace's update runs packages one after another, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: cargo test --workspace",
+        "The update fails on none of the registries the run refuses:\n{}\nThe workspace's update runs packages one after another, and a later package's update may yet write some of them. The normal run after it fails on each still refused, and says how to end it: cargo test --workspace",
         regs.join("\n")
     )
 }
@@ -144,7 +143,7 @@ pub fn update_refusal(regs: &[&str]) -> String {
 #[allow(dead_code)]
 pub fn skipped_check(name: &str) -> String {
     format!(
-        "the corpus check {name} can't read its cases yet: the run refuses registries of the workspace-root corpus, and says why of each.\nThe workspace's update runs packages one after another, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them."
+        "the corpus check {name} can't read its cases yet: the run refuses registries of the workspace-root corpus, and says why of each.\nThe workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them."
     )
 }
 

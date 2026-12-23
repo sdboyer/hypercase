@@ -80,24 +80,42 @@ pub const NAMED_WORKSPACE: Fact = Fact {
     rust: "Cargo workspace",
 };
 
-/// What a package holds when it has tests, in words: the registry of a
-/// package without one records what no test runs. The rule is
-/// [`TESTS_DIR`] and [`TEST_SOURCE`].
+/// What a package has when it has tests, in words, each kind of it: the
+/// registry of a package without one records what no test runs. The rule
+/// is a file of [`TESTS_DIR`] whose name ends in [`TEST_SOURCE`], or a
+/// directory of it with a [`TEST_MAIN`], either with a name that starts
+/// with none of [`SKIPPED_TEST_PREFIXES`], or a file a [`TEST_TABLE`]
+/// names.
 pub const TEST_FILE: Fact = Fact {
     go: "_test.go file",
-    rust: "tests/*.rs file",
+    rust: "tests/*.rs file, tests/*/main.rs file or [[test]] path",
 };
 
-/// The directory of a package whose files hold its tests. Go has none: a
-/// test file sits beside the package's other files.
+/// The directory of a package whose files, and the [`TEST_MAIN`] files of
+/// whose directories, are its test targets, beside those its manifest's
+/// [`TEST_TABLE`] names. Go has none: a test file sits beside the
+/// package's other files.
 pub const TESTS_DIR: &str = "tests";
 
-/// The end of the name of a file that holds tests, in [`TESTS_DIR`] here.
-/// Go's also must not start with any of [`IGNORED_PREFIXES`]' Go side.
+/// The end of the name of a test target's file in [`TESTS_DIR`] here. Go's
+/// test file's name ends so.
 pub const TEST_SOURCE: Fact = Fact {
     go: "_test.go",
     rust: ".rs",
 };
+
+/// The file that makes a directory of [`TESTS_DIR`] a test target of its
+/// own, which Cargo builds from that file and the directory's others. Go
+/// has none.
+pub const TEST_MAIN: &str = "main.rs";
+
+/// The array of tables of a [`MANIFEST`] that names its test targets, each
+/// a `[[test]]` table, whose [`TEST_PATH`] key gives the target's file,
+/// relative to the package's directory. Go has none.
+pub const TEST_TABLE: &str = "test";
+
+/// The key of a [`TEST_TABLE`] that gives its target's file.
+pub const TEST_PATH: &str = "path";
 
 /// The names of the directories that hypercase skips, beside nested
 /// workspaces, when it looks for packages under the root: no package is in
@@ -110,11 +128,28 @@ pub const IGNORED_DIRS: ListFact = ListFact {
     rust: &["testdata", "target"],
 };
 
-/// The starts of the names of the directories and test files that the Go
-/// toolchain ignores. Cargo ignores none by its name's start.
+/// The starts of the names of the directories that hypercase skips, beside
+/// [`IGNORED_DIRS`] and nested workspaces, when it looks for packages under
+/// the root. Go's are those go test ./... skips, and a corpus's listing
+/// passes over the same names in both ports. cargo test --workspace runs a
+/// member whatever its directory's name, so Rust's are none.
 pub const IGNORED_PREFIXES: ListFact = ListFact {
     go: &[".", "_"],
     rust: &[],
+};
+
+/// The starts of the names that the toolchain skips among a package's test
+/// sources: a file of [`TESTS_DIR`], or a directory of it, whose name
+/// starts with one is no test target, as in Go a `_test.go` file whose
+/// name does is none. Go's are [`IGNORED_PREFIXES`]' Go side, since the go
+/// command skips a name that starts with one of them both among a module's
+/// directories and among a package's files. The two part in Rust: cargo
+/// test --workspace runs a member whatever its directory's name, but Cargo
+/// makes no test target of a name in a package's tests directory that
+/// starts with a dot.
+pub const SKIPPED_TEST_PREFIXES: ListFact = ListFact {
+    go: &[".", "_"],
+    rust: &["."],
 };
 
 /// Why [`TEST_COMMAND`], run at the root, skips a nested workspace below
@@ -172,10 +207,20 @@ pub const UPDATE_ORDER: Fact = Fact {
 };
 
 /// How the root's update runs its packages, as a message gives it for why
-/// other packages' updates may yet write the registries a run refuses, or
-/// that keep a corpus check from its cases: [`UPDATE_ORDER`] without what
+/// [`LATER_UPDATES`] may yet write the registries a run refuses, or that
+/// keep a corpus check from its cases: [`UPDATE_ORDER`] without what
 /// follows from it.
 pub const UPDATE_RUNS: Fact = Fact {
     go: "runs packages at once",
     rust: "runs packages one after another",
+};
+
+/// The updates that may yet write the registries a run refuses, or that
+/// keep a corpus check from its cases, as a message gives them after
+/// [`UPDATE_RUNS`]: Go's packages' updates run at once, so any other
+/// package's may, and Rust's run one after another, so only a later
+/// package's may, as [`UPDATE_ORDER`] says it.
+pub const LATER_UPDATES: Fact = Fact {
+    go: "other packages' updates",
+    rust: "a later package's update",
 };

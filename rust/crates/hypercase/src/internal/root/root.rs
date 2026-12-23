@@ -11,7 +11,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::archive::{CHECKS_DIR, LOCK_FILE};
 use crate::internal::osfs;
 use crate::toolchain::{
-    IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY, ROOT, WORKSPACE, WORKSPACE_TABLE,
+    IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY, ROOT, TEST_PATH, TEST_TABLE, WORKSPACE,
+    WORKSPACE_TABLE,
 };
 
 /// The directory, in a package's directory and in a corpus root, of
@@ -117,6 +118,56 @@ pub fn has_workspace_table(manifest: &[u8]) -> bool {
     false
 }
 
+/// The paths that a manifest's [`TEST_TABLE`] tables give, by their
+/// [`TEST_PATH`] keys, to the files of their test targets, in the
+/// manifest's order and as they are written, relative to the package's
+/// directory: a `[[test]]` header starts such a table, and any other header
+/// ends it. Go has no counterpart: a Go package's tests are its `_test.go`
+/// files.
+///
+/// It reads the manifest's lines, not its whole TOML, as
+/// [`has_workspace_table`] does: a line inside a multi-line string that
+/// reads as such a header or key is read as one, and a test target given
+/// in an inline table isn't read. A path is read to its next quote, with
+/// no escape undone. It reads no `autotests` key, so a manifest that
+/// turns off the targets of
+/// [`TESTS_DIR`](crate::toolchain::TESTS_DIR) still has them, as Go reads no
+/// build constraints.
+pub fn test_paths(manifest: &[u8]) -> Vec<String> {
+    let text = String::from_utf8_lossy(manifest);
+    let mut in_test = false;
+    let mut paths = Vec::new();
+    for line in text.lines() {
+        let line = line.trim_start_matches([' ', '\t']);
+        if let Some(header) = line.strip_prefix('[') {
+            in_test = header.strip_prefix('[').is_some_and(|h| {
+                let h = h.trim_start_matches([' ', '\t']);
+                first_key(h) == Some(TEST_TABLE)
+                    && h[key_len(h)..]
+                        .trim_start_matches([' ', '\t'])
+                        .starts_with("]]")
+            });
+        } else if in_test && first_key(line) == Some(TEST_PATH) {
+            let value = line[key_len(line)..]
+                .trim_start_matches([' ', '\t'])
+                .strip_prefix('=')
+                .map(|v| v.trim_start_matches([' ', '\t']));
+            if let Some(p) = value.and_then(quoted) {
+                paths.push(p.to_owned());
+            }
+        }
+    }
+    paths
+}
+
+/// The text of the string that `s` starts with, between its quotes, basic
+/// or literal, read to the closing quote.
+fn quoted(s: &str) -> Option<&str> {
+    let q = s.chars().next().filter(|&c| c == '"' || c == '\'')?;
+    let rest = &s[1..];
+    rest.find(q).map(|i| &rest[..i])
+}
+
 /// The first part of the dotted key that `s` starts with, after any space:
 /// a bare key, or a quoted one, as its text between the quotes.
 fn first_key(s: &str) -> Option<&str> {
@@ -157,10 +208,10 @@ pub fn rel(base: &str, target: &str) -> String {
     }
 }
 
-/// Whether the toolchain ignores a file or directory of this name: one
-/// whose name starts with one of
-/// [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES). Go: Ignored,
-/// of a name that starts with . or _.
+/// Whether hypercase, looking for packages under the workspace root, skips
+/// a directory of this name for its start: one whose name starts with one
+/// of [`IGNORED_PREFIXES`](crate::toolchain::IGNORED_PREFIXES). Go:
+/// Ignored, of a name that starts with . or _.
 pub fn ignored(name: &str) -> bool {
     IGNORED_PREFIXES.rust.iter().any(|p| name.starts_with(p))
 }

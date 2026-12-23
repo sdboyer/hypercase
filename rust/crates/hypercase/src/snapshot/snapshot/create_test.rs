@@ -3,8 +3,8 @@
 //
 // Go's messages name Go's toolchain: the module root, a package's _test.go
 // file and the update, go test ./.... Here they name what stands for each,
-// as crate::toolchain says: the workspace root, a tests/*.rs file and
-// cargo test --workspace.
+// as crate::toolchain says: the workspace root, a tests/*.rs file,
+// tests/*/main.rs file or [[test]] path, and cargo test --workspace.
 
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -388,9 +388,9 @@ fn test_create_stale_registry() {
     std::fs::remove_file(join(&module, TEST_FILE)).expect("remove the test file");
     std::fs::create_dir(join(&module, "corp")).expect("make corp");
     let before = dirs(&module);
-    let stale = " is a registry, and its package holds no tests/*.rs file, so no test compares it with what the package registers.\n";
+    let stale = " is a registry, and its package holds no tests/*.rs file, tests/*/main.rs file or [[test]] path, so no test compares it with what the package registers.\n";
     let refused = format!(
-        "Create writes nothing until each is fixed. Each path is from the workspace root, {module}.\nDelete each registry in a package with no tests/*.rs file, or restore the package's tests."
+        "Create writes nothing until each is fixed. Each path is from the workspace root, {module}.\nDelete each registry in a package with no tests/*.rs file, tests/*/main.rs file or [[test]] path, or restore the package's tests."
     );
     let ss = cells_sections();
     let corp = corpus_in(&module, "corp");
@@ -466,7 +466,7 @@ fn test_create_unreadable_registry() {
     let rootless = format!(
         ", so Create can't tell which corpus root it records{refused}Fix or delete each registry whose corpus root can't be told."
     );
-    let untested = "Delete each registry in a package with no tests/*.rs file, or restore the package's tests.";
+    let untested = "Delete each registry in a package with no tests/*.rs file, tests/*/main.rs file or [[test]] path, or restore the package's tests.";
     let bad_root = " can't be read: it is not a registry: the corpus root \"sheets/\" isn't a slash path relative to the workspace root, such as walkthrough/step05";
     // The decoder's text is serde_json's, where Go's is encoding/json's
     // (unexpected end of JSON input). It ends at the last column.
@@ -482,7 +482,7 @@ fn test_create_unreadable_registry() {
             old("corp"),
             false,
             format!(
-                " is a registry, and its package holds no tests/*.rs file, so no test compares it with what the package registers{refused}{untested}"
+                " is a registry, and its package holds no tests/*.rs file, tests/*/main.rs file or [[test]] path, so no test compares it with what the package registers{refused}{untested}"
             ),
         ),
         (

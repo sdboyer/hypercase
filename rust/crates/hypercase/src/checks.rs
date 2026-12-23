@@ -22,7 +22,7 @@ use crate::perturbations::trim_newline;
 use crate::register::{Registrations, refuse};
 use crate::rootcheck::must_rel;
 use crate::run::{Called, Runner, and_list, call, committed_under, problem_list};
-use crate::toolchain::{ROOT_POSSESSIVE, UPDATE_ORDER, UPDATE_RUNS};
+use crate::toolchain::{LATER_UPDATES, ROOT_POSSESSIVE, UPDATE_ORDER, UPDATE_RUNS};
 
 /// A corpus check: an assertion about a group of cases, read from their
 /// committed files. It never runs a suite, a converter or a perturbation.
@@ -296,11 +296,12 @@ pub(crate) fn run_checks(
             let cases = cases.borrow();
             match cases.as_ref().expect("the cases, read before any check runs") {
                 Err(CasesError::Refused) if r.update => t.skip(format_args!(
-                    "{} can't read its cases yet: the run refuses registries of {}, and says why of each.\nThe {} update {}, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
+                    "{} can't read its cases yet: the run refuses registries of {}, and says why of each.\nThe {} update {}, so {} may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
                     c.what(),
                     r.root_name(),
                     ROOT_POSSESSIVE.rust,
-                    UPDATE_RUNS.rust
+                    UPDATE_RUNS.rust,
+                    LATER_UPDATES.rust
                 )),
                 Err(CasesError::Refused) => t.error(format_args!(
                     "{} can't read its cases: the run refuses registries of {}, and says why of each. No check runs, and an update writes no findings.",

@@ -2660,7 +2660,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
             ),
             (
                 "log",
-                "The update fails on none of the registries the run refuses: {} The workspace's update runs packages one after another, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: cargo test --workspace",
+                "The update fails on none of the registries the run refuses: {} The workspace's update runs packages one after another, and a later package's update may yet write some of them. The normal run after it fails on each still refused, and says how to end it: cargo test --workspace",
                 "the registries the corpus root's registry set refuses, in an update, which fails on none of them",
             ),
             (
@@ -2959,7 +2959,7 @@ const MESSAGE_SITES: &[(&str, &[Row])] = &[
         &[
             (
                 "skip",
-                "{} can't read its cases yet: the run refuses registries of {}, and says why of each. The workspace's update runs packages one after another, so other packages' updates may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
+                "{} can't read its cases yet: the run refuses registries of {}, and says why of each. The workspace's update runs packages one after another, so a later package's update may yet write some of them, and this update writes no findings for the check. An update runs it once the registries can be read, and until then a normal run fails on them.",
                 "a corpus check or hypothesis whose corpus root's registry set is refused, in an update, which skips it",
             ),
             (

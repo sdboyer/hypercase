@@ -13,7 +13,9 @@ use crate::archive::{CHECKS_DIR, NAME_RULE, valid_corpus_dir, valid_name};
 use crate::internal::crosscheck;
 use crate::internal::json::{self, Encoder};
 use crate::internal::root::{self, CorpusRoot, Pkg, SkippedError, parse_corpus_root};
-use crate::toolchain::{MANIFEST, TEST_FILE, TEST_SOURCE, TESTS_DIR};
+use crate::toolchain::{
+    MANIFEST, SKIPPED_TEST_PREFIXES, TEST_FILE, TEST_MAIN, TEST_SOURCE, TESTS_DIR,
+};
 
 // Each field's doc gives its JSON key, which Marshal writes and Parse
 // reads: the registry's bytes keep Go's keys, Go's key order (the order of
@@ -47,8 +49,9 @@ pub fn stray(fsys: &dyn Fs, e: &SkippedError) -> (String, Result<bool, jenny::Er
     (p, ok)
 }
 
-/// Whether `p`, a slash path in `fsys`, is a registry file: a regular
-/// file. Go: isFile.
+/// Whether `p`, a slash path in `fsys`, is a regular file: false where it
+/// is missing or of another kind, and what `fsys` can't read the error. Go:
+/// isFile.
 fn is_file(fsys: &dyn Fs, p: &str) -> Result<bool, jenny::Error> {
     match fsys.stat(p) {
         Ok(fi) => Ok(fi.mode().is_regular()),
@@ -1425,33 +1428,61 @@ pub fn read_set(fsys: &dyn Fs, r: &CorpusRoot) -> Result<Set, SetFailure> {
 }
 
 /// Whether the directory `dir` of `fsys` is a package with tests: it has a
-/// [`MANIFEST`](crate::toolchain::MANIFEST), a regular file, and its
-/// [`TESTS_DIR`](crate::toolchain::TESTS_DIR) has a file whose name ends
-/// in [`TEST_SOURCE`](crate::toolchain::TEST_SOURCE), and isn't one the
-/// toolchain ignores, by [`root::ignored`]. It reads no `cfg` attributes,
+/// [`MANIFEST`](crate::toolchain::MANIFEST), a regular file, and a test
+/// target: a file of its [`TESTS_DIR`](crate::toolchain::TESTS_DIR) whose
+/// name ends in [`TEST_SOURCE`](crate::toolchain::TEST_SOURCE), or a
+/// directory of it with a regular [`TEST_MAIN`](crate::toolchain::TEST_MAIN),
+/// whose name doesn't start with one of
+/// [`SKIPPED_TEST_PREFIXES`](crate::toolchain::SKIPPED_TEST_PREFIXES); or a
+/// regular file a path of the manifest's
+/// [`TEST_TABLE`](crate::toolchain::TEST_TABLE) tables names, by
+/// [`root::test_paths`], relative to `dir`. A path that is absolute, or
+/// that leaves `fsys`, names no file of it. It reads no `cfg` attributes,
 /// so a file they exclude still counts. A manifest that is missing or no
-/// regular file, or a tests directory that is missing or no directory,
-/// makes no package with tests, and one `fsys` can't read is the error.
-/// Go: hasTestFile, which reads the directory's `_test.go` files, and no
-/// build constraints.
+/// regular file makes no package with tests, and so does a tests directory
+/// that is missing or no directory where the manifest names no test
+/// target's file, and what `fsys` can't read is the error. Go:
+/// hasTestFile, which reads the directory's `_test.go` files, and no build
+/// constraints.
 fn has_test_file(fsys: &dyn Fs, dir: &str) -> Result<bool, jenny::Error> {
-    match fsys.stat(&jenny::fs::join(&[dir, MANIFEST.rust])) {
-        Ok(fi) if fi.mode().is_regular() => {}
-        Ok(_) => return Ok(false),
-        Err(err) if err.is_not_exist() => return Ok(false),
-        Err(err) => return Err(err),
+    let manifest = jenny::fs::join(&[dir, MANIFEST.rust]);
+    if !is_file(fsys, &manifest)? {
+        return Ok(false);
     }
     let tests = jenny::fs::join(&[dir, TESTS_DIR]);
     match fsys.stat(&tests) {
-        Ok(fi) if fi.mode().is_dir() => {}
-        Ok(_) => return Ok(false),
-        Err(err) if err.is_not_exist() => return Ok(false),
+        Ok(fi) if fi.mode().is_dir() => {
+            for e in fsys.read_dir(&tests)? {
+                let name = e.name();
+                if SKIPPED_TEST_PREFIXES
+                    .rust
+                    .iter()
+                    .any(|p| name.starts_with(p))
+                {
+                    continue;
+                }
+                if !e.is_dir() && name.ends_with(TEST_SOURCE.rust) {
+                    return Ok(true);
+                }
+                if e.is_dir() && is_file(fsys, &jenny::fs::join(&[&tests, name, TEST_MAIN]))? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(_) => {}
+        Err(err) if err.is_not_exist() => {}
         Err(err) => return Err(err),
     }
-    Ok(fsys.read_dir(&tests)?.iter().any(|e| {
-        let name = e.name();
-        !e.is_dir() && name.ends_with(TEST_SOURCE.rust) && !root::ignored(name)
-    }))
+    for p in root::test_paths(&fsys.read_file(&manifest)?) {
+        let file = jenny::fs::join(&[dir, &p]);
+        if jenny::fs::is_abs(&p) || !jenny::fs::valid_path(&file) {
+            continue;
+        }
+        if is_file(fsys, &file)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The package of each registry in `fsys`, a file system whose root is the

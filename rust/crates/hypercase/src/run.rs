@@ -37,8 +37,8 @@ use crate::stages::{
 use crate::suite::{RegisteredConverter, RegisteredType, Test};
 use crate::t::{Cleanup, Goexit, T};
 use crate::toolchain::{
-    OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND, UPDATE_RUNS,
-    WORKSPACE,
+    LATER_UPDATES, OWN_ROOT, REGISTRATION_SITE, ROOT, ROOT_MODIFIER, ROOT_POSSESSIVE, TEST_COMMAND,
+    UPDATE_RUNS, WORKSPACE,
 };
 use crate::{Registration, RunResult, records};
 
@@ -771,10 +771,11 @@ impl Runner {
                 .map(|e| format!("  {}: {}", e.path(), e.why))
                 .collect();
             t.log(format_args!(
-                "The update fails on none of the registries the run refuses:\n{}\nThe {} update {}, and other packages' updates may yet write some of them. The normal run after it fails on each still refused, and says how to end it: {}",
+                "The update fails on none of the registries the run refuses:\n{}\nThe {} update {}, and {} may yet write some of them. The normal run after it fails on each still refused, and says how to end it: {}",
                 whys.join("\n"),
                 ROOT_POSSESSIVE.rust,
                 UPDATE_RUNS.rust,
+                LATER_UPDATES.rust,
                 TEST_COMMAND.rust
             ));
             return;
