@@ -2985,11 +2985,7 @@ fn test_strip_unread_findings() {
 /// was. Stale files a person left are gone: a removed suite's sections, in
 /// an archive of each root, and a findings file no check writes. The toy's
 /// known gaps keep their committed files.
-///
-/// It runs cargo test in the copy, with a target directory of its own, so
-/// it is of the slow tier, which cargo test runs with --ignored.
 #[test]
-#[ignore = "slow: runs cargo test in a copy of the walkthrough's toy"]
 fn test_strip_toys() {
     let toy = toy_copy();
     let dir = toy.dir.as_str();
@@ -3064,11 +3060,10 @@ fn test_strip_toys() {
 /// corpus_test or evaluate_test, as the toy's packages name a Go test
 /// file's port. Go names each package by its directory, and cargo takes
 /// the name its manifest gives it, as tutorial-step09 for tutorial/step09.
-/// A report test is report_test's test_report, which is of the slow tier,
-/// so it runs with --ignored. Like test_strip_toys, this test is of the
-/// slow tier too.
+/// A report test is report_test's test_report, which cargo test selects
+/// with --exact, as Go's ^TestReport$ selects TestReport and not the
+/// file's TestCommit.
 #[test]
-#[ignore = "slow: runs cargo test in a copy of the walkthrough's toy"]
 fn test_strip_toys_report_first() {
     let toy = toy_copy();
     let dir = toy.dir.as_str();
@@ -3108,7 +3103,7 @@ fn test_strip_toys_report_first() {
             osfs::remove(&fs::join(&[dir, p])).unwrap_or_else(|err| panic!("{err}"));
         }
         let mut args = targets(&["report_test"]);
-        args.extend(["--", "--ignored", "--exact", "test_report"]);
+        args.extend(["--", "--exact", "test_report"]);
         toy.cargo(&update, &args);
         let got = tree(dir);
         let mut errs = Vec::new();
