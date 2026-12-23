@@ -568,9 +568,9 @@ func TestStripUsage(t *testing.T) {
 	sameTree(t, top, files)
 }
 
-// The gaps fixture: the strip fixture with four cases a gap marks,
-// evaluate's and perturbation/looped/resolve's in twice's gaps,
-// variant/cycle/resolve's in its variant's, and import's in prices's.
+// The gaps fixture: the strip fixture with four cases a gap marks. twice's
+// gaps mark evaluate/go and perturbation/looped/go resolve/go, its variant
+// cycle's mark resolve/go, and prices's mark import/go.
 const (
 	twiceGaps  = "evaluate/go Evaluates A1 to 6, and B1 to 3. Waits on sheets#4.\nperturbation/looped/go resolve/go Names the cycle's cells. Waits on sheets#5.\n"
 	cycleGaps  = "resolve/go Says which cell to break the cycle at. Waits on sheets#6.\n"
@@ -713,7 +713,7 @@ func TestStripGapCommand(t *testing.T) {
 	}
 }
 
-// resolveViaTwice is twice with a via/resolve/… in a case a gap
+// resolveViaTwice is twice with a via/resolve/go/… in a case a gap
 // marks, resolve's, where resolve is a converter.
 func resolveViaTwice() string {
 	return strings.Replace(twiceFull, "-- out/evaluate/go/outcome --", "-- gaps --\nresolve/go Names the cycle's cells. Waits on sheets#5.\n-- via/resolve/go/sheet/A1 --\n6\n-- out/evaluate/go/outcome --", 1)
@@ -729,15 +729,16 @@ func convertersRegistry() string {
 	}}.Marshal())
 }
 
-// TestStripGapsVia: a via/<test>/<lang>/… goes with a marked case only for a file
-// converter, as the runner reads a case. Where the registries say the test
-// is a converter of no bytes, resolve here, a via/resolve/… is part of no
-// case, and --test resolve removes it while it leaves the marked case's
-// out/resolve/…. Where no registry says, it may be a file converter's, and
-// is left with the case. Registries that disagree on whether it is a file
-// converter fail strip, as they fail every reader, and nothing is written.
-// So does a registry that can't be read: one that isn't a registry, one of
-// another format, and one whose paths don't follow its corpora.
+// TestStripGapsVia: a via/<test>/<lang>/… goes with a marked case only for
+// a file converter, as the runner reads a case. Where the registries say
+// the test is a converter of no bytes, resolve here, a via/resolve/go/… is
+// part of no case, and --test resolve/go removes it while it leaves the
+// marked case's out/resolve/go/…. Where no registry says, it may be a file
+// converter's, and is left with the case. Registries that disagree on
+// whether it is a file converter fail strip, as they fail every reader, and
+// nothing is written. So does a registry that can't be read: one that isn't
+// a registry, one of another format, and one whose paths don't follow its
+// corpora.
 func TestStripGapsVia(t *testing.T) {
 	t.Parallel()
 	twice := resolveViaTwice()
@@ -891,11 +892,11 @@ func TestStripCorpusEntries(t *testing.T) {
 	}
 }
 
-// TestViaOfUnnamedTest: a via/gone/… of a test no registry names over the
+// TestViaOfUnnamedTest: a via/gone/go/… of a test no registry names over the
 // corpus may be a file converter's product, so hypercase strip and the
 // report both take it as part of gone's case, as cases.Part has it. The
 // report places it in the case, and drops no section, and its problem is
-// that no registry claims gone; strip --test gone removes it with the
+// that no registry names gone; strip --test gone/go removes it with the
 // case's outcome.
 func TestViaOfUnnamedTest(t *testing.T) {
 	t.Parallel()
@@ -1233,7 +1234,7 @@ func TestStripFailedWrite(t *testing.T) {
 // TestStripFailedWriteRerun: after a failed write, strip run again as its
 // line says ends where one strip that fails nothing does. The registries
 // the first run kept tell the second that resolve makes no bytes, so it
-// removes the via/resolve/… of resolve's marked case, and it names the
+// removes the via/resolve/go/… of resolve's marked case, and it names the
 // update by their variable. The test sets a hook, so it doesn't run in
 // parallel.
 func TestStripFailedWriteRerun(t *testing.T) {
@@ -1274,7 +1275,7 @@ func TestStripFailedWriteRerun(t *testing.T) {
 // failed write does. Moved into the corpus's directory, and stripped again
 // as its line says, it ends where one strip of it in place does: the
 // registries the first run kept tell the second that resolve makes no
-// bytes, so it removes the via/resolve/… of resolve's marked case, and it
+// bytes, so it removes the via/resolve/go/… of resolve's marked case, and it
 // names the update by their variable.
 func TestStripMisplacedRerun(t *testing.T) {
 	t.Parallel()

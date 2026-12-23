@@ -235,7 +235,7 @@ func TestStripGaps(t *testing.T) {
 
 // TestStripRootCheck: once the perturbation louder is dropped, the
 // root-package check's message for its sections names hypercase strip
-// --perturbation louder, then the update. Running them leaves the check
+// --perturbation louder/go, then the update. Running them leaves the check
 // passing.
 func TestStripRootCheck(t *testing.T) {
 	t.Parallel()
@@ -256,12 +256,12 @@ func TestStripRootCheck(t *testing.T) {
 }
 
 // TestStripRootCheckVia: via/ sections no file converter claims, as in
-// TestChainRootCheck: via/nobody/…, of no test, and via/parse/…, of
+// TestChainRootCheck: via/nobody/go/…, of no test, and via/parse/go/…, of
 // parse, a converter whose product is a stage, whose case a gap marks.
-// The root-package check's messages name hypercase strip --test nobody
-// and --test parse, then the update. Running them leaves the check
-// passing: via/parse/… is part of no case, so strip removes it, and
-// leaves the out/parse/… of parse's known gap.
+// The root-package check's messages name hypercase strip --test nobody/go
+// and --test parse/go, then the update. Running them leaves the check
+// passing: via/parse/go/… is part of no case, so strip removes it, and
+// leaves the out/parse/go/… of parse's known gap.
 func TestStripRootCheckVia(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "strip")
@@ -295,7 +295,7 @@ func TestStripRootCheckVia(t *testing.T) {
 }
 
 // viaDisputed sets up TestStripRootCheckViaFileDisagree and
-// TestStripRootCheckViaUntested: a via/parse/… in parse's case, which a
+// TestStripRootCheckViaUntested: a via/parse/go/… in parse's case, which a
 // gap marks, as in TestStripRootCheckVia, and a registry at reg, a
 // copy of ./b's, that records parse, which ./b uses, as a file converter,
 // where the root package, its owner, records none. One registry that says
@@ -350,11 +350,11 @@ var viaGaps = fmt.Sprintf("%s%s %s", viaGap, archive.PerturbationID("louder", la
 // TestStripRootCheckViaFileDisagree: ./b's registry records parse as a file
 // converter (viaDisputed), and the root package's records it as none. The
 // registries disagree, which fails the normal run, and the run says to run
-// the update; it says nothing of via/parse/…, since no check can tell yet
-// whether the gap that marks parse's case keeps strip from it. Strip, run
-// then, refuses the registries too, and removes nothing. The update ends
-// the disagreement, and then the message for via/parse/… says to strip,
-// and no gap keeps strip from the section, since parse is no file
+// the update; it says nothing of via/parse/go/…, since no check can tell
+// yet whether the gap that marks parse's case keeps strip from it. Strip,
+// run then, refuses the registries too, and removes nothing. The update
+// ends the disagreement, and then the message for via/parse/go/… says to
+// strip, and no gap keeps strip from the section, since parse is no file
 // converter. Strip removes it and leaves parse's known gap and its entry
 // in gaps, and the update then leaves the check passing.
 func TestStripRootCheckViaFileDisagree(t *testing.T) {
@@ -390,7 +390,7 @@ func TestStripRootCheckViaFileDisagree(t *testing.T) {
 
 // TestStripRootCheckViaUntested: c, a package with no tests, holds a
 // registry that records parse as a file converter (viaDisputed), and the
-// hand-written variant doubled holds a via/parse/… too, in its parse
+// hand-written variant doubled has a via/parse/go/… too, in its parse
 // case, which its own gap marks. The run refuses c's registry, saying to
 // delete it, and the root-package check, which would report the via/
 // sections, doesn't run. Strip reads every registry, refuses c's too, and
@@ -448,7 +448,7 @@ func (s *sandbox) printedStrip(r result, flag ...string) []string {
 
 // TestStripRootCheckNamesRoot: the module root's registry is stale, and
 // records another corpus root, step09, whose archive holds the same
-// out/nobody/… as the module-root corpus's. A strip at the module root
+// out/nobody/go/… as the module-root corpus's. A strip at the module root
 // with no --root reads that registry, and strips step09. So the
 // root-package check's strip command names the module-root corpus with
 // --root: run as printed, it strips that corpus's sections, and leaves
@@ -484,14 +484,14 @@ func TestStripRootCheckNamesRoot(t *testing.T) {
 	s.done()
 }
 
-// TestStripRootCheckRefusedName: sections of tests whose names break
-// the naming rule, out/Old/…, out/my test/… and a product, via/Old/…, and
-// of tests with the reserved names, out/variant/… and a product,
-// via/perturbation/…, which an archive may hold and no test can have.
-// hypercase strip refuses them as --test, and the update leaves them. So
-// the root-package check's messages for them say to delete them by hand,
-// or to run strip with no flags, which removes every section an update
-// writes. Either way, they leave the check passing.
+// TestStripRootCheckRefusedName: sections of tests whose names break the
+// naming rule, out/Old/go/…, out/my test/go/… and a product,
+// via/Old/go/…, and of tests with the reserved names, out/variant/go/… and
+// a product, via/perturbation/go/…, which an archive may contain and no
+// test can have. hypercase strip refuses them as --test, and the update
+// leaves them. So the root-package check's messages for them say to delete
+// them by hand, or to run strip with no flags, which removes every section
+// an update writes. Either way, they leave the check passing.
 func TestStripRootCheckRefusedName(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"by-hand", "strip"} {

@@ -2388,7 +2388,7 @@ func TestStageWords(t *testing.T) {
 		}
 	}
 
-	// Here a gap marks csv/wrapped#evaluate, a stopped case, so that the
+	// Here a gap marks csv/wrapped#evaluate/go, a stopped case, so that the
 	// panel shows it.
 	g := toy(t)
 	const wrapped = "step11/testdata/csv/wrapped.txtar"

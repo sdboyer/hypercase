@@ -127,12 +127,12 @@ type Type[T ~struct{ fs.FS }] struct {
 // A Perturbation makes a variant of an input from its base: one
 // mechanical change, such as a cycle added, that makes a useful input from
 // most bases of its corpus type. An update writes the variant's in/ files,
-// under perturbation/<Name>/ in the base's archive, and every test runs on
-// it. Where the perturbation declines the base, the update writes why
-// instead, as perturbation/<Name>/declined.
+// under perturbation/<Name>/<lang>/ in the base's archive, and every test
+// runs on it. Where the perturbation declines the base, the update writes
+// why instead, as perturbation/<Name>/<lang>/declined.
 type Perturbation[T ~struct{ fs.FS }] struct {
 	// Name names the perturbation, and its variant's sections,
-	// perturbation/<Name>/. Names are unique per corpus type.
+	// perturbation/<Name>/<lang>/. Names are unique per corpus type.
 	Name string
 	// Description says what the perturbation changes. It is required, and it
 	// is the description of each variant the perturbation makes.

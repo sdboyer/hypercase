@@ -21,11 +21,11 @@ const (
 	StageVariant = "variant"
 	// StageProduct is a file converter's product, under via/<converter>/<lang>/.
 	StageProduct = "product"
-	// StageConverter is a converter's own files, under out/<converter>/:
-	// what its case wrote, a value converter's rendering of its product
-	// among them, and its error.
+	// StageConverter is a converter's own files, under
+	// out/<converter>/<lang>/: what its case wrote, a value converter's
+	// rendering of its product among them, and its error.
 	StageConverter = "converter"
-	// StageTest is a suite's outputs, under out/<suite>/.
+	// StageTest is a suite's outputs, under out/<suite>/<lang>/.
 	StageTest = "test"
 )
 

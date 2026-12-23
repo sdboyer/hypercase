@@ -14,7 +14,7 @@ import (
 // hasSections checks an archive holds each section, with its bytes, and
 // lacks each section whose name starts with one in lacking, but a case's
 // outcome, which every case has, and the sections it holds: lacking
-// out/evaluate/ says the case holds nothing but its outcome and what want
+// out/evaluate/go/ says the case has nothing but its outcome and what want
 // names in it.
 func (s *sandbox) hasSections(rel string, want map[string]string, lacking ...string) {
 	s.t.Helper()
@@ -310,9 +310,9 @@ func TestConverterNoProduct(t *testing.T) {
 
 // TestConverterWriteFile: a value converter writes files with WriteFile, a
 // rendering of its product among them, as a suite's test does: they are its
-// case's, under out/<converter>/, its Outputs declare them, and a normal
-// run compares each with its golden, apart from the product the tests past
-// it read.
+// case's, under out/<converter>/<lang>/, its Outputs declare them, and a
+// normal run compares each with its golden, apart from the product the
+// tests past it read.
 func TestConverterWriteFile(t *testing.T) {
 	t.Parallel()
 	s := newSandbox(t, "ladder")

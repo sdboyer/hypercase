@@ -14,12 +14,12 @@ import (
 // a Go value of the type it reaches, which the tests past it consume. It
 // runs once per input, for whichever case first needs its product, and its
 // own case is tested once, as every test's is. Its case's files go under
-// out/<Name>/: error.txt when its Run returns an error, stderr.txt when it
-// writes to t.Stderr, and each file it writes with t.WriteFile, such as a
-// rendering of its product.
+// out/<Name>/<lang>/: error.txt when its Run returns an error, stderr.txt
+// when it writes to t.Stderr, and each file it writes with t.WriteFile,
+// such as a rendering of its product.
 type Converter[In, Out any] struct {
-	// Name is the test's name, and names its directory, out/<Name>/.
-	// Converters and suites share one name space.
+	// Name is the test's name, and names its directory,
+	// out/<Name>/<lang>/. Converters and suites share one name space.
 	Name string
 	// Description says what the converter does. It is required.
 	Description string
@@ -39,15 +39,16 @@ type Converter[In, Out any] struct {
 
 // A FileConverter is a file converter: a converter whose product is files,
 // the input view of the corpus type Out. Its product is committed in the
-// input's archive under via/<Name>/, laid out as the type's in/ would be:
-// via/<Name>/sheet/A1 is sheet/A1 in the view its readers get. A normal run
-// gives the tests past it the committed product, and an update the product
-// the converter makes. The files its Run writes with t.WriteFile are its
-// case's, under out/<Name>/, as a value converter's are, and never part of
-// the product.
+// input's archive under via/<Name>/<lang>/, laid out as the type's in/
+// would be: via/<Name>/<lang>/sheet/A1 is sheet/A1 in the view its readers
+// get. A normal run gives the tests past it the committed product, and an
+// update the product the converter makes. The files its Run writes with
+// t.WriteFile are its case's, under out/<Name>/<lang>/, as a value
+// converter's are, and never part of the product.
 type FileConverter[In any, Out ~struct{ fs.FS }] struct {
-	// Name is the test's name, and names its directory, out/<Name>/, and its
-	// product's, via/<Name>/. Converters and suites share one name space.
+	// Name is the test's name, and names its directory, out/<Name>/<lang>/,
+	// and its product's, via/<Name>/<lang>/. Converters and suites share
+	// one name space.
 	Name string
 	// Description says what the converter does. It is required.
 	Description string

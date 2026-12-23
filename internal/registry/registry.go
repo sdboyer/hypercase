@@ -175,8 +175,8 @@ type Converter struct {
 	// Owned records that the package owns the converter's test.
 	Owned bool `json:"owned"`
 	// File records a file converter: its product is a corpus type's input
-	// view, which each case commits under via/<Name>/, beside the
-	// converter's case's files under out/<Name>/.
+	// view, which each case commits under via/<Name>/<lang>/, beside the
+	// converter's case's files under out/<Name>/<lang>/.
 	File bool `json:"file"`
 	// Corpora are the directories of the corpus types that reach the
 	// converter's input, under the corpus root's testdata/.
@@ -186,7 +186,7 @@ type Converter struct {
 	Paths   []Path   `json:"paths"`
 	Outputs []Output `json:"outputs"`
 	// ProductFiles declares a file converter's product's files, by their
-	// paths under via/<Name>/. Any other converter's is empty.
+	// paths under via/<Name>/<lang>/. Any other converter's is empty.
 	ProductFiles []Output `json:"productFiles"`
 }
 
