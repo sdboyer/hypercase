@@ -857,11 +857,11 @@ fn table(name: Option<&str>, path: Option<&str>) -> TestTable {
 }
 
 /// What manifests' lines say of their test targets: the autotests and
-/// edition keys of the package table, and the name and path of each
-/// `[[test]]` table, in the forms the scan reads, and nothing of other
-/// tables, or of a line inside a multi-line string, basic or literal,
-/// whatever it reads as. A key that decides the test targets in another
-/// form is refused, by its line.
+/// edition keys of the package table, the line of its workspace key, in any
+/// form, and the name and path of each `[[test]]` table, in the forms the
+/// scan reads, and nothing of other tables, or of a line inside a
+/// multi-line string, basic or literal, whatever it reads as. A key that
+/// decides the test targets in another form is refused, by its line.
 #[test]
 fn test_test_targets() {
     let tables = |ts: Vec<TestTable>| TestTargets {
@@ -871,9 +871,17 @@ fn test_test_targets() {
     let package = |autotests: Option<bool>, edition: Edition| TestTargets {
         autotests,
         edition,
-        tables: Vec::new(),
+        ..TestTargets::default()
     };
     let given = |e: &str| Edition::Given(e.to_owned());
+    let workspace_key = |edition: Edition, line: usize, text: &str| TestTargets {
+        edition,
+        workspace: Some(UnreadError {
+            line,
+            text: text.to_owned(),
+        }),
+        ..TestTargets::default()
+    };
     for (m, want) in [
         ("", TestTargets::default()),
         ("[package]\nname = \"x\"", TestTargets::default()),
@@ -989,6 +997,39 @@ fn test_test_targets() {
             "[package.metadata]\nx = [\"\"\"\na\"\"\", '''\n[[test]]\npath = \"x\"\n''']\n[[test]]\nname = \"it\"",
             tables(vec![table(Some("it"), None)]),
         ),
+        (
+            "[package]\nworkspace = \"../ws\"",
+            workspace_key(Edition::Absent, 2, "workspace = \"../ws\""),
+        ),
+        (
+            "[package]\nedition.workspace = true\n  workspace='../ws' # the workspace",
+            workspace_key(Edition::Workspace, 3, "workspace='../ws' # the workspace"),
+        ),
+        (
+            "[package]\nworkspace = 1\nedition = \"2021\"",
+            workspace_key(given("2021"), 2, "workspace = 1"),
+        ),
+        (
+            "[package]\n\"workspace\".x = \"\"\"\n../ws\"\"\"",
+            workspace_key(Edition::Absent, 2, "\"workspace\".x = \"\"\""),
+        ),
+        (
+            "[dependencies]\nworkspace = \"../ws\"",
+            TestTargets::default(),
+        ),
+        ("[workspace]\nworkspace = \"../ws\"", TestTargets::default()),
+        (
+            "[package.metadata]\nworkspace = \"../ws\"",
+            TestTargets::default(),
+        ),
+        (
+            "[package]\nworkspaces = \"../ws\"\nworkspace-x = 1",
+            TestTargets::default(),
+        ),
+        (
+            "[package]\ndescription = '''\nworkspace = \"../ws\"\n'''",
+            TestTargets::default(),
+        ),
     ] {
         assert_eq!(test_targets(m.as_bytes()), Ok(want), "{m:?}");
     }
@@ -1037,11 +1078,16 @@ fn test_test_targets() {
 
 /// A manifest written from what the scan reads of one, in the forms it
 /// reads, reads back as that: [`test_targets`] round-trips each, with its
-/// strings basic and literal.
+/// strings basic and literal. The workspace key is written as its line
+/// gives it, on the line it gives, the third.
 #[test]
 fn test_test_targets_round_trip() {
     let render = |t: &TestTargets, quote: char| {
         let mut m = String::from("[package]\nname = \"x\"\n");
+        if let Some(w) = &t.workspace {
+            assert_eq!(w.line, 3, "the workspace key's line");
+            m.push_str(&format!("{}\n", w.text));
+        }
         if let Some(on) = t.autotests {
             m.push_str(&format!("autotests = {on}\n"));
         }
@@ -1065,6 +1111,7 @@ fn test_test_targets_round_trip() {
         TestTargets {
             autotests: Some(false),
             edition: Edition::Given("2024".to_owned()),
+            workspace: None,
             tables: vec![
                 table(Some("corpus"), None),
                 table(Some("it"), Some("check/it.rs")),
@@ -1075,11 +1122,19 @@ fn test_test_targets_round_trip() {
         TestTargets {
             autotests: Some(true),
             edition: Edition::Workspace,
+            workspace: Some(UnreadError {
+                line: 3,
+                text: "workspace = \"../ws\"".to_owned(),
+            }),
             tables: vec![table(Some("x"), Some(""))],
         },
         TestTargets {
             autotests: None,
             edition: Edition::Given("2015".to_owned()),
+            workspace: Some(UnreadError {
+                line: 3,
+                text: "workspace = '../a b'".to_owned(),
+            }),
             tables: vec![table(Some("[x]*?"), Some("t/[x]*?.rs"))],
         },
     ] {
@@ -1141,10 +1196,13 @@ fn test_workspace_edition() {
 /// is 2015, as it is with no edition key. A path that is absolute, or
 /// leaves the package's directory, is refused, by the path as the manifest
 /// writes it, and one that names the directory itself is left out. A
-/// package with no pattern left, and one that inherits an edition the
-/// workspace's manifest gives in no form the scan reads, where the edition
-/// counts, are refused. Each escaped path matches itself alone. Go has no
-/// counterpart: a Go package's are root.TestFiles alone.
+/// package with no pattern left, one that inherits an edition the
+/// workspace's manifest gives in no form the scan reads, and one that
+/// inherits its edition and gives its workspace's path, which may name
+/// another workspace than the manifest given, by the line of its workspace
+/// key, are refused where the edition counts. Each escaped path matches
+/// itself alone. Go has no counterpart: a Go package's are root.TestFiles
+/// alone.
 #[test]
 fn test_test_files() {
     let rust: Vec<&str> = TEST_FILES.rust.to_vec();
@@ -1257,6 +1315,27 @@ fn test_test_files() {
             "",
             only(&["tests/it.rs", "tests/it/main.rs"]),
         ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition.workspace = true".to_owned(),
+            WS_2015,
+            with(&[]),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition.workspace = true\nautotests = true\n[[test]]\nname = \"it\""
+                .to_owned(),
+            WS_2015,
+            with(&[]),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition = \"2021\"\n[[test]]\nname = \"it\"".to_owned(),
+            WS_2015,
+            with(&[]),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\n[[test]]\nname = \"it\"".to_owned(),
+            WS_2021,
+            only(&["tests/it.rs", "tests/it/main.rs"]),
+        ),
     ] {
         assert_eq!(
             test_files(m.as_bytes(), ws.as_bytes()),
@@ -1298,6 +1377,30 @@ fn test_test_files() {
             "[package]\nedition.workspace = true\n[[test]]\nname = \"it\"",
             "[workspace]\npackage.edition = \"2021\"\n",
             TestFilesError::NoWorkspaceEdition,
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition.workspace = true\n[[test]]\nname = \"it\"",
+            WS_2021,
+            TestFilesError::Unread(UnreadError {
+                line: 2,
+                text: "workspace = \"../ws\"".to_owned(),
+            }),
+        ),
+        (
+            "[package]\nworkspace = \"../ws\"\nedition.workspace = true\n[[test]]\nname = \"it\"",
+            WS_2015,
+            TestFilesError::Unread(UnreadError {
+                line: 2,
+                text: "workspace = \"../ws\"".to_owned(),
+            }),
+        ),
+        (
+            "[package]\nedition = { workspace = true }\n workspace = '../ws'\n[[test]]\npath = \"check/it.rs\"",
+            "",
+            TestFilesError::Unread(UnreadError {
+                line: 3,
+                text: "workspace = '../ws'".to_owned(),
+            }),
         ),
         (
             "test = [{ name = \"it\" }]",

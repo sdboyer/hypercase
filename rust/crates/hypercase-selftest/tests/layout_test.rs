@@ -155,13 +155,79 @@ fn test_run_unread_manifest() {
         b"// The package's test target.\n",
         "the file of its test target",
     );
-    let refusal = "p/Cargo.toml: its line 1, \"test = [{ name = \\\"corpus\\\", path = \\\"check/corpus.rs\\\", harness = false }]\", gives a key that decides the package's test targets in a form hypercase doesn't read. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's.\nGive each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table.";
+    let refusal = "p/Cargo.toml: its line 1, \"test = [{ name = \\\"corpus\\\", path = \\\"check/corpus.rs\\\", harness = false }]\", gives a key that decides the package's test targets in a form hypercase doesn't read. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's.\nGive each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table. Where that table has a workspace key, give autotests, or the edition as a string.";
     let before = s.snapshot();
     let r = s.run("p", "pkg-b", true, &[]);
     s.fails(&r, &[refusal]);
     s.unchanged(&before);
     let r = s.run("p", "pkg-b", false, &[]);
     s.fails(&r, &[refusal]);
+    s.finish();
+}
+
+/// A run refuses a package that inherits its edition and gives its
+/// workspace's path, as `workspace = "../ws"`, where the edition decides
+/// whether Cargo makes a test target of each file of its tests directory:
+/// hypercase reads the edition of the nearest workspace above the package,
+/// and Cargo that of the workspace the path names, which may differ, as
+/// 2015 does from 2021, where a `[[test]]` table turns those targets off.
+/// So the update writes nothing, rather than record the tests directory's
+/// patterns for a package Cargo makes no target of them in, and a normal
+/// run fails the same way, naming the line. Given autotests, as the
+/// refusal says, the update writes the package's registry, with the files
+/// of its one target. Go has no counterpart: a Go package has no edition.
+#[test]
+fn test_run_workspace_key() {
+    let mut s = sandbox("TestRunWorkspaceKey", "basic");
+    let mut root = s.read("Cargo.toml");
+    root.extend_from_slice(b"\n[workspace.package]\nedition = \"2021\"\n");
+    s.write(
+        "Cargo.toml",
+        &root,
+        "the edition the fixture's workspace gives its packages",
+    );
+    s.write(
+        "ws/Cargo.toml",
+        b"[workspace]\nmembers = [\"../p\"]\n\n[workspace.package]\nedition = \"2015\"\n",
+        "a workspace of the edition 2015",
+    );
+    let manifest = |autotests: &str| {
+        format!(
+            "[package]\nname = \"fixture-p\"\nversion = \"0.0.0\"\nworkspace = \"../ws\"\nedition.workspace = true\n{autotests}\n[[test]]\nname = \"corpus\"\nharness = false\n"
+        )
+    };
+    s.write(
+        "p/Cargo.toml",
+        manifest("").as_bytes(),
+        "a package of the workspace ws, whose one test target is the one its [[test]] table names",
+    );
+    s.write(
+        "p/tests/corpus.rs",
+        b"// The package's test target.\n",
+        "the file of its test target",
+    );
+    let refusal = "p/Cargo.toml: its line 4, \"workspace = \\\"../ws\\\"\", gives a key that decides the package's test targets in a form hypercase doesn't read. hypercase reads a manifest's lines, not its whole TOML, so the run writes nothing, rather than record test file patterns that may not be the package's.\nGive each test target a [[test]] table, with its name and path each a string on a line of its own, and give autotests as true or false, and the edition as a string or edition.workspace = true, in the [package] table. Where that table has a workspace key, give autotests, or the edition as a string.";
+    let before = s.snapshot();
+    let r = s.run("p", "pkg-b", true, &[]);
+    s.fails(&r, &[refusal]);
+    s.unchanged(&before);
+    let r = s.run("p", "pkg-b", false, &[]);
+    s.fails(&r, &[refusal]);
+    s.write(
+        "p/Cargo.toml",
+        manifest("autotests = false\n").as_bytes(),
+        "the package gives autotests",
+    );
+    let r = s.run("p", "pkg-b", true, &[]);
+    s.passes(&r);
+    let reg = s.read("testdata/hypercase/rust/p.json");
+    match registry::peek(&reg) {
+        Ok(h) if h.test_files == ["tests/corpus.rs", "tests/corpus/main.rs"] => {}
+        got => s.error(format!(
+            "the update's registry of p: got {:?}, want the test files of the target corpus alone",
+            got.map(|h| h.test_files).map_err(|e| e.to_string())
+        )),
+    }
     s.finish();
 }
 
@@ -330,6 +396,125 @@ fn test_run_nested_repository() {
         let r = s.run("sub/pkg", "pkg-b", false, &[]);
         s.passes(&r);
         s.finish();
+    });
+}
+
+/// The run refuses a package whose repository isn't its corpus root's,
+/// where the nearest directory with a .git, from the package's directory
+/// upward, isn't the nearest from the corpus root's, wherever the .git
+/// that parts them lies: at the package's directory or one above it, below
+/// the corpus root or beside it, and at the corpus root's directory or one
+/// above it, below the package's. The run tells it by the readers' rules,
+/// as a harness outside the tree they read, or in a repository nested in
+/// it, and refuses each such package, in the words of the rule that finds
+/// it, and writes nothing. A .git off the package's path, or above both,
+/// parts nothing, and the update writes the package's registry. The test
+/// checks each layout's refusal, or none, against the nearest .git of
+/// each, so the readers' rules and that one agree on each. Go:
+/// TestRunPackageRepository.
+#[test]
+fn test_run_package_repository() {
+    // The nearest directory of `gits` from `dir` upward, or None where none
+    // is.
+    fn nearest<'a>(gits: &[&'a str], dir: &str) -> Option<&'a str> {
+        let mut d = dir.to_owned();
+        loop {
+            if let Some(g) = gits.iter().find(|g| **g == d) {
+                return Some(g);
+            }
+            if d == "." {
+                return None;
+            }
+            d = jenny::fs::dir(&d);
+        }
+    }
+    let nested = |harness: &str, repo: &str| {
+        format!(
+            "its harness's directory, {harness}, is outside the tree it is read from, in the git repository {repo} nested in it, and no revision of the tree has that repository's files"
+        )
+    };
+    let above = |harness: &str, top: &str| {
+        format!(
+            "its harness's directory, {harness}, is outside the tree it is read from, the corpus root's repository, {top}"
+        )
+    };
+    let registration = |root: &str| match root {
+        "." => "pkg-b",
+        "other" => "pkg-b-other",
+        _ => "layout-deep",
+    };
+    // Each layout's corpus root, package, directories with a .git, and why
+    // every reader would refuse the package's registry, or "" where none
+    // would.
+    let layouts: [(&str, &str, &[&str], String); 18] = [
+        (".", "p", &[], String::new()),
+        (".", "p", &["."], String::new()),
+        (".", "p", &["p/x", "q"], String::new()),
+        (".", "p", &["p"], nested("p", "p")),
+        (".", "a/b/p", &["a/b"], nested("a/b/p", "a/b")),
+        (".", "a/b/p", &[".", "a", "a/b/p"], nested("a/b/p", "a")),
+        ("other", ".", &["other"], above("..", "other")),
+        ("other", "p", &["."], String::new()),
+        ("other", "p", &["p"], nested("../p", "../p")),
+        ("other", "a/p", &["a"], nested("../a/p", "../a")),
+        ("other", "p", &["other"], above("../p", "other")),
+        ("other", "p", &[".", "other", "p"], above("../p", "other")),
+        ("other", "other/p", &["other"], String::new()),
+        ("other", "other/p", &["other", "other/p"], nested("p", "p")),
+        ("x/other", "p", &["x"], above("../../p", "x")),
+        ("x/other", "x/p", &["x"], String::new()),
+        ("x/other", "x/p", &["x/other"], above("../p", "x/other")),
+        ("x/other", "x/p", &["x/p"], nested("../p", "../p")),
+    ];
+    run("TestRunPackageRepository", || {
+        for (root, pkg, gits, why) in layouts {
+            let parted = nearest(gits, pkg) != nearest(gits, root);
+            assert_eq!(
+                parted,
+                !why.is_empty(),
+                "the nearest .git of {pkg} and of {root}, with .git in {gits:?}, differ: {parted}, but the case wants the package refused: {}",
+                !why.is_empty()
+            );
+            let gits_named = if gits.is_empty() {
+                "none".to_owned()
+            } else {
+                gits.join(",")
+            };
+            let mut s = sandbox(
+                &format!("TestRunPackageRepository/{pkg}_from_{root}_with_.git_in_{gits_named}"),
+                "basic",
+            );
+            for g in gits {
+                s.write(
+                    &jenny::fs::join(&[g, ".git"]),
+                    b"gitdir: .git/modules/x\n",
+                    "a git repository's top, as a submodule's is",
+                );
+            }
+            if root != "." {
+                let twice = s.read("testdata/script/twice.txtar");
+                s.write(
+                    &format!("{root}/testdata/script/twice.txtar"),
+                    &twice,
+                    "an archive under the corpus root",
+                );
+            }
+            s.write_package_tests(pkg, "a package with tests");
+            let before = s.snapshot();
+            let r = s.run(pkg, registration(root), true, &[]);
+            if why.is_empty() {
+                s.passes(&r);
+            } else {
+                s.fails(
+                    &r,
+                    &[&format!(
+                        "every reader would refuse the package's registry: {why}. The run writes nothing.\nPass hypercase.Root a corpus root in the package's repository."
+                    )],
+                );
+                s.unchanged(&before);
+            }
+            s.finish();
+        }
     });
 }
 

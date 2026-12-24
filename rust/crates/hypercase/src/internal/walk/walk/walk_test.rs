@@ -12,7 +12,7 @@ use super::{
 };
 use crate::archive::View;
 use crate::internal::testutil::{TempDir, write};
-use crate::internal::{osfs, txtar};
+use crate::internal::{gitfs, gittest, osfs, txtar};
 
 /// `p` relative to `td`, with slashes, which on Unix it has already.
 fn rel(td: &str, p: &str) -> String {
@@ -422,6 +422,57 @@ fn test_inputs_entries() {
         matches!(&got, Err(err) if err.find::<EntryError>().is_none()),
         "inputs of a file in place of the directory gave {got:?}; want the error of listing it"
     );
+}
+
+/// A submodule in a corpus's directory is refused in a commit's tree, as
+/// an entry that is no regular file, as it is on disk and in the working
+/// tree, where it is a directory. The commit records only the submodule's
+/// commit, whose files are in another repository, so a reader of the
+/// commit can't read it as the readers of the disk can't. Go:
+/// TestInputsSubmodule.
+#[test]
+fn test_inputs_submodule() {
+    let g = gittest::Repo::new();
+    g.write(&BTreeMap::from([
+        ("sheet/a.txtar".to_owned(), String::new()),
+        ("sheet/sub/b.txtar".to_owned(), String::new()),
+    ]));
+    g.git(&[
+        "-C",
+        "sheet/sub",
+        "init",
+        "-q",
+        "-b",
+        "main",
+        "--object-format=sha1",
+    ]);
+    g.git(&["-C", "sheet/sub", "add", "-A"]);
+    g.git(&["-C", "sheet/sub", "commit", "-q", "-m", "sub"]);
+    let commit = g.commit("a submodule in a corpus's directory");
+    let repo =
+        gitfs::Repo::open(&g.dir, Some(&gittest::env())).unwrap_or_else(|err| panic!("{err}"));
+    let tree = repo.tree(&commit).unwrap_or_else(|err| panic!("{err}"));
+    const MOVE_OUT: &str = "Move it out of the corpus's directory, or delete it.";
+    let dir = format!(
+        "sheet/sub is no archive a run reads: it is a directory, and an archive is a regular file directly in its corpus's directory.\n{MOVE_OUT}"
+    );
+    let irregular = format!(
+        "sheet/sub is no archive a run reads: it is not a regular file, and an archive is one.\n{MOVE_OUT}"
+    );
+    let trees: [(&str, &dyn Listing, &str); 3] = [
+        ("on disk", &OsDir(&g.dir), &dir),
+        ("in the working tree", &gitfs::work_tree(&g.dir), &dir),
+        ("in a commit", &tree, &irregular),
+    ];
+    for (what, fsys, want) in trees {
+        let got = inputs(fsys, "sheet", false);
+        let ok = matches!(&got, Err(err) if err.find::<EntryError>().is_some() && err.to_string() == want);
+        assert!(
+            ok,
+            "inputs {what} of a corpus's directory with a submodule gave {got:?}; want none, and the error {want:?}"
+        );
+    }
+    repo.close().unwrap_or_else(|err| panic!("{err}"));
 }
 
 /// Go's `testdata/listings/<name>.txtar`, read from the repository: the

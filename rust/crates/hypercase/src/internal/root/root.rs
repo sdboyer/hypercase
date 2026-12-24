@@ -14,7 +14,8 @@ use crate::archive::{CHECKS_DIR, LOCK_FILE};
 use crate::internal::osfs;
 use crate::toolchain::{
     AUTOTESTS, EDITION, EDITION_2015, IGNORED_DIRS, IGNORED_PREFIXES, MANIFEST, NESTED_WHY,
-    PACKAGE_TABLE, ROOT, TEST_FILES, TEST_NAME, TEST_PATH, TEST_TABLE, WORKSPACE_TABLE,
+    PACKAGE_TABLE, PACKAGE_WORKSPACE, ROOT, TEST_FILES, TEST_NAME, TEST_PATH, TEST_TABLE,
+    WORKSPACE_TABLE,
 };
 
 /// The directory, in a package's directory and in a corpus root, of
@@ -354,6 +355,10 @@ pub struct TestTargets {
     pub autotests: Option<bool>,
     /// The [`EDITION`] key of the [`PACKAGE_TABLE`].
     pub edition: Edition,
+    /// The [`PACKAGE_WORKSPACE`] key of the [`PACKAGE_TABLE`], where it has
+    /// one, by its line, in any form: the path of the workspace whose
+    /// edition the package inherits, which the scan doesn't read.
+    pub workspace: Option<UnreadError>,
     /// Each [`TEST_TABLE`] table, in the manifest's order.
     pub tables: Vec<TestTable>,
 }
@@ -393,11 +398,13 @@ enum Section {
 
 /// What a manifest's bytes say of its package's test targets, by its lines,
 /// not its whole TOML, as [`manifest_lines`] gives them: the [`AUTOTESTS`]
-/// and [`EDITION`] keys of its [`PACKAGE_TABLE`], and each [`TEST_TABLE`]
-/// table, which a `[[test]]` header starts and any other header ends, with
-/// its [`TEST_NAME`] and [`TEST_PATH`] keys. A key's value is read on its
-/// line: a string, basic with no escape or literal, a bare `true` or
-/// `false`, or, for the edition, the workspace's.
+/// and [`EDITION`] keys of its [`PACKAGE_TABLE`], the line of its
+/// [`PACKAGE_WORKSPACE`] key, whose value it doesn't read, and each
+/// [`TEST_TABLE`] table, which a `[[test]]` header starts and any other
+/// header ends, with its [`TEST_NAME`] and [`TEST_PATH`] keys. The value of
+/// each of the others is read on its line: a string, basic with no escape
+/// or literal, a bare `true` or `false`, or, for the edition, the
+/// workspace's.
 ///
 /// A line that gives these keys in another form, which the lines alone
 /// can't be read in, is refused, as an [`UnreadError`], rather than read
@@ -447,6 +454,7 @@ pub fn test_targets(manifest: &[u8]) -> Result<TestTargets, UnreadError> {
                     Edition::Given(string_value(rest).ok_or_else(unread)?)
                 };
             }
+            Section::Package if key == PACKAGE_WORKSPACE => t.workspace = Some(unread()),
             Section::Test if key == TEST_NAME || key == TEST_PATH => {
                 let v = Some(string_value(rest).ok_or_else(unread)?);
                 let table = t
@@ -633,25 +641,26 @@ fn ends_line(rest: &str) -> bool {
 const TEST_STEM: &str = "[^.]*";
 
 /// The test file patterns of a package whose manifest is `manifest`, by
-/// [`test_targets`], as its registry records them, sorted, each once. Those
-/// of [`TEST_FILES`](crate::toolchain::TEST_FILES) are Cargo's targets of
-/// the package's tests directory, which [`AUTOTESTS`] turns on or off. Where
-/// the package has no such key, they are on, but where it declares a
-/// [`TEST_TABLE`] table and its edition is [`EDITION_2015`]: its
-/// [`EDITION`] key's, or the workspace's that it inherits, by
-/// [`workspace_edition`] of `workspace`, the workspace's manifest. Beside
-/// them, each [`TEST_TABLE`] table gives its target's file: its
-/// [`TEST_PATH`], or, with the tests directory's targets off, where it has
-/// none, each of [`TEST_FILES`](crate::toolchain::TEST_FILES) with its
+/// [`test_targets`], as its registry records them, sorted, each once. Those of
+/// [`TEST_FILES`](crate::toolchain::TEST_FILES) are Cargo's targets of the
+/// package's tests directory, which [`AUTOTESTS`] turns on or off. Where the
+/// package has no such key, they are on, but where it declares a [`TEST_TABLE`]
+/// table and its edition is [`EDITION_2015`]: its [`EDITION`] key's, or the
+/// workspace's that it inherits, by [`workspace_edition`] of `workspace`, the
+/// manifest of the workspace the package lies in. Its [`PACKAGE_WORKSPACE`] key
+/// may name another workspace, whose manifest the scan doesn't read, so where
+/// the inherited edition decides whether they are on, the key is refused, as an
+/// [`UnreadError`]. Beside them, each [`TEST_TABLE`] table gives its target's
+/// file: its [`TEST_PATH`], or, with the tests directory's targets off, where
+/// it has none, each of [`TEST_FILES`](crate::toolchain::TEST_FILES) with its
 /// [`TEST_NAME`] in place of [`TEST_STEM`], where Cargo finds the file. A
-/// file's path is cleaned, with each meta character of Go's path.Match
-/// escaped, so that it matches only itself. A path that is absolute, or
-/// that leaves the package's directory, names no file under it, where a
-/// reader matches the patterns, so it is refused, as an
-/// [`OutsideTestError`]. A path that names the directory itself names no
-/// file, and is left out. A package with no pattern left has no test
-/// target hypercase reads, and is refused. Go has no counterpart: a Go
-/// package's are root.TestFiles alone.
+/// file's path is cleaned, with each meta character of Go's path.Match escaped,
+/// so that it matches only itself. A path that is absolute, or that leaves the
+/// package's directory, names no file under it, where a reader matches the
+/// patterns, so it is refused, as an [`OutsideTestError`]. A path that names
+/// the directory itself names no file, and is left out. A package with no
+/// pattern left has no test target hypercase reads, and is refused. Go has no
+/// counterpart: a Go package's are root.TestFiles alone.
 pub fn test_files(manifest: &[u8], workspace: &[u8]) -> Result<Vec<String>, TestFilesError> {
     let t = test_targets(manifest).map_err(TestFilesError::Unread)?;
     let autotests = match (t.autotests, &t.edition) {
@@ -660,6 +669,9 @@ pub fn test_files(manifest: &[u8], workspace: &[u8]) -> Result<Vec<String>, Test
         (None, Edition::Absent) => false,
         (None, Edition::Given(e)) => e != EDITION_2015,
         (None, Edition::Workspace) => {
+            if let Some(err) = &t.workspace {
+                return Err(TestFilesError::Unread(err.clone()));
+            }
             workspace_edition(workspace).ok_or(TestFilesError::NoWorkspaceEdition)? != EDITION_2015
         }
     };
